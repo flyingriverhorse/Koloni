@@ -1,5 +1,4 @@
 """The raw stream of an agent's CLI: what the CLI itself wrote, line by line, as it came.
-
 Beside the tidy record. Kept in memory only, for as long as KOLONİ runs: up to MAX_BYTES
 for an agent and never more than MAX_LINES lines, the oldest dropped (and counted) when
 there is more. Nothing here reaches the database or the event stream. A secret KOLONİ
@@ -52,11 +51,11 @@ _feeding: contextvars.ContextVar[str | None] = contextvars.ContextVar("raw_agent
 _source: Callable[[], Iterable[str | None]] = tuple  # none, until `use` says where from
 _secrets: list[str] = []
 _read_at = 0.0
-# ...and of those, the values only what is shown is masked of (`known`, HIGH-1)
+# ...and of those, the values only what is shown is masked of (`known`)
 _loose_source: Callable[[], Iterable[str | None]] = tuple
 _loose: frozenset[str] = frozenset()
 _loose_at = 0.0
-# HIGH-1: a value KOLONİ keeps that reads as a word - a provider's key "not-needed" - is no secret a
+# A value KOLONİ keeps that reads as a word - a provider's key "not-needed" - is no secret a
 # look at a branch may stop work on (`app.main.loose_values`).
 # shortcut: a real saved key of lowercase words alone ("correcthorse") is not looked for there - it
 # is still masked where text is shown (`hidden`); look for one if such a key is met.
@@ -67,23 +66,24 @@ def use(
     source: Callable[[], Iterable[str | None]],
     loose: Callable[[], Iterable[str | None]] = tuple,
 ) -> None:
-    """Where the secrets KOLONİ knows are read from (`app.main`) - all of them, which what is shown
-    is masked of (`hidden`) -, and `loose`: those of them no scan stops on (`known`)."""
+    """Set where the secrets KOLONİ knows are read from (`app.main`).
+    `source` gives all of them, which what is shown is masked of (`hidden`); `loose` gives those of
+    them no scan stops on (`known`)."""
     global _source, _secrets, _read_at, _loose_source, _loose, _loose_at
     _source, _secrets, _read_at = source, [], 0.0
     _loose_source, _loose, _loose_at = loose, frozenset(), 0.0
 
 
 def read_again() -> None:
-    """A secret was just given (slice 91): the next look reads them anew, not a second on."""
+    """Make the next look read the secrets anew, not a second on: one was just given."""
     global _read_at, _loose_at
     _read_at = _loose_at = 0.0
 
 
 def spellings(secrets: Iterable[object]) -> list[str]:
-    """Secrets as they are looked for (`hide`): each as it is and as a JSON writer puts it
-    (most lines are JSON; `&`, `<`, `>` and `/` as some writers escape them), the longest
-    first. One shorter than MIN_SECRET is left out."""
+    """Secrets as they are looked for (`hide`), the longest first.
+    Each is taken as it is and as a JSON writer puts it (most lines are JSON; `&`, `<`, `>` and `/`
+    as some writers escape them). One shorter than MIN_SECRET is left out."""
     found: set[str] = set()
     for secret in secrets:
         if not isinstance(secret, str) or len(secret) < MIN_SECRET:
@@ -95,7 +95,8 @@ def spellings(secrets: Iterable[object]) -> list[str]:
 
 
 def _known(fresh: bool = False) -> list[str]:
-    """The secrets KOLONİ knows, as they are looked for; read anew when they are old."""
+    """The secrets KOLONİ knows, as they are looked for; read anew when they are old
+    (FRESH_SECONDS)."""
     global _secrets, _read_at
     if not fresh and time.monotonic() - _read_at < FRESH_SECONDS:
         return _secrets
@@ -105,9 +106,10 @@ def _known(fresh: bool = False) -> list[str]:
 
 
 def known() -> list[str]:
-    """The secrets KOLONİ knows that a branch's commit, merge and push look for (S1) and a kept
-    reason is masked of (K3), as they are looked for: not `use`'s `loose` ones (HIGH-1: an MCP
-    server's value no secret's name holds, a kept value that reads as a word - `WORDISH`)."""
+    """The secrets KOLONİ knows that a branch's commit, merge and push look for, and that a kept
+    reason is masked of, as they are looked for. They are not `use`'s `loose` ones: an MCP
+    server's value no secret's name holds, or a kept value that reads as a word (`WORDISH`),
+    which would stop ordinary text."""
     global _loose, _loose_at
     if time.monotonic() - _loose_at >= FRESH_SECONDS:
         _loose_at = time.monotonic()  # (also when the read fails, as `_known`)
@@ -116,21 +118,37 @@ def known() -> list[str]:
 
 
 def hide(text: str, secrets: Iterable[str]) -> str:
+    """`text` with each place one of `secrets` is in replaced by `***`, whatever their order. Places
+    that overlap - one inside another, or two sharing a middle - are one `***`: nothing of a secret
+    is left in sight. An empty one is passed over."""
+    found = []
     for secret in secrets:
-        text = text.replace(secret, HIDDEN)
-    return text
+        at = text.find(secret) if secret else -1
+        while at >= 0:
+            found.append((at, at + len(secret)))
+            at = text.find(secret, at + 1)
+    parts, at = [], 0  # at: where the text is in sight from
+    for start, end in sorted(found):
+        if start < at:  # (in the place hidden before it: that one reaches to its end)
+            at = max(at, end)
+        else:
+            parts += [text[at:start], HIDDEN]
+            at = end
+    return "".join(parts) + text[at:]
 
 
-def hidden(text: str) -> str:
-    """Text with every secret KOLONİ knows now masked - for what is sent out of the raw
-    stream too (a task's changes as the Scout is given them: `handoff.diffs`)."""
-    return hide(text, _known())
+def hidden(text: str, also: Iterable[str] = ()) -> str:
+    """Text with every secret KOLONİ knows now masked, and `also` (as they are looked for) in the
+    same pass: one of them that overlaps a known one leaves nothing of either in sight.
+    It is used for what is sent out of the raw stream too (a task's changes as the Scout is given
+    them: `app.teams.handoff.diffs`)."""
+    return hide(text, [*also, *_known()])
 
 
 @contextlib.contextmanager
 def of(agent_id: str | None) -> Generator[None]:
-    """While this lasts, what a CLI writes in this task - and in the tasks started from it
-    - is that agent's raw stream. None: nobody's (a CLI asked to search the web)."""
+    """While this lasts, what a CLI writes in this task, and in the tasks started from it, is that
+    agent's raw stream. None: nobody's (a CLI asked to search the web)."""
     token = _feeding.set(agent_id)
     if agent_id:
         with _lock:
@@ -147,23 +165,24 @@ def of(agent_id: str | None) -> Generator[None]:
 
 
 def feed(stream: str, text: str, also: tuple[str, ...] = ()) -> None:
-    """One line a CLI wrote ("stdout" or "stderr") - or KOLONİ sent it ("stdin") - kept for
-    the agent it works for; for nobody's work, not kept. `also`: secrets of this run alone,
-    hidden like the others. Never raises: keeping a line does not break the run it came in."""
+    """Keep one line a CLI wrote ("stdout" or "stderr"), or KOLONİ sent it ("stdin").
+    It is kept for the agent it works for; for nobody's work, not kept. `also`: secrets of this run
+    alone, hidden like the others. Never raises: keeping a line does not break the run it came
+    in."""
     _keep(stream, text.rstrip("\r\n"), 0, also)
 
 
 def feed_lines(stream: str, lines: list[bytes], also: tuple[str, ...] = ()) -> None:
-    """Lines a CLI wrote one after another, without their ends, as one reading brought
-    them: taken in one go, however many they are - and of more than are kept of an
-    agent at all, only the last are looked at; the others are counted."""
+    """Keep lines a CLI wrote one after another, without their ends, as one reading brought them.
+    They are taken in one go, however many they are; of more than are kept of an agent at all, only
+    the last are looked at and the others are counted."""
     if lines and _feeding.get() is not None:
         passed = max(0, len(lines) - MAX_LINES)
         _keep(stream, b"\n".join(lines[passed:]).decode("utf-8", errors="replace"), passed, also)
 
 
 def _keep(stream: str, text: str, passed: int, also: tuple[str, ...]) -> None:
-    """The lines of `text` are the agent's newest, after `passed` more that only count."""
+    """Keep the lines of `text` as the agent's newest, after `passed` more that only count."""
     agent_id = _feeding.get()
     if agent_id is None:
         return
@@ -200,10 +219,10 @@ def _keep(stream: str, text: str, passed: int, also: tuple[str, ...]) -> None:
 
 
 def read(agent_id: str, after: int = 0) -> dict | None:
-    """What is kept for an agent: its lines numbered above `after`, the oldest first and
-    at most ANSWER_LINES of them (`more`: there are later ones, to be asked for with the
-    number of the last), and how many of its earlier lines are no longer kept. None:
-    nothing of it is kept. A secret that became known after a line was kept is hidden
+    """What is kept for an agent, or None where nothing of it is kept.
+    It holds its lines numbered above `after`, the oldest first and at most ANSWER_LINES of them
+    (`more`: there are later ones, to be asked for with the number of the last), and how many of its
+    earlier lines are no longer kept. A secret that became known after a line was kept is hidden
     here."""
     with _lock:
         kept = _agents.get(agent_id)

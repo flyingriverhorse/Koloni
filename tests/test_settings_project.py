@@ -1,94 +1,72 @@
-"""tek-ev, the user 6 Nov: a chat's sub-agent settings are its project's - Settings › This project -
-and every chat of it follows them, one made before too; a chat with no project has the defaults;
-a night's job follows the project, not the evening's chat; and what runs without asking in each
-chat is read in one list."""
+"""tek-ev, the user 6 Nov, and Settings in one place (0.1.11): a chat's sub-agent limits are the
+app's (slice 3; its project's before), and every chat follows them, one made before too and one
+with no project; who changes the files, when a sub-agent asks and who answers while you are away
+are the app's - a night's job's chat too; a project's change tells no chat (nothing of a chat's own
+changes); and what runs without asking in each chat is read in one list."""
 
-from app.db.models import AllowedCommand, AllowedWeb, Conversation, lead_work_of
+from app.db.models import AllowedCommand, AllowedWeb
 from tests.test_away_scenarios import ended, evening, go_away
 from tests.test_chat_flow import text
+from tests.test_koloni_wide import TWO_CODERS, opened_one
+from tests.test_lead_hands_code import DECIDES
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
+# What a chat's own record no longer says (0.1.11): the app's, or its project's.
+NOT_A_CHATS = {
+    "lead_work",
+    "lead_hands_code",
+    "spawn_approval",
+    "when_away",
+    "away_minutes",
+    "spawn_max_depth",
+    "spawn_max_agents",
+    "spawn_max_parallel",
+    "discussion_budget",
+}
 
 
-def test_a_chat_made_before_follows_a_changed_project_setting(client, project_dir):
+def test_a_chat_made_before_follows_a_changed_limit(make_client, wait_run, project_dir):
+    """A chat made while a turn could open 6 sub-agents, then the app's limit set to 1: its next
+    turn opens one, and the second is refused."""
+    client, _model = make_client(TWO_CODERS)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     # (an agent's command against the app's address does not loosen them)
-    assert client.patch(f"/api/projects/{pid}", json={"spawn_max_agents": 1}).status_code == 403
-    assert (
-        client.patch(
-            f"/api/projects/{pid}",
-            json={
-                "spawn_approval": "always",
-                "spawn_max_agents": 1,
-                "discussion_budget": None,
-            },
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    got = client.get(f"/api/conversations/{cid}").json()["conversation"]
-    assert (got["spawn_approval"], got["spawn_max_agents"]) == ("always", 1)
+    assert client.patch("/api/settings", json={"spawn_max_agents": 1}).status_code == 403
+    sent = {"spawn_max_agents": 1, "spawn_approval": "never"}
+    assert client.patch("/api/settings", json=sent, headers=OWN).status_code == 200
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}, headers=OWN)
+    snap = wait_run(client, cid, run.json()["run"]["id"])
+    assert opened_one(snap) == [("failed", True), ("succeeded", False)], snap["tool_calls"]
     for bad in (0, 21, True):
         assert (
-            client.patch(
-                f"/api/projects/{pid}", json={"spawn_max_agents": bad}, headers=OWN
-            ).status_code
+            client.patch("/api/settings", json={"spawn_max_agents": bad}, headers=OWN).status_code
             == 422
         )
 
 
-def test_a_chat_with_no_project_has_the_defaults(client, project_dir):
+def test_a_chat_with_no_project_has_no_limits_of_its_own(client):
+    """Its record says none of them: it follows the app's (`tests/test_koloni_wide.py`, a turn)."""
     made = client.post("/api/conversations", headers=OWN).json()
     assert made["project_id"] is None
-    assert {
-        name: made[name]
-        for name in (
-            "spawn_approval",
-            "spawn_max_depth",
-            "spawn_max_agents",
-            "spawn_max_parallel",
-            "discussion_budget",
-            "lead_work",
-            "when_away",
-            "away_minutes",
-        )
-    } == {
-        "spawn_approval": "auto",
-        "spawn_max_depth": 2,
-        "spawn_max_agents": 6,
-        "spawn_max_parallel": 2,
-        "discussion_budget": None,
-        "lead_work": "delegates",
-        "when_away": "waits",
-        "away_minutes": 10,
-    }
+    assert not NOT_A_CHATS & made.keys()
 
 
-def test_a_nights_job_follows_the_project_not_the_evenings_chat(make_client, wait_run, project_dir):
-    client, _model, pid, cid, run_id = evening(
+def test_a_nights_job_follows_the_apps_who_changes_the_files(make_client, wait_run, project_dir):
+    client, model, pid, cid, run_id = evening(
         make_client, project_dir, [text("one done"), text("two done")], lead_work="decides"
     )
     wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        session.get_one(Conversation, cid).lead_work = "itself"  # (a value of before, unused)
-        session.commit()
     assert go_away(client, cid).json()["status"] == "running"
     jobs = [job["conversation_id"] for job in ended(client, pid)["jobs"]]
     assert len(jobs) == 2
     for job in jobs:
         assert (
-            client.get(f"/api/conversations/{job}").json()["conversation"]["lead_work"] == "decides"
+            not NOT_A_CHATS & client.get(f"/api/conversations/{job}").json()["conversation"].keys()
         )
-    client.patch(f"/api/projects/{pid}", json={"lead_work": "delegates"})
-    assert (
-        client.get(f"/api/conversations/{jobs[0]}").json()["conversation"]["lead_work"]
-        == "delegates"
-    )
-    # (0.1.8: no To-do page's choice any more - the project's, for a job's chat and any.)
-    with client.app.state.session_factory() as session:
-        assert lead_work_of(session, session.get_one(Conversation, jobs[0])) == "delegates"
-        assert lead_work_of(session, session.get_one(Conversation, cid)) == "delegates"
+    # (each job's Orchestrator was told the app's choice, as the evening's was: it decides)
+    told = [call[0]["content"].lower() for call in model.calls]
+    assert len(told) == 4 and all(DECIDES in one for one in told), told
 
 
 def test_what_runs_without_asking_is_listed_by_chat(client, project_dir):
@@ -123,40 +101,7 @@ def test_what_runs_without_asking_is_listed_by_chat(client, project_dir):
     assert client.get("/api/projects/nope/allowed").status_code == 404
 
 
-def test_a_project_chat_is_refused_its_projects_settings_and_a_plain_chat_keeps_its_own(
-    client, project_dir
-):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    for body in (
-        {"spawn_approval": "never"},
-        {"spawn_max_parallel": 4},
-        {"discussion_budget": 5},
-        {"when_away": "lead"},
-        {"away_minutes": 3},
-        {"lead_work": "itself"},
-        {"lead_hands_code": False},
-        {"title": "t", "spawn_max_depth": 1},
-    ):
-        # (`request`: the test client sends these to the project, as Settings does - keyed.py)
-        refused = client.request("PATCH", f"/api/conversations/{cid}", json=body, headers=OWN)
-        assert refused.status_code == 422 and "Settings › This project" in refused.text, body
-    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["title"] != "t"
-    plain = client.post("/api/conversations", headers=OWN).json()["id"]
-    # (whether opening a sub-agent asks: not an agent's command against the app's address)
-    for body in ({"spawn_approval": "never"}, {"spawn_max_agents": 20}):
-        assert client.request("PATCH", f"/api/conversations/{plain}", json=body).status_code == 403
-    kept = client.request(
-        "PATCH",
-        f"/api/conversations/{plain}",
-        json={"spawn_approval": "never", "discussion_budget": 5},
-        headers=OWN,
-    )
-    assert kept.status_code == 200
-    assert (kept.json()["spawn_approval"], kept.json()["discussion_budget"]) == ("never", 5)
-
-
-def test_a_project_change_is_told_to_its_chats_open_pages(client, project_dir, monkeypatch):
+def test_a_project_change_tells_no_chat(client, project_dir, monkeypatch):
     told = []
     monkeypatch.setattr(
         client.app.state.bus,
@@ -164,11 +109,8 @@ def test_a_project_change_is_told_to_its_chats_open_pages(client, project_dir, m
         lambda cid, kind, payload: told.append((cid, kind, payload)),
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    b = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(f"/api/projects/{pid}", json={"search_agy": True}, headers=OWN)
-    assert told == []  # (not one of theirs)
-    client.patch(f"/api/projects/{pid}", json={"spawn_max_parallel": 5}, headers=OWN)
-    assert sorted((cid, kind, payload["spawn_max_parallel"]) for cid, kind, payload in told) == (
-        sorted([(a, "conversation.updated", 5), (b, "conversation.updated", 5)])
-    )
+    client.post(f"/api/projects/{pid}/conversations")
+    for change in ({"continue_steps": 5}, {"measure_command": "score"}, {"pass_env": "X"}):
+        assert client.patch(f"/api/projects/{pid}", json=change, headers=OWN).status_code == 200
+    # (a chat's page shows nothing of these: the app's settings tell every chat, `settings.changed`)
+    assert told == []

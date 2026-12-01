@@ -43,8 +43,8 @@ export function Choices<T extends string>({
   )
 }
 
-// Every page that reads it, told when Settings changes it: Settings keeps its levels mounted, and This project ›
-// Memory and web shows Let agy search too by it.
+// Every page that reads it, told when Settings changes it: Settings keeps its sections mounted, and its Memory and
+// web shows Let agy search too by it.
 const told = new Set<(show: boolean) => void>()
 
 /** Settings' Show experimental features, as it was read or saved: whatever reads it now follows. */

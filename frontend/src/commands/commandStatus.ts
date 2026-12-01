@@ -96,6 +96,18 @@ export function commandSeconds(command: Pick<Command, 'started_at' | 'ended_at'>
   return Math.round((Date.parse(command.ended_at) - Date.parse(command.started_at)) / 1000)
 }
 
+/** A command's time limit as said: 0 is none (0.1.11: the default, unless the user or its call set one) - a CLI's
+ *  own command's is its CLI's, not KOLONİ's (recorded 0). */
+export function timeLimit(command: Pick<Command, 'timeout_seconds' | 'origin'>): string {
+  if (command.origin === 'cli') return 'its CLI’s own'
+  return command.timeout_seconds ? `${command.timeout_seconds}s` : 'none'
+}
+
+/** ...as its card says it. */
+export function stopsAfter(command: Pick<Command, 'timeout_seconds'>): string {
+  return command.timeout_seconds ? `stops after ${command.timeout_seconds}s` : 'no time limit'
+}
+
 export function placeLabel(command: Pick<Command, 'location' | 'image'>): string {
   return command.location === 'docker' ? `Docker · ${command.image ?? 'no image'}` : 'This machine'
 }

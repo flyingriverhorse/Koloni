@@ -27,7 +27,8 @@ def test_on_delegates_off_writes_itself_and_back(tmp_path):
                 (cid, on, AT, AT),
             )
 
-    command.upgrade(cfg, "head")
+    # (to 0199, not the head: 0200 takes these columns, the app's settings since 0.1.11)
+    command.upgrade(cfg, "0199")
 
     with sqlite3.connect(db) as conn:
         assert dict(conn.execute("SELECT id, lead_work FROM conversations")) == {

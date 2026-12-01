@@ -1,4 +1,4 @@
-"""Source Control (0.1.11): the branch's history - its last commits, read only. Part of `app.git`.
+"""The branch's history: its last commits, read only. Part of `app.git`.
 
 What a commit says of itself - its subject, its author's name - is the repository's words: shown
 as text, cut, on one line; never read as anything else.

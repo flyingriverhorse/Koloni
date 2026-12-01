@@ -3,6 +3,7 @@ test run's row, a turn's changes on record, and whether a test run on record is 
 stand for this turn's (`app.proof`)."""
 
 import json
+import sys
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -21,6 +22,7 @@ from app.db.models import (
     now,
 )
 from app.db.session import make_engine, make_session_factory
+from app.db.settings_models import app_settings
 from tests.conftest import migrated_copy
 
 
@@ -93,30 +95,106 @@ def test_needs_tests():
     assert proof.needs_tests(["index.html"]) is True
 
 
-def _project(root, tests=None):
-    return SimpleNamespace(root_path=str(root), test_commands=tests or {})
+def _project(root, tests=None, kept=None, ci=None):
+    return SimpleNamespace(
+        root_path=str(root), test_commands=tests or {}, tests_found=kept or {}, ci_commands=ci
+    )
 
 
-def _map(*parts):
-    return {"parts": [{"path": path, "guess": guess} for path, guess in parts]}
+def _map(*paths):
+    return {"parts": [{"path": path} for path in paths]}
 
 
-def test_test_runs_take_each_parts_then_the_guess(tmp_path):
-    # (0.1.7: no command of the project's beside its parts' - Test before adding is gone; the
-    # whole project's is the root part's, the map has it even with no project file there)
-    assert proof.test_runs(_project(tmp_path, tests={"./": "make check"}), _map()) == [
-        proof.TestRun("make check", ".", True)
+NAMED = {"command": "make test", "from": "orchestrator", "at": "x"}
+OLD = {"command": "python -m pytest -q", "from": "guess", "at": "x"}
+NONE = {"command": "", "from": "orchestrator", "at": "x"}
+FAR = "\\\\.\\C:\\koloni-far" if sys.platform == "win32" else "//koloni-far/s/x"
+CI = [{"command": "ruff check .", "cwd": "."}, {"command": "pytest -q", "cwd": "."}]
+# (a folder of the map in two cases is one folder only where the disk is case-blind)
+BLIND = sys.platform in ("win32", "darwin")
+
+
+@pytest.mark.parametrize(
+    ("shape", "tests", "kept", "ci", "changed", "found", "runs"),
+    [
+        ("yours", {"./": "make check", "web/": "npm test"}, {}, None, (), None, [
+            ("make check", ".", True, False, False), ("npm test", "web", True, False, False)
+        ]),
+        ("ci alone", {"./": "make check"}, {".": NAMED}, "now", (), None, [
+            ("ruff check .", ".", True, True, False), ("pytest -q", ".", True, True, False)
+        ]),
+        ("ci, a workflow changed in the turn", {"./": "make check"}, {}, "now",
+         [".github\\workflows\\ci.yml"], None, [("make check", ".", True, False, False)]),
+        ("ci, a workflow changed since", {"./": "make check"}, {}, "stale", (), None, [
+            ("make check", ".", True, False, False)
+        ]),
+        ("an old save", {}, {"web": OLD}, None, (), None, [
+            ("python -m pytest -q", "web", False, False, False)
+        ]),
+        ("named", {}, {".": NAMED}, None, (), None, [("make test", ".", False, False, True)]),
+        ("a root set to no test", {"./": ""}, {".": NAMED, "web": OLD}, None, (), None, [
+            ("python -m pytest -q", "web", False, False, False)
+        ]),
+        ("a kept no tests", {}, {".": NONE}, None, (), None, []),
+        ("parts with a mix", {"web/": "npm test"}, {"web": NAMED, "api": NAMED, ".": OLD}, None,
+         (), None, [
+            ("npm test", "web", True, False, False), ("make test", "api", False, False, True),
+            ("python -m pytest -q", ".", False, False, False),
+        ]),
+        ("a part with an empty kept command", {}, {"api": NONE, ".": NAMED}, None, (), None, [
+            ("make test", ".", False, False, True)
+        ]),
+        ("a far key", {}, {FAR: NAMED}, None, (), None, []),
+        ("a part folder with capitals", {"Web/": "npm test"}, {"api": NAMED}, None, (),
+         _map("./", "Web/", "Api/"), [
+            ("npm test", "Web", True, False, False),
+            ("make test", "Api" if BLIND else "api", False, False, True),
+        ]),
+        ("a part whose folder is gone", {"gone/": "npm test"}, {}, None, (), None, []),
+    ],
+)  # fmt: skip
+def test_the_one_list_of_test_runs(tmp_path, shape, tests, kept, ci, changed, found, runs):
+    # (slice 3b: the one place the order is written - every check that runs tests reads it; the
+    # user's command read without the map, a part whose folder is gone running none, as the map
+    # had it; the CI's alone where approved and no workflow changed, since or in the turn)
+    for folder in ("web", "Web", "api", "Api", ".github/workflows"):
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    mark = proof.ci_commands.fingerprint(tmp_path) if ci == "now" else "stale"
+    approved = None if ci is None else {"approved": {"hash": mark, "commands": CI}}
+    got = proof.test_runs(_project(tmp_path, tests, kept, approved), found, changed)
+    assert [tuple(one) for one in got] == runs, shape
+
+
+def test_where_the_ci_lines_stand_your_own_command_is_still_your_own(tmp_path):
+    # (the coordinator, slice 3b: what runs is the CI's lines alone - but approving them takes no
+    # leave away: R3 and the Reviewer read the user's map command beside them, "own")
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    approved = {"approved": {"hash": proof.ci_commands.fingerprint(tmp_path), "commands": CI}}
+    project = _project(tmp_path, {"./": "make check"}, {"api": NAMED}, approved)
+    yours, lint, test = (
+        proof.TestRun("make check", ".", True),
+        proof.TestRun("ruff check .", ".", True, ci=True),
+        proof.TestRun("pytest -q", ".", True, ci=True),
+    )
+    assert proof.test_runs(project) == [lint, test]
+    assert proof.test_runs(project, also="own") == [yours, lint, test]
+    project.ci_commands = None  # (no CI standing: "own" is the list itself)
+    named = proof.TestRun("make test", "api", False, named=True)
+    assert proof.test_runs(project) == proof.test_runs(project, also="own") == [yours, named]
+
+
+def test_the_end_gates_list_holds_a_kept_no_tests_as_a_run_of_nothing(tmp_path):
+    # (its question reads those: the root's "no tests" stops it; a part's covers that part)
+    project = _project(tmp_path, {"web/": "npm test"}, {".": NONE, "web": NONE, "api": NONE})
+    (tmp_path / "web").mkdir()
+    assert proof.test_runs(project, None, (), also="empty") == [
+        proof.TestRun("npm test", "web", True),
+        proof.TestRun("", ".", False, named=True),
+        proof.TestRun("", "api", False, named=True),
     ]
-    assert proof.test_runs(
-        _project(tmp_path, tests={"web/": "npm test"}), _map(("./", "pytest"), ("web/", None))
-    ) == [proof.TestRun("pytest", ".", False), proof.TestRun("npm test", "web", True)]
-    # (the user's "no test" for a part: none run there)
-    assert proof.test_runs(_project(tmp_path, tests={"./": ""}), _map(("./", "pytest"))) == []
-    assert proof.test_runs(_project(tmp_path), None) == []
-    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
-    assert proof.test_runs(_project(tmp_path), None) == [
-        proof.TestRun("python -m pytest -q", ".", False)
-    ]
+    assert proof.test_runs(project) == [proof.TestRun("npm test", "web", True)]
 
 
 RUN = proof.TestRun("pytest -q", ".", True)
@@ -170,7 +248,7 @@ def test_tests_row_states():
     passed = proof.tests_row(RUN, 0, "....\n===== 4 passed in 0.1s =====\n", "exited", "")
     assert passed["state"] == "passed" and passed["kind"] == "tests"
     assert passed["text"] == "Tests passed: pytest -q - 4 passed in 0.1s"
-    assert passed["command"] == "pytest -q" and passed["guessed"] is False
+    assert passed["command"] == "pytest -q" and "guessed" not in passed
     failed = proof.tests_row(RUN, 0, "x\n1 failed, 3 passed\n", "exited", "")
     assert failed["state"] == "failed" and failed["text"] == (
         "Tests failed: pytest -q - 1 failed, 3 passed"
@@ -183,17 +261,20 @@ def test_tests_row_states():
         "not_run",
         "Tests ran none: pytest -q collected no test",
     )
-    timed = proof.tests_row(RUN, None, "", "timed_out", "error: timed out")
+    timed = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", 600, 600)
     assert (timed["state"], timed["text"]) == (
         "timed_out",
         "Tests timed out after 10 min: pytest -q",
     )
-    waited = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", seconds=120)
+    waited = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", 120, 600)
     assert waited["state"] == "timed_out" and waited["text"].startswith(
         "Tests not waited for: still running at 2:00"
     )
-    guessed = proof.tests_row(proof.TestRun("npm test", ".", False), 0, "5 passed", "exited", "")
-    assert guessed["text"] == "Tests passed: npm test (guessed) - 5 passed" and guessed["guessed"]
+    # (0.1.11: with no limit set, a run that timed out was cut by the turn's wait alone)
+    unlimited = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", 120, None)
+    assert unlimited["text"].startswith("Tests not waited for: still running at 2:00")
+    named = proof.tests_row(proof.TestRun("npm test", ".", False), 0, "5 passed", "exited", "")
+    assert named["text"] == "Tests passed: npm test - 5 passed" and named["own"] is False
     missing = proof.tests_row(RUN, 1, "bash: pytest: command not found", "exited", "")
     assert (missing["state"], missing["text"]) == (
         "not_run",
@@ -803,13 +884,39 @@ def test_only_skipped_is_not_a_pass():
 
 
 def test_an_exit_0_with_no_runner_count_passes_by_exit_code_and_says_so():
+    from app.checked import test_found
+
     made = proof.tests_row(
         proof.TestRun("npm test", ".", False), 0, "> node t.js\nall good\n", "exited", ""
     )
     assert (made["state"], made["text"]) == (
         "passed",
-        "Tests passed (by exit code, no count): npm test (guessed)",
+        "Tests passed (by exit code, no count): npm test" + test_found.NO_COUNT,
     )
+
+
+@pytest.mark.parametrize(
+    "run",
+    [proof.TestRun("make check", ".", True), proof.TestRun("make check", ".", False, ci=True)],
+    ids=["yours", "ci"],
+)
+def test_an_uncounted_pass_of_the_users_own_command_says_only_by_exit_code(run):
+    from app.checked import test_found
+
+    made = proof.tests_row(run, 0, "ok\n", "exited", "")
+    assert made["state"] == "passed" and made["own"] is True, made
+    assert test_found.NO_COUNT not in made["text"], made
+
+
+def test_an_uncounted_pass_of_a_named_command_says_the_checks_are_not_complete():
+    from app.checked import test_found
+
+    saved = proof.TestRun("make check", ".", False)
+    made = proof.tests_row(saved, 0, "ok\n", "exited", "")
+    assert (made["state"], made.get("own")) == ("passed", False), made
+    assert made["text"].endswith(test_found.NO_COUNT), made
+    counted = proof.tests_row(saved, 0, "3 passed in 0.1s\n", "exited", "")
+    assert counted["counts"] is not None and test_found.NO_COUNT not in counted["text"], counted
 
 
 def test_a_merged_branch_change_counts_from_when_it_was_made(factory):
@@ -880,7 +987,7 @@ def test_a_recipe_agents_run_where_the_lead_works_stands_across_its_take_in(fact
 )
 def test_after_change_of_a_chat(factory, project, chat, said):
     with factory() as s:
-        s.get_one(Project, "p").after_change = project
+        app_settings(s).after_change = project
         conversation = s.get_one(Conversation, "c")
         conversation.after_change = chat
         assert proof.after_change_of(s, conversation, s.get_one(Run, "r")) == said
@@ -894,7 +1001,7 @@ def test_a_recipe_turn_follows_the_recipe_not_the_chats_switch(factory):
         run.teams = [{"team_id": "t", "name": "Backend / API"}]
         conversation.after_change = "off"
         assert proof.after_change_of(s, conversation, run) == "check"
-        s.get_one(Project, "p").after_change = "nothing"
+        app_settings(s).after_change = "nothing"
         conversation.after_change = "on"
         assert proof.after_change_of(s, conversation, run) == "nothing"
 
@@ -974,10 +1081,10 @@ def test_security_path_words_are_whole_words(path, touches):
     assert bool(proof.review_reasons([_change(path, 1)], "").security) is touches
 
 
-def test_the_projects_page_says_the_reviewers_size_as_the_gate_reads_it():
-    from app.shapes.schemas import ProjectOut
+def test_settings_say_the_reviewers_size_as_the_gate_reads_it():
+    from app.shapes.schemas_settings import AppSettingsOut
 
-    fields = ProjectOut.model_fields
+    fields = AppSettingsOut.model_fields
     assert (fields["review_lines"].default, fields["review_files"].default) == (
         proof.BIG_LINES,
         proof.BIG_FILES,

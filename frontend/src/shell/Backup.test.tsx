@@ -20,7 +20,7 @@ function server(staged: unknown = { staged: null, failed: null }, restore: () =>
   return asked
 }
 
-// (In Settings › The app since tek-ev: in sight, no button to open it.)
+// (In Settings › Your data since tek-ev: in sight, no button to open it.)
 const open = async () => screen.getByRole('region', { name: 'Your data' })
 
 test('Export everything is a POST to the export, saved with no key in its address, secrets left out unless the box is ticked; a refusal is said here', async () => {

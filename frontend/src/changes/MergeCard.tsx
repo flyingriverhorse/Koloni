@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type SpawnDecision } from '../agents/SpawnApproval'
-import { errorText } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { CommitStep } from './CommitStep'
 import { isKept } from './copies'
@@ -200,20 +199,10 @@ function howItWent(check: NonNullable<Merge['check']>, ran: boolean) {
 }
 
 /**
- * The project's check command, run in the agent's copy on what the card would take: how it went,
- * as far as that is known - and where commands are asked about, the button that starts it.
+ * The project's check command, run in the agent's copy on what the card would take, before the card asks (slice 3b:
+ * by the rule each test line runs by - no button starts it): how it went, as far as that is known, and where it runs.
  */
-function Check({
-  merge,
-  onRun,
-  onBranch = false,
-}: {
-  merge: Merge
-  onRun?: { off: boolean; run: () => Promise<void> }
-  onBranch?: boolean
-}) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+function Check({ merge, onBranch = false }: { merge: Merge; onBranch?: boolean }) {
   const check = merge.check
   if (!check)
     return (
@@ -231,46 +220,20 @@ function Check({
     )
   const ran = check.state === 'passed' || check.state === 'failed'
 
-  async function run() {
-    if (!onRun) return
-    setBusy(true)
-    setError(null)
-    try {
-      await onRun.run()
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /** The button that runs it and where it runs, or why a kept copy's is not run. */
-  const actions = () =>
-    onRun ? (
-      <div className="change-actions">
-        <button
-          type="button"
-          className="btn btn-small"
-          disabled={busy || onRun.off || check.state === 'running'}
-          onClick={run}
-        >
-          {ran ? 'Run the test again' : 'Run the test'}
-        </button>
-        <span className="muted cmd-approval-note">
-          {onBranch
-            ? "It runs in the branch's worktree, on what is committed there; what it writes is not merged. "
-            : "It runs in the copy, on what Take in would take. What it writes to the copy's own files is put back afterwards; "}
-          the dependency folders linked into {onBranch ? 'the worktree' : 'the copy'} (node_modules, .venv, venv) are
-          the project's own, and what it writes there stays.
-        </span>
-      </div>
-    ) : (
-      isKept(merge) && (
-        <div className="muted cmd-approval-note">
-          The test is not run on a kept copy: its dependency folders are no longer linked.
-        </div>
-      )
-    )
+  /** Where it runs, or why a kept copy's is not run. */
+  const where = isKept(merge) ? (
+    <div className="muted cmd-approval-note">
+      The test is not run on a kept copy: its dependency folders are no longer linked.
+    </div>
+  ) : (
+    <div className="muted cmd-approval-note">
+      {onBranch
+        ? "It runs in the branch's worktree, on what is committed there; what it writes is not merged. "
+        : "It runs in the copy, on what Take in would take. What it writes to the copy's own files is put back afterwards; "}
+      the dependency folders linked into {onBranch ? 'the worktree' : 'the copy'} (node_modules, .venv, venv) are the
+      project's own, and what it writes there stays.
+    </div>
+  )
 
   return (
     <div className="merge-files" role="group" aria-label="Test">
@@ -280,6 +243,7 @@ function Check({
       {ran && check.stale && (
         <div className="muted cmd-approval-note">
           This result is of an earlier state: the files have changed since the test ran.
+          {!isKept(merge) && ' Take in runs it again first.'}
         </div>
       )}
       {check.output && (
@@ -291,12 +255,7 @@ function Check({
       {check.state === 'running' && (
         <div className="muted cmd-approval-note">Take in and Discard wait until the test is over.</div>
       )}
-      {actions()}
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
+      {where}
     </div>
   )
 }
@@ -507,8 +466,8 @@ function wayField(
         {branch.pr_off && <span className="muted"> — not now: {branch.pr_off}</span>}
       </label>
       <div className="muted cmd-approval-note">
-        Kept for this project; Settings › This project › When the work is done can change it. A pull request lets KOLONİ
-        push this project's finished branches to GitHub - it never merges one.
+        Kept for this project; the Project page can change it. A pull request lets KOLONİ push this project's finished
+        branches to GitHub - it never merges one.
       </div>
     </fieldset>
   )
@@ -548,8 +507,6 @@ interface Props {
   /** Take in (with whose side is taken of each file that clashes, and what the card shows) or Discard. */
   /** `said`: of a branch's card, keep the branch, and which way it goes (K-dal-takim D2) - only where there is one. */
   onDecide: (decision: SpawnDecision, choices?: Choices, shown?: Shown, said?: BranchSaid) => Promise<void>
-  /** Run the project's check command on what the card would take. */
-  onCheck?: (choices: Choices) => Promise<void>
   /** Commit the files that were taken, with this message. */
   onCommit?: (message: string, hooks?: 'with' | 'without') => Promise<void>
   /** K-devam-butce: the agent stopped at a step limit in a turn still open - Continue gives it this many more steps. */
@@ -581,7 +538,6 @@ export function MergeCard({
   unfinished = false,
   also = '',
   onDecide,
-  onCheck,
   onCommit,
   onContinue,
 }: Props) {
@@ -662,7 +618,7 @@ export function MergeCard({
       ))}
       <div className="muted cmd-approval-note">
         {unsaid > 0
-          ? `Say whose side is taken of ${unsaid === 1 ? 'this file' : `each of these, ${unsaid} still`}: until then nothing is taken in${merge.check && !kept ? ', and the test does not run' : ''}.`
+          ? `Say whose side is taken of ${unsaid === 1 ? 'this file' : `each of these, ${unsaid} still`}: until then nothing is taken in${merge.check && !kept ? ', and Take in runs its test on what you chose first' : ''}.`
           : 'Take in takes what you chose.'}{' '}
         Nothing is chosen for you; which side is newer is only said.
       </div>
@@ -717,13 +673,7 @@ export function MergeCard({
       {heads()}
       {groups()}
       {notOffered(got)}
-      {open > 0 && (
-        <Check
-          merge={merge}
-          onBranch={!!branch}
-          onRun={!kept && onCheck ? { off: unsaid > 0, run: () => onCheck(said) } : undefined}
-        />
-      )}
+      {open > 0 && <Check merge={merge} onBranch={!!branch} />}
       {branch && branchParts(branch)}
       {copyNote(merge, name, kept, !!branch)}
     </DecisionCard>

@@ -1,7 +1,6 @@
-"""Files the user attached (slice 85b): what a step sends of them, what an agent is told and
-reads of them, where they are saved, and the files handed between agents; and, beside them,
-recall's output and the shared notes an agent reads - `AttachmentsMixin`.
-"""
+"""Files the user attached: what a step sends of them, what an agent is told and reads of them,
+where they are saved, and the files handed between agents; and, beside them, recall's output and
+the shared notes an agent reads - `AttachmentsMixin`."""
 
 import asyncio
 import contextlib
@@ -74,7 +73,10 @@ def _sent_files(history: list[dict]) -> list[dict]:
 
 
 class AttachmentsMixin:
-    # --- files the user attached (slice 85b) ---------------------------------
+    """The files the user attached, recall's output and the shared notebook, as the runner uses
+    them."""
+
+    # --- files the user attached ---------------------------------
 
     async def _sent_with_files(
         self: "AgentRunner",
@@ -134,7 +136,7 @@ class AttachmentsMixin:
             return result
 
     def _files_of(self: "AgentRunner", session: Session, ctx: Ctx) -> list[Attachment]:
-        """The files an agent may read and hand on: the Lead, those sent with the chat's
+        """The files an agent may read and hand on: the Orchestrator, those sent with the chat's
         messages; a sub-agent, those handed to it. Not a video's frames: they go with it."""
         rows = session.scalars(
             select(Attachment)
@@ -154,12 +156,15 @@ class AttachmentsMixin:
         ctx: Ctx,
         in_result: bool = False,
     ) -> tuple[set[str], str | None, int]:
-        """What this agent's model is sent as it is besides text: what was said or found
-        it takes (`catalog.inputs`), by a client that sends files - an API's, or a CLI's with
-        an image input of its own (`IMAGE_CLIS`). And the name of a CLI that has none, whose
-        model is sent nothing whatever it takes; and the largest picture it is sent.
-        `in_result` (B-344): a picture in a CLI session's MCP tool result, which every
-        session CLI is handed, as base64."""
+        """What this agent's model is sent as it is besides text; returns (kinds, CLI name,
+        largest picture). The kinds are what was said or found it takes (`catalog.inputs`), by a
+        client that sends files - an API's, or a CLI's with an image input of its own
+        (`IMAGE_CLIS`); a model nobody described is sent an image once, and what it does is
+        learned; video only where the provider is OpenAI-compatible. The name is of a CLI that
+        has no such input, whose model is sent nothing whatever it takes (None otherwise). The
+        largest picture is in bytes: `attachments.MAX_SENT`, or three quarters of it for Claude
+        Code and for `in_result`, as its base64 is a third larger. `in_result`: the picture is in
+        a CLI session's MCP tool result, which every session CLI is handed, as base64."""
         provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
         if provider is None:
             return set(), None, attachments.MAX_SENT
@@ -191,11 +196,15 @@ class AttachmentsMixin:
         now: bool,
         off: frozenset[str] = frozenset(),
     ) -> tuple[str, list[dict], dict[str, str]]:
-        """What an agent is told of files - a line each - and those its model is sent as
-        they are. `now`: they came with this turn's message; then also, for each picture
-        or video, what became of it for this agent's model, in words for its card.
-        shortcut: an earlier turn's images are told of, not sent again at every step; send
-        them again if a Lead is seen to need an old one."""
+        """What an agent is told of files - a line each - and those its model is sent as they
+        are; returns (lines, files sent, what became of each). `now`: they came with this turn's
+        message; then also, for each picture or video, what became of it for this agent's model,
+        in words for its card. `off`: the tools not offered to the agent (a line says to read the
+        file with read_attachment only where that is not in it). A program is told of by its name
+        and size only - it is never read or run - and a secret file (by its name) is not pointed
+        to read_attachment.
+        shortcut: an earlier turn's images are told of, not sent again at every step; send them
+        again if an Orchestrator is seen to need an old one."""
         takes, without, most = self._takes(session, ctx)
         who = _who(ctx)
         seen: dict[str, str] = {}
@@ -379,6 +388,12 @@ class AttachmentsMixin:
             session.commit()
 
     def _read_attachment(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """Read an attached file for an agent: its text from line `start`, a page at a time
+        (`attachments.page`). A program or script, a secret file (by its name: keys, passwords),
+        an image or a video gives a sentence saying why no text is given; so does a file with no
+        text kept. A framed file (a GitHub issue's) keeps its frame's first line, and the note
+        before it, on every page. ToolError for a missing name or a file the agent has not been
+        given."""
         name, start = args.get("name"), args.get("start", 1)
         if not isinstance(name, str) or not name.strip():
             raise ToolError("missing required argument: name")
@@ -405,12 +420,13 @@ class AttachmentsMixin:
         return ("\n".join(head) + "\n" if framed else "") + attachments.page(text, start)
 
     def _recall_output(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """K-gecmis-zengin: the whole output of an earlier call, by its id - a command's as it was
-        kept (hidden again: `OutputMask`), any other's result as it was shown. Only of what this
-        agent's history could hold: this conversation, its topic, no side of a comparison that
-        is not its own (`topics.in_history`) - and, below the lead, its own (its chain's) calls
-        and its leads'. The id is the model's word; the rest is the run's. Not what `recallable`
-        keeps back."""
+        """The output of an earlier call, by its id, from line `start` a page at a time: a
+        command's as it was kept (hidden again: `OutputMask`), any other call's result as it was
+        shown. Only of what this agent's history could hold: this conversation, its topic, no
+        side of a comparison that is not its own (`topics.in_history`) - and, for a sub-agent,
+        only its own calls (with its chain's, where it goes on from an earlier agent) and the
+        Orchestrator's. The id is the model's word; the rest is the run's. Not what `recallable`
+        keeps back. Outside text that read like orders keeps its note on every page."""
         wanted, start = args.get("id"), args.get("start", 1)
         if not isinstance(wanted, str) or not wanted.strip():
             raise ToolError("missing required argument: id")
@@ -438,8 +454,9 @@ class AttachmentsMixin:
         self: "AgentRunner", ctx: Ctx, wanted: str
     ) -> tuple[ToolCall, Command | None]:
         """`_recall_output`'s call by its id, and its command: held to what this agent's history
-        could hold and to what `recallable` gives again - 0.1.8: command_output's too, by its
-        command's call. A ToolError where it is not to be given."""
+        could hold and to what `recallable` gives again. command_output is held to it too, by the
+        id of the run_command call that started the command it reads (`_serving_call`). A
+        ToolError where it is not to be given."""
         # (One answer for an id that is not there and one that is not its own: nothing to tell.)
         unknown = ToolError("no earlier output of this conversation has that id")
         if not re.fullmatch(r"[0-9a-f]{32}", wanted):
@@ -490,12 +507,11 @@ class AttachmentsMixin:
         return call, command
 
     async def _save_attached(self: "AgentRunner", ctx: Ctx) -> None:
-        """The user's "Save these to the project too" (slice 23), done by KOLONİ before the
-        Lead's first step: each file a new one in docs/attachments/, as an ordinary change -
-        no card, the tick was the user's word (but one at every level for a name later turns
-        would obey), on the change record, undone with the turn. Under a name no file there
-        has, vetted as any written name is; a program and a secret file (by its name) are not
-        saved."""
+        """The user's "Save these to the project too", done by KOLONİ before the Orchestrator's
+        first step: each file a new one in docs/attachments/, as an ordinary change - no card,
+        the tick was the user's word (but one at every level for a name later turns would obey),
+        on the change record, undone with the turn. Under a name no file there has, vetted as any
+        written name is; a program and a secret file (by its name) are not saved."""
         with self._factory() as session:
             wanted = [one for one in self._files_of(session, ctx) if one.keep_in_project]
             session.expunge_all()
@@ -567,11 +583,11 @@ class AttachmentsMixin:
             session.commit()
 
     def _read_notes(self: "AgentRunner", ctx: Ctx) -> str:
-        """The notebook as this agent knows it: what it wrote and what it was handed.
-        What it has not been handed yet is not repeated here: it reaches the agent once,
-        the usual way, right after this result. In a job's turn (0.1.10: a story's, a To-do
-        task's, a night's job's) the job's notebook follows, for every agent of it - in place
-        of the Lead's notebook of the turn before, which a plain chat's Lead is given."""
+        """The notebook as this agent knows it: what it wrote and what it was handed. What it has
+        not been handed yet is not repeated here: it reaches the agent once, the usual way, right
+        after this result. In a job's turn (a story's, a To-do task's, a night's job's) the job's
+        notebook follows, for every agent of it - in place of the Orchestrator's notebook of the
+        turn before, which a plain chat's Orchestrator is given."""
         with self._factory() as session:
             seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
             reads = self._reader(session, ctx)
@@ -587,8 +603,8 @@ class AttachmentsMixin:
                     select(Agent.id, Agent.name).where(Agent.run_id == ctx.run_id)
                 ).all()
             )
-            # (The Lead's, of every team: the whole turn's, then a team's together, in the chat's
-            # order of its teams.)
+            # (The Orchestrator's, of every team: the whole turn's, then a team's together, in the
+            # chat's order of its teams.)
             order = (
                 {team.id: at for at, (_row, team, _lead) in enumerate(self._rows(session, ctx.cid))}
                 if ctx.depth == 0
@@ -622,7 +638,7 @@ class AttachmentsMixin:
                 if book is not None
                 else ""
             )
-            # The Lead was given a short block of the turn before (`board.pushed`): here is all.
+            # The Orchestrator got a short block of the turn before (`board.pushed`): here is all.
             before = self._notes_before(session, ctx) if ctx.depth == 0 and book is None else []
             if before:
                 names |= dict(
@@ -643,7 +659,7 @@ class AttachmentsMixin:
 
     @staticmethod
     def _notes_before(session, ctx: Ctx) -> list[BoardPost]:
-        """The notebook of the turn before this one in the Lead's history (of its topic)."""
+        """The notebook of the turn before this one in the Orchestrator's history (of its topic)."""
         turn = session.get(Run, ctx.run_id)
         topic_id = turn.topic_id if turn else None
         turns = list(
@@ -672,12 +688,12 @@ class AttachmentsMixin:
         )
 
     def _noted_for_team(self: "AgentRunner", session, ctx: Ctx, team_id: str) -> str:
-        """K-devir-5: what a team's new lead is given of the notebook of the turn before
-        (`_notes_before`): the notes a team's lead wrote for this team or for every team, and
-        what a room between teams decided before 0.1.10 (KOLONİ's note of it) - not KOLONİ's note
-        of the
-        turn's end (the Lead has that, `board.pushed`), nor the user's (their words stand in
-        the history as they were). Newest first, at most `board.FOR_TEAM_MOST`; "" for none."""
+        """What a team's new lead is given of the notebook of the turn before (`_notes_before`):
+        the notes a team's lead wrote for this team or for every team, KOLONİ's note of a round
+        of candidates (`evolve.ROUND_RESULT`), and what a room between teams decided (KOLONİ's
+        note of it, which an older chat's turn may have) - not KOLONİ's note of the turn's end
+        (the Orchestrator has that, `board.pushed`), nor the user's (their words stand in the
+        history as they were). Newest first, at most `board.FOR_TEAM_MOST`; "" for none."""
         before = self._notes_before(session, ctx)
         if not before:
             return ""
@@ -694,7 +710,7 @@ class AttachmentsMixin:
             for post in reversed(before)
             if (post.agent_id in by_lead and (post.everyone or post.team_id == team_id))
             or (post.koloni and post.content.startswith("The room between "))
-            or (post.koloni and post.content.startswith(evolve.ROUND_RESULT))  # (K-evrim)
+            or (post.koloni and post.content.startswith(evolve.ROUND_RESULT))  # (a round's note)
         ][: board.FOR_TEAM_MOST]
         if not posts:
             return ""

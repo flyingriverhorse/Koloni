@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { Board, Project, Provider } from '../api/types'
+import type { Board, Provider } from '../api/types'
 import { ModelsPage } from '../models/ModelsPage'
-import { ProjectSettings } from '../shell/ProjectSettings'
+import { renderApp } from '../shell/appHarness'
 import { ConflictStrip } from './ConflictStrip'
 
 type BoardAgent = Board['conversations'][number]['agents'][number]
@@ -84,73 +84,13 @@ test('both conversations that want one file show it above themselves; another sh
 
 // --- the limits ----------------------------------------------------------------------------------
 
-const project: Project = {
-  id: 'p',
-  name: 'demo',
-  root_path: 'C:/demo',
-  created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
-  search_url: null,
-  search_order: 'builtin',
-  search_agy: false,
-  notify_desktop: false,
-  turn_token_limit: null,
-  max_agents: null,
-  continue_steps: 25,
-  longest_command: 10,
-  monthly_budget: null,
-  measure_command: null,
-  after_change: 'check',
-  fix_rounds: 2,
-  stronger_model: true,
-  check_kinds: {},
-  review_lines: 80,
-  review_files: 3,
-  after_change_from_off: false,
-  tests_found: {},
-  tests_look: null,
-  test_commands: {},
-  full_auto_check: 'ask',
-  full_auto_judge: true,
-  judge_words: false,
-  judge_risky: 'refuse',
-  disposable_deletes: false,
-  memory_links: [],
-  git_commit: false,
-  finish_way: null,
-  auto_notes: false,
-  suggest_tasks: true,
-  suggest_tier: 'fast',
-  day_note_at: null,
-  also_in: [],
-  read_in: [],
-  teams_mode: 'none',
-  teams: [],
-  hide_secrets: true,
-  canary: true,
-  lead_work: 'delegates',
-  when_away: 'waits',
-  away_minutes: 10,
-  spawn_approval: 'auto',
-  spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
-  discussion_budget: null,
-  pass_env: null,
-  held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
-}
-
-test('how many agents may be at work in the project is set in its settings: a whole number, or none', async () => {
+test('how many agents may be at work in all of KOLONİ is set in Settings: a whole number, or none (0.1.11)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const base = { dockerAvailable: true, dockerError: null, desktopAvailable: true, onClose: vi.fn(), onSave }
-  // (Its section's Save sends that section alone: the Commands section's three fields are not in it.)
+  // (Its section's Save sends that section alone.)
   const sent = {}
-  const { unmount } = render(<ProjectSettings {...base} project={project} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
-  const field = screen.getByLabelText('At most this many agents at work in this project')
+  const { unmount } = renderApp(onSave, {}, { section: 'limits' })
+  const field = screen.getByLabelText('At most this many agents at work')
+  expect(field).toHaveAccessibleDescription(/Counted over all of KOLONİ’s chats together\./)
   expect(field).toHaveValue('')
   for (const bad of ['0', '-1', '1.5', 'two', '1001']) {
     await userEvent.clear(field)
@@ -164,40 +104,17 @@ test('how many agents may be at work in the project is set in its settings: a wh
   expect(onSave).toHaveBeenLastCalledWith({ ...sent, max_agents: 4 })
   unmount()
   // One that is set is shown; left as it is, it is not sent; emptied, it is taken away.
-  render(<ProjectSettings {...base} project={{ ...project, max_agents: 4 }} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
-  expect(screen.getByLabelText('At most this many agents at work in this project')).toHaveValue('4')
+  renderApp(onSave, { max_agents: 4 }, { section: 'limits' })
+  expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('4')
   // (left as it is, there is nothing to save: no Save)
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(onSave).toHaveBeenCalledTimes(1)
-  await userEvent.clear(screen.getByLabelText('At most this many agents at work in this project'))
+  await userEvent.clear(screen.getByLabelText('At most this many agents at work'))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ ...sent, max_agents: null })
 })
 
-test('K-devam-butce: how many more steps Continue gives is set beside it, a whole number from 1 to 200', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const base = { dockerAvailable: true, dockerError: null, desktopAvailable: true, onClose: vi.fn(), onSave }
-  render(<ProjectSettings {...base} project={project} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
-  const field = screen.getByLabelText('Continue gives this many more steps')
-  expect(field).toHaveValue('25')
-  expect(
-    screen.getByText(/What Continue gives an agent stopped at a step limit.*a fresh app step limit instead/),
-  ).toBeInTheDocument()
-  // (left as it is, there is nothing to save: no Save)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  for (const bad of ['', '0', '201', '2.5']) {
-    await userEvent.clear(field)
-    if (bad) await userEvent.type(field, bad)
-    expect(field).toBeInvalid()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  }
-  await userEvent.clear(field)
-  await userEvent.type(field, '40')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ continue_steps: 40 })
-})
+// (K-devam-butce's Continue steps: the Project page's since 0.1.11, ProjectPage.test.tsx.)
 
 test('a provider’s own limit is set on the Models page and sent only when it was changed', async () => {
   const local: Provider = {

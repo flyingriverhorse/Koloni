@@ -28,4 +28,4 @@ language you speak; it also sets the language answers are read in.
   a paid key it does not."
 - "KOLONİ keeps no sound and sends none anywhere."
 
-Voice settings are kept in this browser: Settings › The app › **Voice**.
+Voice settings are kept in this browser: Settings › **Voice**.

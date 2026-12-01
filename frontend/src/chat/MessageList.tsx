@@ -119,8 +119,6 @@ interface Props {
     shown?: Shown,
     said?: BranchSaid,
   ) => Promise<void>
-  /** Run the project's check command on what an agent's card would take. */
-  onCheckMerge?: (mergeId: string, choices: Choices) => Promise<void>
   /** Commit the files that were taken from an agent, with this message. */
   onCommitMerge?: (mergeId: string, message: string, hooks?: 'with' | 'without') => Promise<void>
   onAnswer?: (questionId: string, answer: string) => Promise<void>
@@ -437,7 +435,6 @@ export function SubtreeRequests({
             name={inside.get(m.agent_id)?.name || 'Agent'}
             unfinished={inside.get(m.agent_id)?.status === 'failed'}
             onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
-            onCheck={choices => on.onCheckMerge(m.id, choices)}
             onCommit={(message, hooks) => on.onCommitMerge(m.id, message, hooks)}
             onContinue={
               continueSteps != null && canContinue(state, m)
@@ -662,7 +659,6 @@ function turnCard(
           merge={row.item}
           {...mergeSaid(state, row.item)}
           onDecide={(...said) => on.onDecideMerge(row.item.id, ...said)}
-          onCheck={choices => on.onCheckMerge(row.item.id, choices)}
           onCommit={(message, hooks) => on.onCommitMerge(row.item.id, message, hooks)}
           onContinue={
             continueSteps != null && canContinue(state, row.item)
@@ -954,7 +950,6 @@ export function MessageList({
   onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
-  onCheckMerge = async () => {},
   onCommitMerge = async () => {},
   onAnswer = async () => {},
   onOpenDiscussion = () => {},
@@ -977,7 +972,6 @@ export function MessageList({
     onDecideSpawn,
     onDecideRole,
     onDecideMerge,
-    onCheckMerge,
     onCommitMerge,
     onAnswer,
   }
@@ -1100,7 +1094,6 @@ export function MessageList({
             merge={clash}
             {...mergeSaid(state, clash)}
             onDecide={(...said) => onDecideMerge(clash.id, ...said)}
-            onCheck={choices => onCheckMerge(clash.id, choices)}
             onCommit={(message, hooks) => onCommitMerge(clash.id, message, hooks)}
           />
         )}
@@ -1391,7 +1384,6 @@ export function MessageList({
           onLoad={loadCompare}
           onDecide={decideCompare}
           onDecideMerge={onDecideMerge}
-          onCheckMerge={onCheckMerge}
           onCommitMerge={onCommitMerge}
         />
       )}

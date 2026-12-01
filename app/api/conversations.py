@@ -1,3 +1,8 @@
+"""Routes for chats (conversations): listing, creating, reading a snapshot, changing a chat's
+settings, deleting archived chats, and sending a message, which starts a turn.
+Raising a chat's level and most of its settings are taken only from the app's own page; a
+message from elsewhere is taken only in a chat at Ask."""
+
 import asyncio
 import contextlib
 import os
@@ -8,15 +13,19 @@ from sqlalchemy import bindparam, delete, func, literal_column, select, text, up
 from sqlalchemy.orm import Session
 
 from app.agent import NEW_CONVERSATION, TERMINAL, announce, folders_of, prune_commit_sides
-from app.api.deps import get_session, require_origin, require_own_origin
+from app.api.deps import (
+    from_own_page,
+    get_session,
+    is_own_page,
+    require_origin,
+    require_own_origin,
+)
 from app.api.projects import checked_folders
 from app.api.providers import apply_choice
 from app.api.stories import branch_of
 from app.api.teams import chat_rows
 from app.api.usage import over_budget
 from app.db.models import (
-    FOLLOWED,
-    SPAWN,
     Agent,
     AllowedCommand,
     AllowedWeb,
@@ -57,6 +66,7 @@ from app.shapes.schemas import (
     ConversationPatch,
     ConversationsDeletedOut,
     ConversationsDeleteIn,
+    NewChatIn,
     SnapshotOut,
     TopicOut,
     TopicPatch,
@@ -92,11 +102,27 @@ from app.workspace import attachments, named_folders, project_map
 router = APIRouter(prefix="/api", tags=["conversations"])
 # The permission levels, from the one that asks most to the one that asks nothing.
 LEVELS = ("ask", "auto_edit", "full_auto")
-# What a chat of a project does not set itself: its project's, in Settings › This project (tek-ev).
-PROJECT_WIDE = {*FOLLOWED, "lead_work", "lead_hands_code"}
+# Each level as the page names it under the message box (`chat/levels.ts` LEVELS).
+LEVEL_NAMES = {
+    "ask": "Ask before changes",
+    "auto_edit": "Auto-edit files",
+    "full_auto": "Full auto",
+}
+# A chat above the level the box showed as the user acted (`refuse_above_shown`).
+ABOVE_SHOWN = (
+    "Nothing was done: this chat is at {now} now, and the box showed {shown}. "
+    "Look at the level under the message box, then try again."
+)
+# A level raised while what a message from no page started is open (`_no_page_turn_open`).
+NO_PAGE_TURN_OPEN = (
+    "The permission level cannot be raised yet: a message in this chat did not come from "
+    "KOLONİ's own page, and what it started is not over - its turn, the plan it wrote, or that "
+    "plan's work. Stop it, turn the plan down, or let it end; then raise the level."
+)
 
 
 def _conversation(session: Session, conversation_id: str) -> Conversation:
+    """The conversation row, or 404."""
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise HTTPException(404, "conversation not found")
@@ -104,6 +130,8 @@ def _conversation(session: Session, conversation_id: str) -> Conversation:
 
 
 def _listed(session: Session, *where) -> list[dict]:
+    """The conversations that match `where`, latest first, each with whether a kept working copy
+    waits (`kept`), whether the user wrote in it (`wrote`) and its To-do task (`backlog_task`)."""
     found = session.scalars(
         select(Conversation).where(*where).order_by(Conversation.updated_at.desc())
     ).all()
@@ -116,7 +144,7 @@ def _listed(session: Session, *where) -> list[dict]:
             .where(Run.conversation_id.in_([one.id for one in found]))
         )
     )
-    # The ones the user wrote in: the first steps are done once one is (0.1.0-ilk-calistirma).
+    # The ones the user wrote in: the first steps are done once one is.
     wrote = set(
         session.scalars(
             select(Run.conversation_id)
@@ -132,7 +160,7 @@ def _listed(session: Session, *where) -> list[dict]:
         )
     )
     waits = backlog.waiting(session, tasks) | backlog.not_in(session, tasks)
-    # (A chat holds many since 0.1.8: its mark is the one at work, else the first queued, else
+    # (A chat holds many: its mark is the one at work, else the first queued, else
     # the latest it worked on - the last of each chat's in this order wins.)
     tasks.sort(
         key=lambda task: (task.status == "doing", task.place is not None, -(task.place or 0))
@@ -154,22 +182,49 @@ def _listed(session: Session, *where) -> list[dict]:
 
 @router.get("/conversations", response_model=list[ConversationListed])
 async def list_every_conversation(session: Session = Depends(get_session)):
-    """The chats of every folder, and those of none (slice 86a), the latest first."""
+    """The chats of every folder, and those of none, the latest first."""
     return _listed(session)
 
 
 @router.get("/projects/{project_id}/conversations", response_model=list[ConversationListed])
 async def list_conversations(project_id: str, session: Session = Depends(get_session)):
+    """The chats of one folder, the latest first."""
     return _listed(session, Conversation.project_id == project_id)
 
 
-def _made(session: Session, project_id: str | None) -> dict:
+def _made(
+    request: Request, session: Session, project_id: str | None, body: NewChatIn | None
+) -> dict:
+    """A new chat as Settings › How agents work › A new chat starts with says (`new_chat`) - its
+    level only where the request is from the app's own page: one that says nothing of where it
+    is from (a command an agent runs against the app's address) is not the user's, and its chat
+    starts at Ask before changes (as `_back` and `_users_own_message`; raising a chat's level is
+    the user's alone, `patch_conversation`). What the page picked for it (`NewChatIn`) is taken
+    in place of Settings'; from elsewhere only Plan first on, which narrows."""
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
-    conversation = new_chat(session, project)
+    own = is_own_page(request)
+    conversation = new_chat(session, project, own)
+    if body is not None:
+        _picked(session, conversation, body, own)
     session.commit()
     return conversation_out(conversation)
+
+
+def _picked(session: Session, conversation: Conversation, body: NewChatIn, own: bool) -> None:
+    """Apply what the page picked for a new chat; from elsewhere only Plan first on counts."""
+    if body.plan_first is not None and (own or body.plan_first):
+        conversation.plan_first = body.plan_first
+    if not own:
+        return
+    if body.permission_mode is not None:
+        conversation.permission_mode = body.permission_mode
+    if body.lead_auto is not None:
+        conversation.lead_auto = body.lead_auto
+    if "lead_effort" in body.model_fields_set:
+        conversation.lead_effort = body.lead_effort
+    apply_choice(session, conversation, body)  # (refused as a chat's own choice is: no chat)
 
 
 @router.post(
@@ -178,9 +233,11 @@ def _made(session: Session, project_id: str | None) -> dict:
     status_code=201,
     dependencies=[Depends(require_origin)],
 )
-async def create_chat(body: ConversationIn | None = None, session: Session = Depends(get_session)):
-    """A chat in a folder that is known, or with none: a plain chat (slice 86a)."""
-    return _made(session, body.project_id if body else None)
+async def create_chat(
+    request: Request, body: ConversationIn | None = None, session: Session = Depends(get_session)
+):
+    """A chat in a folder that is known, or with none: a plain chat."""
+    return _made(request, session, body.project_id if body else None, body)
 
 
 @router.post(
@@ -189,8 +246,14 @@ async def create_chat(body: ConversationIn | None = None, session: Session = Dep
     status_code=201,
     dependencies=[Depends(require_origin)],
 )
-async def create_conversation(project_id: str, session: Session = Depends(get_session)):
-    return _made(session, project_id)
+async def create_conversation(
+    project_id: str,
+    request: Request,
+    body: NewChatIn | None = None,
+    session: Session = Depends(get_session),
+):
+    """A chat in the folder `project_id`."""
+    return _made(request, session, project_id, body)
 
 
 def _waits_in(session: Session, runs: list[Run]) -> set[str]:
@@ -381,8 +444,8 @@ async def snapshot(
         .order_by(Merge.created_at, literal_column("merges.rowid"))
     ).all()
     project = project_of(session, conversation)
-    # A search's card says it is asked for a secret only where its scope reaches one (B-44,
-    # B-316), as the card said it live (`command_out`: while it waits).
+    # A search's card says it is asked for a secret only where its scope reaches one,
+    # as the card said it live (`command_out`: while it waits).
     # shortcut: by the project folder, also for a working copy's command; the copy's own
     # if a copy is ever seen to hold a secret the project does not.
     folder = Path(project.root_path).resolve() if project is not None else None
@@ -395,7 +458,7 @@ async def snapshot(
             and search_reason(c.command, folder, c.cwd or ".")
         }
     )
-    # A change in the project whose file is not there now: deleted by hand since (B-55).
+    # A change in the project whose file is not there now: deleted by hand since.
     root = Path(project.root_path) if project else None
     gone = await asyncio.to_thread(
         lambda: {
@@ -492,10 +555,10 @@ def _left_in(session: Session, cid: str) -> str | None:
 
 
 def _move(session: Session, request: Request, conversation: Conversation, to: str | None):
-    """The chat's folder changes (slice 86a; None: no folder, a plain chat). The user's to
+    """The chat's folder changes (None: no folder, a plain chat). The user's to
     do from the app's own page; not while anything of it is at work, nor once it left
     something that holds a path in its folder - undoing a change would then write it into
-    the new one (the user: "taşınmasın")."""
+    the new one."""
     require_own_origin(request)
     new = session.get(Project, to) if to is not None else None
     if to is not None and new is None:
@@ -518,7 +581,7 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
     conversation.project_id = to
     if to is not None:
         # A site the chat kept with no folder becomes the folder's, one rule a site: Ask first
-        # where either says so - never unasked for being moved (K-tarayici-disari A3).
+        # where either says so - never unasked for being moved.
         for own in session.scalars(
             select(AllowedWeb).where(AllowedWeb.conversation_id == cid, AllowedWeb.kind == "page")
         ).all():
@@ -534,7 +597,7 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
             else:
                 held.ask_first = held.ask_first or own.ask_first
                 session.delete(own)
-    # K-39-betik: "Always run in this chat" was said of pages in the other folder: asked again here.
+    # "Always run in this chat" was said of pages in the other folder: asked again here.
     conversation.page_scripts = False
     conversation.part = None  # (a part of the other folder's map)
 
@@ -547,7 +610,7 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
 def delete_conversations(
     body: ConversationsDeleteIn, request: Request, session: Session = Depends(get_session)
 ):
-    """Archived conversations deleted for good (slice 76): their turns and all that hangs off
+    """Archived conversations deleted for good: their turns and all that hangs off
     them - messages, agents, their calls, changes and notes, events, and recall's index of
     what was said. The project's files and git are not touched, nor its memory: a record of
     one only stops pointing at it. One that is not archived, has a turn at work, or has
@@ -578,7 +641,7 @@ def delete_conversations(
 
 
 def _cli_sessions(session: Session, ids: list[str]) -> list:
-    """27: the Claude Code sessions their agents kept, to go with them (`_forget_files`)."""
+    """The Claude Code sessions their agents kept, to go with them (`_forget_files`)."""
     return list(
         session.scalars(
             select(Agent.cli_session)
@@ -590,7 +653,7 @@ def _cli_sessions(session: Session, ids: list[str]) -> list:
 
 def _forget_files(request: Request, session: Session, ids: list[str], kept: list) -> None:
     """KOLONİ's own files of conversations deleted, once their rows are gone: their CLI
-    sessions, their attachments (slice 85b), and what was kept of their taken files for a
+    sessions, their attachments, and what was kept of their taken files for a
     commit. Never a project's."""
     root = request.app.state.settings.runtime_root
     for one in filter(None, kept):  # (a JSON null is no session)
@@ -602,6 +665,8 @@ def _forget_files(request: Request, session: Session, ids: list[str], kept: list
 
 
 def _kept_from_deleting(session: Session, conversation: Conversation) -> str | None:
+    """Why a conversation is not deleted (not archived, a turn at work, changes still to take
+    in, Away jobs running, an open story's branch), or None."""
     if conversation.archived_at is None:
         return "archive it first: only an archived conversation is deleted"
     runs = select(Run.id).where(Run.conversation_id == conversation.id)
@@ -619,7 +684,7 @@ def _kept_from_deleting(session: Session, conversation: Conversation) -> str | N
 
 
 def _story_branch_here(session: Session, conversation: Conversation) -> str | None:
-    """0.1.8: why a chat holding an open story's branch is not deleted - its turns' records say
+    """Why a chat holding an open story's branch is not deleted - its turns' records say
     where the story's work is (`stories.branch_lead`), which Close the story goes on from."""
     for story in session.scalars(
         select(Story).where(Story.project_id == conversation.project_id, Story.closed_at.is_(None))
@@ -651,6 +716,8 @@ def _copy_waits(session: Session, runs) -> bool:
 
 def _delete_for_good(session: Session, ids: list[str]) -> None:
     # (A To-do task waiting in their queue, or due its fix round there, is back on To-do.)
+    """Delete the conversations and everything that hangs off them; a To-do task in their
+    queue goes back on To-do, and what points at them by id alone is kept, pointing nowhere."""
     for task in session.scalars(select(BacklogTask).where(BacklogTask.conversation_id.in_(ids))):
         backlog.set_flow(task, place=None, fix=None, held=None)
         if task.status == "doing" and task.away_run_id is None:
@@ -684,23 +751,13 @@ def _remove(session: Session, table, where) -> None:
     session.execute(delete(table).where(where))
 
 
-def _change_spawn(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
-    if body.model_fields_set.intersection(SPAWN):
-        # Whether opening a sub-agent asks, and how far a turn may grow: a plain chat's own, the
-        # user's to say from the app's own page - not an agent's command against its address.
-        require_own_origin(request)
-    if body.spawn_approval is not None:
-        conversation.spawn_approval = body.spawn_approval
-    if body.spawn_max_depth is not None:
-        conversation.spawn_max_depth = body.spawn_max_depth
-    if body.spawn_max_agents is not None:
-        conversation.spawn_max_agents = body.spawn_max_agents
-    if body.spawn_max_parallel is not None:
-        conversation.spawn_max_parallel = body.spawn_max_parallel
-
-
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
+    """Apply the Lead model switch, Plan first, After change and page scripts of a patch. The
+    Lead model switch and After change need the app's own page either way; Plan first only to
+    turn it off, page scripts only to turn them on."""
     if body.lead_auto is not None:
+        # Which model leads each turn, as the chat's model: the user's, from the app's own page.
+        require_own_origin(request)
         conversation.lead_auto = body.lead_auto
     if body.plan_first is not None:
         if conversation.plan_first and not body.plan_first:
@@ -709,39 +766,24 @@ def _change_switches(request: Request, conversation: Conversation, body: Convers
             require_own_origin(request)
         conversation.plan_first = body.plan_first
     if "after_change" in body.model_fields_set:
-        # S10: whether this chat's changes are checked - the user's word from the app's own
+        # Whether this chat's changes are checked - the user's word from the app's own
         # page, not an agent's command against its address (off, nothing checks its work).
         require_own_origin(request)
         conversation.after_change = body.after_change
     if body.page_scripts is not None:
         if body.page_scripts:
-            # K-39-betik: pages that run their scripts unasked - the user's leave, from the app's
+            # Pages that run their scripts unasked - the user's leave, from the app's
             # own page, not a framed page's or an agent's command against its address.
             require_own_origin(request)
         conversation.page_scripts = body.page_scripts
-    work = body.lead_work or (
-        None if body.lead_hands_code is None else "delegates" if body.lead_hands_code else "itself"
-    )
-    if work is not None:
-        if work != "delegates":
-            # Not delegating, the Lead writes files itself: the user's to allow from the app's
-            # own page, not a command's that an agent runs against the app's address.
-            require_own_origin(request)
-        conversation.lead_work = work
 
 
-def _change_away_and_teams(
+def _change_teams(
     session: Session, request: Request, conversation: Conversation, body: ConversationPatch
 ) -> None:
-    if body.when_away is not None or body.away_minutes is not None:
-        # Who answers for the user while they are away: theirs to say from the app's own page,
-        # not a command's that an agent runs against the app's address (K-vekil-karar).
-        require_own_origin(request)
-        conversation.when_away = body.when_away or conversation.when_away
-        if body.away_minutes is not None:
-            conversation.away_minutes = body.away_minutes
+    """Apply the teams a patch picks (the user's, from the app's own page)."""
     if body.teams_mode is not None or body.teams is not None:
-        # Which roles its agents may open: the user's to say, from the app's own page (62, 84b).
+        # Which roles its agents may open: the user's to say, from the app's own page.
         require_own_origin(request)
         mode = body.teams_mode or conversation.teams_mode
         rows = chat_rows(session, mode, body.teams)
@@ -755,32 +797,27 @@ def _change_away_and_teams(
             ]
 
 
-def _change_effort_and_limits(
-    request: Request, conversation: Conversation, body: ConversationPatch
-) -> None:
+def _change_effort(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
+    """Apply the Lead's effort level (the user's, from the app's own page)."""
     if "lead_effort" in body.model_fields_set:  # null: the Lead role's level
         # A higher level costs more: the user's to set from the app's own page.
         require_own_origin(request)
         conversation.lead_effort = body.lead_effort
-    if "discussion_budget" in body.model_fields_set:  # null takes the limit away
-        # As a project's limit on a turn's tokens: how much a discussion may spend is the
-        # user's to say from the app's own page, not a command's that an agent runs
-        # against the app's address.
-        require_own_origin(request)
-        conversation.discussion_budget = body.discussion_budget
 
 
 def _change_folders(
     session: Session, request: Request, conversation: Conversation, body: ConversationPatch
 ) -> None:
+    """Apply the folders to write in and to read in of a patch; adding either, or taking off
+    one to read in, needs the app's own page."""
     lists = [name for name in ("also_in", "read_in") if getattr(body, name) is not None]
     project = project_of(session, conversation) if lists else None
     for name in lists:
         given, had = getattr(body, name), getattr(conversation, name)
         added = [f for f in given if f not in had]
         if added or name == "read_in" and any(f not in given for f in had):
-            # Where its agents go unasked: the user's to add in "This chat's folders" (slice
-            # 86b), from the app's own page - not a command's that an agent runs against the
+            # Where its agents go unasked: the user's to add in "This chat's folders",
+            # from the app's own page - not a command's that an agent runs against the
             # app's address. So is taking off one to read in: inside one to write in, it
             # would be written in. Taking off one to write in only narrows: anybody's.
             require_own_origin(request)
@@ -803,8 +840,10 @@ def _change_folders(
 async def _change_part(
     session: Session, request: Request, conversation: Conversation, body: ConversationPatch
 ) -> None:
+    """Apply the part of the project's map whose AGENTS.md steers the agents: the user's, from
+    the app's own page; 422 for a part of no folder or one the map does not have."""
     if "part" in body.model_fields_set:
-        # K-buyuk-proje: which AGENTS.md steers its agents: the user's to say from the app's
+        # Which AGENTS.md steers its agents: the user's to say from the app's
         # own page. One of the map's parts as it is now (in a thread: a scan may take seconds).
         require_own_origin(request)
         project = project_of(session, conversation)
@@ -824,6 +863,46 @@ async def _change_part(
             raise HTTPException(422, str(exc)) from None
 
 
+def _no_page_turn_open(
+    session: Session, request: Request, conversation: Conversation, was: str
+) -> None:
+    """A level raised from `was` waits while a turn of a message sent from no page of the app is
+    open in the chat (`post_message`), or the work of a plan such a turn wrote (`approve_plan`),
+    or while that plan waits to be approved: taken at Ask, it would run above Ask - the level is
+    read at each command, not when a message comes. (A turn is open only in this process: a
+    restart interrupts it, and only the user's own is sent again. A plan waits on record.)"""
+    if LEVELS.index(conversation.permission_mode) <= LEVELS.index(was):
+        return
+    marks, runner = request.app.state.from_no_page, request.app.state.runner
+    mine = [run_id for run_id, chat in marks.items() if chat == conversation.id]
+    # Open: on record so, or its task in the runner not done (its row may say it is over
+    # first). Not held: the Scout's proposals after a turn's end - they only add to To-do.
+    on_record = set(
+        session.scalars(
+            select(Run.id).where(
+                Run.conversation_id == conversation.id, Run.status.not_in(TERMINAL)
+            )
+        )
+    )
+    held = [run_id for run_id in mine if run_id in on_record or runner.is_active(run_id)]
+    for run_id in set(mine) - set(held):
+        del marks[run_id]
+    # (Only the newest turn's plan can be approved: `approve_plan`.)
+    newest = session.scalars(
+        select(Run)
+        .where(Run.conversation_id == conversation.id)
+        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        .limit(1)
+    ).first()
+    waits = (
+        newest is not None
+        and not newest.by_user
+        and (newest.plan or {}).get("status") == "proposed"
+    )
+    if held or waits:
+        raise HTTPException(409, NO_PAGE_TURN_OPEN)
+
+
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationOut,
@@ -835,16 +914,14 @@ async def patch_conversation(
     request: Request,
     session: Session = Depends(get_session),
 ):
+    """Change a chat's title, folder, permission level, settings, archived mark or model.
+    From a request that does not say it is from the app's own page only the title, a lower
+    level, Plan first on, page scripts off and fewer folders to write in are taken; any other
+    change is 403 from there. A level other than Full auto is 409 while an agent works with its
+    own tools; a raised level is 409 while what a message from no page of the app started is
+    open (its turn, the plan it wrote, or that plan's work)."""
     conversation = _conversation(session, conversation_id)
-    moved = "project_id" in body.model_fields_set
-    if (body.project_id if moved else conversation.project_id) and (
-        PROJECT_WIDE & body.model_fields_set
-    ):
-        # tek-ev: every chat of a project follows its project's (`settings_of`) - one this very
-        # request moves into one too: its own would be read by nothing. A plain chat keeps its own.
-        raise HTTPException(
-            422, "set in Settings › This project: every chat of the project follows it"
-        )
+    was = conversation.permission_mode
     if body.title is not None:
         title = " ".join(body.title.split())
         if not title:
@@ -866,12 +943,13 @@ async def patch_conversation(
                 "about. Stop the turn before lowering the permission level.",
             )
         conversation.permission_mode = body.permission_mode
-    _change_spawn(request, conversation, body)
     _change_switches(request, conversation, body)
-    _change_away_and_teams(session, request, conversation, body)
-    _change_effort_and_limits(request, conversation, body)
+    _change_teams(session, request, conversation, body)
+    _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
     await _change_part(session, request, conversation, body)
+    # After the part's scan (a message may be taken while it is awaited), before anything stops.
+    _no_page_turn_open(session, request, conversation, was)  # (no await from here to commit)
     if body.archived is not None:
         # What the user keeps in view is theirs to say, from the app's own page.
         require_own_origin(request)
@@ -879,6 +957,10 @@ async def patch_conversation(
         if body.archived:  # (put away: what it left serving stops, and its tests gone on)
             request.app.state.runner.commands.stop_all(conversation_id)
             request.app.state.runner.stop_later(conversation_id)
+    if {"provider_id", "model_id"} & body.model_fields_set:
+        # The model that drives its agents - and the server its words go to: the user's to
+        # choose, from the app's own page, not a command's an agent runs against its address.
+        require_own_origin(request)
     apply_choice(session, conversation, body)
     # Putting it away, or back, is no activity of its: its place by last activity stays.
     if body.model_fields_set - {"archived"}:
@@ -897,7 +979,7 @@ async def patch_conversation(
 async def stop_team(
     conversation_id: str, team_id: str, request: Request, session: Session = Depends(get_session)
 ):
-    """The user's Stop on one of a chat's teams (slice 84b-2): its agents stop at their next
+    """The user's Stop on one of a chat's teams: its agents stop at their next
     step, its row says so; the other teams go on."""
     _conversation(session, conversation_id)
     if why := request.app.state.runner.stop_team(conversation_id, team_id):
@@ -912,7 +994,7 @@ async def stop_team(
     dependencies=[Depends(require_own_origin)],
 )
 def false_alarm(conversation_id: str, warning_id: int, session: Session = Depends(get_session)):
-    """The user's "False alarm" on a warning of text that read like orders (93-A4): counted
+    """The user's "False alarm" on a warning of text that read like orders: counted
     for its rule, once."""
     warning = injection.false_alarm(session, conversation_id, warning_id)
     if warning is None:
@@ -928,7 +1010,7 @@ def false_alarm(conversation_id: str, warning_id: int, session: Session = Depend
 async def finish_team(
     conversation_id: str, team_id: str, request: Request, session: Session = Depends(get_session)
 ):
-    """The user's Finish now on a chat team's running recipe (batch-17): its loop goes round no
+    """The user's Finish now on a chat team's running recipe: its loop goes round no
     more, and its work is at Ready for you with what was found so far."""
     _conversation(session, conversation_id)
     if why := request.app.state.runner.stop_team(conversation_id, team_id, finish=True):
@@ -972,7 +1054,7 @@ def new_turn(
 def requeued(
     session: Session, turn: Run, words: list[Message], spoken: list[dict | None]
 ) -> list[Run]:
-    """D2: words the user sent now into a turn none of whose steps read them (its Stop, its
+    """Words the user sent now into a turn none of whose steps read them (its Stop, its
     failure, a turn that never came to its loop: `AtWorkMixin._shut_door`), each into a turn of
     its own - queued, as After this turn would have put it: in the turn's topic, planned first
     where the chat plans first, with what it asked of a spoken answer (`spoken`, by word), the
@@ -1010,12 +1092,11 @@ def queue_or_start(session: Session, run: Run) -> None:
         run.status, run.started_at = "running", now()
 
 
-def _back(request: Request, session: Session, project: Project | None) -> bool:
-    """☾ Away: a message of the user's own (from the app's own page, not an agent's command)
-    ends the project's Away, its summary in the chat they went away from. Whether it did."""
-    if project is None or request.headers.get("origin") not in (
-        request.app.state.settings.allowed_origins
-    ):
+def _back(request: Request, session: Session, project: Project | None, own: bool) -> bool:
+    """Away: a message of the user's own (from the app's own page, `own`: not an agent's
+    command) ends the project's Away, its summary in the chat they went away from. Whether it
+    did."""
+    if project is None or not own:
         return False
     if (said := away.back(session, project.id)) is None:
         return False
@@ -1035,20 +1116,22 @@ def _queues_go_on(request: Request, session: Session, project_id: str | None, ba
 
 
 def _users_own_message(
-    request: Request, project: Project | None, conversation: Conversation, run: Run, content: str
+    project: Project | None, conversation: Conversation, run: Run, content: str, own: bool
 ) -> None:
-    # (A request that says nothing of where it is from is not taken for the user - see
-    # `require_own_origin`.)
-    if request.headers.get("origin") in request.app.state.settings.allowed_origins:
+    # (A request that says nothing of where it is from is not taken for the user: `own`, see
+    # `from_own_page`.)
+    """For a message from the user's own page: in a chat with a folder, folders it names are read
+    in from now on; the chat is no longer archived and its turn counts as the user's."""
+    if own:
         # A folder the user names in their own message is one this conversation reads in
         # from here on, with no card. (What anybody else names opens nothing.) A name in a
-        # message is no leave to change files there (B-52): a write is asked as anywhere outside.
+        # message is no leave to change files there: a write is asked as anywhere outside.
         # shortcut: one KOLONİ never opens is left out without a word here (the agent's call
         # says why); say so under the message if that leaves the user guessing.
         # (Not in a plain chat: a folder named there opens nothing - a file named there is
-        # read on a card, once: slice 86b.)
+        # read on a card, once.)
         if project is not None:
-            # The project itself is never one of its own (B-66): listed, a command from an
+            # The project itself is never one of its own: listed, a command from an
             # agent's working copy that names it would be offered the project to write in.
             opened = [
                 Path(project.root_path).resolve(),
@@ -1071,7 +1154,7 @@ def _users_own_message(
 
 
 def _attached(session: Session, added, message: Message, keep: bool) -> None:
-    """The files added to a message (slice 85b), with their frames, on it. (Not committed.)"""
+    """The files added to a message, with their frames, on it. (Not committed.)"""
     if added:
         session.flush()  # (the message's id)
         ids = [one.id for one in added]
@@ -1083,7 +1166,7 @@ def _attached(session: Session, added, message: Message, keep: bool) -> None:
 
 def _titled(session: Session, conversation: Conversation, said: str) -> None:
     """A chat named by its first message (`said`): not one named already - by the user, or by a
-    PATCH before its first message (R194). (Not committed.)"""
+    PATCH before its first message. (Not committed.)"""
     first = (
         session.scalar(
             select(Message.id).where(Message.conversation_id == conversation.id).limit(1)
@@ -1095,6 +1178,15 @@ def _titled(session: Session, conversation: Conversation, said: str) -> None:
         conversation.title = title_from(said) or conversation.title
 
 
+def refuse_above_shown(conversation: Conversation, shown: str | None) -> None:
+    """The level the page's box showed as the user sent, or started work (`shown_level`): a chat
+    above it takes nothing - it was raised meanwhile (a pick in flight, another tab). 409, before
+    anything is written. Left out (a script, an older page): as before."""
+    if shown and LEVELS.index(conversation.permission_mode) > LEVELS.index(shown):
+        now_at = LEVEL_NAMES[conversation.permission_mode]
+        raise HTTPException(409, ABOVE_SHOWN.format(now=now_at, shown=LEVEL_NAMES[shown]))
+
+
 def _users_turn(
     request: Request,
     session: Session,
@@ -1103,7 +1195,7 @@ def _users_turn(
     topic_id: str,
     body: MessageIn,
 ) -> tuple[Run, Message, str | None, str]:
-    """`post_message`'s turn, and its message (not committed): D2's Send now (`now`) - the user's
+    """`post_message`'s turn, and its message (not committed): Send now (`now`) - the user's
     own word (an agent's would be taken for theirs) - into the turn at work where it takes one
     (`takes_word`: from there to `word_came` nothing is awaited), else a turn of its own, with
     why where it was sent now. (run, message, the open turn's id or None, why or "")."""
@@ -1144,9 +1236,20 @@ async def post_message(
     request: Request,
     session: Session = Depends(get_session),
 ):
+    """The user's message: it starts a turn (running, or queued behind one still open), with the
+    files added to it. A message that does not say it is from the app's own page is 403 in a
+    chat above Ask; at Ask it is taken, but it ends no Away, opens no folder it names, and holds
+    the chat at Ask while what it started is open. 422 for an empty message, a topic refused, or
+    a file that is not one added to this conversation's next message; 409 where the chat is
+    above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
+    or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
+    own page). With `now` (the app's own page only) it goes into the turn at work where one
+    takes it."""
     conversation = _conversation(session, conversation_id)
+    own = from_own_page(request, conversation.permission_mode)
+    refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)
     content = body.content.strip()
-    # The files added to it: this conversation's, and not on a message already (slice 85b).
+    # The files added to it: this conversation's, and not on a message already.
     added = session.scalars(
         select(Attachment).where(
             Attachment.id.in_(body.attachments),
@@ -1163,13 +1266,11 @@ async def post_message(
         raise HTTPException(422, "message is empty")
     # (A message queued behind a turn is asked here, when it is sent: not again when its own
     # turn starts, maybe over the budget by then - the user sent it before that.)
-    # (A plain chat is in no project's budget: a provider's limit still holds it.)
     project = project_of(session, conversation)
-    if over := over_budget(session, project, conversation):
+    # (The budget is KOLONİ's: a plain chat is held by it too, and by a provider's limit.)
+    if over := over_budget(session, conversation):
         if not body.over_budget:
-            raise HTTPException(
-                409, f"this {'project' if project else 'chat'} is {over}: say to go on over it"
-            )
+            raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
         # Spending past the user's own limit is the user's word: not an agent's request.
         require_own_origin(request)
     _titled(session, conversation, content or ", ".join(one.name for one in added))
@@ -1183,12 +1284,14 @@ async def post_message(
         )
     except topics.Refused as exc:
         raise HTTPException(422, str(exc)) from None
-    back = _back(request, session, project)  # (a message refused above ends nothing)
+    back = _back(request, session, project, own)  # (a message refused above ends nothing)
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
-    _users_own_message(request, project, conversation, run, content)
+    _users_own_message(project, conversation, run, content, own)
     conversation.updated_at = now()
     session.commit()
+    if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)
+        request.app.state.from_no_page[run.id] = conversation_id
 
     bus = request.app.state.bus
     run_payload, message_payload = run_out(run), message_out(message)
@@ -1200,7 +1303,7 @@ async def post_message(
     for one in added:
         bus.emit(conversation_id, run.id, "attachment.updated", attachment_out(one))
     bus.emit(conversation_id, None, "conversation.updated", conversation_out(conversation))
-    if into is not None:  # (D2: in the same block as its record - nothing awaited since)
+    if into is not None:  # (in the same block as its record - nothing awaited since)
         spoken = body.spoken.model_dump(exclude_none=True) if body.spoken else None
         request.app.state.runner.word_came(into, message.id, content, spoken)
     elif run.status == "running":

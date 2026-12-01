@@ -45,7 +45,7 @@ any MCP server's tool. It hands new work to an agent (opens one, messages one, s
 its answer; it may still read, look things up, **Remember** and propose To-do tasks, which wait for your
 OK as ever. A CLI Orchestrator's own tools are only told so. Its own work goes on as before once it has
 answered. While it answers it waits for no place among the agents at work: its agents keep theirs, and
-it answers you at once (Settings › This project › Limits and money › More limits).
+it answers you at once (Settings › Limits and money › More limits).
 
 Only you can send now: the message must come from KOLONİ's own page. What you write is your own
 word, as any message of yours is - Full auto's judge reads it as yours.
@@ -104,6 +104,17 @@ on, reads the command's output with `command_output`, stops it with `stop_comman
 ends. Once a command has ended, `command_output` still reads what it printed, until the turn ends.
 At most as many run at once as the chat lets agents work at once. The turn's end stops them.
 
+It is told to start a command it expects to run long - a whole test suite, a build - this way, and to stop one
+that prints nothing or waits for input. Since 0.1.11 it can ask to hear of a silence (`quiet_minutes`, 1 to 1440):
+where the command, still running, prints nothing for that many minutes, KOLONİ wakes it with a note - "KOLONİ: your
+background command … has printed nothing for 10 minutes and still runs. Read it with command_output(…), stop it
+with stop_command if it hangs or waits for input, or let it run: you are told again only after it prints more."
+One note for each silence: the next comes only after the command printed again. The note goes with the command -
+stopped with `stop_command`, Stop on the turn, or the command's end - and a command that asked for none is not
+watched. Time a command waits on its card is no silence. A command has no time limit unless you set a
+**Longest command** ([Settings](../settings.md#commands-and-secrets)): this note is how the Orchestrator hears of
+one that hangs. See [Known limits](../reference/known-limits.md#a-command-that-hangs).
+
 ### Messages between agents: reply, leave, now
 
 The Orchestrator of an API model also says *how* a message to one of its agents (`message_agent`)
@@ -146,8 +157,8 @@ words to the Orchestrator. A Claude Code, Codex or Copilot agent hears them in i
 ## When an agent ends and nobody is looking
 
 When a background agent ends while nobody looks at its chat, KOLONİ shows a desktop notice -
-"Reviewer finished: 2 findings", "Coder stopped", "Tester failed" - where the project has
-**Show a desktop notification** on (Settings › This project › Notifications). The notice holds only the
+"Reviewer finished: 2 findings", "Coder stopped", "Tester failed" - where **Show a desktop
+notification** is on (Settings › Notifications, one switch for every project). The notice holds only the
 agent's name and how it ended, never its words. A card or a question that starts to wait for you
 gets a notice too ("Coder asks you a question", "3 cards wait for you") - also only while nobody looks
 at its chat.
@@ -189,6 +200,10 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   "pytest -q", running since 14:03; last said: "Reading the tests…"". An agent's last words are cut at
   300 characters and marked where they read like orders; one that waits for your yes "waits for the
   user's yes", one that waits for a place "waits for a place". A CLI Orchestrator has it too.
+  Only where it holds (0.1.11), a line ends with what the loop guard counts the agent repeating
+  ("; repeating: …", until its work changes something) and how long nothing of its work moved
+  ("; nothing moved for 6 min"): see
+  [What the Orchestrator sees before that](../agents/step-limits.md#what-the-orchestrator-sees-before-that).
   **What it waits for** comes from KOLONİ's records alone, never guessed: a card for you (its command
   or its change, named), an answer to its question or on one of KOLONİ's cards, its command running and
   since when, another agent (the one that holds a file it wants, or its own agents at work), a place
@@ -202,7 +217,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   the chat says its step. The plan goes with the turn. A CLI's own plan is its own, so a CLI is not given
   it.
 - **ask_advisor** - a second model's advice on a hard choice, at most 3 times a turn. The advisor is
-  your **Advisor model** (Settings › The app › Agents: "A model the Orchestrator may ask for advice. It
+  your **Advisor model** (Settings › How agents work, under More: "A model the Orchestrator may ask for advice. It
   sees the Orchestrator's summary and the turn's recent steps, masked."); with none chosen, a model
   on another provider than the Orchestrator's, the strongest first. Only models that can answer with
   every tool off are offered, as for the Judge model. It is sent the Orchestrator's question (1,000

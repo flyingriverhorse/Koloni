@@ -1,4 +1,4 @@
-"""Reading aloud with Gemini's voices (slice 32e). The key is given once, from the app's own
+"""Reading aloud with Gemini's voices. The key is given once, from the app's own
 page, and stays here: no answer, error or log carries it."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -18,12 +18,14 @@ NAMES = KEY, MODEL, VOICE, STYLE = "gemini_key", "gemini_model", "gemini_voice",
 
 # (Sessions of their own, closed before Google is asked: a slow answer holds no database.)
 def _read(request: Request) -> dict[str, str]:
+    """The saved Gemini settings, read in a session of their own."""
     with request.app.state.session_factory() as session:
         rows = session.scalars(select(Flag).where(Flag.name.in_(NAMES)))
         return {row.name: row.value for row in rows}
 
 
 def _write(request: Request, changes: dict[str, str | None]) -> None:
+    """Keep (or, with None, delete) the given Gemini settings, in a session of their own."""
     with request.app.state.session_factory() as session:
         for name, value in changes.items():
             row = session.get(Flag, name)
@@ -38,6 +40,7 @@ def _write(request: Request, changes: dict[str, str | None]) -> None:
 
 
 def _shown(saved: dict[str, str], note: str | None = None) -> GeminiVoiceOut:
+    """The Gemini settings as the page is told of them: whether a key is saved, never the key."""
     return GeminiVoiceOut(
         has_key=KEY in saved,
         model=saved.get(MODEL, speech.MODELS[0]),
@@ -48,6 +51,7 @@ def _shown(saved: dict[str, str], note: str | None = None) -> GeminiVoiceOut:
 
 
 def _voice(name: str) -> str:
+    """The voice name, or 422 if it is not one of Gemini's."""
     if name not in speech.VOICES:
         raise HTTPException(422, "not one of Gemini's voices")
     return name
@@ -55,12 +59,17 @@ def _voice(name: str) -> str:
 
 @router.get("/gemini", response_model=GeminiVoiceOut)
 def gemini(request: Request):
+    """The Gemini voice settings: whether a key is saved (never the key), the speech model, the
+    voice and the style."""
     return _shown(_read(request))
 
 
 @router.put("/gemini", response_model=GeminiVoiceOut, dependencies=[Depends(require_own_origin)])
 async def set_gemini(body: GeminiVoiceIn, request: Request):
     # All of it is checked before anything is kept, and before Google is asked.
+    """Change the Gemini voice settings, from the app's own page. All of it is checked before
+    anything is kept, and before Google is asked; a key Google does not accept is 422, one that
+    could not be checked now is kept with a note."""
     changes: dict[str, str | None] = {}
     if body.model is not None:
         if body.model not in speech.MODELS:
@@ -93,6 +102,8 @@ async def set_gemini(body: GeminiVoiceIn, request: Request):
     dependencies=[Depends(require_own_origin)],
 )
 async def say(body: GeminiSayIn, request: Request):
+    """Read a text aloud with Gemini, as WAV. 409 where no key is saved; 502 where Gemini fails,
+    its message with the key left out."""
     saved = _read(request)
     key = saved.get(KEY)
     if key is None:

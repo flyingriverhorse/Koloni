@@ -6,11 +6,10 @@ import pytest
 
 import app.git
 import app.toolbox.web
-from app.db.models import SPAWN, Conversation
+from app.shapes.schemas_settings import NOT_OWN
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
 NO_ORIGIN = (403, "origin not allowed")
-PROJECT_WIDE = (422, "set in Settings › This project: every chat of the project follows it")
 NATIVE = (
     409,
     "An agent is working with its own tools, which KOLONİ cannot stop to ask about. "
@@ -20,20 +19,18 @@ NO_PARTS = (422, "a chat with no folder has no parts")
 DOCKER = (422, "choose a Docker image first")
 NO_PR = (422, "a pull request cannot be opened: gh is not here")
 LINKS = (422, "a project to look in is another project of this KOLONİ")
-DAY_NOTE = (
-    422,
-    "the day's summary is sent as a desktop notification: keep it on, or empty the summary's time",
-)
-
-
-def address(name: str) -> tuple[int, str]:
-    return 422, f"{name} must be an http or https address, without a user name or password"
 
 
 def answer(client, url: str, body: dict, own: bool = True) -> tuple[int, object]:
     # (`request`: the test client's own `patch` sends a chat's project-wide fields elsewhere.)
-    r = client.request("PATCH", url, json=body, headers=OWN if own else {})
+    r = client.request("PATCH", url, json=body, headers=OWN if own else {"Origin": None})
     return r.status_code, r.json().get("detail") if r.status_code != 200 else r.json()
+
+
+def not_own(said: tuple[int, object], name: str) -> bool:
+    """Refused as no chat's or project's own (`schemas._refused`): 422, naming it."""
+    status, detail = said
+    return status == 422 and f"{name}: {NOT_OWN['said']}" in str(detail)
 
 
 @pytest.fixture
@@ -63,19 +60,11 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     sent = {
         "title": "  a   new \n name ",
         "permission_mode": "auto_edit",
-        "spawn_approval": "always",
-        "spawn_max_depth": 2,
-        "spawn_max_agents": 3,
-        "spawn_max_parallel": 4,
         "lead_auto": True,
         "plan_first": True,
         "page_scripts": True,
-        "lead_work": "itself",
-        "when_away": "lead",
-        "away_minutes": 7,
         "teams_mode": "none",
         "lead_effort": "low",
-        "discussion_budget": 9000,
         "also_in": [str(tmp_path / "other")],
         "part": ".",
         "archived": True,
@@ -90,29 +79,19 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     }
     del want["archived"]
     assert {name: out[name] for name in want} == want and out["archived_at"]
-    # (The switch of slice 48, where `lead_work` is not sent; and back out of the archive.)
-    status, out = answer(client, plain, {"lead_hands_code": True, "archived": False})
-    assert (status, out["lead_work"], out["archived_at"]) == (200, "delegates", None)
+    # (And back out of the archive.)
+    status, out = answer(client, plain, {"archived": False})
+    assert (status, out["archived_at"]) == (200, None)
 
 
 @pytest.mark.parametrize(
     "body",
     [
         {"permission_mode": "full_auto"},
-        {"spawn_approval": "never"},
-        {"spawn_max_depth": 2},
-        {"spawn_max_agents": 2},
-        {"spawn_max_parallel": 2},
         {"page_scripts": True},
-        {"lead_work": "itself"},
-        {"lead_work": "decides"},
-        {"lead_hands_code": False},
-        {"when_away": "lead"},
-        {"away_minutes": 5},
         {"teams_mode": "none"},
         {"teams": []},
         {"lead_effort": None},
-        {"discussion_budget": None},
         {"part": None},
         {"archived": True},
         {"archived": False},
@@ -134,33 +113,27 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     for body in (
         {"title": "named"},
         {"permission_mode": "ask"},
-        {"lead_auto": True},
         {"plan_first": True},
         {"page_scripts": False},
-        {"lead_work": "delegates"},
-        {"lead_hands_code": True},
         {"also_in": []},
-        {"provider_id": None},
     ):
         assert answer(client, plain, body, own=False)[0] == 200, body
-    # (Planning switched off, and a folder to read in taken off, are leave given.)
+    # (Planning switched off, and a folder to read in taken off, are leave given; which model
+    # leads, its choice too - 0.1.11: where its words go.)
     assert answer(client, plain, {"plan_first": False}, own=False) == NO_ORIGIN
     assert answer(client, plain, {"read_in": []}, own=False) == NO_ORIGIN
+    for body in ({"lead_auto": True}, {"provider_id": None}):
+        assert answer(client, plain, body, own=False) == NO_ORIGIN, body
 
 
-@pytest.mark.parametrize(
-    ("name", "value"), [(name, 3) for name in SPAWN[1:]] + [("discussion_budget", 9000)]
-)
-def test_what_a_projects_chat_follows_is_never_its_own(client, plain, chat, pid, name, value):
+@pytest.mark.parametrize("name", sorted(NOT_OWN["chat"]))
+def test_what_a_chat_follows_is_never_its_own(client, plain, chat, pid, name):
     # (0.1.10: one PATCH moving a plain chat into a project wrote its own limit on its row - read by
-    # nothing then, its project's shown and followed: a silent second value)
-    assert answer(client, chat, {name: value}) == PROJECT_WIDE
-    assert answer(client, plain, {"project_id": pid, name: value}) == PROJECT_WIDE
-    with client.app.state.session_factory() as session:
-        row = session.get_one(Conversation, plain.rsplit("/", 1)[1])
-        assert (row.project_id, getattr(row, name)) != (pid, value)
-    project = client.get(f"/api/projects/{pid}").json()
-    assert client.get(chat).json()["conversation"][name] == project[name]
+    # nothing then: a silent second value. 0.1.11: no chat has these - refused, never dropped.)
+    value = {"lead_work": "itself", "spawn_approval": "never", "when_away": "lead"}.get(name, 3)
+    for url, body in ((chat, {}), (plain, {}), (plain, {"project_id": pid})):
+        assert not_own(answer(client, url, {**body, name: value}), name)
+    assert client.get(plain).json()["conversation"]["project_id"] is None
 
 
 def test_a_chat_is_refused_for_the_first_rule_it_breaks(
@@ -172,8 +145,8 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
     teams = {"teams_mode": "manual", "teams": [{"team_id": "nope"}]}
     folders, part, choice = {"also_in": [folder]}, {"part": "core/"}, {"provider_id": "nope"}
     # Each alone, as it is refused; then each with the next one: the first one's refusal.
-    assert answer(client, chat, {**empty, "spawn_max_depth": 2}) == PROJECT_WIDE
-    assert answer(client, chat, {"lead_hands_code": True}, own=False) == PROJECT_WIDE
+    assert not_own(answer(client, chat, {**empty, "spawn_max_depth": 2}), "spawn_max_depth")
+    assert not_own(answer(client, chat, {"lead_hands_code": True}, own=False), "lead_hands_code")
     assert answer(client, plain, empty) == (422, "title is empty")
     assert answer(client, plain, {**empty, "permission_mode": "full_auto"}, own=False) == (
         422,
@@ -206,54 +179,25 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         "docker_image": " python:3.12 ",
         "docker_network": True,
         "exec_location": "docker",
-        "search_url": " http://127.0.0.1:9/search ",
-        "search_order": "cli",
-        "search_agy": True,
-        "notify_desktop": True,
-        "turn_token_limit": 5000,
-        "max_agents": 3,
         "continue_steps": 4,
-        "monthly_budget": 12.5,
         "measure_command": " score ",
-        "git_commit": True,
         "finish_way": "pull_request",
-        "auto_notes": True,
         "memory_links": [],
-        "suggest_tasks": True,
-        "suggest_tier": "fast",
         "also_in": [str(tmp_path / "other")],
         "read_in": [],
         "teams_mode": "none",
-        "day_note_at": "09:30",
-        "hide_secrets": False,
         "pass_env": " A_KEY ",
-        "canary": False,
-        "lead_work": "itself",
-        "when_away": "lead",
-        "away_minutes": 7,
-        "spawn_approval": "always",
-        "spawn_max_depth": 2,
-        "spawn_max_agents": 3,
-        "spawn_max_parallel": 4,
-        "discussion_budget": 9000,
-        "after_change": "tests",
-        "judge_words": True,
-        "judge_risky": "ask",
-        "disposable_deletes": True,
     }
     status, out = answer(client, f"/api/projects/{pid}", sent)
     assert status == 200, out
     want = {
         **sent,
         "docker_image": "python:3.12",
-        "search_url": "http://127.0.0.1:9/search",
         "measure_command": "score",
         "pass_env": "A_KEY",
         "also_in": [str((tmp_path / "other").resolve())],
     }
     assert {name: out[name] for name in want} == want
-    # (With the desktop off the day's summary has nowhere to go: not kept.)
-    assert answer(client, f"/api/projects/{pid}", {"notify_desktop": False}) == DAY_NOTE
     # (What an empty text and a null take away again.)
     status, out = answer(
         client,
@@ -261,10 +205,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         {
             "measure_command": " ",
             "pass_env": "",
-            "search_url": "",
-            "turn_token_limit": None,
-            "max_agents": None,
-            "monthly_budget": None,
         },
     )
     assert status == 200, out
@@ -273,55 +213,23 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         for name in (
             "measure_command",
             "pass_env",
-            "search_url",
-            "turn_token_limit",
-            "max_agents",
-            "monthly_budget",
         )
-    ] == [None] * 6
+    ] == [None] * 2
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"search_order": "cli"},
-        {"search_url": ""},
-        {"search_agy": False},
-        {"notify_desktop": False},
         {"measure_command": ""},
-        {"git_commit": False},
         {"finish_way": "merge"},
-        {"auto_notes": False},
-        {"suggest_tasks": False},
-        {"suggest_tier": "fast"},
-        {"hide_secrets": True},
         {"pass_env": ""},
-        {"canary": True},
-        {"lead_work": "delegates"},
         {"continue_steps": 5},
         {"memory_links": []},
-        {"when_away": "waits"},
-        {"away_minutes": 0},
-        {"spawn_approval": "auto"},
-        {"spawn_max_depth": 1},
-        {"spawn_max_agents": 1},
-        {"spawn_max_parallel": 1},
-        {"turn_token_limit": None},
-        {"discussion_budget": None},
-        {"max_agents": None},
-        {"day_note_at": None},
-        {"monthly_budget": None},
-        {"after_change": "nothing"},
         {"teams_mode": "none"},
         {"teams": []},
         {"also_in": []},
         {"read_in": []},
-        {"judge_words": False},
-        {"judge_risky": "ask"},
-        {"disposable_deletes": False},
         {"forget_tests_found": True},
-        {"fix_rounds": 3},
-        {"check_kinds": {"slides": False}},
     ],
 )
 def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
@@ -331,27 +239,29 @@ def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
 
 def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing, monkeypatch):
     folder, not_there = missing
-    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: False)
     monkeypatch.setattr(app.git, "pr_ready", lambda root: (None, "gh is not here"))
     url = f"/api/projects/{pid}"
     docker, teams = (
         {"exec_location": "docker"},
         {"teams_mode": "manual", "teams": [{"team_id": "nope"}]},
     )
-    pull, desktop, links = (
-        {"finish_way": "pull_request"},
+    pull, links = {"finish_way": "pull_request"}, {"memory_links": [pid]}
+    # An app setting is no project's, whoever sends it: refused before anything else is looked at.
+    for app_wide in (
         {"notify_desktop": True},
-        {"memory_links": [pid]},
-    )
-    search = {"search_url": "ftp://x/"}
-    day = {"day_note_at": "09:00"}
-    # Where its commands run is anybody's to say - and looked at before where the rest is from.
-    assert answer(client, url, {"docker_image": "", "docker_network": True}, own=False)[0] == 200
-    assert answer(client, url, {**docker, "search_url": "http://127.0.0.1:9/"}, own=False) == DOCKER
+        {"search_url": "ftp://x/"},
+        {"day_note_at": "09:00"},
+    ):
+        name = next(iter(app_wide))
+        assert answer(client, url, {**docker, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)
+        assert not_own(answer(client, url, {**pull, **app_wide}), name)
+    # Where its commands run is the user's to say too (0.1.11): asked before anything is looked at.
+    assert answer(client, url, {"docker_image": "", "docker_network": True}, own=False) == NO_ORIGIN
+    assert answer(client, url, {**docker, "measure_command": "x"}, own=False) == NO_ORIGIN
     assert answer(client, url, {**docker, **teams}) == DOCKER
     # Where each of the rest is from is asked before it is looked at: what would be refused
     # from the app's own page is, from anywhere else, refused for that.
-    for later in (pull, desktop, links, search, day):
+    for later in (pull, links):
         assert answer(client, url, later, own=False) == NO_ORIGIN, later
         assert answer(client, url, {"measure_command": "x", **later}, own=False) == NO_ORIGIN, later
     assert answer(client, url, teams) == (422, "unknown team")
@@ -359,16 +269,6 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing,
     assert answer(client, url, {"also_in": [folder], "read_in": ["not absolute"]}) == not_there
     assert answer(client, url, {"read_in": [folder], **pull}) == not_there
     assert answer(client, url, pull) == NO_PR
-    assert answer(client, url, {**pull, **desktop}) == NO_PR
-    assert answer(client, url, desktop) == (422, app.toolbox.web.NO_DESKTOP)
-    assert answer(client, url, {**desktop, **links}) == (422, app.toolbox.web.NO_DESKTOP)
+    assert answer(client, url, {**pull, **links}) == NO_PR
     assert answer(client, url, links) == LINKS
-    assert answer(client, url, {"memory_links": ["nope"], **search}) == LINKS
-    assert answer(client, url, {**search, **day}) == address("search_url")
-    assert answer(client, url, day) == DAY_NOTE
-    # (As the project is after the change: with somewhere to send it, the time is kept.)
-    monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
-    status, out = answer(client, url, {**day, **desktop})
-    assert (status, out["day_note_at"]) == (200, "09:00")
-    assert answer(client, url, {"notify_desktop": False}) == DAY_NOTE
     assert answer(client, "/api/projects/nope", docker) == (404, "project not found")

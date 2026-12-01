@@ -9,11 +9,11 @@ const WHOLE: MapOf['parts'][number] = {
   files: 0,
   more: false,
   agents_md: false,
-  guess: null,
   test: null,
   edited: false,
 }
 import { useApp } from '../state/store'
+import { useDraft } from './Modal'
 
 /** The map in a line: the project, whether it is in git, how many parts - and that not every folder was looked in. */
 const mapLine = (name: string, map: MapOf, parts: number) => (
@@ -30,14 +30,30 @@ const reread = (id: string) =>
     () => {},
   )
 
+/** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else the command kept for its
+ *  folder (a part's "web/" is kept as "web", in one case) - the Orchestrator's ("named"; "turned down" where you said
+ *  Not this on its card: not run) or KOLONİ's of before 0.1.11 ("kept") -, or that the Orchestrator is asked at the
+ *  turn's end. */
+const hintOf = (project: Project, part: MapOf['parts'][number]) => {
+  const folder = part.path === './' ? '.' : part.path.replace(/\/$/, '').toLowerCase()
+  const one = Object.entries(project.tests_found ?? {}).find(([key]) => key.toLowerCase() === folder)?.[1]
+  const named = !part.edited && typeof one?.command === 'string' && one.command ? one.command : null
+  const label = one?.refused ? 'turned down' : one?.from === 'orchestrator' ? 'named' : 'kept'
+  return {
+    placeholder: part.edited ? 'no test' : (named ?? 'the Orchestrator is asked at the turn’s end'),
+    named,
+    label,
+  }
+}
+
 /** Beside Refresh: what was last done - or, before the map (or why it is not) is read, that it is looked for. */
 const statusSaid = (map: MapOf | null, error: string | null, said: string) => (map || error ? said : 'Looking…')
 
 /**
  * K-buyuk-proje: the project map - its parts, found by their files without any model, each
  * test command typed over in place and saved at once (Enter or Save), not by the project's Save.
- * Every button is type="button": this sits in the settings' form, whose submit would send the
- * project's settings.
+ * Every button is type="button": this sits in the Project page's form, whose submit would send
+ * the project's settings.
  */
 export function ProjectMap({ project }: { project: Project }) {
   const [map, setMap] = useState<MapOf | null>(null)
@@ -75,7 +91,7 @@ export function ProjectMap({ project }: { project: Project }) {
       return saved
     }, 'Saved')
 
-  // KOLONİ's guess again: what the user set for the part is forgotten.
+  // Yours taken away: the Orchestrator names the part's command again.
   const reset = (path: string) =>
     act(async () => {
       await api.delete(`/projects/${project.id}/map/test?path=${encodeURIComponent(path)}`)
@@ -87,14 +103,16 @@ export function ProjectMap({ project }: { project: Project }) {
   // (0.1.7: the root is a part you may set a test command for even where no project file makes it one)
   const found = map?.parts ?? []
   const parts = map && !found.some(part => part.path === './') ? [WHOLE, ...found] : found
+  // A test command typed over and not saved: the Project page's window asks before it closes.
+  useDraft(parts.some(part => part.path in typed && typed[part.path].trim() !== (part.test ?? '')))
   return (
     <>
-      <h2>Project map</h2>
+      <h4>Project map</h4>
       <span className="choice-note">
         The parts of this folder, found by their files (pyproject.toml, package.json, Cargo.toml…) without asking a
         model. A new chat’s Orchestrator is told of them when there is more than one. A test command runs in its part’s
-        folder; saved empty, the part has no test. A command you write here runs in its part without a card, at every
-        level; KOLONİ’s guess is asked as any command.
+        folder; saved empty, the part has no test; removed, the Orchestrator is asked for it. A command you write here
+        runs in its part without a card, at every level; one the Orchestrator named is asked as any command.
       </span>
       {map && mapLine(project.name, map, found.length)}
       {map && found.length === 0 && (
@@ -116,6 +134,7 @@ export function ProjectMap({ project }: { project: Project }) {
           <tbody>
             {parts.map(part => {
               const value = typed[part.path] ?? part.test ?? ''
+              const hint = hintOf(project, part)
               const changed = part.path in typed && typed[part.path].trim() !== (part.test ?? '')
               return (
                 <tr key={part.path}>
@@ -132,13 +151,14 @@ export function ProjectMap({ project }: { project: Project }) {
                         aria-label={`Test command for ${part.path}`}
                         value={value}
                         maxLength={500}
-                        placeholder="no test"
+                        placeholder={hint.placeholder}
                         onChange={e => setTyped({ ...typed, [part.path]: e.target.value })}
                         onKeyDown={e => {
                           if (e.key === 'Enter') {
                             e.preventDefault() // (not the settings' form)
                             if (changed && !busy) void save(part.path)
                           } else if (e.key === 'Escape') {
+                            e.stopPropagation() // (it forgets what is typed here; the window it is in stays)
                             forget(part.path)
                           }
                         }}
@@ -156,14 +176,14 @@ export function ProjectMap({ project }: { project: Project }) {
                         <button
                           type="button"
                           className="btn btn-small"
-                          aria-label={`Use guess for ${part.path}`}
+                          aria-label={`Remove your command for ${part.path}`}
                           disabled={busy}
                           onClick={() => void reset(part.path)}
                         >
-                          Use guess
+                          Remove
                         </button>
                       ) : (
-                        part.test && <span className="muted">guess</span>
+                        hint.named && <span className="muted">{hint.label}</span>
                       )}
                     </span>
                   </td>

@@ -15,7 +15,7 @@ from tests.test_agent_writes import wait_status
 from tests.test_b397 import at_steps, looking
 from tests.test_backlog import setup
 from tests.test_backlog_auto import run_todo, tasks, until
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_lead_decides import (
     CODER,
     OWN,
@@ -43,10 +43,9 @@ def away_chat(client, project_dir, **settings):
 
 
 def post(client, cid, words="sort it"):
-    # (Not from the app's own page: a message of the user's own would end Away.)
-    return client.post(f"/api/conversations/{cid}/messages", json={"content": words}).json()["run"][
-        "id"
-    ]
+    # (Not the user's own: a message of theirs would end Away. From 0.1.11 a chat above Ask takes
+    # a message from no page but the app's: the turn is made as KOLONİ makes one.)
+    return not_the_users(client, cid, words)
 
 
 def test_a_to_do_tasks_question_is_decided_after_the_projects_minutes(make_client, project_dir):
@@ -56,7 +55,7 @@ def test_a_to_do_tasks_question_is_decided_after_the_projects_minutes(make_clien
     pid, _ = setup(client, project_dir, "sort the list")
     assert (
         client.patch(
-            f"/api/projects/{pid}",
+            "/api/settings",
             json={"when_away": "lead", "away_minutes": 10, "spawn_approval": "never"},
         ).status_code
         == 200

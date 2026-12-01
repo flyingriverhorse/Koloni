@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app import git as core
 
-# --- "How finished work reaches main": a pull request (the user's decision of 3 Nov) ---------
+# --- how finished work reaches main: a pull request ------------------------------------------
 # KOLONİ pushes ONE commit - the branch's tip tree on where it left the user's branch: what the
 # squash would bring in, not the agents' own steps - and runs `gh pr create`; it never merges the
 # pull request. Both run in KOLONİ's process, never as an agent's command. Measured on gh 2.91.0
@@ -114,7 +114,8 @@ def _gh_env(project: Path, empty: str) -> dict[str, str]:
 
 def gh_repo(project: Path) -> tuple[str | None, str | None]:
     """The GitHub repository ("owner/name") gh takes the project for, and None - or None and
-    why there is none: gh is not installed, not logged in, or no remote is GitHub's."""
+    why there is none: gh is not installed, not logged in, did not answer (or the project is no
+    git repository's top folder), or no remote is GitHub's."""
     command = core.gh()
     if command is None:
         return None, core.NO_GH
@@ -174,8 +175,9 @@ KEEP_REFLOG = ("-c", "core.logAllRefUpdates=true")
 
 
 def _made_on(project: Path, git: str, branch: str) -> set[str]:
-    """The commits the branch's own reflog says were made on it (`_MADE_HERE`). None where it has
-    no reflog (an old one expired): nothing is taken for made there (fails closed)."""
+    """The commits the branch's own reflog says were made on it (`_MADE_HERE`). Empty where git
+    does not list its reflog (none, or an old one expired): nothing is taken for made there
+    (fails closed)."""
     code, out, _said = core._in(
         project,
         git,
@@ -209,10 +211,9 @@ def _taken_in_unpushed(
 ) -> list[str]:
     """Of the commits on the branch since it was made (`start..source`) that no branch of origin's
     holds (`origin`: as origin itself says, `_origin_holds`), those not made on it (`_made_on`; the
-    snapshot it began from,
-    KOLONİ's, aside): what came in from elsewhere - the user's branch or another merged in (by D2
-    or by its agent's own merge: a parent of it), fast-forwarded to, rebased onto, cherry-picked.
-    Their ids; Refused where git does not say (fails closed).
+    snapshot it began from, KOLONİ's, aside): what came in from elsewhere - the user's branch or
+    another merged in (by `merge_in` or by its agent's own merge: a parent of it), fast-forwarded
+    to, rebased onto, cherry-picked. Their ids; Refused where git does not say (fails closed).
     What an agent copies of such a commit into a commit of its own (an amend after a fast-forward,
     `reset --soft` and `commit -C`, `merge --squash`, `cherry-pick -n`) is made there to git, and
     some of those run unasked at Full auto: `_users_content` reads the pushed files themselves,
@@ -304,6 +305,7 @@ def unpushed_places(
 
 
 def _verified(project: Path, git: str, ref: str) -> bool:
+    """Whether git can resolve `ref` to an object (`rev-parse --verify`)."""
     return core._in(project, git, "rev-parse", "-q", "--verify", ref)[0] == 0
 
 
@@ -435,11 +437,14 @@ def _users_unpushed(
     aside - and the HEADs of their other worktrees: `_users_worktrees`, KOLONİ's aside)
     and what their branches', the stash's and those HEADs' reflogs do (an amended one, a stash below
     the top, a commit on a detached HEAD, on a branch deleted since) - with the commits stashes keep
-    (index, untracked files) as their parents. But, `branch` given, the commits its reflog says
+    (index, untracked files) as their parents. But, `branch` given, not the commits its reflog says
     were made on it (`_made_on`): a HEAD of the user's on KOLONİ's branch - their look at the
-    agent's work - holds the agent's commits, not theirs; one their own reflogs say they made
-    (`_MADE_HERE`: an a2's very commit made again) stays theirs. One per line. Refused where git
-    does not say; an object gone from a reflog is no commit (`--ignore-missing`)."""
+    agent's work - holds the agent's commits, not theirs. Such a commit stays theirs where their
+    own reflogs say they made it too (`_MADE_HERE`): an agent that takes their fast-forward back
+    and commits it again in the same second (`reset --soft`, then `commit -C ORIG_HEAD`, say)
+    makes their very commit again, with the same id. It stays theirs, too, where a branch, a tag
+    or a remote other than origin of theirs holds it. One per line. Refused where git does not
+    say; an object gone from a reflog is no commit (`--ignore-missing`)."""
     heads = core._users_heads(project, git)
     others = core._users_worktrees(project, git, under)
     entries = [
@@ -593,13 +598,14 @@ def push_one(
     remote-tracking ref of the repository's is read, `_origin_holds`): the user's own
     commits not pushed yet do not go up under it - nor, `start`, the commit the branch was made
     from (a local branch of theirs it left since) - nor what the branch took in that origin does not
-    hold (`_taken_in_unpushed`, of `source`: the branch's own tip, where `tip` is its share - W-1,
+    hold (`_taken_in_unpushed`, of `source`: the branch's own tip, where `tip` is its share;
     `snapshot` the commit it began from):
     once the user rewrote or dropped such a commit, where the branch left theirs is its start, and
-    the commit's content would go up under it. Never where origin has a branch of that name (D1:
-    not on top of it either). No hook, tag, push option or signing; git's own receive-pack; to the
-    one address origin was asked at (`push_address`), never rewritten. `under`: KOLONİ's copies
-    folders, not the user's (`_users_unpushed`). Returns the commit pushed. Refused, with why."""
+    the commit's content would go up under it. Never where origin already has a branch of that
+    name, not even as a commit on top of it. No hook, tag, push option or signing; git's own
+    receive-pack; to the one address origin was asked at (`push_address`), never rewritten. `under`:
+    KOLONİ's copies folders, not the user's (`_users_unpushed`). Returns the commit pushed. Refused,
+    with why."""
     if not branch.startswith(core.BRANCH_PREFIX):
         raise core.Refused(f"{branch} is not a branch KOLONİ made")
     git, _folder = core.repository(project)

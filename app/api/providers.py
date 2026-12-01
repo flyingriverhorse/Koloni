@@ -1,3 +1,8 @@
+"""Routes for model providers: the programs KOLONİ starts and the servers its agents' work and
+keys go to. Adding, changing and deleting one is the user's, from the app's own page: not a
+command an agent runs against the app's address. Also a provider's plan limits, models and
+availability, the catalogue (models.dev) and the Claude Code session limits."""
+
 import asyncio
 import hmac
 import json
@@ -31,6 +36,7 @@ from app.llm.providers import (
     CLAUDE_MODELS,
     CLI_COMMANDS,
     CLI_NAMES,
+    DASHED,
     HTTP_KINDS,
     KINDS,
     LIST_DOWN_SECONDS,
@@ -42,6 +48,7 @@ from app.llm.providers import (
     ask_own,
     check_guide,
     check_options,
+    dashed,
     find_provider,
     list_providers,
     looked_down,
@@ -83,11 +90,12 @@ ADD_FIRST = (
     "Add it first: KOLONİ then asks your Copilot account which models it offers, and proposes "
     "only those."
 )
-# A provider's limits (slice 81c): set from its window's Limits tab only.
+# A provider's limits: set from its window's Limits tab only.
 LIMITS = ("plan", "step_down_at", "day_limit", "month_limit")
 
 
 def _provider(session: Session, provider_id: str) -> Provider:
+    """The provider row, or 404."""
     provider = session.get(Provider, provider_id)
     if provider is None:
         raise HTTPException(404, "provider not found")
@@ -95,6 +103,7 @@ def _provider(session: Session, provider_id: str) -> Provider:
 
 
 def _name(session: Session, name: str, own_id: str | None = None) -> str:
+    """A provider's name, checked: plain, 1 to 60 characters, not another's (422, 409)."""
     try:
         name = plain_name(name, "a provider name")
     except ValueError as exc:
@@ -114,11 +123,16 @@ def _text(value: str | None) -> str | None:
     return (value or "").strip() or None
 
 
-def _model(value: str | None) -> str | None:
+DEFAULT_HINT = ": change the default model"
+
+
+def _model(value: str | None, hint: str = "") -> str | None:
     """A model name: any printable text, on one line."""
     name = _text(value)
     if name and not name.isprintable():
         raise HTTPException(422, "a model name cannot contain line breaks or control characters")
+    if dashed(name):
+        raise HTTPException(422, DASHED + hint)
     return name
 
 
@@ -172,12 +186,10 @@ def _nearby(url: str) -> bool:
         return False
 
 
-# CLIs a model server can be set for, where their work and a key then go: set only from
-# the app's own page, never by a command an agent runs against the app's address.
-ROUTED = (*SERVER_CLIS, "copilot_cli")
-
-
 def _address(kind: str, base_url: str | None) -> str | None:
+    """A provider's address for its kind, checked: 422 for a missing one, one not http(s), or a
+    model server's that is not on this machine or the local network by its IP; None where the
+    kind has none or runs on the user's own sign-in."""
     if kind not in (*SERVED, *SERVER_CLIS):
         return None
     url = (_text(base_url) or (ANTHROPIC_URL if kind == "anthropic" else "")).rstrip("/")
@@ -188,7 +200,7 @@ def _address(kind: str, base_url: str | None) -> str | None:
     if not url.startswith(("http://", "https://")):
         raise HTTPException(422, "the address must start with http:// or https://")
     # (Not Copilot's: a model server of its own may be remote; who may point it is the
-    # page's alone - `ROUTED`.)
+    # page's alone - `create_provider`.)
     if kind in SERVER_CLIS and not _nearby(url):
         raise HTTPException(
             422,
@@ -243,21 +255,26 @@ def _login(kind: str, executable: str | None, home: Path) -> dict:
 
 
 def _options(kind: str, options: dict | None, base_url: str | None) -> dict | None:
+    """A provider's options for its kind, checked (422 says why not)."""
     try:
         return check_options(kind, options, bool(base_url))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
 
-def _guide(provider: Provider, note: str | None, models: list | None) -> None:
-    """Set what agents are told about a provider; a 422 says what is wrong with it."""
+def _guide(provider: Provider, note: str | None, models: list | None, old: bool = False) -> None:
+    """Set what agents are told about a provider; a 422 says what is wrong with it. `old`: the
+    models are those already stored, not sent: an old name starting with "-" stays."""
     told = [
         model if isinstance(model, dict) else model.model_dump(exclude_unset=True)
         for model in models or []
     ]
     try:
         provider.note, listed = check_guide(
-            note, told, tiered=provider.kind == "copilot_cli" and not provider.base_url
+            note,
+            told,
+            tiered=provider.kind == "copilot_cli" and not provider.base_url,
+            kept=frozenset(m["name"] for m in provider.models or []) if old else frozenset(),
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
@@ -278,32 +295,32 @@ def _guide(provider: Provider, note: str | None, models: list | None) -> None:
         if row.get("enabled") is False and row.get("off_why")
     }
     for m in listed:
-        old = was.get(m["name"], {})
-        if m["tier"] and old.get("tier") == m["tier"] and "order" in old:
-            m["order"] = old["order"]
+        prev = was.get(m["name"], {})
+        if m["tier"] and prev.get("tier") == m["tier"] and "order" in prev:
+            m["order"] = prev["order"]
         if m["name"] in unsaid:
-            m["agents"] = old.get("agents", provider.for_agents)
+            m["agents"] = prev.get("agents", provider.for_agents)
         # (A row that says nothing of its inputs keeps those it had; [] takes them off.)
-        if m["name"] in unmarked and old.get("inputs") is not None:
-            m["inputs"] = old["inputs"]
+        if m["name"] in unmarked and prev.get("inputs") is not None:
+            m["inputs"] = prev["inputs"]
         # (Nor of its context tier: a catalogue's fill does not know it.)
-        if m["name"] in untiered and "context" in old:
-            m["context"] = old["context"]
-        if m["name"] in unrouted and "routing" in old:  # (nor of its routing)
-            m["routing"] = old["routing"]
+        if m["name"] in untiered and "context" in prev:
+            m["context"] = prev["context"]
+        if m["name"] in unrouted and "routing" in prev:  # (nor of its routing)
+            m["routing"] = prev["routing"]
         # (Nor of being switched off: a fill, or a page from before, does not turn it on.)
-        if m["name"] in unswitched and "enabled" in old:
-            m["enabled"] = old["enabled"]
-        if m["name"] in seen_off and old and old.get("enabled") is not False:
+        if m["name"] in unswitched and "enabled" in prev:
+            m["enabled"] = prev["enabled"]
+        if m["name"] in seen_off and prev and prev.get("enabled") is not False:
             m.pop("enabled", None)
-        # (B-396: why KOLONİ switched it off stands while it is off; switched on, it goes.)
-        if m.get("enabled") is False and old.get("off_why"):
-            m["off_why"] = old["off_why"]
+        # (Why KOLONİ switched it off stands while it is off; switched on, it goes.)
+        if m.get("enabled") is False and prev.get("off_why"):
+            m["off_why"] = prev["off_why"]
     provider.models = listed or None
 
 
 def _agents_follow(provider: Provider, body: ProviderIn | ProviderPatch) -> None:
-    """Whether agents may choose the provider follows its models (slice 81a), when the models
+    """Whether agents may choose the provider follows its models, when the models
     sent say it of themselves: on while one of them is agents', off when none is - unless the
     request said it itself (fill-all does). A request that does not speak of it leaves it.
     shortcut: a provider with no list keeps the flag it had (its default model is all an agent
@@ -365,6 +382,7 @@ def apply_choice(session: Session, target: Conversation | Role, body) -> None:
 
 @router.get("", response_model=list[ProviderOut])
 def get_providers(session: Session = Depends(get_session)):
+    """Every provider, in order: the first is what a conversation uses by default."""
     return list_providers(session)
 
 
@@ -464,21 +482,25 @@ def claude_session_setup(request: Request):
     }
 
 
+# A provider - the program KOLONİ starts, the server its agents' work and its key go to - is
+# the user's to add or change, from the app's own page: not a command's that an agent runs
+# against the app's address (the whole route, every field).
 @router.post(
-    "", response_model=ProviderOut, status_code=201, dependencies=[Depends(require_origin)]
+    "", response_model=ProviderOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
-def create_provider(body: ProviderIn, request: Request, session: Session = Depends(get_session)):
+def create_provider(body: ProviderIn, session: Session = Depends(get_session)):
+    """Add a provider: the program KOLONİ starts, the server its agents' work and its key go
+    to. The user's, from the app's own page, every field. 422 for an unknown kind or anything
+    refused; 409 for a name already taken."""
     if body.kind not in KINDS:
         raise HTTPException(422, f"unknown kind: {body.kind}")
-    if body.max_running is not None or body.kind in ROUTED and body.base_url:
-        require_own_origin(request)  # as when it is changed: the user's, from the app's page
     address = _address(body.kind, body.base_url)
     provider = Provider(
         name=_name(session, body.name),
         kind=body.kind,
         base_url=address,
         api_key=_key(body.api_key) if body.kind in SERVED else None,
-        default_model=_model(body.default_model),
+        default_model=_model(body.default_model, DEFAULT_HINT),
         executable=_text(body.executable) if body.kind not in HTTP_KINDS else None,
         mode=_mode(body.kind, body.mode),
         options=_options(body.kind, body.options, address),
@@ -496,6 +518,7 @@ def create_provider(body: ProviderIn, request: Request, session: Session = Depen
 
 
 def _rename(session: Session, provider: Provider, body: ProviderPatch) -> None:
+    """Rename the provider; its records (agents and own requests) follow the new name."""
     if body.name is not None:
         name = _name(session, body.name, provider.id)
         if name != provider.name:
@@ -517,7 +540,7 @@ def _change_server(provider: Provider, body: ProviderPatch) -> None:
     if "base_url" in sent:
         provider.base_url = _address(provider.kind, body.base_url)
         if provider.base_url and provider.models:
-            # A context tier is GitHub's (K-copilot-baglam), as a routing is: on a model server
+            # A context tier is GitHub's, as a routing is: on a model server
             # of the user's own they mean nothing, and a stale one would refuse every later save.
             provider.models = [
                 {k: v for k, v in m.items() if k not in ("context", "routing")}
@@ -545,29 +568,21 @@ def _stays_off(provider: Provider, body: ProviderPatch) -> None:
         raise HTTPException(422, RETIRED[provider.kind])
 
 
-@router.patch("/{provider_id}", response_model=ProviderOut, dependencies=[Depends(require_origin)])
+@router.patch(
+    "/{provider_id}", response_model=ProviderOut, dependencies=[Depends(require_own_origin)]
+)
 async def patch_provider(
     provider_id: str,
     body: ProviderPatch,
     request: Request,
     session: Session = Depends(get_session),
 ):
+    """Change a provider's name, address, key, models, limits, mode, executable or switches.
+    The user's, from the app's own page. 422 for anything refused, and for switching on a kind
+    KOLONİ no longer runs; 409 for a name already taken."""
     provider = _provider(session, provider_id)
     _stays_off(provider, body)
     sent = body.model_fields_set
-    # (Where a CLI sends its work, too: not an agent's to point elsewhere.)
-    if (
-        sent & {"max_running", "models", "for_agents", "enabled", *LIMITS}
-        or ("base_url" in sent and provider.kind in ROUTED)
-        or (
-            # Copilot's token goes to its model server (COPILOT_PROVIDER_API_KEY): both are
-            # the page's to set.
-            "api_key" in sent and provider.kind == "copilot_cli"
-        )
-    ):
-        # As a project's limit: the user's to say from the app's own page, not a
-        # command's that an agent runs against the app's address - nor what agents may pick.
-        require_own_origin(request)
     if "max_running" in sent:
         provider.max_running = body.max_running
     for limit in sent & set(LIMITS) - ({"plan"} if body.plan is None else set()):
@@ -575,7 +590,7 @@ async def patch_provider(
     _rename(session, provider, body)
     _change_server(provider, body)
     if "default_model" in sent:
-        provider.default_model = _model(body.default_model)
+        provider.default_model = _model(body.default_model, DEFAULT_HINT)
     if "executable" in sent and provider.kind not in HTTP_KINDS:
         provider.executable = _text(body.executable)
     if "mode" in sent and body.mode is not None:
@@ -587,6 +602,7 @@ async def patch_provider(
             provider,
             body.note if "note" in sent else provider.note,
             body.models if "models" in sent else provider.models,
+            old="models" not in sent,
         )
     _agents_follow(provider, body)
     if body.only_listed is not None:
@@ -603,6 +619,9 @@ async def patch_provider(
 
 @router.delete("/{provider_id}", status_code=204, dependencies=[Depends(require_own_origin)])
 def delete_provider(provider_id: str, request: Request, session: Session = Depends(get_session)):
+    """Delete a provider; conversations and roles that chose it go back to no choice, and no
+    role picks from it any more. 409 for the last provider. What was read of its plan goes with
+    the last provider on that account; its own sign-in folder goes with it, where it has one."""
     provider = _provider(session, provider_id)
     providers = list_providers(session)
     if len(providers) == 1:
@@ -624,7 +643,7 @@ def delete_provider(provider_id: str, request: Request, session: Session = Depen
             role.pick_from = [kept for kept in picks if kept != provider.id]
     session.delete(provider)
     session.commit()
-    # Its own sign-in folder's login goes with it (K-claude-hesap) - one switched back to the
+    # Its own sign-in folder's login goes with it - one switched back to the
     # user's own sign-in since too; only a folder that really is one of `cli-homes`.
     homes = (request.app.state.settings.runtime_root / CLI_HOMES).resolve()
     folder = (homes / provider.id).resolve()
@@ -681,6 +700,7 @@ async def provider_models(
         )
     ]
     listed, note, advice = await _own_list(provider, request.app.state.providers)
+    listed = [name for name in listed if not dashed(name)]
     if _offers(provider) is not None:  # (only what its account offers: not the catalogue's)
         known = [name for name in known if name in listed]
     # (Not one the user switched off: nobody may pick it.)
@@ -736,16 +756,24 @@ async def fill_from_catalogue(
     return CatalogueFillOut(models=models, left_out=left_out, note=note)
 
 
+def _kept(saved: list[dict]) -> int:
+    """How many of the saved rows a fill keeps (`catalog.fill` drops an old "-" name): where
+    nothing is to be added, that many rows are the proposal."""
+    return sum(not dashed(row["name"]) for row in saved)
+
+
 async def _fill(provider: Provider, request: Request) -> tuple[list[dict], int]:
+    """The proposal for a provider's models from the catalogue and the provider's own list, and
+    how many were left out."""
     listed, _ = await _listed_by(provider, request.app.state.providers)
     copy = _copy(request)
     key, saved = catalog.catalogue_of(provider.kind, provider.base_url, copy), provider.models or []
     if listed == []:  # (its account's own list, read and empty: nothing is added)
-        return catalog.fill(key, saved, [], copy, provider.name)[0][: len(saved)], 0
+        return catalog.fill(key, saved, [], copy, provider.name)[0][: _kept(saved)], 0
     return catalog.fill(key, saved, listed or [], copy, provider.name)
 
 
-# Paid by the plan, not the token: ticked for agents when the tiers are filled (design §3b),
+# Paid by the plan, not the token: ticked for agents when the tiers are filled,
 # where its command is on this machine (looked for on PATH) and it does not say it is signed
 # out (its own status command, which calls no model; one with none is taken as signed in).
 SUBSCRIPTIONS = ("claude_cli", "codex_cli", "agy_cli")
@@ -768,7 +796,7 @@ async def fill_all(request: Request, session: Session = Depends(get_session)):
             if p.offers is None:  # its account did not say: GitHub's catalogue is not its own
                 return None
         if p.only_listed:
-            return catalog.fill(key, p.models or [], [], copy, p.name)[0][: len(p.models or [])]
+            return catalog.fill(key, p.models or [], [], copy, p.name)[0][: _kept(p.models or [])]
         return (await _fill(p, request))[0]
 
     async def on_plan(p: Provider) -> bool:  # (asked only where it can change the tick)
@@ -815,7 +843,13 @@ def save_fill_all(body: FillAllIn, session: Session = Depends(get_session)):
     for told in body.providers:
         provider = _provider(session, told.id)
         # (Whether a model is switched off is not the fill's to say: `_guide` keeps it.)
-        models = [model.model_dump(exclude={"enabled", "off_why"}) for model in told.models]
+        # (A stored name starting with "-" that the page sends back is dropped, not refused.)
+        old = {m["name"] for m in provider.models or [] if dashed(m["name"])}
+        models = [
+            model.model_dump(exclude={"enabled", "off_why"})
+            for model in told.models
+            if model.name not in old
+        ]
         if told.for_agents and models and not any(m["agents"] for m in models):
             # Ticked with every model switched off: the tick would do nothing, so they are on.
             models = [{**m, "agents": True} for m in models]
@@ -858,7 +892,7 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
         else:
             told["signed_in"], told["plan"] = await catalog.status(kind, provider.executable, home)
         if home is not None:
-            # K-claude-hesap: its own folder's login, in the user's own terminal.
+            # Its own folder's login, in the user's own terminal.
             told["login"] = _login(kind, provider.executable, home)
         if told["signed_in"] is False:
             told["sign_in"] = told.get("login") or catalog.sign_in(kind)
@@ -950,6 +984,7 @@ async def _listed_by(provider: Provider, providers) -> tuple[list[str] | None, s
     if provider.kind == "claude_cli" and not provider.base_url:
         return None, None
     listed, note, advice = await _own_list(provider, providers)
+    listed = [name for name in listed if not dashed(name)]
     if _offers(provider) is not None:
         return listed, None  # its account's own list: read, though it may be empty
     if note and provider.api_key:  # whatever the provider's error said, never the key
@@ -1061,7 +1096,7 @@ async def test_provider(
         model_id, model_from = info.model_id, info.model_from
         if run and provider.kind in CLI_NAMES:
             # Run once on a one-word question: what it answered and the model it named.
-            # (On Usage as "KOLONİ itself": K-56.)
+            # (On Usage as "KOLONİ itself".)
             reply, answer = await ask_own(
                 request.app.state.session_factory,
                 (provider.name, mode_of(provider)),
@@ -1073,7 +1108,7 @@ async def test_provider(
                 model_id, model_from = answer.model, None  # the CLI said it itself
         elif provider.kind == "copilot_cli" and await _copilot_signed_in(provider) is False:
             raise ModelUnavailable(NOT_SIGNED_IN)
-        # Said to take images and never tried (slice 85b): one of a pixel, once, where the
+        # Said to take images and never tried: one of a pixel, once, where the
         # Check already asks the model. (Anthropic's Check spends nothing: not there.)
         name = catalog.model_key(provider, None)  # (as a run on its default keeps it)
         said = catalog.inputs(provider, name, _copy(request)).get("image")
@@ -1254,10 +1289,10 @@ def forget_tried(
     model: str = Query("", max_length=MAX_MODEL_NAME),
     session: Session = Depends(get_session),
 ):
-    """What KOLONİ learned sending a model files (slice 85b), taken away by the user: what
+    """What KOLONİ learned sending a model files, taken away by the user: what
     models.dev or their own mark says counts again, and the next file is tried once more."""
     provider = _provider(session, provider_id)
-    name = catalog.model_key(provider, _model(model))
+    name = catalog.model_key(provider, _text(model))  # (an old name may be forgotten)
     provider.tried_inputs = {
         k: v for k, v in (provider.tried_inputs or {}).items() if k != name
     } or None

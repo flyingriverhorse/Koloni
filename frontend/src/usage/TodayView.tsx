@@ -20,7 +20,7 @@ interface Props {
 
 /** Whether the day is sent as text each day, and when - or where that is set. */
 const sentNote = (noteAt: string | null) =>
-  noteAt ? ` Sent as text at ${noteAt} each day.` : ' It can be sent each evening: project settings, Notifications.'
+  noteAt ? ` Sent as text at ${noteAt} each day.` : ' It can be sent each evening: Settings, Notifications.'
 /** The conversation whose Orchestrator's model writes the day in words: the open one, or the day's latest. */
 const writtenIn = (currentId: string | null, day: Day) =>
   currentId
@@ -38,7 +38,7 @@ export function TodayView({ currentId, noteAt, onLoad, onWords, onOpenTurn }: Pr
   const [words, setWords] = useState<DayWords | null>(null)
   const [wordsError, setWordsError] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
-  // The server's word that the project is over this month's budget: asked again only on the user's.
+  // The server's word that KOLONİ is over this month's budget: asked again only on the user's.
   const [over, setOver] = useState<string | null>(null)
   const sayButton = useRef<HTMLButtonElement>(null)
   const [notOpened, setNotOpened] = useState<string | null>(null)

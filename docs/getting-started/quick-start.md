@@ -32,7 +32,8 @@ Press **Add a provider** (in First steps, or on the **Models** page). Fill in:
 
 Press **Save**, then **Test** to check that it answers.
 
-The first provider on the Models page is the default: new chats run on it. KOLONİ makes one called
+The first provider on the Models page is the default: new chats run on it, unless Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with) names a model. KOLONİ makes one called
 "Local" at the first start, for a model server on this machine. If you do not run one, First steps
 says that Local isn't answering. If the Models page holds another provider that is switched on,
 First steps offers **Use … for new chats** with its name: press it to make that provider the
@@ -79,7 +80,7 @@ the files it changed; click a file to see its diff. Nothing is in your folder ye
 to bring the changes into your project, or **Discard** to throw the copy away. See
 [Working copies and Take in](../use/workspace.md).
 
-If you let the Orchestrator change the files itself (Settings › This project › How agents work › **Who
+If you let the Orchestrator change the files itself (Settings › How agents work › **Who
 changes the files**), or no copy can be made (a very large project), each change comes on a card
 with its diff and **Approve** or **Reject** instead, and after it is written you can still
 **Revert** it.
@@ -91,4 +92,5 @@ rail counts it, so you can do something else meanwhile.
 
 - [Permission levels](../use/permissions.md): what asks and what runs at each level.
 - [Memory](../memory.md): what KOLONİ remembers between chats.
-- [Settings](../settings.md): the app's and the project's settings.
+- [Settings](../settings.md): one list, the same in every project and chat; a project's own things are on its
+  [Project page](../use/project-page.md).

@@ -29,7 +29,7 @@ from tests.keyed import NO_ORIGIN, OWN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
@@ -115,11 +115,11 @@ def begin(
     """A project with the check as given (`old_choice`, its box `words`; `risky`: what the judge
     does with a "risky", where given), the user's rules and preferences saved,
     a chat at `mode` (its Lead on `provider`, where given) and its first message - sent from the
-    app's own page unless `origin` says else."""
+    app's own page unless `origin` says else (None: not the user's - `not_the_users`)."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     old_choice(client, pid, check, words)
     if risky is not None:
-        patched = client.patch(f"/api/projects/{pid}", json={"judge_risky": risky}, headers=OWN)
+        patched = client.patch("/api/settings", json={"judge_risky": risky}, headers=OWN)
         assert patched.status_code == 200, patched.text
     if rules is not None:
         assert (
@@ -141,6 +141,8 @@ def begin(
         },
         headers=OWN,
     )
+    if origin is None:  # (0.1.11: a chat above Ask takes a message from no page but the app's)
+        return pid, cid, not_the_users(client, cid, content)
     run = client.post(
         f"/api/conversations/{cid}/messages", json={"content": content}, headers=origin
     ).json()["run"]
@@ -151,12 +153,12 @@ def old_choice(client, pid, check, words=None):
     """The project's check of the user's words as a KOLONİ before 0.1.9 left it (§8: the API
     writes `full_auto_check` no more) - "judge": the judge's box on too, as migration 0185 sets
     it (`words`: the box as given)."""
-    from app.db.models import Project
+    from app.db.settings_models import app_settings
 
     with client.app.state.session_factory() as session:
-        project = session.get_one(Project, pid)
-        project.full_auto_check = check
-        project.judge_words = check == "judge" if words is None else words
+        own = app_settings(session)
+        own.full_auto_check = check
+        own.judge_words = check == "judge" if words is None else words
         session.commit()
 
 
@@ -171,20 +173,21 @@ def carded(client, cid, run_id, wait_run):
 def test_a_project_asks_as_before_until_the_user_turns_the_check_on(client, project_dir):
     # (§8: the old choice is read, never written - the judge's box is the switch now)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    got = client.get(f"/api/projects/{pid}").json()
+    got = client.get("/api/settings").json()
     assert (got["full_auto_check"], got["full_auto_judge"], got["judge_words"]) == (
         "ask",
         True,
         False,
     )
-    assert client.patch(f"/api/projects/{pid}", json={"judge_words": True}).status_code == 403
-    sent = client.patch(
-        f"/api/projects/{pid}", json={"full_auto_check": "judge", "judge_words": True}, headers=OWN
-    )
+    assert client.patch("/api/settings", json={"judge_words": True}).status_code == 403
+    # (the old choice is the app's to read, never to write: refused, nothing changed)
+    both = {"full_auto_check": "judge", "judge_words": True}
+    assert client.patch("/api/settings", json=both, headers=OWN).status_code == 422
+    sent = client.patch("/api/settings", json={"judge_words": True}, headers=OWN)
     assert sent.status_code == 200, sent.text
     assert (sent.json()["full_auto_check"], sent.json()["judge_words"]) == ("ask", True)
     old_choice(client, pid, "judge")
-    assert client.get(f"/api/projects/{pid}").json()["full_auto_check"] == "judge"
+    assert client.get("/api/settings").json()["full_auto_check"] == "judge"
     assert not {"full_auto_check", "judge_words"} & set(koloni.SETTINGS)
 
 
@@ -354,8 +357,7 @@ def test_the_check_of_your_words_runs_only_under_the_judge_its_box_and_a_measure
     client, _lead, judge, executor = judging(
         [cmd("rm -rf build"), text("done")], [verdict_line("run", RULE)], [Script([])]
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    sent = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": judge_on}, headers=OWN)
+    sent = client.patch("/api/settings", json={"full_auto_judge": judge_on}, headers=OWN)
     assert sent.status_code == 200, sent.text
     _, cid, run_id = begin(client, project_dir, "tidy up", check=check, words=words, rules=RULE)
     if runs:
@@ -422,7 +424,7 @@ def test_a_message_not_sent_from_the_page_allows_nothing(judging, wait_run, proj
     client, _lead, judge, _executor = judging(
         [text("ok"), cmd("rm -rf build"), text("left it")], [verdict_line("run", RULE)], []
     )
-    _, cid, first = begin(client, project_dir, RULE, origin={"Origin": ""})
+    _, cid, first = begin(client, project_dir, RULE, origin=None)
     wait_run(client, cid, first)
     run_id = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=OWN
@@ -937,7 +939,7 @@ def left(client, pid, cid, change):
         )
         if change == "level"
         else client.patch(
-            f"/api/projects/{pid}",
+            "/api/settings",
             json={"judge_words" if change == "setting" else "full_auto_judge": False},
             headers=OWN,
         )
@@ -1193,10 +1195,8 @@ def test_in_the_chat_you_went_away_from_a_send_keeps_its_card(judging, wait_run,
     with client.app.state.session_factory() as session:
         session.add(AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="running"))
         session.commit()
-    # (not from the app's own page: a message of the user's own would end Away)
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "push it"}, headers=NO_ORIGIN
-    ).json()["run"]["id"]
+    # (not the user's own: a message of theirs would end Away)
+    run_id = not_the_users(client, cid, "push it")
     asked = carded(client, cid, run_id, wait_run)
     assert (asked["status"], asked["judged"]) == ("proposed", None)
     assert judge.calls == [] and executor.started == []
@@ -1240,10 +1240,8 @@ def test_in_the_chat_gone_from_a_delete_is_judged_and_once_back_a_push_is_again(
         [cmd(line), text("done")], [verdict_line("run", rule)], [Script([])]
     )
     cid = gone_from_chat(client, project_dir, rule, status)
-    # (not from the app's own page: a message of the user's own would end Away)
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=NO_ORIGIN
-    ).json()["run"]["id"]
+    # (not the user's own: a message of theirs would end Away)
+    run_id = not_the_users(client, cid, "go on")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert (ran["status"], ran["judged"]["verdict"]) == ("exited", "run")
     assert len(judge.calls) == 1 and executor.started[0][0] == line

@@ -51,11 +51,10 @@ def test_the_chats_setting_goes_up_to_32(client, project_dir):
     # (the project's, every chat's since tek-ev: the user's, from the app's own page)
     client.headers["Origin"] = "http://127.0.0.1:8790"
     assert (
-        client.patch(f"/api/conversations/{cid}", json={"spawn_max_parallel": 32}).json()[
-            "spawn_max_parallel"
-        ]
-        == 32
+        client.patch(f"/api/conversations/{cid}", json={"spawn_max_parallel": 32}).status_code
+        == 200
     )
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 32
     assert (
         client.patch(f"/api/conversations/{cid}", json={"spawn_max_parallel": 33}).status_code
         == 422
@@ -867,7 +866,7 @@ def test_at_the_chats_default_a_cli_leads_two_spawns_overlap_while_its_cli_still
         == 200
     )
     cid, run_id = start(client, project_dir, provider)
-    assert now_snap(client, cid)["conversation"]["spawn_max_parallel"] == 2
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 2
     snap = until(
         client,
         cid,

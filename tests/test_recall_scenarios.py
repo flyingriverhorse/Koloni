@@ -11,15 +11,10 @@ import json
 
 import pytest
 
-from app.shapes.schemas import ProjectPatch
-
-if "auto_notes" not in ProjectPatch.model_fields:  # written before the code
-    pytest.skip("slice 22a is not built yet", allow_module_level=True)
-
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_spawn import call, step  # noqa: E402
-from tests.test_team import team  # noqa: E402, F401  (a fixture)
-from tests.test_tier_scenarios import tiered  # noqa: E402
+from tests.test_chat_flow import text
+from tests.test_spawn import call, step
+from tests.test_team import team  # noqa: F401  (a fixture)
+from tests.test_tier_scenarios import tiered
 
 ORIGIN = "http://127.0.0.1:8790"
 NOTES = "# notes\n\nThe greeting is spelled merhaba.\nIt is printed by hello.py at start.\n\nend\n"
@@ -140,7 +135,7 @@ def test_the_setting_is_the_users_and_off_until_they_switch_it_on(
     tiered(team, client)
     del client.headers["Origin"]
     pid = project(client, project_dir)
-    assert client.get("/api/projects").json()[0]["auto_notes"] is False
+    assert client.get("/api/settings").json()["auto_notes"] is False
     assert client.patch(f"/api/projects/{pid}", json={"auto_notes": True}).status_code == 403
     client.headers["Origin"] = ORIGIN
     turn(client, wait_run, pid, "how is the greeting spelled?")

@@ -17,6 +17,8 @@ from pathlib import Path
 import pytest
 
 from app.shapes.schemas import ProjectOut
+from tests.conftest import set_settings
+from tests.keyed import NO_ORIGIN
 
 if "also_in" not in ProjectOut.model_fields:  # written before the code: skipped until it exists
     pytest.skip("slice 41 is not built yet", allow_module_level=True)
@@ -51,9 +53,7 @@ def read(path, id="r"):
 
 def project(client, project_dir, **patch):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if patch:
-        patched = client.patch(f"/api/projects/{pid}", json=patch, headers={"Origin": ORIGIN})
-        assert patched.status_code == 200, patched.text
+    set_settings(client, pid, **patch)
     return pid
 
 
@@ -173,7 +173,10 @@ def test_the_list_takes_existing_absolute_local_folders_only(
 def test_the_list_is_changed_from_the_apps_own_page_only(make_client, project_dir, other):
     client, _model = make_client([])
     pid = project(client, project_dir)
-    assert client.patch(f"/api/projects/{pid}", json={"also_in": [str(other)]}).status_code == 403
+    refused = client.patch(
+        f"/api/projects/{pid}", json={"also_in": [str(other)]}, headers=NO_ORIGIN
+    )
+    assert refused.status_code == 403
 
 
 # --- the user's own message --------------------------------------------------------------------

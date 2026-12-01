@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Provider, Role } from '../api/types'
+import { useSettings } from '../state/settings'
 import { resetStoreForTests, useApp } from '../state/store'
 import {
   agent,
+  appSettings,
   assistantMessage,
   command,
   convState,
@@ -46,7 +48,12 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST' && url.endsWith('/messages')) sent.push(JSON.parse(String(init.body)))
+      if (init?.method === 'POST' && url.endsWith('/messages')) {
+        // (each carries the level the box showed - the chat's, Ask; what it carries is firstChat.test.tsx's)
+        const { shown_level, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
+        expect(shown_level).toBe('ask')
+        sent.push(body)
+      }
       return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })
     }),
   )
@@ -428,7 +435,7 @@ test('with the browser’s storage closed the chat is open at its default width,
   }
 })
 
-test('under the message box: the model, the level, ⚙ Chat and Send; More holds Compare (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
+test('under the message box: the model, the level and Send; More holds Compare (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
   const local = {
     id: 'p1',
     name: 'Local',
@@ -476,14 +483,9 @@ test('under the message box: the model, the level, ⚙ Chat and Send; More holds
   expect(more).toHaveAttribute('aria-expanded', 'false')
   expect(more).toHaveFocus()
   expect(screen.getByLabelText('Message')).toBeInTheDocument()
-  // ⚙ Chat: the link asks for Settings › This project › When you’re asked, at Runs without asking, and folds the sheet.
-  const sheet = screen.getByRole('button', { name: 'This chat’s settings' })
-  await userEvent.click(sheet)
-  await userEvent.click(
-    within(screen.getByRole('dialog', { name: 'This chat' })).getByRole('button', { name: '0 run without asking →' }),
-  )
-  expect(useApp.getState().settingsAsked).toEqual({ section: 'rules', n: 1 })
-  expect(sheet).toHaveAttribute('aria-expanded', 'false')
+  // A chat with a folder has no settings of its own under the box (0.1.11): its rules are on the Project page.
+  expect(screen.queryByRole('button', { name: 'This chat’s settings' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Runs without asking/ })).toBeNull()
 })
 
 test('Esc in a panel opened from More closes that panel only; the next one closes More', async () => {
@@ -640,4 +642,39 @@ test('closed, the small box still says that commands run on this machine without
   render(<ChatPanel />)
   expect(screen.getByRole('note')).toHaveTextContent('Commands run on this machine without asking.')
   expect(screen.getByRole('note')).toBeVisible()
+})
+
+// Settings in one place, slice 4: before there is a chat, the box shows what Settings › How agents work › A new chat
+// starts with says - the chat the first message (or a pick here) opens starts so, from the app's own page.
+const firstProvider = {
+  id: 'p1',
+  name: 'Local',
+  kind: 'openai_compat',
+  base_url: 'http://x/v1',
+  default_model: 'm',
+  mode: null,
+  models: [],
+} as unknown as Provider
+
+test('before its first chat the box says what a new chat starts with (Settings), as the server will make it', () => {
+  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider] })
+  useSettings.setState({
+    settings: { ...appSettings, new_chat_mode: 'auto_edit', new_chat_plan_first: true, new_chat_lead_auto: true },
+  })
+  render(<ChatPanel />)
+  expect(screen.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Model: Orchestrator: automatic · Local · m/ })).toBeInTheDocument()
+})
+
+test('before its first chat, picking Ask where Settings say Full auto - or Plan first off where they say on - is sent', async () => {
+  const setPermissionMode = vi.fn(async () => {})
+  const setPlanFirst = vi.fn(async () => {})
+  useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], setPermissionMode, setPlanFirst })
+  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: true } })
+  render(<ChatPanel />)
+  await userEvent.click(screen.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ }))
+  await userEvent.click(screen.getByRole('switch', { name: 'Plan first' }))
+  expect(setPlanFirst).toHaveBeenCalledWith(false)
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
+  expect(setPermissionMode).toHaveBeenCalledWith('ask')
 })

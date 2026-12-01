@@ -48,14 +48,13 @@ def statuses(snap):
 def test_the_parallel_setting_is_kept_and_bounded(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     made = client.post(f"/api/projects/{pid}/conversations").json()
-    assert made["spawn_max_parallel"] == 2
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 2
     # (the project's, every chat's since tek-ev: the user's, from the app's own page)
     change = f"/api/conversations/{made['id']}"
     assert client.patch(change, json={"spawn_max_parallel": 4}).status_code == 403
     client.headers["Origin"] = "http://127.0.0.1:8790"
-    patched = client.patch(change, json={"spawn_max_parallel": 4})
-    assert patched.status_code == 200 and patched.json()["spawn_max_parallel"] == 4
-    assert client.get(f"/api/projects/{pid}").json()["spawn_max_parallel"] == 4
+    assert client.patch(change, json={"spawn_max_parallel": 4}).status_code == 200
+    assert client.get("/api/settings").json()["spawn_max_parallel"] == 4
     for bad in (0, 33):
         assert (
             client.patch(
@@ -77,7 +76,8 @@ def test_migration_0009_and_back(tmp_path):
                 "created_at) VALUES (?, 'c', 'r', ?, 'x', 'complete', ?)",
                 (id, role, at),
             )
-    command.upgrade(cfg, "head")
+    # (0200: the last with a chat's own sub-agent limits - 0202 makes them the app's)
+    command.upgrade(cfg, "0200")
     with sqlite3.connect(db) as conn:
         delivered = dict(conn.execute("SELECT id, delivered_at FROM messages"))
         columns = {row[1]: row[4] for row in conn.execute("PRAGMA table_info(conversations)")}

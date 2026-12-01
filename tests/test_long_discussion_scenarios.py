@@ -10,15 +10,10 @@ cannot be held to one.
 
 import pytest
 
-from app.shapes.schemas import ConversationPatch
-
-if "discussion_budget" not in ConversationPatch.model_fields:  # written before the code
-    pytest.skip("slice 29a is not built yet", allow_module_level=True)
-
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_discussion import TWO, discuss, said  # noqa: E402
-from tests.test_spawn import begin, call, step  # noqa: E402
-from tests.test_spawn import spawn as open_one  # noqa: E402
+from tests.test_chat_flow import text
+from tests.test_discussion import TWO, discuss, said
+from tests.test_spawn import begin, call, step
+from tests.test_spawn import spawn as open_one
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -149,27 +144,23 @@ def test_no_budget_is_no_limit_and_a_model_that_reports_nothing_is_not_held_to_o
     ]
 
 
-def test_the_budget_is_the_projects_setting_with_no_limit_by_default(make_client, project_dir):
+def test_the_budget_is_the_apps_setting_with_no_limit_by_default(make_client, project_dir):
     client, _model = make_client([text("x")])
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     made = client.post(f"/api/projects/{pid}/conversations").json()
-    assert made["discussion_budget"] is None  # (the user, 6 Nov: no limit by default)
-    # Settings › This project: every chat of it follows, one made before too (tek-ev).
+    budget = lambda: client.get("/api/settings").json()["discussion_budget"]  # noqa: E731
+    assert budget() is None  # (the user, 6 Nov: no limit by default)
+    # Settings › Limits and money: every chat follows, one made before too (tek-ev; since 0.1.11).
     assert (
-        client.patch(f"/api/projects/{pid}", json={"discussion_budget": 7000}).json()[
-            "discussion_budget"
-        ]
+        client.patch("/api/settings", json={"discussion_budget": 7000}).json()["discussion_budget"]
         == 7000
     )
     change = f"/api/conversations/{made['id']}"
-    assert client.get(change).json()["conversation"]["discussion_budget"] == 7000
-    assert (
-        client.patch(change, json={"discussion_budget": None}).json()["discussion_budget"] is None
-    )
-    assert (
-        client.patch(change, json={"discussion_budget": 5000}).json()["discussion_budget"] == 5000
-    )
+    # (a chat's PATCH sends it to the app's, as Settings does: keyed.py)
+    assert client.patch(change, json={"discussion_budget": None}).status_code == 200
+    assert budget() is None
+    assert client.patch(change, json={"discussion_budget": 5000}).status_code == 200
     for bad in (0, -1, "many", 1.5):
         assert client.patch(change, json={"discussion_budget": bad}).status_code == 422
-    assert client.get(change).json()["conversation"]["discussion_budget"] == 5000
+    assert budget() == 5000

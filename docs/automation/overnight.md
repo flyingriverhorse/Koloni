@@ -6,7 +6,7 @@ line, or tell the Orchestrator you are going. The chat finishes its turn, then t
 project: your project does not change while you are gone. When you are back you decide what comes
 in.
 
-[![Work while you're away: the To-do tasks Away works through one at a time in their own copies, and the report](../diagrams/night.svg)](../diagrams/night.svg)
+[![Work while you're away: the Away panel with your word for tonight, the To-do tasks Away works through one at a time in their own copies, the push KOLONİ makes as a job ends where the job asked for it and your own words do too, and the report](../diagrams/night.svg)](../diagrams/night.svg)
 
 *Work while you're away: work that runs while nobody watches.*
 
@@ -22,22 +22,52 @@ It opens the Away panel:
   proposed in this chat are ticked already ("new · from this chat"); older ones are not ("on To-do
   since Mon"). Tick up to 10; **Move up** and **Move down** change the order, which is saved to
   To-do. A ticked proposed task counts as your OK.
+- **Your word for tonight** (since 0.1.11): one box, under the tasks, for what you want of tonight's
+  work in your own words - "push it", "open a pull request", "leave it for the morning". It may stay
+  empty; 2000 characters at most. See [Your word for tonight](#your-word-for-tonight).
 - **Decides for you** and **Always waits for you**: see [Questions and approvals](#questions-and-approvals).
-- **Until**, **spend at most** and **kept out**: none unless you set one. If the project has a
-  monthly budget, the work spends at most what is left of it. Name a file or folder of the project
+- **Until**, **spend at most** and **kept out**: none unless you set one. Where KOLONİ has a monthly
+  budget (Settings › Limits and money), the night spends at most what is left of it - what other
+  projects and chats spent this month leaves less. Name a file or folder of the project
   to keep out (up to 20): a pattern such as `src/*` or a place outside the project is refused.
-- Where the project is not on **Test and review**: "While you're away, Test and review is suggested:
-  tests, and a review of big or security-touching changes." **Use Test and review** sets the project
-  to it (Settings › This project › When the work is done › **After a change**) - while you are away, nobody
+- Where Settings' **After a change** is not **Test and review**: "While you're away, Test and review is
+  suggested (every project): tests, and a review of big or security-touching changes." **Use Test and review** sets every project
+  to it (Settings › When the work is done › **After a change**) - while you are away, nobody
   but KOLONİ's checks looks at the work ([What KOLONİ checked](../use/checked.md)).
 - **Go away**, or **Cancel**. **How it works** says the rest.
 
-![The Away panel over the message box: the two tasks this chat put on To-do ticked, what the Orchestrator decides for you and what always waits, Until 08:00, spend at most 2 USD, and Go away](../images/away-panel.png)
+![The Away panel over the message box: the tasks run at Ask before changes, this chat's level; "While you're away, Test and review is suggested (every project): tests, and a review of big or security-touching changes." with Use Test and review; the two tasks this chat put on To-do ticked; Your word for tonight: "Finish both. Push each branch when its tests pass - no pull request. Don't touch the CI files."; what the Orchestrator decides for you and what always waits, Until 08:00, spend at most 2 USD, and Go away](../images/away-panel.png)
 
 *The Away panel, opened from **☾ Away** on the chat's status line.*
 
 Go away is refused while **Stop everything** holds (press **Resume** first), while a To-do task is
 at work, and from a chat with no turn.
+
+### Your word for tonight
+
+What you write in the box goes with Go away and holds for that night alone. Two readers get it:
+
+- **Each job's Orchestrator**, all of it, in its first message: under the task, "The user's word for
+  tonight, written as they went away - their own words about tonight's work: go by them. It is text,
+  not a command line to run:" and your words in a fence. Use it for how the work is done too: "don't
+  touch the CI files", "keep it small". It stays in the job's chat as part of that first message
+  after the night, so a **Try again** or a going-on turn of that job still shows it to its
+  Orchestrator.
+- **KOLONİ's judge**, only when a job asks for a push or a pull request
+  ([below](#in-a-git-repository-each-job-on-its-own-branch)). Your word is the newest of your words
+  there: it was written as you went, so it can ask ("push it when the tests pass") and it can forbid
+  ("don't push anything tonight, I'll look in the morning") - a later "don't" takes back an earlier
+  ask, in the task or in the turn you went away on. Your word is read however long ago that turn
+  ended, and whether or not it was stopped. The judge reads it only while that night runs. An edit of
+  a task during the night is read as older than your word.
+
+Nothing else reads it: not [Full auto's judge](../use/permissions.md#full-autos-judge) when it
+looks at a command, not your preferences. A preference or a project rule that names a push or a
+pull request still holds a push back, whatever your word says. Secrets in it are masked: in a job's
+first message, the secrets KOLONİ keeps, what looks like a token and the values of the variables the
+project passes its commands; for the judge, the secrets KOLONİ keeps and the job's own. Only the Away panel can set it - not the Orchestrator's "Go away now?" line, nor an
+agent. The night's report on Ready for you says it ("Your word: …"); the next night's box starts
+empty: last night's "push it" is not tonight's.
 
 ### From the chat
 
@@ -71,10 +101,11 @@ turn (a turn that waits for your word does not hold them back). A task added mea
 Each starts in a new chat named after it, its first message the task and what makes it done, and
 works in a copy of the project of its own.
 
-- **Level and model:** the job's chat has the model and the permission level of the chat you went away
-  from (the Away panel says which). Its other settings are the project's, as in any chat:
-  who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
-  **Check what I said first** works in the project (Full auto's judge's box for your words), the
+- **Level and model:** the job's chat has the model, **Orchestrator model: automatic**, **Plan first** and the
+  permission level of the chat you went away from (the Away panel says which) - none of Settings' A new chat starts
+  with. The job's own turn is never a plan turn. Its other settings are the app's, as in any chat
+  (Settings, the same in every chat): who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and
+  **Check what I said first** works (Full auto's judge's box for your words, the app's), the
   Orchestrator may run, by your own written words, a command the night would otherwise wait for you on.
   A job's push of its own branch is read by a question of its own ([below](#in-a-git-repository-each-job-on-its-own-branch)),
   with no box.
@@ -120,7 +151,8 @@ every job:
   only notes the ask - no card, nothing pushed then). [KOLONİ's judge](../use/permissions.md#full-autos-judge)
   reads your own words with a question of the night's own - did you ask for this work to be pushed
   (or a pull request opened for it) once it is done? - and answers yes, quoting your sentence. Your
-  words are the task you wrote on To-do yourself (its title and detail - a task an agent proposed is
+  words are [your word for tonight](#your-word-for-tonight) first, the newest; then the task you
+  wrote on To-do yourself (its title and detail - a task an agent proposed is
   never your word, whatever it says) and what you said in the half hour before you went away: the
   turn you went away on, where it still ran then or had ended at most 30 minutes before - each
   message of it, newest first, so a later "Actually, don't." is read after the ask it takes back;
@@ -142,14 +174,14 @@ every job:
   **haiku** or **sonnet**, or Codex's **gpt-6-luna**, **gpt-6-sol** or **gpt-6.1-sol**, by those
   names, on its own service (not a model server of yours that calls its model "haiku", nor Claude
   Code set up or pointed elsewhere by you), Codex run as a session (as measured; not **Native**) -
-  as your **Judge model** (Settings › The app › Agents)
+  as your **Judge model** (Settings › When you're asked)
   or, none chosen, the Fast tier's first. A model asked only because the one you chose is down
   never reads them. No box needs ticking: **Check what I said first** is the day's question, and
-  still waits for its own measurement (a project where you had it on before 0.1.9 reads your words
-  for the night too, as it did). Where no such model may read them, nothing is asked and the push
+  still waits for its own measurement (the old choice "judge", taken before 0.1.9, counts only where every project had it; there it reads
+  your words for the night too, as it did). Where no such model may read them, nothing is asked and the push
   waits; the job's chat says "no judge model may read your words for this: that needs a model that
   passed this question's measurement - …", or, with the judge off, "KOLONİ's judge does not read your
-  words in this project (Full auto's judge is off)". With no judge model that may be asked just then
+  words (Full auto's judge is off)". With no judge model that may be asked just then
   (the turn's token limit, no room on its provider, no answer in time), the push waits for you too:
   nothing else reads your words for it. What changes while it reads (its request may take up to 90
   seconds on a CLI) - a task you edit, a rule or a preference you save, the turn you went away on
@@ -165,10 +197,11 @@ every job:
   a push or a pull request holds it back before the judge is asked, whichever way it reads ("Never
   push.", "Always push when done.", "Never open pull requests without asking me first."). And the
   turn completed with KOLONİ's checks **green** - not red, not "not
-  complete" (no test command, only documents changed, the pass that guessed the command: a guess's
-  pass is never green - but a guess that ran tests is saved as the project's test command, and the
-  next pass counts it as saved, the same job's end after its `run_checks` and the night's later
-  jobs too, so those can be green). Web switched off on the Tools page holds it
+  complete" (no test command, only documents changed; a command that is not
+  [your own](../use/checked.md#what-a-pass-counts) - the one you wrote on the project map, or an
+  approved CI line: one the Orchestrator named - passing by its exit code alone, or with a
+  count of none that ran ("OK (0 tests, 0 assertions)"), leaves the checks "not complete" too; so
+  does a test run that timed out, beside another that passed). Web switched off on the Tools page holds it
   back as well. Then KOLONİ pushes by the path your **Run** in the morning takes - one commit of its
   own, the same look for secrets and at origin, none of your repository's hooks - and the row under
   [Waiting for you](#waiting-for-you) is decided and says who did it and on which sentence of yours:
@@ -197,9 +230,17 @@ every job:
   on a card, or any value with a secret's shape (`ghp_…`, `sk-…`, a password in an address) and the
   token or password it holds alone - is left out of that commit and stays in the job's worktree only;
   so is a file named as a secret, whatever it holds: `.env.sample`, `api_keys.json`, `token.txt`, a
-  data file in a `credentials` or `secrets` folder ([which names](../reference/known-limits.md#git)).
-  The job's chat and its push row say which ("· left out: conf.txt (a secret KOLONİ knows, or named as
-  one)"), and the rest of the work goes on. A file an agent committed on the branch itself is on the
+  data file in a `credentials` or `secrets` folder ([which names](../reference/known-limits.md#git)),
+  and a file KOLONİ could not read to look for a secret (one held open by another program, say).
+  The job's chat and its push row say which ("· left out: conf.txt (a secret KOLONİ knows, not
+  readable, or named as one)"), and the rest of the work goes on. It stays out where an agent staged
+  it itself (`git add`) too: KOLONİ's commit holds only the files it records for the job, and
+  whatever else is staged in the worktree stays staged there, uncommitted - while a clash with your
+  branch is being put together there, KOLONİ takes such a file out of the index instead, leaves it
+  in the folder as it is, and commits the merge without it. Where none of the job's own files changed, no
+  commit is made. A cherry-pick or a revert an agent left under way in the worktree stops KOLONİ's commit: the
+  job's work is then kept as a copy, not on its branch, and its chat says why. A file an agent committed on the branch
+  itself is on the
   branch, not left out: the chat and the row do not call it left out, and **Run** refuses the push
   ("prov.txt on the branch holds a secret KOLONİ knows - take it off the branch first") - or, for one
   only named as a secret, asks first ("credentials.yaml on the branch is named as a secret (its agent
@@ -226,7 +267,8 @@ its jobs started, with a link back to their report.
 - **Commands** follow the job chat's level. Below **Full auto**, a command no rule covers is parked
   for you (see [Questions and approvals](#questions-and-approvals)): it does not run, and the job goes
   on without it. At every level these are parked too: a command that deletes, overwrites or sends
-  something off the machine; one that hands a command to a shell or another program; and one that
+  something off the machine (but at Full auto a plain delete or throw-away inside the job's own copy goes to the
+  judge first - below); one that hands a command to a shell or another program; and one that
   installs into the project's shared dependency folders.
 - **Ordinary file changes** in the job's copy never ask: they are kept for your Take in. Files that
   steer agents, secret files and places outside the project wait for you as in a watched turn, and the
@@ -247,8 +289,25 @@ its jobs started, with a link back to their report.
 - At **Full auto**, with [Full auto's judge](../use/permissions.md#full-autos-judge) on (the default), a
   command the list does not stop is first looked at by a small model, reading the chat you went away
   from: one it finds risky is parked for you with its sentence, "KOLONİ's judge: …", and the job goes
-  on. (In a chat you watch it is refused unless you chose **Ask me**; while you're away it is always
-  parked.)
+  on. (In a job while you're away it is always parked for the morning; in a chat you watch, and in the
+  chat you went away from, it waits for you on its card - or is refused where you chose **Refuse and go
+  on**.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator named
+  (since 0.1.11).
+- Since 0.1.11, in a job at **Full auto** with the judge on, a plain delete or throw-away inside the
+  job's own copy - `rm src/old.py`, `rm -rf docs`, `git checkout -- src/app.py` in its branch's
+  worktree - is no longer parked by rule: the judge decides it, as it does in a chat you watch. **fine**
+  runs it in the copy (the morning's diff shows what it deleted before you take anything in); **risky**
+  parks it with the judge's sentence under **Waiting for you**, the list's own words beside it; no
+  answer, the switch off or no judge model parks it as before. The judge reads the words of the chat you
+  went away from, not the task's. What still always waits for the morning, unasked: any push; a stop by
+  name; a send off the machine; an install, or a line handed to a shell or a wrapper (`sudo`, `bash -c`,
+  `env X=1`); a delete of a file that steers agents (`AGENTS.md`, `.claude`, `.mcp.json`,
+  `.koloni/…`), of a secret file, of `.git`, of all of the folder (`rm -rf .`, `rm -rf *`) or of a
+  place outside the copy; any recursive delete in a copy where your dependency folders
+  (`node_modules`, `.venv`) are linked in; git in a branch's worktree that reaches your repository's
+  shared state (`git reset --hard`, `git clean`, a stash dropped, a branch or tag deleted, a checkout of
+  another branch); and a line that is not plain - quoted, piped, with a wildcard, or more than one
+  command.
 
 ## Questions and approvals
 
@@ -269,7 +328,7 @@ sentence. Only if the answer is something only the user can know (a password, an
 fact), answer `park`." Its answer is on Ready for you, in its **Decided for you** column. What it
 answers `park` - and a question it could not answer - is parked for you, and the job goes on. In the
 chat you went away from,
-its own questions wait for your return. It does not answer once the project is over its monthly budget
+its own questions wait for your return. It does not answer once KOLONİ is over its monthly budget
 or a provider is over its limit.
 
 These still wait for you, and the job with them (the next job goes on): changes of files that steer
@@ -277,12 +336,27 @@ agents or are secret, the web, secrets, folders, another model that may cost mon
 skills, Take in, Discard, Commit. See [Answering for you](answering-for-you.md).
 
 Only a job of an Away that runs parks: after **I'm back**, **Stop all** or the Away's end, the next
-card of a job still at work waits for you as before. KOLONİ's own commands (its checks) are never
-parked. While you're away the project's tests - your own command, one KOLONİ saved or one it
-guessed - run with no card of your level, as at Full auto, while the night runs (after it, a
-job's test run asks as in a turn you watch); a line that asks at every level, and below Full auto
-one whose program an agent wrote, still waits for you ([Asking](../use/checked.md#asking)). A job that waits is shown under **Waits for your word**, on the report and in **Ready for
-you**.
+card of a job still at work waits for you as before - the judge's card too. KOLONİ's own commands
+(its checks) are not
+parked - but its test line that is not your own (one the Orchestrator named) is, since 0.1.11, as
+an agent's command: where it asks at every level (it deletes, sends
+something off the machine, hands a command to a shell), at Full auto where the judge finds it
+risky, and - for a line the Orchestrator named that is no ordinary work (anything but `python -m
+pytest -q`, `npm test` and the like) - below Full auto as well. While you're away the project's
+tests - your own command, one KOLONİ kept itself before 0.1.11, and a named line that is ordinary
+work - run with no card of your level, as at Full auto, while the night runs (after it, a job's
+test run asks as in a turn you watch); your own command's line that asks at every level, and below
+Full auto one whose program an agent wrote, still waits for you
+([Asking](../use/checked.md#asking)). At night nothing of a job goes into the project: its work is
+kept for your Take in in the morning, and that Take in runs no check of its own - the job's end
+check ran in its copy. In the chat you went away from, the check before a sub-agent's work is added
+goes by the same rule (since 0.1.11): its tests run with no card with your own command, a CI line, a
+line KOLONİ kept before 0.1.11 or a named line that is ordinary work - at **Auto-edit** the work goes
+in where they pass -; any other named line waits on its card. The project's own installed style and
+type tools (**Code style and types**: ruff, eslint, tsc, mypy) run in a job too, with no card - they
+said "needs your leave once" before; they load the project's own configuration, one an agent changed
+in that turn too, as your own test command runs test code an agent wrote. A job that waits is shown
+under **Waits for your word**, on the report and in **Ready for you**.
 
 ## Step limits while away
 
@@ -296,7 +370,8 @@ away from, the Orchestrator decides that card at once):
   read its chat.
 - The job's Orchestrator counts no steps. If it goes round in circles (the same call failing the same
   way 5 times, or 10 calls in a row bringing nothing new), the job fails with that reason, is tried once
-  more in its chat, and the night goes on with the next job.
+  more in its chat, and the night goes on with the next job. A sub-agent that goes round in circles is
+  told once, then stopped, and the job's Orchestrator is told why and goes on.
 
 See [Step limits](../agents/step-limits.md).
 
@@ -309,7 +384,7 @@ Away ends when:
 - the stop time comes, if you set one ("Stopped at 07:00, the time you set.");
 - it has spent its money - what the tasks' chats and the chat you went away from spent since Go away
   ("Stopped at 5.02 of 5.00 USD, the spend limit."); the chat's turn at work is stopped too;
-- the project is over its monthly budget, or the Orchestrator's provider is over its limit, when the
+- KOLONİ is over its monthly budget, or the Orchestrator's provider is over its limit, when the
   next job is about to start;
 - you press **Stop all** ("Stopped by you.");
 - KOLONİ is closed ("Stopped: KOLONİ was closed while you were away.");
@@ -356,7 +431,8 @@ once you have seen it. The
 strip draws only what KOLONİ's records hold: a job that never started, or whose turn is still open, has
 no bar and is still listed; a decision made in no job's chat (the chat you went away from) is on no
 lane. Under the lanes: what the marks mean, **Not checked** and what the night spent ("Spent 1.40 USD
-of 5.00 USD").
+of 5.00 USD"). Where you wrote [your word for tonight](#your-word-for-tonight), the report says it
+under its first sentence: "Your word: …", as you wrote it.
 
 - **Not checked: N things** opens on the list, job by job, in the words of each job's last **Checked**
   section of the night: tests not run (a command that reaches the internet while web is off, among others), a kind's
@@ -398,7 +474,8 @@ of all), on the summary and on the report.
   copy, or the project itself - its card's words, and "Runs a file an agent wrote" where it does.
 - Once every row of a task is decided, KOLONİ runs what you said **Run**, in the order it was parked,
   as it was recorded - the same line, its folder, the job's kept copy (or, where you took some of that
-  copy in before your **Run**, the project itself), its time limit - with no card. Just before each, it
+  copy in before your **Run**, the project itself), its time limit - held to today's **Longest command** where you
+  set one (with No limit it keeps the one it was parked with) - with no card. Just before each, it
   looks again: a line whose copy was taken in or discarded after your **Run** ("its copy was taken in
   after your Run - run it yourself") does not run; and if anything in the job's copy changed after a
   line was parked - by an agent, a command, or an earlier line of this morning - **Run** does not run it
@@ -417,14 +494,14 @@ of all), on the summary and on the report.
   stopped says so. It is a job's turn: held to a job's hours, in the kept copy its rows were parked in
   - never a later turn's of the chat, a message of yours, say - (a fresh one where you took some of it
   in), its work kept for your Take in - at Full auto too - and the judge looks at its
-  commands. It does not start where the project is over its monthly budget: the job then waits with
+  commands. It does not start where KOLONİ is over its monthly budget: the job then waits with
   why. A message of yours in that chat meanwhile waits behind it.
 - **A job's push** (a git repository with an `origin`; not one KOLONİ did already because [your own
   words asked for it](#in-a-git-repository-each-job-on-its-own-branch) - that row is decided, with what came of
   it): "Push koloni/fix-login-3f2a to origin
   (github.com/…) — one commit by KOLONİ, 5 files · checks ✓ at 3c4d5e6", and "· opens a pull request
   into main" where the project's **How a team's finished branch reaches yours** is **Open a pull
-  request** ([Settings](../settings.md)). **Run** pushes the
+  request** ([the Project page](../use/project-page.md#tests-and-git)). **Run** pushes the
   branch's work as ONE commit by KOLONİ onto where it left `main` - never the agents' own steps, never
   what you had not committed when it began - and opens the pull request; **Reject** leaves the branch as
   it is. It waits for the task's other rows and its going-on turn ("Waits for this task's other

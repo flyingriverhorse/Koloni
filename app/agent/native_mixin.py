@@ -1,6 +1,6 @@
-"""A CLI working with its own tools (native): its loop and its whole turn (`_native_work`),
-where it may run and what it is refused, and its folders outside a copy - `NativeMixin`.
-"""
+"""How an agent that is a CLI working with its own tools (native) runs: its loop and its whole turn
+(`_native_work`), where it may work and what it is refused, and the paths it names outside the
+project - `NativeMixin`."""
 
 import asyncio
 import contextlib
@@ -34,7 +34,8 @@ from app.agent.words import (
     STEER_UNKNOWN,
     STEERED,
 )
-from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now, settings_of
+from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now
+from app.db.settings_models import app_settings
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.limits import CLI_HOMES
@@ -56,7 +57,7 @@ from app.llm.model_native import (
 )
 from app.llm.model_session import SessionResult
 from app.teams.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
-from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, reads_only
+from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
 from app.workspace.project_view import ProjectView
@@ -65,10 +66,13 @@ from app.workspace.project_view import standing as standing_files
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
+# How long past the app's Longest command a command of a CLI's own may be at work before
+# KOLONİ ends its turn (`CliStepClient.command_most`), in seconds.
+OVER_LONGEST = 60.0
 # What a CLI working with its own tools still needs KOLONİ for.
-# shortcut: not add_skill - a native CLI's Lead proposes no skill; add it here (and to its
+# shortcut: not add_skill - a native CLI Orchestrator proposes no skill; add it here (and to its
 # rules' words) when one should.
-# notify (0.1.8) as an API model's Lead has it, over the same call (`_run_call`): only where the
+# notify as an API model's Orchestrator has it, over the same call (`_run_call`): only where the
 # project has somewhere to send it (`_lead_tools`), at its limits.
 COLLABORATION_TOOLS = (
     "spawn_agent",
@@ -105,7 +109,7 @@ NO_LINKED_COPY = (
     "only on the Models page."
 )
 
-# 89p: the same report as Claude Code hands it back (`--json-schema`): only what a report is
+# The same report as Claude Code hands it back (`--json-schema`): only what a report is
 # read for, read as it is (`_handed_findings`); its `report` is the words shown.
 _TEXT = {"type": "string"}
 REPORT_SCHEMA = {
@@ -133,17 +137,22 @@ REPORT_SCHEMA = {
     },
 }
 
-# B-413: how a native Orchestrator ends where its loop guard stopped it after its work landed.
+# How a native Orchestrator ends where its loop guard stopped it after its work landed.
 LANDED_NATIVE = "stopped going round in circles after this turn's work was in the project"
 
 
 class NativeMixin:
+    """The part of the agent runner that runs an agent that is a CLI with tools of its own: its
+    place, its turn, what it is refused and the paths it names outside the project."""
+
     async def _native_loop(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo
     ) -> tuple[str, str | None]:
-        """One agent with tools of its own at a time in a place (`_native_place`): what
-        such an agent did is found by looking at its files, and two of them there could
-        not be told apart."""
+        """Run an agent that is a CLI with tools of its own, one at a time in its place
+        (`_native_place`): what such an agent did is found by looking at its files, and two of them
+        there could not be told apart. Returns `_native_work`'s result, or ("failed", why) where
+        `_native_refused` gives a reason. An agent that has to wait for the place is shown as
+        queued, and as running once it has it."""
         if refused := self._native_refused(ctx):
             return "failed", refused
         self._hold_to_limit(ctx)  # (before its copy is made, too)
@@ -168,21 +177,26 @@ class NativeMixin:
             hold.give()
 
     def _closed_here(self: "AgentRunner", ctx: Ctx) -> bool:
-        """B-385: whether this agent's own model is one the user closed to agents - a CLI's own
-        sub-agents would run on it."""
+        """Whether this agent's own model is one the user closed to agents: a CLI's own sub-agents
+        would run on it."""
         with self._factory() as session:
             provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             return provider is not None and closed_to_agents(provider, ctx.model_name)
 
     def _native_refused(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """Why this agent cannot work as a CLI with tools of its own here, before anything
-        is made for it; None where it can."""
+        """Why this agent cannot work as a CLI with tools of its own here, before anything is made
+        for it; None where it can. Refused: a chat with no folder; a role not allowed both to write
+        files and to run commands, for a CLI that neither asks first nor only reads, or that looks
+        at files only by running commands (unless it is started read-only for the role); and, for a
+        CLI that neither asks KOLONİ before a tool of its own nor only reads, any permission level
+        below Full auto (`needs_full_auto`). A CLI that asks over its own protocol is not held to
+        the level here: its requests are answered one by one (`_approve`)."""
         who = ctx.provider or "this CLI"
         if ctx.root is None:  # (a plain chat runs its talker: `_steps`; never in no folder)
             return NATIVE_NEEDS_A_FOLDER.format(provider=who)
         # Natively such a CLI writes files and runs commands whatever it is offered (or,
         # asking first, can look at nothing without running them): only an agent that is
-        # allowed both may work that way - or one it is started read-only for (B-301).
+        # allowed both may work that way - or one it is started read-only for.
         if _needs_its_tools(ctx.model, ctx.tools) and not all(
             tool in ctx.tools for tool in NATIVE_NEEDS_TOOLS
         ):
@@ -196,12 +210,15 @@ class NativeMixin:
         return needs.format(provider=who) if needs else None
 
     async def _native_place(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:
-        """Where a CLI with tools of its own works, one at a time (`_native_loop`): the
-        working copy of its line, made now, where it changes things there and its commands
-        stay in it (`_sandboxed`) - its chat's project otherwise, also where the copy could
-        not be made. B-199: so Coders each in a copy of their own work at once.
-        shortcut: an unsandboxed one (agy) in the chat's place can still write into a
-        sandboxed one's copy beside it; give it the copies' places too if that is seen."""
+        """Where a CLI with tools of its own works, one at a time (`_native_loop`), as (chat id,
+        agent id or None): the working copy of the agent it changes files in (`_copy_owner`), made
+        now, where it changes things there and its commands stay in it (`_sandboxed`); the chat's
+        project (None) otherwise, also where the copy could not be made or the agent is refused
+        (`_native_refused`). So Coders each work at once in a copy of their own. An agent that
+        changes nothing and whose commands no sandbox holds (native agy) gets a place of its own,
+        its agent id, and waits for nobody.
+        shortcut: an unsandboxed one (agy) in the chat's place can still write into a sandboxed
+        one's copy beside it; give it the copies' places too if that is seen."""
         if _changes_nothing(ctx):  # (its id is no copy's: one that changes nothing makes none)
             return ctx.cid, ctx.agent_id
         owner = self._copy_owner(ctx)
@@ -222,20 +239,26 @@ class NativeMixin:
         watch: "_Watch",
         copilot: bool = False,
     ) -> dict[str, dict]:
-        """89g: the roles the user lets run inside Claude Code (`Role.inside_cli`) - or, where
-        `copilot`, inside GitHub Copilot CLI (0.1.11, `OwnAgents`) - of those this agent may open
-        now (as spawn_agent lists them: `_offered`), as `--agents` takes each - its line, its
-        instructions, its tools (capped by this agent's) as the CLI's own, and on Claude Code its
-        model where it runs on its Lead's provider. Nothing else of the role's or the user's goes.
-        Each is put on `watch` with its tools as `approve` is asked of them, where `_approve` holds
-        it to those. Copilot's is given what says whether it is asked about before it opens, as
-        its task comes (`asks`: `_inside_asks`, `OwnAgents.gate`).
-        shortcut: of two roles offered by one name (`inside_name`) only the first is; the other
-        is opened as an agent of KOLONİ's only. None where a spawn_agent of this agent's would
-        be asked about every time, or could not go a level deeper, nor in a job done while the
-        user is away (whose cost nothing here would hold).
-        shortcut: its sub-agents count toward no limit of the turn's (`spawn_max_agents`, a
-        role's steps and tokens): they are its Lead's turn; count them if that is seen to matter."""
+        """The roles the user lets run inside the CLI (`Role.inside_cli`: Claude Code, or, where
+        `copilot`, GitHub Copilot CLI), as the CLI takes them (`--agents` for Claude Code), by name.
+        Of the roles this agent may open now (as spawn_agent lists them: `_offered`) each is given
+        as its description, its instructions, its tools (capped by this agent's) as the CLI's own
+        and, on Claude Code, its model where it runs on this agent's provider and that provider may
+        run it. Nothing else of the role's or the user's goes. A role with no tools is not given (it
+        would get every tool of the CLI); nor, where this agent's own writes are withheld (it hands
+        code on, or has no write tool), one that would change things (its Bash would write in that
+        agent's folder, past any diff); nor one given no model here where this agent's own model is
+        closed to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
+        `watch` with its tools as `approve` is asked of them, and `_approve` holds it to those.
+        Copilot's is also given `asks`: whether it is asked about before it opens, judged as its
+        task comes (`_inside_asks`, `OwnAgents.gate`).
+        An empty dict where spawn_agent is not among the tools offered, where a spawn_agent of this
+        agent's would be asked about every time, or could not go a level deeper, nor in a job done
+        while the user is away (whose cost nothing here would hold).
+        shortcut: of two roles offered by one name (`inside_name`) only the first is; the other is
+        opened as an agent of KOLONİ's only.
+        shortcut: its sub-agents count toward no limit of the turn's (`spawn_max_agents`, a role's
+        steps and tokens): they are this agent's turn; count them if that is seen to matter."""
         if (
             "spawn_agent" not in {tool["function"]["name"] for tool in offered}
             or ctx.run_id in self._away_jobs
@@ -243,11 +266,13 @@ class NativeMixin:
             return {}
         given: dict[str, dict] = {}
         with self._factory() as session:
-            own = settings_of(session, session.get_one(Conversation, ctx.cid))
-            if own.spawn_approval == "always" or self._level(ctx) + 1 > own.spawn_max_depth:
+            own = app_settings(session)
+            always = own.spawn_approval == "always"
+            if always or self._level(ctx) + 1 > own.spawn_max_depth:
                 return {}
             door, named = self._door(session, ctx), self._names_past(session, ctx)
             closed_here = self._closed_here(ctx)
+            lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             for role in list_roles(session):
                 name = inside_name(role.name)
                 capped = [t for t in role.tools if t in ctx.tools]
@@ -255,9 +280,9 @@ class NativeMixin:
                     tools, held = copilot_tools(capped, withheld)
                 else:
                     tools = held = claude_tools(capped, withheld)
-                # (No tools at all would be every tool to its CLI: such a role is not offered.
-                # Nor, under a Lead that hands code on, one that would change things: its Bash
-                # would write in the Lead's folder, past any diff - it is opened as KOLONİ's.)
+                # (No tools would be every tool to its CLI: such a role is not offered. Nor, under
+                # an Orchestrator that hands code on, one that would change things: its Bash would
+                # write in the Orchestrator's folder, past any diff - it is opened as KOLONİ's.)
                 if (
                     not role.inside_cli
                     or not tools
@@ -266,15 +291,20 @@ class NativeMixin:
                     or ("write" in withheld and can_change_things(capped))
                 ):
                     continue
-                # shortcut: a model on another provider than its Lead's is not given; the Lead's is.
+                # shortcut: a model on a provider not its opener's is not given; its opener's is.
                 # (Nor any on Copilot: `OwnAgents`.)
                 model = (
                     role.model_id
-                    if role.provider_id and role.provider_id == ctx.provider_id and not copilot
+                    if role.provider_id
+                    and role.provider_id == ctx.provider_id
+                    and not copilot
+                    # (Held as everywhere: not one of "-x", outside "Only these models", off.)
+                    and lead is not None
+                    and not_listed(lead, role.model_id) is None
                     else None
                 )
                 if model is None and closed_here:
-                    continue  # (B-385: it would run on its Lead's model, closed to agents)
+                    continue  # (it would run on its opener's model, closed to agents)
                 given[name] = {
                     "description": role.description or shown_name(role.name),
                     "prompt": role.instructions or role.description or role.name,
@@ -287,19 +317,31 @@ class NativeMixin:
 
     def _inside_asks(self: "AgentRunner", ctx: Ctx, tools: list[str]) -> bool:
         """Whether a role with these tools, run inside Copilot (`_inside_roles`), is asked about
-        before it opens - as spawn_agent's is (`_asked_about`), at the chat's setting and level as
-        its task comes, not as the turn began: a card at Ask for one that changes things."""
+        before it opens - as spawn_agent's is (`_asked_about`), at the app's `spawn_approval`
+        setting and the chat's permission level as its task comes, not as the turn began: a card at
+        Ask for one that changes things."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            approval = settings_of(session, conversation).spawn_approval
+            approval = app_settings(session).spawn_approval
             return _asked_about(approval, conversation.permission_mode, tools)
 
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
     ) -> tuple[str, str | None]:
-        """An agent that is a CLI working with its own tools. KOLONİ cannot ask before
-        those act, so it only runs when nothing has to be asked; it writes down what
-        the CLI does and runs the collaboration tools the CLI asks KOLONİ for."""
+        """Run an agent that is a CLI working with its own tools for one turn: ("completed", None),
+        or ("failed", why) where it cannot start (`needs_full_auto`, or a working copy made with the
+        project's dependency folders linked in, which this CLI may not work in). A CLI that asks
+        KOLONİ for leave before a tool of its own acts (`asks`) is answered request by request, held
+        to its role's limits and the permission level (`_approve`); what it does without asking
+        (what its own settings allow) is recorded, not held. One that neither asks nor only reads
+        runs only at Full auto (`needs_full_auto`); one that only reads runs at every permission
+        level and for every role. KOLONİ writes down what the CLI does (a look at its folder after
+        each command and at the end), and runs the collaboration tools the CLI asks KOLONİ for
+        (`_native_work_call`). What it wrote of the project's standing files unnamed is put back at
+        the end. Every CLI's client is given the app's Longest command plus `OVER_LONGEST` seconds
+        as the most a command of its own may be at work (`command_most`; none where no Longest
+        command is set), but only Codex holds its commands to it: one past it ends its turn,
+        failed."""
         self._schema_reports.pop(ctx.agent_id, None)  # (one handed back before is not this run's)
         who = ctx.provider or "this CLI"
         # A CLI that asks KOLONİ for leave before a tool of its own acts can be held to
@@ -309,11 +351,13 @@ class NativeMixin:
         # A CLI that itself refuses whatever would change something has nothing to be
         # asked about: it runs at every permission level and for every role.
         reads = bool(getattr(ctx.model, "reads", False))
-        ro = reads_only(ctx.model, ctx.tools)  # (B-301)
+        ro = reads_only(ctx.model, ctx.tools)  # (started read-only)
         with self._factory() as session:
             level = session.get_one(Conversation, ctx.cid).permission_mode
             project = self._project(session, ctx.cid)
-            pass_env, hide = (project.pass_env, project.hide_secrets) if project else (None, True)
+            pass_env = project.pass_env if project else None
+            # (A chat with no folder hides them always: Off is for a folder.)
+            hide = app_settings(session).hide_secrets if project else True
             findings = self._tells_findings(session, ctx)
         # A CLI that cannot be handed KOLONİ's tools is offered none, and what it is
         # told does not speak of any.
@@ -325,7 +369,7 @@ class NativeMixin:
                 ctx, tools=tuple(tool for tool in ctx.tools if tool not in COLLABORATION_TOOLS)
             )
         )
-        # Read-only (B-301) it reads and writes with KOLONİ's file tools too, over the bridge:
+        # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
         # held to KOLONİ's rules where they run (`_ws`: its line's copy, a recipe's).
         bridged = COLLABORATION_TOOLS + tuple(
             READ_TOOLS | WRITE_TOOLS if ro and collaborates else ()
@@ -338,10 +382,10 @@ class NativeMixin:
         withheld = tuple(
             what
             for what, has in (
-                # A Lead that hands code on is started without its own writes (Claude Code).
+                # An Orchestrator that hands code on starts without its own writes (Claude Code).
                 # Copilot ignores what is withheld, and Codex keeps its sandbox: what they
                 # ask leave to write is refused in `_approve`; what a command of theirs
-                # wrote is kept, on record as its own command's, and it is told (K-48).
+                # wrote is kept, on record as its own command's, and it is told.
                 # shortcut: Codex is not started read-only for it - measured (codex 0.164.0,
                 # Windows) to block the write, but it would also refuse its tests' caches;
                 # start it so if such writes are seen often.
@@ -350,12 +394,12 @@ class NativeMixin:
                     any(tool in ctx.tools for tool in WRITE_TOOLS) and not self._hands_code(told),
                 ),
                 ("run", "run_command" in ctx.tools),
-                # Slice 61: its own web tools, where KOLONİ's are switched off on the Tools page.
+                # Its own web tools, where KOLONİ's are switched off on the Tools page.
                 ("search", "web_search" not in off),
                 ("fetch", "http_request" not in off),
-                # B-301: started read-only (Codex in its read-only sandbox, Copilot with view only).
+                # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
-                # B-385 (review): nor its own sub-agents (Claude Code's Agent), which would run on
+                # Nor its own sub-agents (Claude Code's Agent), which would run on
                 # its model, where that is closed to agents. (agy's are refused anyway: AGY_NOT_YET)
                 ("agents", not self._closed_here(ctx)),
             )
@@ -373,7 +417,7 @@ class NativeMixin:
             # linked in: what it writes there would go into the project's own, unasked.
             return "failed", NO_LINKED_COPY.format(provider=who)
         assert ctx.root is not None  # (`_native_refused` turned away one with no folder)
-        # K-buyuk-proje: a CLI in a part (`ctx.part`) starts at the root all the same, told in
+        # A CLI in a part (`ctx.part`) starts at the root all the same, told in
         # its instructions to work in the part (`project_map.told`); KOLONİ's run_command over
         # its bridge runs there. `root` is where each also judges and allows paths, not only its
         # cwd: none is measured with a part's folder as its cwd.
@@ -410,29 +454,33 @@ class NativeMixin:
         effort = self._effort_sent(ctx, info)  # as a session's (`_session_loop`)
         self._set_agent(ctx.cid, ctx.agent_id, effort=effort)
         ended, before = False, transcript.opened
-        kept: dict | None = None  # (27: the session it was handed, and the one it leaves)
+        kept: dict | None = None  # (the session it was handed, and the one it leaves)
         left: dict | None = None  # (the one its run returned, kept or not)
         stored: dict | None = None
         try:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
             model = cast(CodexNativeClient, self._model_of(ctx))
-            # B-151: Claude Code's skills go in its instructions as `run_native` gives them.
+            # Claude Code's skills go in its instructions as `run_native` gives them.
             claude = isinstance(model, ClaudeNativeClient) and model.command == "claude"
-            # 89g: roles as sub-agents of its own - Claude Code's, and Copilot's (0.1.11).
+            # Roles as sub-agents of its own - Claude Code's, and Copilot's.
             copilot = isinstance(model, CopilotNativeClient)
             inside = (
                 self._inside_roles(ctx, offered, withheld, watch, copilot)
                 if claude or copilot
                 else {}
             )
-            # 27 / 93-C3: the session it may go on in, and keeps the one it leaves (not in a
+            # The session it may go on in, and keeps the one it leaves (not in a
             # discussion, whose history is the shared place's).
             keeps = getattr(model, "resumes", False) and not ctx.discussion
             history = self._history(told, offered, skills=not claude)
-            self._steered_marks(ctx, history)  # (D2: not sent again to a session it goes on in)
+            self._steered_marks(ctx, history)  # (not sent again to a session it goes on in)
             kept = self._cli_session(ctx) if keeps else None  # (after it: notes handed now)
-            self._slow(ctx, arm=True)  # (K-yavas: its model is asked until its run ends)
+            self._slow(ctx, arm=True)  # (its model is asked until its run ends)
+            # shortcut: only Codex's loop (`_overdue`) ends a command of its own past this; Claude
+            # Code's, Copilot's and agy's are not (not measured how each reports one at work).
+            most = self.commands.longest(ctx.cid)  # (a command of its own, at work longest)
+            model.command_most = None if most is None else most + OVER_LONGEST
             usage = await model.run_native(
                 info.model_id,
                 history,
@@ -464,7 +512,7 @@ class NativeMixin:
                 skills_told=self._skills_told(told, False) if claude else "",
                 on_live=partial(self._native_work_door, ctx, transcript),
                 on_end=lambda end: setattr(watch, "end", end),
-                # 89p: its findings come back in their schema, not to be read out of its words.
+                # Its findings come back in their schema, not to be read out of its words.
                 **({"report_schema": REPORT_SCHEMA} if _hands_back(ctx) and findings else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"effort": effort} if effort else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"inside": inside} if inside else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
@@ -473,7 +521,7 @@ class NativeMixin:
                 level=level,
             )
             usage = with_own_calls(usage)  # (Copilot's own sub-agents' spend, its turn's)
-            self._heard(ctx)  # (D2)
+            self._heard(ctx)  # (the words sent to it are heard)
             self._slow_off(ctx)  # (what follows may wait for the user)
             left = usage.session
             self._window_said(ctx, model, usage.context_window)
@@ -525,9 +573,10 @@ class NativeMixin:
     def _window_said(
         self: "AgentRunner", ctx: Ctx, model: CodexNativeClient, window: int | None
     ) -> None:
-        """0.1.8: the window its CLI's session says it is held to (Copilot's) kept on its record,
-        where its role sets none - not the catalogue's, which may be far larger (`_idle_after`) -
-        at most its `session_cap`: what KOLONİ compacts it against once it starts anew."""
+        """Keep on the agent's record the context window its CLI's session says it is held to
+        (Copilot's), where its role sets none - not the catalogue's, which may be far larger
+        (`_idle_after`) - at most the CLI's `session_cap`: KOLONİ compacts the history against it
+        once the session starts anew. Nothing where the CLI said no window."""
         if window:
             held = min(window, model.session_cap or window)
             self._set_agent(ctx.cid, ctx.agent_id, context_window=ctx.context_window or held)
@@ -539,12 +588,14 @@ class NativeMixin:
         model: CodexNativeClient,
         usage: SessionResult,
     ) -> dict:
-        """27: what its session is kept with for the topic's next turn (`_session_mark`); {}: none
-        is. 0.1.8: a CLI whose session costs more past a size (`session_cap`: Copilot's price step;
-        Codex's, before it compacts with a summary KOLONİ cannot read) keeps none at Summarise a
-        long context at (%) of its role's window, else of its own - at most that size either way -
-        nor one whose size it did not say - said on its record; its next turn starts anew, sent
-        the history KOLONİ keeps and compacts (To-do design, "Oturum boyu sınırı")."""
+        """What the agent's session is kept with for the topic's next turn (`_session_mark`); {}
+        where none is kept: the run left no session, or its CLI has a `session_cap` (the most a kept
+        session may hold before KOLONİ goes on in it no more: Copilot's price step, past which a
+        request costs more; Codex's, the size a thread was measured to reach before Codex compacts
+        it itself with a summary KOLONİ cannot read) and the session reached the share of its window
+        set by Summarise a long context at (%) - the role's window, else the one the CLI said, at
+        most the cap - or did not say its size. Such a session is said on the agent's record, and
+        its next turn starts anew, sent the history KOLONİ keeps and compacts."""
         if not usage.session:
             return {}
         if cap := model.session_cap:
@@ -566,9 +617,9 @@ class NativeMixin:
     def _forget_unkept(
         self: "AgentRunner", kept: dict | None, left: dict | None, stored: dict | None
     ) -> None:
-        """27: a session no turn goes on in gone - the one a run was handed, or the one it left
-        and was not kept (`stored`). Copilot's are told apart by their home too: a new session of
-        its is in a new one."""
+        """Forget the CLI sessions no turn will go on in: the one the run was handed (`kept`) and
+        the one it left (`left`), unless `stored` is that same session. Copilot's sessions are told
+        apart by their home as well as their id: a new session of its is in a new home."""
         for one in (kept, left):
             if one and (
                 stored is None
@@ -578,11 +629,12 @@ class NativeMixin:
                     forget_session(one, self.settings.runtime_root)
 
     def _forget_other_topics(self: "AgentRunner", run: Run) -> None:
-        """0.1.8: Copilot's sessions and Codex's threads kept in the chat's other topics gone -
-        their homes or rollout files, and their agents' word of them - as a turn the user started
-        works in this one: a session goes on only within its topic (`topics.previous_lead`), and
-        none is left to pile up once the user moved on (New topic, or back in an older one).
-        Claude Code's stay, as before (in its sign-in folder, gone with the chat)."""
+        """Forget the Copilot sessions and Codex threads the chat's agents kept in its other topics
+        (their homes or rollout files, and the agents' record of them) as a turn starts in this one:
+        a session goes on only within its topic (`topics.previous_lead`), and none is left to pile
+        up once the user moved on (New topic, or back in an older one). Not those of a topic with a
+        trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude Code's
+        stay (they are in its sign-in folder, gone with the chat)."""
         if run.topic_id is None:
             return
         homes = self.settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS
@@ -620,8 +672,8 @@ class NativeMixin:
     async def _native_work_denied(
         self: "AgentRunner", ctx: Ctx, root: str, hide: bool
     ) -> tuple[str, ...] | None:
-        """`_native_work`: what Copilot's sandbox is to keep its commands from, where secrets
-        are hidden."""
+        """What Copilot's sandbox is to keep its commands from (`sandbox_denied`), where secret
+        files are hidden (`hide`); None for any other CLI or where they are not hidden."""
         assert ctx.root is not None  # (as `_native_work` has it)
         denied = None
         if hide and getattr(ctx.model, "command", "") == "copilot":
@@ -640,15 +692,17 @@ class NativeMixin:
     def _native_work_notes(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", who: str, collaborates: bool
     ) -> None:
-        """`_native_work`: what a CLI that is handed none of KOLONİ's tools was not given, said
-        in its transcript."""
+        """Say in the transcript what a CLI that is handed none of KOLONİ's tools was not given: the
+        tools of the role's MCP servers (those not switched off on the Tools page), which reach a
+        CLI only as KOLONİ's own, and KOLONİ's tools themselves. Nothing for a CLI that is handed
+        them."""
         # (A server switched off on the Tools page is given to nobody: not named as withheld.)
         servers = list(ctx.mcp) if ctx.mcp and not collaborates else []
         if servers:
             off = self._servers_off()
             servers = [name for name in servers if name not in off]
         if servers:
-            # K-native-tools: a server's tools reach a CLI only as KOLONİ's own (`_mcp`).
+            # A server's tools reach a CLI only as KOLONİ's own (`_mcp`).
             # (Said once a run, as a skill not given is: `_observe`.)
             # shortcut: on a message of its own before agy speaks, and said also where `_mcp`
             # would give none anyway (Docker, nobody watching); fold it in if that confuses.
@@ -663,7 +717,7 @@ class NativeMixin:
                 "KOLONİ's tools, and a server's tools reach a CLI only through them",
             )
         if not collaborates:
-            # B-310: an agy older than the one measured with KOLONİ's tools (`cli_surface`).
+            # An agy older than the one measured with KOLONİ's tools (`cli_surface`).
             # shortcut: its version is known only once it runs, so it can still be picked - a
             # reading Spec writer's step among them, whose document then is only its report.
             self._note(
@@ -679,8 +733,12 @@ class NativeMixin:
     async def _native_work_scratch(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy | None, root: str, ro: bool
     ) -> None:
+        """Make the folder where Codex's commands keep their temporary files (`koloni.SCRATCH`),
+        where it is not started read-only. In the project it is made with its ignore file
+        (`koloni.scratch`); in a copy the folder alone, as an ignore file there would be one more of
+        its files to take in."""
         if getattr(ctx.model, "command", "") == "codex" and not ro:
-            # B-358: where its commands keep their temporary files (`run_native`) - KOLONİ's
+            # Where its commands keep their temporary files (`run_native`) - KOLONİ's
             # own making, before the folder is looked at. In a copy the folder alone: an ignore
             # file there would be one more of its files to take in.
             if copy is None:
@@ -697,7 +755,11 @@ class NativeMixin:
         transcript: "_Transcript",
         hold: "_Hold",
     ) -> tuple[ProjectView, "_Watch"]:
-        """`_native_work`: the folder as it stands before the CLI starts, and its watch."""
+        """The folder as it stands before the CLI starts (`ProjectView`) and the `_Watch` of its
+        work: the project's standing files, and the git state at the start of the run (kept once).
+        In a working copy a second view of the project itself is kept too, so that what changes in
+        the project meanwhile is on record as by a maker not known: a hand change beside a CLI that
+        keeps to its copy, or what a command of one whose commands no sandbox holds writes there."""
         assert ctx.root is not None  # (as `_native_work` has it)
         # What the folder's files held before it started, so its changes can be seen.
         view = await asyncio.to_thread(ProjectView, root)
@@ -708,10 +770,10 @@ class NativeMixin:
         self._git_at_start.setdefault(ctx.run_id, _git_parts(watch.standing, Path(ctx.folder)))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
-            # (B4-04: a hand change beside a CLI that keeps to its copy was on none). Looked
+            # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
             # at while it works - after each command, one look over the project - for one whose
             # commands can write there too: native agy, Claude Code, whose commands no sandbox
-            # holds (C2; a file tool of its own is refused a write outside - `_approve`), and
+            # holds (a file tool of its own is refused a write outside - `_approve`), and
             # Copilot until its session says it has a sandbox (`_Watch.unheld`).
             watch.project = await asyncio.to_thread(ProjectView, ctx.root)
             watch.unboxed = not _sandboxed(ctx.model)
@@ -728,8 +790,15 @@ class NativeMixin:
         name: str,
         arguments: str,
     ) -> tuple[bool, str]:
-        """`_native_work`'s `call_tool`, but for its Stop hook: what the CLI asks KOLONİ for."""
-        if name == PATCH_MAY_RUN:  # (nor this: Codex's patch run as a command, R175)
+        """What the CLI asks KOLONİ for, answered as (whether it succeeded, text): whether a patch
+        Codex runs as a command is asked about as that patch (`PATCH_MAY_RUN`); which sub-agent of
+        its own calls KOLONİ next (`USED_INSIDE`); leave for a tool of its own (`approve`, answered
+        by `_approve`); and any other call as one of KOLONİ's collaboration tools, run on the
+        agent's record. While KOLONİ works for it the CLI does nothing of its own, so another agent
+        with tools of its own may work. Only with such a result do KOLONİ's notes for the agent
+        reach the CLI while it works (`_deliver`); the user's words may also be steered into its
+        turn (`_native_work_door`). Raises OwnStop where KOLONİ's own guard stops the agent."""
+        if name == PATCH_MAY_RUN:  # (nor this: Codex's patch run as a command)
             return True, json.dumps(await self._runs_as_patch(ctx, watch, arguments))
         if name == USED_INSIDE:  # (nor this: which sub-agent of its own calls KOLONİ next)
             said = json.loads(arguments)
@@ -784,8 +853,10 @@ class NativeMixin:
     def _native_work_door(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", door: Steer | None
     ) -> None:
-        """`_native_work`'s `on_live` (89d: `steer`): what its CLI showed no sign of taking by
-        its turn's end is on its record (C2: unknown, `app.delivery`)."""
+        """Called as the CLI's live door opens or closes (`on_live`): with a door the agent can be
+        steered, words sent into its running turn, and a word whose delivery is still unknown at the
+        turn's end (`app.llm.delivery`) is put on its record (`_steer_unknown`); with None the door
+        is dropped."""
         if door is None:
             self._doors.pop(ctx.agent_id, None)
             return
@@ -800,6 +871,8 @@ class NativeMixin:
     def _steer_unknown(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", text: str, outcome: str
     ) -> None:
+        """Put on the agent's last message that a word steered into its turn may not have been read,
+        where its delivery came out unknown; nothing for any other outcome."""
         if outcome == UNKNOWN:
             words = text.removeprefix(f"{STEERED}\n\n")
             said = STEER_UNKNOWN.format(name=ctx.name or ctx.role, words=words)
@@ -809,7 +882,12 @@ class NativeMixin:
     async def _native_work_puts_back(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch"
     ) -> None:
-        """`_native_work`'s end, first: what it wrote unnamed is taken back."""
+        """The end of `_native_work`, first: what the CLI wrote unnamed is taken back, whether it
+        ended, was stopped or failed. A standing file of the project (one that tells later turns
+        what they may do or runs by itself) found written though no yes of the user's named it is
+        put back, with no card now, and a keep-or-take-back card of this agent still open is
+        cancelled. It is done off the event loop and to its end whatever comes: a second Stop does
+        not cut it short."""
         # Stopped, or failed: what it wrote unnamed is taken back all the same - with no card
         # now, as is one still open. (Off the event loop, and to its end whatever comes: a
         # second Stop must not cut the rest of this short.)
@@ -855,7 +933,10 @@ class NativeMixin:
         view: ProjectView,
         copy: copies.Copy | None,
     ) -> None:
-        """`_native_work`'s end, last: its last look, and its transcript's ending."""
+        """The end of `_native_work`, last: the agent's last look at its folder (and, in a copy, at
+        the project), putting on record what it changed and did not report - or changed just before
+        it was stopped - then the end of its transcript. A failed look does not cost the transcript
+        its ending."""
         try:
             # Whatever it changed and did not report - or changed just before it
             # was stopped - is on record too.

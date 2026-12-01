@@ -52,21 +52,21 @@ RETIRED = {
     "qoder_cli": "Qoder is no longer supported (0.1.8): KOLONİ does not run it any more. Pick "
     "another provider for what used it, then delete this one.",
 }
-# The CLIs KOLONİ gives images (and a video's frames) as they are, by their own image input
-# (slice 85c): Claude Code's image blocks, Codex's --image and localImage. The others have
+# The CLIs KOLONİ gives images (and a video's frames) as they are, by their own image input:
+# Claude Code's image blocks, Codex's --image and localImage. The others have
 # none KOLONİ can use: their agents are told of a picture, never shown it. No CLI is sent a
 # video as it is.
 IMAGE_CLIS = ("claude_cli", "codex_cli")
 # The CLIs that can run on a model server of the user's, by its address on the provider
-# (K-cli-llama, measured 27 Oct 2026); Copilot has one of its own way (`check_options`).
+# (measured 27 Oct 2026); Copilot has one of its own way (`check_options`).
 SERVER_CLIS = ("claude_cli", "codex_cli")
 # Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
 CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
-# 0.1.8 (the user, 24 Nov): agy - and since 0.1.10 Native - are offered only with Show
-# experimental features on (Settings › The app › Agents; a Flag of this name, which the Models
+# agy and Native are offered only with Show
+# experimental features on (Settings › How agents work; a Flag of this name, which the Models
 # page reads). A provider already set so runs as before, tagged Experimental; nothing here
 # refuses it - nor a new one by the API (`POST /api/providers` takes agy and Native with the
-# switch off, N6): the switch is what the page offers. shortcut: refuse a new one there (422)
+# switch off): the switch is what the page offers. shortcut: refuse a new one there (422)
 # if an API caller is to be held to it too - the tests' native providers then turn it on.
 EXPERIMENTAL_FLAG = "experimental_clis"
 # How each CLI can be run, the first being its default. A session needs the CLI's own
@@ -106,8 +106,9 @@ CLI_NAMES = {
 
 
 def mode_of(provider: Provider) -> str | None:
-    """How a provider runs: its mode, or its kind's default where the row names a way
-    that kind cannot run in. None for a kind that is not a CLI."""
+    """How a provider runs: its mode.
+    That is the row's mode, or its kind's default where the row names a way that kind cannot run in.
+    None for a kind that is not a CLI."""
     modes = MODES.get(provider.kind)
     if modes is None:
         return None
@@ -115,12 +116,13 @@ def mode_of(provider: Provider) -> str | None:
 
 
 def per_token(provider: Provider) -> bool:
-    """Whether its requests are paid for one by one: an API key that is not a CLI, not on this
-    machine, not a plan (as the knowledge Try it box says it, B-372)."""
+    """Whether its requests are paid for one by one.
+    That is an API key that is not a CLI, not on this machine and not a plan (as the knowledge Try
+    it box says it)."""
     return provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
 
 
-# K-native-not: which of KOLONİ's rules nobody watches for a CLI at work with its own tools,
+# Which of KOLONİ's rules nobody watches for a CLI at work with its own tools,
 # said on its agent's node and window - only where its code skips the check. Empty where
 # every tool of its own is asked about (`AgentRunner._approve`): Claude Code's and native
 # agy's hooks, each of Copilot's requests.
@@ -158,8 +160,10 @@ RUNS_NO_COMMANDS = frozenset({("agy_cli", "reads")})
 
 
 def not_watched(kind: str, docker: bool) -> dict[str, list[str]] | None:
-    """`NOT_WATCHED` of a kind, by mode; `docker`: for a project whose commands run in Docker.
-    None for a kind that never works with its own tools."""
+    """The rules of KOLONİ nobody watches for a CLI at work with its own tools, by mode.
+    They are `NOT_WATCHED` of the kind; `docker` adds `ON_HOST` for a project whose commands run in
+    Docker (except in a mode that runs no commands). None for a kind that never works with its own
+    tools."""
     told = {
         mode: [*rules, *([ON_HOST] if docker and (kind, mode) not in RUNS_NO_COMMANDS else [])]
         for (one, mode), rules in NOT_WATCHED.items()
@@ -174,17 +178,18 @@ OWN_TOOLS = frozenset(NOT_WATCHED)
 
 
 def works_with_own_tools(provider: Provider) -> bool:
+    """Whether the provider runs in a way that works with a CLI's own tools (`OWN_TOOLS`), not
+    KOLONİ's."""
     return (provider.kind, mode_of(provider)) in OWN_TOOLS
 
 
 def check_options(kind: str, options: dict | None, has_server: bool) -> dict | None:
-    """A provider's own settings, complete and checked; ValueError says what is wrong.
-
-    Copilot has some: how its own model server is spoken to. Anthropic has one: the
-    workspace its key belongs to. Claude Code has two, the first only its native way reads:
-    whether it starts with the user's own setup; and, as Codex, whose sign-in it runs on
-    (`sign_in`: the user's own, or "koloni" - a folder of its own, `limits.cli_home`).
-    """
+    """A provider's own settings, complete and checked, or None where it has none.
+    ValueError says what is wrong. Copilot has some: how its own model server is spoken to
+    (`provider_type`, `max_prompt_tokens`, `max_output_tokens`, `offline`). Anthropic has one: the
+    workspace its key belongs to. Claude Code has two: `own_setup`, whether it starts with the
+    user's own setup (only its native way reads it), and, as Codex, `sign_in`, whose sign-in it runs
+    on (the user's own, or "koloni": a folder of its own, `app.llm.limits.cli_home`)."""
     if kind in ("claude_cli", "codex_cli"):
         return _cli_options(kind, options, has_server)
     if kind == "anthropic":
@@ -202,7 +207,8 @@ def check_options(kind: str, options: dict | None, has_server: bool) -> dict | N
 
 
 def _cli_options(kind: str, options: dict | None, has_server: bool) -> dict | None:
-    """`check_options` of Claude Code and Codex."""
+    """`check_options` of Claude Code and Codex: `own_setup` and `sign_in`, and which may go
+    together."""
     told = dict(options or {})
     unknown = set(told) - ({"own_setup", "sign_in"} if kind == "claude_cli" else {"sign_in"})
     if unknown:
@@ -233,7 +239,8 @@ def _cli_options(kind: str, options: dict | None, has_server: bool) -> dict | No
 
 
 def _copilot_options(options: dict | None, has_server: bool) -> dict:
-    """`check_options` of Copilot."""
+    """`check_options` of Copilot: the server's type, the token limits and `offline`, with
+    defaults."""
     told = dict(options or {})
     unknown = set(told) - {"provider_type", "max_prompt_tokens", "max_output_tokens", "offline"}
     if unknown:
@@ -266,8 +273,9 @@ MAX_WORKSPACE = 100
 
 
 def workspace_id(value: object) -> str | None:
-    """An Anthropic workspace's id as it will go into a request header: printable
-    ASCII without spaces, not longer than an id is. Empty is None."""
+    """An Anthropic workspace's id as it will go into a request header.
+    It is printable ASCII without spaces, not longer than MAX_WORKSPACE characters; empty is None.
+    Anything else raises ValueError."""
     if value is None:
         return None
     text = value.strip() if isinstance(value, str) else None
@@ -288,13 +296,23 @@ MAX_MODELS = 30
 # The Models page's name of `only_listed`, as the messages that point to it say it.
 ONLY = "Never run a model that is not on this list"
 MAX_MODEL_NAME = 200
+# A model's name reaches a CLI as the value after --model: one that starts with "-" could be read
+# as an option of its own (not measured for any CLI; no real model is named so), so it is refused.
+DASHED = 'a model name cannot start with "-"'
+
+
+def dashed(name: object) -> bool:
+    """Whether a model name starts with "-" (after the spaces are stripped)."""
+    return isinstance(name, str) and name.strip().startswith("-")
+
+
 MAX_MODEL_NOTE = 120
 # How strong the user says a model is, weakest first. A model with no tier is in no
 # automatic choice: it is only ever named.
 TIERS = ("fast", "balanced", "strongest")
-# What a model may take besides text, as models.dev names them (slice 85b).
+# What a model may take besides text, as models.dev names them.
 INPUTS = ("image", "video", "audio", "pdf")
-# Copilot's context window tiers, as its --help names them (CLI 1.0.103, K-copilot-baglam).
+# Copilot's context window tiers, as its --help names them (CLI 1.0.103).
 CONTEXTS = ("default", "long_context")
 # (Its auto's and fusion's routings: `model_session.ROUTINGS`.)
 
@@ -312,27 +330,40 @@ def _line(value: object, limit: int, what: str, even: bool = True) -> str | None
     return text or None
 
 
+def _listed_name(model: dict, kept: frozenset[str] = frozenset()) -> str:
+    """The name of a row of a provider's list: one line, kept as typed, not starting with "-"."""
+    name = _line(model.get("name"), MAX_MODEL_NAME, "a model name", even=False)
+    if name is None:
+        raise ValueError("a model in the list needs a name")
+    if dashed(name) and name not in kept:  # (`kept`: stored rows a request does not send)
+        raise ValueError(DASHED)
+    return name
+
+
 def check_guide(
-    note: str | None, models: list[dict] | None, tiered: bool = False
+    note: str | None,
+    models: list[dict] | None,
+    tiered: bool = False,
+    kept: frozenset[str] = frozenset(),
 ) -> tuple[str | None, list[dict]]:
-    """What the user tells agents about a provider, tidied and checked: the note and the
-    models that can be chosen on it. `tiered`: a Copilot provider on the user's GitHub
-    account, the only one whose models take a context tier, and whose auto and fusion take a
-    routing. ValueError says what is wrong."""
+    """What the user tells agents about a provider, tidied and checked: (note, models).
+    The models are those that can be chosen on the provider. `tiered` is for a Copilot provider on
+    the user's GitHub account, the only one whose models take a context tier, and whose auto and
+    fusion take a routing. `kept`: names already stored that start with "-" and are not sent again
+    (a request that leaves the list alone is not refused for an old row). ValueError says what is
+    wrong."""
     if len(models or []) > MAX_MODELS:
         raise ValueError(f"a provider's list has at most {MAX_MODELS} models")
     listed: list[dict] = []
     for model in models or []:
         # A name is kept as typed: it has to be the name the provider knows.
-        name = _line(model.get("name"), MAX_MODEL_NAME, "a model name", even=False)
-        if name is None:
-            raise ValueError("a model in the list needs a name")
+        name = _listed_name(model, kept)
         if any(name == other["name"] for other in listed):
             raise ValueError(f"the model {name} is in the list twice")
         tier = model.get("tier")
         if tier not in (None, *TIERS):
             raise ValueError(f"a model's tier is one of: {', '.join(TIERS)}")
-        # Whether agents may pick it (slice 81a); the user still may, by hand.
+        # Whether agents may pick it; the user still may, by hand.
         agents = model.get("agents", True)
         if not isinstance(agents, bool):
             raise ValueError("a model's agents is true or false")
@@ -340,11 +371,11 @@ def check_guide(
         enabled = model.get("enabled")
         if enabled is not None and not isinstance(enabled, bool):
             raise ValueError("a model's enabled is true or false")
-        # What the user marked it to take besides text (slice 85b); None: not marked.
+        # What the user marked it to take besides text; None: not marked.
         takes = model.get("inputs")
         if takes is not None and not (isinstance(takes, list) and set(takes) <= set(INPUTS)):
             raise ValueError(f"a model's inputs are some of: {', '.join(INPUTS)}")
-        # K-copilot-baglam: GitHub's tier; on a model server of the user's own it means nothing.
+        # GitHub's tier; on a model server of the user's own it means nothing.
         context = model.get("context")
         if context not in (None, *CONTEXTS):
             raise ValueError(f"a model's context is one of: {', '.join(CONTEXTS)}")
@@ -376,8 +407,8 @@ def check_guide(
 
 
 class NotListed(OwnStop):
-    """The provider runs only with the models listed for it, and this is not one. What it
-    says is for the user; `to_agent` is for an agent, which can do nothing about a setting
+    """The provider runs only with the models listed for it, and this is not one.
+    What it says is for the user; `to_agent` is for an agent, which can do nothing about a setting
     of the user's and is told of no model it could not choose."""
 
     def __init__(self, to_user: str, to_agent: str):
@@ -386,21 +417,21 @@ class NotListed(OwnStop):
 
 
 class ClosedToAgents(NotListed):
-    """B-385: no agent of a role is opened on a model closed to agents
-    (`app.team.CLOSED_TO_AGENTS`); what it says is the user's too (`AgentRunner._closed_said`)."""
+    """No agent of a role is opened on a model closed to agents (`app.teams.team.CLOSED_TO_AGENTS`).
+    What it says is the user's too (`AgentRunner._closed_said`)."""
 
 
 class SwitchedOff(ClosedToAgents):
-    """The user switched the provider, or this model of it, off on the Models page: nobody uses
-    it - no chat, no agent, no learning - until it is switched on again. A stronger
-    "closed to agents": the Lead and the chat are held to it too."""
+    """The user switched the provider, or this model of it, off on the Models page.
+    Nobody uses it - no chat, no agent, no learning - until it is switched on again. It is a
+    stronger "closed to agents": the Orchestrator and the chat are held to it too."""
 
 
 def is_on(provider: Provider, model: str | None) -> bool:
-    """Whether the user left this provider, and this model of it, switched on. (One not
-    saved yet says nothing of it: on.) With no model at all - a CLI's own default would run,
-    which KOLONİ does not know - it is off where every model of its list is. One of a kind
-    KOLONİ no longer runs (`RETIRED`) is never on."""
+    """Whether the user left this provider, and this model of it, switched on.
+    A provider not saved yet (`enabled` is None) says nothing of it: on. With no model at all (a
+    CLI's own default would run, which KOLONİ does not know) it is off where every model of its list
+    is. One of a kind KOLONİ no longer runs (`RETIRED`) is never on."""
     rows = provider.models or []
     if provider.kind in RETIRED or (
         model is None and rows and not any(m.get("enabled", True) for m in rows)
@@ -412,19 +443,27 @@ def is_on(provider: Provider, model: str | None) -> bool:
 
 
 def allowed(provider: Provider, model: str | None) -> None:
-    """Raise NotListed unless this provider may run with this model. One switched off
-    (`is_on`) never runs, nor does its default model where that is off. With "Only these
-    models" on it never runs with a model outside its list, nor with none at all. An
-    Anthropic provider never runs with none: the API has no default model.
-    shortcut: a CLI with no model named and no default runs its own, which KOLONİ does not
-    know: it is held back only where its whole list is off (`is_on`), not where that own
-    default is one model switched off; name its default if that is ever missed."""
+    """Raise NotListed unless this provider may run with this model.
+    One switched off (`is_on`) never runs, nor does its default model where that is off. With "Only
+    these models" on it never runs with a model outside its list, nor with none at all. An Anthropic
+    provider never runs with none: the API has no default model.
+    shortcut: a CLI with no model named and no default runs its own, which KOLONİ does not know: it
+    is held back only where its whole list is off (`is_on`), not where that own default is one model
+    switched off; name its default if that is ever missed."""
     if why := RETIRED.get(provider.kind):
         raise SwitchedOff(
             f"{provider.name}: {why}",
             f"{shown_name(provider.name)} can no longer be used: choose another model.",
         )
     model_or_default = model or provider.default_model
+    # Where every client is made (`Providers.client`): a name from before the rule (an old row)
+    # starts no CLI, whichever builder would have passed it after --model.
+    if dashed(model_or_default):
+        raise NotListed(
+            f"{DASHED}: change the model on the Models page, or pick another model.",
+            f'{shown_name(provider.name)} cannot run with a model whose name starts with "-": '
+            "choose another model.",
+        )
     if not is_on(provider, model_or_default):
         whole = provider.enabled is False
         what = (
@@ -494,17 +533,20 @@ class Refused:
         self._why = (str(why), why.to_agent)
 
     async def info(self) -> ModelInfo:
+        """Raise NotListed with the reason the provider may not run."""
         raise NotListed(*self._why)
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
+        """Raise NotListed with the reason the provider may not run."""
         raise NotListed(*self._why)
 
 
 async def ask_once(client, model_id: str, messages: list[dict], **more):
-    """One answer from a model with no tools, whatever kind of client it is: what it
-    said, and the result that carries what it spent and the model that answered. A CLI
-    at work with its own tools speaks with them off (`talker`), and a session is run
-    with none of KOLONİ's tools. `more` goes with a step (`max_tokens`), not a session."""
+    """Ask a model once with no tools, whatever kind of client it is: (what it said, the result).
+    The result carries what it spent and the model that answered. A CLI at work with its own tools
+    speaks with them off (`talker`), and a session is run with none of KOLONİ's tools. `more` (such
+    as `max_tokens`) goes with a step only: not with a session, nor with a CLI at work with its own
+    tools or one that compacts itself."""
     said: list[str] = []
 
     async def on_text(text: str) -> None:
@@ -566,10 +608,10 @@ async def ask_own(
     project_id: str | None = None,
     **more,
 ):
-    """`ask_once` for a request KOLONİ makes of a model with no turn (the day's words, a
-    recipe's draft, a role's guide, a Check that runs a CLI): on record as it ends, well or
-    not (`own_request`), for Usage's "KOLONİ itself" (K-56). `asked`: the provider's name and
-    how it runs (`mode_of`), read while its row is at hand."""
+    """Ask a model once, as `ask_once` does, for a request KOLONİ makes with no turn.
+    Such a request is the day's words, a recipe's draft, a role's guide, or a Check that runs a CLI.
+    It goes on record as it ends, well or not (`own_request`), for Usage's "KOLONİ itself". `asked`:
+    the provider's name and how it runs (`mode_of`), read while its row is at hand."""
     name, mode = asked
     answer = None
     try:
@@ -586,18 +628,18 @@ LIST_DOWN_SECONDS = 120.0
 
 
 def looked_down(session: Session) -> dict[str, tuple[str, float | None]]:
-    """Provider id -> how it looked when KOLONİ last read it ("not answering"), where that
-    stands in its way, and until when (`time.monotonic`; None: until it is seen again). The
-    app's sessions share one (app.main), for as long as it runs; any other session has one
-    of its own.
-    shortcut: in memory only (gone on a restart), and cleared only by a reading, a Check or
-    its time - not by a turn that works there; keep it with the limits' readings, or clear it
-    on a turn, if a stale one is seen holding a tier back."""
+    """Provider id -> how it looked when last read, where that stands in its way, and until when.
+    How it looked is a reason such as "not answering". Until when is a `time.monotonic` time; None
+    means until it is seen again. The app's sessions share one (`app.main`), for as long as it runs;
+    any other session has one of its own.
+    shortcut: in memory only (gone on a restart), and cleared only by a reading, a Check or its time
+    - not by a turn that works there; keep it with the limits' readings, or clear it on a turn, if a
+    stale one is seen holding a tier back."""
     return session.info.setdefault("looked_down", {})
 
 
 def down_now(session: Session) -> dict[str, str]:
-    """Of `looked_down`, the providers a tier passes over now (`app.team.Would.pick`)."""
+    """Of `looked_down`, the providers a tier passes over now (`app.teams.team.Would.pick`)."""
     at = monotonic()
     return {
         pid: why
@@ -617,10 +659,21 @@ def list_providers(session: Session) -> list[Provider]:
     )
 
 
+def _may_run(provider: Provider, model: str | None) -> bool:
+    """Whether `allowed` lets this provider run with this model."""
+    try:
+        allowed(provider, model)
+    except NotListed:
+        return False
+    return True
+
+
 def search_clients(session_factory) -> list:
-    """The CLIs a web search can be handed to, in the user's order: each Codex, Claude
-    Code and agy provider, on its own default model (agy reading only, however it is set
-    to run). (Copilot: not yet.)"""
+    """The CLIs a web search can be handed to, in the user's order.
+    They are each Codex, Claude Code and agy provider that is not on a model server of the user's,
+    on its own default model - where it may run with that model (`allowed`: switched on, and on its
+    list where "Only these models" is on). agy reads only, however it is set to run. Copilot: not
+    yet."""
     kinds = {"codex_cli": CodexSearch, "claude_cli": ClaudeSearch, "agy_cli": AgySearch}
     with session_factory() as session:
         return [
@@ -629,7 +682,7 @@ def search_clients(session_factory) -> list:
             for provider in list_providers(session)
             if provider.kind in kinds
             and not provider.base_url
-            and is_on(provider, provider.default_model)
+            and _may_run(provider, provider.default_model)
         ]
 
 
@@ -657,15 +710,17 @@ def search_apis(session_factory) -> list:
 
 
 def find_provider(session: Session, name: str) -> Provider | None:
+    """The provider with this name (case does not matter), or None."""
     return session.scalar(select(Provider).where(func.lower(Provider.name) == name.lower()))
 
 
 def seed_providers(
     session: Session, settings: Settings, which: Callable[[str], str | None] = shutil.which
 ) -> None:
-    """On the very first start, offer what is at hand: the local server from the
-    environment, and the CLIs that are installed (all but Copilot, and agy: experimental since
-    0.1.8, `EXPERIMENTAL_FLAG`). After that the list is the user's and is left alone."""
+    """On the very first start, offer what is at hand.
+    That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
+    installed, except Copilot and agy (agy is experimental: `EXPERIMENTAL_FLAG`). After that the
+    list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
     session.add(
@@ -704,12 +759,12 @@ Source = Literal["role", "tier", "conversation", "default"]
 def resolved(
     session: Session, role: Role | None, conversation: Conversation | None
 ) -> tuple[Provider, str | None, Source]:
-    """The provider and model for an agent, and where that comes from: its role's choice
-    ("role"), else the conversation's ("conversation"), else the first provider
-    ("default"). A choice whose provider is gone counts as no choice. With no
-    conversation: what a new one would give. (Between the role's own model and the
-    conversation's comes the role's tier, which is read off the team guide:
-    `app.team.would_run`, which is what everything that opens an agent asks.)"""
+    """The provider and model for an agent, and where that comes from: (provider, model, source).
+    It is its role's choice ("role"), else the conversation's ("conversation"), else the first
+    provider ("default"). A choice whose provider is gone counts as no choice. With no conversation:
+    the Models page's first. Raises OwnStop where no provider is set up. (Between the role's own
+    model and the conversation's comes the role's tier, which is read off the team guide:
+    `app.teams.team.would_run`, which is what everything that opens an agent asks.)"""
     choices: list[tuple[Source, str | None, str | None]] = [
         ("role", role.provider_id, role.model_id) if role else ("role", None, None),
         ("conversation", conversation.provider_id, conversation.model_id)
@@ -731,12 +786,13 @@ def resolved(
 
 
 def stand_in(provider: Provider) -> str | None:
-    """B-193: the model KOLONİ names for a CLI given none and with no default - else it runs
-    its own default, which may be its dearest (Claude Code's was). Of what its list lets
-    agents use: the first of the tier nearest balanced, as `team.tier_for` picks a tier, else
-    the list's first. None for an HTTP provider, and a CLI with no such list: the chat says
-    the CLI's own default runs (frontend/src/models/ModelPicker.tsx `runsOn`, the same rule).
-    shortcut: in the list's order, not the tier's order the user set (app.api.tiers)."""
+    """The model KOLONİ names for a CLI given none and with no default.
+    Otherwise it runs its own default, which may be its dearest (Claude Code's was). It is chosen of
+    what the provider's list lets agents use: the first of the tier nearest balanced, as
+    `app.teams.team.tier_for` picks a tier, else the list's first. None for an HTTP provider, and
+    for a CLI with no such list: the chat says the CLI's own default runs
+    (frontend/src/models/ModelPicker.tsx `runsOn`, the same rule).
+    shortcut: in the list's order, not the tier's order the user set (`app.api.tiers`)."""
     if provider.kind not in CLI_KINDS:
         return None
     mine = [m for m in provider.models or [] if m.get("agents", True) and m.get("enabled", True)]
@@ -752,8 +808,8 @@ def stand_in(provider: Provider) -> str | None:
 
 
 def most_at_once(provider: Provider) -> int:
-    """K-paralel-saglayici: the most agents at work on a provider at once, in the whole app -
-    the user's number, else by its kind: a CLI 3 (each spends the user's subscription), a
+    """The most agents at work on a provider at once, in the whole app.
+    It is the user's number, else by its kind: a CLI 3 (each spends the user's subscription), a
     llama-server its slots as its `/props` said them (1 unsaid), any other service 8.
     shortcut: a server on this machine counts as a service until a client of it has read its
     `/props` (its first agent's start, before its first step) - and `-np` in the local server's
@@ -766,8 +822,8 @@ def most_at_once(provider: Provider) -> int:
 
 
 class Providers:
-    """Builds the client for a provider. Tests can stand in for all providers
-    (`override`) or for one by name (`named`)."""
+    """Builds the client for a provider.
+    Tests can stand in for all providers (`override`) or for one by name (`named`)."""
 
     def __init__(
         self,
@@ -786,8 +842,16 @@ class Providers:
         )
 
     def client(self, provider: Provider, model_id: str | None) -> ModelClient:
-        # The one place every path to a model goes through: lead, sub-agent, a
-        # discussion's new member, the Models page's test.
+        """The client for `provider` running `model_id`.
+        The Orchestrator, a sub-agent, a discussion's new member and the Models page's test get
+        their client here; a web search's clients are built apart (`search_clients`, `search_apis`).
+        Where the provider may not run that model (`allowed`) it is a `Refused` that raises
+        `NotListed` when used. A stand-in (`named` for the provider's name, else `override`) comes
+        before a real client. A client is kept while the provider's settings stay the same, so what
+        it learned of a model is not asked again every turn."""
+        # Held to `allowed` here: lead, sub-agent, a discussion's new member, the Models page's
+        # test. A web search's clients are not made here: each is held to it where it is built
+        # (`search_clients`, `search_apis`).
         try:
             allowed(provider, model_id)
         except NotListed as exc:
@@ -817,9 +881,9 @@ class Providers:
         return self._cache[key]
 
     def forget(self, provider_id: str | None = None) -> None:
-        """Drop the kept clients of model servers and Anthropic's API (of one provider, or
-        all): what they learned (a window, its tools) is asked again - the server on this
-        machine was started anew, or the user pressed Find again. A CLI's is left alone."""
+        """Drop the kept clients of model servers and Anthropic's API, of one provider or of all.
+        What they learned (a window, its tools) is asked again: the server on this machine was
+        started anew, or the user pressed Find again. A CLI's is left alone."""
         for key, client in list(self._cache.items()):
             if isinstance(client, OpenAICompatClient | AnthropicClient) and (
                 provider_id is None or key[0] == provider_id
@@ -827,8 +891,8 @@ class Providers:
                 del self._cache[key]
 
     def lister(self, provider: Provider) -> ModelClient:
-        """The client to ask which models a provider has. Listing runs no model, so
-        "Only these models" does not stand in its way."""
+        """The client to ask which models a provider has.
+        Listing runs no model, so "Only these models" does not stand in its way."""
         if provider.name in self.named:
             return self.named[provider.name]
         if self.override is not None:
@@ -836,13 +900,14 @@ class Providers:
         return self._build(provider, None)
 
     def _build(self, provider: Provider, model_id: str | None) -> ModelClient:
+        """Build the client for a provider's kind and mode and a model (`client` keeps it)."""
         settings = self.settings
         if provider.kind == "openai_compat":
             from app.llm import catalog, models_dev  # (the catalogue reads this module's names)
 
             # A service's model takes the levels its catalogue (or the user's, catalog.local.json)
             # says: they are what is sent; and its window is the catalogue's, which its agents
-            # are compacted against (slice 59d); an update of either builds it anew (`client`).
+            # are compacted against; an update of either builds it anew (`client`).
             copy = models_dev.load(settings.runtime_root)
             told, said = catalog.facts(
                 provider.kind, provider.base_url, model_id or "", copy, provider.name
@@ -858,7 +923,7 @@ class Providers:
                 efforts_yours=said.get("efforts") == "you",
                 off_as=catalog.off_as(provider.kind, provider.base_url, model_id or "", copy),
             )
-            # Each answer's headers may say its rate limits (slice 73): the last are kept.
+            # Each answer's headers may say its rate limits: the last are kept.
             built_api.on_limits = partial(self.limits.api_said, account(provider))
             return built_api
         if provider.kind == "anthropic":
@@ -886,7 +951,7 @@ class Providers:
             )
         if provider.kind == "copilot_cli":
             build = CopilotNativeClient if provider.mode == "native" else CopilotSessionClient
-            # K-copilot-baglam: the tier comes only from the model's row, checked when it was
+            # The tier comes only from the model's row, checked when it was
             # saved (`check_guide`), and only on GitHub's account.
             # shortcut: KOLONİ's own window for a Copilot model (compaction, usage) is the
             # catalogue's one number whatever the tier (models.dev has none) until a native turn
@@ -902,7 +967,7 @@ class Providers:
                 options=provider.options or {},
                 context=None if provider.base_url else row.get("context"),
                 routing=None if provider.base_url else row.get("routing"),
-                # 0.1.8: natively its session is kept for the topic's next turn, in a home there.
+                # Natively its session is kept for the topic's next turn, in a home there.
                 **(  # pyrefly: ignore[bad-argument-type]  # (Copilot's own keywords)
                     {
                         "sessions": settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS,
@@ -913,7 +978,7 @@ class Providers:
                 ),
             )
             if build is CopilotNativeClient and not provider.base_url:
-                # 89l: on GitHub's plan its headless client says what is left of it.
+                # On GitHub's plan its headless client says what is left of it.
                 copilot.on_limits = partial(self.limits.copilot_said, account(provider))
             return copilot
         home = cli_home(settings.runtime_root, provider)  # (Claude Code's and Codex's only)
@@ -948,7 +1013,7 @@ class Providers:
             # Claude Code says what is left of its plan in every run: the last is kept.
             built.on_limits = partial(self.limits.said, account(provider))
         elif provider.kind == "codex_cli" and not provider.base_url:
-            # So does Codex's app-server (slice 89a; a session too), in the words its read is
+            # So does Codex's app-server (a session too), in the words its read is
             # answered in.
             built.on_limits = partial(self.limits.codex_said, account(provider))
         return built

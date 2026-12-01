@@ -26,7 +26,7 @@ from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import only_in_project, reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
-from app.workspace import Workspace, WorkspaceError, copies, never
+from app.workspace import Workspace, WorkspaceError, copies, far_or_device, never
 from app.workspace.claims import place
 
 # What a CLI that asks first did without asking (Codex: its own allow rules - and its known-safe
@@ -54,9 +54,9 @@ def _answer(said: str) -> str:
 
 
 def lead_pick(said: str, options: list[str]) -> tuple[str, str] | None:
-    """The Lead's answer for the user and its reason, from its JSON line (`LEAD_ASKED`): one of
-    `options` as written there, or - with none - one short line; None for anything else, or
-    with no reason: the question waits for the user. The reason is kept masked (`raw.hidden`), as
+    """The Orchestrator's answer for the user and its reason, from its JSON line (`LEAD_ASKED`):
+    one of `options` as written there, or - with none - one short line; None for anything else,
+    or with no reason: the question waits for the user. The reason is kept masked (`masked`), as
     the judge's sentence is: Decided for you shows it."""
     try:
         got = json.loads(said[said.find("{") : said.rfind("}") + 1])
@@ -76,10 +76,9 @@ def lead_pick(said: str, options: list[str]) -> tuple[str, str] | None:
 
 def folders_of(project: Project | None, conversation: Conversation, access: str) -> list[str]:
     """The folders outside the project a conversation's agents may use with this access
-    ("write": read and write, "read": read only): its own - its folder's are copied in as
-    it starts (slice 86b). None ([]) for a plain chat: no folder is open to it (86a). Never
-    the project or a folder in it, whatever a list kept (B-66: from a working copy it would
-    be offered to write in)."""
+    ("write": read and write, "read": read only): its own, and its folder's are copied in as
+    it starts. None ([]) for a plain chat: no folder is open to it. Never the project or a
+    folder in it, whatever a list kept: from a working copy it would be offered to write in."""
     if project is None:
         return []
     root, kept = Path(project.root_path), "also_in" if access == "write" else "read_in"
@@ -87,14 +86,15 @@ def folders_of(project: Project | None, conversation: Conversation, access: str)
 
 
 def _then(said: str, moved: str | None) -> str:
-    """An agent's reason, then why its tier's model is not the first: two sentences (B-76:
-    they were joined with ".;")."""
+    """An agent's reason, then why its tier's model is not the first: two sentences, never
+    joined with ".;"."""
     if not (said and moved):
         return said or moved or ""
     return f"{said.rstrip(' .;')}. {moved[:1].upper()}{moved[1:]}"
 
 
 def within(path: Path, folder: Path) -> bool:
+    """Whether `path` is `folder` or inside it, by the paths as given (nothing is resolved)."""
     return path == folder or path.is_relative_to(folder)
 
 
@@ -117,7 +117,10 @@ def _shows_a_key(ws: Workspace, path: str) -> bool:
 
 def _shared(copy: copies.Copy, target: Path) -> bool:
     """Whether a path a CLI names in its working copy leads into one of the folders the
-    copy shares with the project (installed dependencies): read there, never written."""
+    copy shares with the project (installed dependencies): read there, never written. Never a
+    share or a device (`far_or_device`): it is not looked up, a share would be dialled."""
+    if far_or_device(str(target)):
+        return False
     with contextlib.suppress(OSError, ValueError):
         real = target.resolve()
         return any(real == folder or real.is_relative_to(folder) for folder in copy.links.values())
@@ -151,7 +154,7 @@ def _cant_card(
     cant: tuple[str, str | None, datetime | None],
     offer: tuple[str, Provider, str | None] | None,
 ) -> tuple[str, list[str]]:
-    """The card of a step whose agent could not run on its provider (B-88, G3): run it where
+    """The card of a step whose agent could not run on its provider: run it where
     there is room; go on with the same agent at its limit's reset - not for a window of a day
     or more, nor at a time not known - or once signed in again; try it again where nothing
     says when; skip it; stop. The chosen model is never switched without the user's word."""
@@ -204,8 +207,8 @@ def _links_in_copy(model: object) -> bool:
 
 
 def _in_its_chat(ctx: Ctx, model: Any) -> Any:
-    """The client an agent of `ctx`'s chat runs on: in a plain chat (slice 86a) a CLI that
-    works with tools of its own is its talker - with them off, in an empty folder of its own,
+    """The client an agent of `ctx`'s chat runs on: in a plain chat a CLI that works with
+    tools of its own is its talker - with them off, in an empty folder of its own,
     as it speaks in a discussion. One that still has them then (agy) stays as it is."""
     talker = getattr(model, "talker", None) if ctx.root is None else None
     return talker() if talker and getattr(model, "native", False) else model
@@ -225,7 +228,7 @@ def _unasked(model: object) -> bool:
 
 
 def _hands_back(ctx: Ctx) -> bool:
-    """89p: whether an agent told the findings hands its report back in REPORT_SCHEMA.
+    """Whether an agent told the findings hands its report back in REPORT_SCHEMA.
     shortcut: Claude Code's only - agy's flag was measured with --output-format json, not the
     stream-json it runs on here, and Codex's turn/start outputSchema (in 0.164's strings) not at
     all; give theirs once measured."""
@@ -236,7 +239,7 @@ def _needs_its_tools(model: object, tools: Collection[str]) -> bool:
     """Whether an agent on this model must be allowed to write files and run commands: a
     CLI at work with tools of its own that neither asks first nor only reads, or one that
     asks but looks at files only by running commands (`looks_by_running`) - unless it is
-    started read-only for these tools (B-301: Codex reads with KOLONİ's tools then)."""
+    started read-only for these tools (Codex then reads with KOLONİ's tools)."""
     return _unasked(model) or (
         getattr(model, "looks_by_running", False) and not reads_only(model, tools)
     )
@@ -245,16 +248,16 @@ def _needs_its_tools(model: object, tools: Collection[str]) -> bool:
 def sandbox_denied(
     where: Path, project: Path, records: Path, homes: Path, logins: Path
 ) -> tuple[str, ...]:
-    """What Copilot's sandbox keeps its commands from (slice 105): the secret files where it
-    works and, from a copy, the project's own too (a command there can name the project's
-    path) - and KOLONİ's own records, and the providers' own sign-in folders (`logins`,
-    K-claude-hesap). shortcut: the secrets in the user's home (~/.ssh, ~/.aws)
-    are not denied on purpose: git push over ssh needs ~/.ssh. Blocking.
-    B-304: and the keys to the other runs' tool servers - the CLI runs' bridge files (its own
-    is written after this) and agy's doors in `homes` (`model_agy.DOOR`). shortcut: those
-    there as it starts, by their path - its sandbox takes no wildcard (measured on 1.0.103),
-    nor can the whole temp folder be denied; one made later is not (a bridge file is gone once
-    its bridge is in: `ToolServer`); one gone before its session.create is still named
+    """What Copilot's sandbox keeps its commands from: the secret files where it works and,
+    from a copy, the project's own too (a command there can name the project's path); KOLONİ's
+    own records; and the providers' own sign-in folders (`logins`). Blocking.
+    shortcut: the secrets in the user's home (~/.ssh, ~/.aws) are not denied on purpose: git
+    push over ssh needs ~/.ssh.
+    Also the keys to the other runs' tool servers: the CLI runs' bridge files (its own is
+    written after this) and agy's doors in `homes` (`model_agy.DOOR`).
+    shortcut: those there as it starts, by their path - its sandbox takes no wildcard (measured
+    on 1.0.103), nor can the whole temp folder be denied; one made later is not (a bridge file is
+    gone once its bridge is in: `ToolServer`); one gone before its session.create is still named
     (whether the sandbox minds a path that is gone is not measured): measure both live."""
     tops = dict.fromkeys((where, project))
     keys = [
@@ -291,7 +294,7 @@ def _at_a_step_limit(error: str | None) -> bool:
 
 
 def _steps_of_chain(session, agent_id: str | None) -> int:
-    """B-327: the model steps an agent and the earlier ones it goes on from (`continues_id`)
+    """The model steps an agent and the earlier ones it goes on from (`continues_id`)
     took, as their records have them - one assistant message a step, a CLI session's
     messages too. What its role's limit counts across turns (`_role_before`).
     shortcut: a step cut short (a 429, a Stop) leaves a message too, and so does a turn an
@@ -317,13 +320,13 @@ def _steps_of_chain(session, agent_id: str | None) -> int:
 
 def _goes_on(ctx: Ctx) -> bool:
     """Whether an agent's loop is one it may be told to go on in, from the steps it took
-    (B-83: `_loop`) - its own work, not an answer's or a discussion's beside it."""
+    (`_loop`) - its own work, not an answer's or a discussion's beside it."""
     return not (ctx.answering or ctx.discussion)
 
 
 def _changes_nothing(ctx: Ctx) -> bool:
-    """R102: a CLI with tools of its own whose commands no folder holds (native agy) that
-    changes nothing - it asks KOLONİ before each tool, in a role that changes nothing: it works
+    """Whether this is a CLI with tools of its own whose commands no folder holds (native agy)
+    that changes nothing - it asks KOLONİ before each tool, in a role that changes nothing: it works
     beside others of its kind in one place (`_native_place`), and what is found changed there
     is not its doing. Not agy reading only: what the user's own agy settings let through is
     written (`test_reading_only_what_the_users_own_agy_settings_let_through_is_on_record_as_done`).
@@ -351,7 +354,8 @@ def _who(ctx: Ctx) -> str:
 
 def _asked_about(approval: str, mode: str, tools: Iterable[str]) -> bool:
     """Whether opening an agent with these tools is asked about at this approval setting and
-    permission level - before any pick of a model (`_propose`; B-386's take-up too)."""
+    permission level - before any pick of a model (`_propose`; a role run inside Copilot too,
+    `_inside_asks`)."""
     return approval == "always" or (
         approval == "auto" and mode == "ask" and can_change_things(tools)
     )

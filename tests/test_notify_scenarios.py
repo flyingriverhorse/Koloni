@@ -8,17 +8,11 @@ No test touches the real network or the real desktop: `app.web.raw`, `app.web.re
 
 import json
 
-import pytest
-
 import app.toolbox.web
-
-if not hasattr(app.toolbox.web, "desktop"):  # written before the code: skipped until it exists
-    pytest.skip("slice 20a is not built yet", allow_module_level=True)
-
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_parallel import until  # noqa: E402
-from tests.test_spawn import call, step  # noqa: E402
-from tests.test_web_tool_scenarios import Net, get, go, results, setup  # noqa: E402
+from tests.test_chat_flow import text
+from tests.test_parallel import until
+from tests.test_spawn import call, step
+from tests.test_web_tool_scenarios import Net, get, go, results, setup
 
 SAYS = call("notify", {"message": 'the tests <pass> & "done"'}, "n")
 
@@ -54,7 +48,7 @@ def test_a_desktop_notification_needs_no_address(make_client, wait_run, project_
     ((title, message),) = shown
     assert message == 'the tests <pass> & "done"' and "KOLON" in title  # as said, whole
     assert out == []
-    assert client.get(f"/api/projects/{pid}").json()["notify_desktop"] is True
+    assert client.get("/api/settings").json()["notify_desktop"] is True
 
 
 def test_a_desktop_that_cannot_show_it_is_said_and_nothing_is_made_up(

@@ -3,7 +3,7 @@
 ## What happens when you upgrade
 
 1. **Back up first.** The update script backs the database up to `runtime/data/backups/` before it pulls
-   the new version. For more, use Settings › The app › Your data › **Export everything**.
+   the new version. For more, use Settings › Your data › **Export everything**.
 2. **Update**: stop KOLONİ, then run `./scripts/update.ps1` (Windows) or `./scripts/update.sh`. See
    [Backup and update](../backup-and-update.md).
 3. **Start KOLONİ again.** If the new version changes the database, KOLONİ copies it to
@@ -20,16 +20,170 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.11
 
-At its first start the database is upgraded by two migrations, 0197 and 0198, after KOLONİ copies it to
-`runtime/data/backups/`. Neither deletes anything of yours.
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+None deletes your chats, files or work. 0199 keeps what you discard from Source Control; 0200 and 0202 move thirty-two settings from each project to the app, as below (a chat's own copies of a few of them are dropped); 0203
+adds what a new chat starts with; 0204 makes a risky command a card; 0205 keeps your word for tonight; 0206 keeps KOLONİ's record apart from a report's text; 0207 takes the commands' time limit away.
 
 | Migration | What it does to your data |
 |---|---|
 | 0197 | A table for the decisions the Orchestrator notes for you under **Decided for you** (`note_decision`). Going back drops it. |
 | 0198 | Each chat keeps when you last looked at it ("Done · not seen"). Every chat there is at the upgrade counts as seen. Going back drops the column. |
+| 0199 | A table for the changes you discard from the Source Control bar, kept so **Bring back** can put a file back (the newest 200 of a project, 64 MB together). Going back drops it: what you discarded can no longer be brought back. |
+| 0200 | How agents work and When you're asked become the app's: one row, `app_settings`, made from your projects' values (below), and the fourteen columns leave each project; a chat's own copies of Who changes the files, Opening a sub-agent and When you're away (and its minutes) go too - a chat with no folder could hold its own, and those are dropped. Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade (a change made since is lost); otherwise, and for a project made since, the app's value then. A chat's four come back at their old defaults: its own values from before the upgrade are not kept. |
+| 0201 | KOLONİ no longer guesses a test command: each project's guessed or looked-up test command stays where it was kept, as KOLONİ's own (never yours); a root command you said **Always** to on its card becomes your own on the project map, where you set none there; a command for a part's folder you had said **Always** to stays KOLONİ's own and asks once more on its card, where **Always** makes it yours on the map; an entry with no command in it is left out; the Fast-tier model's look for one is dropped. Going back gives that look back empty and leaves the commands as they are now. |
+| 0202 | When the work is done, Limits and money, Memory and web and Notifications become the app's: eighteen more settings (and two notes KOLONİ keeps beside them) join `app_settings`, made from your projects' values (below), and their columns leave each project; a chat's own sub-agent limits and discussion tokens go too (only a chat with no folder could hold its own). Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade - its own monthly budget and agent limit, never the sum (a change made since is lost); otherwise, and for a project made since, the app's value then; a chat with no folder gets its own limits back. |
+| 0203 | What a new chat starts with (Settings › How agents work › **A new chat starts with**: its permission level, Plan first, model and Orchestrator model: automatic) joins `app_settings`, at today's behaviour - Ask before changes, no Plan first, the Models page's first, not automatic: nothing changes until you set it. No chat's own level, Plan first or model is touched. Going back drops these five columns: what you chose there is lost; every chat keeps its own. |
+| 0204 | **When the judge finds a command risky** is **Ask me** by default, and where it said **Refuse and go on** it says Ask me now - KOLONİ cannot tell your choice from the old default. If you had chosen Refuse and go on, choose it again in Settings › When you're asked › **More**. Going back puts the old default back for a new KOLONİ and leaves your value as it is. |
+| 0205 | A night gets a place for **Your word for tonight**; a night from before has none. Going back drops it: what you wrote for a night is lost. |
+| 0206 | A message keeps KOLONİ's record of what a sub-agent did ("What it did · from KOLONİ's record") apart from the report's text, and a mark on a message KOLONİ wrote in an agent's name (a request or an answer between teams that did not reach the one it was for). A message stored before the upgrade has neither: a report's record line shows as plain text of the report, and such a message as the agent's own words, not "from KOLONİ". Going back drops the columns. |
+| 0207 | **Longest command** is **No limit** (0) by default, and where it said 10 minutes it says No limit now - KOLONİ cannot tell your choice from the old default. Any other value of yours stays. Going back puts the 10-minute default back for a new KOLONİ, makes No limit 10 minutes and holds a limit to the old 10 to 60. |
+
+- **Settings is one list.** It has no levels any more - This chat, This project and The app are gone: its sections
+  are How agents work, When you're asked, When the work is done, Limits and money, Memory and web, Notifications,
+  Voice and Your data, the same in every project and chat. The app's Agents section is gone, none of its settings:
+  Answer in is in How agents work, with Summarise a long context at, the Advisor model, New preferences from your
+  words and Show experimental features under its **More**; the Judge model under Full auto's judge in When you're
+  asked; KOLONİ's test runs under When the work is done › More; the step limit and the two unattended limits under
+  Limits and money › More limits; what knowledge reads under Memory and web › More. **Chat settings** under the
+  message box is gone: a chat's own choices are where they are used - its permission level, Plan first and model
+  under the message box, its teams on Teams for this chat over the canvas, its folders on the folder button, whether
+  a page's scripts run without asking over the page's preview, and what runs without asking on the Project page (a
+  chat with no folder: **Runs without asking in this chat**, from ⚙ beside the folder button). A project's own things - where its commands run, its
+  map, tests and git, what a new chat starts with, Continue's steps - are on its Project page, a window over the chat:
+  ⚙ beside the folder button, **Project page** beside a folder's heading or beside each of its chats on the Chats
+  page, and Ctrl+K open it. See
+  [Settings](../settings.md#one-list).
+- **How agents work and When you're asked are the same in every project.** Who changes the files, the
+  follow-up tasks, Full auto's judge (and its box for your words, and what it does with a risky command), When
+  you're away, Opening a sub-agent, the disposable deletes, Longest command, Hide secret files and the planted
+  test key are the app's now: Settings, one set for every project and every chat. Where your projects
+  agreed, nothing changes. Where they differed, the upgrade kept:
+  - of what protects you, the protective value: Full auto's judge **on** if any project had it on (what that
+    changes where a project had it off is below); its box for your words **off** if any had it off (and counted off
+    where a project had the judge off); **Agents may delete what is disposable without asking** on only if
+    every project had it on; **Hide secret files** and **Planted test key** on if any had them on; **Who
+    changes the files**: Orchestrator delegates > decides > does it itself; **Opening a sub-agent**: Always ask >
+    Ask when it matters > Never ask; **When you're away**: Everything waits for you if any project waited;
+  - of the minutes (When you're away's, Longest command), the largest;
+  - of a preference (the follow-up tasks and their tier, When the judge finds a command risky), the value you
+    had set over the default - from the project you used last where you had set different ones (then 0204 turns a
+    Refuse and go on into Ask me, below).
+
+  KOLONİ shows nothing of this in the app - Settings shows the one set as it is now, not which project had which
+  value before - so this page is where it is written. See [Settings](../settings.md#one-set-for-every-project-0111).
+- **A command has no time limit by default.** A long test suite, a build and KOLONİ's own test run go on to
+  their end; an agent's command that asks for no limit gets none (it was 2 minutes, at most 10, before). The
+  upgrade (0207) turns a Longest command of 10 minutes - the old default - into no limit, as it cannot tell a
+  choice of yours from it; any other value stays. If you want a limit, set one again in Settings › When you're
+  asked › **More** › **Longest command (minutes)**, 1 to 1440. See
+  [Known limits](known-limits.md#a-command-that-hangs) for what stops a command that hangs.
+- **A command Full auto's judge finds risky asks you.** In a chat you watch at Full auto it waits for you on its card,
+  "KOLONİ's judge: …", instead of being refused - the default now, and the upgrade (0204) turns your **Refuse and go
+  on** into **Ask me** too, as it cannot tell a choice of yours from the old default. If you want the old way, choose
+  **Refuse and go on** again in Settings › When you're asked › **More**. In a job while you're away a risky command is
+  parked for the morning, as before; in the chat you went away from it waits for you on its card (refused
+  where you chose Refuse and go on).
+- **When the work is done, Limits and money, Memory and web and Notifications are the same in every
+  project.** After a change, Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Check by
+  kind of work, the monthly budget, Stop the work on a message over this many tokens, At most this many agents at
+  work, Agents at the same time, Sub-agent levels, Sub-agents per request, A discussion's tokens, Note what the work
+  found, the search address and Otherwise search with, Let agy search too, desktop notifications and the day's
+  summary time are the app's now: Settings, one set for every project and every chat. Where your
+  projects agreed, nothing changes. Where they differed, the upgrade kept:
+  - **After a change**: Test and review if any project had it, else Tests only if any had that, else Nothing. This
+    is not stricter in every way: where a project had **Nothing**, KOLONİ now runs that project's own test commands
+    after a turn that changed code there, and may ask a model to review a big or security-touching change - time,
+    and for the review money. To go back to Nothing, choose it in Settings › When the work is done (in
+    every project), or switch a chat's own **Test and review changes** off.
+  - **Check by kind of work**: a kind on in any project is on in every project. Where one project had ticked
+    **Pages**, the pages a turn changes are now opened in a browser in every project; where one had ticked **A test
+    for the change**, a model is asked to write one in every project - a request that costs. A kind's switch
+    counts as KOLONİ read it before: anything but false, 0, null or empty is on. Where the list itself could not be
+    read, each kind counts as its default (on, but Pages and A test for the change off).
+  - **Let agy search too**: on only if every project had it on.
+  - of the limits - Stop the work on a message over this many tokens, A discussion's tokens, Agents at the same
+    time, Sub-agent levels, Sub-agents per request -, the smallest any project had set; where none had set one,
+    none (the sub-agent limits: 2, 2 and 6). A token limit of 0 counted as none, as it held nothing back. A limit
+    the page could not have saved - below 1, or with a fraction, written into the database by hand - holds back as
+    much as the app can now say: below 1 it is 1, a fraction is rounded down.
+  - **Monthly budget** and **At most this many agents at work** count all of KOLONİ now - every project and every
+    chat with no folder together -, so the upgrade **added up** what your projects had set: budgets of 25 and 10
+    are 35 for all of KOLONİ (agents: at most 1000). This is not stricter for everyone: one project may now spend
+    the whole 35, where before it stopped at its own 10; and a project that had **no** budget or agent limit before,
+    and every chat with no folder, now count toward the sum and are held by it. Where no project had set one there
+    is none. A budget of 0 counted as none, as it held nothing back (an agent limit of 0 too); the one exception: a hand-set budget of 0 or less used to cap a ☾ Away night's money at nothing, and is no budget now (the page could never save such a value). The desktop's 80%
+    notice comes once more this month, of the new sum. If the sum is more than you want KOLONİ to spend, lower it in
+    Settings › Limits and money.
+  - **Prices in more than one currency.** The budgets were added up as numbers, whatever currency each project's
+    prices were in: 25 where you priced in EUR and 10 where you priced in USD are 35. KOLONİ knows no exchange rate,
+    so the one budget is held for **each currency on its own**: this month's EUR spend against 35, and its USD spend
+    against 35, never added together. Over it in any one currency, a new message asks before its work starts; the
+    80% notice, the top bar's pill and Usage go by the currency nearest the budget, and say that each is held on its
+    own. Before 0.1.11 a project whose month was spent in more than one currency was not held by its budget at all.
+    Where any price of your own is not in USD, work on a model at the catalogue's (USD) price is counted as work with no price, so the budget does not hold it (Usage shows it as "ran on a model with no price"): give those models a price of your own if you want them held. If one number is too much in one of your currencies, lower the budget, or price your models in one currency
+    (Usage › Prices).
+  - of a preference - Fix rounds, Then a stronger model, Save each sub-agent's work as a git commit, Note what the
+    work found, the search address, Otherwise search with, desktop notifications and the day's summary time - the
+    value you had set over the default, from the project you used last where you had set different ones. So
+    **Note what the work found, by itself**, on in one project, is on in every project now: one more model request
+    after every message, in every project - turn it off in Settings › Memory and web if you wanted it in
+    one only. A summary time with desktop notifications off everywhere had nowhere to go: it is dropped.
+  - **Otherwise search with: A CLI first, then the built-in search**, set in one project, is every project's now,
+    and a chat with no folder's: each agent's web search there asks a CLI before the built-in search (after your
+    search address, where you set one) - a request on that CLI's plan, each time. Choose **The built-in search
+    first, then a CLI** in Settings › Memory and web if you wanted it in one project only.
+  - **Show a desktop notification**, on in one project, is on in every project now: agents in every project's chats
+    get the `notify` tool and may show notices on your desktop, and KOLONİ's own notices - a chat waiting for you,
+    80% of the budget, a sub-agent done while you look elsewhere, the Orchestrator going round in circles - now come
+    from every project and from chats with no folder too (a chat with no folder had none; its agents still have no
+    `notify` tool). Turn it off in Settings › Notifications if you wanted it in one project only.
+
+  KOLONİ shows nothing of this in the app; this page is where it is written.
+- **One time for the day's summary.** The summary is sent at the app's time for each project that had a turn that
+  day - its own summary, titled with its name; a project with no turn that day gets none (before, a project with a
+  time of its own got "0 turns"), and so no "N waiting for you" that day: a card or a question still waiting in a
+  quiet project is not told in the evening. A project that had no summary before does not get one of a day before
+  the upgrade.
+- **One search for every project, and a chat with no folder uses it.** The search address (SearXNG), Otherwise
+  search with and Let agy search too are the app's; a chat with no folder searched with the built-in search only -
+  it now asks your address first, and hands a search to agy where the app allows that.
+- **A chat with no folder is held by the app's limits.** It counts toward the monthly budget and the agents at
+  work and is held by them; Stop the work on a message over this many tokens stops its turn; its sub-agents follow
+  the app's Agents at the same time, Sub-agent levels, Sub-agents per request and A discussion's tokens. Its own
+  copies of those limits are dropped (going back gives them back).
+- **A ☾ Away night's money is capped by what is left of KOLONİ's budget**, not of its project's: what other
+  projects and chats with no folder spent this month leaves less for the night (where prices are in more than one
+  currency, what is left in the one nearest the budget).
+- **What KOLONİ asks a model for itself counts toward the budget**, in a project or none - the day's words, a
+  role's guide, a recipe's draft on the Agents page. A recipe's draft is not held back by the budget, only by its
+  provider's own limit.
+- **A folder's `.koloni/settings.json` no longer says how KOLONİ searches.** Its `search_order` is not read, not
+  asked about and not written; a file that holds it is left as it is (the key does nothing). Where commands run is
+  still asked about there, on the Project page.
+- **Continue gives this many more steps** is still each project's: it is on the Project page now, in **Limits**.
+- **The card's Allow such deletes, and the level menu's judge, change every project.** The card of a disposable
+  delete says **Allow such deletes in every project**; the judge's switch under the levels says "On or off, in
+  every project."
+- **A chat with no folder follows the app.** Until now it always waited for you while you were away, and its
+  sub-agents used KOLONİ's defaults. Now it follows Settings' When you're away and Opening a sub-agent: with The
+  Orchestrator answers what it safely can (a new KOLONİ's), the Orchestrator answers its agents' questions there
+  after 5 minutes too (a chat with no folder has no file or command tool), and may open a sub-agent on its role's
+  own model in your place - a CLI's plan or a paid API alike.
+- **Where a project had the judge off, the judge now decides some lines that had a card there.** In a chat you
+  watch at **Full auto**, a delete or emptying inside the project (`rm -rf src`), git's throw-away
+  (`git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`), a stop by name
+  (`Stop-Process -Name vite`) and a plain push of your feature branch go to the judge: its **fine** runs them with no
+  card. Ask, Auto-edit, a To-do task's turn and a job while you're away keep the card; of the other commands that
+  ran unasked there at Full auto, those the judge looks at now go to it first. To have those cards back,
+  turn **Full auto's judge** off in Settings › When you're asked (in every project).
+- **Where a project had the judge off, a night's push may go on your words.** With the judge on in every
+  project, a night's job's push no longer always waits for the morning there: once your Judge model's
+  measurement for that question has passed, it may go on what you wrote (see [While you're away](../automation/overnight.md)).
+- **A project made after the upgrade starts at the app's settings**, not at a new project's old defaults:
+  every project you add follows the one set.
 
 - **The Orchestrator adds preferences from your words.** **New preferences from your words** (Settings ›
-  The app › Agents) starts at **Add them, tell me**: a plain rule you state ("from now on write commits
+  How agents work › More) starts at **Add them, tell me**: a plain rule you state ("from now on write commits
   in Turkish") goes into Your preferences at once, and the chat says so with **Undo**. Choose **Ask me
   first** to have each one on a card (see [Who writes what](../memory.md#who-writes-what)).
 - **Check what I said first runs fewer commands.** Where its box works, a line of your preferences no
@@ -39,14 +193,37 @@ At its first start the database is upgraded by two migrations, 0197 and 0198, af
 - **At Full auto the judge decides a plain push of your feature branch.** In a chat you watch at **Full
   auto** with the judge on, a plain push of the branch you have checked out to its own origin goes to the
   judge instead of a card: **fine** pushes it, **risky** gives its card - never a refusal. A push to
-  `main`, a force push and any other push keep their cards (see [A push of your feature
+  `main` or any other push keeps its card; a force push of your feature branch goes to the judge only where its
+  model was measured for it (below; see [A push of your feature
   branch](../use/permissions.md#a-push-of-your-feature-branch)). The judge reads new words, "D2" (see
   [Full auto's judge](../use/permissions.md#full-autos-judge)).
+- **At Full auto the judge decides a force push of your feature branch, with a measured model.** In a chat you
+  watch at **Full auto** with the judge on, `git push --force-with-lease origin <branch>` (or `-f`, `--force`) of
+  the branch checked out goes to the judge where your Judge model - or, none chosen, the Fast tier's first - is
+  **Claude Code haiku** or **Codex gpt-6-luna** run as a session, on its own service. **fine** pushes it; anything
+  else is its card as before. With any other model the card says "Full auto's judge does not decide a force push
+  with the model it would ask now: …". A send off this machine, a delete out of the project and the list's other
+  classes stay cards (see [What the judge decides where its model was
+  measured](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)).
+- **A sub-agent that goes round in circles, or moves nothing for 10 minutes (in a job while you're away, Stuck
+  after's minutes), is stopped.** It is told once, then stopped (an agent at a recipe's step is only told); its Orchestrator is told and goes on (see [Step limits](../agents/step-limits.md#when-an-agent-moves-nothing)).
+- **A model name cannot start with `-`.** One already saved stays, but agents are not offered it and nothing starts
+  with it: remove it on the Models page and add it under its right name (see
+  [Providers](../models/providers.md)).
 - **More files ask at every level.** Writing `.devcontainer/` or `.devcontainer.json`, `.gitmodules`,
   `.cargo/`, `.mvn/`, Gradle's wrapper, `.bazelrc` or `.bazelversion` asks at every level, Full auto too,
   and so does a `git remote` that changes `origin` (`add`, `set-url`, `remove`, `rename`, `set-head`,
   `set-branches`). Where an agent did this unasked at Full auto, it now waits on a card (see [Files that
   steer later turns](../security/model.md#files-that-steer-later-turns)).
+- **For scripts that send messages through the API:** a message with no `Origin` header is refused (403) by a
+  chat at Auto-edit files or Full auto - keep a chat you write into from a script at **Ask before changes** -,
+  and while its turn waits or works the chat's level cannot be raised (409); a file for a message
+  (`POST /api/conversations/{id}/attachments`) is refused with no `Origin` at every level (see [HTTP API](openapi.md#where-a-request-comes-from)).
+- **For scripts that set KOLONİ up through the API:** these now need the app's own `Origin` header (403
+  otherwise): `POST /api/providers` and `PATCH /api/providers/{id}` (every field), `PATCH /api/roles/{id}`,
+  `POST /api/projects` and `PATCH /api/projects/{id}`, and a chat's `provider_id`, `model_id` and
+  `lead_auto` (`PATCH /api/conversations/{id}`). Make those changes on the page; what a script may still do
+  is listed in [What a request from elsewhere may still do](../security/model.md#what-a-request-from-elsewhere-may-still-do).
 
 ### 0.1.10
 
@@ -85,7 +262,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   done** (Checks and git), then Limits and money, Memory and web, Notifications and This folder as they were.
   No setting is gone: the ones few change, Docker and the secret variables among them, are under a
   section's **More**. Ctrl+K and the links still find a section by its old name. Nothing in the database
-  changes (see [Settings](../settings.md#this-project)).
+  changes (see [Settings](../settings.md#the-apps-sections-that-were-this-projects)).
 - **Full auto's judge with no model to ask makes cards.** At **Full auto**, where no **Judge model** can be
   asked and the Fast tier has none, each command the judge would look at now waits for you on a card - it
   ran unasked before. Fill the Fast tier on the Models page, or turn the judge off for the project to have
@@ -250,8 +427,8 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   [What KOLONİ checked](../use/checked.md#what-each-line-means).
 - **Kept working copies** are now listed in Settings › The app › [Your data](../settings.md#your-data). A
   trigger over its budget kept one at each run: discard what you no longer need.
-- **Longest command**: every project keeps 10 minutes. Raise it in Settings › This project ›
-  [When you're asked › More](../settings.md#commands-and-secrets) (Commands and secrets before 0.1.10) where your tests or a build take longer.
+- **Longest command**: every project keeps 10 minutes. Raise it in Settings › The app ›
+  [When you're asked](../settings.md#commands-and-secrets) (This project › When you're asked › More in 0.1.10) where your tests or a build take longer.
 - **Qoder** is no longer run. A Qoder provider is kept, switched off for good, with its settings; its card
   says "no longer supported". If Qoder was your default provider (the first on the Models page), make
   another provider the default or delete Qoder: until then the chats, triggers and To-do turns that run on

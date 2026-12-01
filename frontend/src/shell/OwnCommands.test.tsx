@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { OwnCommand, Project, Role } from '../api/types'
+import { useSettings } from '../state/settings'
 import { resetStoreForTests, useApp } from '../state/store'
+import { appSettings } from '../test-fixtures'
+import { AppSections } from './AppSections'
 import { OwnCommands } from './OwnCommands'
-import { ProjectSettings } from './ProjectSettings'
 
 afterEach(() => resetStoreForTests())
 
@@ -82,37 +84,20 @@ test('one is changed in the same form, and deleted; what the server refuses is s
   expect(deleteOwnCommand).toHaveBeenCalledWith('tidy')
 })
 
-test('the project settings list it as a section of its own, with no Save of the project’s', async () => {
-  const project = {
-    id: 'p',
-    name: 'demo',
-    root_path: 'C:/demo',
-    created_at: 't',
-    exec_location: 'host',
-    docker_image: null,
-    docker_network: false,
-    search_url: null,
-    search_order: 'builtin',
-    search_agy: false,
-    notify_desktop: false,
-    turn_token_limit: null,
-    max_agents: null,
-    monthly_budget: null,
-    git_commit: false,
-    auto_notes: false,
-    day_note_at: null,
-    also_in: [],
-    read_in: [],
-    hide_secrets: true,
-    lead_work: 'delegates',
-    pass_env: null,
-    held_env: [],
-    koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
-  } as Project
+test('How agents work lists it under More, with no Save of the section’s for it (0.1.11)', async () => {
+  useSettings.setState({ settings: appSettings })
   useApp.setState({ ownCommands: [command('a'), command('b')] })
-  render(<ProjectSettings project={project} dockerAvailable dockerError={null} desktopAvailable onSave={vi.fn()} />)
-  // (How agents work › More since 0.1.10)
-  await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
+  render(
+    <AppSections
+      section="agents"
+      onSection={vi.fn()}
+      project={{ id: 'p', tests_found: {}, test_commands: {} } as unknown as Project}
+      desktopAvailable
+    >
+      {null}
+    </AppSections>,
+  )
+  // (How agents work › More since 0.1.10; the app's since 0.1.11, where the open chat has a folder)
   await userEvent.click(screen.getByRole('button', { name: /^More ·/ }))
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()

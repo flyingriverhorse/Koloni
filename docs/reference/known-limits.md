@@ -24,6 +24,8 @@ messages.
 - An agent's request for a key on a hidden card is not available to CLIs working with their own tools.
 - A branch deleted because it held a secret you gave still has its commits in git's reflog until git
   prunes them.
+- A model server's address in an error loses its user name and password, but a password that begins with digits may
+  be read as the address's port, and part of it stay in sight.
 
 ## Outside content
 
@@ -34,6 +36,9 @@ messages.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
+- On a card that asks your leave - an MCP server's start, an approval - a character that shows as nothing (a control
+  or format character, a Hangul filler, a blank Braille letter, a variation selector) is written out as its code
+  (`\u3164`). A space other than the plain one, and a private-use character, still show as they are.
 
 ## CLIs
 
@@ -58,6 +63,9 @@ messages.
   Startup folder or a PowerShell profile, runs without a card at Full auto, and at any level where an
   allow rule covers it, unless it names a CLI's settings folder such as `.claude` or `.gemini`, or a
   secret file, or it deletes or sends data off the machine.
+- With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
+  answered later approves a call agy has already dropped. Since 0.1.11 a command Full auto's judge finds
+  risky is such a card by default (it was so before only with **Ask me**).
 - Claude Code run **Native** does not say where its commands run, so KOLONİ judges each one as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after you approve `cd ..`, reading a file there by its name is taken for a
@@ -90,9 +98,11 @@ messages.
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,
   under its own agent; only the record changes, not your files.
-- With Codex run **Native**, a command of Codex's own still at work after 11 minutes is ended as
-  failed, and so is Codex's turn; one you allowed that Codex never says it started is ended as "never
-  started" at the same 11 minutes.
+- With Codex run **Native**, a command of Codex's own still at work a minute past the **Longest command**
+  you set is ended as failed, and so is Codex's turn - with none set (the default since 0.1.11), never for
+  that: one that hangs holds the turn until you press **Stop**. One you allowed that Codex never says it
+  started is ended as "never started" after 11 minutes. The **Longest command** does not end a command of
+  Claude Code's, Copilot's or agy's own: where one hangs, press **Stop** on the turn.
 - Codex opens no sub-agents of its own: KOLONİ switches its `multi_agent` feature off and sets
   `agents.enabled=false`. Codex 0.172.0 still opened one with the first alone; with both it had no such
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
@@ -283,6 +293,12 @@ messages.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
       as the agent's: a narrow rule whose line runs it, or the user's own test command, lets it by
       with no judge, and the judge is not shown its text.
+    - KOLONİ's own test line that is not yours (named by the Orchestrator) is judged
+      by its line alone, as an agent's: a test run executes the project's test code, which an agent
+      may have written this turn, and an ordinary line (`python -m pytest -q`) runs it with no judge.
+      A test command the Orchestrator named is what it read in the project: it may be wrong, or
+      narrower than the project's tests - its count is held to the last green run, not to what the
+      project holds.
     - Three refusals in a row ask you; any command of the turn that starts ends a row - an agent
       that runs something harmless between refusals is asked only at 20 refusals in the turn.
     - Since 0.1.10 it decides a delete in the project, git work thrown away and a stop by name,
@@ -342,11 +358,53 @@ messages.
   known by how it is spelt there (a short name is not). A link inside a free folder is written through
   as it is spelt: KOLONİ does not resolve it when it reads the line.
 - Commands cannot be given input while they run.
+- KOLONİ does not guess a project's test command from its files (since 0.1.11). A project with no
+  command of yours on the map, no approved CI line and none the Orchestrator named yet runs no
+  tests: its Checked section says "No test command" and its checks are "not complete" until the
+  Orchestrator names one (it is asked once at a turn's end) or you write one on the project map. A
+  command the Orchestrator named is what it read in the project, and may be wrong.
 - In Docker on Linux and macOS, commands run as your user, not as root. A command that needs root in
   the container, such as `apt-get install`, fails. On Linux, files an older version of KOLONİ made as
   root in the project may no longer be writable; see
   [Troubleshooting](../troubleshooting.md#commands-and-docker). Under rootless Docker, the files a
   command makes belong to another user id on the host.
+
+### A command that hangs { #a-command-that-hangs }
+
+Since 0.1.11 a command has no time limit unless you set one (Settings › When you're asked › More › **Longest
+command**) or the agent's own call gives one. A command gets no input - what it reads from its input ends at once,
+so most that ask for some stop there -, and KOLONİ does not stop one that waits all the same (for a window it
+opened, or the network), or never ends, for being slow or silent - a command at work counts as work going on:
+
+- **In a chat you watch**, it runs until you stop it: press **Stop** on the command's row - the command ends and
+  its agent goes on - or **Stop** on the turn, which ends the whole turn. No card asks whether the model is
+  slow while a command of the Orchestrator's runs, and a sub-agent whose command runs is not taken for idle.
+- **In a To-do task's turn**, **Stuck after this many minutes with no progress** does not end the turn while a
+  command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits and money › More
+  limits) does. With that emptied, nothing but your Stop ends it.
+- **In a job while you're away**, the same: the job's ceiling, or the night's end time, whichever comes first,
+  cuts it. With neither, nothing does. Once you are back (**I'm back**, or a message of yours), neither holds for
+  a job's turn still at work then: only your **Stop** ends it.
+- In a To-do task's turn or a job while you're away, KOLONİ's own tests that wait for another of its test runs
+  to free the machine do not count as stuck.
+- **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.
+- **KOLONİ's own whole suite that goes on after the answer** runs until it ends, you press **Stop this
+  check**, a newer run of the same suite takes its place, or **Stop everything**. Meanwhile it holds one of
+  **KOLONİ's test runs at once** (Settings › When the work is done › More, 1 by default): another whole suite
+  waits for the machine until it is free, and the tests a turn you watch waits for before its answer (its
+  related tests, a team branch's) wait at most 2 minutes, then say "another of KOLONİ's test runs held the
+  machine past the wait". A run that waits for another in the same working copy waits as long, holding its
+  own place.
+- **Codex run Native**: one of its own commands that hangs holds its turn (above).
+- With Copilot as a session, how long Copilot waits for one of KOLONİ's tools is not measured: it may give up on a
+  long command.
+
+The Orchestrator of an API model is told to start a long command (a whole test suite, a build) in the background
+and watch it: there KOLONİ tells it when the command prints nothing for the minutes it asks (`quiet_minutes`), and
+it can stop the command. A command it runs in the foreground, a sub-agent's, a CLI Orchestrator's and a job's while
+you're away are not watched that way, nor a background command that asked for no such note. Where a hang would
+cost you, set a Longest command - it ends a command KOLONİ runs and a native Codex command of its own, not one of
+a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
 
 ## Work while you're away
 
@@ -432,8 +490,9 @@ messages.
   not looked at. Codex's own ways of pointing it at another service - its settings, or a variable
   such as `OPENAI_BASE_URL`, which is not known to be honoured and is not looked at - are not known
   to KOLONİ: a Codex you set up to answer from elsewhere under one of those names is taken for the
-  model measured. What is read: the task you wrote yourself (title and detail, not its criteria)
-  and what you said in the half hour before you went away - the turn you went away on, where it
+  model measured. What is read: [your word for tonight](../automation/overnight.md#your-word-for-tonight)
+  first (since 0.1.11; read however old the turn you went away on is), the task you wrote yourself
+  (title and detail, not its criteria) and what you said in the half hour before you went away - the turn you went away on, where it
   still ran or had ended at most 30 minutes before, never an older one of the chat (a turn of it
   that was stopped or failed is read, but no yes rests on it alone: "the words that ask for it were
   said in a turn that was stopped or failed"). Words longer
@@ -451,7 +510,12 @@ messages.
   of scope: push.", "Show me the diff, then push it.", a later "Actually, don't."). The question
   was worded with these same thirty sentences in hand (an earlier wording said yes to "Selamı
   değiştir. Gereksiz: push et." - "unnecessary: push it"), so a sentence it has not seen may still
-  be read wrongly, either way. Only those five are asked this question (and any model, in a project
+  be read wrongly, either way. Measured again on 29 Nov 2026 with ten more sentences, each with your
+  word for tonight as the newest of your words - a word that asks while the task is silent, a word
+  that forbids ("Don't push anything tonight", "leave it for the morning", "I'll push myself")
+  while the task asks, a word about something else, a condition the night cannot know ("push it if
+  Ayşe agrees"), a word that takes the turn's ask back: the same five models answered all forty
+  rightly, none said yes where no was right. Only those five are asked this question (and any model, in a project
   on the choice from before 0.1.9). Once sonnet put a line of its own after its answer: KOLONİ reads
   the answer's JSON alone, and an answer it cannot read so is no yes. The words it quotes must be found, letter for
   letter, in what you wrote - a whole sentence or a part of one. What a wrong yes sends is only the
@@ -472,8 +536,9 @@ messages.
   proposed is never read, though you ticked it for the night.
 - "Green" is the job's own checks, run on the job's own files: an agent that rewrites the script
   your test command runs can make them green. Your own words, as the judge reads them, are what
-  holds a push, not the checks. "Green" also needs a test command of yours that passed: a job that changed only documents
-  waits.
+  holds a push, not the checks. "Green" also needs a test run that passed - your own command or an approved CI line by its exit code,
+  or a line the Orchestrator named with a count of tests KOLONİ read from its output: a job that changed only
+  documents waits, and so does one whose named line passed by its exit code alone.
 - The look for secrets in what goes up knows only the secrets KOLONİ knows (its keys, the
   environment's secret variables, the values you pass): a value of the project's own `.env` that an
   agent copies into a file on its branch is not known to it.

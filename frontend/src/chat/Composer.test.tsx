@@ -5,8 +5,6 @@ import { ApiError } from '../api/client'
 import type { OwnCommand, Provider, Role } from '../api/types'
 import { ModelPicker } from '../models/ModelPicker'
 import { resetStoreForTests, useApp } from '../state/store'
-import { useContext } from 'react'
-import { CloseMore } from '../shell/usePanel'
 import { agent, convState, question, run } from '../test-fixtures'
 import { Composer } from './Composer'
 
@@ -95,42 +93,6 @@ test('a failed send keeps the draft and shows the reason', async () => {
   await userEvent.type(screen.getByLabelText('Message'), 'hello{Enter}')
   expect(await screen.findByRole('alert')).toHaveTextContent('message is empty')
   expect(screen.getByLabelText('Message')).toHaveValue('hello')
-})
-
-test('Chat settings under the box opens this chat’s sheet over the row; Esc closes it, the focus back on it; with no chat there is none', async () => {
-  const { rerender } = render(<Composer {...props} />)
-  expect(screen.queryByRole('button', { name: 'This chat’s settings' })).toBeNull()
-  rerender(<Composer {...props} sheet={<p>its rows</p>} />)
-  const gear = screen.getByRole('button', { name: 'This chat’s settings' })
-  // (under the box, in the quiet row; the level stays in the box's own row)
-  expect(gear.closest('.composer-below')).not.toBeNull()
-  expect(screen.getByRole('button', { name: /^Permission level:/ }).closest('.composer-bar')).not.toBeNull()
-  await userEvent.click(gear)
-  expect(within(screen.getByRole('dialog', { name: 'This chat' })).getByText('its rows')).toBeInTheDocument()
-  await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull()
-  expect(gear).toHaveFocus()
-})
-
-test('under More (a narrow row), what in ⚙ Chat goes elsewhere folds More too', async () => {
-  const closeMore = vi.fn()
-  function Elsewhere() {
-    const close = useContext(CloseMore)
-    return (
-      <button type="button" onClick={close}>
-        All settings
-      </button>
-    )
-  }
-  render(
-    <CloseMore.Provider value={closeMore}>
-      <Composer {...props} sheet={<Elsewhere />} />
-    </CloseMore.Provider>,
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'This chat’s settings' }))
-  await userEvent.click(screen.getByRole('button', { name: 'All settings' }))
-  expect(screen.queryByRole('dialog', { name: 'This chat' })).toBeNull()
-  expect(closeMore).toHaveBeenCalledTimes(1)
 })
 
 test('the permission level’s menu reports the new level', async () => {
@@ -809,13 +771,12 @@ test('the note stays past its seconds while its link has the focus, and goes whe
 
 // --- 0.1.5: the "Kovan konsolu" ---------------------------------------------------------------------------------------
 
-test('one box: status line, message, one row - Attach, level, Auto-read, Dictate, Send; under it Workspace first, New topic, Chat settings, More, what waits elsewhere', () => {
+test('one box: status line, message, one row - Attach, level, Auto-read, Dictate, Send; under it Workspace first, New topic, More, what waits elsewhere - no settings (0.1.11)', () => {
   const { container } = render(
     <Composer
       {...props}
       onPlanFirst={vi.fn()}
       topic={{ title: 'Fix the greeting' }}
-      sheet={<p>its rows</p>}
       workspace={<button type="button">Workspace 2 waiting</button>}
       waits={{ count: 2, onOpen: vi.fn() }}
     />,
@@ -844,14 +805,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Dictate
     within(below)
       .getAllByRole('button')
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual([
-    'Workspace 2 waiting',
-    'New topic',
-    'This chat’s settings',
-    'More',
-    'Open Ready for you: 2 more wait elsewhere',
-  ])
-  expect(within(below).getByRole('button', { name: 'This chat’s settings' })).toHaveTextContent(/Chat settings/)
+  ).toEqual(['Workspace 2 waiting', 'New topic', 'More', 'Open Ready for you: 2 more wait elsewhere'])
   // The tab order is the box's: the status line, the message, the row, then under it.
   expect(
     screen.getByLabelText('Message').compareDocumentPosition(within(bar).getByRole('button', { name: 'Send' })) &
@@ -927,7 +881,13 @@ test('the row under the box is in fewer words ("Settings", "2 wait") while, meas
     return row(this) ? ('tight' in this.dataset ? 380 : 480) : 0
   })
   try {
-    const { container } = render(<Composer {...props} sheet={<p>its rows</p>} waits={{ count: 2, onOpen: vi.fn() }} />)
+    const { container } = render(
+      <Composer
+        {...props}
+
+        waits={{ count: 2, onOpen: vi.fn() }}
+      />,
+    )
     const below = container.querySelector<HTMLElement>('.composer-below')!
     expect(below).toHaveAttribute('data-tight')
     width = 500
@@ -959,7 +919,7 @@ test('/model opens the model’s window while a turn runs too', async () => {
 })
 
 test('the budget’s question takes the focus when it is asked, not each time its chat is shown again', async () => {
-  const over = () => new ApiError(409, "this project is over this month's budget")
+  const over = () => new ApiError(409, "KOLONİ is over this month's budget")
   const onSend = vi.fn().mockRejectedValueOnce(over())
   const { rerender } = render(<Composer {...props} onSend={onSend} scope="c1" />)
   await userEvent.type(screen.getByLabelText('Message'), 'more{Enter}')

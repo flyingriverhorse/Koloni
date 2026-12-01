@@ -15,6 +15,8 @@ _KILL_ON_JOB_CLOSE = 0x2000
 
 
 class _BasicLimits(ctypes.Structure):
+    """The ctypes mirror of Windows' JOBOBJECT_BASIC_LIMIT_INFORMATION."""
+
     _fields_ = [
         ("PerProcessUserTimeLimit", ctypes.c_int64),
         ("PerJobUserTimeLimit", ctypes.c_int64),
@@ -29,6 +31,8 @@ class _BasicLimits(ctypes.Structure):
 
 
 class _IoCounters(ctypes.Structure):
+    """The ctypes mirror of Windows' IO_COUNTERS."""
+
     _fields_ = [
         (name, ctypes.c_uint64)
         for name in (
@@ -43,6 +47,8 @@ class _IoCounters(ctypes.Structure):
 
 
 class _ExtendedLimits(ctypes.Structure):
+    """The ctypes mirror of Windows' JOBOBJECT_EXTENDED_LIMIT_INFORMATION."""
+
     _fields_ = [
         ("BasicLimitInformation", _BasicLimits),
         ("IoInfo", _IoCounters),
@@ -61,7 +67,7 @@ class Job:
 
     @classmethod
     def for_process(cls, process_handle: int) -> "Job | None":
-        """Put a running process into a new job; None if Windows refuses."""
+        """Put a running process into a new job; None if Windows refuses (and off Windows)."""
         if sys.platform != "win32":
             return None
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
@@ -92,7 +98,8 @@ class Job:
         return cls(handle)
 
     def terminate(self) -> None:
-        """End every process in the job and release it. Safe to call again."""
+        """End every process in the job and release it. Safe to call again; does nothing off
+        Windows."""
         if self._handle is None or sys.platform != "win32":
             return
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
@@ -104,9 +111,9 @@ class Job:
 
 
 def resume(process_handle: int) -> bool:
-    """Let a process started suspended (`host.SUSPENDED`) run; False if Windows refused. One
-    that runs already is left as it is. (Popen keeps no handle on its first thread for
-    ResumeThread; NtResumeProcess - as psutil's resume() - needs none.)"""
+    """Let a process started suspended (`host.SUSPENDED`) run; False if Windows refused (and
+    off Windows). One that runs already is left as it is. (Popen keeps no handle on its first
+    thread for ResumeThread; NtResumeProcess - as psutil's resume() - needs none.)"""
     if sys.platform != "win32":
         return False
     ntdll = ctypes.WinDLL("ntdll")  # pyrefly: ignore[missing-attribute]  # (Windows only)

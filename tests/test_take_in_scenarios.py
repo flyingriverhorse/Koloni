@@ -17,7 +17,11 @@ import sys
 import pytest
 
 from app.shell.commands import BASETEMP
-from tests.conftest import Gate  # noqa: E402
+from tests.conftest import (
+    Gate,  # noqa: E402
+    set_settings,
+)
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import write  # noqa: E402
 from tests.test_copy_scenarios import seen  # noqa: E402
@@ -77,8 +81,7 @@ def start(make_client, project_dir, coder, project=None, content="go", lead=None
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if project:
-        assert client.patch(f"/api/projects/{pid}", json=project).status_code == 200
+    set_settings(client, pid, **(project or {}))
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
@@ -411,7 +414,7 @@ def test_at_full_auto_a_check_that_keeps_failing_is_the_users_after_two_rounds(
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
 
 
-def test_where_commands_are_asked_about_the_check_runs_before_the_card_and_again_on_a_click(
+def test_where_commands_are_asked_about_the_check_runs_before_the_card(
     make_client, wait_run, project_dir
 ):
     client, _pid, cid, run_id = start(
@@ -425,30 +428,11 @@ def test_where_commands_are_asked_about_the_check_runs_before_the_card_and_again
     snap = client.get(f"/api/conversations/{cid}").json()
     # B-355: the user's own check, in the copy, ran by itself before the card - nobody asked
     assert merge["check"]["state"] == "passed" and len(snap["commands"]) == 1
-    del client.headers["Origin"]  # the click is the page's own
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 403
-    client.headers["Origin"] = ORIGIN
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code in (200, 202)
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            len(s["commands"]) == 2 and s["merges"][0]["check"]["state"] in ("passed", "failed")
-        ),
-        timeout=LONG,
-    )
-    assert snap["merges"][0]["check"]["state"] == "passed"
-    assert snap["merges"][0]["status"] == "pending" and not (project_dir / "a.txt").exists()
+    # (slice 3b: Run the test - and its click, the page's own - is gone; nothing runs it again)
+    assert merge["status"] == "pending" and not (project_dir / "a.txt").exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
     assert (project_dir / "a.txt").exists()
-
-
-def guessed(monkeypatch, project_dir):
-    """KOLONİ's guess of the project's test command (`RUNS`) - none of the user's on its map."""
-    from app.checked import proof
-
-    monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: RUNS)
 
 
 # --- K-evrim review: a check the gates ask about (it deletes) -----------------------------------
@@ -469,7 +453,7 @@ def asked_command(client, cid):
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_koloni_asks_before_its_own_check_that_deletes_and_the_users_click_runs_it(
+def test_koloni_asks_before_its_own_check_that_deletes_and_declined_it_is_said(
     make_client, wait_run, project_dir, mode
 ):
     client, _pid, cid, run_id = start(
@@ -486,13 +470,7 @@ def test_koloni_asks_before_its_own_check_that_deletes_and_the_users_click_runs_
     merge = card(client, cid)
     assert merge["check"]["state"] == "not_run"
     assert merge["check"]["note"] == f"not run: declined on its card - {BASETEMP}"
-    # The user's own click is its leave: it runs, unasked, as before.
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
-    snap = until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
-    assert [c["status"] for c in snap["commands"] if c["command"] == HARMS_CHECKED] == [
-        "rejected",
-        "exited",
-    ]
+    # (slice 3b: the user's click that ran it after is gone; Take in adds it, said "not run")
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
     assert (project_dir / "a.txt").exists()
@@ -649,24 +627,15 @@ def test_the_check_command_and_the_commit_setting_are_the_users_alone(make_clien
         headers = {"Origin": origin} if origin else {}
         root = {"path": "./", "command": "python -m pytest -q"}
         assert client.put(test, json=root, headers=headers).status_code == status
-    for change in (
-        {"git_commit": True},
-        {"measure_command": " python measure.py "},
+    for url, change in (
+        ("/api/settings", {"git_commit": True}),
+        (f"/api/projects/{pid}", {"measure_command": " python measure.py "}),
     ):  # (K-evrim: it is run, too)
-        assert client.patch(f"/api/projects/{pid}", json=change).status_code == 403
-        assert (
-            client.patch(
-                f"/api/projects/{pid}", json=change, headers={"Origin": "http://evil.example"}
-            ).status_code
-            == 403
-        )
-        assert (
-            client.patch(
-                f"/api/projects/{pid}", json=change, headers={"Origin": ORIGIN}
-            ).status_code
-            == 200
-        )
-    kept = client.get("/api/projects").json()[0]
+        assert client.patch(url, json=change, headers=NO_ORIGIN).status_code == 403
+        evil = {"Origin": "http://evil.example"}
+        assert client.patch(url, json=change, headers=evil).status_code == 403
+        assert client.patch(url, json=change, headers={"Origin": ORIGIN}).status_code == 200
+    kept = {**client.get("/api/projects").json()[0], **client.get("/api/settings").json()}
     parts = client.get(f"/api/projects/{pid}/map").json()["parts"]
     assert next(part["test"] for part in parts if part["path"] == "./") == "python -m pytest -q"
     assert kept["git_commit"] is True and kept["measure_command"] == "python measure.py"

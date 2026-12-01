@@ -78,10 +78,17 @@ const inlineAt = (words: string[]) =>
 
 export type Line = { state: Row['state']; text: string; since?: string | null }
 
+/** A pass's sentence after it where it counted no test that ran (`test_found.NO_COUNT`, `RAN_NONE_COUNTED`): the Checked section's, not the node's line. */
+const UNREAD =
+  / - (KOLONİ read no count from this runner|its runner counted no test that ran), so the checks are not complete.*$/
+
+/** A row's words, that sentence aside. */
+const wordsOf = (row: Row) => row.text.replace(UNREAD, '')
+
 /** S6's rows by their step: "Full tests running: cmd" is "full tests · running", "Related tests passed: cmd" "related tests · passed"; any other row as it is. */
 function stepOf(row: Row): string | null {
-  const own =
-    row.command && row.text.endsWith(`: ${row.command}`) ? row.text.slice(0, -row.command.length - 2) : row.text
+  const text = wordsOf(row)
+  const own = row.command && text.endsWith(`: ${row.command}`) ? text.slice(0, -row.command.length - 2) : text
   const step = /^(Full|Related) tests (.*)$/.exec(own)
   return step ? `${step[1].toLowerCase()} tests · ${step[2]}` : null
 }
@@ -96,7 +103,7 @@ export function lineOf(row: Row): Line {
   const step = stepOf(row)
   const counts = row.counts
   if (!counts || !row.command || counts.passed + counts.failed === 0)
-    return { state: row.state, text: step ?? row.text }
+    return { state: row.state, text: step ?? wordsOf(row) }
   if (step?.startsWith('related'))
     return {
       state: row.state,

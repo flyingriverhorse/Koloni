@@ -65,9 +65,9 @@ class Refused(ValueError):
 
 
 def first_line(text: str | None) -> str:
-    """The first line of a text that says anything, on one line; "" when none does. A code
-    fence's own line (```python, ``` python, ```{.py}) says nothing: the code under it does
-    (slice 85a). Backticks after the opening ones make it inline code, which says something."""
+    """The first line of a text that says anything, on one line; "" when none does. A code fence's
+    own line (```python, ``` python, ```{.py}) says nothing: the code under it does. Backticks after
+    the opening ones make it inline code, which says something."""
     return next(
         (
             shown
@@ -94,7 +94,7 @@ def title_from(text: str, limit: int = MAX_CONVERSATION_TITLE) -> str:
         return line
     room = line[:limit]
     head = room.rsplit(" ", 1)[0].rstrip(OPENERS) if " " in room else ""
-    # Nor on a word that opens a quote or a bracket it does not close (B-57: `from "two`).
+    # Nor on a word that opens a quote or a bracket it does not close (`from "two`).
     words = head.rsplit(" ", 1)
     if len(words) == 2 and (mark := words[1][:1]) in PAIRS and PAIRS[mark] not in words[1][1:]:
         head = words[0].rstrip(OPENERS)
@@ -132,14 +132,15 @@ def one_line(text: str) -> str:
 
 
 def _in_order(query):
+    """`query` with its turns in the order they were made, oldest first."""
     return query.order_by(Run.created_at, literal_column("runs.rowid"))
 
 
 def in_history(run_id: str):
-    """The turns the agents of a turn are given as what went before: every one but a side
-    of a comparison (slice 54) - the turn itself excepted, and the side the user chose, which
-    is the conversation's turn from then on. The two sides never see each other, and what was
-    not chosen is never sent again."""
+    """The turns the agents of a turn are given as what went before: every one but a side of a
+    comparison, the turn itself excepted, and the side the user chose, which is the conversation's
+    turn from then on. The two sides never see each other, and what was not chosen is never sent
+    again."""
     return or_(
         Run.compare_id.is_(None),
         Run.id == run_id,
@@ -195,8 +196,8 @@ def for_message(
 
 
 def turns_before(session: Session, run: Run) -> list[str]:
-    """The turns of the run's topic that came before it and were started, oldest first.
-    None for a run that is in no topic."""
+    """The turns of the run's topic that came before it and were started, oldest first; [] for a run
+    that is in no topic."""
     if run.topic_id is None:
         return []
     rows = session.execute(
@@ -286,16 +287,14 @@ class Earlier:
 def continuable(session: Session, run_id: str) -> list[Earlier]:
     """The agents the lead of this turn can go on with, oldest first.
 
-    Only agents of earlier turns of this turn's own topic, in this turn's own
-    conversation; only those opened directly below the lead of their turn; only those
-    that ran and ended by themselves (`FINISHED`) - or were stopped with their work kept on
-    a branch of their own, in a turn the user watches (B-405: a tip on its record,
-    `_merge_branch`; the branch is opened again for it, `_branch_again`). Of an agent that
-    was gone on with before, only the newest link - and if that one was cut short, none.
-    Never one whose name an agent of the turn at hand has, in whatever state: the name means
-    that one.
-    Of two earlier agents with one name, the newer.
-    """
+    Only agents of earlier turns of this turn's own topic, in this turn's own conversation; only
+    those opened directly below the lead of their turn; only those that ran and ended by themselves
+    (`FINISHED`), or were stopped with their work kept on a branch of their own, in a turn the user
+    watches (a tip on its record, `_merge_branch`; the branch is opened again for it,
+    `_branch_again`). Of an agent that was gone on with before, only the newest link, and if that
+    one was cut short, none. Never one whose name an agent of the turn at hand has, in whatever
+    state: the name means that one.
+    Of two earlier agents with one name, the newer."""
     run = session.get(Run, run_id)
     if run is None:
         return []
@@ -383,7 +382,7 @@ def chain(session: Session, agent_id: str) -> list[tuple[Agent, int]]:
 
 
 def turns_in_words(numbers: list[int]) -> str:
-    """ "turn 1", "turns 1 and 2", "turns 1, 2 and 4"."""
+    """Turn numbers in words: "turn 1", "turns 1 and 2", "turns 1, 2 and 4"."""
     shown = [str(number) for number in numbers]
     if len(shown) == 1:
         return f"turn {shown[0]}"
@@ -399,6 +398,7 @@ def given_then(count: int) -> str:
 
 
 def _cut(text: str, share: int) -> str:
+    """`text` cut to `share` characters, ending with CUT where it was cut."""
     return text if len(text) <= share else text[: max(0, share - len(CUT))] + CUT
 
 

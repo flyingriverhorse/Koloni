@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.shapes.schemas import LONGEST_COMMAND, MAX_CHAT_TEAMS
+from app.shapes.schemas import MAX_CHAT_TEAMS
 from app.teams.roles import shown_name
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED
@@ -83,7 +83,7 @@ TOOL_SCHEMAS = [
         },
         ["pattern"],
     ),
-    # 28e: a picture of the project, shown to a model that takes images (`AgentRunner._view_image`).
+    # A picture of the project, shown to a model that takes images (`AgentRunner._view_image`).
     _fn(
         "view_image",
         "Look at an image file of the project: PNG, JPEG, GIF or WebP, up to 10 MB. It is "
@@ -130,8 +130,8 @@ TOOL_SCHEMAS = [
             },
             "timeout_seconds": {
                 "type": "integer",
-                "description": "Stop the command after "
-                "this many seconds. Default 120, at most 600.",
+                "description": "Optional: stop the command after this many seconds (1 to "
+                "86400). Without it there is no limit: give one where it may hang.",
             },
             "keep_running": {
                 "type": "boolean",
@@ -146,9 +146,9 @@ TOOL_SCHEMAS = [
         ["command"],
     ),
 ]
-# Slice 51: the agent tries a page itself, in a headless browser of its own. This machine's
+# The agent tries a page itself, in a headless browser of its own. This machine's
 # pages: a preview it started with keep_running, or a file in the project - and
-# (K-tarayici-disari) a site out on the internet the user allows.
+# a site out on the internet the user allows.
 BROWSER_HERE = (
     "This machine's pages (a preview you started with keep_running, or a file "
     "in the project), and sites out on the internet: below Full auto one not on "
@@ -256,7 +256,7 @@ BROWSER_SCHEMAS = [
 ]
 BROWSER_TOOLS = tuple(schema["function"]["name"] for schema in BROWSER_SCHEMAS)
 TOOL_SCHEMAS += BROWSER_SCHEMAS
-# K-drawio: a draw.io diagram of the project as a picture beside it (`app.toolbox.diagram`).
+# A draw.io diagram of the project as a picture beside it (`app.toolbox.diagram`).
 TOOL_SCHEMAS.append(
     _fn(
         "diagram_image",
@@ -339,8 +339,8 @@ ADD_SKILL_SCHEMA = _fn(
 
 
 def skill_schemas(skills, run: bool) -> list[dict]:
-    """use_skill for an agent whose role has skills; run_skill_script too where it may run
-    commands (`run`) and one of them has scripts."""
+    """use_skill for an agent whose role has skills, and run_skill_script too where it may run
+    commands (`run`) and one of them has scripts; [] for an agent with no skills."""
     if not skills:
         return []
     schemas = [
@@ -421,7 +421,7 @@ ASK_FOLDER_SCHEMA = _fn(
     ["path", "access", "why"],
 )
 MAX_WHY_CHARS = 500
-# Slice 91: offered with run_command, whatever the role - a secret is only for commands.
+# Offered with run_command, whatever the role - a secret is only for commands.
 ASK_SECRET_SCHEMA = _fn(
     "ask_secret",
     "Ask the user for a secret your commands need (an API key, a password) by its variable's "
@@ -438,10 +438,9 @@ ASK_SECRET_SCHEMA = _fn(
 
 
 def pick_schema(teams, recipes) -> dict:
-    """pick_teams (slice 84b), listing the teams the Lead may pick - each with its roles - and
-    KOLONİ's recipes (`recipes`: each name and how many agents its run opens, `RecipeAgents`,
-    None: not counted). ("call this first": B-70, a Lead that opened a Coder and a Reviewer
-    with no team. T2 of tarif maliyeti: but not for a small change - the user's choice, 23 Nov.)"""
+    """The pick_teams tool, listing the teams the Lead may pick, each with its roles, and KOLONİ's
+    recipes (`recipes`: each name and how many agents its run opens, `RecipeAgents`; None: not
+    counted). The Lead is told to call it first for bigger work; a small change needs no team."""
     listed = "\n".join(
         f"- {team.name}: {', '.join(roles) or 'no roles yet'}" for team, roles in teams
     )
@@ -571,7 +570,7 @@ def tier_rule(role) -> str:
     return "" if len(allowed) == len(TIERS) else f" ({allowed[0]} to {allowed[-1]})"
 
 
-# K-koordinasyon: sub-agents opened together work beside each other, each in a copy of its own.
+# Sub-agents opened together work beside each other, each in a copy of its own.
 OPENED_TOGETHER = (
     "Sub-agents you open together work at the same time, each in its own copy. Give each its own "
     'files or folders and name them in its task ("works in app/api/, leaves web/ alone"). A '
@@ -582,7 +581,7 @@ OPENED_TOGETHER = (
 
 def spawn_schema(roles, team=()) -> dict:
     """The spawn_agent tool, listing the roles that exist right now - and, when the user
-    lets agents choose any, the providers of the team guide (app.team.guide)."""
+    lets agents choose any, the providers of the team guide (`app.teams.team.guide`)."""
     listed = "\n".join(
         f"- {shown_name(role.name)} — {role.description}{tier_rule(role) if team else ''}"
         for role in roles
@@ -595,8 +594,8 @@ def spawn_schema(roles, team=()) -> dict:
     )
     properties: dict[str, dict] = {
         "role": {"type": "string", "description": "Name of one of the available roles."},
-        # K-brief-kalitesi: the five things a task carries (OpenAI / Anthropic multi-agent
-        # research, 2 Nov): a thin one is said to its opener with the result (`thin_task`).
+        # The five things a task carries (OpenAI / Anthropic multi-agent
+        # research): a thin one is said to its opener with the result (`thin_task`).
         "task": {
             "type": "string",
             "description": "What the sub-agent should do, with "
@@ -633,7 +632,7 @@ def spawn_schema(roles, team=()) -> dict:
             "whose line says no tier: leave it out.",
         }
     else:
-        # (K-rol-model: the reason for a level the opener picks, on the sub-agent's record.)
+        # (The reason for a level the opener picks, on the sub-agent's record.)
         properties["why"] = {
             "type": "string",
             "description": "With effort: one sentence (at most 300 characters) on why this "
@@ -657,7 +656,7 @@ def spawn_schema(roles, team=()) -> dict:
         "findings. The sub-agent is given, under your task, those for its role (all of them "
         "if none is).",
     }
-    # (K-dal-takim: `on_branch`, ON_BRANCH_PROPERTY, where the project can have one.)
+    # (`on_branch`, ON_BRANCH_PROPERTY: where the project can have one.)
     return _fn("spawn_agent", description, properties, ["role", "task"])
 
 
@@ -754,7 +753,7 @@ CAN = {
     "answer": "it answers from what it knows and can read files; it changes nothing",
     "note": "it is at work; your message is left for it and handed to it at its next step, "
     "if it takes one, and you get no reply unless it messages you",
-    # 89d B: a CLI at work whose turn KOLONİ can write into.
+    # A CLI at work whose turn KOLONİ can write into.
     "steer": "it is at work in its CLI; your message is written into its current turn, and you "
     "get no reply unless it messages you",
 }
@@ -779,7 +778,7 @@ def earlier_line(
 ) -> str:
     """One agent of an earlier turn as the lead of a later one is shown it: a `who_line`
     that also says which turn it worked in."""
-    # (B-405: one stopped is gone on with only where its work was kept on its branch.)
+    # (One stopped is gone on with only where its work was kept on its branch.)
     said = "stopped by the user" if status == "cancelled" else status
     return who_line(name, role, provider, model, f"{said} in turn {turn}", task)
 
@@ -1046,13 +1045,11 @@ def tool_schemas_for(
     show: bool = False,
 ) -> list[dict]:
     """The schemas of the tools one agent may use, in their fixed order.
-
     message_agent is offered when somebody can be reached, or `always`: a CLI session is
     given its tools once, before anybody else exists. `team` is the team guide, and
     `others` the other agents of the turn as discuss lists them. `earlier`: the agents
     of earlier turns of the topic that the agent can go on with. `show`: offered after the
-    file tools, whatever the role (`SHOW_SCHEMA`).
-    """
+    file tools, whatever the role (`SHOW_SCHEMA`)."""
     schemas = [s for s in TOOL_SCHEMAS if s["function"]["name"] in agent_tools]
     if show:
         schemas.append(SHOW_SCHEMA)
@@ -1090,7 +1087,7 @@ def tool_schemas_for(
     return schemas
 
 
-# Offered to an expert at its own work (K-uzman), whatever its opener has: it writes only its guide.
+# Offered to an expert at its own work, whatever its opener has: it writes only its guide.
 LEARN_SCHEMA = _fn(
     "learn",
     "Read your sources again and write your guide (in the project's .koloni/knowledge): only "
@@ -1114,7 +1111,7 @@ LEARN_SCHEMA = _fn(
     },
     [],
 )
-# K-bilgi part 3: offered to a role that uses knowledge of the project (`knows`), whatever
+# Offered to a role that uses knowledge of the project (`knows`), whatever
 # its opener has: it reads only that knowledge's pages, on this machine.
 LOOKUP_SCHEMA = _fn(
     "lookup",
@@ -1151,7 +1148,7 @@ SHOW_SCHEMA = _fn(
     ["path"],
 )
 
-# Offered to a CLI that sees KOLONİ's tools, in a project that is a git repository (slice 70):
+# Offered to a CLI that sees KOLONİ's tools, in a project that is a git repository:
 # what it says is shown to the user and compared with git at the turn's end.
 REPORT_GIT_SCHEMA = _fn(
     "report_git",
@@ -1177,7 +1174,7 @@ REPORT_GIT_SCHEMA = _fn(
     ["why"],
 )
 
-# Offered to an agent that has files the user attached (slice 85b): to the Lead, those of
+# Offered to an agent that has files the user attached: to the Lead, those of
 # the chat's messages; to a sub-agent, those handed to it. It only reads.
 READ_ATTACHMENT_SCHEMA = _fn(
     "read_attachment",
@@ -1189,7 +1186,7 @@ READ_ATTACHMENT_SCHEMA = _fn(
     },
     ["name"],
 )
-# K-gecmis-zengin: offered to every agent that can be handed KOLONİ's tools, whatever its role -
+# Offered to every agent that can be handed KOLONİ's tools, whatever its role -
 # it only reads back what this conversation was already shown (`AgentRunner._recall_output`).
 RECALL_OUTPUT_SCHEMA = _fn(
     "recall_output",
@@ -1202,7 +1199,7 @@ RECALL_OUTPUT_SCHEMA = _fn(
     },
     ["id"],
 )
-# 0.1.8: offered beside run_command while a command keeps running in the conversation
+# Offered beside run_command while a command keeps running in the conversation
 # (`AgentRunner._serving_offered`) - its later output, and the stop of one the agent started.
 _COMMAND_ID = {"type": "string", "description": "The command's id, as run_command gave it."}
 STOP_COMMAND_SCHEMA = _fn(
@@ -1221,19 +1218,19 @@ ATTACHMENTS_PROPERTY = {
     "description": "Optional: names of files the user attached to hand on with it; the "
     "receiver reads them in its own work.",
 }
-# (The same, while read_attachment is switched off on the Tools page: slice 61.)
+# (The same, while read_attachment is switched off on the Tools page.)
 ATTACHMENTS_UNREAD = {
     **ATTACHMENTS_PROPERTY,
     "description": "Optional: names of files the user attached to hand on with it.",
 }
-# K-buyuk-proje: spawn_agent's part to work in, where the project has parts.
+# spawn_agent's part to work in, where the project has parts.
 FOLDER_PROPERTY = {
     "type": "string",
     "description": "Optional: the project's part the sub-agent works in, by its path as the "
     'parts list gives it ("core/"), or "." for the whole project. Its commands run there '
     "and it is told the part's AGENTS.md and test command. Left out: where you work.",
 }
-# K-dal-takim: spawn_agent's own git branch, offered to the Orchestrator of a project on one.
+# spawn_agent's own git branch, offered to the Orchestrator of a project on one.
 ON_BRANCH_PROPERTY = {
     "type": "string",
     "description": 'Optional: a short name ("login-form") to put this agent - a team\'s lead: '
@@ -1252,7 +1249,7 @@ WRITE_TOOLS = frozenset({"write_file", "edit_file"})
 
 
 def parse_arguments(raw: str) -> dict:
-    """Decode the model's raw argument text; anything but a JSON object is an error."""
+    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error."""
     if not raw.strip():
         return {}
     try:
@@ -1322,6 +1319,8 @@ def run_read_tool(
 
 @dataclass(frozen=True)
 class PlannedChange:
+    """A file change `plan_write` worked out and has not made: kind "create" or "modify"."""
+
     path: str  # project-relative, posix separators
     kind: str  # "create" | "modify"
     before: str | None
@@ -1331,17 +1330,16 @@ class PlannedChange:
 
 
 class AlreadyApplied(ToolError):
-    """An edit whose new text is in the file and whose old text is not: nothing to do, and
-    no failure (G4.2)."""
+    """An edit already made: its new text is in the file and its old text is not; no failure."""
 
 
-# Either kind of quote mark, for a loose match (G4.3).
+# Either kind of quote mark, for a loose match.
 _QUOTES = {c: "['‘’‚‛]" for c in "'‘’‚‛"} | {c: '["“”„‟]' for c in '"“”„‟'}
 # shortcut: no NFKC (full-width letters, ligatures) in a loose match; add it if models need it.
 
 
 def _pattern(text: str, loose: bool = False) -> re.Pattern:
-    """`text` as a pattern of a file's text, any line ending matching any (G4.1); `loose`:
+    """`text` as a pattern of a file's text, any line ending matching any; `loose`:
     spaces at a line's end and the kind of quote marks do not count either."""
     lines = text.replace("\r\n", "\n").split("\n")
     if not loose:
@@ -1473,7 +1471,7 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         note = ""
         if name == "write_file":
             after = _text(args, "content")
-            # A file written whole keeps the line ending most of it had, and its BOM (G4.1).
+            # A file written whole keeps the line ending most of it had, and its BOM.
             if before is not None and _ending(before) == "\r\n" and "\r" not in after:
                 after = after.replace("\n", "\r\n")
             if before is not None and before.startswith("﻿") and not after.startswith("﻿"):
@@ -1494,51 +1492,52 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         raise ToolError(f"file system error: {exc.strerror or exc}") from None
 
 
-# MAX_TIMEOUT: the longest command where the project says no more (0.1.8: `longest_command`).
-DEFAULT_TIMEOUT, MAX_TIMEOUT = 120, 600
+# No time limit unless the user set one (`longest_command`) or the call asks for one,
+# a day at most (DAY, in seconds): whoever needs a limit sets one.
+DAY = 86400
+TIMEOUT_CAPPED = (
+    "Optional: stop the command after this many seconds (1 to {cap}); {cap} without it."
+)
 
 
-def capped(schema: dict, cap: int) -> dict:
-    """run_command's schema with this project's longest command, in seconds, as its timeout's
-    most (0.1.8) - the very schema where that is MAX_TIMEOUT: the same words, the same cache."""
-    if cap == MAX_TIMEOUT:
+def capped(schema: dict, cap: int | None) -> dict:
+    """run_command's schema with the app's longest command, in seconds, as its timeout's most and
+    default - the very schema where there is none (None): the same words, the same cache."""
+    if cap is None:
         return schema
     told = json.loads(json.dumps(schema))
     timeout = told["function"]["parameters"]["properties"]["timeout_seconds"]
-    timeout["description"] = timeout["description"].replace(
-        f"at most {MAX_TIMEOUT}.", f"at most {cap}."
-    )
+    timeout["description"] = TIMEOUT_CAPPED.format(cap=cap)
     return told
 
 
 @dataclass(frozen=True)
 class PlannedCommand:
+    """A run_command call `plan_command` checked: what to run, where, and for how long."""
+
     command: str
     cwd_rel: str  # project-relative, posix separators; "." for the root
     cwd_path: Path
-    timeout: int
+    timeout: int | None  # (None: no limit)
     keep_running: bool = False
 
 
-def plan_command(ws: Workspace, args: dict, cap: int = MAX_TIMEOUT) -> PlannedCommand:
+def plan_command(ws: Workspace, args: dict, cap: int | None = None) -> PlannedCommand:
     """Check a run_command call's arguments without running anything. `cap`: its longest, in
-    seconds - the project's (`command_runner.longest_seconds`)."""
+    seconds - the app's (`app.shell.command_runner.longest_seconds`; None: none) - and its limit
+    where the call asks for none."""
     command = _str(args, "command").strip()
     if not command:
         raise ToolError("command is empty")
-    timeout = args.get("timeout_seconds")
+    timeout, most = args.get("timeout_seconds"), cap or DAY
     if timeout is None:
-        timeout = DEFAULT_TIMEOUT
-    if isinstance(timeout, bool) or not isinstance(timeout, int):
+        timeout = cap
+    elif isinstance(timeout, bool) or not isinstance(timeout, int):
         raise ToolError("argument timeout_seconds must be an integer")
-    if not 1 <= timeout <= cap:
+    elif not 1 <= timeout <= most:
+        lift = ": the user can raise or lift it in Settings › When you’re asked" if cap else ""
         raise ToolError(
-            f"timeout_seconds must be between 1 and {cap}, this project's longest command"
-            + (
-                f": the user can raise it in its settings, up to {most}"
-                if cap < (most := LONGEST_COMMAND[1] * 60)
-                else ""
-            )
+            f"timeout_seconds must be between 1 and {most}, the longest a command may take{lift}"
         )
     keep_running = args.get("keep_running") or False  # (null: not asked for)
     if not isinstance(keep_running, bool):
@@ -1595,7 +1594,7 @@ def _read_file(ws: Workspace, args: dict) -> str:
 
 def _form(ws: Workspace, path: str, bom: bool) -> str:
     """read_file's last line, KOLONİ's and not the file's: how the file's lines end - so a
-    model told to keep them need not ask for its bytes (B-162)."""
+    model told to keep them need not ask for its bytes."""
     crlf, lf, ends = ws.endings(path)
     # shortcut: a lone CR (old Mac) is not named as a line ending; name it if one is met.
     kind = (

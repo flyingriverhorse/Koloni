@@ -526,3 +526,59 @@ test('talk between agents of no team is a bubble too, and a pick shows what was 
   expect(await page.locator('.react-flow__viewport').getAttribute('style')).toBe(view)
   await expect(page.getByRole('region', { name: 'What was said' })).toBeVisible()
 })
+
+// 30 Nov (the user's picture): a turn's Checks node of four lines was laid out as a node of two - and drawn over the Scout under
+// it. The record of a real turn is handed its Checked section (four lines, no agents of KOLONİ's: the node of lines) and its
+// Scout, as the server gives them - no model plays a turn like that.
+test('the Checks node of four lines stands clear of the Scout under it', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const id = await openFreshConversation(page)
+  await say(page, 'hello, the checks and the scout', 'Hello! Ask me to read or change a file.')
+  const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
+    messages: Json[]
+    runs: Json[]
+  }
+  const run = snap.runs[0]
+  const answer = snap.messages.find(m => m.run_id === run.id && m.role === 'assistant')!
+  const row = (
+    kind: string,
+    state: string,
+    text: string,
+    command: string | null = null,
+    counts: Json | null = null,
+  ) => ({
+    kind,
+    state,
+    text,
+    command,
+    started_at: null,
+    counts,
+  })
+  const tests = 'python checks/run_all.py'
+  const checked = {
+    ...answer,
+    id: 'checked-4',
+    role: 'checked',
+    content: '',
+    checked: [
+      row('note', 'note', 'Not taken as a test command: npm test'),
+      row('tests', 'passed', `Tests passed: ${tests}`, tests, { passed: 7, failed: 0, skipped: 0, unit: 'tests' }),
+      row('review', 'note', 'No review: a small change'),
+      row('test', 'note', 'Not checked: a test for the change'),
+    ],
+  }
+  const po = { provider_name: null, model_id: 'fake', heard: true, proposed: 1, dropped: [], dropped_more: 0 }
+  const record = { ...snap, runs: [{ ...run, po }], messages: [...snap.messages, checked] }
+  await page.route(
+    url => url.pathname === `/api/conversations/${id}`,
+    route => (route.request().method() === 'GET' ? route.fulfill({ json: record }) : route.fallback()),
+  )
+  await page.reload()
+  const [checks, scout] = [page.locator('.react-flow__node-checks'), page.locator('.react-flow__node-po')]
+  await expect(checks.locator('.node-line')).toHaveCount(4)
+  await expect(scout).toBeVisible()
+  await settled(page)
+  const [a, b] = [(await checks.locator('.node').boundingBox())!, (await scout.boundingBox())!]
+  expect(a.y + a.height, 'the Checks node ends over the Scout').toBeLessThanOrEqual(b.y + 0.5)
+})

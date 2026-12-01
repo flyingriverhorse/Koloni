@@ -1,4 +1,4 @@
-"""A project's day, counted from the record - no model is asked (slice 56): its turns, the
+"""A project's day, counted from the record - no model is asked: its turns, the
 agents that worked, the files that changed, what waits, what failed and what was spent.
 Read by the Today view, and sent as a text at the time the user set (`Clock.day_notes`).
 Only "Say it in words" asks a model: on the user's click, once."""
@@ -25,6 +25,7 @@ router = APIRouter(prefix="/api/projects", tags=["day"])
 
 
 def _sum(rows: list[dict], name: str) -> int | None:
+    """The sum of the known values of `name` in `rows`; None where none is known."""
     known = [row[name] for row in rows if row[name] is not None]
     return sum(known) if known else None
 
@@ -121,6 +122,7 @@ def count_day(
 
 
 def _count(n: int, one: str) -> str:
+    """`n` and the noun, plural unless `n` is 1."""
     return f"{n} {one}{'' if n == 1 else 's'}"
 
 
@@ -166,17 +168,19 @@ def note_text(project: Project, day: dict, when: str = "today") -> str:
 
 def day_note(
     session: Session, project: Project, since: datetime, runner, until: datetime | None = None
-) -> str:
+) -> str | None:
     """The evening's text of a project's day (`Clock.day_notes` sends it); with `until`,
-    of a day that is over, sent late."""
-    return note_text(
-        project,
-        count_day(session, project, since, runner, until),
-        "yesterday (sent late: KOLONİ was closed at its time)" if until else "today",
-    )
+    of a day that is over, sent late. None: the project had no turn that day - one summary
+    time is every project's, a quiet one is not told."""
+    day = count_day(session, project, since, runner, until)
+    if not day["turns"]:
+        return None
+    when = "yesterday (sent late: KOLONİ was closed at its time)" if until else "today"
+    return note_text(project, day, when)
 
 
 def _project(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -190,6 +194,8 @@ async def day(  # on the event loop: the board's part reads the runner
     request: Request,
     session: Session = Depends(get_session),
 ):
+    """A project's day since `since`, counted from the record - no model is asked; 404 for an
+    unknown project."""
     return count_day(session, _project(session, project_id), since, request.app.state.runner)
 
 
@@ -211,6 +217,12 @@ async def day_words(
     request: Request,
     session: Session = Depends(get_session),
 ):
+    """The day said in at most three plain sentences by a model asked once, on the user's
+    click: the first fast model the Lead may pick, else the Lead's own model in this conversation.
+    It is given the day's numbers only. 404 for an unknown conversation or one of another
+    project; 409 where KOLONİ is over its budget or the asked provider over its limit, unless
+    `over_budget` is set, or for a model that is not listed; 502 where the model is not answering
+    or says nothing (a provider's key is masked in the message)."""
     project = _project(session, project_id)
     conversation = session.get(Conversation, body.conversation_id)
     if conversation is None or conversation.project_id != project.id:
@@ -224,8 +236,8 @@ async def day_words(
     model = fast[1] if fast else would.model_id or provider.default_model
     # A request that spends: held back over the budget, or over the limit of the provider
     # asked, as a message is (own origin above).
-    if (over := over_budget(session, project, spends=[provider])) and not body.over_budget:
-        raise HTTPException(409, f"this project is {over}: say to go on over it")
+    if (over := over_budget(session, spends=[provider])) and not body.over_budget:
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
     refused = not_listed(provider, model)
     if refused:
         raise HTTPException(409, str(refused))
@@ -254,7 +266,7 @@ async def day_words(
     client = request.app.state.providers.client(provider, model)
     try:
         model = model or (await client.info()).model_id  # as the Lead learns its own
-        # (On Usage as "KOLONİ itself", in this project's budget: K-56.)
+        # (On Usage as "KOLONİ itself", in KOLONİ's budget.)
         said, answer = await ask_own(
             request.app.state.session_factory,
             (provider.name, mode_of(provider)),

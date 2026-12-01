@@ -16,7 +16,6 @@ const row = (state: Row['state'], text: string, more: Partial<Row> = {}): Row =>
   state,
   text,
   command: null,
-  guessed: false,
   started_at: null,
   counts: null,
   ...more,
@@ -238,6 +237,20 @@ test('a count with none passed or failed is the row’s own words; go counts pac
     counts: { passed: 3, failed: 1, skipped: 0, unit: 'packages' },
   })
   expect(lineOf(go)).toEqual({ state: 'failed', text: 'go · 3 packages ✓ · 1 ✗' })
+})
+
+test('a pass with no count reads on the node as before: the sentence after it is the Checked section’s', () => {
+  const plain = row('passed', 'Tests passed (by exit code, no count): make check', { command: 'make check' })
+  const advice = ' - KOLONİ read no count from this runner, so the checks are not complete: make the command yours'
+  expect(lineOf({ ...plain, text: plain.text + advice })).toEqual(lineOf(plain))
+  const related = row('passed', `Related tests passed (by exit code, no count): make t${advice}`, { command: 'make t' })
+  expect(lineOf(related)).toEqual({ state: 'passed', text: 'related tests · passed (by exit code, no count)' })
+  const zero = row('passed', 'Tests passed: pytest - 0 passed in 0.01s', {
+    command: 'pytest',
+    counts: { passed: 0, failed: 0, skipped: 0, unit: 'tests' },
+  })
+  const none = ' - its runner counted no test that ran, so the checks are not complete'
+  expect(lineOf({ ...zero, text: zero.text + none })).toEqual(lineOf(zero))
 })
 
 test('nothing checked: no node, and the canvas draws it through deriveGraph where there is', () => {

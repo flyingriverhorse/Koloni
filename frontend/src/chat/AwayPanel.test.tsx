@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Away, AwayJob, BacklogTask } from '../api/types'
+import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
-import { conversation, convState, run } from '../test-fixtures'
+import { appSettings, conversation, convState, run } from '../test-fixtures'
+import { WORD_HINT } from './AwayPanel'
 import { ComposerStatus } from './ComposerStatus'
 
 const at = { compact: false, running: false, onStop: vi.fn() }
@@ -195,27 +197,70 @@ test('the panel says the level the tasks run at: this chat’s', async () => {
   )
 })
 
-test('while the project is not on Test and review the panel suggests it; Use Test and review saves it; on it, nothing', async () => {
-  // (This chat's project - not the one open in the app: N8.)
-  const save = vi.spyOn(api, 'patch').mockResolvedValue({ id: conversation.project_id, after_change: 'check' } as never)
-  useApp.setState({
-    backlog: [],
-    projectId: 'another',
-    projects: [{ id: conversation.project_id, after_change: 'tests' } as never],
-  })
+test('while Settings are not on Test and review the panel suggests it; Use Test and review saves it, every project’s (0.1.11); on it, nothing', async () => {
+  useSettings.setState({ settings: { ...appSettings, after_change: 'tests' } })
+  const save = vi.spyOn(api, 'patch').mockResolvedValue({ ...appSettings, after_change: 'check' } as never)
+  useApp.setState({ backlog: [] })
   const { unmount } = render(<ComposerStatus {...at} conv={chat} />)
   await userEvent.click(screen.getByRole('button', { name: 'Away' }))
   const panel = screen.getByRole('dialog', { name: 'Away' })
   expect(panel).toHaveTextContent(
-    'While you’re away, Test and review is suggested: tests, and a review of big or security-touching changes.',
+    'While you’re away, Test and review is suggested (every project): tests, and a review of big or security-touching changes.',
   )
   await userEvent.click(within(panel).getByRole('button', { name: 'Use Test and review' }))
-  expect(save).toHaveBeenCalledWith(`/projects/${conversation.project_id}`, { after_change: 'check' })
+  expect(save).toHaveBeenCalledWith('/settings', { after_change: 'check' })
   save.mockRestore()
   unmount()
-  useApp.setState({ projects: [{ id: conversation.project_id, after_change: 'check' } as never] })
   render(<ComposerStatus {...at} conv={chat} />)
   await userEvent.click(screen.getByRole('button', { name: 'Away' }))
   expect(screen.queryByRole('button', { name: 'Use Test and review' })).toBeNull()
-  useApp.setState({ projects: [] })
+})
+
+test('your word for tonight: a labelled box under the tasks, empty at open and after a night; it goes with Go away, 2000 characters at most', async () => {
+  const goAway = vi.fn(async () => {})
+  useApp.setState({ goAway, backlog: [task('t1')] })
+  render(<ComposerStatus {...at} conv={chat} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Away' }))
+  let panel = screen.getByRole('dialog', { name: 'Away' })
+  const box = within(panel).getByRole('textbox', { name: 'Your word for tonight' })
+  expect(box).toHaveValue('')
+  expect(box).toHaveAccessibleDescription(WORD_HINT)
+  expect(WORD_HINT).toBe(
+    "Optional. In your own words: what you want of tonight's work - push it, open a pull request, leave it for the morning.",
+  )
+  // (under the tasks, above what is decided for you)
+  const tasks = within(panel).getByRole('region', { name: 'Then from To-do' })
+  expect(tasks.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(
+    box.compareDocumentPosition(within(panel).getByText('Decides for you')) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  // (2000 at most: it takes no more, and says so)
+  await userEvent.click(box)
+  await userEvent.paste('x'.repeat(2001))
+  expect((box as HTMLTextAreaElement).value).toHaveLength(2000)
+  expect(panel).toHaveTextContent('2000 at most.')
+  await userEvent.clear(box)
+  expect(panel).not.toHaveTextContent('2000 at most.')
+  await userEvent.type(box, "  Push it when it's done.  ")
+  await userEvent.click(within(panel).getByRole('button', { name: 'Go away' }))
+  expect(goAway).toHaveBeenCalledWith('c', expect.objectContaining({ word: "Push it when it's done." }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // (the next night's box is empty: last night's word is not tonight's)
+  await userEvent.click(screen.getByRole('button', { name: 'Away' }))
+  panel = screen.getByRole('dialog', { name: 'Away' })
+  expect(within(panel).getByRole('textbox', { name: 'Your word for tonight' })).toHaveValue('')
+})
+
+test('a word typed for one chat does not go with another chat’s Go away: the chat changed under the open panel, its box is empty', async () => {
+  const goAway = vi.fn(async () => {})
+  useApp.setState({ goAway, backlog: [task('t1')] })
+  const { rerender } = render(<ComposerStatus {...at} conv={chat} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Away' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Your word for tonight' }), 'Push it.')
+  const other = convState({ conversation: { ...conversation, id: 'c2' }, runs: [run('r2', 'completed')] })
+  rerender(<ComposerStatus {...at} conv={other} />)
+  // (the panel stays open, on the new chat - with nothing of the old one's word)
+  expect(screen.getByRole('textbox', { name: 'Your word for tonight' })).toHaveValue('')
+  await userEvent.click(screen.getByRole('button', { name: 'Go away' }))
+  expect(goAway).toHaveBeenCalledWith('c2', expect.objectContaining({ word: undefined }))
 })

@@ -33,6 +33,7 @@ router = APIRouter(prefix="/api", tags=["memory"])
 
 
 def _project(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -40,6 +41,7 @@ def _project(session: Session, project_id: str) -> Project:
 
 
 def _record(session: Session, memory_id: str) -> tuple[Memory, Project]:
+    """The memory record and its project, or 404."""
     record = session.get(Memory, memory_id)
     if record is None:
         raise HTTPException(404, "memory record not found")
@@ -58,6 +60,7 @@ def _done(request: Request, session: Session, project: Project, change) -> dict:
 
 @router.get("/projects/{project_id}/memory", response_model=ProjectMemoryOut)
 async def read_memory(project_id: str, session: Session = Depends(get_session)):
+    """The project's memory as the page shows it."""
     return kept.overview(session, _project(session, project_id))
 
 
@@ -122,7 +125,7 @@ async def set_rules(
     """The user's standing rules for agents working in this project."""
     project = _project(session, project_id)
     try:
-        # Into the folder's .koloni/rules.md too (slice 86c), where what is in effect changes.
+        # Into the folder's .koloni/rules.md too, where what is in effect changes.
         if (tidy := kept.check_rules(body.rules)) != kept.rules_in_effect(project):
             koloni.save_rules(project.root_path, tidy)
         kept.change_rules(project, body.rules)
@@ -141,7 +144,7 @@ async def set_rules(
 async def set_project_notes(
     project_id: str, body: PreferencesIn, request: Request, session: Session = Depends(get_session)
 ):
-    """0.1.10: the Project notes, the rules' second box - what the user kept at turns' ends, a
+    """The Project notes, the rules' second box - what the user kept at turns' ends, a
     line each, as the user corrects them (`project_notes.check`); one text, as the preferences."""
     project = _project(session, project_id)
     try:
@@ -155,7 +158,7 @@ async def set_project_notes(
 
 @router.get("/preferences", response_model=PreferencesOut)
 async def read_preferences(session: Session = Depends(get_session)):
-    """The user's own preferences (22b): one text, given to every agent in every project."""
+    """The user's own preferences: one text, given to every agent in every project."""
     return {"text": kept.preferences(session)}
 
 
@@ -264,16 +267,20 @@ async def correct(
     )
 
 
-# --- New preferences from your words (suggest_preference, the user's setting, 28 Nov) ----------
+# --- New preferences from your words (suggest_preference, the user's setting) ----------
 
 
 class FromWordsOut(BaseModel):
     # "add": your own sentence is added at once, with Undo in the chat (the default); "ask": a card.
+    """How the Orchestrator treats a preference the user states in their words: "add" or "ask"."""
+
     mode: Literal["add", "ask"]
 
 
 @router.get("/preferences/from-words", response_model=FromWordsOut)
 def read_from_words(session: Session = Depends(get_session)):
+    """What the Orchestrator does with a preference the user states: add it at once (the
+    default), or ask."""
     return {"mode": preference_words.mode(session)}
 
 

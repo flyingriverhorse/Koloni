@@ -32,7 +32,7 @@ from app.llm.model_client import ModelInfo
 from app.main import create_app
 from tests.conftest import TERMINAL, Gate
 from tests.fakes import Script, ScriptedExecutor
-from tests.keyed import TestClient
+from tests.keyed import NO_ORIGIN, TestClient
 from tests.test_agent_commands import cmd
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
 from tests.test_chat_flow import text
@@ -399,7 +399,7 @@ def _counted(runner, too_many: list[tuple[int, int]], in_line: list[int], at_onc
             most, running = runner._limits(at_work)
             for ctx in new:
                 for allowed, under in (
-                    (most.get(ctx.cid), sum(one.root == ctx.root for one in at_work)),
+                    (most, len(at_work)),  # (KOLONİ's: every agent at work counts)
                     (
                         running.get(ctx.provider_id),
                         sum(one.provider_id == ctx.provider_id for one in at_work),
@@ -609,7 +609,7 @@ def test_a_restart_finds_agents_on_record_as_queued_and_closes_them(tmp_path):
     upgrade_db(db)
     factory = make_session_factory(make_engine(db))
     with factory() as s:
-        s.add(Project(id="p", name="p", root_path=str(tmp_path), max_agents=1))
+        s.add(Project(id="p", name="p", root_path=str(tmp_path)))
         s.flush()
         s.add_all([Conversation(id="a", project_id="p"), Conversation(id="b", project_id="p")])
         s.flush()
@@ -705,11 +705,13 @@ def test_changing_a_limit_lets_the_waiting_agents_in_on_the_event_loop(
 def test_a_new_providers_limit_is_the_users_to_set_from_the_apps_own_page(client):
     new = {"name": "mine", "kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"}
     limited_ = {**new, "max_running": 2}
-    assert client.post("/api/providers", json=limited_).status_code == 403
+    assert client.post("/api/providers", json=limited_, headers=NO_ORIGIN).status_code == 403
     made = client.post("/api/providers", json=limited_, headers={"Origin": ORIGIN})
     assert made.status_code == 201 and made.json()["max_running"] == 2
-    # Without a limit it is made as it always was.
-    assert client.post("/api/providers", json={**new, "name": "other"}).status_code == 201
+    # Without a limit too (0.1.11: a provider is the page's to add, every field of it).
+    other = {**new, "name": "other"}
+    assert client.post("/api/providers", json=other, headers=NO_ORIGIN).status_code == 403
+    assert client.post("/api/providers", json=other, headers={"Origin": ORIGIN}).status_code == 201
 
 
 def test_limits_that_cannot_be_read_do_not_break_the_turn_that_ends_nor_stop_the_line(
@@ -781,11 +783,11 @@ def test_the_limits_are_read_once_for_the_whole_line(make_client, wait_run, proj
 class Line:
     """The runner's line with agents that are nothing but where they belong, on the
     app's event loop: a project is its conversation's id in capitals, the limits are
-    what the test says (by conversation, by provider), and nothing is written down."""
+    what the test says (KOLONİ's, by provider), and nothing is written down."""
 
-    def __init__(self, client, projects: dict, providers: dict):
+    def __init__(self, client, most: int | None, providers: dict):
         self.runner, self.ids = client.app.state.runner, itertools.count()
-        self.runner._limits = lambda ctxs: (projects, providers)
+        self.runner._limits = lambda ctxs: (most, providers)
         self.runner._set_agent = lambda *args, **fields: None
 
     def one(self, cid, provider, run="r"):
@@ -825,33 +827,29 @@ class Line:
 
 
 def test_an_agent_that_stands_under_two_limits_is_not_passed_by_for_good(told):
-    """What the second review found: project X lets one agent work and provider P one.
-    A, of X and on P, is first in line. Whenever X has room P is full, and a later agent
-    of X on another provider took the room; whenever P has room X is full, and a later
-    agent of another project took P - A was passed by 98 times and never got in. The
-    room an agent in line waits for is kept for it: nobody that came later takes it."""
+    """What the second review found (then of a project's limit; KOLONİ's since slice 3):
+    KOLONİ lets two agents work and provider P one. A, on P, is first in line while both
+    are at work. One leaves: an agent on another provider may take that place - every one
+    on P is KOLONİ's, so P's leaving frees one of KOLONİ's with it - and when P comes free
+    the place is A's: nobody that came later takes it."""
     client, _model = told()
 
     def work():
-        line = Line(client, {"x": 1}, {"p": 1})
+        line = Line(client, 2, {"p": 1})
         try:
             in_x, on_p = line.arrive("x", "q"), line.arrive("y", "p")
             a = line.arrive("x", "p")
             assert line.placed(in_x) and line.placed(on_p) and not line.placed(a)
-            # X has room and P is full: the next agent of X does not take what A waits for.
             line.leave(in_x)
-            later = line.arrive("x", "q")
-            assert not line.placed(a) and not line.placed(later)
-            # Whoever needs none of that room goes in at once: another project on another
-            # provider, and a project without a limit (Y) on a provider without one.
-            assert line.placed(line.arrive("z", "r")) and line.placed(line.arrive("y", "q"))
-            # ...and an agent on P does not take P while A waits for it.
+            later = line.arrive("z", "q")
+            assert line.placed(later) and not line.placed(a)
+            # ...and P's agent leaving makes room in both for A, not for one on P after it.
             line.leave(on_p)
-            assert line.placed(a) and not line.placed(later)
-            assert not line.placed(line.arrive("y", "p"))
+            after = line.arrive("y", "p")
+            assert line.placed(a) and not line.placed(after)
             line.leave(a)
-            assert line.placed(later)  # and then the next, in its order
-            assert len(line.runner._placed) == 4
+            assert line.placed(after)  # and then the next, in its order
+            assert len(line.runner._placed) == 2
         finally:
             line.away()
 
@@ -859,23 +857,20 @@ def test_an_agent_that_stands_under_two_limits_is_not_passed_by_for_good(told):
 
 
 def test_an_agent_under_two_limits_gets_in_whichever_of_them_comes_free_first(told):
-    """The same line, and the provider comes free first: A's project is full, so A keeps
-    nothing on the provider and one later agent takes it. From the moment its project
-    has room A keeps that place and one on the provider, and is in when that one ends."""
+    """KOLONİ full, its one agent on another provider: A, on P, waits for KOLONİ, and one
+    on P after it waits behind it - the first place that comes free is A's."""
     client, _model = told()
 
     def work():
-        line = Line(client, {"x": 1}, {"p": 1})
+        line = Line(client, 1, {"p": 1})
         try:
-            in_x, on_p = line.arrive("x", "q"), line.arrive("y", "p")
-            a, passes = line.arrive("x", "p"), line.arrive("y", "p")
-            line.leave(on_p)
-            assert line.placed(passes) and not line.placed(a)
+            in_x = line.arrive("x", "q")
+            a, after = line.arrive("y", "p"), line.arrive("z", "p")
+            assert not line.placed(a) and not line.placed(after)
             line.leave(in_x)
-            later = [line.arrive("x", "q"), line.arrive("y", "p")]
-            assert not line.placed(a) and not any(line.placed(one) for one in later)
-            line.leave(passes)
-            assert line.placed(a) and not any(line.placed(one) for one in later)
+            assert line.placed(a) and not line.placed(after)
+            line.leave(a)
+            assert line.placed(after)
         finally:
             line.away()
 
@@ -889,7 +884,7 @@ def test_an_agent_whose_provider_is_full_keeps_one_place_of_its_project_not_all(
     client, _model = told()
 
     def work():
-        line = Line(client, {"x": 5}, {"p": 1})
+        line = Line(client, 5, {"p": 1})
         try:
             on_p = line.arrive("y", "p")
             a, b = line.arrive("x", "p"), line.arrive("x", "p")
@@ -914,7 +909,7 @@ def test_agents_waiting_for_one_provider_keep_no_more_room_than_it_lets_work(tol
     client, _model = told()
 
     def work():
-        line = Line(client, {"x": 6}, {"p": 1})
+        line = Line(client, 6, {"p": 1})
         try:
             on_p = line.arrive("x", "p")
             waiting = [line.arrive("x", "p") for _ in range(5)]
@@ -932,25 +927,22 @@ def test_agents_waiting_for_one_provider_keep_no_more_room_than_it_lets_work(tol
 
 
 def test_an_agent_whose_project_is_full_keeps_nobody_off_its_provider(told):
-    """What the third review found. Project X lets one agent work, and it is at work;
-    W, of X, waits - and kept a place on its provider Q, which lets one work: V, of
-    another project, stood in line for Q though nobody worked there, until X's agent
-    ended. W cannot use Q while X is full: V goes in at once. Once X has room for W,
-    its place there and one on Q are W's, and nobody who comes later takes them."""
+    """What the third review found (of a project's limit then): an agent KOLONİ has no room
+    for keeps no place on its provider Q. KOLONİ lets two work; one is at work on P and V
+    on Q - W, on Q, waits for Q; once V leaves W is in, and one after it on R too."""
     client, _model = told()
 
     def work():
-        line = Line(client, {"x": 1}, {"q": 1})
+        line = Line(client, 2, {"q": 1})
         try:
-            in_x = line.arrive("x", "p")
+            in_x, v = line.arrive("x", "p"), line.arrive("y", "q")
             w = line.arrive("x", "q")
-            v = line.arrive("y", "q")
-            assert line.placed(in_x) and not line.placed(w) and line.placed(v)
-            line.leave(in_x)
-            later = [line.arrive("x", "r"), line.arrive("y", "q")]
-            assert not line.placed(w) and not any(line.placed(one) for one in later)
+            assert line.placed(in_x) and line.placed(v) and not line.placed(w)
             line.leave(v)
-            assert line.placed(w) and not any(line.placed(one) for one in later)
+            later = line.arrive("y", "q")
+            assert line.placed(w) and not line.placed(later)
+            line.leave(in_x)
+            assert not line.placed(later) and line.placed(line.arrive("z", "r"))
         finally:
             line.away()
 
@@ -965,7 +957,7 @@ def test_a_place_another_call_of_the_agent_gave_up_is_not_given_back_a_second_ti
     done: list = []
 
     async def stopped_as_it_is_let_in():
-        line = Line(client, {"x": 1}, {})
+        line = Line(client, 1, {})
         try:
             runner = line.runner
             other, mine = line.arrive("x", None), line.one("x", None)

@@ -1,5 +1,5 @@
-"""☾ Away's request and response shapes beside `app.schemas` (that file is at its size limit; it
-imports these back for `AwayOut`)."""
+"""The request and response shapes of ☾ Away: Go away, a job, its branch and what a job asks.
+`AwayOut`, in `app.shapes.schemas`, carries the jobs."""
 
 from datetime import datetime
 from typing import Literal
@@ -11,13 +11,16 @@ from app.shapes.schemas_decisions import Decision
 
 class AwayGoIn(BaseModel):
     """The user's Go away (☾ Away): the To-do tasks ticked, the panel's order of the list, the
-    places kept out and the limits - none unless named."""
+    places kept out, the limits - none unless named: `until` (HH:MM) and `money` null - and
+    `word`, the user's word for tonight, read by each job and by the night's judge."""
 
     task_ids: list[str] = Field(default=[], max_length=10)
     order: list[str] = Field(default=[], max_length=200)
     until: str | None = None  # HH:MM; null: no time limit
     money: float | None = Field(default=None, ge=0)  # null: no money limit
     kept_out: list[str] = Field(default=[], max_length=20)
+    # "Your word for tonight": the user's own, read by each job and by the night's judge.
+    word: str | None = Field(default=None, max_length=2000)
 
 
 class AwayAsk(BaseModel):
@@ -30,15 +33,19 @@ class AwayAsk(BaseModel):
 
 
 class AwayTried(BaseModel):
+    """Something a job tried or changed in a place the user kept out (`AwayOut.tried` and
+    `slipped`): `what` says what, and `task_id` is the To-do task of that job, None for none."""
+
     task_id: str | None
     what: str
 
 
 class AwayBranchOut(BaseModel):
-    """0.1.9: a job's branch as its turn left it (`away_branch.row`) - its name, its commit and
-    the branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
-    address (never its password) and what moved outside it meanwhile (H2); `why`: what git said
-    where it could not look at the branch; `gone`: git deleted it at its Take in or Discard."""
+    """A job's branch as its turn left it (`away_branch.row`): its name, its commit and the
+    branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
+    address (never its password) and what moved outside it meanwhile. `why` is what git said
+    where it could not look at the branch; `gone` is true once git deleted it at its Take in or
+    Discard."""
 
     name: str | None
     from_head: str | None = None
@@ -54,9 +61,9 @@ class AwayBranchOut(BaseModel):
 
 
 class AwayJobOut(BaseModel):
-    """A job of the card, and once started how it stands: next (not started), working,
-    waits, done, failed or stopped (cut by the night's time, money or Stop all: B-148); `why`
-    says why it waits, failed or stopped."""
+    """A job of the card, and once started how it stands: next (not started), working, waits,
+    done, failed or stopped (cut by the night's time, money or Stop all). `why` says why it
+    waits, failed or stopped."""
 
     title: str
     line: str | None
@@ -66,12 +73,12 @@ class AwayJobOut(BaseModel):
     conversation_id: str | None = None
     state: Literal["planned", "next", "working", "waits", "done", "failed", "stopped"] = "planned"
     why: str | None = None
-    # The Scout's view (slice 52b), as on its task.
+    # The Scout's view, as on its task.
     assessment: str | None = None
     # Its work kept for the user's Take in: the kept copies, and the files in them.
     kept: list[str] = []
     files: list[str] = []
-    # The files of its work the user took into the project (B-123) - or discarded, all of it.
+    # The files of its work the user took into the project - or discarded, all of it.
     taken: list[str] = []
     discarded: list[str] = []
     # The files another done job of the night changed too: joined line by line at Take in.
@@ -81,15 +88,15 @@ class AwayJobOut(BaseModel):
     asks: list[AwayAsk] = []
     # What its reviews last said, as far as its agents reported: "Reviewer: no findings".
     checks: list[str] = []
-    # What it does right now, while it works (slice 84d's words): "Coder · editing a.py".
+    # What it does right now, while it works: "Coder · editing a.py".
     now: str | None = None
     spent: float | None = None
-    # 0.1.9: how it works on the project - in a copy, on a branch, pushed in the morning too -
+    # How it works on the project - in a copy, on a branch, pushed in the morning too -
     # and why in a copy where git is there; its branch once its turn ended.
     mode: Literal["copy", "branch", "push"] | None = None
     mode_why: str | None = None
     branch: AwayBranchOut | None = None
-    # Part B (karar defteri), of a night that ended (`away_night`): when its turns of the night
+    # Of a night that ended (`away_night`): when its turns of the night
     # began and ended (None: not known - one not started, or still open), what was decided for
     # the user in its chat that night, newest first, and what KOLONİ's checks did not do (None:
     # no record says; [] nothing).

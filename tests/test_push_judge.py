@@ -498,7 +498,7 @@ def test_risky_is_the_lists_push_card_never_a_refusal(judging, wait_run, pushed,
         [said("risky", "Not asked for.")],
         [Script([])] if word == "approve" else [],
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, risky="refuse")  # (at Refuse and go on too)
 
     def proposed():
         snap = client.get(f"/api/conversations/{cid}").json()
@@ -540,13 +540,14 @@ def test_the_judges_reason_on_the_push_card_is_masked(judging, wait_run, pushed,
 
 
 def test_another_risky_command_is_still_refused_beside_a_risky_push(judging, wait_run, pushed):
-    # (K3's delete the judge calls risky: refused, as before - the push after it: its card)
+    # (K3's delete the judge calls risky: refused, as before, where Refuse and go on is chosen -
+    # the push after it: its card)
     client, lead, judge, executor = judging(
         [cmd("rm -rf src", id="k1"), cmd("git push", id="k2"), text("left it")],
         [said("risky", "Not asked for."), said("risky", "Not asked for.")],
         [],
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, risky="refuse")
 
     def proposed():
         snap = client.get(f"/api/conversations/{cid}").json()
@@ -622,9 +623,9 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(judging, wait_run, pushed,
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [], [])
     if why == "no model":
         monkeypatch.setattr("app.agent.risk_judge_mixin.judge_pick", lambda *_a, **_k: None)
-    pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
+    client.post("/api/projects", json={"root_path": str(pushed)})
     if why == "switch off":
-        off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN)
+        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
         assert off.status_code == 200
     _, cid, run_id = go(client, pushed)
     unjudged_card(client, cid, run_id, wait_run, judge, executor, "git push")
@@ -736,7 +737,7 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     path, body = (
         (f"/api/conversations/{cid}", {"permission_mode": "auto_edit"})
         if changed == "level"
-        else (f"/api/projects/{pid}", {"full_auto_judge": False})
+        else ("/api/settings", {"full_auto_judge": False})
     )
     assert client.patch(path, json=body, headers=OWN).is_success
     release.set()

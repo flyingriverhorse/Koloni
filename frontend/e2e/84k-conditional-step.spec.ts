@@ -1,5 +1,8 @@
 import { expect, type Page, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, settled, shot, setProject } from './helpers'
+import { OWN, contrasts, openFreshConversation, settled, shot, setProject, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // The conditional recipe step (the user's, 28 Oct): the Quality team runs its ready Quality check. Its Tester finds
 // nothing, so its Debugger - which runs only if the step before found a problem - is never opened: the strip says

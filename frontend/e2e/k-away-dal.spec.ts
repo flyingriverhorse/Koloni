@@ -6,8 +6,11 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { level, LINK, OWN, rail, say } from './helpers'
+import { level, LINK, OWN, rail, say, putAppBack } from './helpers'
 import { APP_PORT, PYTHON } from './paths.mjs'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -46,7 +49,10 @@ test('a night job works on its own branch, and its push waits for your Run', asy
   test.setTimeout(120_000)
   const made = await request.post('/api/projects', { data: { root_path: REPO }, headers: OWN })
   const pid: string = (await made.json()).id
-  expect((await request.patch(`/api/projects/${pid}`, { data: { lead_work: 'itself' }, headers: OWN })).ok()).toBe(true)
+  // (After a change is the app's since 0.1.11 - the spec before leaves the e2e's "nothing": Test and review, as this
+  // project's own was)
+  const app = { lead_work: 'itself', after_change: 'check' }
+  expect((await request.patch('/api/settings', { data: app, headers: OWN })).ok()).toBe(true)
   const test_ = { path: './', command: `${PYTHON} check.py` }
   expect((await request.put(`/api/projects/${pid}/map/test`, { data: test_, headers: OWN })).ok()).toBe(true)
   const cid: string = (

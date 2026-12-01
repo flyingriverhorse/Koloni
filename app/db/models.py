@@ -1,3 +1,5 @@
+"""The database tables (SQLAlchemy models), with the helpers that make a chat and its ids."""
+
 import uuid
 from datetime import UTC, date, datetime
 
@@ -23,10 +25,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, object_sessio
 
 
 def new_id() -> str:
+    """A new random id: 32 hex characters."""
     return uuid.uuid4().hex
 
 
 def now() -> datetime:
+    """The current time, in UTC."""
     return datetime.now(UTC)
 
 
@@ -41,18 +45,22 @@ class UtcDateTime(TypeDecorator):
 
 
 class Base(DeclarativeBase):
+    """The base of every table: a `datetime` column is a `UtcDateTime`."""
+
     type_annotation_map = {datetime: UtcDateTime}
 
 
 def in_the_models(name: str | None, type_: str, _parents: dict) -> bool:
     """For Alembic, where it compares a database with these models (`include_name`): the
     full-text index of what was said in earlier turns (`said_in_turns`, migration 0040,
-    `app.earlier`) is a virtual table with tables of SQLite's own behind it. No model
+    `app.memory.earlier`) is a virtual table with tables of SQLite's own behind it. No model
     describes them, and no comparison is to take them for something to remove."""
     return type_ != "table" or not (name or "").startswith("said_in_turns")
 
 
 class Project(Base):
+    """A folder the user opened as a project, with the settings its agents work by there."""
+
     __tablename__ = "projects"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(200))
@@ -67,182 +75,73 @@ class Project(Base):
     rules: Mapped[str | None] = mapped_column(Text, default=None)
     # When the rules last changed; None when they never did, or did before this was kept.
     rules_changed_at: Mapped[datetime | None] = mapped_column(default=None)
-    # 0.1.10: the Project notes, the rules' second box (`project_notes`): not the user's rules.
+    # The Project notes, the rules' second box (`project_notes`): not the user's rules.
     project_notes: Mapped[str | None] = mapped_column(Text, default=None)
-    # The user's own SearXNG, asked first by `web_search`; and which is tried first after
-    # it, the built-in search ("builtin") or a CLI ("cli").
-    search_url: Mapped[str | None] = mapped_column(Text, default=None)
-    search_order: Mapped[str] = mapped_column(
-        String(8), default="builtin", server_default="builtin"
-    )
-    # Whether a search may be handed to agy too: it cannot be held to its search tool
-    # (`app.llm.model_agy.AgySearch`), so only where the user says so.
-    search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Whether `notify` shows on the user's own desktop (0.1.10: the only place it goes).
-    notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The most tokens a turn's agents may report together (sent + written; a question
-    # KOLONİ itself asked a model for the turn counts too) before no further model step
-    # of it is started. None: no limit.
-    turn_token_limit: Mapped[int | None] = mapped_column(Integer, default=None)
-    # The most agents at work at the same time in all the project's conversations
-    # together; one more is `queued` until there is room. None: no limit.
-    max_agents: Mapped[int | None] = mapped_column(Integer, default=None)
-    # K-devam-butce: the steps a stopped agent gets on top when it is told to go on with none
+    # The steps a stopped agent gets on top when it is told to go on with none
     # left - by the user's Continue on its card, or the Lead's call at Full auto.
     continue_steps: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
-    # 0.1.8: the longest an agent's command, or one of KOLONİ's own test runs, may take here, in
-    # minutes (10 to 60): their time limit's ceiling (`command_runner.longest_seconds`).
-    longest_command: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
-    # What this calendar month's turns may cost at the user's prices, in their currency
-    # (`app.api.usage.month_spend`). None: no budget.
-    monthly_budget: Mapped[float | None] = mapped_column(Float, default=None)
-    # The month ("2026-10") the user's desktop was told the budget is 80% used: once a month.
-    budget_told: Mapped[str | None] = mapped_column(String(7), default=None)
-    # K-evrim: the command that scores a candidate's work - the last line of its output, a
+    # The command that scores a candidate's work - the last line of its output, a
     # number from 0 to 100 (`evolve.score_of`). None: nothing is measured.
     measure_command: Mapped[str | None] = mapped_column(String(500), default=None)
-    # Whether what was taken from a sub-agent is offered to the user for a commit of
-    # those files - where the project folder is the top of a git repository.
-    git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # K-dal-takim D2: how a team's finished branch reaches the user's - "merge" (here) or
+    # How a team's finished branch reaches the user's - "merge" (here) or
     # "pull_request" (pushed, a pull request opened; never merged by KOLONİ). None: not chosen
     # yet - the first finished branch of a project with a GitHub remote asks.
     finish_way: Mapped[str | None] = mapped_column(String(20), default=None)
-    # Whether a fast model is asked, after each turn that completed, what the turn found:
-    # a request KOLONİ makes itself, and at most three notes in the journal
-    # (`AgentRunner._note_what_it_found`). Off until the user says so.
-    auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Whether the Scout proposes at most three follow-up tasks after a watched turn that
-    # did something (`AgentRunner._propose_tasks`), asked of the first model of `suggest_tier`.
-    # On by default (the user, 6 Nov).
-    suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
     # The titles of the Scout's proposals the user turned down, the latest: not
     # proposed again (`backlog.TURNED_DOWN`).
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
     # How that went after the last such turn: {"run_id", "noted", "skipped", "note"} -
     # `note` is why nothing was noted, in KOLONİ's own words. None: no turn was asked about.
     last_auto: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # 22c: the other projects of this KOLONİ whose memory and earlier turns `recall` also
+    # The other projects of this KOLONİ whose memory and earlier turns `recall` also
     # looks in, read only (`memory.linked`); ids. Nothing of theirs is given at a start.
     memory_links: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # Folders outside the project a new chat in it starts with, as they really are (slice
-    # 41; its chats' own lists since slice 86b).
+    # Folders outside the project a new chat in it starts with, as they really are
+    # (its chats keep lists of their own).
     also_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # Folders outside it a new chat starts with to read in only: a change there is asked
-    # about every time, at Full auto too (slice 75).
+    # about every time, at Full auto too.
     read_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # The teams a new chat in it starts with (slice 84b): its mode, and its rows as
+    # The teams a new chat in it starts with: its mode, and its rows as
     # [{"team_id", "recipe_id", "no_recipe"}]; a team or recipe gone since is left out as it
     # is copied.
-    # shortcut: kept in the database, not .koloni/settings.json (86c's four keys); move it
+    # shortcut: kept in the database, not .koloni/settings.json; move it
     # there when a folder's teams should travel with it in git.
     teams_mode: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
     teams: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The user's test command for a part of the project, by the part's path in the project map
-    # (`project_map`): it stands over KOLONİ's guess. Kept here, never in the user's folder.
+    # (`project_map`): it stands over the Orchestrator's. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The local time of day ("HH:MM") the day's summary is sent by the notification path
-    # above, and the local day it last went (sent once a day; slice 56). None: never.
-    day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
+    # The local day the project's day summary last went (once a day, at the app's time:
+    # `Clock.day_notes`). None: never.
     day_note_sent: Mapped[date | None] = mapped_column(Date, default=None)
-    # Whether its commands see its secret files (.env, keys) as denied or empty: in Copilot's
-    # sandbox and in Docker (slices 104, 105). On until the user turns it off.
-    hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # The secret variables its commands are given all the same, by name, comma-separated
-    # (slice 103: every other one is held back). None: none.
+    # (every other one is held back). None: none.
     pass_env: Mapped[str | None] = mapped_column(Text, default=None)
-    # 101: whether each turn's commands get a made-up key no agent is told of; sent out, it
-    # stops the turn. On until the user turns it off.
-    canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # Its chats' sub-agent settings (tek-ev, the user 6 Nov: Settings › This project), read for
-    # every chat of it, old ones too (`settings_of`): named as a chat's own, kept unused.
-    # Who changes the files.
-    lead_work: Mapped[str] = mapped_column(
-        String(9), default="delegates", server_default="delegates"
-    )
-    # K-cli-vekil: who answers while the user is away, and after how many minutes.
-    when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
-    away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
-    spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
-    spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
-    spawn_max_parallel: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    # None: no limit (the user, 6 Nov: none by default).
-    discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
-    # 89m, "Finish only when the tests pass", as the user last set it (None: never said). Kept
-    # (0162), read only for `after_change_from_off`: `after_change` holds the setting now.
-    finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
-    # Kanıtlı bitiş: after a turn that changed code, "check" (Test and review: the tests, and a
-    # look at a big or security-touching change), "tests" (Tests only) or "nothing" (`proof`).
-    after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
-    # S3 (0165, plan decisions 14a and 19): how often the end check sends work back - failing
-    # tests and a Reviewer's blocking findings, one count a turn - 1 to 10; None (0171, the
-    # default): until it passes, while each round makes progress (`proof.UNTIL_CEILING`).
-    fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
-    # S11 (0169, decisions 18, 19): Then a stronger model - the fix rounds spent with a test
-    # still failing (or a blocking finding left), the next stronger tier tries; off: the work
-    # waits after the first model's rounds.
-    stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # S7 (0166, decision 14b): the project's last green state, by "<folder> <command>": what its
+    # The project's last green state, by "<folder> <command>": what its
     # last whole suite KOLONİ ran that passed counted - {"ran", "skipped", "at"}.
     tests_green: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # S8 (0168, decision 3): the CI commands KOLONİ found in the project's workflows -
+    # The CI commands KOLONİ found in the project's workflows -
     # {"offered": {"hash", "commands": [{"command", "cwd", "step"}]}, "approved": the same, or
     # absent}: the user's Run these approves the offer, exactly those lines; a change to a
     # workflow file (its hash) asks again. None: none found yet.
     ci_commands: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # S5a (0167): which kinds of work KOLONİ checks after a turn wrote them - {kind: on} for
-    # "docs", "slides", "diagram", "data", "config", "scripts", "style" (`proof_kinds.KINDS`),
-    # S5b's "ui"; a kind left out is on, with no migration - but `proof.OFF_UNLESS_TICKED` (0.1.10:
-    # "ui", and "test", A test for the change), off.
-    check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # S1b (0163): the test command KOLONİ saved itself, by folder ("." the root), once it really ran
-    # tests - {folder: {"command", "from": "guess" | "agent" | "look", "at"}}; the end check's only,
-    # never the user's own (their check command and part tests win, and keep their leave).
+    # The test command kept by folder ("." the root) - {folder: {"command", "from":
+    # "orchestrator" (or, of before 0.1.11, KOLONİ's own), "at"}}, "" no tests; never the user's.
     tests_found: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # ... and the one read-only look for one by the project's Fast-tier model ({"at", "map",
-    # "said"}); None: not yet. Looked again only where the project's marker files changed.
-    tests_look: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # K-yargic's old choice, "ask" / "judge" - a carrier only since 0.1.9 §8 (`judge.words_on`).
-    full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
-    # Full auto's judge (`RiskJudgeMixin`), its box for words (§8), its "risky" refused or asked.
-    full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
-    # Coordination §4: whether agents delete what KOLONİ checked is disposable (a build or cache
-    # folder, a clean worktree, a merged branch) without a card, at Auto-edit and Full auto in a
-    # watched turn. The user's own setting, off until they allow it.
-    disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-
-    @property
-    def after_change_from_off(self) -> bool:
-        """0162: Nothing because the user had turned "Finish only when the tests pass" off -
-        said in Settings, never silently."""
-        return self.finish_tests is False and self.after_change == "nothing"
 
 
 class Conversation(Base):
+    """A chat, in a project's folder (`project_id`) or plain (None); its team rows go with it."""
+
     __tablename__ = "conversations"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    # The folder its agents work in; None: a plain chat, with no file or command tool
-    # (slice 86a). Its root is None then, never "" - that would be the server's own folder.
+    # The folder its agents work in; None: a plain chat, with no file or command tool.
+    # Its root is None then, never "" - that would be the server's own folder.
     project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), index=True)
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
     # ask: confirm edits and commands; auto_edit: only commands; full_auto: nothing.
     permission_mode: Mapped[str] = mapped_column(String(12), default="ask", server_default="ask")
-    # Sub-agents: when opening one asks first, and how far the tree may grow in a turn.
-    # These, `lead_work`, `when_away` and `away_minutes` are read from its project
-    # since tek-ev (`settings_of`); a plain chat's are read here.
-    spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
-    spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
-    # How many agents of a turn may be at work at the same time.
-    spawn_max_parallel: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
-    # The most tokens the speakers of one discussion may report - all they sent and all
-    # they wrote in it - before it is ended. None: no limit (the user, 6 Nov: by default; a
-    # chat that kept 200000 keeps it: 0147).
-    discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
     # The model this conversation's agents use unless their role says otherwise;
     # None means the first provider and its default model.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
@@ -250,38 +149,27 @@ class Conversation(Base):
     # The lead's model is chosen each turn by how hard the message is: a fast model is
     # asked first, and the lead runs on the model of the matching tier (`app.teams.team.TIERS`).
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Each new message of the user's starts a plan turn first (slice 49): the Lead only reads,
+    # Each new message of the user's starts a plan turn first: the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
     plan_first: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Kanıtlı bitiş S10 (plan decision 17): Test and review changes, for this chat - None the
-    # project's After a change, "off" none, "on" checked (Test and review where the project's is
+    # Test and review changes, for this chat - None
+    # Settings' After a change, "off" none, "on" checked (Test and review where Settings' is
     # Nothing). A recipe's turn follows the recipe (`proof.after_change_of`).
     after_change: Mapped[str | None] = mapped_column(String(3), default=None)
-    # K-39-betik: a page of this chat shown in the Workspace runs its scripts without asking -
+    # A page of this chat shown in the Workspace runs its scripts without asking -
     # the user's "Always run in this chat"; off, each page asks.
     page_scripts: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Who changes the files (slice 48, K-devret): "delegates" - the Lead is not given the tools
-    # that write files and hands every change to a sub-agent; "decides" - it makes a small
-    # change itself and hands bigger work on; "itself". A new chat starts with its folder's.
-    lead_work: Mapped[str] = mapped_column(
-        String(9), default="delegates", server_default="delegates"
-    )
-    # While the user is away (K-vekil-karar): "waits" - every question waits for them - or
-    # "lead": the Lead answers what it safely can, once a question has waited `away_minutes`
-    # (at once while the folder's night runs). A plain chat's stays "waits": it cannot change it.
-    when_away: Mapped[str] = mapped_column(String(5), default="waits", server_default="waits")
-    away_minutes: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     # The Lead's reasoning level in this conversation ("low" ... "max"); None: its role's.
     lead_effort: Mapped[str | None] = mapped_column(String(8), default=None)
     # Folders outside the project this conversation also works in: its folder's at its
     # start, named in the user's own messages, allowed from a card ("Allow this folder") or
-    # added in "This chat's folders" (slice 86b). Its agents use these lists only.
+    # added in "This chat's folders". Its agents use these lists only.
     also_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # Folders it may read in only: as above, and allowed on an agent's ask_folder card.
     read_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # K-buyuk-proje: the part of its folder's map its agents work in ("core/"); None: all of it.
+    # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: Mapped[str | None] = mapped_column(String(500), default=None)
-    # Who picks the teams whose roles its agents may open (slice 84b): "lead", "manual" (the
+    # Who picks the teams whose roles its agents may open: "lead", "manual" (the
     # user) or "none" (any role); the rows picked are `teams`.
     teams_mode: Mapped[str] = mapped_column(String(8), default="none", server_default="none")
     teams: Mapped[list["ConversationTeam"]] = relationship(
@@ -293,51 +181,41 @@ class Conversation(Base):
     archived_at: Mapped[datetime | None] = mapped_column(default=None)
     seen_at: Mapped[datetime | None] = mapped_column(default=None)  # its page last had it on screen
 
-    # Slice 48's switch, as the API still says it: on is "delegates".
-    @property
-    def lead_hands_code(self) -> bool:
-        return self.lead_work == "delegates"
-
 
 def project_of(session, conversation: Conversation) -> Project | None:
     """The folder a conversation works in; None for a plain chat."""
     return session.get(Project, conversation.project_id) if conversation.project_id else None
 
 
-# What of a chat is read from its folder (`settings_of`); and `lead_work` (`lead_work_of`).
-SPAWN = ("spawn_approval", "spawn_max_depth", "spawn_max_agents", "spawn_max_parallel")
-FOLLOWED = (
-    *SPAWN,
-    "discussion_budget",
-    "when_away",
-    "away_minutes",
-)
+def new_chat(session, project: Project | None, by_user: bool = False) -> Conversation:
+    """A new chat, added: it starts with its folder's other folders and teams - less a team gone
+    since; a recipe gone since is the team's default - and with what Settings › How agents work
+    › A new chat starts with says (`AppSettings.new_chat_*`): Plan first (a plain chat plans once
+    it is moved into a folder); the model where its provider runs with it now (`allowed`), else
+    none - the Models page's first; Orchestrator model: automatic; its permission level only
+    where the user opened it from the app's own page (`by_user`) - one KOLONİ opens itself
+    (To-do's Do in chat, a night's job) or one asked for by a request that says nothing of where
+    it is from starts at Ask before changes. From here they are its own."""
+    from app.db.settings_models import app_settings  # (it imports this module)
+    from app.llm.providers import NotListed, allowed, stand_in  # (they import this module)
 
-
-def settings_of(session, conversation: Conversation) -> Project | Conversation:
-    """Where a chat's sub-agent settings are read - `spawn_*`, `discussion_budget`,
-    `when_away`, `away_minutes` (tek-ev, the user 6 Nov): its project's, for every
-    chat of it, old ones too. Who changes the files is `lead_work_of`.
-    shortcut: a plain chat reads its own row - the defaults, as nothing in the app changes them
-    since the chat's Sub-agents panel went; give plain chats settings of their own if missed."""
-    return project_of(session, conversation) or conversation
-
-
-def lead_work_of(session, conversation: Conversation) -> str:
-    """Who changes the files in a chat: its project's (`settings_of`) - a To-do task's turn
-    and a night's job too."""
-    project = project_of(session, conversation)
-    return conversation.lead_work if project is None else project.lead_work
-
-
-def new_chat(session, project: Project | None) -> Conversation:
-    """A new chat, added: it starts with its folder's other folders (slice 86b) and teams
-    (84b) - less a team gone since; a recipe gone since is the team's default. From here they
-    are its own."""
+    own = app_settings(session)  # (none: a broken database - it fails, no chat is made)
+    provider = session.get(Provider, own.new_chat_provider_id or "")
+    model = own.new_chat_model_id
+    try:  # (as its first message would name the model, `resolved`, and be held to it)
+        if provider is not None:
+            allowed(provider, model or provider.default_model or stand_in(provider))
+    except NotListed:  # (switched off, not listed, an Anthropic one with no model: no choice)
+        provider = None
     conversation = Conversation(
         project_id=project.id if project else None,
         also_in=list(project.also_in) if project else [],
         read_in=list(project.read_in) if project else [],
+        permission_mode=own.new_chat_mode if by_user else "ask",
+        plan_first=own.new_chat_plan_first,
+        lead_auto=own.new_chat_lead_auto,
+        provider_id=provider.id if provider else None,
+        model_id=model if provider else None,
     )
     if project is not None and project.teams_mode != "none":
         conversation.teams_mode = project.teams_mode
@@ -359,6 +237,8 @@ def new_chat(session, project: Project | None) -> Conversation:
 
 
 class Run(Base):
+    """One turn of a conversation: everything that happens for one message; `status` says where."""
+
     __tablename__ = "runs"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
@@ -379,33 +259,33 @@ class Run(Base):
     # was put on record without one.
     topic_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # What the user's message asked of the lead's answer to be said aloud:
-    # {"language": ..., "style"?: ...}. None: nothing is said aloud (slice 32a).
+    # {"language": ..., "style"?: ...}. None: nothing is said aloud.
     spoken: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Its message is the user's own, sent from the app's own page (slice 81b): a role it
+    # Its message is the user's own, sent from the app's own page: a role it
     # names is opened though it is off or out of the team. Not a trigger's, a plan's, a
     # task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # A plan turn (slice 49): set from the conversation's plan_first as the message came in.
+    # A plan turn: set from the conversation's plan_first as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # What it planned: {text, status: proposed|approved|rejected, model_id, strongest, why}.
     # None until a plan turn has written one.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # One side of a comparison (slice 54): the same message, on a model of the user's choosing,
+    # One side of a comparison: the same message, on a model of the user's choosing,
     # in a working copy of its own. None for every other turn.
     compare_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
-    # B-107: each chat team's row as this turn left it (`ChatTeamOut`), so a later change of
+    # Each chat team's row as this turn left it (`ChatTeamOut`), so a later change of
     # the chat's teams, or the row run again, does not redraw the turn. None: no team ran.
     teams: Mapped[list | None] = mapped_column(JSON, default=None)
     # The Scout's request after the turn (`PoMixin`), as it went (`PoOut`), for the
     # canvas; None where it was not asked.
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # 0.1.8: the To-do task this turn works on; None for any other turn. Not a key, as a
+    # The To-do task this turn works on; None for any other turn. Not a key, as a
     # task's `conversation_id` is not.
     task_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
 
 
 class Compare(Base):
-    """One message sent to two models side by side (slice 54), each a turn of its own in a
+    """One message sent to two models side by side, each a turn of its own in a
     working copy of its own: nothing of either reaches the project before the user picks one.
     "open" until then; "chosen" (its turn is the conversation's from then on) or "discarded"."""
 
@@ -432,11 +312,13 @@ class Topic(Base):
     # topic stays when its trigger is deleted.
     trigger_id: Mapped[str | None] = mapped_column(String(32), default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # 0.1.8: the To-do story whose tasks go on in this topic; None for any other. Not a key.
+    # The To-do story whose tasks go on in this topic; None for any other. Not a key.
     story_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
 
 
 class Message(Base):
+    """One message of a turn: the user's, an agent's or one of KOLONİ's own lines (`role`)."""
+
     __tablename__ = "messages"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
@@ -446,8 +328,8 @@ class Message(Base):
     # "user", "assistant", "agent": a message another agent sent to `agent_id`, "memory": KOLONİ
     # telling `agent_id` that a fact it was given no longer stands, or "trigger": what started an
     # unattended turn - the trigger's message, not the user's words of that moment. Or "away":
-    # KOLONİ's one line at the end of a night while the user was away (slice 106), which no agent is
-    # given. KOLONİ's lines in the chat: "git", "koloni", "landed" (where a turn's work is, B-205),
+    # KOLONİ's one line at the end of a night while the user was away, which no agent is
+    # given. KOLONİ's lines in the chat: "git", "koloni", "landed" (where a turn's work is),
     # "checked" (what KOLONİ checked at the turn's end, its rows in `blocks`: `checked`).
     role: Mapped[str] = mapped_column(String(12))
     from_agent_id: Mapped[str | None] = mapped_column(String(32), default=None)
@@ -464,8 +346,16 @@ class Message(Base):
     # content is what the member was told of it.
     room_post_id: Mapped[str | None] = mapped_column(String(32), default=None)
     content: Mapped[str] = mapped_column(Text, default="")
-    # The line the lead wrote to be said aloud, off the end of `content` (slice 32a).
+    # The line the lead wrote to be said aloud, off the end of `content`.
     spoken: Mapped[str | None] = mapped_column(Text, default=None)
+    # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) on the report it hands an
+    # opener that went on (`_comes_later`): set by KOLONİ alone, never from an agent's words or a
+    # request. None for every other message.
+    record: Mapped[str | None] = mapped_column(Text, default=None)
+    # True where KOLONİ wrote it, though in an agent's name - a request or an answer it hands on
+    # as data (`team_requests` TO_LEAD, LATE): the page draws KOLONİ's frame of it only so. Set by
+    # KOLONİ alone; None for every other message (one from nobody is KOLONİ's by that alone).
+    by_koloni: Mapped[bool | None] = mapped_column(default=None)
     # An answer that thought, as its API gave it, to be sent back so (`StepResult.blocks`):
     # never shown, never edited; a "checked" message's rows (`checked`). None for every other.
     blocks: Mapped[dict | None] = mapped_column(JSON, default=None)
@@ -474,7 +364,7 @@ class Message(Base):
 
     @property
     def checked(self) -> list | None:
-        """A "checked" message's rows (`app.proof.Row`); None for every other message."""
+        """A "checked" message's rows (`app.checked.proof.Row`); None for every other message."""
         return (self.blocks or {}).get("rows") if self.role == "checked" else None
 
     @property
@@ -485,7 +375,7 @@ class Message(Base):
 
 
 class Attachment(Base):
-    """A file the user added to a message (slice 85b): kept as
+    """A file the user added to a message: kept as
     `runtime/attachments/<conversation>/<id>` (its text beside it, `<id>.txt`), never under
     the name it came with. Gone with its conversation."""
 
@@ -508,15 +398,17 @@ class Attachment(Base):
     # The agents it was handed to (spawn_agent, message_agent), by id.
     given_to: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # A picture's or video's: agent id -> what became of it for that agent's model, in words
-    # for its card ("shown to sonnet on Claude Code", "not shown to ...: why"; slice 85c).
+    # for its card ("shown to sonnet on Claude Code", "not shown to ...: why").
     shown_to: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The user's "Save these to the project too" (slice 23): the Lead saves it into
+    # The user's "Save these to the project too": the Lead saves it into
     # docs/attachments/, without a card (but for a name later turns obey).
     keep_in_project: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class ToolCall(Base):
+    """One tool call of an agent in a turn: its arguments, its result and where it stands."""
+
     __tablename__ = "tool_calls"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
@@ -546,6 +438,8 @@ class ToolCall(Base):
 
 
 class FileChange(Base):
+    """One change of a file by an agent in a turn: its before and after text, and its decision."""
+
     __tablename__ = "file_changes"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
@@ -565,13 +459,15 @@ class FileChange(Base):
     # Who did it: "koloni" ran it for an agent, or "cli" - a CLI agent in native mode
     # did it with a tool of its own and KOLONİ wrote it down afterwards.
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A file the user attached, saved into the project as it is (slice 85b): where KOLONİ
+    # A file the user attached, saved into the project as it is: where KOLONİ
     # keeps its bytes. Its shas are of those bytes; `after_content` is its text, or a line
     # that says what it is.
     after_from: Mapped[str | None] = mapped_column(Text, default=None)
 
 
 class Command(Base):
+    """One command an agent ran or asked to run in a turn: its output, and its card's decision."""
+
     __tablename__ = "commands"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
@@ -593,21 +489,21 @@ class Command(Base):
     # Who did it: "koloni" ran it for an agent, or "cli" - a CLI agent in native mode
     # did it with a tool of its own and KOLONİ wrote it down afterwards.
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A server (`npm run dev`): no timeout, the tool answers while it runs on (slice 42b).
+    # A server (`npm run dev`): no timeout, the tool answers while it runs on.
     keep_running: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Asked because a web tool was off and it reaches the internet (K-web-komut): no rule
+    # Asked because a web tool was off and it reaches the internet: no rule
     # covers it then, and its card offers none. Set by KOLONİ, never from a CLI's own words.
     web_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The first address on this machine it printed, KOLONİ's and model servers' ports aside.
     preview_url: Mapped[str | None] = mapped_column(Text, default=None)
-    # K-yargic: what the check of the user's words said of it (`schemas.Judged`); None: not
+    # What the check of the user's words said of it (`schemas.Judged`); None: not
     # checked. Set by KOLONİ, never from a CLI's own words.
     judged: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Coordination §4: what of it KOLONİ found disposable, {"what", "unasked"} (`schemas.
+    # What of it KOLONİ found disposable, {"what", "unasked"} (`schemas.
     # DisposableOut`); None: nothing. Set by KOLONİ, never from a CLI's own words.
     disposable: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # 0173 (cards measured): the family of why its card was asked, as the gate saw it then
-    # (`app.shell.cards.card_reason`); None: no card. Set by KOLONİ, never from an agent's words.
+    # The family of why its card was asked, as the gate saw it then (`app.shell.cards.card_reason`),
+    # measured since 0173; None: no card, or older. Set by KOLONİ, never from an agent's words.
     asked_reason: Mapped[str | None] = mapped_column(String(16), default=None)
     # When the user answered its card from the app's own page; None: no answer (none asked, or the
     # turn ended with it open).
@@ -618,6 +514,9 @@ class Command(Base):
 
 
 class AllowedCommand(Base):
+    """An "Always run" rule: a command prefix a chat runs unasked in one folder (`project_id`); one
+    per chat, folder and prefix."""
+
     __tablename__ = "allowed_commands"
     __table_args__ = (
         UniqueConstraint(
@@ -626,7 +525,7 @@ class AllowedCommand(Base):
     )
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
-    # The folder it was made in: a rule holds for its chat there only (slice 86a). Not a
+    # The folder it was made in: a rule holds for its chat there only. Not a
     # key, as on a memory record.
     project_id: Mapped[str] = mapped_column(String(32))
     prefix: Mapped[str] = mapped_column(String(200))
@@ -657,10 +556,10 @@ class WebRequest(Base):
 class AllowedWeb(Base):
     """What a conversation's turns do on the web without asking: search ("search", no
     host), or GET from one host ("host"). Kept apart from the allowed commands, so that
-    no host can ever be read as a command. K-tarayici-disari: "page" - a site the agent's
-    browser opens (a bare host name); kept on the project (`project_id`, no chat: A3), it
-    holds in all its chats (`commands.web_rules_here`) - on the chat in a chat of no
-    project - and `ask_first` has it asked every time all the same."""
+    no host can ever be read as a command. "page" is a site the agent's browser opens (a bare
+    host name); it is kept on the project (`project_id`, no chat), holds in all its chats
+    (`commands.web_rules_here`) - on the chat in a chat of no project - and `ask_first` has it
+    asked every time all the same."""
 
     __tablename__ = "allowed_web"
     __table_args__ = (
@@ -701,7 +600,7 @@ class Agent(Base):
     provider_mode: Mapped[str | None] = mapped_column(String(8), default=None)
     # The agent that opened it picked this model from the team guide, not its role.
     chosen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Why it picked that model, or the tier it gave (slice 81b), in the opener's own words:
+    # Why it picked that model, or the tier it gave, in the opener's own words:
     # one sentence. None when nothing was picked (or the agent goes on where it ran before).
     chosen_why: Mapped[str | None] = mapped_column(String(300), default=None)
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
@@ -723,7 +622,7 @@ class Agent(Base):
     status: Mapped[str] = mapped_column(String(12), default="running")
     report: Mapped[str | None] = mapped_column(Text, default=None)
     error: Mapped[str | None] = mapped_column(Text, default=None)
-    # K-devam-butce: the steps it was given on top of its limits, told to go on with none
+    # The steps it was given on top of its limits, told to go on with none
     # left (the user's Continue, the Lead's call), added up.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
@@ -766,7 +665,7 @@ class Agent(Base):
     # kept in memory (`app.workspace.claims`); this is only what the waiting agent shows.
     waiting_for: Mapped[dict | None] = mapped_column(JSON, default=None)
     # While its status is "queued" because its provider is full ({"provider", "at_work",
-    # "most"}); None at every other time (K-paralel-saglayici).
+    # "most"}); None at every other time.
     queued_on: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Where it changes files, once it has changed one (`app.workspace.copies`): {"state": "own"} in
     # a working copy of its own, "parent" in the copy of the agent it works for; in the
@@ -804,23 +703,23 @@ class Agent(Base):
     # What its report's Findings section said (`app.findings`): [{"what", "kind", "role"}].
     # [] where it said none; None where it had no such section (or no report).
     findings: Mapped[list | None] = mapped_column(JSON, default=None)
-    # K-devir-0: for a sub-agent, how many reading or searching calls it made before its
+    # For a sub-agent, how many reading or searching calls it made before its
     # first write (all of them, where it wrote nothing): KOLONİ's read_file / list_dir /
     # search / recall and a CLI's own reads as KOLONİ recorded them. None: not counted -
     # a lead, or a CLI whose reads are not seen (`app.teams.handoff.rediscovery`).
     rediscovery: Mapped[int | None] = mapped_column(Integer, default=None)
-    # L1: a sub-agent whose role writes finished with no file change on record
+    # A sub-agent whose role writes finished with no file change on record
     # (`app.checked.ledger.changed_nothing`). None: not judged so - every other agent.
     changed_nothing: Mapped[bool | None] = mapped_column(Boolean, default=None)
-    # K-devir-1: the ended agents of the project whose work its briefing carried ("Earlier
+    # The ended agents of the project whose work its briefing carried ("Earlier
     # on this", `app.teams.handoff.earlier_on`): their ids. None: nothing was carried.
     handed_from: Mapped[list | None] = mapped_column(JSON, default=None)
-    # K-skill-uyum: the skills its role had for it when it started - {"given": [names],
-    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before.
+    # The skills its role had for it when it started - {"given": [names],
+    # "left_out": {name: why}} (`skills.split`). None: its role had none, or from before this.
     skills: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # 27 / 93-C3: the CLI session its last native turn left ({"id", "under"}: what it was
+    # The CLI session its last native turn left ({"id", "under"}: what it was
     # started under, `ClaudeNativeClient._under`; Claude Code's - or Copilot's, with
-    # its "home" and what it has "spent" in all, 0.1.8), for its next turn - or a later turn's
+    # its "home" and what it has "spent" in all), for its next turn - or a later turn's
     # lead going on from it - to resume with only what is new. None: none.
     cli_session: Mapped[dict | None] = mapped_column(JSON, default=None)
 
@@ -862,8 +761,8 @@ class OwnRequest(Base):
     record apart from the agent it was made for, under the provider and model that were
     asked: what it spent is counted and priced there (`app.api.usage`), wherever the
     agent then ran. Its conversation is its run's, as an agent's is. One made with no turn
-    (the day's words, a recipe's draft, a role's guide: `app.providers.ask_own`) has no run
-    and no agent: Usage's "KOLONİ itself" (K-56)."""
+    (the day's words, a recipe's draft, a role's guide: `app.llm.providers.ask_own`) has no run
+    and no agent: Usage's "KOLONİ itself"."""
 
     __tablename__ = "own_requests"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -905,15 +804,16 @@ class Merge(Base):
     files: Mapped[list] = mapped_column(JSON)
     # Where the copy is on disk, for one that was kept ("interrupted"); None otherwise.
     kept_in: Mapped[str | None] = mapped_column(String, default=None)
-    # How the project's check command went on what was about to be taken: {"command",
-    # "state": "not_run" | "running" | "passed" | "failed", "exit_code", "output", and
-    # "stale" once the files moved after it ran}. None: the project had no check command.
+    # How the agent's own tests went, each part's runner narrowed to them, on what was about to
+    # be taken: {"command", "state": "not_run" | "running" | "passed" | "failed", "exit_code",
+    # "output", and "stale" once the files moved after it ran}. None: the agent wrote or changed
+    # no test file - nothing of its own to check.
     check: Mapped[dict | None] = mapped_column("check_state", JSON, default=None)
     # The commit of what was taken: {"state": "offered" | "committed" | "not_offered" (with
     # why as its message), "message", "sha", "holds": `git show --stat` of a made commit}.
     # None: none is offered.
     commit: Mapped[dict | None] = mapped_column("commit_state", JSON, default=None)
-    # K-dal-takim: of a line's work on a git branch of its own - {"name", "into", "conflicts",
+    # Of a line's work on a git branch of its own - {"name", "into", "conflicts",
     # "dirty", "note"} (`AgentRunner._merge_branch`). None: a copy's, taken in file by file.
     branch: Mapped[dict | None] = mapped_column("branch_state", JSON, default=None)
     # The room whose copy this is; None: an agent's own. (No foreign key: they go together.)
@@ -932,6 +832,9 @@ class ChannelMessage(Base):
     to_agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"))
     kind: Mapped[str] = mapped_column(String(8))  # task, report, message, reply, note, findings
     content: Mapped[str] = mapped_column(Text)
+    # KOLONİ's record of what the sub-agent did (`ledger.did`'s line) on a report it appended it
+    # to (`_see_through_*`): set by KOLONİ alone; None for every other message.
+    record: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
@@ -954,6 +857,8 @@ class Discussion(Base):
 
 
 class DiscussionMember(Base):
+    """One agent's place in a discussion: the order it speaks in, and whether it is still in."""
+
     __tablename__ = "discussion_members"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     discussion_id: Mapped[str] = mapped_column(ForeignKey("discussions.id"))
@@ -981,7 +886,7 @@ class Room(Base):
     """Two to six agents working on one goal at the same time, in one working copy. The user opens
     it, and it is the whole of its turn until it is over: then the turn's lead, who took no part, is
     given `told` and answers the user. Or an agent opens it, waits for it, and is given its record
-    as its call's answer. Rooms are gone since 0.1.10 (a discussion lets agents talk; sub-agents
+    as its call's answer. Rooms are no longer made (a discussion lets agents talk; sub-agents
     work at once, each in its own copy): this table and its members', items' and posts' are kept as
     they were - what was said there is the user's - and nothing writes them. An old chat's Lead
     still reads `told` (`_history`); migration 0193 ended any left running."""
@@ -996,12 +901,12 @@ class Room(Base):
     # "sharing": its members share the work out, a step each | "working" | "ended" |
     # "cancelled" (Stop, or its turn failed under it) | "interrupted" (a restart)
     status: Mapped[str] = mapped_column(String(12), default="sharing")
-    # 29c: the user paused it while it runs - its members take no step and post nothing, and
+    # The user paused it while it runs - its members take no step and post nothing, and
     # its clock stands, until Resume.
     paused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # K-oda-izle: of a room the user opened: "on" while they let the turn's Lead follow it, as an
+    # Of a room the user opened: "on" while they let the turn's Lead follow it, as an
     # opener does; "stopped" once the Lead follows it no further, whatever they say; else "off".
-    # (R178: and of one an agent opened, "on" while that opener follows it.)
+    # (and of one an agent opened, "on" while that opener follows it.)
     lead_follows: Mapped[str] = mapped_column(String(8), default="off", server_default="off")
     # agreed | budget | ended_by_user | ended_by_opener | too_few; None while it runs or when
     # cut off
@@ -1014,9 +919,9 @@ class Room(Base):
     max_posts: Mapped[int | None] = mapped_column(Integer, default=None)
     max_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
     max_minutes: Mapped[int | None] = mapped_column(Integer, default=None)
-    # B-390: the tokens held against its budget - all its members' steps sent and wrote while
-    # it ran, and its opener's while it followed it (K-oda-lead: the column's name is from
-    # then). None: none reported.
+    # The tokens held against its budget - all its members' steps sent and wrote while
+    # it ran, and its opener's while it followed it (the column keeps its older name).
+    # None: none reported.
     tokens: Mapped[int | None] = mapped_column("opener_tokens", Integer, default=None)
     # Its minutes: the seconds counted so far, and since when they are being counted
     # now (None: its clock stands - it is over, or only kept waiting for places).
@@ -1029,6 +934,8 @@ class Room(Base):
 
 
 class RoomMember(Base):
+    """One agent of a room (no longer made; kept as it was), in the order the user named them."""
+
     __tablename__ = "room_members"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id"), index=True)
@@ -1098,18 +1005,18 @@ class BoardPost(Base):
     content: Mapped[str] = mapped_column(Text)
     seq: Mapped[int] = mapped_column(Integer)  # 1, 2, 3... in the order they were written
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # K-not-oda: the team whose notebook it is on, its name as it was then; None: the whole
+    # The team whose notebook it is on, its name as it was then; None: the whole
     # turn's (no teams, the Lead's, the user's, KOLONİ's).
     team_id: Mapped[str | None] = mapped_column(String(32), default=None)
     team: Mapped[str | None] = mapped_column(String(60), default=None)
     # A team lead's note for every team's agents.
     everyone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # KOLONİ's own: the continuation note it writes as a turn ends (G7); `agent_id` is None.
+    # KOLONİ's own: the continuation note it writes as a turn ends; `agent_id` is None.
     koloni: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class ShownFile(Base):
-    """A file of the project an agent put before the user with `show` (`app.views`)."""
+    """A file of the project an agent put before the user with `show` (`app.workspace.views`)."""
 
     __tablename__ = "shown_files"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1126,11 +1033,9 @@ class ShownFile(Base):
 class Memory(Base):
     """Something kept for later turns of a project: a note in the journal (searched, never
     handed out unasked) or a fact in the core (given to every agent that starts work).
-
     The model says only the text, the subject and the file lines it rests on; every other
     field here is written by KOLONİ. Nothing is deleted: a record is superseded or
-    rejected, and who decided that and when stays on it.
-    """
+    rejected, and who decided that and when stays on it."""
 
     __tablename__ = "memories"
     __table_args__ = (
@@ -1147,7 +1052,7 @@ class Memory(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
     # "note" | "fact" | "preference": a line the summariser suggests for the user's
-    # preferences (22b), waiting ("proposed") until the user adds it or says not now.
+    # preferences, waiting ("proposed") until the user adds it or says not now.
     tier: Mapped[str] = mapped_column(String(12))
     text: Mapped[str] = mapped_column(Text)
     # The subject, as written, and as it is compared (case and spacing evened out).
@@ -1182,7 +1087,7 @@ class Memory(Base):
     decided_by: Mapped[str | None] = mapped_column(String(8), default=None)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
     # What that last decision was: "written" | "feedback" (the user's words at a card asking
-    # for changes, K-devir-2) | "approved" | "corrected" | "confirmed" | "restored" |
+    # for changes) | "approved" | "corrected" | "confirmed" | "restored" |
     # "rejected" | "removed", or "replaced" for a record another one took the place of.
     # None for a decision from before this was kept: it is not guessed.
     decided_how: Mapped[str | None] = mapped_column(String(12), default=None)
@@ -1192,8 +1097,9 @@ class Memory(Base):
 
 
 class UserPreferences(Base):
-    """The user's own preferences (22b): one text, written by the user, given to every agent
-    in every project before the project's rules. One row, id 1; made when first saved."""
+    """The user's own preferences: one text, written by the user, given to every agent in every
+    project before the project's rules; and the Judge model KOLONİ's judges ask. One row, id 1;
+    made when first saved."""
 
     __tablename__ = "user_preferences"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1212,20 +1118,20 @@ class Question(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"))
-    # None: a card of the turn's own, under no call (K-yavas: its Orchestrator's model is slow).
+    # None: a card of the turn's own, under no call (its Orchestrator's model is slow).
     tool_call_id: Mapped[str | None] = mapped_column(ForeignKey("tool_calls.id"))
     question: Mapped[str] = mapped_column(Text)
     options: Mapped[list] = mapped_column(JSON)  # choices offered; empty for a free answer
     # KOLONİ's own question, not the agent's: may this tool run? Its options are all there
     # is to say - any answer but the yes among them is a no.
     leave: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # "pending" | "answered" | "cancelled" | "interrupted" | "superseded" (G5.4: answered, but
+    # "pending" | "answered" | "cancelled" | "interrupted" | "superseded" (answered, but
     # the work it asked about changed since: asked again)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     answer: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
     answered_at: Mapped[datetime | None] = mapped_column(default=None)
-    # The Lead answered it for the user, who was away, and said why (K-vekil-karar); None: it
+    # The Lead answered it for the user, who was away, and said why; None: it
     # did not. `seen_at`: when the user looked at that and said OK.
     lead_why: Mapped[str | None] = mapped_column(Text, default=None)
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
@@ -1254,7 +1160,7 @@ class Provider(Base):
     for_agents: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     note: Mapped[str | None] = mapped_column(String(300), default=None)
     models: Mapped[list | None] = mapped_column(JSON, default=None)
-    # What KOLONİ learned sending a model an attachment (slice 85b): {model: {"image": true,
+    # What KOLONİ learned sending a model an attachment: {model: {"image": true,
     # "video": false}} - taken, or refused. Not in `models`: the page saves those rows whole.
     tried_inputs: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Copilot on GitHub's plan: what its account offered when last asked (`app.llm.copilot_offers`,
@@ -1267,7 +1173,7 @@ class Provider(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # The most agents at work on it at the same time, in the whole app. None: no limit.
     max_running: Mapped[int | None] = mapped_column(Integer, default=None)
-    # Slice 81c. A key that is a plan (credits): its runs count no money.
+    # A key that is a plan (credits): its runs count no money.
     plan: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # A subscription's plan share (50-100) from which its picks go one tier lower.
     step_down_at: Mapped[int | None] = mapped_column(Integer, default=None)
@@ -1281,7 +1187,7 @@ class Provider(Base):
 
 
 class Category(Base):
-    """A label the Agents page finds roles by (slice 63b): a role's `kind` is its key. It
+    """A label the Agents page finds roles by: a role's `kind` is its key. It
     changes no team's stages; it goes only while no role is in it."""
 
     __tablename__ = "categories"
@@ -1293,6 +1199,9 @@ class Category(Base):
 
 
 class Role(Base):
+    """An agent role: its tools, model and limits. An agent opened in it copies the tools and MCP
+    servers when it starts; its step and token limits it reads from the role as they stand now."""
+
     __tablename__ = "roles"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
@@ -1306,23 +1215,23 @@ class Role(Base):
     # The model agents in this role use; None means the conversation's.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
-    # K-rol-model-sirasi: the models its agents are tried on first, in the user's order
+    # The models its agents are tried on first, in the user's order
     # ({"provider_id", "model_id"}); one not had now (past its limit, down, not to be picked)
     # is passed over for the next, and after them come the role's own model, then its tier
     # (`app.teams.team.would_run`). None or empty: none.
     models: Mapped[list | None] = mapped_column(JSON, default=None)
     # Where the role has no model of its own: always the first model the user gave this tier
     # ("fast" | "balanced" | "strongest") among what may be picked for the role - the user's
-    # rule, the Lead cannot change it; "conversation": the conversation's model, as before
-    # slice 81b. None: the Lead picks one for each job, from `tier_min` to `tier_max`
+    # rule, the Lead cannot change it; "conversation": the conversation's model.
+    # None: the Lead picks one for each job, from `tier_min` to `tier_max`
     # (None: fast, strongest), balanced where it says none.
     tier: Mapped[str | None] = mapped_column(String(16), default=None)
     tier_min: Mapped[str | None] = mapped_column(String(10), default=None)
     tier_max: Mapped[str | None] = mapped_column(String(10), default=None)
-    # Its category's key (`Category`, slice 63b): "plan", "build", "data", "ml", "ops", "check",
+    # Its category's key (`Category`): "plan", "build", "data", "ml", "ops", "check",
     # "write" (built-in roles) or one of the user's own; a team's lead's is "lead", in no category.
     kind: Mapped[str] = mapped_column(String(40), default="build", server_default="build")
-    # Off: no agent opens it unless the user names it in the turn's message (slice 62).
+    # Off: no agent opens it unless the user names it in the turn's message.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     teams: Mapped[list["Team"]] = relationship(
         secondary="role_teams", lazy="selectin", order_by="[Team.created_at, Team.id]"
@@ -1344,11 +1253,11 @@ class Role(Base):
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The skills (their names) its agents are given (`app.extensions.skills`).
     skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # K-bilgi: the knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
+    # The knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
     # (its whole guide at each step); "map": where its guide is. Replaced whole, not changed in
     # place (a JSON field changed in place is not seen).
     knows: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # 89g: also offered to a Claude Code or Copilot Lead as one of its own sub-agents: cheaper,
+    # Also offered to a Claude Code or Copilot Lead as one of its own sub-agents: cheaper,
     # but no agent of KOLONİ's - it stops only with its Lead. Off unless the user turns it on.
     inside_cli: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
@@ -1380,10 +1289,10 @@ class Role(Base):
 
 
 class ProjectKnowledge(Base):
-    """K-bilgi: what the agents of a project can look things up in - a topic, its sources and how
-    it is learned (`app.knowledge`); roles use it by `Role.knows`. Its guide is in the project's
+    """What the agents of a project can look things up in - a topic, its sources and how it is
+    learned (`app.memory.knowledge`); roles use it by `Role.knows`. Its guide is in the project's
     `.koloni/knowledge/<topic>/`. No project: in every project - an expert's knowledge from before
-    K-bilgi (roles have no project), or one an agent made in a chat with no folder."""
+    the Knowledge page (roles have no project), or one an agent made in a chat with no folder."""
 
     __tablename__ = "knowledge"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1395,7 +1304,7 @@ class ProjectKnowledge(Base):
     sources: Mapped[list] = mapped_column(JSON)
     max_pages: Mapped[int] = mapped_column(Integer)
     max_usd: Mapped[float] = mapped_column(Float)
-    # K-bilgi-repo: a repository's code files new to its guide a learning reads at most.
+    # A repository's code files new to its guide a learning reads at most.
     max_code_files: Mapped[int] = mapped_column(Integer, default=100, server_default="100")
     learn_with: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), default=None)
     removed: Mapped[list] = mapped_column(JSON, default=list)
@@ -1406,7 +1315,7 @@ class ProjectKnowledge(Base):
 
 
 class NotesOffer(Base):
-    """K-bilgi 6: what turns found for a project's Project notes (`app.project_notes`), waiting for
+    """What turns found for a project's Project notes (`app.memory.project_notes`), waiting for
     the user's word on a card under the last watched turn that added to it - never holding a turn.
     One waits at a time in a project: a turn nobody watches adds its items to it."""
 
@@ -1436,20 +1345,20 @@ class NotesOffer(Base):
 
 
 class Team(Base):
-    """A group of roles a conversation can work with (slice 62): a role may be in many."""
+    """A group of roles a conversation can work with: a role may be in many."""
 
     __tablename__ = "teams"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # Slice 63a. Its lead: a role of kind "lead" (`roles.LEAD_KIND`), made and deleted with
-    # it, in no list of roles; it is to run the team beside another one (84b), and runs nothing
-    # yet. Off: the Lead always runs the team itself.
+    # Its lead: a role of kind "lead" (`roles.LEAD_KIND`), made and deleted with
+    # it, in no list of roles; it runs the team where the chat has another team too.
+    # Off: the Lead always runs the team itself.
     lead_role_id: Mapped[str | None] = mapped_column(String(32), default=None)
     lead_on: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # Whether the Lead may pick this team itself, where it decides a chat's teams (84b).
+    # Whether the Lead may pick this team itself, where it decides a chat's teams.
     lead_may_pick: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # Slice 84a: the recipe it runs by where a chat picks none (84b); one of KOLONİ's, not a
+    # The recipe it runs by where a chat picks none; one of KOLONİ's, not a
     # folder's.
     default_recipe_id: Mapped[str | None] = mapped_column(
         ForeignKey("recipes.id", ondelete="SET NULL"), default=None
@@ -1460,8 +1369,8 @@ class Team(Base):
 
 
 class Recipe(Base):
-    """The steps of a piece of work (slice 84a): who does each, what runs at once, where it
-    loops back and how it ends, as `app.recipes` checks them. A ready one is copied, never
+    """The steps of a piece of work: who does each, what runs at once, where it
+    loops back and how it ends, as `app.teams.recipes` checks them. A ready one is copied, never
     changed. A folder's own are files of its `.koloni/recipes/`, not rows."""
 
     __tablename__ = "recipes"
@@ -1474,8 +1383,8 @@ class Recipe(Base):
 
 
 class ConversationTeam(Base):
-    """A team a chat works with, and its recipe (slice 84b): the user's in Manual, the Lead's
-    where it decides: whose roles its agents may open (`app.roles.closed`)."""
+    """A team a chat works with, and its recipe: the user's in Manual, the Lead's
+    where it decides: whose roles its agents may open (`app.teams.roles.closed`)."""
 
     __tablename__ = "conversation_teams"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1485,11 +1394,11 @@ class ConversationTeam(Base):
     team_id: Mapped[str] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
     # None: the team's default recipe.
     # shortcut: one of KOLONİ's only - a folder's own (.koloni/recipes) are files, not rows; let
-    # a row name one when 84b-2 runs recipes and a folder's are wanted in a chat.
+    # a row name one when a folder's recipes are wanted in a chat.
     recipe_id: Mapped[str | None] = mapped_column(
         ForeignKey("recipes.id", ondelete="SET NULL"), default=None
     )
-    # K-tarifsiz: the user's "No recipe" in this chat - not even the team's default; its lead
+    # The user's "No recipe" in this chat - not even the team's default; its lead
     # splits the work itself. Never with a `recipe_id`.
     # shortcut: the user's in Manual only - the Lead's pick_teams cannot say it; add it there
     # if Lead decides should run a team with no recipe though it has a default.
@@ -1498,13 +1407,13 @@ class ConversationTeam(Base):
     # The Lead's reason for its pick; None for the user's.
     why: Mapped[str | None] = mapped_column(Text, default=None)
     position: Mapped[int] = mapped_column(Integer)
-    # Where its recipe's run is (slice 84b-2, `app.teams.recipe_run`): its turn, its step, rounds
+    # Where its recipe's run is (`app.teams.recipe_run`): its turn, its step, rounds
     # back, the step's agents and how it stands. None: not run yet.
     state: Mapped[dict | None] = mapped_column(JSON, default=None)
 
 
 class TeamStage(Base):
-    """One of a team's stages, in its order (slice 63a): a role of the team sits in one."""
+    """One of a team's stages, in its order: a role of the team sits in one."""
 
     __tablename__ = "team_stages"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1516,6 +1425,8 @@ class TeamStage(Base):
 
 
 class RoleTeam(Base):
+    """A role's place in a team, and the stage (`stage_id`) it sits in there."""
+
     __tablename__ = "role_teams"
     role_id: Mapped[str] = mapped_column(
         ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True
@@ -1531,7 +1442,7 @@ class RoleTeam(Base):
 
 class Skill(Base):
     """A skill in the shape Claude Code reads (a SKILL.md and files beside it), copied
-    into KOLONİ's own store (`app.skills`): what its source becomes later is not it."""
+    into KOLONİ's own store (`app.extensions.skills`): what its source becomes later is not it."""
 
     __tablename__ = "skills"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1554,14 +1465,14 @@ class Skill(Base):
     hashes: Mapped[dict] = mapped_column(JSON)
     # The user's leave for its scripts to run without asking.
     scripts_run_unasked: Mapped[bool] = mapped_column(Boolean, default=True)
-    # K-skill-uyum: off on the Tools page, it is given to no role's agent.
+    # Off on the Tools page, it is given to no role's agent.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class McpServer(Base):
     """A program on this machine that speaks MCP over stdio, added by the user: its tools
-    are offered to the agents of the roles that name it (`app.mcp_client`)."""
+    are offered to the agents of the roles that name it (`app.extensions.mcp_client`)."""
 
     __tablename__ = "mcp_servers"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1580,22 +1491,23 @@ class McpServer(Base):
     read_at: Mapped[datetime | None] = mapped_column(default=None)
     read_error: Mapped[str | None] = mapped_column(Text, default=None)
     # Its program and scripts that lie in a folder agents write in, {full path: sha256}, as
-    # they were when the user said to start it anyway (97): changed, it is asked about again.
+    # they were when the user said to start it anyway: changed, it is asked about again.
     trusted_files: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # Slice 92: until the user trusts it every call of it is asked about, at every level and
-    # whatever its tools' marks. One added before is trusted (migration 0113).
+    # Until the user trusts it every call of it is asked about, at every level and
+    # whatever its tools' marks. One added before trust was asked is trusted (migration 0113).
     trusted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=true())
-    # Switched off on the Tools page: given to no agent; its marks and trust stay (0145).
+    # Switched off on the Tools page: given to no agent; its marks and trust stay. Before 0145: on.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(default=now)
 
     @property
     def env_names(self) -> list[str]:
+        """The names of its variables, sorted - the only part of `env` a client is given."""
         return sorted(self.env or {})
 
 
 class OwnCommand(Base):
-    """A slash command the user saved (slice 53): `/name args` puts its template in the
+    """A slash command the user saved: `/name args` puts its template in the
     message box, `{args}` replaced; with a role, as that role's task."""
 
     __tablename__ = "own_commands"
@@ -1628,7 +1540,7 @@ class Price(Base):
 
 
 class LimitReading(Base):
-    """What an account last said of its plan (`app.limits`): Claude Code's from its runs,
+    """What an account last said of its plan (`app.llm.limits`): Claude Code's from its runs,
     Codex's from "Check now". Kept so that a restart does not forget it."""
 
     __tablename__ = "limit_readings"
@@ -1640,6 +1552,8 @@ class LimitReading(Base):
 
 
 class Event(Base):
+    """One event of a conversation: its `type` and `payload`."""
+
     __tablename__ = "events"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
@@ -1650,7 +1564,7 @@ class Event(Base):
 
 
 class BacklogTask(Base):
-    """One task of a project's backlog (slice 52). What an agent adds is "proposed", and
+    """One task of a project's backlog. What an agent adds is "proposed", and
     what it would change waits in `pending`: both wait for the user's word. Its
     `assessment` is an agent's opinion, written at once; "done" is only ever the user's."""
 
@@ -1665,14 +1579,14 @@ class BacklogTask(Base):
     status: Mapped[str] = mapped_column(String(10), default="todo")
     # The user's order within the project, 0 first; listed after priority.
     position: Mapped[int] = mapped_column(Integer)
-    # The chat it waits or works in - or worked in last (0.1.8, Do in chat; a night's job's own
+    # The chat it waits or works in - or worked in last (Do in chat; a night's job's own
     # chat); not a key, as on a memory record.
     conversation_id: Mapped[str | None] = mapped_column(String(32), default=None)
     created_by: Mapped[str] = mapped_column(String(8))  # user | agent
     pending: Mapped[dict | None] = mapped_column(JSON, default=None)
     assessment: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # A job of a night's run while the user was away (slice 106), and how it came out there:
+    # A job of a night's run while the user was away, and how it came out there:
     # waits (for the user's word), failed (`away_why` says why) or done; None while it is to
     # do or at work.
     away_run_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
@@ -1691,11 +1605,11 @@ class BacklogTask(Base):
     # the Lead's word at Full auto - or None, "lead_why", "seen": the user's OK of that word}.
     # None: not the Scout's. Replaced whole, as `flow` is.
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # 0.1.8: the story it is of (`Story`), None for one of no story - not a key, as
+    # The story it is of (`Story`), None for one of no story - not a key, as
     # `conversation_id` is not; and whether it is a task or a bug.
     story_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
     kind: Mapped[str] = mapped_column(String(4), default="task", server_default="task")
-    # 0.1.10: its notebook, as a story's, where it is of no story (`stories.notebook_of`).
+    # Its notebook, as a story's, where it is of no story (`stories.notebook_of`).
     notes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
 
     @property
@@ -1705,15 +1619,17 @@ class BacklogTask(Base):
 
     @property
     def after(self) -> list[str]:
+        """The ids of the tasks it waits for (`flow["after"]`); [] for none."""
         return (self.flow or {}).get("after") or []
 
     @property
     def stuck(self) -> str | None:
+        """Why it is blocked (`flow["stuck"]`); None: it is not."""
         return (self.flow or {}).get("stuck")
 
 
 class Goal(Base):
-    """0.1.8: what a few stories of a project's To-do are for together - shown with how many
+    """What a few stories of a project's To-do are for together - shown with how many
     of them are done; nothing runs by it."""
 
     __tablename__ = "goals"
@@ -1727,8 +1643,8 @@ class Goal(Base):
 
 
 class Story(Base):
-    """0.1.8: To-do tasks and bugs that go on together - their state comes from them
-    (`app.stories.story_state`); done only by the user's Close the story (`closed_at`)."""
+    """To-do tasks and bugs that go on together - their state comes from them
+    (`app.todo.stories.story_state`); done only by the user's Close the story (`closed_at`)."""
 
     __tablename__ = "stories"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1746,7 +1662,7 @@ class Story(Base):
 
 
 class AwayRun(Base):
-    """While the user is away (slice 106): the jobs the Lead put on its card, the places kept
+    """While the user is away: the jobs the Lead put on its card, the places kept
     out and the limits - "planned" until the user's Start, "running" through the night, then
     "ended" (`why`: what stopped it, None when every job was looked at) - or "dismissed"."""
 
@@ -1766,13 +1682,13 @@ class AwayRun(Base):
     started_at: Mapped[datetime | None] = mapped_column(default=None)
     ended_at: Mapped[datetime | None] = mapped_column(default=None)
     why: Mapped[str | None] = mapped_column(Text, default=None)
-    # When its report was first on the user's screen: KOLONİ opened after the night goes to
-    # it until then (the morning), and not again.
+    # Its report first on the user's screen (KOLONİ opened goes to it until then, not again).
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
-    # What tried a place kept out, refused: [{"task_id", "what"}].
-    tried: Mapped[list] = mapped_column(JSON, default=list)
+    tried: Mapped[list] = mapped_column(JSON, default=list)  # kept out, refused: {task_id, what}
     # What its chat had spent at Go away: not counted to its money (`app.nights.away.spent`).
     spent_before: Mapped[float | None] = mapped_column(Float, default=None)
+    # Go away's "Your word for tonight", stripped; None: the box was empty, or it is an offer.
+    word: Mapped[str | None] = mapped_column(Text, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

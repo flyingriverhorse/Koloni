@@ -1,3 +1,8 @@
+"""Routes for a question an agent asked the user: the answer, the "Decided for you" OK and
+Change, Change and redo, and the typing ping. An answer is the user's word - and where a
+question asks leave for a tool, their yes: it is taken only from the app's own page, not from a
+command an agent runs against the app's address."""
+
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -22,15 +27,19 @@ DECISION_TIMEOUT = 5.0
 async def answer(
     question_id: str, body: AnswerIn, request: Request, session: Session = Depends(get_session)
 ):
+    """The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
+    options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
+    takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
+    the question is no longer waiting for an answer."""
     question = session.get(Question, question_id)
     if question is None:
         raise HTTPException(404, "question not found")
     text = body.answer.strip()
     if not text:
         raise HTTPException(422, "the answer is empty")
-    # B-326: a card of KOLONİ's own (`leave`) takes one of its options, as written there, and
+    # A card of KOLONİ's own (`leave`) takes one of its options, as written there, and
     # nothing else - a step failed card asked again at once for any other word - but where it
-    # offers Ask for changes, the user's own words are that (B-112; the page sends "Ask for
+    # offers Ask for changes, the user's own words are that (the page sends "Ask for
     # changes: <words>"). shortcut: the "Who checks?" card's names past its six buttons ("Or
     # write one of") are refused here too; put them in its options when a team has that many.
     if question.leave and question.options and "Ask for changes" not in question.options:
@@ -51,15 +60,16 @@ async def answer(
         session.refresh(question)
         if question.status != "pending" or asyncio.get_running_loop().time() > deadline:
             break
-    # (Superseded: heard, and its card asked again at once - G5.4.)
+    # (Superseded: heard, and its card asked again at once.)
     if question.status not in ("answered", "superseded"):
         # Stop got there first: the agent never saw the answer.
         raise HTTPException(409, "this question is no longer waiting for an answer")
     return question_out(question)
 
 
-# "Decided for you" (K-vekil-karar): what the Lead answered for the user while they were away.
+# "Decided for you": what the Lead answered for the user while they were away.
 def _decided(session: Session, question_id: str) -> Question:
+    """A question the Lead answered for the user that they have not looked at; 404 or 409 else."""
     question = session.get(Question, question_id)
     if question is None or question.lead_why is None:
         raise HTTPException(404, "the Lead decided nothing by that id")
@@ -85,6 +95,7 @@ def _seen(request: Request, session: Session, question: Question) -> dict:
 # (async: the bus and the runner are the event loop's, not a worker thread's)
 @router.post("/questions/{question_id}/ok", response_model=QuestionOut)
 async def ok(question_id: str, request: Request, session: Session = Depends(get_session)):
+    """The user's OK of what the Lead answered for them: it leaves "Decided for you"."""
     return _seen(request, session, _decided(session, question_id))
 
 
@@ -125,7 +136,7 @@ async def redo(
 
 @router.post("/questions/{question_id}/typing", status_code=204)
 async def typing(question_id: str, request: Request):
-    """☾ Away: the user types this question's answer - the Lead does not decide it for them
+    """Away: the user types this question's answer - the Lead does not decide it for them
     until `TYPING_HOLD_SECONDS` after the last such word (a ping nobody waits on is nothing)."""
     request.app.state.runner.typing(question_id)
     return Response(status_code=204)

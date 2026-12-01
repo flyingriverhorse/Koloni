@@ -8,7 +8,8 @@ Fails (exit 1) on:
 - a link in README.md, SECURITY.md or CHANGELOG.md to a file that is not there;
 - a file a diagram (docs/diagrams/*.drawio) names in its "From:" line that is gone, or a diagram
   with no such line (one saved compressed has none: save it uncompressed);
-- a setting the guide's settings pages name that the app's Settings page does not show;
+- a setting the guide's settings pages name that the app's Settings page, or its Project page,
+  does not show;
 - a guide's Changelog page (docs/changelog.md) that is not CHANGELOG.md's: it is made from it,
   and written anew here before the build - commit it.
 
@@ -32,17 +33,20 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "runtime" / "site"
 ROOT_DOCS = ("README.md", "SECURITY.md", "CHANGELOG.md")
-GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md")
-# The Settings page and the section files it shows (This chat's rows are the chat's sheet, The app's
-# Voice the voice controls').
+GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md", "docs/use/project-page.md")
+# The Settings page and the section files it shows (one list since 0.1.11: Voice the voice
+# controls', the six with a Save AppSections'; a plain chat's own runs window), and the
+# Project page (0.1.11), which opens in a window of its own.
 APP_SETTINGS = (
     "frontend/src/shell/Settings.tsx",
+    "frontend/src/shell/AppSections.tsx",
     "frontend/src/shell/ProjectSettings.tsx",
+    "frontend/src/shell/ProjectPage.tsx",
     *sorted(
         str(p.relative_to(ROOT).as_posix())
         for p in (ROOT / "frontend/src/shell/sections").glob("*.tsx")
     ),
-    "frontend/src/chat/ChatSheet.tsx",
+    "frontend/src/chat/ChatRuns.tsx",
     "frontend/src/voice/VoiceControls.tsx",
     "frontend/src/shell/Backup.tsx",
     "frontend/src/shell/DeleteProject.tsx",
@@ -54,9 +58,10 @@ APP_SETTINGS = (
 )
 # Bold names in those tables that are not settings on the Settings page.
 NOT_SETTINGS = {
-    "this chat": "a level's name (Three levels)",
-    "this project": "a level's name (Three levels)",
-    "the app": "a level's name (Three levels)",
+    "this chat": "a level's name (before 0.1.11)",
+    "this project": "a level's name (before 0.1.11)",
+    "the app": "a level's name (before 0.1.11)",
+    "agents": "a page of its own (all-settings.md, Other pages)",
     "tools": "a page of its own (all-settings.md, Other pages)",
     "knowledge": "a page of its own (all-settings.md, Other pages)",
     "to-do": "a page of its own (all-settings.md, Other pages)",
@@ -65,6 +70,7 @@ NOT_SETTINGS = {
 
 
 def norm(text: str) -> str:
+    """A label as it is compared: lower-cased, white space collapsed, a curly apostrophe plain."""
     return " ".join(text.replace("’", "'").split()).casefold()
 
 
@@ -72,12 +78,15 @@ def norm(text: str) -> str:
 
 
 class _Page(HTMLParser):
+    """One HTML page's ids and links: `a` and `link` hrefs, and `img` srcs."""
+
     def __init__(self) -> None:
         super().__init__()
         self.ids: set[str] = set()
         self.links: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Record an element's id (or an `a` name) and its link, if it has one."""
         for name, value in attrs:
             if value is None:
                 continue
@@ -95,6 +104,8 @@ def parse_page(text: str) -> tuple[set[str], list[str]]:
 
 
 def _target(site: Path, page: Path, path: str) -> Path:
+    """The file in the built site a link's path leads to (a folder's `index.html`).
+    With no path, the `page` itself."""
     target = (page.parent / unquote(path)).resolve() if path else page
     if path.endswith("/") or target.is_dir():
         target = target / "index.html"
@@ -102,6 +113,8 @@ def _target(site: Path, page: Path, path: str) -> Path:
 
 
 def broken_links(site: Path) -> list[str]:
+    """Each link in the built site to a page or #anchor that is not there, as a problem line.
+    A link with a scheme, or starting with `//`, is not checked; nor is the site's own 404.html."""
     pages = {p.resolve(): parse_page(p.read_text(encoding="utf-8")) for p in site.rglob("*.html")}
     problems = []
     for page, (_, links) in pages.items():
@@ -152,6 +165,9 @@ _LOCAL_LINK = re.compile(
 
 
 def _linked(found: re.Match) -> str:
+    """A link of CHANGELOG.md as the guide's page has it (`_LOCAL_LINK`): code is left as it is.
+    A link to a docs/ file is made one of the guide's own pages; any other file's is made the
+    repository's on GitHub (`REPOSITORY`)."""
     if found[1]:
         return found[0]
     path = found[2]
@@ -179,6 +195,7 @@ def stale_changelog(root: Path) -> list[str]:
 
 
 def missing_files(root: Path, names: tuple[str, ...]) -> list[str]:
+    """The local links in these Markdown files (`names`, under `root`) that lead to no file."""
     problems = []
     for name in names:
         doc = root / name
@@ -208,6 +225,8 @@ def diagram_sources(text: str) -> list[str]:
 
 
 def stale_diagrams(root: Path) -> tuple[list[str], int]:
+    """The diagrams (docs/diagrams/*.drawio) that have no "From:" line or name a file that is gone.
+    Returns those as problem lines, and how many diagrams there are."""
     problems = []
     drawings = sorted((root / "docs" / "diagrams").glob("*.drawio"))
     for drawing in drawings:
@@ -230,10 +249,13 @@ _APP_LABELS = (
     re.compile(r"type=\"(?:checkbox|radio)\".*?/>\s*(?:\{' '\}\s*)?(?:<span>\s*)?([^<{]+)", re.S),
     re.compile(r"<(?:h2|h3|h4|legend|label)\b[^>]*>([^<{]+)<"),
     re.compile(r"^\s*\['[\w-]+', '([^']+)'\],?$", re.M),
+    # (a row described by a table of its own: AppRows' whole numbers, 0.1.11)
+    re.compile(r"^\s*label: '([^']+)',$", re.M),
 )
 
 
 def app_labels(source: str) -> set[str]:
+    """The labels the app's source text writes on its pages (`_APP_LABELS`)."""
     return {m.strip() for rx in _APP_LABELS for m in rx.findall(source) if m.strip()}
 
 
@@ -259,6 +281,9 @@ def guide_labels(markdown: str) -> list[str]:
 
 
 def label_problems(root: Path) -> tuple[list[str], list[str]]:
+    """Compare the guide's settings names with the app's labels: (problems, warnings).
+    The problems are the guide's names (but those in `NOT_SETTINGS`) that the app shows nowhere. The
+    warnings are the app's labels the guide never names, sorted."""
     app = {
         norm(label): label
         for name in APP_SETTINGS
@@ -278,12 +303,16 @@ def label_problems(root: Path) -> tuple[list[str], list[str]]:
 
 
 def build() -> None:
+    """Build the site with `zensical build`: this Python's own Zensical, else the one on PATH.
+    CalledProcessError where the build fails."""
     # This Python's own Zensical first: verify.ps1 runs without the venv on PATH.
     zensical = shutil.which("zensical", path=str(Path(sys.executable).parent)) or "zensical"
     subprocess.run([zensical, "build"], cwd=ROOT, check=True)
 
 
 def main() -> int:
+    """Check the guide, one line for each check; 1 if any fails or no site is built, else 0.
+    A failed build is not caught: `build` raises."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--no-build", action="store_true", help="check runtime/site as it is")
     args = parser.parse_args()

@@ -54,6 +54,8 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.db.settings_models import app_settings
+from app.llm import raw
 from app.nights import away
 from app.shapes.schemas import ChatTeamOut
 from app.shell.commands import PATCH, names_standing, writes_git_config
@@ -80,7 +82,7 @@ from app.workspace.project_view import LINK as STANDING_LINK
 from app.workspace.project_view import _is_link, hooks_folder
 from app.workspace.project_view import standing as standing_files
 
-# Measured 29 Oct (R115): `npm ci` / `uv venv` in a copy empty the project's own node_modules /
+# Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
 # any copy - whole or of one part - is the sign of such an install, so it is taken only on the
 # user's word (`_root_lock`). shortcut: a plain `npm install` at the root is not measured
@@ -102,9 +104,11 @@ NEW_ON_BOTH = "both sides made it anew: there is nothing both started from"
 NO_DIFF = "there is no diff to show of it, and the project holds another file there"
 NOT_BY_LINE = "changed in the project meanwhile, and not merged line by line: {why}"
 
-CHECK_PRESS_RUN = "below Full auto it runs only when you say: press Run the test before you Take in"
-# ...and as a merge stored before the card's word became Take in says it.
-CHECK_PRESS_RUN_WAS = CHECK_PRESS_RUN.replace("before you Take in", "before you Apply")
+# The card's Run the test is no more - its note on a card stored with it ("... before you Take
+# in", and "Apply" before that was the card's word) is dropped from a kept card (`_check_is_over`).
+CHECK_PRESS_RUN_WAS = (
+    "below Full auto it runs only when you say: press Run the test before you Apply"
+)
 
 # A card shows the diffs of this many of a branch's files; the rest by name.
 # shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
@@ -191,14 +195,9 @@ def _side(place: Path | None) -> tuple[str | None, bool, str | None]:
 
 
 def _git_commit_on(session, cid: str) -> bool:
-    """Whether the project of a conversation has what is taken from an agent committed."""
-    return bool(
-        session.scalar(
-            select(Project.git_commit)
-            .join(Conversation, Conversation.project_id == Project.id)
-            .where(Conversation.id == cid)
-        )
-    )
+    """Whether what is taken from an agent is offered for a commit (the app's; merges are a
+    project's chats' only)."""
+    return app_settings(session).git_commit
 
 
 def _held(place: Path | None) -> bytes | None | Literal[False]:
@@ -217,12 +216,14 @@ def _merge_file(
     base: dict[str, str] | None = None,
     recorded: dict[str, datetime] | None = None,
 ) -> dict | None:
-    """One file a working copy changes, as its card shows it: how it stands against the
-    project, and the diff from what the project holds now to what the copy holds - None
-    where that is not text. "shown": the digests of the two, of the very bytes the diff
-    and the state were made from - Apply writes over nothing else. None for a file the
-    copy does not change. Nothing is read through a link that leads out of the project
-    or of the copy: such a file is "refused", and says so. `base`: as `Copy.state`.
+    """One file a working copy changes, as its card shows it: how it stands against the project, and
+    the diff from what the project holds now to what the copy holds - None where that is not text.
+    "shown": the digests of the two, of the very bytes the diff and the state were made from - Apply
+    writes over nothing else. None for a file the copy does not change. Nothing is read through a
+    link that leads out of the project or of the copy: such a file is "refused", and says so; so is
+    one that held a secret given in the turn when its copy was kept (`Copy.secret_held`), or that
+    holds one now - as UTF-8 or UTF-16 bytes, in a file of any text or size, or in its name
+    (`_secret_in`); its diff is not made. `base`: as `Copy.state`.
 
     A file the project changed too is merged line by line where that can be done
     (`_both_changed`): "merged" where the two went together - its diff is then to the
@@ -237,13 +238,8 @@ def _merge_file(
     if found is None:
         return None
     kind, state = found
-    # (Its text is not shown, nor taken: it would be on record whole - slice 91.)
-    held = (
-        path in copy.secret_held
-        or is_text
-        and after is not None
-        and any(secret in after for secret in copy.secrets())
-    )
+    # (Its text is not shown, nor taken: it would be on record whole.)
+    held = path in copy.secret_held or _secret_in(copy, path, seen=after)
     if held:
         state = "refused"
     diff = added = removed = None
@@ -251,7 +247,7 @@ def _merge_file(
         diff, added, removed = unified_diff(before, after or "", path)
     why = {
         "refused": SECRET_IN_COPY if held else copies.OUTSIDE,
-        # (B-189 first: what git ignores is not kept, outside a part copy's part too.)
+        # (First: what git ignores is not kept, outside a part copy's part too.)
         "left_out": copies.IGNORED
         if copy.ignored(path)
         else copies.NOT_IN_PART
@@ -451,7 +447,7 @@ def _files_on_record(changes: list[FileChange], state: str, note: str) -> list[d
 def _branch_files(
     copy: copies.Copy, look: dict, level: str, held: Mapping[str, str] | None = None
 ) -> dict[str, dict]:
-    """K-dal-takim: what a branch changed (`look`, `git.branch_look`'s) as a card shows a copy's
+    """What a branch changed (`look`, `git.branch_look`'s) as a card shows a copy's
     files: each with its diff from where the two parted - the first `MOST_BRANCH_DIFFS`, none
     of a secret (`git.branch_diffs`), and none of a file git does not diff as text. A file that
     waits for the user's word at this `level` as Take in has it - one that stands over later
@@ -462,7 +458,7 @@ def _branch_files(
     For a thread."""
     listed = list(look["files"].items())
     try:
-        # (W-1: from the snapshot it began from - the user's uncommitted work is not the branch's.)
+        # (From the snapshot it began from - the user's uncommitted work is not the branch's.)
         diffs = git.branch_diffs(
             copy.project,
             copy.branch or "",
@@ -505,43 +501,46 @@ def _branch_files(
 
 
 def _secret_forms(copy: copies.Copy, every: bool = True) -> list[bytes]:
-    """K-dal-takim: the secrets given in a branch copy's turn (`Copy.secrets`) - and, `every` (S1,
-    MEDIUM-2), all KOLONİ checks (`Copy.every_secret`) - as they are looked for in bytes: UTF-8 and
-    UTF-16-LE. Not `every`: what drops a branch whole (`_secret_branch_gone`) - the turn's alone."""
+    """The secrets given in a branch copy's turn (`Copy.secrets`) - and, with `every`, all KOLONİ
+    checks (`Copy.every_secret`) - as they are looked for in bytes: UTF-8 and UTF-16-LE. Not
+    `every`: what drops a branch whole (`_secret_branch_gone`) - the turn's alone."""
     known = copy.every_secret() if every else copy.secrets()
     return [form for one in known if one for form in (one.encode("utf-8"), one.encode("utf-16-le"))]
 
 
-def _secret_in(copy: copies.Copy, path: str, every: bool = False) -> bool:
-    """K-dal-takim: whether a file of a copy holds a secret given in its turn (`Copy.secrets`;
-    `every`: all KOLONİ checks - a branch's own commit, HIGH-1) as UTF-8 or UTF-16 bytes, in a file
-    of any text or none, or in its name (MEDIUM-3): it is not committed - git would keep it."""
+def _secret_in(copy: copies.Copy, path: str, every: bool = False, seen: str | None = None) -> bool:
+    """Whether a file of a copy holds a secret given in its turn (`Copy.secrets`; `every`: all
+    KOLONİ checks - a branch's own commit) as UTF-8 or UTF-16 bytes, in a file of any text or size
+    or none, or in its name: it is not taken in, nor committed - git would keep it. Its name, and
+    `seen` - its text as read already, to be shown or recorded -, are looked at first; a file that
+    cannot be read while there is a secret to look for holds one."""
     place, forms = copy.here(path), _secret_forms(copy, every)
+    if any(form in path.encode() or form in (seen or "").encode() for form in forms):
+        return True
     try:
         data = place.read_bytes() if forms and place and place.is_file() else b""
     except OSError:
-        return False
-    return any(form in data or form in path.encode() for form in forms)
+        return True  # (unread, it may hold one: held, as Take in fails closed)
+    return any(form in data for form in forms)
 
 
 def kept_work(copy: copies.Copy, lead_id: str) -> list[tuple[proof.Change, str]]:
-    """k-bakis-yeri: a kept copy's work as Take in would bring it - each file it changes against
+    """A kept copy's work as Take in would bring it - each file it changes against
     the project, as its card shows it (`_merge_file`) - for the end check of the turn that goes on
     in it (Fix it on a "Not taken in" row): its change, where the tests run, and its diff. What
-    Take in leaves out or refuses (`left_out`, a link out) is not in it; a secret file, one whose
-    secret was given on a card (`Copy.secret_held`), one holding a secret of the turn's
-    (`_secret_in`), one not text or over MAX_WRITE_BYTES is named, its content never read into the
-    diff - a look's brief goes to a model. Blocking: it reads the copy and the project."""
+    Take in leaves out or refuses is not in it - `left_out`, a link out, and a file refused for a
+    secret given on a card (`Copy.secret_held`, of an earlier turn too; `_secret_in`, the turn's),
+    whose very name may hold it: a look's brief goes to a model. A secret file of the project's
+    own, one not text or over MAX_WRITE_BYTES is named, its content never read into the diff. Each
+    text is masked of every secret KOLONİ knows now (`raw.hidden`). Blocking: it reads both."""
     found = []
     for path, kind, state in copy.changes():
-        if state in ("left_out", "refused"):
+        if state in ("left_out", "refused") or path in copy.secret_held or _secret_in(copy, path):
             continue
         card = (
             None
-            if path in copy.secret_held
-            or secret_in_project(path)
+            if secret_in_project(path)
             or not all(_fits(place) for place in (copy.here(path), copy.there(path)))
-            or _secret_in(copy, path)
             else _merge_file(copy, path)
         )
         diff = card["diff"] if card is not None and card["state"] != "refused" else None
@@ -554,7 +553,7 @@ def kept_work(copy: copies.Copy, lead_id: str) -> list[tuple[proof.Change, str]]
             path, proof.kind_of(path), added, removed, kind == "deleted", lead_id, True
         )
         shown = diff.rstrip("\n") + "\n" if diff else f"{path}: changed, not shown\n"
-        found.append((change._replace(existed=kind != "new"), shown))
+        found.append((change._replace(existed=kind != "new"), raw.hidden(shown, copy.secrets())))
     return found
 
 
@@ -568,7 +567,7 @@ def _fits(place: Path | None) -> bool:
 
 
 def _made_in(copy: copies.Copy | None, live: copies.Copy | None = None) -> list:
-    """B-322: of a line's records, only those made in this copy - not in a copy of the same
+    """Conditions that keep only the records of a line made in this copy - not in a copy of the same
     agent's kept for the user before this one was made, nor in `live`, the copy it works in
     now, where this is another (a kept one). Nothing to say of a copy loaded from disk.
     shortcut: two kept copies of one agent (a new copy that stopped too) are told apart by
@@ -654,12 +653,9 @@ def _check_is_over(merge: Merge) -> None:
     cut short (Stop, a restart) - it did not pass, and says so."""
     if merge.check and merge.check.get("state") == "running":
         merge.check = {**merge.check, "state": "failed", "note": CHECK_CUT_SHORT}
-    elif merge.check and merge.check.get("note"):  # (a kept copy has no Run to press)
-        said = [
-            one
-            for one in merge.check["note"].split("; ")
-            if one not in (CHECK_PRESS_RUN, CHECK_PRESS_RUN_WAS)
-        ]
+    elif merge.check and merge.check.get("note"):  # (no card has a Run to press now)
+        was = (CHECK_PRESS_RUN_WAS, CHECK_PRESS_RUN_WAS.replace("Apply", "Take in"))
+        said = [one for one in merge.check["note"].split("; ") if one not in was]
         merge.check = {**merge.check, "note": "; ".join(said) or None}
 
 
@@ -764,7 +760,7 @@ def _kept_the_projects(one: dict) -> bool:
 
 
 def _root_changed(copy: copies.Copy, files: dict[str, dict]) -> bool:
-    """K-buyuk-proje: whether a copy of one part is about to change a file at the project
+    """Whether a copy of one part is about to change a file at the project
     root - one every part reads, which a check run in that copy alone does not vouch for.
     (A whole copy's check vouches for them; a root lockfile waits from any copy: `_root_lock`.)"""
     return copy.part is not None and any(
@@ -773,7 +769,7 @@ def _root_changed(copy: copies.Copy, files: dict[str, dict]) -> bool:
 
 
 def _root_lock(copy: copies.Copy, path: str) -> str | None:
-    """K-lead-folder: why a lockfile at the project root changed from a working copy - whole
+    """Why a lockfile at the project root changed from a working copy - whole
     or of one part - is taken only on the user's word (`ROOT_LOCKS`); None for any other file."""
     return ROOT_LOCK_ASKED.format(path=path) if path.casefold() in ROOT_LOCKS else None
 
@@ -833,12 +829,11 @@ def _show_kept(merge: Merge, fresh: dict[str, dict]) -> None:
 def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str], str | None]:
     """What the records say of a kept copy in the folder `held`, for one that does not
     say what it was made from (`copies.kept`): where its files are, the paths its
-    agents changed in it, and the part it was made for (K-buyuk-proje; None: the whole
-    project). The tree in its folder, where the agent's row or a card of
-    its says so; the folder itself - the layout before there were trees - where a card
-    says that and the agent is from before a copy's tree went on its row. None where
-    no record says which: what the folder holds does not, and such a copy is only to
-    discard."""
+    agents changed in it, and the part it was made for (None: the whole project). The tree in
+    its folder, where the agent's row or a card of its says so; the folder itself - the layout
+    before there were trees - where a card says that and the agent is from before a copy's tree
+    went on its row. None where no record says which: what the folder holds does not, and such
+    a copy is only to discard."""
     agent = session.get_one(Agent, agent_id)
     said = set(session.scalars(select(Merge.kept_in).where(Merge.agent_id == agent_id)))
     said.add((agent.copy or {}).get("tree"))
@@ -859,7 +854,7 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
 
 
 def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
-    """W-1: the branch a kept copy in the folder `held` is a worktree of, as its agent's record
+    """The branch a kept copy in the folder `held` is a worktree of, as its agent's record
     says - {"branch", "start", "snapshot", "tip"} - only where that record names this copy's tree
     (KOLONİ's own record: never the copy's `BASE_FILE`, which its agent can write). None for a copy
     of no branch, or one the record says nothing sure of."""
@@ -1025,15 +1020,15 @@ _KEPT_LOCK = threading.Lock()  # (it is counted in the threads `_put_back` runs 
 def _command_names(
     command: str, approved: bool, full_auto: bool
 ) -> tuple[set[str], frozenset[str]]:
-    """What a command lets stand at the one look just after it (K-yazma-denetimi), as paths
-    and names for `_put_back`, where the user `approved` it: the standing name its card showed
-    (`names_standing`) - of git's folder its config alone, never its hooks; `.git/config` where
-    it is git's own that rewrites it as it works (`writes_git_config`), with `.gitmodules` for a
-    `git submodule` verb that writes it; and, at `full_auto` (K-fullauto-sorma), the `.pth`
-    files a Python install alone adds - whether it ran was its approval's, and taken back they
-    would leave it half undone (npm's runs its packages' own scripts; below Full auto those are
-    a card that says the install made them). What any other git command changes there - a
-    checkout, a pull - is a card like any write (one that brings in other standing files: each)."""
+    """What a command lets stand at the one look just after it, as paths and names for `_put_back`,
+    where the user `approved` it: the standing name its card showed (`names_standing`) - of git's
+    folder its config alone, never its hooks; `.git/config` where it is git's own that rewrites it
+    as it works (`writes_git_config`), with `.gitmodules` for a `git submodule` verb that writes it;
+    and, at `full_auto`, the `.pth` files a Python install alone adds - whether it ran was its
+    approval's, and taken back they would leave it half undone. Never npm's install, which runs its
+    packages' own scripts. A `.pth` file not let stand is taken back on a card that names the
+    install (`ObserveMixin._keep_or_not`). What any other git command changes there - a checkout, a
+    pull - is a card like any write (one that brings in other standing files: each)."""
     if not approved:
         return set(), frozenset()
     key = names_standing(command)
@@ -1054,20 +1049,19 @@ def _put_back(
     keep_in: Path | None = None,
     stand: "Mapping[str, Written] | None" = None,
 ) -> tuple[list[Taken], set[str]]:
-    """K-yazma-denetimi: the project's standing files (`standing_files`) that differ from
-    `before` are put back as they were - deleted, where there was none; and where there was a
-    link, what is there instead is taken away, as KOLONİ makes no link - but for what the
-    user's yes named: `paths` (casefolded), and for this one look `names` (of
-    `NOT_WRITTEN_UNATTENDED`, anywhere in a path; "*.pth": an install's), and what KOLONİ itself
-    wrote in `.koloni/` since `since`; and a path of `stand` (casefolded) while it holds what
-    others' recorded writes left there - by the bytes, never the path alone (S6: a test run
-    outliving its turn) - and, written over, put back to what the last of those left where that
-    is known (else to before the run, as any other). What an agent - or the user, by hand -
-    wrote there is
-    kept in `keep_in` first, where it can be (`_keep_aside`). Returns what was put back - its
-    path, what it held (None: it was deleted), why it could not be (then it stands as it is),
-    what is said of it - and the paths let stand; `before` is what is on disk now."""
-    # K-koloni-klasor: git ignores an agent's scratch now - KOLONİ's own write, which this look lets
+    """The project's standing files (`standing_files`) that differ from `before` are put back as
+    they were - deleted, where there was none; and where there was a link, what is there instead is
+    taken away, as KOLONİ makes no link - but for what the user's yes named: `paths` (casefolded),
+    and for this one look `names` (of `NOT_WRITTEN_UNATTENDED`, anywhere in a path; "*.pth": an
+    install's), and what KOLONİ itself wrote in `.koloni/` since `since`; and a path of `stand`
+    (casefolded) while it holds what others' recorded writes left there - by the bytes, never the
+    path alone (a test run outliving its turn) - and, written over, put back to what the last of
+    those left where that is known (else to before the run, as any other). What an agent - or the
+    user, by hand - wrote there is kept in `keep_in` first, where it can be (`_keep_aside`). Returns
+    what was put back - its path, what it held (None: it was deleted), why it could not be (then it
+    stands as it is), what is said of it - and the paths let stand; `before` is what is on disk
+    now."""
+    # Git ignores an agent's scratch now - KOLONİ's own write, which this look lets
     # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)
     now = standing_files(root)
@@ -1108,7 +1102,7 @@ def _put_back(
 
 
 class Written(NamedTuple):
-    """What others' recorded writes left at a path while a test run went on (S6, `_put_back`'s
+    """What others' recorded writes left at a path while a test run went on (`_put_back`'s
     `stand`): the digest of each (None: no file); and what the last of them left - its bytes
     (None: no file) where `known`."""
 
@@ -1182,7 +1176,7 @@ def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
 
 def prune_commit_sides(runtime_root: Path, session) -> None:
     """Take away what was kept of taken files for their commit (`_keep_sides`: copies of the
-    project's files) where none is offered, nor will be by a kept card (L1): gone, or committed."""
+    project's files) where none is offered, nor will be by a kept card: gone, or committed."""
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "commit-sides").iterdir():
             m = session.get(Merge, folder.name)
@@ -1280,7 +1274,9 @@ def _git_parts(files: dict[str, bytes], root: Path) -> dict[str, str]:
 
 def _digest_now(ws: Workspace, path: str) -> str | None:
     """A digest of what a project file holds now; None for a file that is not there. A
-    file that cannot be read as text is like nothing an agent has seen."""
+    file that cannot be read as text is like nothing an agent has seen; one too large to be
+    written here is told by its size and date ("large:..."), and one that cannot be opened is
+    "unreadable"."""
     try:
         target = ws.resolve(path)
         if target.is_file() and target.stat().st_size > 4 * MAX_PLANNED_BYTES:
@@ -1312,11 +1308,11 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
             backlog.turn_ended(session, run, "interrupted")
-            away.cut_morning(session, run)  # (§10: a morning a hard stop cut)
+            away.cut_morning(session, run)  # (a morning a hard stop cut)
         backlog.restarted(session)
         away.settle(session, notes)  # (nor is a night started again: `notes`, its notification)
         cut_short = []
-        # Every open call, whatever its run says (CL-228, 20 Nov: a CLI's discuss call, given up
+        # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.
         for call in session.scalars(
             select(ToolCall).where(ToolCall.status.in_(("pending", "running")))
@@ -1373,9 +1369,9 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
         # far back): nothing starts it again, and how long its clock ran on is not known.
         for room in session.scalars(select(Room).where(Room.status.in_(("sharing", "working")))):
             room.status, room.ended_at, room.clock_since = "interrupted", now(), None
-            room.paused = False  # (29c: nothing is left to resume)
+            room.paused = False  # (nothing is left to resume)
         _recover_teams(session)
-        proof.settle_running(session)  # (S6: a test run gone on after its turn)
+        proof.settle_running(session)  # (a test run gone on after its turn)
         session.commit()
     return len(run_ids)
 
@@ -1395,7 +1391,7 @@ def _recover_agents(session) -> None:
 
 
 def _recover_teams(session) -> None:
-    # A chat team's recipe at work keeps where it was, and says why it stands (84b-2);
+    # A chat team's recipe at work keeps where it was, and says why it stands;
     # the next turn starts it again (what its copy held is a kept copy's card).
     for row in session.scalars(select(ConversationTeam)):
         if row.state and row.state.get("status") in recipe_run.OPEN:
@@ -1404,7 +1400,7 @@ def _recover_teams(session) -> None:
 
 
 def keep_turn(row: ConversationTeam) -> None:
-    """B-107: a chat team's row as it stands now, on the turn it is of (`Run.teams`): the chat's
+    """A chat team's row as it stands now, on the turn it is of (`Run.teams`): the chat's
     teams changed later, or the row run again, do not change how that turn is drawn."""
     session = object_session(row)
     run = session.get(Run, row.state["run_id"]) if session is not None and row.state else None
@@ -1481,7 +1477,7 @@ def _kept(how: Callable, text: object) -> str:
         return '{"unreadable": "***"}' if how is web.kept else "***"
 
 
-# B-205: where a turn's work is at its end, said by KOLONİ from the records - not the model's words.
+# Where a turn's work is at its end, said by KOLONİ from the records - not the model's words.
 NAMED_LANDED = 3  # files named in that line; the rest counted
 
 
@@ -1518,7 +1514,7 @@ def _went_in(changes: list[FileChange]) -> dict[str, tuple[int, int] | str | Non
 
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
-    a command wrote is on no record (B-143)."""
+    a command wrote is on no record."""
     copies_of = session.scalars(
         select(Agent.copy)
         .join(Command, Command.agent_id == Agent.id)
@@ -1542,7 +1538,7 @@ def _in_the_project(went: dict[str, tuple[int, int] | str | None]) -> str:
 
 
 def landed(session, run_id: str) -> str | None:
-    """B-205: one line of where a turn's work is - in the project, sent as a pull request, waiting
+    """One line of where a turn's work is - in the project, sent as a pull request, waiting
     in Ready for you, or nowhere - from its file changes and merges. None for a turn that changed
     no file anywhere.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in

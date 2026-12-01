@@ -1,7 +1,7 @@
-"""Teams of roles (slice 62): a chat's teams limit which roles its agents may open (84b; where
+"""Teams of roles: a chat's teams limit which roles its agents may open (where
 the Lead decides, not KOLONİ's built-in ones: `app.roles.closed`).
 Made, renamed and deleted only from the app's own page; deleting one never deletes a role.
-Slice 63a: a team's own stages in order, the stage each of its roles sits in, and its lead."""
+A team has its own stages in order, the stage each of its roles sits in, and its lead."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, literal_column, select, update
@@ -50,6 +50,7 @@ router = APIRouter(prefix="/api/teams", tags=["teams"])
 
 
 def _out(session: Session, team: Team, roles: list[Role]) -> TeamOut:
+    """A team as the page is told of it: its roles, stages (with the roles in each) and lead."""
     stage_of = {
         link.role_id: link.stage_id
         for link in session.scalars(select(RoleTeam).where(RoleTeam.team_id == team.id))
@@ -76,6 +77,7 @@ def _out(session: Session, team: Team, roles: list[Role]) -> TeamOut:
 
 
 def _teams(session: Session) -> list[TeamOut]:
+    """Every team, oldest first."""
     teams = session.scalars(
         select(Team).order_by(Team.created_at, literal_column("teams.rowid"))
     ).all()
@@ -84,6 +86,7 @@ def _teams(session: Session) -> list[TeamOut]:
 
 
 def _team(session: Session, team_id: str) -> Team:
+    """The team row, or 404."""
     team = session.get(Team, team_id)
     if team is None:
         raise HTTPException(404, "team not found")
@@ -92,7 +95,7 @@ def _team(session: Session, team_id: str) -> Team:
 
 def chat_rows(session: Session, mode: str, rows: list[ChatTeamIn] | None) -> list[dict] | None:
     """The user's rows of a chat's (or a project's new chats') teams, once each team is there
-    and once, and each recipe one of KOLONİ's (slice 84b); else a 422 that says which."""
+    and once, and each recipe one of KOLONİ's; else a 422 that says which."""
     if rows is None:
         return None
     if mode != "manual" and rows:
@@ -110,6 +113,7 @@ def chat_rows(session: Session, mode: str, rows: list[ChatTeamIn] | None) -> lis
 
 
 def _stage(team: Team, stage_id: str) -> TeamStage:
+    """The team's stage, or 404."""
     stage = next((one for one in team.stages if one.id == stage_id), None)
     if stage is None:
         raise HTTPException(404, "stage not found")
@@ -117,11 +121,13 @@ def _stage(team: Team, stage_id: str) -> TeamStage:
 
 
 def _saved(session: Session, team: Team) -> TeamOut:
+    """Commit and answer with the team."""
     session.commit()
     return _out(session, team, list_roles(session))
 
 
 def _free(session: Session, name: str, team: Team | None = None) -> None:
+    """409 where another team has this name, or a role has the name of this team's lead."""
     other = session.scalar(select(Team).where(func.lower(Team.name) == name.lower()))
     if other is not None and other is not team:
         raise HTTPException(409, f"there is already a team named {other.name}")
@@ -135,12 +141,15 @@ def _free(session: Session, name: str, team: Team | None = None) -> None:
 
 @router.get("", response_model=list[TeamOut])
 def teams(session: Session = Depends(get_session)):
+    """Every team, oldest first."""
     return _teams(session)
 
 
-@router.post("", response_model=TeamOut, status_code=201)
-def create_team(body: TeamIn, request: Request, session: Session = Depends(get_session)):
-    require_own_origin(request)
+@router.post(
+    "", response_model=TeamOut, status_code=201, dependencies=[Depends(require_own_origin)]
+)
+def create_team(body: TeamIn, session: Session = Depends(get_session)):
+    """Make a team, with its own lead and the default stages; 409 for a name already taken."""
     _free(session, body.name)
     lead = Role(
         name=f"{body.name} lead",
@@ -161,11 +170,11 @@ def create_team(body: TeamIn, request: Request, session: Session = Depends(get_s
     return _saved(session, team)
 
 
-@router.patch("/{team_id}", response_model=TeamOut)
-def change_team(
-    team_id: str, body: TeamPatch, request: Request, session: Session = Depends(get_session)
-):
-    require_own_origin(request)
+@router.patch("/{team_id}", response_model=TeamOut, dependencies=[Depends(require_own_origin)])
+def change_team(team_id: str, body: TeamPatch, session: Session = Depends(get_session)):
+    """Rename a team (its lead is renamed with it; 409 for a name already taken), switch its
+    lead on or off (`lead_on`), set whether its lead may pick (`lead_may_pick`), or set its default
+    recipe (null takes it away; 422 for a recipe that is not one of KOLONİ's)."""
     team = _team(session, team_id)
     if body.name is not None and body.name != team.name:
         _free(session, body.name, team)
@@ -186,12 +195,13 @@ def change_team(
     return _saved(session, team)
 
 
-@router.delete("/{team_id}", status_code=204)
+@router.delete("/{team_id}", status_code=204, dependencies=[Depends(require_own_origin)])
 async def delete_team(team_id: str, request: Request, session: Session = Depends(get_session)):
-    require_own_origin(request)
+    """Delete a team and its lead. Its roles stay, and so do a chat's other rows: one with
+    no row left works with every team. It is no project's default for new chats any more."""
     team = _team(session, team_id)
     # Its roles stay (the links go with the team), and so do a chat's other rows: one with
-    # no row left works with every team (slice 84b). Its lead goes with it. (Its rows go as
+    # no row left works with every team. Its lead goes with it. (Its rows go as
     # the foreign key would: said here too, whatever the connection's settings.) Nor is it a
     # project's default for its new chats any more.
     chats = session.scalars(
@@ -214,25 +224,32 @@ async def delete_team(team_id: str, request: Request, session: Session = Depends
     return Response(status_code=204)
 
 
-@router.post("/{team_id}/stages", response_model=TeamOut, status_code=201)
-def add_stage(
-    team_id: str, body: StageIn, request: Request, session: Session = Depends(get_session)
-):
-    require_own_origin(request)
+@router.post(
+    "/{team_id}/stages",
+    response_model=TeamOut,
+    status_code=201,
+    dependencies=[Depends(require_own_origin)],
+)
+def add_stage(team_id: str, body: StageIn, session: Session = Depends(get_session)):
+    """Add a stage at the end of the team's."""
     team = _team(session, team_id)
     team.stages.append(TeamStage(name=body.name, position=len(team.stages)))
     return _saved(session, team)
 
 
-@router.patch("/{team_id}/stages/{stage_id}", response_model=TeamOut)
+@router.patch(
+    "/{team_id}/stages/{stage_id}",
+    response_model=TeamOut,
+    dependencies=[Depends(require_own_origin)],
+)
 def change_stage(
     team_id: str,
     stage_id: str,
     body: StagePatch,
-    request: Request,
     session: Session = Depends(get_session),
 ):
-    require_own_origin(request)
+    """Rename a stage, or set whether its roles work at once, side by side, or one after
+    another."""
     team = _team(session, team_id)
     stage = _stage(team, stage_id)
     if body.name is not None:
@@ -242,11 +259,9 @@ def change_stage(
     return _saved(session, team)
 
 
-@router.put("/{team_id}/stages", response_model=TeamOut)
-def order_stages(
-    team_id: str, body: StageOrder, request: Request, session: Session = Depends(get_session)
-):
-    require_own_origin(request)
+@router.put("/{team_id}/stages", response_model=TeamOut, dependencies=[Depends(require_own_origin)])
+def order_stages(team_id: str, body: StageOrder, session: Session = Depends(get_session)):
+    """Set the order of the team's stages: `order` names every stage, each once (422)."""
     team = _team(session, team_id)
     if sorted(body.order) != sorted(stage.id for stage in team.stages):
         raise HTTPException(422, "the order names every stage of the team, each once")
@@ -256,12 +271,13 @@ def order_stages(
     return _saved(session, team)
 
 
-@router.delete("/{team_id}/stages/{stage_id}", response_model=TeamOut)
-def delete_stage(
-    team_id: str, stage_id: str, request: Request, session: Session = Depends(get_session)
-):
+@router.delete(
+    "/{team_id}/stages/{stage_id}",
+    response_model=TeamOut,
+    dependencies=[Depends(require_own_origin)],
+)
+def delete_stage(team_id: str, stage_id: str, session: Session = Depends(get_session)):
     """A stage goes; its roles stay in the team, in the first stage left."""
-    require_own_origin(request)
     team = _team(session, team_id)
     stage = _stage(team, stage_id)
     if len(team.stages) == 1:
@@ -275,16 +291,16 @@ def delete_stage(
     return _saved(session, team)
 
 
-@router.put("/{team_id}/roles/{role_id}", response_model=TeamOut)
+@router.put(
+    "/{team_id}/roles/{role_id}", response_model=TeamOut, dependencies=[Depends(require_own_origin)]
+)
 def place_role(
     team_id: str,
     role_id: str,
     body: Placed,
-    request: Request,
     session: Session = Depends(get_session),
 ):
     """A role in this stage of the team: in the team too, if it was not. One stage a team."""
-    require_own_origin(request)
     team = _team(session, team_id)
     role = session.get(Role, role_id)
     if role is None:

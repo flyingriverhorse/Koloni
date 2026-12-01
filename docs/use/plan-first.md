@@ -2,7 +2,9 @@
 
 With **Plan first** on (the switch in the permission level's menu under the message box, or `/plan`), each
 new message first gets a plan to approve, before anything changes. While it is on, the level's button says so:
-"Auto-edit · plan".
+"Auto-edit · plan". A new chat can start with it on: Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with) › **Plan first**. A chat with no folder keeps the
+switch, but plans only once it is moved into a folder.
 
 ## While it plans
 
@@ -10,8 +12,7 @@ new message first gets a plan to approve, before anything changes. While it is o
 can only list, read and search files, look at images, ask you questions, read notes and recall memory, at
 any permission level.
 
-When **Who changes the files** is **Orchestrator delegates the work** (Settings › This project ›
-How agents work), the plan is asked to say that the Orchestrator changes no files in the work turn, and to name
+When **Who changes the files** is **Orchestrator delegates the work** (Settings › How agents work), the plan is asked to say that the Orchestrator changes no files in the work turn, and to name
 the sub-agent or role that makes each change.
 
 ## The plan card
@@ -25,7 +26,7 @@ the sub-agent or role that makes each change.
 "Approve here — a new message plans again." If a later message started meanwhile, the card says "This
 plan was not decided": reject it, or ask again.
 
-If the project is over its monthly budget, approving asks "Start the work anyway?" with **Go on anyway**
+If KOLONİ is over its monthly budget, approving asks "Start the work anyway?" with **Go on anyway**
 and **Cancel**.
 
 ## On the canvas

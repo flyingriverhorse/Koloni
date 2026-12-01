@@ -1,5 +1,4 @@
-"""One message to two models side by side (slice 54).
-
+"""One message to two models side by side.
 Each side is a turn of the conversation on a model of the user's choosing, at work in a
 working copy of its own (`app.copies`): nothing of either reaches the project. When a side
 is over, what it changed is kept as a kept copy is (`AgentRunner._set_aside`); the user's
@@ -19,7 +18,7 @@ from app.agent import (
     outside_a_copy,
     unchosen,
 )
-from app.api.conversations import new_turn
+from app.api.conversations import new_turn, refuse_above_shown
 from app.api.deps import get_session, require_own_origin
 from app.api.providers import _model
 from app.api.runs import stop
@@ -31,7 +30,6 @@ from app.db.models import (
     FileChange,
     Merge,
     Message,
-    Project,
     Provider,
     Run,
     now,
@@ -47,6 +45,7 @@ router = APIRouter(prefix="/api", tags=["compares"])
 
 
 def _compare(session: Session, compare_id: str) -> Compare:
+    """The comparison row, or 404."""
     compare = session.get(Compare, compare_id)
     if compare is None:
         raise HTTPException(404, "comparison not found")
@@ -85,6 +84,7 @@ def _kept(session: Session, run_id: str) -> Merge | None:
 
 
 def _side(session: Session, side: dict) -> dict:
+    """One side of a comparison: its turn's status, answer, changed files, tokens, cost and time."""
     run = session.get_one(Run, side["run_id"])
     lead = session.scalar(select(Agent.id).where(Agent.run_id == run.id, Agent.depth == 0).limit(1))
     answer = AgentRunner.last_answer(session, run.id, lead) if lead else None
@@ -121,6 +121,8 @@ def _side(session: Session, side: dict) -> dict:
 
 
 def compare_out(session: Session, compare: Compare) -> dict:
+    """A comparison as the page shows it; an open one is "ready" once both sides are over,
+    else "running"."""
     sides = [_side(session, side) for side in compare.sides]
     status = compare.status
     if status == "open":
@@ -174,10 +176,14 @@ async def start(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """The user's own, from the app's page: two models are set to work on their message."""
+    """The user's own, from the app's page: two models are set to work on their message. 422
+    for an empty message or a side that cannot be one; 409 where the chat is above the level the
+    box showed, for a chat with no folder, or where KOLONİ is over its monthly budget or a side's
+    provider over its limit (unless the request says `over_budget`)."""
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise HTTPException(404, "conversation not found")
+    refuse_above_shown(conversation, body.shown_level)
     if conversation.project_id is None:
         raise HTTPException(
             409,
@@ -188,11 +194,11 @@ async def start(
     if not content:
         raise HTTPException(422, "message is empty")
     sides, spends = _sides(session, request, conversation, body)
-    # As a message is (slice 55), and each side's provider is held to its limit (81c); this
+    # As a message is, and each side's provider is held to its limit; this
     # route is the user's own page already.
-    over = over_budget(session, session.get_one(Project, conversation.project_id), spends=spends)
+    over = over_budget(session, spends=spends)
     if over and not body.over_budget:
-        raise HTTPException(409, f"this project is {over}: say to go on over it")
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
     first = (
         session.scalar(
             select(Message.id).where(Message.conversation_id == conversation_id).limit(1)
@@ -244,6 +250,7 @@ async def start(
 
 @router.get("/compares/{compare_id}", response_model=CompareOut)
 def get_compare(compare_id: str, session: Session = Depends(get_session)):
+    """A comparison, with each side."""
     return compare_out(session, _compare(session, compare_id))
 
 
@@ -271,7 +278,7 @@ async def choose(
 ):
     """Take the chosen side's changes into the project and throw the other's copy away.
     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-    for the user: that side's kept card stays, asking whose side is taken of each (19b)."""
+    for the user: that side's kept card stays, asking whose side is taken of each."""
     compare = _decided(session, compare_id)
     if body.run_id not in [side["run_id"] for side in compare.sides]:
         raise HTTPException(422, "that turn is not a side of this comparison")

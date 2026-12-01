@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from app import git
+from app.agent import BRANCH_NOT_KEPT
 from app.db.models import Agent, BacklogTask
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
@@ -301,7 +302,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
     assert len(worktrees(repo)) == 1 and (repo / "notes.txt").read_text() == "mine\n"
 
 
-def test_asked_the_test_runs_on_the_users_click_and_the_merge_goes_in_on_their_yes(
+def test_asked_the_test_runs_by_itself_before_the_card_and_the_merge_goes_in_on_their_yes(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
@@ -319,8 +320,9 @@ def test_asked_the_test_runs_on_the_users_click_and_the_merge_goes_in_on_their_y
         "dirty": [],
         "note": None,
     }
-    assert merge["check"]["state"] == "not_run" and lines(repo)[1] == "two"
-    merge = client.post(f"/api/merges/{merge['id']}/check").json()
+    # (slice 3b: your own command runs the branch's check by itself before its card at every
+    # level - below Full auto it waited for the card's Run the test)
+    assert lines(repo)[1] == "two"
     merge = until(
         client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG
     )["merges"][0]
@@ -1085,15 +1087,15 @@ def test_stop_while_a_card_waits_on_a_secret_deletes_the_branch_and_says_so(
     assert not (repo / "token.txt").exists()
 
 
-def test_stop_while_the_check_of_a_card_blocked_by_a_secret_runs_deletes_the_branch(
-    make_client, wait_run, repo, monkeypatch, tmp_path
+def test_stop_while_a_branchs_check_runs_before_its_card_deletes_a_branch_holding_a_secret(
+    make_client, wait_run, repo, monkeypatch
 ):
-    """Review M1: Stop in any wait of a branch's way in - here the check the user's click
-    runs - drops a branch holding a secret given this turn, not only Stop at the card."""
+    """Review M1: Stop in any wait of a branch's way in - here its check, before the card (slice
+    3b: no click runs it on the card any more) - drops a branch holding a secret given this turn,
+    not only Stop at the card."""
     from app.agent import AgentRunner
 
     monkeypatch.setattr(AgentRunner, "given_spellings", lambda self, run_id=None: ["s3cr3t-value"])
-    runs = (tmp_path / "runs").as_posix()  # (the first run, before the card, at once)
     client, cid, run_id = on_branch(
         make_client,
         repo,
@@ -1102,26 +1104,22 @@ def test_stop_while_the_check_of_a_card_blocked_by_a_secret_runs_deletes_the_bra
             step(
                 call("run_command", {"command": "git add token.txt && git commit -q -m mine"}, "c")
             ),
-            own_test(
-                body=f"import pathlib, time\np = pathlib.Path('{runs}')\nn = p.exists()\n"
-                "p.write_text('x')\ntime.sleep(60 * n)"
-            ),
+            own_test(body="import time\ntime.sleep(60)"),
             text("A done"),
         ],
         project=root_runs(),
     )
-    merge = card(client, cid)
-    assert "holds a secret KOLONİ knows" in merge["branch"]["note"]
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
-    until(client, cid, lambda s: "running" in [c["status"] for c in s["commands"]], timeout=LONG)
+    until(  # (its check - not the Coder's own commit, which runs first)
+        client,
+        cid,
+        lambda s: any(c["status"] == "running" and "test_" in c["command"] for c in s["commands"]),
+        timeout=LONG,
+    )
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
-    assert any(
-        "its branch koloni/fix was deleted" in m["content"]
-        for m in snap["messages"]
-        if m["role"] == "koloni"
-    )
+    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert any("its branch koloni/fix was deleted" in one for one in said), said
 
 
 def test_stop_while_a_card_waits_with_no_secret_keeps_the_branch(make_client, wait_run, repo):
@@ -1893,7 +1891,7 @@ def test_a_branch_kept_after_its_merge_stays(make_client, wait_run, repo):
 def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
     make_client, wait_run, repo, monkeypatch
 ):
-    # (Its agents' own commits holding a secret given this turn: `git.held_since`, below.)
+    # (Its agents' own commits holding a secret KOLONİ knows: `git.held_since`, below.)
     monkeypatch.setattr(git, "held_since", lambda *_args: True)
     client, cid, run_id = on_branch(
         make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], permission_mode="ask"
@@ -1906,7 +1904,7 @@ def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
         == 200
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert "was not kept" in snap["merges"][0]["commit"]["notes"][0]
+    assert snap["merges"][0]["commit"]["notes"] == [BRANCH_NOT_KEPT.format(branch="koloni/fix")]
     assert run(repo, "branch", "--list", "koloni/*") == ""
 
 

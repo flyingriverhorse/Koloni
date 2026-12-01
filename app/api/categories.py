@@ -1,8 +1,8 @@
-"""Roles' categories (slice 63b): labels the Agents page finds roles by - a name, a colour and
+"""Roles' categories: labels the Agents page finds roles by - a name, a colour and
 a place. Changed only from the app's own page; one goes only while no role is in it. They change
 no team's stages."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,10 +21,12 @@ router = APIRouter(prefix="/api/categories", tags=["categories"])
 
 
 def _all(session: Session) -> list[Category]:
+    """Every category, in order of position."""
     return list(session.scalars(select(Category).order_by(Category.position)))
 
 
 def _category(session: Session, key: str) -> Category:
+    """The category row, or 404."""
     category = session.get(Category, key)
     if category is None:
         raise HTTPException(404, "category not found")
@@ -33,6 +35,7 @@ def _category(session: Session, key: str) -> Category:
 
 def _free(session: Session, name: str, category: Category | None = None) -> None:
     # (casefold in Python: SQLite's lower() knows only ASCII.)
+    """409 where another category already has this name, compared case-insensitively."""
     other = next((one for one in _all(session) if one.name.casefold() == name.casefold()), None)
     if other is not None and other is not category:
         raise HTTPException(409, f"there is already a category named {other.name}")
@@ -40,12 +43,19 @@ def _free(session: Session, name: str, category: Category | None = None) -> None
 
 @router.get("", response_model=list[CategoryOut])
 def categories(session: Session = Depends(get_session)):
+    """Every category, in order."""
     return _all(session)
 
 
-@router.post("", response_model=list[CategoryOut], status_code=201)
-def add_category(body: CategoryIn, request: Request, session: Session = Depends(get_session)):
-    require_own_origin(request)
+@router.post(
+    "",
+    response_model=list[CategoryOut],
+    status_code=201,
+    dependencies=[Depends(require_own_origin)],
+)
+def add_category(body: CategoryIn, session: Session = Depends(get_session)):
+    """Add a category at the end; 409 for a name already taken or at 200 categories.
+    Answers with every category."""
     _free(session, body.name)
     # (As many as an order names at most: `CategoryOrder`.)
     if (session.scalar(select(func.count()).select_from(Category)) or 0) >= MOST:
@@ -58,11 +68,12 @@ def add_category(body: CategoryIn, request: Request, session: Session = Depends(
     return _all(session)
 
 
-@router.patch("/{key}", response_model=list[CategoryOut])
-def change_category(
-    key: str, body: CategoryPatch, request: Request, session: Session = Depends(get_session)
-):
-    require_own_origin(request)
+@router.patch(
+    "/{key}", response_model=list[CategoryOut], dependencies=[Depends(require_own_origin)]
+)
+def change_category(key: str, body: CategoryPatch, session: Session = Depends(get_session)):
+    """Rename or recolour a category (a field left out stays); 409 for a name already
+    taken. Answers with every category."""
     category = _category(session, key)
     if body.name is not None:
         _free(session, body.name, category)
@@ -73,11 +84,10 @@ def change_category(
     return _all(session)
 
 
-@router.put("", response_model=list[CategoryOut])
-def order_categories(
-    body: CategoryOrder, request: Request, session: Session = Depends(get_session)
-):
-    require_own_origin(request)
+@router.put("", response_model=list[CategoryOut], dependencies=[Depends(require_own_origin)])
+def order_categories(body: CategoryOrder, session: Session = Depends(get_session)):
+    """Set the order of the categories: `order` names every category, each once (else 422).
+    Answers with every category."""
     every = _all(session)
     if sorted(body.order) != sorted(one.key for one in every):
         raise HTTPException(422, "the order names every category, each once")
@@ -87,10 +97,9 @@ def order_categories(
     return _all(session)
 
 
-@router.delete("/{key}", status_code=204)
-def delete_category(key: str, request: Request, session: Session = Depends(get_session)):
+@router.delete("/{key}", status_code=204, dependencies=[Depends(require_own_origin)])
+def delete_category(key: str, session: Session = Depends(get_session)):
     """Only an empty one of the user's goes: no role is ever left without a category."""
-    require_own_origin(request)
     category = _category(session, key)
     # The four built-in ones stay: "check" says who reports findings (app.agent), and the
     # built-in roles land in theirs (`landing_kind`).

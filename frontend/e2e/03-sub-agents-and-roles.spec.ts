@@ -1,5 +1,8 @@
 import { expect, test, type Page } from './fixtures'
-import { openFreshConversation, openAgentFold, projectSettings, saveSettings, windowFromPanel } from './helpers'
+import { openFreshConversation, openAgentFold, saveSettings, windowFromPanel, appSettings, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 async function ask(page: Page, text: string) {
   await page.getByLabel('Message', { exact: true }).fill(text)
@@ -48,10 +51,10 @@ test('with "Always ask" a sub-agent waits for approval before it starts', async 
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
-  // (Every chat of the project follows it: Settings › This project › When you’re asked - tek-ev.)
-  const settings = await projectSettings(page, /^When you’re asked/)
+  // (Every chat follows it: Settings › When you’re asked - 0.1.11.)
+  const settings = await appSettings(page, 'When you’re asked')
   await settings.getByLabel('Opening a sub-agent').selectOption('always')
-  await saveSettings(page)
+  await saveSettings(page, 'When you’re asked')
 
   await ask(page, 'review the greeting')
   await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
@@ -68,10 +71,10 @@ test('rejecting a sub-agent returns the decision to the lead', async ({ page }) 
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
-  // (Every chat of the project follows it: Settings › This project › When you’re asked - tek-ev.)
-  const settings = await projectSettings(page, /^When you’re asked/)
+  // (Every chat follows it: Settings › When you’re asked - 0.1.11.)
+  const settings = await appSettings(page, 'When you’re asked')
   await settings.getByLabel('Opening a sub-agent').selectOption('always')
-  await saveSettings(page)
+  await saveSettings(page, 'When you’re asked')
 
   await ask(page, 'review the greeting')
   await chat.getByRole('button', { name: 'Reject' }).click()

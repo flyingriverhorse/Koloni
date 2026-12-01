@@ -418,7 +418,7 @@ def test_scripts_switched_off_checks_none_and_says_so(stand_in, make_client, wai
         client, project_dir, check_command="python check.py", check_kinds={"scripts": False}
     )
     rows = texts(wait_run(client, cid, run_id))
-    assert "Not checked: scripts switched off for this project" in rows, rows
+    assert "Not checked: scripts switched off in Settings" in rows, rows
     assert not any(one.startswith("build.sh") for one in rows), rows
 
 

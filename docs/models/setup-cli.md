@@ -48,17 +48,17 @@ Models page is left as it is.
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
   KOLONİ's own hook; on the older one, before each command, write and read).
   KOLONİ's own team tools reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
-  To-do list, notes and memory, and **Notify you** (only where the project has its desktop notifications
-  on; at most 6 a minute for one chat, as for any agent).
+  To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
+  Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
 - **Reads with its own tools** (agy): it reads, and is started without leave to write or run.
 
 ## Experimental CLIs
 
 agy is experimental since 0.1.8, and a CLI run **Native** since 0.1.10: less measured and tested than the
 rest, so they are not offered unless you ask for them. Turn on **Show experimental features** in Settings ›
-The app › Agents (it is kept as you change it). Then **Add a provider**'s **Kind** lists **agy (CLI)**,
+How agents work, under More (it is kept as you change it). Then **Add a provider**'s **Kind** lists **agy (CLI)**,
 and Claude Code's, Codex's and Copilot's **How it runs** list **Native**, each under **Experimental**;
-and This project › Memory and web offers **Let agy search too**. (Codex and Copilot, with Native not
+and Settings › Memory and web offers **Let agy search too**. (Codex and Copilot, with Native not
 offered, have one way left: **How it runs** is not shown.)
 
 Nothing that already uses them is hidden or stopped: an agy provider, or a CLI run Native, keeps working
@@ -180,7 +180,8 @@ role that writes or runs commands might not run on such a provider until this is
 
 **A call still running when Codex answers.** Codex has been seen to give its final answer, and end its turn,
 while one of KOLONİ's tools it called was still at work (a 120-second command, "It is still running"). The
-turn then waits for that call to end by its own limit - a command's time limit, a sub-agent's run - and
+turn then waits for that call to end by its own limit - a command's time limit (a command has none unless you
+set a **Longest command**; **Stop** ends the wait), a sub-agent's run - and
 Codex's answer ends with a line saying so: what the call comes to is on its record, not in the answer.
 **Stop** ends the wait, and the call with it, at once. A question to you that is still open (ask_user,
 a folder or a secret asked for) is not waited for: nobody would read its card once the turn is over, so it

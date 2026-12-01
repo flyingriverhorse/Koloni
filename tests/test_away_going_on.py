@@ -396,7 +396,7 @@ def test_over_the_months_budget_no_going_on_turn_starts(
     (row,) = waiting(client, done["id"])
     assert decide(client, done["id"], row["id"], "run").status_code == 200
     job = until(lambda: (j := night(client, pid)["jobs"][0])["state"] == "waits" and j)
-    assert job["why"] == "The project is over its month's budget."
+    assert job["why"] == "KOLONİ is over its month's budget."
     until(lambda: [r["status"] for r in chat(client, cid)["runs"]] == ["completed", "cancelled"])
 
 
@@ -538,7 +538,7 @@ def test_the_judge_looks_in_the_going_on_turn_at_full_auto(judging, wait_run, pr
         [
             to_do(ONE),
             text("on your To-do"),
-            cmd("rm -rf notes"),
+            cmd("rm -rf notes/*"),  # (a glob: no plain line - parked unjudged)
             text("one done, the delete waits"),
             cmd("python other.py", "k2"),
             text("went on"),
@@ -558,7 +558,7 @@ def test_the_judge_looks_in_the_going_on_turn_at_full_auto(judging, wait_run, pr
     (row,) = waiting(client, done["id"])  # (the delete, parked: no judge's)
     assert decide(client, done["id"], row["id"], "run").status_code == 200
     until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
-    assert [line for line, _cwd in executor.started] == ["rm -rf notes", "python other.py"]
+    assert [line for line, _cwd in executor.started] == ["rm -rf notes/*", "python other.py"]
     asked = [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
     assert ["python other.py" in one[0]["content"] for one in asked] == [True]
 

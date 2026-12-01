@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import type { Project } from '../../api/types'
+import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
 import { useExperimentalClis } from '../../models/experimental'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { fromOf, Legend, Marked, More, part, Row, Said } from './part'
-import { memorySaid, times } from './said'
+import { MiddleCut } from '../MiddleCut'
+import { type AppRows, WholeRow } from './AppRows'
+import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
+import { memorySaid } from './said'
 import { USUAL } from './usual'
 
 /** What noting by itself costs, holds up and does not do, in sight under its box; how it is made, behind ⓘ. */
@@ -14,27 +16,25 @@ const NOTES_SHOWN =
 const NOTES_REST =
   'It is the first model you gave the fast tier in the team guide, with no tools. It is given your message, the Orchestrator’s answer, the agents’ reports and the names of the changed files. Its notes go into the journal, signed as that model’s; they never replace an agent’s note or a fact on the same subject. The Memory page shows how the last one went.'
 
-/** This project › Memory and web: what is noted by itself, and how agents search; under More, where recall also looks. */
-export function useMemoryWeb(project: Project) {
-  const [autoNotes, setAutoNotes] = useState(project.auto_notes)
-  // 22c: the other projects whose memory recall also looks in. (A server older than the page has no such field yet.)
-  const savedLinks = project.memory_links ?? []
-  const [links, setLinks] = useState(savedLinks)
-  const linksChanged = links.length !== savedLinks.length || links.some(id => !savedLinks.includes(id))
-  const web = useWeb(project)
-  const patch = {
-    ...(autoNotes !== project.auto_notes && { auto_notes: autoNotes }),
-    ...(linksChanged && { memory_links: links }),
+/** Settings › Memory and web (This project's before 0.1.11): what is noted by itself, and how agents search - in
+ *  every project, and a chat with no folder searches so too; under More, how much knowledge reads at most (The app's
+ *  Agents before 0.1.11). (Where recall also looks is the Project page's: `useMemoryLinks`.) */
+export function useMemoryWeb(settings: AppSettings, rows: AppRows) {
+  const [autoNotes, setAutoNotes] = useField(settings.auto_notes)
+  const web = useWeb(settings)
+  const { treeFiles, treeMb } = rows
+  const patch: AppSettingsPatch = {
+    ...(autoNotes !== settings.auto_notes && { auto_notes: autoNotes }),
     ...web.patch,
   }
-  const now = { auto_notes: autoNotes, memory_links: links, ...web.now }
+  const now = { auto_notes: autoNotes, ...web.now }
   return part(
     patch,
     true,
     <>
       <Said title="Memory and web">{memorySaid(now)}</Said>
       <h3>Memory</h3>
-      <Marked from={fromOf(autoNotes, project.auto_notes, USUAL.auto_notes)}>
+      <Marked from={fromOf(autoNotes, settings.auto_notes, USUAL.auto_notes)}>
         <label className="choice">
           <input
             type="checkbox"
@@ -51,15 +51,27 @@ export function useMemoryWeb(project: Project) {
         </label>
       </Marked>
       {web.view}
-      <More
-        count={1}
-        set={savedLinks.length ? [`recall also looks in ${times(savedLinks.length, 'other project')}`] : []}
-      >
-        <OtherMemories project={project} links={links} setLinks={setLinks} changed={linksChanged} />
+      <More count={2} set={[treeFiles.set, treeMb.set].filter(one => one !== null)} bad={treeFiles.bad || treeMb.bad}>
+        <WholeRow setting={treeFiles} />
+        <WholeRow setting={treeMb} />
       </More>
       <Legend />
     </>,
-    { take: web.take },
+    { others: [treeFiles.other, treeMb.other] },
+  )
+}
+
+/** The Project page › Memory (22c; This project's Memory and web › More before 0.1.11): the other projects
+ *  whose memory an agent's recall also looks in - the whole list sent, only when changed. */
+export function useMemoryLinks(project: Project) {
+  // (A server older than the page has no such field yet.)
+  const savedLinks = project.memory_links ?? []
+  const [links, setLinks] = useState(savedLinks)
+  const changed = links.length !== savedLinks.length || links.some(id => !savedLinks.includes(id))
+  return part(
+    changed ? { memory_links: links } : {},
+    true,
+    <OtherMemories project={project} links={links} setLinks={setLinks} changed={changed} />,
   )
 }
 
@@ -74,11 +86,17 @@ function OtherMemories({
   setLinks: (ids: string[]) => void
   changed: boolean
 }) {
-  const otherProjects = useApp(s => s.projects).filter(p => p.id !== project.id)
+  // (The store's order is the server's, oldest first: no order of the user's.) The ones it looks in first, then by
+  // name - by what is saved, so a row does not jump away under the pointer when ticked.
+  const saved = project.memory_links ?? []
+  const otherProjects = useApp(s => s.projects)
+    .filter(p => p.id !== project.id)
+    .sort((a, b) => Number(saved.includes(b.id)) - Number(saved.includes(a.id)) || a.name.localeCompare(b.name))
+  const many = otherProjects.length > MANY
   return (
     <>
       <Marked from={changed ? 'dirty' : links.length ? 'here' : 'usual'}>
-        <h3>Also look in the memory of</h3>
+        <h4>Also look in the memory of</h4>
       </Marked>
       <span className="choice-note">
         An agent’s recall also finds their notes, facts and earlier messages, each tagged with the project and not
@@ -86,40 +104,49 @@ function OtherMemories({
         nothing is written there.
       </span>
       {otherProjects.length === 0 && <p className="muted">There is no other project yet.</p>}
-      {otherProjects.map(other => (
-        <label key={other.id} className="choice">
-          <input
-            type="checkbox"
-            aria-label={`Also look in the memory of ${other.name}`}
-            checked={links.includes(other.id)}
-            onChange={e => setLinks(e.target.checked ? [...links, other.id] : links.filter(id => id !== other.id))}
-          />
-          <span>
-            {other.name}
-            <span className="choice-note mono">{other.root_path}</span>
-          </span>
-        </label>
-      ))}
+      {many && (
+        <span className="choice-note">
+          {otherProjects.filter(p => links.includes(p.id)).length} of {otherProjects.length} chosen
+        </span>
+      )}
+      <div className={`memory-links${many ? ' memory-links-many' : ''}`}>
+        {otherProjects.map(other => (
+          <label key={other.id} className="choice memory-link">
+            <input
+              type="checkbox"
+              aria-label={`Also look in the memory of ${other.name}`}
+              checked={links.includes(other.id)}
+              onChange={e => setLinks(e.target.checked ? [...links, other.id] : links.filter(id => id !== other.id))}
+            />
+            <span className="memory-link-name" title={other.name}>
+              {other.name}
+            </span>
+            <MiddleCut text={other.root_path} className="mono memory-link-path" />
+          </label>
+        ))}
+      </div>
     </>
   )
 }
 
+/** Past this many other projects the list scrolls in a box of its own, with how many are chosen over it. */
+const MANY = 8
+
 /** Where an agent's web search goes. */
-function useWeb(project: Project) {
-  const [searchUrl, setSearchUrl] = useState(project.search_url ?? '')
-  const [searchOrder, setSearchOrder] = useState(project.search_order)
-  const [searchAgy, setSearchAgy] = useState(project.search_agy)
+function useWeb(settings: AppSettings) {
+  const [searchUrl, setSearchUrl] = useField(settings.search_url ?? '')
+  const [searchOrder, setSearchOrder] = useField(settings.search_order)
+  const [searchAgy, setSearchAgy] = useField(settings.search_agy)
   // agy is experimental (0.1.8): offered with experimental CLIs shown, or where it is already let search.
-  const agyShown = useExperimentalClis() || project.search_agy
-  const patch = {
-    ...(searchUrl.trim() !== (project.search_url ?? '') && { search_url: searchUrl.trim() }),
-    ...(searchOrder !== project.search_order && { search_order: searchOrder }),
-    ...(searchAgy !== project.search_agy && { search_agy: searchAgy }),
+  const agyShown = useExperimentalClis() || settings.search_agy
+  const patch: AppSettingsPatch = {
+    ...(searchUrl.trim() !== (settings.search_url ?? '') && { search_url: searchUrl.trim() }),
+    ...(searchOrder !== settings.search_order && { search_order: searchOrder }),
+    ...(searchAgy !== settings.search_agy && { search_agy: searchAgy }),
   }
   return {
     patch,
     now: { search_url: searchUrl, search_order: searchOrder },
-    take: (now: Project) => setSearchOrder(now.search_order),
     view: (
       <>
         <h3>Web search</h3>
@@ -127,7 +154,7 @@ function useWeb(project: Project) {
           label="Search address (SearXNG)"
           htmlFor="search-url"
           doc={GUIDE.settingsMemoryWeb}
-          from={fromOf(searchUrl.trim(), project.search_url ?? '', '')}
+          from={fromOf(searchUrl.trim(), settings.search_url ?? '', '')}
           why="Your own SearXNG. An agent’s web search asks it first (turn on its JSON format). Empty: none."
         >
           <input
@@ -142,7 +169,7 @@ function useWeb(project: Project) {
         <Row
           label="Otherwise search with"
           htmlFor="search-order"
-          from={fromOf(searchOrder, project.search_order, USUAL.search_order)}
+          from={fromOf(searchOrder, settings.search_order, USUAL.search_order)}
           warn={
             <span className="choice-note">
               <span id="search-order-note">
@@ -160,14 +187,14 @@ function useWeb(project: Project) {
             className="input"
             value={searchOrder}
             aria-describedby="search-order-note search-order-more"
-            onChange={e => setSearchOrder(e.target.value as Project['search_order'])}
+            onChange={e => setSearchOrder(e.target.value as AppSettings['search_order'])}
           >
             <option value="builtin">The built-in search first, then a CLI</option>
             <option value="cli">A CLI first, then the built-in search</option>
           </select>
         </Row>
         {agyShown && (
-          <Marked from={fromOf(searchAgy, project.search_agy, USUAL.search_agy)}>
+          <Marked from={fromOf(searchAgy, settings.search_agy, USUAL.search_agy)}>
             <label className="choice">
               <input type="checkbox" checked={searchAgy} onChange={e => setSearchAgy(e.target.checked)} />
               <span>

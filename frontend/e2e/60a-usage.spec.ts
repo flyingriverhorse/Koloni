@@ -5,12 +5,10 @@ import { FAKE_CLAUDE } from './paths.mjs'
 test.use({ viewport: { width: 1440, height: 900 } })
 
 const NAME = 'Usage Claude'
-const project = async (request: APIRequestContext) =>
-  (await (await request.get('/api/projects')).json())[0].id as string
 
 // The backend is shared: the budget, price and provider made here are not left for whatever runs after.
 async function putBack(request: APIRequestContext) {
-  await request.patch(`/api/projects/${await project(request)}`, { headers: OWN, data: { monthly_budget: null } })
+  await request.patch('/api/settings', { headers: OWN, data: { monthly_budget: null } })
   await request.delete('/api/prices?model_id=fake-qwen', { headers: OWN })
   for (const provider of await (await request.get('/api/providers')).json())
     if (provider.name === NAME) await request.delete(`/api/providers/${provider.id}`, { headers: OWN })
@@ -41,11 +39,11 @@ for (const theme of ['light', 'dark'] as const)
         })
       ).ok(),
     ).toBe(true)
-    const pid = await project(request)
-    const { spent } = await (await request.get(`/api/projects/${pid}/budget`)).json()
-    expect(
-      (await request.patch(`/api/projects/${pid}`, { headers: OWN, data: { monthly_budget: spent * 2 } })).ok(),
-    ).toBe(true)
+    // (KOLONİ's budget, all of its chats: 0.1.11)
+    const { spent } = await (await request.get('/api/budget')).json()
+    expect((await request.patch('/api/settings', { headers: OWN, data: { monthly_budget: spent * 2 } })).ok()).toBe(
+      true,
+    )
     // A Claude Code whose last run said 42% of its five hours: its reading is answered here, no CLI is run.
     const made = await request.post('/api/providers', {
       headers: OWN,
@@ -81,9 +79,11 @@ for (const theme of ['light', 'dark'] as const)
       'Files changed',
     ])
     await expect(boxes.filter({ hasText: 'Cost' }).locator('.usage-stat')).toHaveText(/^[≈≥] [\d,.]+ USD$/)
-    // Under them, side by side at this width: what is left of the plan, with its bar, and the month's budget, with its own.
+    // Under them, side by side at this width: what is left of the plan, with its bar, and the month's budget, with its own
+    // - all of KOLONİ's, shown with All projects (0.1.11).
+    await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
     const limits = page.getByRole('region', { name: 'Plan limits' })
-    const budget = page.getByRole('region', { name: 'This month’s budget' })
+    const budget = page.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })
     await expect(limits.getByRole('meter', { name: `${NAME}: 5 hours used` })).toHaveAttribute('aria-valuenow', '42')
     await expect(limits.getByRole('row', { name: new RegExp(`^${NAME}`) })).toContainText('42% of 5 hours used, resets')
     await expect(budget.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()

@@ -12,8 +12,9 @@ import {
 import { waitingIn } from '../board/waiting'
 import { inProject } from '../changes/copies'
 import { currentTurn, turnOf, turnRows } from '../canvas/turns'
-import type { Provider, Role } from '../api/types'
+import type { AppSettings, Project, Provider, Role } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
+import { saveSettings, useSettings } from '../state/settings'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoReader } from '../voice/useAutoRead'
 import { LANGUAGE_TAG, cannotRead, useVoice } from '../voice/voice'
@@ -23,7 +24,6 @@ import { NotesPanel } from '../notes/NotesPanel'
 import { notebookRun } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
-import { ChatSheet } from './ChatSheet'
 import { HEIGHT, NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
 import { ofChat } from '../ready/ready'
 import { useReady } from '../ready/useReady'
@@ -32,7 +32,7 @@ import { AskCard } from './AskCard'
 import { ChatTodoQueue } from './TodoQueue'
 import type { Second } from './Compare'
 import { Composer, type ComposerTopic } from './Composer'
-import { judgeWordsOf } from './levels'
+import { type Checks, judgeWordsOf, type Start, startOf } from './levels'
 import { Earlier } from './Earlier'
 import { MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
@@ -45,6 +45,19 @@ import { FilesWindow } from '../views/FilesWindow'
 import { keyOf, useViews } from '../views/views'
 
 const OPEN_KEY = 'koloni-chat-open'
+
+/** S10's switch in the level menu: this chat's word against Settings' After a change, with its folder's test command;
+ *  none in a chat with no folder, or before Settings are read. */
+function checksOf(conv: ConvState | null, project: Project | null, settings: AppSettings | null): Checks | undefined {
+  if (!conv || !project || !settings) return undefined
+  return {
+    chat: conv.conversation.after_change,
+    project: settings.after_change,
+    command: testsRun(project, false),
+    rounds: settings.fix_rounds,
+    onChange: value => void useApp.getState().setAfterChange(value),
+  }
+}
 /** What each tab is, said on hover: the user found Talk and Notes easy to forget. */
 const TAB_HINTS = {
   Chat: 'Your conversation with the Orchestrator',
@@ -481,9 +494,9 @@ function useCounts(conv: ConvState | null, open: boolean) {
 }
 
 /** What a turn sent now would run on, unless a role has a model of its own; as the model button names it ("provider · model"). */
-function chosenOf(providers: Provider[], conv: ConvState | null) {
-  const chosen = providers.find(p => p.id === conv?.conversation.provider_id) ?? providers[0]
-  const model = (conv?.conversation.provider_id && conv.conversation.model_id) || chosen?.default_model
+function chosenOf(providers: Provider[], start: Start) {
+  const chosen = providers.find(p => p.id === start.provider_id) ?? providers[0]
+  const model = (start.provider_id && start.model_id) || chosen?.default_model
   return { chosen, first: chosen ? `${chosen.name}${model ? ` · ${modelName(model)}` : ''}` : '' }
 }
 
@@ -532,23 +545,23 @@ function handlersOf(): RequestHandlers {
     onDecideSpawn: app.decideSpawn,
     onDecideRole: app.decideRole,
     onDecideMerge: app.decideMerge,
-    onCheckMerge: app.checkMerge,
     onCommitMerge: app.commitMerge,
     onAnswer: app.answerQuestion,
   }
 }
 
-/** The conversation's model: its button, where there is a provider to choose from. */
-function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[]): ReactNode {
+/** The conversation's model: its button, where there is a provider to choose from - before the first chat, what a new
+ *  one starts with (`start`). */
+function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[], start: Start): ReactNode {
   if (providers.length === 0) return null
   const app = useApp.getState()
   return (
     <ModelPicker
       key={conv?.conversation.id ?? 'none'}
       providers={providers}
-      providerId={conv?.conversation.provider_id ?? null}
-      modelId={conv?.conversation.model_id ?? null}
-      leadAuto={conv?.conversation.lead_auto ?? false}
+      providerId={start.provider_id}
+      modelId={start.model_id}
+      leadAuto={start.lead_auto}
       leadEffort={conv?.conversation.lead_effort ?? null}
       onSave={app.setModelChoice}
       onModels={app.providerModels}
@@ -578,8 +591,12 @@ export function ChatPanel() {
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   const workspace = useWorkspace(open, conv)
   const project = useApp(s => s.projects.find(p => p.id === s.projectId))
+  // (0.1.11: Full auto's judge is the app's, every project's)
+  const appSettings = useSettings(s => s.settings)
   const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
-  const { chosen, first } = chosenOf(providers, conv)
+  // Its level, Plan first and model; before the first chat, what Settings say a new one starts with (slice 4).
+  const start = startOf(conv?.conversation, appSettings)
+  const { chosen, first } = chosenOf(providers, start)
   const waits = conv ? waitingCards(conv) : 0
   // What waits for you anywhere but here: To-do, Memory, the night, other chats (tek-ev decision 2).
   const ready = useReady()
@@ -615,7 +632,7 @@ export function ChatPanel() {
         compact={!open}
         unseen={unseenOn(chosen)}
         running={conv !== null && activeRun(conv) !== null}
-        permissionMode={conv?.conversation.permission_mode ?? 'ask'}
+        permissionMode={start.permission_mode}
         onSend={async (content, fresh, overBudget, files, now) => {
           // Auto-read of a short summary: the Lead is asked for the line to say, in the language and manner chosen.
           const why = await useApp.getState().send(content, {
@@ -633,36 +650,20 @@ export function ChatPanel() {
         other={other}
         scope={conv?.conversation.id}
         onStop={() => void useApp.getState().stop()}
-        onPermissionMode={mode => void useApp.getState().setPermissionMode(mode)}
-        planFirst={conv?.conversation.plan_first}
-        onPlanFirst={on => void useApp.getState().setPlanFirst(on)}
-        judge={project?.full_auto_judge}
-        judgeWords={judgeWordsOf(project)}
-        judgeRisky={project?.judge_risky}
-        onJudge={
-          conv?.conversation.project_id
-            ? on => void useApp.getState().saveProjectSettings({ full_auto_judge: on })
-            : undefined
-        }
-        checks={
-          conv && project
-            ? {
-                chat: conv.conversation.after_change,
-                project: project.after_change,
-                command: testsRun(project, false),
-                rounds: project.fix_rounds,
-                onChange: value => void useApp.getState().setAfterChange(value),
-              }
-            : undefined
-        }
+        onPermissionMode={mode => useApp.getState().setPermissionMode(mode)}
+        planFirst={start.plan_first}
+        onPlanFirst={on => useApp.getState().setPlanFirst(on)}
+        judge={appSettings?.full_auto_judge}
+        judgeWords={judgeWordsOf(appSettings)}
+        judgeRisky={appSettings?.judge_risky}
+        onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
+        checks={checksOf(conv, project, appSettings)}
         location={location}
-        // This chat's own settings; what it takes from its project is the project's, in Settings (tek-ev).
-        sheet={conv && <ChatSheet sheet />}
         compare={compareOf(providers, first, topicOf, () => setInto(null))}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.
         waits={{ count: elsewhere, onOpen: () => useApp.getState().showReady(true) }}
-        model={modelPicker(conv, providers, roles)}
+        model={modelPicker(conv, providers, roles, start)}
       />
     </section>
   )

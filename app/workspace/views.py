@@ -1,14 +1,13 @@
-"""What an agent wrote, or put before the user with `show`, to be seen beside the chat (slice
-39): the conversation's views, and the files a view's frame is served.
+"""What an agent wrote, or put before the user with `show`, to be seen beside the chat.
+It is the conversation's views, and the files a view's frame is served.
 
-A page an agent writes is untrusted: it is served under a policy of its own (`POLICY`) that
-lets its script run in an origin of its own and reach nothing - neither the app nor the
-outside. What it names beside itself is served from the folder it lies in, and nothing
-outside the project by any name. (The app runs a page's script only once the user asks for
-it: the frame is sandboxed without scripts until then.)
+A page an agent writes is untrusted: it is served under a policy of its own (`POLICY`) that lets
+its script run in an origin of its own and reach nothing - neither the app nor the outside. What
+it names beside itself is served from the folder it lies in, and nothing outside the project by
+any name. (The app runs a page's script only once the user asks for it: the frame is sandboxed
+without scripts until then.)
 
-Everything here reads files and is called off the event loop (`app.api.views`).
-"""
+Everything here reads files and is called off the event loop (`app.api.views`)."""
 
 import hashlib
 import os
@@ -44,19 +43,19 @@ KINDS = {
     ".gif": "image",
     ".webp": "image",
     ".pdf": "pdf",
-    # K-belge-ciktilari: an agent's outputs, listed and checked (`proof_kinds`); not previewed.
+    # An agent's outputs, listed and checked (`proof_kinds`); not previewed.
     ".docx": "docx",
     ".xlsx": "xlsx",
     ".pptx": "pptx",
 }
-# R161: the kinds that read as something an agent made, as the canvas's output card counts them
+# The kinds that read as something an agent made, as the canvas's output card counts them
 # (`frontend/src/canvas/outputs.ts`): not a note (.md), written all the time.
 MADE = frozenset({"html", "svg", "image", "pdf", "docx", "xlsx", "pptx", "drawio"})
-# R161: the most of them found after one command, and kept for one agent (`_record_made`); and
+# The most of them found after one command, and kept for one agent (`_record_made`); and
 # the most entries a look after a command walks (as many as a copy holds: `copies.MAX_FILES`).
 MOST_MADE = 200
 MOST_WALKED = 20_000
-# K-drawio: a draw.io diagram, drawn in a frame of the vendored viewer (`diagram`); by the
+# A draw.io diagram, drawn in a frame of the vendored viewer (`diagram`); by the
 # end of its name, one of them two suffixes long.
 DIAGRAMS = (".drawio.xml", ".drawio", ".dio")
 # What a file is served as - said here, not guessed: Windows' registry can name .js and .css
@@ -111,7 +110,7 @@ HEADERS = {
     # Wherever it goes, it does not say where it was.
     "Referrer-Policy": "no-referrer",
 }
-# K-drawio: the draw.io viewer's own page (`frontend/public/drawio/`), framed by the app. Sandboxed
+# The draw.io viewer's own page (`frontend/public/drawio/`), framed by the app. Sandboxed
 # as a view is, but stricter: its scripts are its own files alone - no inline script, no eval -
 # and it reaches nothing; what a diagram names elsewhere (a picture, a font) is not loaded.
 VIEWER_HEADERS = {
@@ -132,14 +131,14 @@ VIEWER_HEADERS = {
         ]
     ),
 }
-# K-belge-ciktilari: a pdf, drawn by the browser's own viewer - which a sandbox keeps out (Chrome
+# A pdf, drawn by the browser's own viewer - which a sandbox keeps out (Chrome
 # draws no pdf in a sandboxed frame), as `default-src` / `object-src` may its embed. Its type,
 # `application/pdf` with nosniff, is only ever the viewer's; the Workspace loads one only on the
 # user's click. No script, form or base of the page's own.
 # shortcut: the frame is KOLONİ's own origin, where the page key is - a flaw in the browser's pdf
 # viewer (PDFium, pdf.js) would run there. Upgrade: serve pdfs from a loopback origin of their own,
 # or draw them with pdf.js in a frame of no origin. And the policy is not seen in a real browser
-# here (headless has no pdf viewer): REA's live check decides whether Chrome still draws under it.
+# here (headless has no pdf viewer): a live check decides whether Chrome still draws under it.
 PDF_HEADERS = {
     **{name: value for name, value in HEADERS.items() if name != "Content-Security-Policy"},
     "Content-Security-Policy": "script-src 'none'; form-action 'none'; base-uri 'none'; "
@@ -147,7 +146,7 @@ PDF_HEADERS = {
 }
 
 
-# K-belge-ciktilari: the documents no frame loads: on a keyless door, served only with the page's
+# The documents no frame loads: on a keyless door, served only with the page's
 # key (`api.deps.keyed_if_read_by_the_app`).
 KEYED = frozenset(TYPES[end] for end in (".docx", ".xlsx", ".pptx"))
 # (A document's or a pdf's answer is the app's own page's to read, no other site's.)
@@ -178,21 +177,23 @@ class Refused(Exception):
 
 
 def kind_of(path: str) -> str | None:
+    """What a file is shown as, by its name: "drawio" for a diagram, else its kind in `KINDS`.
+    None for any other name."""
     if path.lower().endswith(DIAGRAMS):
         return "drawio"
     return KINDS.get(PurePosixPath(path).suffix.lower())
 
 
 def made_here(rel: str) -> bool:
-    """Whether a file a command left is one of an agent's outputs (R161): of a made kind, and
-    not KOLONİ's own in `.koloni/`."""
+    """Whether a file a command left is one of an agent's outputs.
+    It must be of a made kind (`MADE`) and not KOLONİ's own in `.koloni/`."""
     return kind_of(rel) in MADE and not rel.casefold().startswith(".koloni/")
 
 
 def made_since(root: Path, since_ns: int) -> list[str]:
-    """The files of a made kind (`made_here`) under `root` written at `since_ns` or later, by
-    their path from it - as `ProjectView.changes` walks: not through a link, nor into others'
-    code or build output (`UNREAD_FOLDERS`), nor into `.koloni/`.
+    """The files of a made kind (`made_here`) under `root` written at `since_ns` or later.
+    They are by their path from `root`. The walk is as `ProjectView.changes` walks: not through a
+    link, nor into others' code or build output (`UNREAD_FOLDERS`), nor into `.koloni/`.
     shortcut: by when each was written - one a command copies keeping its time (`cp -p`,
     `shutil.copy2`) is not found; compare digests if that is seen. And at most `MOST_WALKED`
     entries walked and `MOST_MADE` found: past them a project's outputs are not looked for."""
@@ -226,8 +227,9 @@ def made_since(root: Path, since_ns: int) -> list[str]:
 
 
 def type_of(path: str) -> str | None:
-    """What a file is served as, by its name (`TYPES`): a diagram as text - the app reads it,
-    nothing draws it as what it says it is - and no other .xml at all."""
+    """What a file is served as, by its name (`TYPES`); None for any other name.
+    A diagram is served as text: the app reads it, nothing draws it as what it says it is. No
+    other .xml is served at all."""
     if path.lower().endswith(DIAGRAMS):
         return "text/plain; charset=utf-8"
     return TYPES.get(PurePosixPath(path).suffix.lower())
@@ -310,7 +312,9 @@ _digests: dict[str, tuple[tuple[int, int], str]] = {}
 
 
 def _on_disk(ws: Workspace, rel: str) -> tuple[str | None, bool]:
-    """The digest of a file on disk, and whether it is too large to be served."""
+    """The digest of a file on disk, and whether it is too large to be served.
+    The digest is None for a file that is not there, is not a regular file, or that `read_file`
+    refuses (a secret, a hard link)."""
     try:
         target = ws.resolve(rel)
         status = target.stat()
@@ -377,10 +381,12 @@ def _vetted(name: str) -> str:
 
 
 def read_file(ws: Workspace, rel: str, limit: int | None = None) -> bytes:
-    """A file of the project (or of a copy) as it is now: never one outside it, by a link
-    or by another name of the same file (a hard link), nor one larger than `MAX_BYTES` - nor a
-    secret (`is_secret`), by its name or by a short name that leads to it (`ENV~1`). `limit`:
-    another largest than `MAX_BYTES` (28e: an image an agent looks at)."""
+    """A file of the project (or of a copy) as it is now.
+    It is never one outside it (the project, or the copy), by a link or by another name of the
+    same file (a hard link), nor one larger than `MAX_BYTES`, nor a secret (`is_secret`), by its
+    name or by a short name that leads to it (`ENV~1`). `limit` is another largest size than
+    `MAX_BYTES`, for an image an agent looks at. Refused says why not (404, or 413 for too
+    large)."""
     try:
         target = ws.resolve(rel)
     except (WorkspaceError, ValueError):
@@ -415,8 +421,8 @@ def serve(
     version: str | None = None,
 ) -> tuple[bytes, str]:
     """A file a view's frame asks for - the page itself, or one beside it - and its type.
-    That one file is read, and no other. `version`: the `?v=<sha>-<status>` the list put on
-    the page's address (`srcOf`)."""
+    That one file is read, and no other. `version` is the `?v=<sha>-<status>` the list put on the
+    page's address (`srcOf`)."""
     line = next((line for line in _lines(session, cid) if line["id"] == view_id), None)
     if line is None:
         raise Refused(404, "no such view in this conversation")
@@ -433,7 +439,7 @@ def serve(
     ):
         row = session.get_one(FileChange, change.id)
         if row.after_from:
-            # An attached file saved into the project (85b): its text is a line saying what it is,
+            # An attached file saved into the project: its text is a line saying what it is,
             # its bytes KOLONİ's own copy - found again by its id in KOLONİ's store, never where
             # the record says (a record restored from elsewhere could name any file).
             kept = attachments.path_of(runtime_root, cid, PurePath(row.after_from).name)

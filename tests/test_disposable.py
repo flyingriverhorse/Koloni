@@ -15,12 +15,13 @@ from app import git as git_
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Command, Conversation, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.db.settings_models import app_settings
 from app.shell import disposable, git_looks
 from app.shell.command_runner import CommandRunner
 from app.shell.commands import POSIX, POWERSHELL
 from app.shell.disposable import disposable_targets
 from app.workspace import koloni
-from tests.conftest import Gate, scaled
+from tests.conftest import Gate, scaled, set_settings
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import approve, cmd
@@ -208,19 +209,16 @@ def test_a_continued_line_is_no_disposable_delete_however_a_shell_joins_it(line)
     assert [disposable_targets(line, shell) for shell in (POSIX, POWERSHELL, None)] == [None] * 3
 
 
-def test_a_project_asks_as_before_until_the_user_allows_disposable_deletes_on_its_own_page(
-    client, project_dir
+def test_deletes_ask_as_before_until_the_user_allows_disposable_deletes_on_the_apps_own_page(
+    client,
 ):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}").json()["disposable_deletes"] is False
+    assert client.get("/api/settings").json()["disposable_deletes"] is False
     for on in (True, False):
+        assert client.patch("/api/settings", json={"disposable_deletes": on}).status_code == 403
         assert (
-            client.patch(f"/api/projects/{pid}", json={"disposable_deletes": on}).status_code == 403
-        )
-        assert (
-            client.patch(
-                f"/api/projects/{pid}", json={"disposable_deletes": on}, headers=OWN
-            ).json()["disposable_deletes"]
+            client.patch("/api/settings", json={"disposable_deletes": on}, headers=OWN).json()[
+                "disposable_deletes"
+            ]
             is on
         )
     # (the user's own, of this KOLONİ: never from the folder's .koloni/settings.json)
@@ -244,7 +242,8 @@ def runner_at(tmp_path, mode, allows=True, calls=9):
     upgrade_db(db)
     factory = make_session_factory(make_engine(db))
     with factory() as s:
-        s.add(Project(id="p", name="p", root_path=str(tmp_path), disposable_deletes=allows))
+        s.add(Project(id="p", name="p", root_path=str(tmp_path)))
+        app_settings(s).disposable_deletes = allows
         s.flush()
         s.add(Conversation(id="c", project_id="p", permission_mode=mode))
         s.flush()
@@ -304,14 +303,14 @@ def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project
     assert asked("t4") == (False, True, None)
     # (a turn nobody watches runs it by its trigger's leave, not as disposable)
     assert asked("t5", ask=False, disposable=BUILD) == (True, False, {**unasked, "unasked": False})
-    # Read again as it is decided: at Ask, or with the project's switch off, the card stays.
+    # Read again as it is decided: at Ask, or with the app's switch off, the card stays.
     with factory() as s:
         s.get_one(Conversation, "c").permission_mode = "ask"
         s.commit()
     assert asked("t6", disposable=BUILD)[1]
     with factory() as s:
         s.get_one(Conversation, "c").permission_mode = "auto_edit"
-        s.get_one(Project, "p").disposable_deletes = False
+        app_settings(s).disposable_deletes = False
         s.commit()
     assert asked("t7", disposable=BUILD) == (False, True, {**unasked, "unasked": False})
     # (at Full auto too, where nothing of the level asks: its caller made no ask of its own)
@@ -547,12 +546,7 @@ def at_git(project_dir, monkeypatch):
 
 def allowing(client, project_dir, allows):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"disposable_deletes": allows}, headers=OWN
-        ).status_code
-        == 200
-    )
+    set_settings(client, disposable_deletes=allows)
     return pid
 
 
@@ -594,7 +588,7 @@ def test_allow_such_deletes_on_its_card_turns_the_switch_on_and_runs_it_and_kolo
         [cmd("git branch -D old", "k1"), cmd("git branch -D koloni/x", "k2"), text("done")],
         executor=executor,
     )
-    pid = allowing(client, at_git, False)
+    allowing(client, at_git, False)
     cid, run_id = start_in_mode(client, at_git, "full_auto")
     card = proposed(client, cid, "git branch -D old")
     assert card["disposable"] == {"what": "branch old", "unasked": False}
@@ -607,7 +601,7 @@ def test_allow_such_deletes_on_its_card_turns_the_switch_on_and_runs_it_and_kolo
         "running",
         "exited",
     )
-    assert client.get(f"/api/projects/{pid}").json()["disposable_deletes"] is True
+    assert client.get("/api/settings").json()["disposable_deletes"] is True
     # KOLONİ's own branch is never disposable: asked though the switch is on, and its card
     # takes no such word.
     plain = proposed(client, cid, "git branch -D koloni/x")
@@ -760,12 +754,7 @@ def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unaske
         place["r"] = "a"
         assert allowed() is False
         del place["r"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"disposable_deletes": False}, headers=OWN
-        ).status_code
-        == 200
-    )
+    set_settings(client, disposable_deletes=False)
     assert allowed() is False
 
 
@@ -1123,3 +1112,28 @@ def test_a_clis_shell_is_known_only_for_claude_codes_own_bash_and_powershell_too
     # (every other CLI's command reaches KOLONİ named "Bash", whatever runs it)
     for cli in ("codex", "agy", "qodercli", "copilot", ""):
         assert disposable.cli_shell(cli, "Bash") is None
+
+
+@pytest.mark.parametrize("found", [None, {"what": "branch old", "unasked": False}])
+def test_allow_such_deletes_turns_the_switch_on_only_from_a_row_koloni_found_disposable(
+    tmp_path, found
+):
+    """Its own check, not only the API's 422: from a row KOLONİ did not find disposable the
+    app's switch stays as it is."""
+    _runner, factory = runner_at(tmp_path, "full_auto", allows=False, calls=0)
+    with factory() as s:
+        s.add(
+            Command(
+                id="k",
+                run_id="r",
+                agent_id="a",
+                command="git branch -D old",
+                location="host",
+                timeout_seconds=60,
+                disposable=found,
+            )
+        )
+        s.commit()
+    disposable.allow_such_deletes(factory, "k")
+    with factory() as s:
+        assert app_settings(s).disposable_deletes is (found is not None)

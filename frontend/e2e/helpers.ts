@@ -30,7 +30,48 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
       expect((await request.delete(`/api/knowledge/${one.id}?project_id=${pid}`, { headers: OWN })).ok()).toBe(true)
 }
 
-/** The e2e project's settings, as Settings › This project saves them (tek-ev: a chat follows them, and is refused them). */
+/** The app's settings (0.1.11, every project's and chat's): `PATCH /api/settings` - a project's PATCH refuses them. */
+const APP = new Set([
+  'lead_work',
+  'suggest_tasks',
+  'suggest_tier',
+  'full_auto_judge',
+  'judge_words',
+  'judge_risky',
+  'when_away',
+  'away_minutes',
+  'spawn_approval',
+  'disposable_deletes',
+  'longest_command',
+  'hide_secrets',
+  'canary',
+  'after_change',
+  'fix_rounds',
+  'stronger_model',
+  'git_commit',
+  'check_kinds',
+  'monthly_budget',
+  'turn_token_limit',
+  'max_agents',
+  'spawn_max_parallel',
+  'spawn_max_depth',
+  'spawn_max_agents',
+  'discussion_budget',
+  'auto_notes',
+  'search_url',
+  'search_order',
+  'search_agy',
+  'notify_desktop',
+  'day_note_at',
+  'new_chat_mode',
+  'new_chat_plan_first',
+  'new_chat_provider_id',
+  'new_chat_model_id',
+  'new_chat_lead_auto',
+])
+
+/** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to the project's
+ *  (tek-ev: a chat follows them, and is refused them). */
 export async function setProject(page: Page, data: Record<string, unknown>) {
   const id = await e2eProject(page)
   // (0.1.7: Test before adding is gone - an old `check_command` is the root part's own test command, as the map sets it)
@@ -44,25 +85,73 @@ export async function setProject(page: Page, data: Record<string, unknown>) {
       : await page.request.delete(`/api/projects/${id}/map/test?path=./`, { headers: OWN })
     expect(set.ok()).toBe(true)
   }
-  const saved = await page.request.patch(`/api/projects/${id}`, { data: rest, headers: OWN })
-  expect(saved.ok()).toBe(true)
+  const app = Object.fromEntries(Object.entries(rest).filter(([key]) => APP.has(key)))
+  const own = Object.fromEntries(Object.entries(rest).filter(([key]) => !APP.has(key)))
+  if (Object.keys(app).length)
+    expect((await page.request.patch('/api/settings', { data: app, headers: OWN })).ok()).toBe(true)
+  if (Object.keys(own).length)
+    expect((await page.request.patch(`/api/projects/${id}`, { data: own, headers: OWN })).ok()).toBe(true)
 }
 
-/** A project's sub-agent settings as a new one had them before 0158 (`Project`, 0147): every spec starts with each card waiting. */
-const SUB_AGENT_DEFAULTS = {
+/** The app's settings as every spec starts with them (0.1.11: the app's, not the e2e project's - so what one spec
+ *  changes would reach the next: each fresh chat puts them back, and a spec that opens none after a change calls
+ *  `putAppBack`). Every one the app has (`AppSettings`; `lead_work` is given by the two that put them back), each as a
+ *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
+const APP_DEFAULTS = {
+  suggest_tasks: true,
+  suggest_tier: 'fast',
+  judge_words: false,
+  disposable_deletes: false,
+  longest_command: 0,
+  canary: true,
   spawn_approval: 'auto',
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   spawn_max_parallel: 2,
+  // (a new KOLONİ's are the Orchestrator after 5 minutes; the specs written before 0.1.11 wait for the user's word)
   when_away: 'waits',
   away_minutes: 10,
   discussion_budget: null,
+  monthly_budget: null,
+  max_agents: null,
+  turn_token_limit: null,
+  fix_rounds: null,
+  stronger_model: true,
+  git_commit: false,
+  check_kinds: {
+    docs: true,
+    slides: true,
+    diagram: true,
+    data: true,
+    config: true,
+    scripts: true,
+    style: true,
+    ui: false,
+    test: false,
+  },
+  auto_notes: false,
+  search_url: '',
+  search_order: 'builtin',
+  search_agy: false,
+  // (the summary's time first: with the desktop off it has nowhere to go)
+  day_note_at: null,
+  notify_desktop: false,
   // (Kanıtlı bitiş: the specs written before it count the commands and cards of turns that change files; its own sets it.)
   after_change: 'nothing',
   // (Full auto's judge, 0.1.9: the e2e app has no Fast-tier model, so at Full auto each command it looks at would wait on
   // a card - it fails closed since 0.1.10 - and the chat say so; the specs written before it count those cards and read
   // those chats; its own turns it on.)
   full_auto_judge: false,
+  // (as the app starts - Ask me since 0.1.11: 109 and 35 change them)
+  judge_risky: 'ask',
+  hide_secrets: true,
+  // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
+  // them back)
+  new_chat_mode: 'ask',
+  new_chat_plan_first: false,
+  new_chat_provider_id: null,
+  new_chat_model_id: null,
+  new_chat_lead_auto: false,
 }
 
 /**
@@ -71,8 +160,8 @@ const SUB_AGENT_DEFAULTS = {
  */
 export async function openFreshConversation(page: Page, { leadWrites = true } = {}) {
   const pid = await e2eProject(page)
-  // Every chat follows its project's sub-agent settings (tek-ev): an earlier spec's are put back to the defaults.
-  await setProject(page, { ...SUB_AGENT_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' })
+  // Every chat follows the app's settings: an earlier spec's are put back to the defaults.
+  await setProject(page, { ...APP_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' })
   const made = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   expect(made.ok()).toBe(true)
   const id: string = (await made.json()).id
@@ -99,6 +188,13 @@ export async function openFreshConversation(page: Page, { leadWrites = true } = 
   // (Its views listed: what an agent shows from now on is new, and opens Workspace by itself - slice 42c.)
   await messageBox(page).waitFor()
   return id
+}
+
+/** The app's settings put back as every spec starts with them (`APP_DEFAULTS`), the Lead writing itself: by each spec
+ *  that changes one (`test.afterAll`, or `afterEach`) - they outlive the spec, where a project's did not. */
+export async function putAppBack(request: APIRequestContext) {
+  const back = await request.patch('/api/settings', { data: { ...APP_DEFAULTS, lead_work: 'itself' }, headers: OWN })
+  expect(back.ok(), await back.text()).toBe(true)
 }
 
 /** Every change still waiting in a chat, turned down: one left waiting holds its file (hello.py) from the specs after. */
@@ -149,53 +245,74 @@ export async function steps(chat: Locator) {
   for (const summary of await chat.locator('details.turn-steps:not([open]) > summary').all()) await summary.click()
 }
 
-/**
- * Opens More under the message box, where it is not open (slice 38b): the
- * sub-agents and what runs without asking are in it.
- */
-/** Settings › This project, opened from ⚙ on the rail, at a section (tek-ev); ⚙ again closes it. */
-export async function projectSettings(page: Page, section?: RegExp) {
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('form', { name: 'Project settings' })
-  if (section) await settings.getByRole('button', { name: section }).click()
-  return settings
+/** The open chat's Project page (0.1.11), opened by ⚙ beside the folder button in a window over the chat: its form.
+ *  Its ✕ (`closeProjectPage`) or Esc closes it. */
+export async function projectPage(page: Page) {
+  await page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true }).click()
+  return page.getByRole('dialog', { name: /^Project · / }).getByRole('form', { name: 'Project page' })
 }
 
-/** Settings › The app › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
+/** The Project page's window closed by its ✕ - nothing changed in it, so nothing is asked. */
+export async function closeProjectPage(page: Page) {
+  await page.getByRole('button', { name: 'Close the project page' }).click()
+  await expect(page.getByRole('dialog', { name: /^Project · / })).toHaveCount(0)
+}
+
+/** Settings › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
 export async function voiceSettings(page: Page) {
   await appSettings(page, 'Voice')
   return page.getByRole('region', { name: 'Voice' })
 }
 
-/** Settings › The app at a section, opened from ⚙ on the rail; what it shows. */
-export async function appSettings(page: Page, section: 'Agents' | 'Voice' | 'Your data') {
+/** Settings' sections, in their order (0.1.11: one list, no levels). */
+export type Section =
+  | 'How agents work'
+  | 'When you’re asked'
+  | 'When the work is done'
+  | 'Limits and money'
+  | 'Memory and web'
+  | 'Notifications'
+  | 'Voice'
+  | 'Your data'
+
+/** Settings at a section, opened from ⚙ on the rail; what it shows: a section with a Save, its form. ⚙ again closes
+ *  it. */
+export async function appSettings(page: Page, section: Section) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const levels = page.getByRole('navigation', { name: 'Settings levels' })
-  await levels.getByRole('button', { name: 'The app' }).click()
-  await levels.getByRole('button', { name: section, exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('button', { name: section, exact: true })
+    .click()
+  // (the sections with a Save are forms of their own)
+  if (!['Voice', 'Your data'].includes(section)) return page.getByRole('form', { name: section })
   // (The section shown: the others are hidden beside it.)
-  return page.locator('.settings-panel:not([hidden]) .role-editor > :not([hidden])')
+  return page.locator('.settings-panel .role-editor > :not([hidden])')
 }
 
-/** A section of Settings › This project saved, and Settings closed: back on the canvas. */
-export async function saveSettings(page: Page) {
-  const settings = page.getByRole('form', { name: 'Project settings' })
+/** A section of Settings saved (`form` its name), and Settings closed: back on the canvas. */
+export async function saveSettings(page: Page, form: Section) {
+  const settings = page.getByRole('form', { name: form })
   await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings.getByRole('status')).toHaveText('Saved')
+  // (the section's own Save's line: the last - a list saved row by row under More has its own)
+  await expect(settings.getByRole('status').last()).toHaveText('Saved')
   await page.getByRole('button', { name: 'Close settings' }).click()
   await expect(settings).toHaveCount(0)
 }
 
+/**
+ * Opens More under the message box, where it is not open (slice 38b): the
+ * sub-agents and what runs without asking are in it.
+ */
 export async function more(page: Page) {
   const button = page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'More', exact: true })
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
 }
 
-/** ⚙ Chat beside the level: this chat's own settings, opened where they are not open. */
-export async function chatSheet(page: Page) {
-  const button = page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'This chat’s settings' })
-  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
-  return page.getByRole('dialog', { name: 'This chat' })
+/** What runs without asking in the open chat with a folder: on its Project page (0.1.11), the rules shown. */
+export async function projectRules(page: Page) {
+  const form = await projectPage(page)
+  await form.getByRole('button', { name: 'Show the rules' }).click()
+  return form
 }
 
 /** Recent, opened from its button in the top bar where it is not open (slice 38b; 107). */

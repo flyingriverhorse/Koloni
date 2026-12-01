@@ -365,6 +365,22 @@ function nextStep(all, tools = [], model = '') {
     messages.some(m => m.role === 'user' && /\bk-dongu\b/.test(String(m.content)))
   )
     return loopedStep(messages, last)
+  // k-use-it (0.1.11): the Lead writes useit.py; asked at its turn's end which command runs the project's tests (KOLONİ
+  // knows none), it names `python check.py` by run_checks - whose card asks "Use it?".
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    messages.some(m => m.role === 'user' && /\bk-use-it\b/.test(String(m.content)))
+  ) {
+    const asked = String(messages.findLast(m => m.role === 'user')?.content).includes('KOLONİ knows no test command')
+    if (last.role === 'user' && asked)
+      return toolCall(`cui2-${messages.length}`, 'run_checks', { tests: [{ command: 'python check.py', folder: '.' }] })
+    if (last.role === 'user')
+      return toolCall(`cui1-${messages.length}`, 'write_file', {
+        path: 'useit.py',
+        content: `x = ${messages.length}\n`,
+      })
+    return say(asked ? 'Named python check.py.' : 'Wrote useit.py.')
+  }
   // S3: KOLONİ's Reviewer at a turn's end (a change that touches security, say): it lets it stand.
   if (
     messages.some(
@@ -419,7 +435,7 @@ function nextStep(all, tools = [], model = '') {
     return say('Staged and committed hello.py; the push to main is yours to decide.')
   }
   // The guide's Decided for you (0.1.11): the Orchestrator notes a choice it took without asking (note_decision), then
-  // says it. (Not a question asked of the side, not a sub-agent.)
+  // says it. (Not a question asked of the side, not a sub-agent.) (also scripts/upgrade_rehearsal.py)
   if (
     !String(messages[0].content).startsWith('You are asked one thing') &&
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
@@ -756,6 +772,7 @@ function nextStep(all, tools = [], model = '') {
       })
     }
     // Slice 86a: a plain chat is given no tool that changes files, one in a folder is; and there it reads a file of the folder.
+    // (also scripts/upgrade_rehearsal.py: one sentence and no tool, in a turn of the previous release)
     if (/what can you do here, 86a/i.test(last.content)) {
       return say(
         tools.some(tool => tool.function?.name === 'write_file')
@@ -818,6 +835,13 @@ function nextStep(all, tools = [], model = '') {
         ['c106a', 'add_task', { title: 'Add a bye line, 106', criteria: 'it prints bye' }],
         ['c106b', 'add_task', { title: 'Say hello twice, 106' }],
         ['c106c', 'offer_away', { kept_out: ['secret106'] }],
+      ])
+    }
+    // Night mode slice 2 (k-gece-soz): one task on To-do and the offer - the user writes their word for tonight.
+    if (/going to sleep, gece-soz/i.test(last.content)) {
+      return toolCalls([
+        ['cgs1', 'add_task', { title: 'Tidy the footer, gece-soz' }],
+        ['cgs2', 'offer_away', {}],
       ])
     }
     if (/keep the backlog/i.test(last.content))

@@ -1,3 +1,7 @@
+"""The server's settings: read from the environment once, at the start, by `load_settings`.
+`REPO_ROOT` is the checkout the app runs from; `LOCAL_SERVER` is where llama.cpp's llama-server
+is looked for before the Models page sets another."""
+
 import hashlib
 import os
 import shutil
@@ -15,9 +19,16 @@ LOCAL_SERVER = Path(shutil.which("llama-server") or "llama-server")
 
 @dataclass(frozen=True)
 class Settings:
+    """The settings of one start of the server, as `load_settings` reads them.
+    Frozen: none changes while the server runs. `allowed_origins` are the app's own addresses
+    on `port` (`127.0.0.1` and `localhost`), and Vite's dev page on 5173 too where KOLONI_DEV=1.
+    Among the fields with a default are the flags tests turn off (`detect_cli`, `clock`,
+    `catalogue_refresh`) and the stand-ins tests give (`page_key`, `local_server`,
+    `nvidia_smi`)."""
+
     port: int
     runtime_root: Path
-    # Where the MCP servers this KOLONİ starts stand (97): `mcp_base`'s folder for its
+    # Where the MCP servers this KOLONİ starts stand: `mcp_base`'s folder for its
     # runtime; tests give one of their own (KOLONI_MCP_HOME). No default: never ".".
     mcp_home: Path
     db_path: Path
@@ -43,9 +54,9 @@ class Settings:
     catalogue_refresh: bool = True
     # How long a search pattern may run before it is given up (app.workspace).
     search_seconds: float = 20.0
-    # The page's key for this start (slice 94), given only by tests; None makes a new one.
+    # The page's key for this start, given only by tests; None makes a new one.
     page_key: str | None = field(default=None, repr=False)
-    # The model server the Models page starts, and what reads the graphics card (slice 64);
+    # The model server the Models page starts, and what reads the graphics card;
     # tests give stand-ins.
     local_server: Path = LOCAL_SERVER
     nvidia_smi: str = "nvidia-smi"
@@ -58,7 +69,8 @@ THIS_MACHINE = ("localhost", "127.0.0.1", "::1")
 
 
 def is_local(base_url: str | None) -> bool:
-    """Whether an address names this machine: a model server here costs nothing to use."""
+    """Whether an address names this machine: a model server here costs nothing to use.
+    False for no address, or one that cannot be read; `THIS_MACHINE` are the host names."""
     try:
         return urlsplit(base_url or "").hostname in THIS_MACHINE
     except ValueError:
@@ -66,11 +78,11 @@ def is_local(base_url: str | None) -> bool:
 
 
 def mcp_base() -> Path:
-    """KOLONİ's folder for the MCP servers it starts (97), in the user's own cache: no
-    folder above it can be a project - AppData/Local holds the browsers' profiles, so it,
-    and the folders above it, are never opened (`workspace._kept_out`) - and it is one
-    of KOLONİ's own places itself, which no file tool writes in. npm, npx and uv look for
-    their settings and packages in the folders above where they start.
+    """KOLONİ's folder for the MCP servers it starts, in the user's own cache. npm, npx and uv
+    look for their settings and packages in the folders above where they start, and none of
+    those can be a project: on Windows AppData/Local holds the browsers' profiles, so it and
+    every folder above it are kept out (`workspace._kept_out`), and the folder's parent is one
+    of KOLONİ's own places, which no file tool opens.
     shortcut: off Windows, ~/.cache or ~/Library/Caches holds no place KOLONİ never opens,
     so it could be listed as a project; make it such a place if KOLONİ is run there."""
     if sys.platform == "win32":
@@ -83,6 +95,19 @@ def mcp_base() -> Path:
 
 
 def load_settings(env: Mapping[str, str] | None = None, repo_root: Path | None = None) -> Settings:
+    """The `Settings` of this start, from `env` (the process environment unless given) and the
+    checkout at `repo_root` (`REPO_ROOT` unless given).
+    Every variable is optional; the ones read are KOLONI_RUNTIME_ROOT (default: `runtime` in the
+    checkout), KOLONI_PORT (8790), KOLONI_PAGE_KEY, KOLONI_MODEL_BASE_URL, KOLONI_MODEL_ID,
+    KOLONI_MODEL_API_KEY, KOLONI_DEV (`1`: Vite's origins are allowed too), KOLONI_CONTEXT_CHARS
+    (240000), KOLONI_MODEL_STALL_SECONDS (120), KOLONI_MODEL_FIRST_TOKEN_SECONDS (900),
+    KOLONI_HOST (127.0.0.1), KOLONI_DETECT_CLI, KOLONI_CLOCK (or KOLONI_TRIGGER_CLOCK) and
+    KOLONI_CATALOGUE_REFRESH (those three: `0` turns it off), KOLONI_SEARCH_SECONDS (20),
+    KOLONI_LOCAL_SERVER, KOLONI_NVIDIA_SMI and KOLONI_MCP_HOME (default: a folder of
+    `mcp_base()` for each runtime folder). A value that is not a number in the numeric ones
+    raises ValueError, but for KOLONI_SEARCH_SECONDS, which falls back to its default
+    (`_seconds`). When `env` is the process environment, KOLONI_PAGE_KEY is read once and taken
+    out of it: no agent's process inherits it."""
     env = os.environ if env is None else env
     root = repo_root or REPO_ROOT
     runtime = Path(env.get("KOLONI_RUNTIME_ROOT") or root / "runtime")

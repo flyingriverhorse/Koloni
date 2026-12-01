@@ -1,5 +1,4 @@
-"""The Usage page's rows beside `app.schemas` (that file is at its size limit): what a set of
-agents reported, by model, chat, starter and day."""
+"""The Usage page's rows: what a set of agents reported, by model, chat, starter and day."""
 
 from typing import Literal
 
@@ -26,6 +25,9 @@ class UsageRow(BaseModel):
 
 
 class ModelUsage(UsageRow):
+    """What the agents of one model reported, with its cost at the user's price (None where
+    there is none)."""
+
     provider_name: str | None
     # The provider of that name now; None for one deleted since.
     provider_id: str | None = None
@@ -40,6 +42,8 @@ class ModelUsage(UsageRow):
 
 
 class ConversationUsage(UsageRow):
+    """What the agents of one chat reported."""
+
     conversation_id: str
     project_id: str | None  # None: a plain chat's
     title: str
@@ -48,12 +52,16 @@ class ConversationUsage(UsageRow):
 
 
 class DayUsage(UsageRow):
+    """What the agents of one day reported."""
+
     day: str  # YYYY-MM-DD, by this machine's clock
     # Its models' costs added up, as a starter's; None where none of them has one.
     cost: CostOut | None
 
 
 class StartUsage(UsageRow):
+    """What the agents reported for one kind of starter (`started_by`)."""
+
     # "koloni": what KOLONİ asked a model itself with no turn (the day's words, a recipe's
     # draft, a role's guide, a Check that runs a CLI) - in no message.
     started_by: Literal["user", "trigger", "koloni"]
@@ -62,7 +70,9 @@ class StartUsage(UsageRow):
 
 
 class UsageOut(BaseModel):
-    """Each list has what was spent most first."""
+    """The Usage page: the same numbers by model, chat, starter and day. `by_model`,
+    `by_conversation` and `by_start` have what was spent most first; `by_day` has the oldest
+    day first."""
 
     by_model: list[ModelUsage]
     by_conversation: list[ConversationUsage]

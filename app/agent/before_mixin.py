@@ -1,11 +1,14 @@
-"""Kanıtlı bitiş S7 (plan decisions 14b, 19): where the end check decides a test run failed, KOLONİ
-first tells what is not this turn's - a test that fails in the full run and passes alone once is
-flaky (noted in the project's memory, not sent back); one that fails on the code as it was before
-the turn too was failing before (said, not sent back) - and after a whole suite passes it holds the
-project's last green state (a drop in tests, a rise in skipped ones, not said why: sent back), and
-in a bug fix runs the new test on the old code, where it must fail. "Before" is a throwaway copy of
-the work with each changed file written back as it was, dropped through the copies' own removal
-path. `BeforeMixin`; S11 reads `flaky` / `failing_before` for its diagnosis."""
+"""What is not this turn's in a failed end check, and the project's last green state -
+`BeforeMixin`.
+Where the end check decides a test run failed, KOLONİ first tells what is not this turn's: a test
+that fails in the full run and passes alone once is flaky (noted in the project's memory, not
+sent back); one that fails on the code as it was before the turn too was failing before (said,
+not sent back). After a whole suite passes it holds the project's last green state (a drop in
+tests, a rise in skipped ones, not said why: sent back), and in a bug fix runs the new test on
+the old code, where it must fail. "Before" is a throwaway copy of the work with each changed file
+written back as it was, dropped through the copies' own removal path. Only `_proof_before` calls
+`flaky` and `failing_before`; the stronger model (`StrongerMixin`) works on the failures left
+after them."""
 
 import asyncio
 import logging
@@ -50,7 +53,7 @@ log = logging.getLogger(__name__)
 FLAKY = "Flaky: {id} failed in the full run and passed alone (noted in this project's memory)"
 FLAKY_NOTE = "Failed in a full run and passed alone ({date}); seen {n} times"
 BEFORE = "{n} were failing before this turn, {m} new"
-# CL-336 M: a lint, format or type check failing only on files the turn did not change, each of
+# A lint, format or type check failing only on files the turn did not change, each of
 # its findings there on the old code too.
 LINT_BEFORE = "Were failing before this turn: {files} ({command})"
 AT_LAST = "{n} were failing at the last run ({when}), {m} now"
@@ -62,7 +65,7 @@ ASKS_AGAIN = "not re-run alone or on the old code: it would ask again"
 REGRESSION = "Regression: {id} passed at the last green run and fails now{by}"
 UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 EXCUSED = "{said} - the answer says why: “{why}”"
-# R (CL-345): fewer tests, or more skipped, that no change of the turn's could make - a test file
+# Fewer tests, or more skipped, that no change of the turn's could make - a test file
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
@@ -76,7 +79,7 @@ _SEEN = re.compile(r"seen (\d+) times")
 
 
 def _touched(test_id: str, cwd: str, touched: set[str]) -> bool:
-    """R: whether a test's file (a pytest node id's part before `::`; a vitest or jest id is its
+    """Whether a test's file (a pytest node id's part before `::`; a vitest or jest id is its
     file) is one of `touched` - from the run's folder or the project's root, or ending so (a
     rootdir elsewhere), whatever its case where the disk ignores case (Windows, macOS): any
     doubt, touched."""
@@ -90,28 +93,53 @@ def _touched(test_id: str, cwd: str, touched: set[str]) -> bool:
 
 
 def _named(command: str):
-    """KOLONİ's runs that may be known by `command`: its line, or one with coverage's report flags
-    (S9) - `proof._known_as` tells."""
+    """The condition (for a query of `Command`) that picks KOLONİ's runs that may be known by
+    `command`: its line, or one with coverage's report flags - `proof._known_as` tells."""
     return or_(Command.command == command, Command.command.contains("coverage-"))
 
 
+def _green_key(green: dict, run: TestRun) -> str:
+    """The key of `run`'s last green run (`Project.tests_green`, "<folder> <command>"): as its
+    folder is written now, else another spelling of that folder where the disk is one in any case
+    (`test_found.folder_key`); the first where none is kept."""
+    key, want = f"{run.cwd} {run.command}", test_found.folder_key(run.cwd)
+    return (
+        key
+        if key in green
+        else next(
+            (
+                at
+                for at in green
+                if at.endswith(f" {run.command}")
+                and test_found.folder_key(at[: -len(run.command) - 1]) == want
+            ),
+            key,
+        )
+    )
+
+
 class BeforeMixin:
+    """What is not this turn's in a failed end check, and the project's last green state."""
+
     async def _proof_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", failed: list[tuple[TestRun, str]]
     ) -> list[tuple[TestRun, str]]:
-        """The failures that are this turn's: of each failed run, the tests that pass alone are
-        flaky and those that fail on the old code too were failing before - neither is sent
-        back; a regression (passed at the last green run) is named. A run whose failing tests
-        are all one or the other drops out."""
+        """Of the failed runs, those that are this turn's, with their output. A lint, format or
+        type check is dropped where it was failing before (`_lint_before`). For a test run, the
+        tests that pass alone are flaky and those that fail on the old code too were failing
+        before - neither is sent back; a regression (passed at the last green run) is named. Only
+        plain test names are re-run, and only where the run may go again without a card
+        (`_may_rerun`); a run that cannot be, or has an unusual name, stays. A run whose failing
+        tests are all one or the other drops out."""
         kept = []
         for run, output in failed:
-            if ci_commands.checks_files(run.command):  # (CL-336 M: its findings name files)
+            if ci_commands.checks_files(run.command):  # (its findings name files)
                 if not await self._lint_before(ctx, held, run, output):
                     kept.append((run, output))
                 continue
             named = proof_before.failed_ids(run.command, output)
             self._regressions(ctx, held, run, named)
-            # (Review: an id is what the run PRINTED - only a plain one goes on a line run unasked.)
+            # (An id is what the run PRINTED - only a plain one goes on a line run unasked.)
             ids = [one for one in named if proof_before.plain_id(one)]
             odd = self._unusual(held, run.command, named)
             if not ids or not self._may_rerun(ctx, held, run):
@@ -130,11 +158,11 @@ class BeforeMixin:
     async def _lint_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, output: str
     ) -> bool:
-        """CL-336 M: whether a failed lint, format or type check was failing before - said, not
-        sent back: no file the turn changed is in its output, and each finding is there on the
-        old code too, as often (a type error in a file the turn did not touch may be the turn's;
-        a config error of the turn's names no file). Not where none is named, nor without the
-        old code: the turn's."""
+        """Whether a failed lint, format or type check was failing before - said, not sent back:
+        no file the turn changed is in its output, and each finding is there on the old code too,
+        as often (a type error in a file the turn did not touch may be the turn's; a config error
+        of the turn's names no file). Not where none is named, nor without the old code: the
+        turn's."""
         root = self._ws(ctx).root
         now_found = proof_before.lint_findings(
             output, root, run.cwd, [one.path for one in held.changes]
@@ -181,8 +209,8 @@ class BeforeMixin:
     async def flaky(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ids: list[str]
     ) -> list[str]:
-        """S11's hook too: `ids` of `run` run alone once - those that pass are flaky (said, noted
-        in the project's memory); the ones still failing. All of them where it cannot tell."""
+        """`ids` of `run` run alone once - those that pass are flaky (said, noted in the
+        project's memory); the ones still failing. All of them where it cannot tell."""
         line = proof_before.alone(run.command, ids)
         made = await self._run_aside(ctx, held, TestRun(line, run.cwd, run.yours)) if line else None
         if made is None:
@@ -204,9 +232,9 @@ class BeforeMixin:
     async def failing_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ids: list[str]
     ) -> list[str]:
-        """S11's hook too: `ids` of `run` on the code as it was before the turn (a throwaway
-        copy) - those failing there too were failing before (said, not sent back); the new ones.
-        All of them where the old code cannot be rebuilt."""
+        """`ids` of `run` on the code as it was before the turn (a throwaway copy) - those
+        failing there too were failing before (said, not sent back); the new ones. All of them
+        where the old code cannot be rebuilt."""
         if self._changed_by_command(ctx):
             self._said_once(
                 held, proof.row("before", "note", NO_BEFORE.format(why=CHANGED_BY_COMMAND))
@@ -236,9 +264,11 @@ class BeforeMixin:
     async def _after_pass(
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
     ) -> str | None:
-        """The tests passed: what the last failing run of the same command said is said; the
-        project's last green state is held (decision 14b) - and kept anew; in a bug fix the new
-        test runs on the old code."""
+        """The tests passed: for each whole-suite run that passed, what the last failing run of
+        the same command said is said (`_at_last_run`) and the project's last green state is held
+        to and kept anew (`_green`); in a bug fix the new test runs on the old code
+        (`_bugfix_check`). Returns what goes back to the Orchestrator where tests were removed or
+        skipped and a fix round is left; else None."""
         said = []
         for row in [
             one
@@ -263,24 +293,30 @@ class BeforeMixin:
     def _green(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, counts: dict
     ) -> list[str]:
-        """Decision 14b: a whole suite that passed against the project's last green run of it -
-        fewer tests, more skipped, and the Orchestrator's answer says no why: failed rows, what
-        goes back. Else this run is the green state from now on."""
-        key = f"{run.cwd} {run.command}"
+        """Hold a whole suite that passed to the project's last green run of it
+        (`Project.tests_green`): fewer tests, or more skipped, and the Orchestrator's answer says
+        no why: failed rows are added and what goes back is returned. A drop that no change of
+        the turn's could make (`_could_drop`) is said as not this turn's, and one the answer
+        explains is said with its reason. Else this run is the green state from now on. Its key,
+        "<folder> <command>", as it is written there - its folder in any case where the disk has
+        one (a run carried there may have been named in another)."""
         ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
                 return []
+            key = _green_key(project.tests_green or {}, run)
             was = (project.tests_green or {}).get(key)
             said = proof_before.green_said(was, ran, skipped)
+            # (a green run carried from the command the Orchestrator renamed is no
+            # unchanged command's - its drop is the turn's: `FoundMixin._name_one`)
             fewer, skips = (
                 self._could_drop(session, ctx, held, run, was, ran)
-                if said and was
+                if said and was and not was.get("carried")
                 else (True, True)
             )
             ours = [one for one in said if (skips if one.startswith("Skipped") else fewer)]
-            for one in (one for one in said if one not in ours):  # (R: the green state moves)
+            for one in (one for one in said if one not in ours):  # (the green state moves)
                 self._said_once(
                     held, proof.row("tests", "note", NOT_OURS.format(said=one), run.command)
                 )
@@ -313,25 +349,27 @@ class BeforeMixin:
     def _could_drop(
         self: "AgentRunner", session, ctx: Ctx, held: "Proof", run: TestRun, was: dict, ran: int
     ) -> tuple[bool, bool]:
-        """R (CL-345; its fourth round, the main session's rule: conservative): whether a drop
-        against the last green run `was` - fewer tests run, more skipped - may be the turn's. Fewer
-        is outside it only where the turn touched no test file at all - none changed, made, deleted
-        or renamed, nothing in a tests folder (`steers_tests`) - and each test the green run listed
-        as passed and this run does not (`missing`) lives in a file it did not touch, and none of: a
-        command of the turn's that may write ran, wherever it ran (`_wrote_by_command`); what says
-        which tests run changed (`steers_tests`, a file the test command names); a change on
-        KOLONİ's record since that green run took lines out of a test file (`_tests_cut_since`:
-        another turn's, whose suite ended after its answer). A runner that lists no ids (either
-        run), or ids that do not add up to the tests each run counted (`ran`: file ids - vitest's,
-        jest's - never do; a list cut at MOST_IDS): the turn's, as before R. More skipped: the
-        turn's - no runner here lists what it skipped by id.
+        """Whether a drop against the last green run `was` - fewer tests run, more skipped - may
+        be the turn's; returns (fewer, skipped) - True: the turn's. The rule is conservative.
+        Fewer is outside the turn only where the turn touched no test file at all - none changed,
+        made, deleted or renamed, nothing in a tests folder (`steers_tests`) - and each test the
+        green run listed as passed and this run does not (`missing`) lives in a file it did not
+        touch, and none of: a command of the turn's that may write ran, wherever it ran
+        (`_wrote_by_command`); files were changed off the record or test files deleted
+        (`held.unrecorded`, `held.gone_tests`); what says which tests run changed
+        (`steers_tests`, a file the test command names); a change on KOLONİ's record since that
+        green run took lines out of a test file (`_tests_cut_since`: another turn's, whose suite
+        ended after its answer). A runner that lists no ids (either run), or ids that do not add
+        up to the tests each run counted (`ran`: file ids - vitest's, jest's - never do; a list
+        cut at MOST_IDS): the turn's. More skipped: the turn's - no runner here lists what it
+        skipped by id.
         shortcut: any test file the turn touched makes the drop its own - a test added to a file,
-        with tests deleted by hand elsewhere, is sent back. 0.1.8: the ids collected at the turn's
-        start (`pytest --collect-only -q`, `vitest list`) tell green -> start (outside) from start
-        -> end (the turn's), whatever it touched.
-        shortcut: a test generated from data the turn changed elsewhere - a parametrize list built
-        from the app's data, a flag a skipif reads - lives in a file it did not touch, and its
-        drop reads as outside; read the tests' imports if that is seen."""
+        with tests deleted by hand elsewhere, is sent back. Upgrade: the ids collected at the
+        turn's start (`pytest --collect-only -q`, `vitest list`) would tell green -> start
+        (outside) from start -> end (the turn's), whatever it touched; nothing collects them yet.
+        shortcut: a test generated from data the turn changed elsewhere - a parametrize list
+        built from the app's data, a flag a skipif reads - lives in a file it did not touch, and
+        its drop reads as outside; read the tests' imports if that is seen."""
         turns = (True, True)
         if held.unrecorded or held.gone_tests or self._wrote_by_command(session, ctx):
             return turns
@@ -360,9 +398,10 @@ class BeforeMixin:
         return fewer, True
 
     def _wrote_by_command(self: "AgentRunner", session, ctx: Ctx) -> bool:
-        """R: whether a command of the turn's agents that may write files ran (`proof.may_write`)
-        - in the project or in any copy of the turn, KOLONİ's own runs aside; Fix it's held turn's
-        too. One that may have started counts: only a card turned down did not."""
+        """Whether a command of the turn's agents that may write files ran (`proof.may_write`) -
+        in the project or in any copy of the turn, KOLONİ's own runs aside; Fix it's held turn's
+        too. One that may have started counts; one still waiting on its card, turned down, or
+        parked does not."""
         mine = ledger.calls_named(proof.PROOF_CALL)
         runs = [ctx.run_id, *filter(None, [self._resumed_from.get(ctx.run_id)])]
         return any(
@@ -378,8 +417,9 @@ class BeforeMixin:
         )
 
     def _tests_cut_since(self: "AgentRunner", session, ctx: Ctx, since: str) -> bool:
-        """R: whether a change on KOLONİ's record in this project's turns since `since` (the green
-        run's time) but this turn's own took lines out of a test file, or deleted one."""
+        """Whether a change on KOLONİ's record in this project's turns since `since` (the green
+        run's time) but this turn's own took lines out of a test file, or deleted one. True too
+        where `since` cannot be read or there is no project (not known: the turn's)."""
         project = self._project(session, ctx.cid)
         try:
             at = datetime.fromisoformat(since)
@@ -414,8 +454,8 @@ class BeforeMixin:
     @staticmethod
     def _passed_now(session, ctx: Ctx, run: TestRun) -> list[str] | None:
         """The tests the turn's last passing run of `run` by KOLONİ lists as passed; None: its
-        output lists none. (Its run by the command it is known by - S9's line has coverage's
-        report flags: `proof._known_as`.)"""
+        output lists none. (Its run by the command it is known by - a coverage line has report
+        flags: `proof._known_as`.)"""
         wanted = proof._folded(run.command)
         output = next(
             (
@@ -441,8 +481,8 @@ class BeforeMixin:
     def _regressions(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ids: list[str]
     ) -> None:
-        """Decision 14b: a failing test of a run whose suite was green before - not one this
-        turn wrote - passed then: a regression, named."""
+        """Name a regression: a failing test of a run whose suite was green before - not one this
+        turn wrote - that passed then."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             green = (project.tests_green or {}) if project is not None else {}
@@ -574,9 +614,11 @@ class BeforeMixin:
             held.rows.append(row)
 
     def _may_rerun(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun) -> bool:
-        """Whether `run` may be run again - alone, on the old code - with no card: it goes
-        unasked (your own command, Full auto, while you are away: `_runs_unasked`). A guess whose
-        card was said yes to is not: no second card is raised for it."""
+        """Whether `run` may be run again - alone, or on the old code - with no card: at Full
+        auto in a turn the user watches, or where it goes unasked (`_runs_unasked`: the user's
+        own command; while the user is away, any but a line the Orchestrator named that is no
+        ordinary work). A named line whose card was said yes to is not: no second card is raised
+        for it."""
         how = self._may_run_tests(ctx, run)
         return (
             how == "run" or how == "ask" and (self._full_auto(ctx) or self._runs_unasked(ctx, run))
@@ -587,7 +629,7 @@ class BeforeMixin:
     ) -> tuple[proof.Row, str] | None:
         """One more of KOLONİ's runs - alone, or on the old code (`place`) - within what is left
         of the turn's wait, on the leave its whole run had (`_may_rerun`: no card); None where
-        none is left."""
+        none is left, or where it may not run."""
         seconds = None if held.until is None else math.ceil(held.until - time.monotonic())
         how = self._may_run_tests(ctx, run)
         if seconds is not None and seconds < 1 or how not in ("run", "ask"):
@@ -601,7 +643,7 @@ class BeforeMixin:
 
     @asynccontextmanager
     async def _throwaway_copy(self: "AgentRunner", ctx: Ctx, keep: list[str] | tuple = ()):
-        """The work as it was before the turn: a copy of where the Lead works, made as a
+        """The work as it was before the turn: a copy of where the Orchestrator works, made as a
         sub-agent's is, each file the turn changed written back to its first `before` (none:
         removed) - but `keep`. Yields its workspace (None: none could be made); dropped after,
         whatever happens, through the copies' own removal path (its links let go of first)."""
@@ -609,7 +651,7 @@ class BeforeMixin:
         root = self.settings.runtime_root
         made = None
         try:
-            # (k-bakis-yeri: Fix it on held work - the old code is the project's, none of the held
+            # (Fix it on held work - the old code is the project's, none of the held
             # work in it: its own failure is never "failing before this turn")
             held = self._kept_work(ctx) is not None
             made = await asyncio.to_thread(
@@ -647,6 +689,8 @@ class BeforeMixin:
             await self._drop_throwaway(name)
 
     async def _drop_throwaway(self: "AgentRunner", name: str) -> None:
+        """Forget a throwaway copy and remove it from the disk (a failure to remove it is
+        ignored)."""
         root = self.settings.runtime_root
         copies.forget(root, name)
         with suppress(OSError):
@@ -667,6 +711,7 @@ class BeforeMixin:
         return any(ledger.read_test(line) is None and not only_reads(line) for line in lines)
 
     def _new_tests(self: "AgentRunner", session, ctx: Ctx) -> list[str]:
+        """The test files the turn made new and did not delete again."""
         made = [
             path
             for path, rows in proof._kept(session, ctx.run_id).items()
@@ -676,11 +721,13 @@ class BeforeMixin:
 
     @staticmethod
     def _chats_of(session, project):
+        """A query for the ids of the project's chats."""
         from app.db.models import Conversation
 
         return select(Conversation.id).where(Conversation.project_id == project.id)
 
     def _last_answer(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """The agent's last answer of the turn; "" for none."""
         return (
             session.scalar(
                 select(Message.content)

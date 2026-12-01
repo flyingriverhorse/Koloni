@@ -20,6 +20,7 @@ from app.config import load_settings  # noqa: E402
 from app.db.models import Merge  # noqa: E402
 from app.workspace import copies  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claim_scenarios import agent, calls, setup, two, waits, write  # noqa: E402
 from tests.test_parallel import until  # noqa: E402
@@ -402,7 +403,7 @@ def test_kept_copies_are_listed_in_your_data_with_what_they_take_and_go_only_on_
     make_client, wait_run, project_dir, settings_env
 ):
     """Kept copies have no cap - a trigger over its budget keeps one a firing - and KOLONİ deletes
-    none unasked: Settings › The app › Your data lists them, what they take, and each one's
+    none unasked: Settings › Your data lists them, what they take, and each one's
     Discard."""
     first = Gate()
     client, model, cid, run_id = one(
@@ -433,8 +434,9 @@ def test_kept_copies_are_listed_in_your_data_with_what_they_take_and_go_only_on_
 
 
 def looping(tag):
-    """Past the step limit (25): the agent stops with what it had changed."""
-    return [step(call("list_dir", {}, f"{tag}{n}")) for n in range(25)]
+    """Past the step limit (25): the agent stops with what it had changed. Each call another:
+    the same one again and again is stopped by the loop guard first (0.1.11)."""
+    return [step(call("list_dir", {"path": f"{tag}{n}"}, f"{tag}{n}")) for n in range(25)]
 
 
 @pytest.mark.parametrize("mode", ["full_auto", "auto_edit", "ask"])
@@ -805,7 +807,7 @@ def test_at_full_auto_the_leads_go_on_never_lifts_a_roles_limit_but_the_users_co
     snap = wait_run(client, cid, run_id, timeout=20)
     assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
     assert len(model.calls_of["Coder"]) == 8 and agent(snap, "Coder")["steps_given"] == 2
-    assert given_lines(snap) == ["Coder gets 2 more steps (your Continue)."]
+    assert given_lines(snap) == ["Coder gets 2 more steps (the user's Continue)."]
 
 
 def test_in_a_later_turn_the_leads_go_on_with_a_coder_at_its_roles_limit_is_refused(
@@ -881,7 +883,7 @@ def test_continue_on_a_stopped_agents_card_gives_it_the_steps_and_it_goes_on_in_
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
     assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
     assert len(model.calls_of["Coder"]) == 28 and agent(snap, "Coder")["steps_given"] == 25
-    assert given_lines(snap) == ["Coder gets 25 more steps (your Continue)."]
+    assert given_lines(snap) == ["Coder gets 25 more steps (the user's Continue)."]
     # (a card decided, or of a turn that is over, is not one to continue)
     refused = client.post(f"/api/merges/{kept['id']}/continue")
     assert refused.status_code == 409 and "no longer kept" in refused.json()["detail"]
@@ -977,7 +979,8 @@ def test_continue_steps_is_the_projects_setting(make_client, project_dir):
             client.patch(f"/api/projects/{pid}", json={"continue_steps": wrong}).status_code == 422
         )
     del client.headers["Origin"]  # the user's to say, from the app's own page
-    assert client.patch(f"/api/projects/{pid}", json={"continue_steps": 30}).status_code == 403
+    refused = client.patch(f"/api/projects/{pid}", json={"continue_steps": 30}, headers=NO_ORIGIN)
+    assert refused.status_code == 403
 
 
 def test_a_kept_card_takes_in_nothing_of_a_new_copy_that_was_turned_down(

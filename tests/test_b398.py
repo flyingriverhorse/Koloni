@@ -1,6 +1,6 @@
 """B-398 (REA's R191, PLAN-T81-05: five teams given, Quality never opened, the Orchestrator out of
 steps after merging): the Orchestrator is told once of a team the user gave the chat that it did
-not open, and so is the user; Settings › The app's "Steps an agent may take" is the app's step
+not open, and so is the user; Settings › Limits and money's "Steps an agent may take" is the step
 limit (a sub-agent's: B-413 took the Orchestrator's away)."""
 
 from tests.test_chat_flow import text

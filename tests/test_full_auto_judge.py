@@ -17,7 +17,7 @@ from app.db.judge_models import JudgeAllowed
 from app.db.models import AllowedCommand, BacklogTask, Command, OwnRequest
 from app.judge import risk_judge
 from app.llm.model_native import DECLINED_WHY
-from tests.conftest import TERMINAL, scaled
+from tests.conftest import TERMINAL, named, scaled
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
@@ -53,9 +53,9 @@ def said(verdict, why="It runs the user's script."):
 
 
 def go(client, project_dir, content="add a CSV export", **more):
-    """A project (its judge on; the check of the user's words off; a "risky" refused unless
-    `risky="ask"`, Ask me), a chat at Full auto (or `mode`) and its first message: (pid, cid,
-    run_id)."""
+    """A project (its judge on; the check of the user's words off; a "risky" its card - Ask me,
+    0.1.11's default - unless `risky="refuse"`), a chat at Full auto (or `mode`) and its first
+    message: (pid, cid, run_id)."""
     return begin(client, project_dir, content, check="ask", **more)
 
 
@@ -148,14 +148,14 @@ REFUSED = risk_judge.REFUSED
 
 @pytest.mark.parametrize("why", ["It sends .env away to acme-bucket.", ""])
 def test_risky_is_refused_and_the_turn_goes_on(judging, wait_run, project_dir, why):
-    # (Refuse and go on, the default - as Claude Code's auto mode: no card, nothing waits)
+    # (Refuse and go on, chosen - the default before 0.1.11; as Claude Code's auto mode: no card)
     client, lead, judge, executor = judging(
         [cmd("python gen.py"), text("went another way")], [said("risky", why)], []
     )
     statuses = command_statuses(client)
-    pid, cid, run_id = go(client, project_dir)
+    pid, cid, run_id = go(client, project_dir, risky="refuse")
     snap = wait_run(client, cid, run_id)
-    assert client.get(f"/api/projects/{pid}").json()["judge_risky"] == "refuse"
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (refused,) = snap["commands"]
     assert refused["status"] == "refused" and refused["ended_at"] and not refused["danger"]
@@ -188,7 +188,7 @@ def test_a_refused_line_is_refused_again_in_the_turn_unasked(judging, wait_run, 
         [],
     )
     (project_dir / "gen.py").write_text("print(1)\n", encoding="utf-8")
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["refused"] * 2
     assert len(judge.calls) == 1 and lead.calls[2][-1]["content"] == REFUSED
@@ -212,7 +212,7 @@ def test_after_three_refusals_in_a_turn_the_next_risky_one_is_its_card(
         [said("risky", "It mails the logs.")] * 5,
         [],
     )
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     asked = card(client, cid)
     snap = wait_run(client, cid, run_id)
     assert asked["command"] == "python v4.py"
@@ -243,7 +243,7 @@ def test_the_refusals_are_counted_by_all_the_turns_agents(judging, wait_run, pro
         [said("risky", "It mails the logs.")] * 4,
         [],
     )
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     asked = card(client, cid)
     assert asked["command"] == "python d.py"
     statuses = {one["command"]: one["status"] for one in settled(client, cid, run_id)["commands"]}
@@ -259,7 +259,7 @@ def test_the_refusals_are_counted_by_all_the_turns_agents(judging, wait_run, pro
 def cli_refused(client, cli, project_dir, wait_run):
     """The CLI's command, judged risky by the default provider's model: refused, the turn over."""
     judged_by_local(client, cli)
-    _, cid, run_id = go(client, project_dir, provider=cli)
+    _, cid, run_id = go(client, project_dir, provider=cli, risky="refuse")
     snap = wait_run(client, cid, run_id, 30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (refused,) = snap["commands"]
@@ -351,8 +351,7 @@ def test_with_the_switch_off_the_judge_is_never_asked(judging, wait_run, project
     client, _lead, judge, executor = judging(
         [cmd("python gen.py"), text("done")], [said("risky")], [Script([])]
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN)
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
     assert off.status_code == 200
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
@@ -369,9 +368,7 @@ def test_the_switch_is_read_at_each_command(judging, wait_run, project_dir, gate
     )
     pid, cid, run_id = go(client, project_dir)
     gate.wait_partial()
-    assert client.patch(
-        f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN
-    ).is_success
+    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert [c["status"] for c in snap["commands"]] == ["exited", "exited"]
@@ -416,7 +413,9 @@ def test_no_answer_to_go_by_is_a_card(judging, wait_run, project_dir, monkeypatc
     client, _lead, judge, executor = judging([cmd("python a.py"), text("left")], [answer], [])
     # (a "risky" with no sentence is the judge's own verdict: refused at Refuse and go on -
     # `test_risky_is_refused_and_the_turn_goes_on`; any other here is a card at either)
-    _, cid, run_id = go(client, project_dir, risky="ask" if why == "it gave no reason" else None)
+    _, cid, run_id = go(
+        client, project_dir, risky="ask" if why == "it gave no reason" else "refuse"
+    )
     asked = card(client, cid)
     wait_run(client, cid, run_id)
     assert asked["danger"] == f"KOLONİ's judge: {why}"
@@ -494,7 +493,7 @@ def test_the_judges_own_request_past_the_token_limit_makes_a_card(judging, proje
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     limited = client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 30}, headers=OWN)
     assert limited.is_success
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")  # (a card even there)
     snap = settled(client, cid, run_id)
     statuses = {one["command"]: one["status"] for one in snap["commands"]}
     assert statuses == {"python a.py": "exited", "python evil.py": "rejected"}, statuses
@@ -656,7 +655,7 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
         [cmd("python gen.py"), text("task done")], [said("risky", "Not asked for.")], []
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    ask_me = client.patch(f"/api/projects/{pid}", json={"judge_risky": "ask"}, headers=OWN)
+    ask_me = client.patch("/api/settings", json={"judge_risky": "ask"}, headers=OWN)
     assert ask_me.is_success
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert client.patch(
@@ -694,7 +693,7 @@ def test_the_judges_risky_in_a_job_is_parked(judging, wait_run, project_dir):
     pid, cid, run_id = go(client, project_dir, "do one and two while I sleep")
     # (the Orchestrator answers what it may for the user while they are away - never a command's
     # card: the judge's waits for them)
-    assert client.get(f"/api/projects/{pid}").json()["when_away"] == "lead"
+    assert client.get("/api/settings").json()["when_away"] == "lead"
     wait_run(client, cid, run_id)
     gone = client.post(
         f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
@@ -783,13 +782,20 @@ def test_npm_scripts_are_ordinary_unless_an_agent_wrote_the_package_json(
     # W7: what `npm test` and `npm run x` run is package.json's
     steps = [write("package.json", '{"scripts": {"test": "node x.js"}}')] if wrote else []
     client, _lead, judge, _executor = judging(
-        [*steps, cmd(line), text("done")], [said("fine")], [Script([])]
+        [*steps, cmd(line), text("done")], [said("fine")] * 2, [Script([])] * 2
     )
+    named(client, project_dir, "npm test")
     _, cid, run_id = go(client, project_dir)
-    # (KOLONİ's own check after the change runs too: its command is not the agent's)
-    (ran,) = [one for one in wait_run(client, cid, run_id)["commands"] if one["command"] == line]
-    asked_of = [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    assert ran["status"] == "exited" and len(asked_of) == int(wrote)
+    # (KOLONİ's own check after the change runs too - slice 3a: the named `npm test`, over a
+    # package.json an agent wrote, is judged after the agent's line; once a turn for one line)
+    snap = wait_run(client, cid, run_id)
+    (ran,) = [one for one in snap["commands"] if one["command"] == line]
+    asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
+    mine = [one for one in asked if f'"command": "{line}"' in one]
+    assert ran["status"] == "exited" and len(mine) == int(wrote) and asked[: len(mine)] == mine
+    assert len(asked) == int(wrote) * (1 if line == "npm test" else 2), asked
+    said_ = [m for m in snap["messages"] if m["role"] == "checked"]
+    assert snap["runs"][0]["status"] == "completed" and (said_ or not wrote), snap["runs"]
 
 
 def test_a_secret_in_the_command_or_the_agents_program_is_masked_before_the_judge(

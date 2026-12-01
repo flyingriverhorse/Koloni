@@ -7,7 +7,7 @@ import { OPEN_CANVAS } from './git/scm'
 import { greeting } from './ready/nightText'
 import { resetStoreForTests, useApp } from './state/store'
 import type { Discussion } from './api/types'
-import { agent, command, conversation, question, run } from './test-fixtures'
+import { agent, appSettings, command, conversation, question, run } from './test-fixtures'
 
 const project = {
   id: 'p',
@@ -74,6 +74,7 @@ const BOARD = { limit: null, running: 0, conversations: [], conflicts: [], backl
 const answer = (url: string, over: Record<string, unknown> = {}) => {
   const said: Record<string, unknown> = {
     '/api/projects': [project],
+    '/api/settings': appSettings,
     '/api/health': health,
     '/api/conversations': [chat],
     '/api/conversations/c': snapshot,
@@ -176,7 +177,8 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
   expect(gear).toHaveAttribute('aria-pressed', 'false')
   await userEvent.click(gear)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument()
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeVisible()
+  // (on its first section: 0.1.11)
+  expect(screen.getByRole('form', { name: 'How agents work' })).toBeVisible()
   expect(gear).toHaveAttribute('aria-pressed', 'true')
   // No page of the rail is the one shown while the settings are.
   expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'false')
@@ -423,7 +425,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
-test('Settings in a plain chat has This chat and The app; back in the folder’s chat, the project is there again', async () => {
+test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), and neither has a line of the Project page under it', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(
     'fetch',
@@ -434,17 +436,132 @@ test('Settings in a plain chat has This chat and The app; back in the folder’s
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeInTheDocument()
-  await act(() => useApp.getState().openConversation('n'))
-  expect(
-    within(screen.getByRole('navigation', { name: 'Settings levels' }))
+  const nav = () => within(screen.getByRole('navigation', { name: 'Settings sections' }))
+  const sections = () =>
+    nav()
       .getAllByRole('button')
-      .filter(b => b.classList.contains('settings-level'))
-      .map(b => b.textContent),
-  ).toEqual(['This chat', 'The app'])
-  expect(screen.queryByRole('form', { name: 'Project settings' })).toBeNull()
-  await act(() => useApp.getState().openConversation('c'))
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeInTheDocument()
+      .filter(b => b.classList.contains('conv-row'))
+      .map(b => b.textContent)
+  // (Only the sections: the Project page's ways are the folder button's panel, Chats' folder heading and Ctrl+K.)
+  const none = () => {
+    expect(nav().getAllByRole('button')).toHaveLength(sections().length)
+    expect(screen.queryByText(/has its own page/)).toBeNull()
+  }
+  none()
+  const folders = sections()
+  await act(() => useApp.getState().openConversation('n'))
+  expect(sections()).toEqual(folders)
+  expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
+  none()
+})
+
+test('a folder’s heading on Chats opens that folder’s Project page - another folder’s through its last chat, the open chat’s folder’s without leaving the chat', async () => {
+  const other = { ...project, id: 'q', name: 'other', root_path: 'C:/other' }
+  const last = { ...chat, id: 'd', project_id: 'q', title: 'Other work', updated_at: '2026-10-04T10:00:00Z' }
+  const older = { ...last, id: 'e', title: 'Older work', updated_at: '2026-10-01T10:00:00Z' }
+  const fetch = vi.fn(async (url: string) =>
+    // (No project map: the Project page says it has none.)
+    url.split('?')[0].endsWith('/map')
+      ? new Response('{"detail": "no map"}', { status: 404 })
+      : answer(url, {
+          '/api/projects': [project, other],
+          '/api/conversations': [chat, last, older],
+          '/api/conversations/d': { ...snapshot, conversation: last },
+          '/api/conversations/e': { ...snapshot, conversation: older },
+          '/api/projects/q/board': { limit: null, running: 0, conversations: [], conflicts: [] },
+          '/api/projects/q/others-instructions': { paths: [], more: 0, partial: false },
+          '/api/projects/q/decisions': { rows: [], judge_fine: 0, more: false },
+        }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await userEvent.click(rail('Chats'))
+  // The open chat is demo's: other's page opens through other's last chat, and is other's.
+  const page = await screen.findByRole('button', { name: 'Project page of other' })
+  expect(page).toHaveAttribute('title', 'Opens other’s last chat and its Project page')
+  await userEvent.click(page)
+  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
+  expect(useApp.getState().conv?.conversation.id).toBe('d')
+  // Closed, Chats is there again; other is the open chat's folder now: its page without opening its chat again.
+  await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
+  expect(screen.getByRole('heading', { name: 'Chats', level: 2 })).toBeVisible()
+  const opened = () => fetch.mock.calls.filter(([url]) => url.startsWith('/api/conversations/d?')).length
+  const before = opened()
+  expect(before).toBeGreaterThan(0) // (the first click's open was counted)
+  await userEvent.click(screen.getByRole('button', { name: 'Project page of other' }))
+  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
+  expect(opened()).toBe(before)
+  await userEvent.keyboard('{Escape}')
+  // A chat's own row (0.1.11): its Project page through that chat - not the folder's last one.
+  await userEvent.click(screen.getByRole('button', { name: 'Project page of other, from Older work' }))
+  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
+  expect(useApp.getState().conv?.conversation.id).toBe('e')
+  expect(screen.getByRole('heading', { name: 'Chats', level: 2 })).toBeInTheDocument()
+})
+
+test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page in a window over the chat; Esc closes it, the focus back on ⚙', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.split('?')[0].endsWith('/map')
+        ? new Response('{"detail": "no map"}', { status: 404 })
+        : // (all the page reads, so that nothing is a change not saved when it opens)
+          answer(url, { '/api/projects': [{ ...project, continue_steps: 25 }] }),
+    ),
+  )
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  const gear = screen.getByRole('button', { name: 'Project page' })
+  await userEvent.click(gear)
+  const window = await screen.findByRole('dialog', { name: 'Project · demo' })
+  expect(window).toHaveAttribute('aria-modal', 'true')
+  // (the chat stays as it is behind it)
+  expect(screen.getByLabelText('Message')).toBeInTheDocument()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
+  expect(gear).toHaveFocus()
+})
+
+test('two Project page clicks on Chats: only the last one’s page opens, and what is typed in it stays - the first one’s chat, opened late, is not opened', async () => {
+  const other = { ...project, id: 'q', name: 'other', root_path: 'C:/other' }
+  const last = { ...chat, id: 'd', project_id: 'q', title: 'Other work', updated_at: '2026-10-04T10:00:00Z' }
+  let land = () => {}
+  const late = new Promise<void>(go => (land = go))
+  const landed = vi.fn()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.startsWith('/api/conversations/d?')) await late.then(landed)
+      return url.split('?')[0].endsWith('/map')
+        ? new Response('{"detail": "no map"}', { status: 404 })
+        : answer(url, {
+            '/api/projects': [project, other],
+            '/api/conversations': [chat, last],
+            '/api/conversations/d': { ...snapshot, conversation: last },
+            '/api/projects/q/board': { limit: null, running: 0, conversations: [], conflicts: [] },
+          })
+    }),
+  )
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Project page of other' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Project page of demo' }))
+  const page = await screen.findByRole('dialog', { name: 'Project · demo' })
+  const field = within(page).getAllByRole('textbox')[0]
+  await userEvent.type(field, 'kept')
+  const asked = useApp.getState().settingsAsked
+  await act(async () => {
+    land()
+    await vi.waitFor(() => expect(landed).toHaveBeenCalled())
+  })
+  await act(async () => {}) // (what the late open does with its answer, done)
+  expect(useApp.getState().conv?.conversation.id).toBe('c')
+  expect(useApp.getState().settingsAsked).toBe(asked)
+  expect(screen.getByRole('dialog', { name: 'Project · demo' })).toBeVisible()
+  expect(within(screen.getByRole('dialog', { name: 'Project · demo' })).getAllByRole('textbox')[0]).toHaveValue('kept')
 })
 
 test("another chat opened is a step of the browser's history: Back opens the one before (B-150)", async () => {
@@ -524,13 +641,7 @@ test('while the default does not answer, First steps offers another provider for
 
 /** A server whose pages read nothing yet: what is not a list is not there, the usage and the day are refused. */
 const emptyPages = (over: Record<string, unknown> = {}) => {
-  const none = [
-    '/api/recipes',
-    '/api/tiers',
-    '/api/projects/p/away',
-    '/api/projects/p/budget',
-    '/api/projects/p/memory',
-  ]
+  const none = ['/api/recipes', '/api/tiers', '/api/projects/p/away', '/api/budget', '/api/projects/p/memory']
   const refused = ['/api/usage', '/api/projects/p/day']
   return vi.fn(async (url: string) => {
     const path = url.split('?')[0]
@@ -551,6 +662,27 @@ test('0.1.10: Memory opened on its first part reads its sources too, for the tab
   await vi.waitFor(() =>
     expect(fetched.mock.calls.map(([url]) => String(url).split('?')[0])).toContain('/api/projects/p/knowledge'),
   )
+})
+test('the budget’s pill opens Usage on All projects, where KOLONİ’s budget is; the rail’s Usage on This project (0.1.11)', async () => {
+  const budget = { budget: 12, currency: 'USD', spent: 10, share: 0.84, warn: true, over: false, at_least: false }
+  const pages = emptyPages()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.split('?')[0] === '/api/budget'
+        ? new Response(JSON.stringify({ ...budget, unpriced_runs: 0, currencies: ['USD'] }), { status: 200 })
+        : pages(url),
+    ),
+  )
+  render(<App />)
+  const shownOf = () => within(screen.getByRole('group', { name: 'Projects' })).getByRole('button', { pressed: true })
+  await userEvent.click(await screen.findByRole('button', { name: 'Budget 84%' }))
+  expect(shownOf()).toHaveTextContent('All projects')
+  expect(screen.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await userEvent.click(rail('Canvas'))
+  await userEvent.click(rail('Usage'))
+  expect(shownOf()).toHaveTextContent('This project')
 })
 test('each page of the rail is the one in the workspace; a page of a folder, in a plain chat, asks for a folder, and Usage has no day', async () => {
   // (The canvas is known by its first steps: a test above may have hidden them.)
@@ -985,4 +1117,26 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   await userEvent.click(rail('Work'))
   await screen.findByRole('button', { name: 'Without a story: 0 of 1 done' })
   expect(screen.queryByRole('complementary', { name: 'Without a story' })).toBeNull()
+})
+
+test('To-do’s Plan it in a chat starts its chat at Ask before changes whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
+  const posted: [string, unknown][] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posted.push([url, JSON.parse(String(init.body ?? '{}'))])
+      if (init?.method === 'POST' && url === '/api/conversations')
+        return new Response(JSON.stringify({ ...conversation, id: 'c' }), { status: 201 })
+      return answer(url, { '/api/settings': { ...appSettings, new_chat_mode: 'full_auto' } })
+    }),
+  )
+  render(<App />)
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  act(() => useApp.setState({ readyTab: 'todo' }))
+  await userEvent.click(rail('Work'))
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
+  await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
+  await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'ask' }])
 })

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../../api/client'
-import type { Project } from '../../api/types'
+import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
-import { useAfterChange } from './AfterChange'
+import { ProjectMap } from '../ProjectMap'
+import { useAfterChange, useForget } from './AfterChange'
+import { type AppRows, WholeRow } from './AppRows'
 import { useCheckKinds } from './CheckKinds'
-import { fromOf, Legend, Marked, More, part, Row, Said } from './part'
+import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
 import { doneSaid } from './said'
 import { USUAL } from './usual'
 
@@ -16,35 +18,25 @@ const COMMIT_REST =
   'Always your click: never made by itself. It commits only the files taken in from the sub-agent, edited ones too, with your repository’s own name and hooks. Nothing is pushed.'
 
 /**
- * This project › When the work is done (Checks and git before 0.1.10): what KOLONİ checks after a turn that changed
- * code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full auto), and how the work
- * reaches git; under More, the checks by kind of work, the test command KOLONİ found, and the measure command.
+ * Settings › When the work is done (This project's before 0.1.11; Checks and git before 0.1.10): what KOLONİ checks after
+ * a turn that changed code, what runs on a sub-agent's work before it is added (in sight: it runs by itself in Full
+ * auto), and whether the work is offered as a git commit; under More, the checks by kind of work and how many of
+ * KOLONİ's test runs go at once (The app's Agents before 0.1.11). `project`: the open chat's, whose test commands the
+ * words name. (The test command KOLONİ found, the measure command and how a team's finished branch reaches yours are
+ * the Project page's: `useTestsAndGit`.)
  */
-export function useChecks(project: Project, shown: boolean) {
-  const measure = useMeasure(project)
-  const [gitCommit, setGitCommit] = useState(project.git_commit)
-  // D2: how finished branches reach the user's - and, read when the section opens, why a pull request cannot be chosen.
-  const [finishWay, setFinishWay] = useState(project.finish_way ?? null)
-  const [prOff, setPrOff] = useState<string | null | undefined>(undefined)
-  const after = useAfterChange(project)
-  const kinds = useCheckKinds(project)
-  useEffect(() => {
-    if (!shown || prOff !== undefined) return
-    api.get<{ why_not: string | null }>(`/projects/${project.id}/pull-request`).then(
-      read => setPrOff(read.why_not),
-      err => setPrOff(errorText(err)),
-    )
-  }, [shown, prOff, project.id])
-  const patch = {
+export function useChecks(settings: AppSettings, rows: AppRows, project: Project | null) {
+  const [gitCommit, setGitCommit] = useField(settings.git_commit)
+  const after = useAfterChange(settings, project)
+  const kinds = useCheckKinds(settings)
+  const patch: AppSettingsPatch = {
     ...after.patch,
     ...kinds.patch,
-    ...measure.patch,
-    ...(gitCommit !== project.git_commit && { git_commit: gitCommit }),
-    ...(finishWay && finishWay !== project.finish_way && { finish_way: finishWay }),
+    ...(gitCommit !== settings.git_commit && { git_commit: gitCommit }),
   }
-  const now = { ...after.now, git_commit: gitCommit, finish_way: finishWay }
-  // (What KOLONİ found is listed under More only once it found something.)
-  const found = Object.keys(project.tests_found ?? {}).length > 0
+  const now = { ...after.now, git_commit: gitCommit }
+  const { testRuns, testWorkers } = rows
+  const yours = [kinds.set ? 'Check by kind of work' : null, testRuns.set, testWorkers.set]
   return part(
     patch,
     true,
@@ -57,13 +49,13 @@ export function useChecks(project: Project, shown: boolean) {
       <p className="choice-note" id="own-tests-note">
         Before its work is added, the tests the sub-agent wrote or changed run in its working copy - only those, with
         each part’s test command from the project map narrowed to them; none written: no test before adding, and the
-        card says so. KOLONİ’s check at the turn’s end still runs every test. Those tests are the sub-agent’s own code:
-        they run by themselves in Full auto, or where the part’s test command is yours (set on the map, or a saved one
-        under an Always rule); with KOLONİ’s guess the card waits for your Run the test, and while you are away a guess
-        never runs them.
+        card says so. KOLONİ’s check at the turn’s end still runs every test. Those tests are the sub-agent’s own code,
+        run as every test line is: your command (set on the map) and your CI’s approved lines at every level; one the
+        Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only
+        where it is ordinary work - where one is held, the card says why.
       </p>
       <h3>How the work reaches git</h3>
-      <Marked from={fromOf(gitCommit, project.git_commit, USUAL.git_commit)}>
+      <Marked from={fromOf(gitCommit, settings.git_commit, USUAL.git_commit)}>
         <label className="choice">
           {/* Named as it was, by all of its note: a browser leaves a closed hint out of a name, and would add its button’s name to it. */}
           <input
@@ -80,16 +72,45 @@ export function useChecks(project: Project, shown: boolean) {
           </span>
         </label>
       </Marked>
-      <FinishWay finishWay={finishWay} setFinishWay={setFinishWay} prOff={prOff} saved={project.finish_way ?? null} />
-      <More
-        count={found ? 3 : 2}
-        set={[...(kinds.set ? ['Check by kind of work'] : []), ...(measure.set ? ['Measure command'] : [])]}
-      >
+      <More count={3} set={yours.filter(one => one !== null)} bad={testRuns.bad || testWorkers.bad}>
         {kinds.view}
-        {after.found}
-        {measure.row}
+        <WholeRow setting={testRuns} />
+        <WholeRow setting={testWorkers} />
       </More>
       <Legend />
+    </>,
+    { others: [testRuns.other, testWorkers.other] },
+  )
+}
+
+/**
+ * The Project page › Tests and git (0.1.11; This folder and When the work is done before): the project map and its test
+ * commands (saved row by row), the test command KOLONİ found, the measure command, and how a team's finished branch
+ * reaches yours - with, read once, why a pull request cannot be chosen.
+ */
+export function useTestsAndGit(project: Project) {
+  const forget = useForget(project)
+  const measure = useMeasure(project)
+  const [finishWay, setFinishWay] = useState(project.finish_way ?? null)
+  const [prOff, setPrOff] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    api.get<{ why_not: string | null }>(`/projects/${project.id}/pull-request`).then(
+      read => setPrOff(read.why_not),
+      err => setPrOff(errorText(err)),
+    )
+  }, [project.id])
+  return part(
+    {
+      ...forget.patch,
+      ...measure.patch,
+      ...(finishWay && finishWay !== project.finish_way && { finish_way: finishWay }),
+    },
+    true,
+    <>
+      <ProjectMap project={project} />
+      {forget.row}
+      {measure.row}
+      <FinishWay finishWay={finishWay} setFinishWay={setFinishWay} prOff={prOff} saved={project.finish_way ?? null} />
     </>,
   )
 }
@@ -101,13 +122,12 @@ function useMeasure(project: Project) {
   const changed = text.trim() !== kept
   return {
     patch: changed ? { measure_command: text.trim() } : {},
-    set: kept !== '',
     row: (
       <Row
         label="Measure command"
         htmlFor="measure-command"
         whyId="measure-command-more"
-        doc={GUIDE.settingsChecks}
+        doc={GUIDE.projectTests}
         from={changed ? 'dirty' : kept ? 'here' : 'usual'}
         why="The last line of its output is a number from 0 to 100: the score of a sub-agent’s work, measured in its working copy. Empty: nothing is measured."
       >

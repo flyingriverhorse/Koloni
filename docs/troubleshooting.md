@@ -143,16 +143,25 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   under it to send it now, as your newest message.
 
 **"Stopped at its step limit."**
-: An agent used all its steps for this job. A sub-agent's limit is Settings › The app ›
-  Agents › More limits › **Steps an agent may take**, with more for a coordinator's recipe. The Orchestrator has none unless
+: An agent used all its steps for this job. A sub-agent's limit is Settings › Limits and money ›
+  More limits › **Steps an agent may take**, with more for a coordinator's recipe. The Orchestrator has none unless
   you set one on the **Lead** role. Send a message to go on, or split big work into smaller
   messages. See [Step limits](agents/step-limits.md).
 
 **"stopped going round in circles: …"**
-: The Orchestrator repeated a call with the same result 10 times in a row, or the same call failed the same
-  way 5 times, with nothing moving in between. In a turn you started a card asked you first: **Go on** or
-  **Stop here**. Read its last calls in the chat, then say in a new message what to do differently. See
-  [Step limits](agents/step-limits.md#when-the-orchestrator-goes-round-in-circles).
+: An agent repeated a call with the same result 10 times in a row, the same call failed the same
+  way 5 times, or it wrote the same message 5 times, with nothing moving in between - after it was told once to try
+  another way. A sub-agent
+  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in a turn you
+  started, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
+  in a new message what to do differently. See
+  [Step limits](agents/step-limits.md#when-an-agent-goes-round-in-circles).
+
+**"stopped: nothing of its work moved for 10 minutes"**
+: A sub-agent changed no file, passed no failing command, opened no agent and got nothing new from a call for 10
+  minutes (in a job while you're away, for Settings' **Stuck after this many minutes with no progress**), twice - it
+  was told once in between. It fails, and its Orchestrator is told and goes on; no card asks you. See
+  [Step limits](agents/step-limits.md#when-an-agent-moves-nothing).
 
 **"{name} came to its limit of {taken} steps before its work was done."**
 : A sub-agent with nothing kept reached the app's step limit, and its card asks: **Continue (+{n}
@@ -161,8 +170,8 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 
 **"stopped at its role's limit of {limit} steps"**
 : A sub-agent reached the step limit set on its role. While the turn still runs, its kept work's card
-  offers **Continue (+{n} steps)**; {n} is Settings › This project › Limits and money › More limits › **Continue gives this
-  many more steps**. Without kept work there is no card. Only you give more past a role's limit: the
+  offers **Continue (+{n} steps)**; {n} is the Project page's **Limits › Continue gives this
+  many more steps** (each project's). Without kept work there is no card. Only you give more past a role's limit: the
   Orchestrator's go on is refused there, at **Full auto** and while you're away too. The role's limit counts the agent's earlier steps, in
   later turns too: after the turn, raise **At most this many steps** under **Safety stops for one
   agent** in the role's form (Agents page), then ask the Orchestrator to go on. A CLI working with its
@@ -189,14 +198,14 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 ## Money
 
 **"Over this month's budget. Send it anyway?"**
-: The project's monthly budget is used up. Press **Go on anyway** to send it, or **Cancel**. A
+: KOLONİ's monthly budget is used up (in every project and chat). Press **Go on anyway** to send it, or **Cancel**. A
   provider's own limit shows the same way, starting "Over {provider}'s limit of …". Change the budget
-  under Settings › This project › **Limits and money**, and a provider's limits on its **Limits** tab.
+  under Settings › **Limits and money** (all of KOLONİ's), and a provider's limits on its **Limits** tab.
 
 ## Commands and Docker
 
 **"Docker is not running: a container cannot be chosen."**
-: Settings › This project › When you're asked. Start Docker, then open the page again.
+: The Project page › Commands ([Run commands on](use/project-page.md#commands)). Start Docker, then open the page again.
 
 **"the image {image} is not on this machine; run: docker pull {image}"**
 : KOLONİ never pulls an image for you. Run the command shown in your own terminal.
@@ -267,7 +276,12 @@ No telemetry. What leaves your machine is the requests to the providers you add,
 requests and tools you allow. See [Data and privacy](security/privacy.md).
 
 **Can I give a running command some input?**
-No. Commands cannot be given input while they run.
+No. A command gets no input: what it reads from its input ends at once, so most that ask for some stop there.
+One that waits all the same - for a window it opened, or the network - has no time limit since 0.1.11 unless you
+set one: it runs until you press **Stop** on its row (or on the turn); in a To-do task's turn or a job while
+you're away, the turn ends at **An unattended turn runs at most (hours)** (8 by default) - or a night's stop time -
+and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
+ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
 **Why can an agent still read `.env` at Full auto?**
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that

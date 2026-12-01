@@ -1,5 +1,6 @@
-"""The Orchestrator's `git` tool (0.1.11): the project's own repository through KOLONİ, one action a
-call - status, stage, unstage, commit, fetch, pull, push, and a pull request's comments.
+"""The Orchestrator's `git` tool: the project's own repository through KOLONİ, one action a call -
+status, log, stage, unstage, commit, branch, fetch, pull, push, pull_request, stash, and a pull
+request's comments.
 
 Held as a command is. For each action that changes something KOLONİ writes the command line it
 stands for itself (`git add -- a.txt`, `git push origin feat/x`: never the model's words), and that
@@ -163,11 +164,12 @@ def _texts(seen: dict) -> str:
 def _secret_in_push(root: Path, to: dict, held: set[str] | None = None) -> list[str]:
     """The secrets by their names in what a push would send: the files its commits touch that
     the remote has not. `held`: the commits the remote itself says it holds that are here
-    (`git.remote_held`, asked once the push may go) - what none of them holds. None, the early
-    look before anyone is asked (no network): as the repository's remote-tracking refs say it
-    (`<remote>/<to>..HEAD`; of a branch not there yet as git knows it - one to publish, a first
-    push to the remote for pushes - what no branch of that remote holds). Those refs are files
-    anything in the repository may write: only the remote's own word lets a push go."""
+    (`git.remote_held`, asked once the push may go); what none of them holds is read. With
+    `held` None, the early look before anyone is asked (no network), it goes by the repository's
+    remote-tracking refs (`<remote>/<to>..HEAD`; for a branch not there yet as git knows it, one
+    to publish or a first push to the remote, what no branch of that remote holds). Those refs
+    are files anything in the repository may write: only the remote's own word lets a push go.
+    `git.Refused` where git cannot list what the push would send."""
     exe, _folder = git.repository(root)
     ref = f"refs/remotes/{to['remote']}/{to['to']}"
     known = held is None and git._in(root, exe, "rev-parse", "-q", "--verify", ref)[0] == 0
@@ -349,7 +351,7 @@ class GitToolMixin:
     ) -> tuple[str, str]:
         """An action that may run, done: its call's status and what git said, its command's
         row closed, and the look at the project's standing files after it."""
-        # K-yazma-denetimi, as a command's: the project's standing files as they are before it,
+        # The write audit, as for a command: the project's standing files as they are before it,
         # and after it what it wrote of them (a pull brings a remote's `.claude/settings.json`) is
         # put back until the user has said whether to keep it.
         await self._keeps_answered(ctx)
@@ -465,6 +467,11 @@ class GitToolMixin:
     def _git_staging(
         self: "AgentRunner", root: Path, action: str, args: dict
     ) -> tuple[str, bool | str, Callable[[], str]]:
+        """Plan stage or unstage of `paths` (at most MOST_PATHS, as status lists them). A stage
+        leaves out each file that may hold a secret, by its name or as a hard link
+        (`git.sorted_to_stage`), and is refused where none is left. A filter the files'
+        attributes name is asked about at every level, and nothing is staged where the filters
+        changed by the time it runs."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -519,6 +526,9 @@ class GitToolMixin:
     def _git_commit(
         self: "AgentRunner", root: Path, args: dict
     ) -> tuple[str, bool, Callable[[], str]]:
+        """Plan a commit of what is staged, with `message` (`signoff` adds a sign-off). Refused
+        while a secret by its name is staged, looked at again as it is done. Its line shows only
+        the message's first line (`_subject`)."""
         message = args.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MOST:
             raise ToolError("message: the commit's message")
@@ -617,6 +627,16 @@ class GitToolMixin:
     def _git_push(
         self: "AgentRunner", root: Path, args: dict
     ) -> tuple[str, bool, Callable[[], str]]:
+        """Plan a push of the branch HEAD is on to where `git.target` says: its upstream, else a
+        branch of its name on origin (or the one remote), or the remote the repository names for
+        pushes.
+        Refused where the branch or the remote is not a plain name, where a branch not on the
+        remote yet is pushed without `publish`, and where its commits bring in a secret by its
+        name. Asked about at every level for main, master or the default branch, and where the
+        push goes elsewhere than a plain `git push` would. As it is done, nothing is sent where
+        the branch, HEAD or the upstream moved while its card waited; the secrets are looked for
+        again against what the remote itself says it holds (`FETCH_FIRST` where one is found and
+        the remote holds commits not fetched here)."""
         to = git.target(root)
         publish = args.get("publish") is True
         # (its line is read as words: a name that reads as an option - `--dry-run` - or as

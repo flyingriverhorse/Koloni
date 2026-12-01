@@ -5,6 +5,7 @@ import { onTestFinished, vi } from 'vitest'
 import { api } from './api/client'
 import type {
   Agent,
+  AppSettings,
   Board,
   BoardPost,
   Command,
@@ -20,26 +21,62 @@ import type {
 } from './api/types'
 import type { ConvState } from './state/applyEvent'
 
+/** The app's settings as a new KOLONİ has them (0.1.11: How agents work - what a new chat starts with too - to
+ *  Notifications). */
+export const appSettings: AppSettings = {
+  lead_work: 'delegates',
+  suggest_tasks: true,
+  suggest_tier: 'fast',
+  full_auto_check: 'ask',
+  full_auto_judge: true,
+  judge_words: false,
+  judge_risky: 'ask',
+  when_away: 'lead',
+  away_minutes: 5,
+  spawn_approval: 'auto',
+  disposable_deletes: false,
+  longest_command: 0,
+  hide_secrets: true,
+  canary: true,
+  after_change: 'check',
+  fix_rounds: null,
+  stronger_model: true,
+  git_commit: false,
+  check_kinds: {},
+  review_lines: 80,
+  review_files: 3,
+  after_change_from_off: false,
+  monthly_budget: null,
+  turn_token_limit: null,
+  max_agents: null,
+  spawn_max_parallel: 2,
+  spawn_max_depth: 2,
+  spawn_max_agents: 6,
+  discussion_budget: null,
+  auto_notes: false,
+  search_url: null,
+  search_order: 'builtin',
+  search_agy: false,
+  notify_desktop: false,
+  day_note_at: null,
+  new_chat_mode: 'ask',
+  new_chat_plan_first: false,
+  new_chat_provider_id: null,
+  new_chat_model_id: null,
+  new_chat_lead_auto: false,
+}
+
 export const conversation: Conversation = {
   id: 'c',
   project_id: 'p',
   title: 'Fix greeting',
   permission_mode: 'ask',
-  spawn_approval: 'auto',
-  spawn_max_depth: 2,
-  spawn_max_agents: 6,
-  spawn_max_parallel: 2,
-  discussion_budget: 200000,
   provider_id: null,
   model_id: null,
   lead_auto: false,
   plan_first: false,
   after_change: null,
   page_scripts: false,
-  lead_work: 'delegates',
-  lead_hands_code: true,
-  when_away: 'waits',
-  away_minutes: 10,
   lead_effort: null,
   also_in: [],
   read_in: [],
@@ -215,6 +252,7 @@ export function command(id: string, runId: string, over: Partial<Command> = {}):
     keep_running: false,
     preview_url: null,
     keeps_line: false,
+    use_it: false,
     created_at: '2026-10-05T10:00:02Z',
     started_at: '2026-10-05T10:00:03Z',
     ended_at: '2026-10-05T10:00:05Z',
@@ -435,7 +473,7 @@ export async function openAgentFold(name: string, root: HTMLElement = document.b
   return fold
 }
 
-/** Settings › The app › Agents' Show experimental features on, for this test: agy and Native offered. Any
+/** Settings › How agents work › More's Show experimental features on, for this test: agy and Native offered. Any
  *  other GET goes where it went: to a stand-in a test set (kept after), else the real one. */
 export function showExperimental() {
   const was = api.get

@@ -1,5 +1,5 @@
-"""Whether two To-do titles name the same work (B-403, B-407): the Scout's proposals and an
-agent's add_task are told so (`app.backlog`)."""
+"""Whether two To-do titles name the same work: the Scout's proposals and an agent's add_task are
+checked with it (`app.todo.backlog`)."""
 
 import re
 from types import SimpleNamespace
@@ -8,7 +8,7 @@ from app.memory import _like, search, words
 
 # A file's name or path in a title, by its ending: "docs/usage.md", "test_server.py".
 _FILE = re.compile(r"[\w./\\-]+\.[a-z]{1,5}\b", re.IGNORECASE)
-# ...and a project's well-known files by their name alone: "the README" is README.md (B-407).
+# ...and a project's well-known files by their name alone: "the README" is README.md.
 _KNOWN = re.compile(
     r"\b(readme|licen[cs]e|changelog|contributing|makefile|dockerfile)\b", re.IGNORECASE
 )
@@ -17,9 +17,10 @@ _ANY_CHANGE = re.compile(r"\b(add|update|fix|write|files?)\b", re.IGNORECASE)
 
 
 def _files(title: str) -> set[str]:
-    """The names of the files a title names, folded, without their folders ("app/parser.py"
-    is "parser.py"); not "e.g." nor "U.S.": no path and two letters or fewer before the dot.
-    A well-known one by its name alone, whatever its ending: README.md is "readme"."""
+    """The files a title names, each case-folded and without its folders ("app/parser.py" is
+    "parser.py").
+    Not "e.g." nor "U.S.": a name with no path needs more than two letters before the dot. A
+    well-known file counts by its name alone, whatever its ending: README.md is "readme"."""
     title = title.replace("`", "")
     found = (re.split(r"[/\\]", path) for path in _FILE.findall(title))
     names = {
@@ -33,14 +34,14 @@ def _files(title: str) -> set[str]:
 
 
 def alike(one: str, other: str) -> bool:
-    """Whether either title is found by the other, by the memory's word matching: a short
-    title ("Fix calc.average") is too few of a long one's words to find it. Two that name
-    files, none of them by the same name, are not: "Add docs/usage.md" is not "Write
-    docs/overview.md" (B-403); two on the same file that both say more than its name and
-    "add" or "update" are not either unless they share a word of that (B-407).
-    shortcut: a file is told by a short ending or a well-known name (`_KNOWN`), so "Node.js"
-    or "obj.mean" is one too and "the license" is LICENSE; check the names against the
-    project's files if tasks are seen apart wrongly."""
+    """Whether either title is found by the other through the memory's word matching.
+    Both ways, since a short title ("Fix calc.average") holds too few of a long one's words to find
+    it. Two titles that name files, none of them by the same name, are not alike: "Add
+    docs/usage.md" is not "Write docs/overview.md". Two on the same file are not alike either when
+    both say more than its name and words such as "add" or "update", and that rest shares no word.
+    shortcut: a file is told by a short ending or a well-known name (`_KNOWN`), so "Node.js" or
+    "obj.mean" is one too and "the license" is LICENSE; check the names against the project's files
+    if tasks are wrongly seen as different."""
     files = [_files(one), _files(other)]
     if all(files):
         if not files[0] & files[1]:

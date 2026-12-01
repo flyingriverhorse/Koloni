@@ -1,5 +1,75 @@
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import type { ConvState } from '../state/applyEvent'
+import { DidBlock } from './DidBlock'
+import { recordOf } from './didLine'
+import { Markdown } from './Markdown'
+
+const FOLDED_LINES = 12 // (as `.channel-said-folded`'s height)
+
+/** Whether a box's words run past FOLDED_LINES of its own lines; measured again when its width changes. */
+function useLong(box: RefObject<HTMLDivElement | null>, text: string) {
+  const [long, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const el = box.current!
+    const measure = () =>
+      setLong(el.scrollHeight > FOLDED_LINES * (Number.parseFloat(getComputedStyle(el).lineHeight) || 20) + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [box, text])
+  return long
+}
+
+/**
+ * A message's words in markdown, as the chat draws an agent's: past 12 lines, its first 12 with Show all; Show less
+ * folds it again. Cut only where it is long, so nothing is hidden without Show all; a link in the cut part is out of
+ * the Tab order while it is hidden.
+ */
+function Folded({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [whole, setWhole] = useState(false)
+  const cut = useLong(box, text)
+  const folded = cut && !whole
+  useLayoutEffect(() => {
+    const el = box.current!
+    const bottom = el.getBoundingClientRect().bottom
+    for (const link of Array.from(el.querySelectorAll('a'))) {
+      if (folded && link.getBoundingClientRect().top >= bottom) link.setAttribute('tabindex', '-1')
+      else link.removeAttribute('tabindex')
+    }
+  }, [folded, text])
+  return (
+    <>
+      <div ref={box} className={`channel-said markdown${folded ? ' channel-said-folded' : ''}`}>
+        <Markdown written>{text}</Markdown>
+      </div>
+      {cut && (
+        <button type="button" className="link-btn channel-more" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+          {whole ? 'Show less' : 'Show all'}
+        </button>
+      )}
+    </>
+  )
+}
+
+/**
+ * What one agent said to another: its words, KOLONİ's record under. Talk holds no message KOLONİ writes in an agent's
+ * name (the chat's `by_koloni`): words in KOLONİ's as-data wording here are the agent's, drawn as they are.
+ */
+function Body({ content, line }: { content: string; line?: string | null }) {
+  // KOLONİ's record is the message's field (spawn_mixin `_see_through_*`), never its text: a line in its wording with
+  // none is the agent's own words.
+  const record = recordOf(content, line)
+  return (
+    <>
+      <Folded text={record?.rest ?? content} />
+      {record && <DidBlock line={record.line} />}
+    </>
+  )
+}
 
 /** What agents said to one another: tasks, reports, messages and their replies. Read-only. */
 export function ChannelPanel({ state }: { state: ConvState }) {
@@ -34,7 +104,7 @@ export function ChannelPanel({ state }: { state: ConvState }) {
               {new Date(message.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
-          <div className="channel-body">{message.content}</div>
+          <Body content={message.content} line={message.record} />
         </div>
       ))}
     </div>

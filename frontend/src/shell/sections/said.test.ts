@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import type { Budget, JudgeOut, Storage } from '../../api/types'
 import {
   agentsSaid,
-  appSaid,
   askedMore,
   askedSaid,
   dataSaid,
@@ -16,19 +15,26 @@ import {
 
 // Each section's sentence is made from the values as they stand: another value, another sentence - never a fixed claim.
 
-test('How agents work: who changes the files, the Scout, and what a new chat starts with', () => {
-  const now = {
-    lead_work: 'delegates',
-    suggest_tasks: true,
-    suggest_tier: 'fast',
-    teams_mode: 'none',
-  } as const
-  expect(agentsSaid(now, 0)).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. After each turn the Scout suggests follow-up tasks, from the fast tier. New chats start with no teams.',
+const judge: JudgeOut = {
+  provider_id: null,
+  model_id: null,
+  now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, measured: false },
+  choices: [],
+}
+
+test('How agents work: who changes the files, the language agents write in once it is read, and the Scout (what a new chat starts with is the Project page’s, 0.1.11)', () => {
+  const now = { lead_work: 'delegates', suggest_tasks: true, suggest_tier: 'fast' } as const
+  expect(agentsSaid(now)).toBe(
+    'The Orchestrator plans, asks and checks; sub-agents change the files. After each turn the Scout suggests follow-up tasks, from the fast tier.',
   )
-  expect(agentsSaid({ ...now, lead_work: 'itself', suggest_tasks: false, teams_mode: 'lead' }, 2)).toBe(
-    'The Orchestrator changes the files itself. No follow-up tasks are suggested. New chats start with the Orchestrator choosing their teams and 2 other folders.',
+  expect(agentsSaid({ ...now, lead_work: 'itself', suggest_tasks: false })).toBe(
+    'The Orchestrator changes the files itself. No follow-up tasks are suggested.',
   )
+  // (Answer in, The app's Agents' before 0.1.11: said once read - Auto is the language you write in)
+  expect(agentsSaid({ ...now, answer_in: '' })).toBe(
+    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in. After each turn the Scout suggests follow-up tasks, from the fast tier.',
+  )
+  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe. ')
 })
 
 test('When you’re asked: the judge as it is set, who answers a card that waits, and when a sub-agent asks', () => {
@@ -53,9 +59,17 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you, while you’re away too. Sub-agents open without asking.',
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says - and so the box for your words.
-  expect(askedSaid({ ...now, no_judge: true, judge_words: true })).toMatch(
+  expect(askedSaid({ ...now, judge: { ...judge, now: null }, judge_words: true })).toMatch(
     /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. When a card/,
   )
+  // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
+  expect(askedSaid({ ...now, judge })).toContain(
+    'it asks you. KOLONİ’s judges ask quick, the Fast tier’s first. When a card',
+  )
+  expect(askedSaid({ ...now, judge: { ...judge, provider_id: 'p1', model_id: 'quick' } })).toContain(
+    'KOLONİ’s judges ask quick. When a card',
+  )
+  expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
   expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute -')
   expect(askedSaid({ ...now, away_minutes: 0 })).toContain(
     'The Orchestrator answers what it safely can of a card at once.',
@@ -63,33 +77,22 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
 })
 
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
-  const usual = {
-    disposable_deletes: false,
-    exec_location: 'host',
-    docker_network: false,
-    longest_command: 10,
-    hide_secrets: true,
-    pass_env: null,
-    canary: true,
-  } as const
+  const usual = { disposable_deletes: false, longest_command: 0, hide_secrets: true, canary: true } as const
   expect(askedMore(usual)).toEqual([])
+  // (0.1.11: what the judge does with a risky command is under More, Ask me its default - Refuse and go on is yours)
+  expect(askedMore({ ...usual, judge_risky: 'ask' })).toEqual([])
+  expect(askedMore({ ...usual, full_auto_judge: true, judge_risky: 'refuse' })).toEqual([
+    'a command the judge finds risky is refused',
+  ])
+  // (the judge off: no judge looks at commands - its choice is not said, though kept)
+  expect(askedMore({ ...usual, full_auto_judge: false, judge_risky: 'refuse' })).toEqual([])
+  // (0.1.11: where commands run and the secret variables they see are the Project page's, not under More)
   expect(
-    askedMore({
-      ...usual,
-      disposable_deletes: true,
-      exec_location: 'docker',
-      docker_network: true,
-      longest_command: 30,
-      hide_secrets: false,
-      pass_env: ' NPM_TOKEN ',
-      canary: false,
-    }),
+    askedMore({ ...usual, disposable_deletes: true, longest_command: 30, hide_secrets: false, canary: false }),
   ).toEqual([
     'agents delete what is disposable without asking',
-    'commands run in Docker, with network access',
-    'a command may take 30 minutes',
+    'a command may take 30 minutes at most',
     'secret files are not hidden from commands',
-    'commands see NPM_TOKEN',
     'no planted test key',
   ])
   const now = {
@@ -106,32 +109,16 @@ test('When you’re asked › More: what of it is not its default, in words - sa
   expect(askedSaid({ ...now, folded: [] })).not.toContain('Under More')
 })
 
-test('When the work is done: what runs after a change, how far failing work goes back, and how it reaches git', () => {
-  const now = {
-    after_change: 'check',
-    fix_rounds: null,
-    stronger_model: true,
-    git_commit: false,
-    finish_way: null,
-  } as const
+test('When the work is done: what runs after a change, how far failing work goes back, and whether it is offered as a commit', () => {
+  const now = { after_change: 'check', fix_rounds: null, stronger_model: true, git_commit: false } as const
   expect(doneSaid(now)).toBe(
     'After a change tests run, and a Reviewer reads a big or security-touching one; failing work goes back until it passes, then to a stronger model.',
   )
-  expect(
-    doneSaid({
-      ...now,
-      after_change: 'tests',
-      fix_rounds: 1,
-      stronger_model: false,
-      git_commit: true,
-      finish_way: 'pull_request',
-    }),
-  ).toBe(
-    'After a change tests run; failing work goes back up to 1 time. Each sub-agent’s work is offered as a git commit. A team’s finished branch becomes a pull request.',
+  expect(doneSaid({ ...now, after_change: 'tests', fix_rounds: 1, stronger_model: false, git_commit: true })).toBe(
+    'After a change tests run; failing work goes back up to 1 time. Each sub-agent’s work is offered as a git commit.',
   )
-  expect(doneSaid({ ...now, after_change: 'nothing', finish_way: 'merge' })).toBe(
-    'Nothing is tested or reviewed after a change. A team’s finished branch is merged here.',
-  )
+  // (0.1.11: how a team's finished branch reaches yours is the Project page's: no longer said here)
+  expect(doneSaid({ ...now, after_change: 'nothing' })).toBe('Nothing is tested or reviewed after a change.')
 })
 
 const spend = (over: Partial<Budget> = {}): Budget => ({
@@ -143,30 +130,30 @@ const spend = (over: Partial<Budget> = {}): Budget => ({
   share: 0.468,
   warn: false,
   over: false,
+  currencies: ['USD'],
   ...over,
 })
 
-test('Limits and money: the month’s budget - not enforced where prices are in several currencies - and a job’s', () => {
+test('Limits and money: the month’s budget - held for each currency on its own where prices are in several - and a job’s', () => {
   expect(moneySaid({ monthly_budget: null, turn_token_limit: null }, null)).toBe(
     'No monthly budget. A message’s work has no token limit.',
   )
   expect(moneySaid({ monthly_budget: 50, turn_token_limit: 2_000_000 }, spend())).toBe(
     'This month may cost at most 50 USD: at 80% you are told, at 100% a new message asks before its work starts. 23.4 USD so far. A message’s work stops past 2,000,000 tokens.',
   )
-  expect(moneySaid({ monthly_budget: 50, turn_token_limit: null }, spend({ currency: null, spent: null }))).toBe(
-    'This budget is not enforced: prices are in more than one currency. A message’s work has no token limit.',
+  const two = spend({ currency: 'EUR', currencies: ['EUR', 'USD'] })
+  expect(moneySaid({ monthly_budget: 50, turn_token_limit: null }, two)).toBe(
+    'This month may cost at most 50 in each of EUR and USD on its own: at 80% you are told, at 100% a new message asks before its work starts. 23.4 EUR so far, the nearest. A message’s work has no token limit.',
   )
   expect(moneySaid({ monthly_budget: 12.5 }, spend({ at_least: true }))).toContain('at most 12.5 USD')
   expect(moneySaid({ monthly_budget: 12.5 }, spend({ at_least: true }))).toContain('At least 23.4 USD so far.')
 })
 
-test('Memory and web, Notifications and This folder', () => {
-  const memory = { auto_notes: false, search_url: null, search_order: 'builtin' as const, memory_links: [] }
+test('Memory and web, Notifications and the Project page', () => {
+  const memory = { auto_notes: false, search_url: null, search_order: 'builtin' as const }
   expect(memorySaid(memory)).toBe('Nothing is noted by itself. A web search asks the built-in search, then a CLI.')
-  expect(
-    memorySaid({ ...memory, auto_notes: true, search_url: 'http://x', search_order: 'cli', memory_links: ['o'] }),
-  ).toBe(
-    'After each message’s work a fast model notes what it found. A web search asks your SearXNG first, then a CLI, then the built-in search. Recall also looks in 1 other project.',
+  expect(memorySaid({ ...memory, auto_notes: true, search_url: 'http://x', search_order: 'cli' })).toBe(
+    'After each message’s work a fast model notes what it found. A web search asks your SearXNG first, then a CLI, then the built-in search.',
   )
   expect(notifySaid({ notify_desktop: false, day_note_at: null }, true)).toBe(
     'No desktop notification is shown. No day’s summary is sent.',
@@ -188,30 +175,7 @@ test('Memory and web, Notifications and This folder', () => {
   )
 })
 
-test('The app: each clause once its value is read - none guessed while it is not', () => {
-  expect(appSaid({ language: undefined, compactAt: undefined, judge: undefined, experimental: undefined })).toBe('')
-  const judge: JudgeOut = {
-    provider_id: null,
-    model_id: null,
-    now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, measured: false },
-    choices: [],
-  }
-  expect(appSaid({ language: '', compactAt: 75, judge, experimental: false })).toBe(
-    'Agents answer in the language you write in, in every project. An agent’s context is summarised past 75% of its model’s window. KOLONİ’s judges ask quick, the Fast tier’s first. Experimental features are not offered on the Models page.',
-  )
-  expect(
-    appSaid({
-      language: 'Türkçe',
-      compactAt: null,
-      judge: { ...judge, provider_id: 'p1', model_id: 'quick' },
-      experimental: true,
-    }),
-  ).toBe(
-    'Agents answer in Türkçe, in every project. KOLONİ’s judges ask quick. Experimental features are offered on the Models page.',
-  )
-  expect(
-    appSaid({ language: undefined, compactAt: undefined, judge: { ...judge, now: null }, experimental: undefined }),
-  ).toBe('No model can be asked for KOLONİ’s judges now: each command they would look at waits for you.')
+test('Voice and Your data: each clause once its value is read - none guessed while it is not', () => {
   expect(voiceSaid({ autoRead: false, mode: 'whole', language: 'en-US', voice: null }, false)).toBe(
     'Auto-read is off; it reads the whole answer as it is written. Dictation listens for en-US; reading aloud is the browser’s own voice. Kept in this browser.',
   )

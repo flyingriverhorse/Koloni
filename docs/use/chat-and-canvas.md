@@ -24,6 +24,26 @@ The chat panel has three tabs:
   given to new agents". In a To-do story's or task's turn, and a night's job's, a note for the whole turn
   also goes into that job's [notebook](../automation/todo.md#the-storys-notebook).
 
+Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
+message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the
+agent's words: under a small "What it did · from
+KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
+tests failed · exit 1"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
+it last ran. A long path is cut in its middle; point at it for the whole of it. **✓ tests passed**, with its tick,
+is said only of a run KOLONİ could read as the whole suite - a tests folder given to the runner (`pytest tests`,
+`unittest discover -s tests`) counts as the whole suite. A run that picked particular tests - by name, by file,
+with `-k` - says so: **picked tests passed**, with no tick, "on the tests it picked" beside its command. A test
+command it could not read (`coverage run -m pytest`, `echo pytest`, a command with a comment or on several lines)
+is said to have passed, muted and with no tick: **a test command passed**. A failed run is always said - also
+when a later command it cannot read passed. A key in the command is not shown. It is
+KOLONİ's own count, kept with the message apart from the report's words, and shown only where KOLONİ made one: a
+line in a report that only reads like it is the agent's words, shown as the rest of its report. In the same way a
+message is drawn "from KOLONİ", with its part handed on as data folded under its label, only where KOLONİ wrote
+it (a request or an answer between teams that did not reach the one it was for): an agent's message written in
+those words is its own. Each **Talk** message is drawn as the chat draws an agent's -
+numbered steps, code and fenced blocks -, and a long one shows its first 12 lines, with **Show all** and
+**Show less**.
+
 **Hide chat** (or Esc) folds it to one line at the canvas's bottom left that says how many messages are
 unread and how many things wait for you.
 
@@ -47,8 +67,9 @@ unread and how many things wait for you.
 - **New topic** starts a new topic with the next message: the Orchestrator is then sent that topic's turns
   only, and the earlier ones by name. See [Topics](../memory.md#topics).
 - The message box is one box. Its top line says what the chat does now: "Orchestrator is ready" with the
-  model (choose the model there; on GitHub Copilot's `auto` or `fusion` it names the model Copilot picked
-  last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip); while a turn runs, what it does now,
+  model (choose the model there - for this chat only; a new chat starts on the model of Settings › How agents work ›
+  [A new chat starts with](../settings.md#a-new-chat-starts-with); on GitHub Copilot's `auto` or `fusion` it names the
+  model Copilot picked last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip); while a turn runs, what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
   "waits for your answer" while it asks. In a chat with a folder the line also has **☾ Away**, before the
   model, which opens the Away panel ([Work while you're away](../automation/overnight.md)); while you are away it
@@ -59,18 +80,20 @@ unread and how many things wait for you.
   lists the levels, each with a line on what it does, and the **Plan first** switch - see
   [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan first is on, the level
   reads, say, "Auto-edit · plan"), **Auto-read**, **Dictate** and **Send**.
-- Under the box, quiet words: **Workspace** with its number, **New topic**, **Chat settings**, **More**
-  (Compare) and, at the right, how many things wait elsewhere ("2 more wait elsewhere"),
-  which opens Ready for you.
-- **Chat settings** opens this chat's own settings: its teams and folders (each opens its own panel),
-  its page scripts, what runs without asking in it, and, read only, what it takes from its project. Its
-  **All settings** opens [Settings](../settings.md#this-chat) at This chat.
+- Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (Compare) and, at the right,
+  how many things wait elsewhere ("2 more wait elsewhere"), which opens Ready for you.
+- No settings under the box (0.1.11): each of a chat's own is set where it is used
+  ([a chat's own settings](../settings.md#this-chat)) - its teams with
+  [Teams for this chat](../agents/teams.md#teams-for-a-chat) over the canvas, its folders with the
+  [folder button](#the-folder-button), a page's scripts over the page's preview in the
+  [Workspace](workspace.md#page-scripts), what runs without asking on the [Project page](project-page.md) (⚙ beside the
+  folder button; in a chat with no folder, its own list there). The rest is [Settings](../settings.md), the same in
+  every chat.
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
-  row under the box has no room for all its words, **Chat settings** reads **Settings** and what waits reads
-  "2 wait"; at the narrowest **New topic** and **More** keep only their icon, **Settings** its word. The level always shows its name
+  row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name
   ("Ask", "Auto-edit", "Full auto").
 - Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/compare`, a role's
-  name to hand it a task, and your own commands (Settings › This project › How agents work › More).
+  name to hand it a task, and your own commands (Settings › How agents work › More).
 
 ### What the chat shows
 
@@ -83,6 +106,13 @@ unread and how many things wait for you.
   as a small pill. Two or more tool calls in a row by the same agent are one line, such as "Read 4 files,
   listed 4 folders"; the newest is open while it runs and closes once words come after it. A command opens
   by itself while its output comes or when it failed, its output 6 lines tall, then scrolling.
+  A command that is running has **Stop** on its row: it ends that command alone, with what it started - its
+  agent is told you stopped it, with what it printed, and goes on (a server's Stop ends the server; a CLI's
+  own command's ends that CLI's turn; one of KOLONİ's own test runs is "Tests not finished: stopped" under
+  Checked). **Stop** on the turn still ends the whole turn.
+
+    ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Away, Local and the turn's own stop](../images/command-stop.png)
+
 - Once the turn is over, everything before its answer folds into one line, "Completed 5 steps in 32s",
   which counts what failed or was rejected ("1 failed"); a click opens it. With a step that failed, the first
   one's reason is a line under it ("↳ …"), so why something did not happen is in sight. Sub-agents, discussions,
@@ -148,6 +178,10 @@ has messages keeps its folder; picking another opens a new chat there.
 **Also in this chat** lists other folders the chat's agents may use, each **read** or **read & write**
 (click to switch). **+ Add a folder** adds one, read only at first. **Keep for this project** and **Save
 as this folder's default** keep the list.
+
+**⚙** right beside the folder button opens the main folder's [Project page](project-page.md) in a window over the
+chat (its tooltip: "Project page"); in a chat with no folder it opens **Runs without asking in this chat**, that chat's
+own list of what runs without asking.
 
 ## The canvas
 
@@ -224,7 +258,9 @@ and, in the chat, the Orchestrator's name over its turn. No agent's window opens
 - **What it did**, told in a few plain steps. Reads in a row are one step ("Looked around — read 6 files,
   searched 1 time"), and so are edits ("Changed a.py +17 −1") and commands ("Ran the tests — passed").
   Each step shows what the agent said before it. Unfold a step to see its files or its
-  commands, with **Stop** on one that runs. While something waits for you, it is the last step, with its
+  commands, with **Stop** on one that runs: a server with all it started; since 0.1.11 any command that runs to
+  its end too - it ends alone, its agent is told you stopped it and goes on (**Stop** on the turn ends the whole
+  turn); a CLI's own command, which ends that CLI's turn. While something waits for you, it is the last step, with its
   card;
 - its **Changes**, **Earlier work** and **Sub-agents**;
 - **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** and

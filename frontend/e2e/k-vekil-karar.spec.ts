@@ -2,7 +2,10 @@ import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, openFreshConversation, projectSettings, rail, saveSettings } from './helpers'
+import { contrasts, openFreshConversation, rail, saveSettings, appSettings, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-vekil-karar: while you're away, the Lead answers what it safely can. The setting is turned on in the chat's
 // settings; a Coder is to be opened, and then asks which greeting: the Lead (the fake model) decides both, each with
@@ -21,16 +24,14 @@ for (const theme of ['light', 'dark'] as const) {
     const id = await openFreshConversation(page, { leadWrites: false })
     mkdirSync(SHOTS, { recursive: true })
 
-    // The setting: every chat's, in Settings › This project › When you’re asked, with the minutes before the Lead answers (0: at once).
-    const settings = await projectSettings(page, /^When you’re asked/)
+    // The setting: every chat's, in Settings › When you’re asked, with the minutes before the Lead answers (0: at once).
+    const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByLabel('When you’re away')).toHaveValue('waits')
     await settings.getByLabel('When you’re away').selectOption('lead')
     await settings.getByLabel('Minutes before the Orchestrator answers').fill('0')
     await settings.screenshot({ path: path.join(SHOTS, `setting-${theme}.png`) })
-    await saveSettings(page)
-    await expect
-      .poll(async () => (await (await request.get(`/api/conversations/${id}`)).json()).conversation.when_away)
-      .toBe('lead')
+    await saveSettings(page, 'When you’re asked')
+    await expect.poll(async () => (await (await request.get('/api/settings')).json()).when_away).toBe('lead')
 
     // A Coder to open (asked at this level), then its question: both the Lead's to answer.
     await page.getByLabel('Message', { exact: true }).fill('vk: greet while I am away')

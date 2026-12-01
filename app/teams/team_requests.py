@@ -1,18 +1,18 @@
-"""K-takimlar-arasi: an agent asks another team of its chat for work (`request_work`), and the
-teams' shared folder's tools (`read_shared`, `write_shared`; the folder is `app.shared`).
+"""An agent asks another team of its chat for work (`request_work`), waits for a team
+(`wait_for_team`) and uses the teams' shared folder (`read_shared`, `write_shared`; the folder
+is `app.workspace.shared`).
 
-A request goes to the other team's lead: a new run of that lead's role (G2.1), opened by KOLONİ
+A request goes to the other team's lead: a new run of that lead's role, opened by KOLONİ
 under the Lead's message as the Lead opens a team's lead - so it, and the member it hands the
 work to, are of that team's row and copy, and the Lead sees it. The call that opened it names the
 request's call as its `parent_call_id`: that is the request's record (no table of its own). The
 asker waits for the answer as for a sub-agent, or - `wait` false - goes on and is handed it as a
 note; once its own work is done it waits for what is still out, and takes a step to read it.
-A request that cannot reach its team becomes a note to the Lead (G2.4): queued, not delivered.
+A request that cannot reach its team becomes a note to the Lead: queued, not delivered.
 By design the asked lead is held to what the Lead may use, as any lead the Lead opens - never to
 the asker's tools: it is that team's work, not the asker's (the tool's description says so).
 
-Functions of the runner's: `runner` is the `AgentRunner`.
-"""
+Functions of the runner's: `runner` is the `AgentRunner`."""
 
 import asyncio
 import json
@@ -63,7 +63,7 @@ NOT_WAITING = (
     "requested: {lead} of {team} has it. You are not waiting: its answer is handed "
     "to you as a note at your next step - or, once your work is done, you wait for it."
 )
-# G2.4, G2.5: what is not delivered is said, to the Lead and to the asker.
+# What is not delivered is said, to the Lead and to the asker.
 TO_LEAD = (
     "KOLONİ: {who} of the {team} team asked the {to} team for work, and it did not reach "
     "them: {why}. The request, as data: {what}. Decide what becomes of it: open {to}'s "
@@ -80,10 +80,11 @@ LATE = (
 
 
 def schemas(runner: "AgentRunner", session, ctx: "Ctx") -> list[dict]:
-    """The tools of this file this agent is offered now: `request_work` to an agent of a team in
-    a chat with another team that has a lead; the shared folder's in a project chat with teams -
-    writing to an agent of a team. (A CLI on its own tools gets them as KOLONİ's other tools, over
-    MCP; one that cannot be handed KOLONİ's tools, none.)"""
+    """The tools of this file this agent is offered now, as tool definitions; [] if it has none.
+    `request_work` and `wait_for_team` go to an agent of a team in a chat with another team that has
+    a lead; the shared folder's tools to a project chat with teams - writing to an agent of a team.
+    (A CLI on its own tools gets them as KOLONİ's other tools, over MCP; one that cannot be handed
+    KOLONİ's tools, none.)"""
     if (
         ctx.root is None
         or ctx.discussion
@@ -197,7 +198,7 @@ REQUEST = (
 )
 
 
-# B-397: a team waiting on another's work (live: Docs waiting for Data's script spent 33 steps
+# A team waiting on another's work (seen live: Docs waiting for Data's script spent 33 steps
 # reading and searching until its step limit) waits with one call - its steps are not spent -
 # for at most WAIT_SECONDS, looked at every WAIT_LOOK seconds.
 # shortcut: looked at, not woken by the other team's end; wake it on the row's end if the looks
@@ -242,9 +243,11 @@ STOPPED_WAITING = "Your work was stopped while you waited: {why}"
 
 
 async def wait_for_team(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
-    """B-397: wait, holding no place, until `team`'s work in this turn has ended or a message
-    reaches the waiter - or WAIT_SECONDS have gone by, or the waiter is stopped (`stop_team`).
-    Not where that team waits on the waiter's (`BOTH_WAIT`), nor past WAITS_MOST calls."""
+    """The `wait_for_team` tool: wait, holding no place, until a team's work in this turn has ended.
+    The team is the one `args["team"]` names.
+    It also returns when a message reaches the waiter, WAIT_SECONDS have gone by, or the waiter
+    is stopped (`stop_team`). It does not wait where that team waits on the waiter's (`BOTH_WAIT`),
+    nor past WAITS_MOST calls. Returns what the waiter is told."""
     mine, other, found, heard = _waited_for(runner, ctx, args)
     said = _team_now(runner, ctx, *found, heard)
     if said is not None:
@@ -278,8 +281,9 @@ async def wait_for_team(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
 def _waited_for(
     runner: "AgentRunner", ctx: "Ctx", args: dict
 ) -> tuple[str, str, tuple[str, str], int]:
-    """`wait_for_team`: the waiter's team id, the waited team's id, its (name, lead), and the
-    messages the waiter has had so far (`_heard`); ToolError where it may not wait."""
+    """What `wait_for_team` needs to know before it waits.
+    It is the waiter's team id, the waited team's id, its (name, lead), and the messages the waiter
+    has had so far (`_heard`). Raises ToolError where the agent may not wait for that team."""
     to = " ".join((_text(args, "team", 80) or "").split()).casefold()
     with runner._factory() as session:
         mine = (
@@ -312,7 +316,8 @@ def _waited_for(
 
 
 def _heard(session, ctx: "Ctx") -> int:
-    """The messages to an agent in its turn so far: one more is one that came."""
+    """How many messages an agent has had in its turn so far.
+    One more than before is one that came."""
     return (
         session.scalar(
             select(func.count(Message.id)).where(
@@ -359,6 +364,7 @@ def _team_now(runner: "AgentRunner", ctx: "Ctx", team: str, lead: str, heard: in
 
 
 def _others(runner: "AgentRunner", session, ctx: "Ctx", mine: tuple[str, str]) -> list:
+    """The other teams of the chat that have a lead, as (row, team, lead)."""
     return [
         (row, team, lead)
         for row, team, lead in runner._rows(session, ctx.cid)
@@ -383,6 +389,9 @@ def turn_of(session, run_id: str) -> int | None:
 
 
 def _text(args: dict, key: str, most: int, needed: bool = True) -> str | None:
+    """The argument `key` of a tool call, stripped.
+    Raises ToolError if it is missing (None instead, if it is not `needed` and absent) or longer
+    than `most` characters."""
     value = args.get(key)
     if value in (None, "") and not needed:
         return None
@@ -394,6 +403,9 @@ def _text(args: dict, key: str, most: int, needed: bool = True) -> str | None:
 
 
 def read_shared(runner: "AgentRunner", ctx: "Ctx", call_id: str, args: dict) -> str:
+    """The `read_shared` tool: one file of the teams' shared folder, or a listing of what it holds.
+    A file was written by another agent, so one that reads like orders gets the `injection.NOTE`
+    line first. Raises ToolError where the path is refused."""
     path = _text(args, "path", 200, needed=False)
     root = ctx.folder
     if path is None:
@@ -408,13 +420,16 @@ def read_shared(runner: "AgentRunner", ctx: "Ctx", call_id: str, args: dict) -> 
         raise ToolError(str(exc)) from None
     except Refused as exc:
         raise ToolError(f"{path}: {exc}") from None
-    # (Another agent wrote it: data, 93-A4.)
+    # (Another agent wrote it: data.)
     if runner._orders(ctx, "agent", "the teams' shared folder", text, call_id):
         text = f"{injection.NOTE}\n{text}"
     return text
 
 
 def write_shared(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
+    """The `write_shared` tool: write a file into the teams' shared folder, as the agent's team.
+    Only an agent of a team writes, and where `shared.may` allows. Returns what was written.
+    Raises ToolError where that is refused or the path is."""
     path = _text(args, "path", 200) or ""
     text = _text(args, "text", shared.MAX_CHARS) or ""
     answers = _text(args, "answers", 200, needed=False)
@@ -449,6 +464,13 @@ def write_shared(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
 async def request_work(
     runner: "AgentRunner", ctx: "Ctx", call_id: str, args: dict
 ) -> tuple[str, str]:
+    """The `request_work` tool: ask another team of the chat for work.
+    Opens that team's lead on `what`, and writes `contract`, if given, into contracts/ of the shared
+    folder. Returns (status, the text the asker is told). The asker waits for the answer, or with
+    `wait` false is told the work is requested and gets the answer as a note. Raises ToolError where
+    the agent is not at a team's own work, names its own team or a team with no coordinator,
+    where the turn already has more than MOST requests between teams (from any agent), or where
+    that team waits for an answer of the asker's team."""
     to = _text(args, "to", 80) or ""
     what = _text(args, "what", MAX_WHAT) or ""
     contract = _text(args, "contract", shared.MAX_CHARS, needed=False)
@@ -582,7 +604,7 @@ async def _ask(
             # (`_spawn_one`, not `_spawn`: no other team's lead is opened beside this one.)
             # shortcut: a team that runs a recipe holds its new lead to the recipe's step - one at
             # its end (or failed) lets it open no member, and the lead can only say so; let a
-            # request's lead open its team's roles there if that is met (K-takim-tarif: soon).
+            # request's lead open its team's roles there if that is met.
             # shortcut: the Lead is "waiting" while it is opened - right while the Lead waits for
             # its own team's lead, as it does; a Lead taking a step meanwhile (a CLI's) shows
             # waiting and gives up its place for it. Open it as the Lead's own wait if that is met.
@@ -618,13 +640,15 @@ def _not_reached(
     what: str,
     why: str,
 ) -> tuple[str, str, None]:
-    """G2.4: the request becomes a note for the Lead; the asker is told it is not delivered."""
+    """Turn a request that could not reach its team into a note for the Lead.
+    The asker is told it is not delivered. Returns ("failed", that text, None)."""
     if top is not None:
         runner._send(
             ctx,
             top,
             TO_LEAD.format(who=ctx.role, team=mine[1], to=to, why=why, what=quoted(what)),
             delivered=False,
+            by_koloni=True,  # (KOLONİ's frame round the asker's words: `Message.by_koloni`)
         )
     return "failed", NOT_DELIVERED.format(to=to, why=why), None
 
@@ -662,6 +686,7 @@ async def _later(runner: "AgentRunner", ctx: "Ctx", to: str, asked) -> tuple[str
 
 
 def _unread(runner: "AgentRunner", answers: list[tuple[str, str, str]]) -> list:
+    """The answers (to, answer, note id) whose note its asker has not read yet."""
     with runner._factory() as session:
         return [one for one in answers if session.get_one(Message, one[2]).delivered_at is None]
 
@@ -669,14 +694,14 @@ def _unread(runner: "AgentRunner", answers: list[tuple[str, str, str]]) -> list:
 def _to_lead(
     runner: "AgentRunner", ctx: "Ctx", answers: list[tuple[str, str, str]], status: str
 ) -> None:
-    """G2.5: answers the asker never read are the Lead's, as notes - not lost."""
+    """Hand answers the asker never read to the Lead, as notes, so that they are not lost."""
     with runner._factory() as session:
         mine = runner._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
         top = runner._ctxs.get(
             session.scalar(select(Agent.id).where(Agent.run_id == ctx.run_id, Agent.depth == 0))
             or ""
         )
-    # B-382: the Lead's own - it came, and the Lead ended before reading it: it stays on record
+    # The Lead's own - it came, and the Lead ended before reading it: it stays on record
     # as its sender's note and report, not said again to the Lead as one that never came.
     if top is None or top.agent_id == ctx.agent_id:
         return
@@ -692,14 +717,15 @@ def _to_lead(
                 answer=quoted(answer),
             ),
             delivered=False,
+            by_koloni=True,
         )
 
 
 async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
-    """An agent took its steps (`status`: how they ended). True: it takes a step more, to read
-    an answer that came for it.
+    """After an agent took its steps (`status`: how they ended): whether it takes one more.
+    True means it takes a step more, to read an answer that came for it.
     - It completed: it waits for the answers of requests it did not wait for; one it has not read
-      is read in that step. Where that step does not complete, they go to the Lead (G2.5).
+      is read in that step. Where that step does not complete, they go to the Lead.
     - It did not: nobody waits for those still out - each goes to the Lead once it comes - and
       the Lead, at its own end, waits for them and reads them (the turn ends after them)."""
     read = runner._answers_read.pop(ctx.agent_id, [])
@@ -722,7 +748,7 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
     late = runner._asks_late.pop(ctx.run_id, []) if ctx.depth == 0 else []
     if not out and not late:
         return False
-    if ctx.depth == 0:  # (D1: the API Orchestrator, at each one's end; D2: a word too)
+    if ctx.depth == 0:  # (the API Orchestrator, at each one's end; a word too)
         return await _each_back(runner, ctx, out, late, runner._background_offered(ctx))
     async with runner._handing_over(ctx):
         came = await asyncio.gather(*out, *late, return_exceptions=True)
@@ -738,10 +764,10 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
 
 
 async def _each_back(runner: "AgentRunner", ctx: "Ctx", out: list, late: list, each: bool) -> bool:
-    """`woken` for the Orchestrator. An API model's (`each`, D1) wakes as each of them is
-    back, with a note for it - one step for what came, then it waits for the rest again (they
-    are put back); a CLI's once all are: each wake is a run of its CLI (the user's call,
-    question 3). D2: either wakes for a word of the user's into the turn, to answer it.
+    """`woken` for the Orchestrator.
+    An API model's (`each`) wakes as each of them is back, with a note for it - one step for what
+    came, then it waits for the rest again (they are put back); a CLI's once all are: each wake is
+    a run of its CLI. Either wakes too for a word of the user's into the turn, to answer it.
     shortcut: a CLI Orchestrator wakes once for all; per child if a live turn shows it waiting
     too long."""
     waiting = [*out, *late]
@@ -793,8 +819,8 @@ def _notes_for(runner: "AgentRunner", ctx: "Ctx") -> bool:
 
 
 def drop(runner: "AgentRunner", ctx: "Ctx") -> None:
-    """Its work is over: what it asked for and did not wait for stops with it (Stop); what it
-    was handed and read is done with."""
+    """An agent's work is over: what it asked for and did not wait for stops with it (Stop).
+    What it was handed and read is done with."""
     runner._answers_read.pop(ctx.agent_id, None)
     for task in runner._answers_out.pop(ctx.agent_id, []):
         task.cancel()

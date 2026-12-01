@@ -20,14 +20,10 @@ Contract:
 
 import pytest
 
-from app.shapes.schemas import ProviderOut
-
-if "day_limit" not in ProviderOut.model_fields:
-    pytest.skip("slice 81c is not built yet", allow_module_level=True)  # written before the code
-
-from tests.test_budget_scenarios import PRICE, budget  # noqa: E402
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_usage_scenarios import ORIGIN, began, turn, usage  # noqa: E402
+from tests.keyed import NO_ORIGIN
+from tests.test_budget_scenarios import PRICE, budget
+from tests.test_chat_flow import text
+from tests.test_usage_scenarios import ORIGIN, began, turn, usage
 
 
 def local(client):
@@ -39,7 +35,7 @@ def test_a_providers_limits_are_set_from_the_apps_own_page(make_client, project_
     pid = local(client)["id"]
     body = {"plan": False, "step_down_at": 80, "day_limit": 5, "month_limit": 50}
     del client.headers["Origin"]
-    assert client.patch(f"/api/providers/{pid}", json=body).status_code == 403
+    assert client.patch(f"/api/providers/{pid}", json=body, headers=NO_ORIGIN).status_code == 403
     client.headers["Origin"] = ORIGIN
     saved = client.patch(f"/api/providers/{pid}", json=body)
     assert saved.status_code == 200, saved.text
@@ -66,7 +62,7 @@ def test_a_key_that_is_a_plan_counts_no_money(make_client, wait_run, project_dir
     (row,) = usage(client, project_id=pid)["by_model"]
     assert row.get("cost") is None
     assert client.patch(f"/api/projects/{pid}", json={"monthly_budget": 5}).status_code == 200
-    seen = budget(client, pid)
+    seen = budget(client)
     assert seen["spent"] == 0 and seen["unpriced_runs"] == 1 and seen["over"] is False
 
 

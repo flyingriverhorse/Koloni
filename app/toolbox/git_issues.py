@@ -1,4 +1,4 @@
-"""Item 57: a chat started from a GitHub issue - read with the user's own gh, never a token.
+"""A chat started from a GitHub issue: the issue is read with the user's own gh, never a token.
 Beside the `app.git` package; gh is started as `git.gh` finds it."""
 
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app import git
 
-# --- Item 57: a chat started from a GitHub issue - read with the user's own gh, never a token --
+# --- a chat started from a GitHub issue - read with the user's own gh, never a token --
 # shortcut: gh issue JSON fields not measured live (`gh issue list/view --json`, as gh's manual
 # names them), measure once with the user's OK.
 ISSUE_URL = re.compile(r"https://github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/issues/(\d{1,9})")

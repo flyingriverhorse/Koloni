@@ -1,7 +1,7 @@
-"""The role and knowledge tools (`_create_role`, `_lookup`, `_learn`), a sub-agent's yes or no,
-the channel between agents and a turn's last answer - `RoomsMixin`, named for the rooms it ran
-until 0.1.10 (rooms are gone: a discussion lets agents talk, sub-agents work at once).
-"""
+"""The role and knowledge tools (`_create_role`, `_lookup`, `_learn`), the user's yes or no to a
+proposed sub-agent, the channel between agents and a turn's last answer - `RoomsMixin`. The class
+keeps the name of the rooms it once ran; there are none now: a discussion lets agents talk, and
+sub-agents work at once."""
 
 import asyncio
 import contextlib
@@ -26,6 +26,7 @@ from app.db.models import (
     Role,
     Run,
 )
+from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import NotListed, allowed, ask_once, mode_of
 from app.memory import knowledge, knows
@@ -55,7 +56,7 @@ if TYPE_CHECKING:
 # The line, as the lead writes it: plain or in bold.
 SAY_LINE = re.compile(r"^\*{0,2}Say:\*{0,2}\s*(.+)$")
 
-# R179: what the chat is told once, a Codex Lead in native mode at a chat with a recipe. R188: it
+# What the chat is told once, a Codex Orchestrator in native mode at a chat with a recipe: it
 # may open the team's roles over MCP, and then the recipe runs - only it often does not.
 CODEX_NATIVE_NO_RECIPE = (
     "Codex in native mode often does the work itself instead of running "
@@ -72,7 +73,7 @@ ROLE_REJECTED = (
 
 def _taken(session: Session, role: Role) -> str:
     """What an agent that would make a role of a name already taken is told."""
-    if is_team_lead(session, role):  # (slice 63a: no agent is opened in one yet)
+    if is_team_lead(session, role):  # (its agent is opened only once its team starts)
         return (
             f"there is already a role named {role.name}: a team's coordinator - "
             f"{LEADS_LATER}. Make no role for it"
@@ -81,11 +82,16 @@ def _taken(session: Session, role: Role) -> str:
 
 
 class RoomsMixin:
+    """The part of the agent runner for the role and knowledge tools, the user's word on a proposed
+    sub-agent, the channel between agents and the last answer of a turn."""
+
     def _native_no_recipe(self: "AgentRunner", ctx: Ctx) -> None:
-        """R179 (live): a Codex Lead in native mode never started its chat's recipe - no team
-        strip, no sub-agent, it wrote the code itself; in step mode it does. Said once a chat, as
-        a Lead's turn starts (after `_by_how_hard`, which may move it to another model) - at a
-        chat with a team, its recipe or none: either needs spawn_agent, which it never called."""
+        """Tell the chat, once, that Codex as the Orchestrator in native mode often does the work
+        itself instead of running the chat's teams and recipes (`CODEX_NATIVE_NO_RECIPE`): it may
+        open the teams' roles over KOLONİ's tools, but often opens no sub-agent and writes the code
+        itself; in step mode it runs them. Said as the Orchestrator's turn starts (after
+        `_by_how_hard`, which may move it to another model), at a chat whose teams are on (`_rows`).
+        Nothing for another CLI, a sub-agent, or where it was said already."""
         if ctx.depth or not getattr(ctx.model, "native", False):
             return
         with self._factory() as session:
@@ -108,7 +114,8 @@ class RoomsMixin:
         self._koloni_line(ctx.cid, ctx.run_id, CODEX_NATIVE_NO_RECIPE)
 
     def decide_spawn(self: "AgentRunner", agent_id: str, decision: str) -> bool:
-        """Deliver the user's approve/reject for a proposed sub-agent."""
+        """Deliver the user's approve or reject for a proposed sub-agent. False where no proposal
+        waits for `agent_id` (or it was answered already)."""
         future = self._spawn_decisions.get(agent_id)
         if future is None or future.done():
             return False
@@ -116,8 +123,17 @@ class RoomsMixin:
         return True
 
     def _channel(
-        self: "AgentRunner", ctx: Ctx, sender: str, receiver: str, kind: str, content: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        sender: str,
+        receiver: str,
+        kind: str,
+        content: str,
+        record: str | None = None,
     ) -> None:
+        """Put a message on the channel between agents (from `sender` to `receiver`, of `kind`) and
+        tell the chat. `record`: `ledger.did`'s line, where KOLONİ appended it to `content` - its
+        own word, drawn as its record (`ChannelMessage.record`); never an agent's."""
         with self._factory() as session:
             message = ChannelMessage(
                 run_id=ctx.run_id,
@@ -125,6 +141,7 @@ class RoomsMixin:
                 to_agent_id=receiver,
                 kind=kind,
                 content=content,
+                record=record,
             )
             session.add(message)
             session.commit()
@@ -133,7 +150,8 @@ class RoomsMixin:
 
     @staticmethod
     def last_answer(session, run_id: str, agent_id: str) -> Message | None:
-        """What the agent last wrote in the turn's chat, not in a shared place."""
+        """What the agent last wrote in the turn's chat, not in a shared place (a discussion, a
+        board or a room); None: nothing."""
         return session.scalar(
             select(Message)
             .where(
@@ -167,10 +185,11 @@ class RoomsMixin:
             session.commit()
 
     def _take_say(self: "AgentRunner", run_id: str, ctx: Ctx) -> None:
-        """In a turn whose message asked for it, the `Say:` line that ends the lead's last
-        answer is taken off the written answer into the message's `spoken`. Only a last
-        line: nothing is cut out of the middle, and a lead that wrote none leaves it empty.
-        (Not taken, it is not lost: the turn is over all the same, the line in the answer.)"""
+        """In a turn whose message asked for it, the `Say:` line that ends the Orchestrator's last
+        answer is taken off the written answer into the message's `spoken`, cut to 400 characters.
+        Only a last line: nothing is cut out of the middle, and an Orchestrator that wrote none
+        leaves it empty. Not taken, it is not lost: the turn is over all the same, the line in the
+        answer."""
         with contextlib.suppress(Exception), self._factory() as session:
             run = session.get(Run, run_id)
             if run is None or not run.spoken:
@@ -219,7 +238,13 @@ class RoomsMixin:
     async def _create_role(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict
     ) -> tuple[str, str]:
-        """Add a role to the user's list; in ask mode only after they agree."""
+        """Add a role an agent proposes to the user's list: ("succeeded", words), or ("denied",
+        words) where the user declines. `args`: its name, description, instructions and tools - and,
+        for an expert, what it knows and its sources. The user is asked on a card
+        (`_create_role_card`) at Ask, and below Full auto where the role is to read an address or
+        research a topic on the web. ToolError where the arguments are wrong, the name or the
+        expert's folder is taken, or an expert's sources need web tools the creating agent's role
+        does not make. The new role is in no team."""
         description, instructions = args.get("description", ""), args.get("instructions", "")
         if not isinstance(description, str) or not isinstance(instructions, str):
             raise ToolError("description and instructions must be strings")
@@ -267,7 +292,7 @@ class RoomsMixin:
                 raise ToolError(_taken(session, existing))
             if known and (taken := knows.folder_taken(session, project_id, known)):
                 raise ToolError(taken)  # (and its knowledge's folder)
-            # In no team (slice 84b): put in the chat's, the Lead would get round the teams the
+            # In no team: put in the chat's, the Orchestrator would get round the teams the
             # user chose with a role of any tools; the user puts it in one on the Agents page.
             held = chat_teams(session, session.get_one(Conversation, ctx.cid)).teams
             role = Role(
@@ -278,8 +303,8 @@ class RoomsMixin:
                 created_by_agent=True,
                 kind=landing_kind(session, "plan") if known else landing_kind(session),
             )
-            if known:  # (K-bilgi: the chat's project's knowledge; in a chat with no folder, every
-                # project's, as an expert's was before)
+            if known:  # (the chat's project's knowledge; in a chat with no folder, every
+                # project's, as an expert's from before the Knowledge page is)
                 row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
                 session.add(row)
                 session.flush()
@@ -302,11 +327,12 @@ class RoomsMixin:
         return "succeeded", f'created role "{name}" with tools: {", ".join(tools)}. {opened}'
 
     def _create_role_args(self: "AgentRunner", args: dict) -> tuple[str, list[str], dict | None]:
-        """`_create_role`'s name, tools and what it knows, as they were checked."""
+        """`_create_role`'s name, tools and what it knows (None: no expert), as they were checked;
+        ToolError where one is refused. An expert reads only."""
         try:
             name = check_name(args.get("name"))
             tools = check_tools(args.get("tools", []))
-            # K-uzman: an expert - what it knows and where it reads it; it reads only.
+            # An expert - what it knows and where it reads it; it reads only.
             known = (
                 None
                 if args.get("sources") is None and args.get("knows") is None
@@ -352,7 +378,7 @@ class RoomsMixin:
         return decision
 
     def _mapped(self: "AgentRunner", ctx: Ctx) -> list[dict]:
-        """K-bilgi part 4: the knowledge its role uses as a map where it works."""
+        """The knowledge its role uses as a map (`knows.MAP_MODE`) where it works, as dicts."""
         with self._factory() as session:
             return [
                 knows.knowledge_of(row)
@@ -365,8 +391,10 @@ class RoomsMixin:
             ]
 
     async def _lookup(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """K-bilgi part 3: a question looked up in the pages of the knowledge its role uses here
-        (`knows.looked_up`), as the role stands now."""
+        """Answer the lookup tool: a question looked up in the pages of the knowledge its role uses
+        here (`knows.looked_up`), as the role stands now - or in the one named by `topic`. ToolError
+        where the role has no lookup tool, the question or topic is not text, or the role no longer
+        uses any knowledge here."""
         if LOOKUP not in ctx.tools:  # (no role lists it: the role's gate does not hold it)
             raise ToolError(f"lookup is not available: the {ctx.role} role uses no knowledge here")
         question, topic = args.get("question"), args.get("topic")
@@ -389,10 +417,14 @@ class RoomsMixin:
         return await asyncio.to_thread(knows.looked_up, ctx.folder, known, question, topic)
 
     async def _learn(self: "AgentRunner", ctx: Ctx, args: dict) -> tuple[str, str]:
-        """K-uzman: an expert reads its sources again and has its guide written - as Learn on
-        its Knowledge tab, on the model it learns with, else its own; once a turn. Its plain GETs
-        go on the user's leave for its sources (`app.knowledge`; `_open_agent` gives it this only
-        under an opener that makes web requests); never from a project whose network is off."""
+        """Run the learn tool: an expert reads its sources again and has its guide written - as
+        Learn on its Knowledge tab, on the model it learns with, else its own - once a turn. Returns
+        ("succeeded", words); ToolError where the role has no sources to learn or learns only on the
+        Memory page's sources, a web tool of its sources is switched off on the Tools page, the
+        project's network access is off, it learned in this turn already, or more than 30 requests a
+        minute go out of the conversation. Its plain GETs go on the user's leave for its sources
+        (`app.memory.knowledge`; `_open_agent` gives it this only under an opener that makes web
+        requests); never from a project whose network is off."""
         if LEARN not in ctx.tools:  # (no role lists it: the role's gate does not hold it)
             raise ToolError(
                 "learn is not available while answering a message: if your guide is old, say so"
@@ -415,7 +447,7 @@ class RoomsMixin:
                 and project.exec_location == "docker"
                 and (not project.docker_network)
             )
-            searching = knowledge.searching(project)
+            searching = knowledge.searching(app_settings(session))
             chosen, provider, model = self._learn_with(session, ctx, known)
             name, mode, key = provider.name, mode_of(provider), provider.api_key
         if switched := sorted(knowledge.web_tools(known) & self._off()):
@@ -453,8 +485,9 @@ class RoomsMixin:
     def _learn_with(
         self: "AgentRunner", session: Session, ctx: Ctx, known: dict
     ) -> tuple[dict | None, Provider, str | None]:
-        """`_learn`'s model: the one chosen for its sources (and that), else its own - with its
-        provider."""
+        """`_learn`'s model: the one chosen for its sources (and that provider), else its own - as
+        (the choice or None, provider, model). ToolError where the provider is gone, or the chosen
+        model is not listed or its provider is over its limit."""
         chosen = known.get("learn_with")
         provider = session.get(Provider, chosen["provider_id"] if chosen else ctx.provider_id or "")
         if provider is None:
@@ -482,7 +515,12 @@ class RoomsMixin:
         searching,
         added,
     ):
-        """`_learn`'s learning itself, begun by its caller: the record of what was learned."""
+        """`_learn`'s learning itself, begun by its caller: returns the record of what was learned.
+        Each request to the model and each search counts against the conversation's per-minute
+        limits (30 requests, 10 searches), and what the requests spent is on this agent's record
+        under the model asked. ToolError "nothing was learned" where learning fails or the model
+        does not answer (the provider's key is hidden from the words); the learning is ended either
+        way."""
 
         async def search(query: str) -> list[dict]:
             try:

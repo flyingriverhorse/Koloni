@@ -1,11 +1,9 @@
-"""Reading aloud with Gemini's voices (slice 32e): the one place that reaches Google.
-
+"""Reading aloud with Gemini's voices: the one place that reaches Google.
 From Google's page `ai.google.dev/gemini-api/docs/speech-generation` (read 18 October 2026):
 one request to the Interactions endpoint, the key in the `x-goog-api-key` header; the answer's
 sound is base64 WAV (24 kHz, mono, 16 bit) in `steps[type=model_output].content[type=audio]`,
 or bare 16-bit PCM (audio/l16) of the same rate. Nothing is kept: the sound goes back to the
-page and is gone.
-"""
+page and is gone."""
 
 import base64
 import os
@@ -63,6 +61,7 @@ class SpeechFailed(Exception):
 
 
 def _client(seconds: float) -> httpx2.AsyncClient:
+    """An async HTTP client with this timeout, going through `_transport` where a test set one."""
     return httpx2.AsyncClient(transport=_transport, timeout=httpx2.Timeout(seconds, connect=5.0))
 
 
@@ -90,6 +89,7 @@ def _wav(pcm: bytes) -> bytes:
 
 
 def _is_wav(data: bytes) -> bool:
+    """Whether `data` is a WAV file."""
     return data[:4] == b"RIFF" and data[8:12] == b"WAVE"
 
 
@@ -117,7 +117,9 @@ def _sound(pieces: list[bytes]) -> bytes:
 
 
 async def synthesize(key: str, model: str, text: str, voice: str, style: str | None) -> bytes:
-    """`text` said in `voice`, in the manner `style` asks for, as WAV."""
+    """`text` said in `voice`, in the manner `style` asks for, as WAV.
+    Raises SpeechFailed where Google gives no sound or cannot be asked; the message never holds
+    the key."""
     content: dict = {"type": "text", "text": text}
     if style:
         content["annotations"] = [{"type": "speech_metadata", "style": style}]

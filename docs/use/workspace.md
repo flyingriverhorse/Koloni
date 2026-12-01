@@ -25,6 +25,22 @@ Git's own lists - what is staged and what is not - with stage, commit and discar
 [Source Control](source-control.md), the bar at the right. A file clicked there opens its diff here, wide, on a tab
 of its own: "calc.py (Staged)" or "calc.py (Changes)".
 
+### A page's scripts { #page-scripts }
+
+A web page (`.html`) opened in the Workspace is drawn with its scripts off: "Its script runs only if you say: a
+script could send what is on the page out of KOLONİ." Over its preview you choose:
+
+- **Run once**: this page runs its script while this chat stays open - another chat, a branch looked at or a reload
+  asks again.
+- **Always run in this chat**: the pages this chat's agents show run their scripts without asking, in this chat only
+  (a page none of this chat's agents showed still asks, however you open it). The line over a page then says "Scripts
+  run in this chat without asking." with **Ask each time**, which turns it off again. Over a page that still asks, the
+  line says "Always is on in this chat for the pages its agents show; this page is not one of them…", and **Turn off
+  Always** stands in place of **Always run in this chat**.
+- **Don’t run**: the page stays drawn without its script; "Script not run." with **Run once** stays over it.
+
+Moving the chat to another folder turns **Always run in this chat** off.
+
 ## Working copies
 
 Each sub-agent changes files in its own copy of the project (where it is, [below](#where-copies-and-worktrees-are)).
@@ -42,8 +58,14 @@ Your folder does not change until its work is taken in.
 
 Agents at work beside each other are told that each works in a copy of its own: change only what
 their task needs, write nothing outside their copy, stop no program by its name, start a server on a
-free port, and install nothing into the linked `node_modules`, `.venv` or `venv`. A command an agent
-runs in its copy is asked at every level, Full auto too, when it:
+free port, and install nothing into the linked `node_modules`, `.venv` or `venv`. Where those folders
+are linked in, an agent is told to run them from its copy (`.venv/Scripts/python`), and your
+project's own `.venv` Python by its full path counts as the copy's where it is started on the
+command's first line, at the start of a part - or by a variable set to it that the line only starts,
+`$py="…"; & $py -m pytest` -, so a test run that way gets the usual card. That path used any other
+way - a value, a target, a path built on it, a line below the first - is asked as before, every
+time, and so is any other use of your project folder's path. A command an agent runs in its copy is
+asked at every level, Full auto too, when it:
 
 - names another agent's copy, a worktree of your project, or a place above its copy (`../..`) - also
   past a `cd` KOLONİ cannot follow, where any `..` counts;
@@ -89,7 +111,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
   from the folders above it, and the copy's own as well: the same words, read twice.
 - Copies and worktrees made before 0.1.10 stay where they were made, and are found and decided there.
 
-[![A working copy's life: the copy is made, the agent works in it, a card in Ready for you, Run the test, then Take in, Merge or Open pull request, or Discard; clashes, commits, and what is removed or kept; and a lane for an agent on a branch: a locked worktree made from your folder as it is, its work committed when it stops, go on on the same branch or in a copy, a merge that waits for your commit, a pull request that never sends your unpushed commits, and a branch holding a secret never kept](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
+[![A working copy's life: the copy is made, the agent works in it, its own tests run before a card in Ready for you, then Take in, Merge or Open pull request, or Discard; clashes, commits, and what is removed or kept; and a lane for an agent on a branch: a locked worktree made from your folder as it is, its work committed when it stops, go on on the same branch or in a copy, a merge that waits for your commit, a pull request that never sends your unpushed commits, and a branch holding a secret never kept](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
 
 *A working copy's life, from the copy to your project; the "On a branch" lane is [Branches](#branches) below. ([full size](../diagrams/working-copy.svg))*
 
@@ -100,11 +122,14 @@ When a sub-agent finishes, its changes come back on a card: **Take in …'s work
 agent finished, nothing clashes and the tests it wrote passed. See [Permission levels](permissions.md#sub-agents).
 
 - **Changed on both sides**: files you and the agent both changed. "Nothing is chosen for you"; pick a
-  side for each, or press **Let an agent resolve the conflicts**.
-- **Run the test** runs, on the copy, the tests the agent wrote or changed - only those, each part's test
-  command from the project map narrowed to them. They are its own code: KOLONİ's guess runs them by itself
-  only at Full auto, so at Auto-edit the card waits for this click. One that wrote no test has none to
-  run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
+  side for each, or press **Let an agent resolve the conflicts**. The test before adding does not run
+  before you choose: **Take in** runs it on what you chose first.
+- **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
+  the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
+  level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it, and
+  while you are away only where it is ordinary work. Where one is held, the card says why ("not run:
+  declined on its card - …"); there is no button to run it (since 0.1.11). One that wrote no test has none
+  to run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
   test." See [Checked](checked.md#when-the-tests-fail).
 - **Part of it taken**: a card can take some of its files and keep the rest - a file that changed since you
   looked is shown again, not taken, and the API's Take in may name the files it takes (`files`). Those taken
@@ -114,6 +139,12 @@ agent finished, nothing clashes and the tests it wrote passed. See [Permission l
   git commit**](#committing) is on, as after any Take in - holds only the agent's change in each file
   taken, whichever step took it - even across a restart of KOLONİ. A branch's work goes in whole: naming
   some of its files is refused, also on the card of a branch copy kept after KOLONİ stopped.
+- **Held back for a secret**: a file of the copy that holds a secret you gave on a card in that turn - in its
+  content (UTF-8 or UTF-16 little-endian) or its name - or that could not be read to look for one, is not taken
+  in, nor committed; on an agent's branch, KOLONİ's commit also leaves out a file with any other secret KOLONİ
+  knows ([Branches](#branches)). The card says it "holds a secret KOLONİ knows, or could not be read to look for
+  one: written in the copy only, not committed", and shows none of it. It stays in the copy, with no **Take in
+  anyway**. See [A secret you give on a card](../security/model.md#a-secret-you-give-on-a-card).
 
 A team's recipe keeps its work in one copy until you press **Take in** on the **Teams' work is ready** card. See
 [Ready and approval cards](ready.md).
@@ -142,9 +173,11 @@ card by card, and the temporary copy is removed every time. See
 ## Branches
 
 The Orchestrator can give a team's work a git branch of its own. Then the card offers **Merge** or **Open
-pull request**, as you chose under Settings › This project › When the work is done › **How a team's finished branch reaches
-yours**. Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ
-push the branch; it never merges one. **Keep this branch after merging** keeps the branch.
+pull request**, as you chose on the [Project page](project-page.md#tests-and-git) › **How a team's finished branch
+reaches yours**. Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ
+push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks,
+the tests the team wrote run on the branch as before a sub-agent's work is added: your own command at every level,
+**Ask before changes** and **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
 
 Opening a pull request needs **gh** (GitHub's CLI) installed and signed in (`gh auth login`), and the
 project's `origin` must be the GitHub repository gh sees. Until then the card says why it cannot open one.
@@ -259,7 +292,9 @@ branch:
 - If the agent stopped first, or nobody watched the turn, a branch that holds it is deleted whole and
   the Orchestrator is told (on a **Stop**, the chat says so too). For a branch opened again from an
   earlier turn, the work of those turns goes with it.
-- **Keep this branch after merging** is refused when any of its commits holds it.
+- **Keep this branch after merging** is refused when one of its agents' commits holds a secret
+  KOLONİ knows (this turn's or any other it checks) or cannot be read to tell, and when what the
+  branch was made from is not known. The card says which.
 
 ### When an agent stops
 
@@ -292,7 +327,7 @@ its Take in card was already waiting for you. A card under
 **Ready to take in** offers **Take in** or **Discard**; nothing of it reaches your folder before that,
 at Full auto too. An agent told to go on gets that copy back. A copy with no changes is removed. A
 team's recipe and a job while you're away keep their copy on a Stop as well. Every copy kept for your
-word, in any chat, is listed in Settings › The app › [Your data](../settings.md#your-data), with what it
+word, in any chat, is listed in Settings › [Your data](../settings.md#your-data), with what it
 takes and **Discard**; KOLONİ deletes none unasked.
 
 The git button in the top bar ("⑂ main · 4 changed") opens the
@@ -332,6 +367,6 @@ no issues are listed. The project folder must be a git repository. Listing issue
 
 ## Committing
 
-With **Save each sub-agent's work as a git commit** on (Settings › This project › When the work is done), the card offers a
+With **Save each sub-agent's work as a git commit** on (Settings › When the work is done), the card offers a
 commit once the changes are in: one commit per piece of work, only where the folder is the top of a git
 repository. It is always your click, and nothing is pushed.

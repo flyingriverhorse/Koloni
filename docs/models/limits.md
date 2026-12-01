@@ -11,8 +11,8 @@ that share with a line on the plan's bar; past it the bar turns orange.
 
 ## An API key
 
-- **This key is a plan: count no money**: its runs show no cost on Usage and count nothing in a
-  project's budget.
+- **This key is a plan: count no money**: its runs show no cost on Usage and count nothing in
+  KOLONİ's monthly budget.
 - Otherwise, **At most $ … a day** and **At most $ … a month**, spent at your prices, in every
   project. Empty means no limit. Past the limit, a new message whose Orchestrator runs on this
   provider asks you first, a model picked by tier moves to the next one of its tier, and no sub-agent
@@ -26,7 +26,7 @@ Press **Save limits** to keep them.
 
 ## When a message would go over a limit
 
-When a provider's limit or the project's monthly budget is reached, a new message asks first. It
+When a provider's limit or KOLONİ's monthly budget is reached, a new message asks first. It
 says which limit and how much was spent, then "Send it anyway?". Press **Go on anyway** to send it,
 or **Cancel**.
 

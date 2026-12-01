@@ -675,18 +675,30 @@ def test_a_command_that_checks_nothing_is_no_check(factory, command, code, outpu
 def test_a_check_of_code_runs_tests(factory, command, code, output, checked):
     with factory() as s:
         ran_one(s, command, code, output)
-        assert ledger.ran_check(s, "t", {"make check"}) is checked, command
+        assert ledger.ran_check(s, "t", {"make check": True}) is checked, command
 
 
-def test_the_test_lines_a_check_of_code_is_held_to(factory, tmp_path):
+def test_the_test_lines_a_check_of_code_is_held_to(factory):
     from app.db.models import FileChange, Project
 
     with factory() as s:
         project = s.get_one(Project, "p")
         assert ledger.test_lines(s, "r", project) is None  # (none known)
-        project.test_commands = {"./": "make check", "web/": ""}
-        project.tests_found = {"api": {"command": "go  test ./..."}}
-        assert ledger.test_lines(s, "r", project) == {"make check", "go test ./..."}
+        # (slice 3b: the one list's - a line the Orchestrator named holds a check to a run that
+        # counted tests, never its exit code)
+        project.tests_found = {"api": {"command": "go test ./...", "from": "orchestrator"}}
+        assert ledger.test_lines(s, "r", project) == {"go test ./...": False}
+        project.test_commands = {"./": "make  check", "web/": ""}
+        # (one KOLONİ kept before 0.1.11 is one of the project's own, as it was)
+        project.tests_found = {
+            "api": {"command": "go test ./...", "from": "orchestrator"},
+            "lib": {"command": "cargo  test", "from": "guess"},
+        }
+        assert ledger.test_lines(s, "r", project) == {
+            "make check": True,
+            "go test ./...": False,
+            "cargo test": True,
+        }
         s.add(
             FileChange(
                 run_id="r",
@@ -701,22 +713,6 @@ def test_the_test_lines_a_check_of_code_is_held_to(factory, tmp_path):
         )
         s.commit()
         assert ledger.test_lines(s, "r", project) is None  # (only a document changed)
-        project.test_commands, project.tests_found = {}, {}
-        (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
-        s.add(
-            FileChange(
-                run_id="r",
-                agent_id="t",
-                path="calc.py",
-                before_content="a",
-                after_content="b",
-                after_sha="0",
-                kind="edit",
-                status="applied",
-            )
-        )
-        s.commit()
-        assert ledger.test_lines(s, "r", project) == {"python -m pytest -q"}  # (its files name one)
 
 
 def test_a_declined_check_is_named(factory):
@@ -734,3 +730,102 @@ def test_a_declined_check_is_named(factory):
         )
         s.commit()
         assert ledger.declined(s, "t") == "pytest -q"
+
+
+@pytest.mark.parametrize(
+    ("command", "output", "checked"),
+    [
+        ('python -c "pass"', "", False),  # (named, run by a checker: no test ran)
+        ("python -m pytest -q", "3 passed in 0.1s", True),  # (named, and it counted tests)
+    ],
+)
+def test_a_line_the_orchestrator_named_is_no_own_line_passed_on_its_exit_code(
+    factory, command, output, checked
+):
+    # (slice 3a, review: R3 took a named line as the project's own, on its exit code alone - a
+    # named `python -c "pass"` run by a recipe's checker passed as a check of the code)
+    from app.db.models import Project
+
+    with factory() as s:
+        project = s.get_one(Project, "p")
+        project.test_commands = {"./": "make check"}
+        project.tests_found = {"web": {"command": command, "from": "orchestrator"}}
+        assert ledger.test_lines(s, "r", project) == {"make check": True, command: False}
+        ran_one(s, command, 0, output)
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is checked
+
+
+@pytest.mark.parametrize(
+    ("command", "code", "output", "checked"),
+    [
+        ('python -c "x=1"', 0, "", False),  # (it checks something - not the project's tests)
+        ("npm run build", 0, "built", False),
+        ("make test", 0, "all fine", False),  # (the named line, by its exit code: not enough)
+        ("make test", 0, "Ran 3 tests in 0.01s\n\nOK", True),  # (...and counted: it ran tests)
+        ("pytest -q", 0, "3 passed in 0.1s", True),  # (a test tool's run that ran tests)
+    ],
+)
+def test_a_project_whose_only_line_is_named_holds_a_check_to_a_run_that_counted(
+    factory, command, code, output, checked
+):
+    # (review of slice 3b part A: with only a named line R3 knew none, and any line that checks
+    # something passed a recipe's checker on code - `python -c "x=1"`, `npm run build`)
+    from app.db.models import Project
+
+    with factory() as s:
+        project = s.get_one(Project, "p")
+        project.tests_found = {".": {"command": "make test", "from": "orchestrator", "at": "x"}}
+        ran_one(s, command, code, output)
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is checked, command
+
+
+def test_of_the_ci_lines_only_a_test_tools_holds_a_check(factory, tmp_path):
+    # (slice 3b: the CI lines the user approved stand alone in the list; a lint line is no test
+    # run - a checker that only linted ran no test)
+    from app.checked import ci_commands
+    from app.db.models import Project
+
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    lines = [{"command": "ruff check .", "cwd": "."}, {"command": "pytest -q", "cwd": "."}]
+    with factory() as s:
+        project = s.get_one(Project, "p")
+        project.test_commands = {"./": "make check"}
+        hash_now = ci_commands.fingerprint(tmp_path)
+        project.ci_commands = {"approved": {"hash": hash_now, "commands": lines}}
+        # (the user's own command stays their own beside them - the coordinator's call)
+        assert ledger.test_lines(s, "r", project) == {"make check": True, "pytest -q": True}
+        ran_one(s, "ruff check .", 0, "All checks passed!")
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is False
+        ran_one(s, "make check", 0, "")
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is True
+
+
+@pytest.mark.parametrize(
+    ("mine", "kept"),
+    [
+        ({"web/": "npm test"}, {"api": {"command": "npm test", "from": "orchestrator"}}),
+        (  # (the other order: the named twin first, KOLONİ's own of before 0.1.11 after it)
+            {},
+            {
+                "api": {"command": "npm test", "from": "orchestrator"},
+                "lib": {"command": "npm test", "from": "guess"},
+            },
+        ),
+    ],
+)
+def test_a_line_that_is_the_projects_own_and_named_too_passes_on_its_exit_code(
+    factory, tmp_path, mine, kept
+):
+    # (review of slice 3b: the later entry won - the user's own `npm test` was held to a count
+    # by a named twin, and their run with no count read failed R3)
+    from app.db.models import Project
+
+    for folder in ("web", "api", "lib"):
+        (tmp_path / folder).mkdir()
+    with factory() as s:
+        project = s.get_one(Project, "p")
+        project.test_commands, project.tests_found = mine, kept
+        assert ledger.test_lines(s, "r", project) == {"npm test": True}
+        ran_one(s, "npm test", 0, "")
+        assert ledger.ran_check(s, "t", ledger.test_lines(s, "r", project)) is True

@@ -1,3 +1,8 @@
+"""Routes for roles: the kinds of agent the Orchestrator opens. A role's words, tools, model
+and limits are the user's to change, from the app's own page - not a command's that an agent
+runs against the app's address. Also the Agents page's activity and History, who uses which
+model, and an expert's knowledge."""
+
 import asyncio
 import contextlib
 import weakref
@@ -10,7 +15,7 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app.api import knowledge_page
-from app.api.deps import get_session, require_origin, require_own_origin
+from app.api.deps import get_session, require_own_origin
 from app.api.providers import apply_choice
 from app.db.models import (
     Agent,
@@ -28,9 +33,11 @@ from app.db.models import (
 )
 from app.llm.model_client import EFFORTS, ModelUnavailable, OwnStop
 from app.llm.providers import (
+    DASHED,
     TIERS,
     NotListed,
     allowed,
+    dashed,
     list_providers,
 )
 from app.memory import knows
@@ -71,6 +78,7 @@ LIMITS = ("max_steps", "max_tokens", "effort", "max_effort", "context_window")
 
 
 def clean_name(name: str) -> str:
+    """A role's name, checked (422 says why not)."""
     try:
         return roles.check_name(name)
     except ValueError as exc:
@@ -78,6 +86,7 @@ def clean_name(name: str) -> str:
 
 
 def clean_tools(tools: list[str]) -> list[str]:
+    """A role's tools, checked (422 says why not)."""
     try:
         return roles.check_tools(tools)
     except ValueError as exc:
@@ -85,6 +94,7 @@ def clean_tools(tools: list[str]) -> list[str]:
 
 
 def clean_expert(role: Role) -> None:
+    """422 where the role's tools do not suit an expert (a role that uses knowledge in full)."""
     try:
         roles.expert_tools(role.tools, knows.in_full(role) or None)
     except ValueError as exc:
@@ -95,6 +105,7 @@ find_by_name = roles.find_role
 
 
 def _role(session: Session, role_id: str) -> Role:
+    """The role row, or 404."""
     role = session.get(Role, role_id)
     if role is None:
         raise HTTPException(404, "role not found")
@@ -111,29 +122,34 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
             raise HTTPException(422, "unknown provider")
         role.pick_from = picks
     if "models" in sent:
-        # K-rol-model-sirasi: in the user's order, the same pair once; empty is no list.
+        # In the user's order, the same pair once; empty is no list.
         listed = [
             {"provider_id": provider_id, "model_id": model_id}
             for provider_id, model_id in dict.fromkeys(
                 (one.provider_id, one.model_id.strip()) for one in body.models or []
             )
         ]
+        if any(dashed(one["model_id"]) for one in listed):
+            raise HTTPException(422, DASHED)
         providers = {
             pid: session.get(Provider, pid) for pid in {one["provider_id"] for one in listed}
         }
         if any(provider is None for provider in providers.values()):
             raise HTTPException(422, "unknown provider")
-        # B-330: judged as at run time (`team.guide`), where such an entry is passed over. One
+        # Judged as at run time (`team.guide`), where such an entry is passed over. One
         # switched off is kept, not refused: passed over until it is switched on again.
         on = [p for p in providers.values() if p and p.enabled is not False]
         if len(team.guide(on)) < len(on):
-            raise HTTPException(422, "a provider of the list is not used for sub-agents")
+            raise HTTPException(
+                422,
+                "a provider of the list is not used for sub-agents, or has no model they can use",
+            )
         if any(not one["model_id"] or not one["model_id"].isprintable() for one in listed):
             raise HTTPException(422, "a model name is one line of printable text")
         role.models = listed or None
     for limit in LIMITS:
         if limit in sent and getattr(body, limit) != getattr(role, limit):
-            # As a project's limit on a turn's tokens: the user's to change from the
+            # As the limit on a turn's tokens: the user's to change from the
             # app's own page, not a command's that an agent runs against the app's address.
             require_own_origin(request)
             setattr(role, limit, getattr(body, limit))
@@ -147,11 +163,11 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
 
 def apply_place(session: Session, request: Request, role: Role, body) -> None:
     """Set a role's kind of work, tier rule, on / off and teams from what the request sent.
-    All of these are the user's to change from the app's own page (slices 62, 81b) - not a
+    All of these are the user's to change from the app's own page - not a
     command's an agent runs against the app's address; and the Lead and the Planner are
     never off."""
     sent = body.model_fields_set
-    # A team's lead is its team's (slice 63a): it keeps its kind, is in no team, and is on or off
+    # A team's lead is its team's: it keeps its kind, is in no team, and is on or off
     # with its team's switch. (Its form sends them unchanged.)
     if roles.is_team_lead(session, role) and (
         ("kind" in sent and body.kind not in (None, role.kind))
@@ -165,7 +181,7 @@ def apply_place(session: Session, request: Request, role: Role, body) -> None:
         if field in sent and (field != "kind" or body.kind is not None):
             if getattr(body, field) != getattr(role, field):
                 require_own_origin(request)
-                # A role's kind is one of the categories (slice 63b); a lead's, unchanged, is none.
+                # A role's kind is one of the categories; a lead's, unchanged, is none.
                 if field == "kind" and session.get(Category, body.kind) is None:
                     raise HTTPException(422, "unknown category")
             setattr(role, field, getattr(body, field))
@@ -178,7 +194,7 @@ def apply_place(session: Session, request: Request, role: Role, body) -> None:
         if role.builtin and role.name in roles.ALWAYS and not body.enabled:
             raise HTTPException(422, f"the {role.name} is always there: it cannot be off")
         role.enabled = body.enabled
-    # 89g: its work then runs inside a Lead, not stoppable alone - the user's to say, too.
+    # Its work then runs inside a Lead, not stoppable alone - the user's to say, too.
     if (
         "inside_cli" in sent
         and body.inside_cli is not None
@@ -205,6 +221,7 @@ def own_if_limited(request: Request, role: Role) -> None:
 
 @router.get("", response_model=list[RoleOut])
 def list_roles(session: Session = Depends(get_session)):
+    """Every role."""
     return roles.list_roles(session)
 
 
@@ -215,9 +232,9 @@ DAYS = 30
 
 @router.get("/activity", response_model=RolesActivityOut)
 def activity(session: Session = Depends(get_session)):
-    """What the Agents page draws from the record: each role's latest agent, its agents at
-    work now, and the agents the Lead (a turn's own, not a sub-agent's) opened in each role
-    in the last 30 days."""
+    """What the Agents page draws from the record, by role name: the provider, model and tier
+    of each role's latest agent that was opened (`last`; not one proposed or turned down) and how
+    many of its agents are at work now (`running`)."""
     ran = Agent.status.not_in(NEVER_RAN)
     latest = (
         select(
@@ -271,11 +288,13 @@ HISTORY_JOBS = 200
 
 
 def _counted(counts: dict[str, HistoryCount], name: str, end: str, n: int = 1) -> None:
+    """Add `n` to the count of `end` ("done", "failed" or "running") for `name`."""
     one = counts.setdefault(name, HistoryCount(name=name))
     setattr(one, end, getattr(one, end) + n)
 
 
 def _most_first(counts: dict[str, HistoryCount]) -> list[HistoryCount]:
+    """The counts, the role or team with the most jobs first."""
     return sorted(counts.values(), key=lambda one: -(one.done + one.failed + one.running))
 
 
@@ -471,7 +490,7 @@ def _run_on(session: Session, providers) -> list[tuple[str, RunOn, object]]:
     """Every provider, by its shown name, with the model an agent given it would run with: its
     default, else the first of its listed models it may run (`allowed`); none where it may run
     with neither. And its client: whether a role's agent could be a step there is the role's
-    (`only_in_project` with its tools, B-301)."""
+    (`only_in_project` with its tools)."""
     found = []
     for provider in list_providers(session):
         for model in [provider.default_model, *(m["name"] for m in provider.models or [])]:
@@ -521,7 +540,7 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
             on = shown_name(would.provider.name)
             cannot_step = None
             if only_in_project(client, role.tools):
-                # B-301: as a recipe's step it is moved to the next provider that can be one
+                # As a recipe's step it is moved to the next provider that can be one
                 # (`would_run`'s `step`), where there is one: said with where, and why.
                 stepped = would_run(session, role, conversation, step=request.app.state.providers)
                 cannot_step = ONLY_IN_THE_PROJECT.format(provider=on) + (
@@ -540,7 +559,7 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                     tier=cast(Tier | None, would.tier),
                     moved=would.moved,
                     pick_from=[entry.name for entry in would.pick_from],
-                    # (B-385: what the user does about a model closed to agents, in its words)
+                    # (what the user does about a model closed to agents, in its words)
                     cannot_run=str(would.refused)
                     if isinstance(would.refused, ClosedToAgents)
                     else would.refused.to_agent
@@ -565,6 +584,8 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
     "", response_model=RoleOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
 def create_role(body: RoleIn, request: Request, session: Session = Depends(get_session)):
+    """Add a role of the user's own, from the app's own page. 409 for a name already taken;
+    422 for anything refused."""
     role = new_role(session, request, body)
     session.commit()
     return role
@@ -574,7 +595,7 @@ def create_role(body: RoleIn, request: Request, session: Session = Depends(get_s
     "/experts", response_model=RoleOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )  # (what KOLONİ fetches for it: the user's)
 def create_expert(body: ExpertIn, request: Request, session: Session = Depends(get_session)):
-    """K-bilgi: an expert at once - the role, its knowledge on the project's Knowledge page, and the
+    """An expert at once - the role, its knowledge on the project's Knowledge page, and the
     role using it in full; all or nothing (a name taken leaves no knowledge behind)."""
     knowledge_page.project_of(session, body.project_id)
     role = new_role(session, request, body.role)
@@ -608,6 +629,8 @@ def new_role(session: Session, request: Request, body: RoleIn) -> Role:
 
 
 def apply_mcp(session: Session, request: Request, role: Role, body: RolePatch) -> None:
+    """Set which MCP servers a role's agents may have started (the user's, from the app's own
+    page); 422 for an unknown server."""
     if body.mcp is not None and set(body.mcp) != set(role.mcp):
         # Which programs a role's agents may have started is the user's to say, from the
         # app's own page - as a role's limits are, and not as its tools: not a command's
@@ -624,6 +647,8 @@ def apply_mcp(session: Session, request: Request, role: Role, body: RolePatch) -
 
 
 def apply_skills(session: Session, request: Request, role: Role, body: RolePatch) -> None:
+    """Set which skills a role has (the user's, from the app's own page); 422 for an unknown
+    skill. A skill may be named by its id; the role keeps its name."""
     if body.skills is not None and set(body.skills) != set(role.skills):
         # As its servers: a skill's text is what its agents are told, and its scripts may
         # run unasked - the user's to give, from the app's own page.
@@ -632,7 +657,7 @@ def apply_skills(session: Session, request: Request, role: Role, body: RolePatch
             select(Skill.id, Skill.name).order_by(Skill.created_at, literal_column("skills.rowid"))
         ).all()
         kept = [name for _id, name in rows]
-        # (R125: a skill by its id too, as the Tools page lists it; the role keeps its name)
+        # (a skill by its id too, as the Tools page lists it; the role keeps its name)
         named = {id_: name for id_, name in rows}
         wanted = {named.get(said, said) for said in body.skills}
         if not wanted <= set(kept):
@@ -641,7 +666,7 @@ def apply_skills(session: Session, request: Request, role: Role, body: RolePatch
 
 
 def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> None:
-    """Karar 5: a core role (`roles.CORE`) keeps its locked tools and is never switched off."""
+    """A core role (`roles.CORE`) keeps its locked tools and is never switched off (422)."""
     if left := [one for one in roles.locked_tools(role) if tools is not None and one not in tools]:
         raise HTTPException(
             422, f"the {role.name} keeps {', '.join(left)}: KOLONİ's checks and recipes need them"
@@ -652,10 +677,16 @@ def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> Non
         )
 
 
-@router.patch("/{role_id}", response_model=RoleOut, dependencies=[Depends(require_origin)])
+# A role's words are its agents' instructions, its tools and model what they may use and run on:
+# the user's to change, from the app's own page - not a command's that an agent runs against
+# the app's address (the whole route, every field).
+@router.patch("/{role_id}", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
 def patch_role(
     role_id: str, body: RolePatch, request: Request, session: Session = Depends(get_session)
 ):
+    """Change a role: its name, words, tools, model, limits, kind, tier rule, teams, MCP servers
+    and skills. Every field is the user's to change, from the app's own page. 422 for anything
+    refused; 409 for a name already taken."""
     role = _role(session, role_id)
     check_core(role, body.tools, body.enabled)
     if body.name is not None and clean_name(body.name) != role.name:
@@ -690,6 +721,7 @@ def patch_role(
 
 @router.delete("/{role_id}", status_code=204, dependencies=[Depends(require_own_origin)])
 def delete_role(role_id: str, request: Request, session: Session = Depends(get_session)):
+    """Delete a role of the user's; 409 for a built-in role or a team's lead."""
     role = _role(session, role_id)
     if role.builtin:
         raise HTTPException(409, "built-in roles cannot be deleted")
@@ -703,6 +735,8 @@ def delete_role(role_id: str, request: Request, session: Session = Depends(get_s
 
 @router.post("/{role_id}/reset", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
 def reset_role(role_id: str, request: Request, session: Session = Depends(get_session)):
+    """Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
+    limits, MCP server or skill of the user's; 409 for any other role."""
     role = _role(session, role_id)
     spec = BUILTIN_ROLES.get(roles.builtin_name(role))
     if not role.builtin or spec is None:
@@ -716,18 +750,20 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
     role.pick_from, role.max_steps, role.max_tokens = None, None, None
     role.effort, role.max_effort, role.context_window = None, None, None
     role.mcp = []  # as it came: with no server of the user's
-    role.skills = []  # nor any skill (slice 45: built-in roles come with none)
+    role.skills = []  # nor any skill (built-in roles come with none)
     role.inside_cli = False
     role.updated_at = now()
     session.commit()
     return role
 
 
-# --- an expert's knowledge (K-uzman), in a project: its Knowledge tab (K-bilgi: the knowledge
+# --- an expert's knowledge, in a project: its Knowledge tab (the knowledge
 # it uses in full there, `app.api.knowledge_page`) -----------------------------------------------
 
 
 def _expert_in(session: Session, role_id: str, project_id: str) -> tuple[ProjectKnowledge, Project]:
+    """The knowledge an expert uses in full in the project, and the project; 409 where the
+    role is no expert there, 404 where the role or project is not found."""
     role = _role(session, role_id)
     project = session.get(Project, project_id)
     if project is None:

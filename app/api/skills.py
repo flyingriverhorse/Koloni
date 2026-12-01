@@ -1,4 +1,4 @@
-"""The skills KOLONİ keeps (slice 45): reading a folder of the user's and keeping a copy of
+"""The skills KOLONİ keeps: reading a folder of the user's and keeping a copy of
 it, or giving its scripts leave, is the user's to do from the app's own page."""
 
 import shutil
@@ -14,7 +14,7 @@ from app.extensions import skill_upload, skills
 from app.shapes.schemas import SkillIn, SkillOut, SkillPatch, SkillPreview
 
 router = APIRouter(prefix="/api/skills", tags=["skills"])
-# shortcut: no skill written by hand and no "take it again" from its source (design 2); add
+# shortcut: no skill written by hand and no "take it again" from its source; add
 # them when they are wanted.
 OWN = [Depends(require_own_origin)]
 
@@ -27,6 +27,8 @@ def _remove_folder(request: Request, folder: str) -> None:
 
 
 def _found(body: SkillIn) -> skills.Found:
+    """The skill found at the one source named (a folder, a GitHub address or an upload); 422
+    says why not."""
     try:
         if [body.folder, body.github, body.upload].count(None) != 2:
             raise skills.SkillError("name one: a folder, a GitHub address or an upload")
@@ -39,6 +41,7 @@ def _found(body: SkillIn) -> skills.Found:
 
 @router.get("", response_model=list[SkillOut])
 def list_skills(session: Session = Depends(get_session)):
+    """Every kept skill, oldest first."""
     return session.scalars(
         select(Skill).order_by(Skill.created_at, literal_column("skills.rowid"))
     ).all()
@@ -55,6 +58,9 @@ def preview_skill(body: SkillIn):
 
 @router.post("", response_model=SkillOut, status_code=201, dependencies=OWN)
 def add_skill(body: SkillIn, request: Request, session: Session = Depends(get_session)):
+    """Keep a skill: a copy of the source, read again; 409 if it changed since the user read it
+    (`sha256`), or a skill of that name exists and `replace` is not set. A skill it replaces keeps
+    its switch, and the roles that named it name the new one."""
     found = _found(body)
     if body.sha256 is not None and body.sha256 != found.digest:
         raise HTTPException(409, "it has changed since it was read: read it again")
@@ -91,6 +97,7 @@ def add_skill(body: SkillIn, request: Request, session: Session = Depends(get_se
 
 @router.delete("/{skill_id}", status_code=204, dependencies=OWN)
 def delete_skill(skill_id: str, request: Request, session: Session = Depends(get_session)):
+    """Delete a kept skill and its copy, and its name from every role that named it."""
     skill = session.get(Skill, skill_id)
     if skill is None:
         raise HTTPException(404, "skill not found")
@@ -108,6 +115,8 @@ def delete_skill(skill_id: str, request: Request, session: Session = Depends(get
 
 @router.patch("/{skill_id}", response_model=SkillOut, dependencies=OWN)
 def patch_skill(skill_id: str, body: SkillPatch, session: Session = Depends(get_session)):
+    """Give a skill's scripts leave to run unasked, or take it back, or switch the skill on or
+    off."""
     skill = session.get(Skill, skill_id)
     if skill is None:
         raise HTTPException(404, "skill not found")

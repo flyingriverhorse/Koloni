@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Advisor */
+        /**
+         * Get Advisor
+         * @description The Advisor model: the user's choice and what may be chosen.
+         */
         get: operations["get_advisor_api_advisor_get"];
         /**
          * Put Advisor
@@ -34,7 +37,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve Agent */
+        /**
+         * Approve Agent
+         * @description Approve a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
+         */
         post: operations["approve_agent_api_agents__agent_id__approve_post"];
         delete?: never;
         options?: never;
@@ -74,8 +80,8 @@ export interface paths {
         };
         /**
          * Working Copy
-         * @description What the agent's working copy holds that the project does not, as its work goes on
-         *     (slice 70): each file once, with its diff. Only read.
+         * @description What the agent's working copy holds that the project does not, as its work goes on:
+         *     each file once, with its diff. Only read.
          */
         get: operations["working_copy_api_agents__agent_id__copy_get"];
         put?: never;
@@ -116,7 +122,7 @@ export interface paths {
         };
         /**
          * Handed
-         * @description B-366: the agents whose work its briefing carried (`handed_from`), in its order, each
+         * @description The agents whose work this agent's briefing carried (`handed_from`), in its order, each
          *     with its name and chat: the page holds only its own chat's agents. One no longer on
          *     record (its chat deleted) is left out.
          */
@@ -160,7 +166,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject Agent */
+        /**
+         * Reject Agent
+         * @description Reject a proposed sub-agent, from the app's own page; 409 if it is no longer waiting.
+         */
         post: operations["reject_agent_api_agents__agent_id__reject_post"];
         delete?: never;
         options?: never;
@@ -179,7 +188,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Agent
-         * @description D3 (0.1.11): the user's Stop on one agent at work, from its box on the app's own page:
+         * @description The user's Stop on one agent at work, from its box on the app's own page:
          *     it alone stops, its work so far kept for Take in; 409 with why it is not one to stop so
          *     (async: its task is cancelled on the event loop).
          */
@@ -208,7 +217,8 @@ export interface paths {
          * @description The user corrects an agent's working state, from the app's own page: what its model
          *     is told of its earlier work. Its model is sent their words from its next step on, and
          *     a later turn's lead goes on from them; what is on record is not changed. No longer
-         *     than a quarter of its window (as a summary is written), and never 40 000 characters.
+         *     than a quarter of its window (as a summary is written), and never more than 40 000
+         *     characters (422 past it).
          */
         patch: operations["correct_summary_api_agents__agent_id__summary_patch"];
         trace?: never;
@@ -224,8 +234,9 @@ export interface paths {
         put?: never;
         /**
          * Tell Agent
-         * @description The user's own word to an agent while it works, from its window on the app's own page
-         *     (89d C): into its CLI's turn, or its next step; 409 with why it cannot hear it.
+         * @description The user's own word to an agent while it works, from its window on the app's own page:
+         *     into its CLI's turn, or its next step. 404 for an unknown agent, 422 for an empty word, 409
+         *     with why it cannot hear it.
          */
         post: operations["tell_agent_api_agents__agent_id__tell_post"];
         delete?: never;
@@ -275,7 +286,7 @@ export interface paths {
         /**
          * Ask First
          * @description Mark a site Ask first, or take the mark off: a marked site is asked about every time
-         *     an agent opens it, at every level (K-tarayici-disari).
+         *     an agent opens it, at every level.
          */
         patch: operations["ask_first_api_allowed_web__rule_id__patch"];
         trace?: never;
@@ -287,11 +298,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Answer In */
+        /**
+         * Answer In
+         * @description The language every agent writes in; null is Auto.
+         */
         get: operations["answer_in_api_answer_in_get"];
         /**
          * Set Answer In
-         * @description K-cevap-dili: the language every agent writes in, in every project; null is Auto. From
+         * @description The language every agent writes in, in every project; null is Auto. From
          *     the app's own page only: it goes into every agent's brief.
          */
         put: operations["set_answer_in_api_answer_in_put"];
@@ -478,7 +492,8 @@ export interface paths {
         };
         /**
          * Read Waiting
-         * @description Waiting for you: what the card's jobs parked, its jobs in order, each in the order parked.
+         * @description Waiting for you: what the card's jobs parked, its jobs in order, each in the order
+         *     parked.
          */
         get: operations["read_waiting_api_away__away_id__waiting_get"];
         put?: never;
@@ -519,11 +534,19 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Task */
+        /**
+         * Delete Task
+         * @description Delete a task; a Scout's proposal that was never worked on counts as turned down.
+         */
         delete: operations["delete_task_api_backlog__task_id__delete"];
         options?: never;
         head?: never;
-        /** Change Task */
+        /**
+         * Change Task
+         * @description Change a task: its fields, its position, or the task it waits for (`after`). Only
+         *     detail, criteria and story can be emptied with null; any other field sent as null stays as it
+         *     is. 422 for an empty title, another project's story or a refused wait.
+         */
         patch: operations["change_task_api_backlog__task_id__patch"];
         trace?: never;
     };
@@ -699,6 +722,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Koloni Budget
+         * @description This calendar month's spend of all of KOLONİ - every project and every chat with no
+         *     folder - against the app's monthly budget.
+         */
+        get: operations["koloni_budget_api_budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/builtin-tools": {
         parameters: {
             query?: never;
@@ -706,7 +750,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Builtin Tools */
+        /**
+         * Builtin Tools
+         * @description Each tool that can be switched here, and whether it is on.
+         */
         get: operations["builtin_tools_api_builtin_tools_get"];
         put?: never;
         post?: never;
@@ -724,7 +771,11 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Switch Tool */
+        /**
+         * Switch Tool
+         * @description Switch one of the tools on or off; 404 for a name that is not switched here.
+         *     Answers with every tool's state.
+         */
         put: operations["switch_tool_api_builtin_tools__name__put"];
         post?: never;
         delete?: never;
@@ -803,11 +854,22 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Categories */
+        /**
+         * Categories
+         * @description Every category, in order.
+         */
         get: operations["categories_api_categories_get"];
-        /** Order Categories */
+        /**
+         * Order Categories
+         * @description Set the order of the categories: `order` names every category, each once (else 422).
+         *     Answers with every category.
+         */
         put: operations["order_categories_api_categories_put"];
-        /** Add Category */
+        /**
+         * Add Category
+         * @description Add a category at the end; 409 for a name already taken or at 200 categories.
+         *     Answers with every category.
+         */
         post: operations["add_category_api_categories_post"];
         delete?: never;
         options?: never;
@@ -832,7 +894,11 @@ export interface paths {
         delete: operations["delete_category_api_categories__key__delete"];
         options?: never;
         head?: never;
-        /** Change Category */
+        /**
+         * Change Category
+         * @description Rename or recolour a category (a field left out stays); 409 for a name already
+         *     taken. Answers with every category.
+         */
         patch: operations["change_category_api_categories__key__patch"];
         trace?: never;
     };
@@ -845,7 +911,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
+        /**
+         * Approve
+         * @description Run a command that waits on the user's card: once, as an Always run rule (`remember`),
+         *     or as a delete KOLONİ found disposable (`disposable`); `remember_line` also keeps Full auto's
+         *     judge from asking about the line again in this project. 422 for `disposable` unless KOLONİ
+         *     found the delete disposable and no rule is asked for; 422 for `remember_line` unless the card
+         *     is Full auto's judge's and no rule or `disposable` is asked for; 409 for `remember` on a
+         *     judge's card: it keeps no rule (Run once, or Reject).
+         */
         post: operations["approve_api_commands__command_id__approve_post"];
         delete?: never;
         options?: never;
@@ -884,7 +958,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Reject a command that waits on the user's card.
+         */
         post: operations["reject_api_commands__command_id__reject_post"];
         delete?: never;
         options?: never;
@@ -903,7 +980,7 @@ export interface paths {
         put?: never;
         /**
          * Seen
-         * @description K-yargıç: the user's OK on a command the check of their words let run without a card, or
+         * @description The user's OK on a command the check of their words let run without a card, or
          *     did not run - it leaves Decided for you.
          */
         post: operations["seen_api_commands__command_id__seen_post"];
@@ -924,9 +1001,10 @@ export interface paths {
         put?: never;
         /**
          * Stop
-         * @description Stop a command that keeps running (a dev server), with every process it started.
+         * @description Stop a command that keeps running (a dev server), with every process it started - or
+         *     one an agent runs to its end, alone: its agent is told and goes on (`Foreground`).
          *     The user's, from the app's own page: answered at once, "killed" follows on its record.
-         *     One a CLI runs with its own tool ends that CLI's turn (B-357).
+         *     One a CLI runs with its own tool ends that CLI's turn.
          */
         post: operations["stop_api_commands__command_id__stop_post"];
         delete?: never;
@@ -942,7 +1020,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Compaction */
+        /**
+         * Compaction
+         * @description The % of its window past which an agent KOLONİ compacts is summarised.
+         */
         get: operations["compaction_api_compaction_get"];
         /**
          * Set Compaction
@@ -965,7 +1046,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Compare */
+        /**
+         * Get Compare
+         * @description A comparison, with each side.
+         */
         get: operations["get_compare_api_compares__compare_id__get"];
         put?: never;
         post?: never;
@@ -988,7 +1072,7 @@ export interface paths {
          * Choose
          * @description Take the chosen side's changes into the project and throw the other's copy away.
          *     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-         *     for the user: that side's kept card stays, asking whose side is taken of each (19b).
+         *     for the user: that side's kept card stays, asking whose side is taken of each.
          */
         post: operations["choose_api_compares__compare_id__choose_post"];
         delete?: never;
@@ -1028,13 +1112,13 @@ export interface paths {
         };
         /**
          * List Every Conversation
-         * @description The chats of every folder, and those of none (slice 86a), the latest first.
+         * @description The chats of every folder, and those of none, the latest first.
          */
         get: operations["list_every_conversation_api_conversations_get"];
         put?: never;
         /**
          * Create Chat
-         * @description A chat in a folder that is known, or with none: a plain chat (slice 86a).
+         * @description A chat in a folder that is known, or with none: a plain chat.
          */
         post: operations["create_chat_api_conversations_post"];
         delete?: never;
@@ -1054,7 +1138,7 @@ export interface paths {
         put?: never;
         /**
          * Delete Conversations
-         * @description Archived conversations deleted for good (slice 76): their turns and all that hangs off
+         * @description Archived conversations deleted for good: their turns and all that hangs off
          *     them - messages, agents, their calls, changes and notes, events, and recall's index of
          *     what was said. The project's files and git are not touched, nor its memory: a record of
          *     one only stops pointing at it. One that is not archived, has a turn at work, or has
@@ -1083,7 +1167,10 @@ export interface paths {
         put?: never;
         /**
          * Go Away
-         * @description The user's Go away from this chat: the only way Away begins.
+         * @description The user's Go away from this chat: the only way Away begins. 409 where `away.go`
+         *     refuses. How its jobs work on the project (a copy, a branch, a branch pushed in the morning)
+         *     is read from the project's folder, and on a branch, what every job's push is compared with
+         *     is the repository as it is now.
          */
         post: operations["go_away_api_conversations__cid__away_post"];
         delete?: never;
@@ -1101,7 +1188,7 @@ export interface paths {
         };
         /**
          * Notes Offers
-         * @description K-bilgi 6: the "Add to Project notes?" offers under the chat's turns, decided or not.
+         * @description The "Add to Project notes?" offers under the chat's turns, decided or not.
          */
         get: operations["notes_offers_api_conversations__cid__notes_offers_get"];
         put?: never;
@@ -1119,13 +1206,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Restore Ahead */
+        /**
+         * Restore Ahead
+         * @description What putting the conversation back to before the turn `before` would do. Changes
+         *     nothing.
+         */
         get: operations["restore_ahead_api_conversations__cid__restore_get"];
         put?: never;
         /**
          * Restore
-         * @description `through`: the last turn the look ahead listed; the card always sends it. (Left out,
-         *     the turns are not checked against what was shown.)
+         * @description Put the conversation back to before the turn `before`: undo it and every later turn.
+         *     Only from the app's own page. `through`: the last turn the look ahead listed; the card always
+         *     sends it. (Left out, the turns are not checked against what was shown.)
          */
         post: operations["restore_api_conversations__cid__restore_post"];
         delete?: never;
@@ -1154,7 +1246,15 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Patch Conversation */
+        /**
+         * Patch Conversation
+         * @description Change a chat's title, folder, permission level, settings, archived mark or model.
+         *     From a request that does not say it is from the app's own page only the title, a lower
+         *     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
+         *     change is 403 from there. A level other than Full auto is 409 while an agent works with its
+         *     own tools; a raised level is 409 while what a message from no page of the app started is
+         *     open (its turn, the plan it wrote, or that plan's work).
+         */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
     };
@@ -1195,8 +1295,8 @@ export interface paths {
          * @description Let GET requests to a host go without asking in this conversation, as a yes to
          *     "Always allow GET to …" does. The host is kept as a rule names it (`web.rule_of`);
          *     one that is already allowed stays the one rule it was. `kind` "page": a site the agents'
-         *     browsers open, in every chat of the project - its bare name, whatever the scheme or port
-         *     (K-tarayici-disari), marked Ask first if `ask_first`.
+         *     browsers open, in every chat of the project - its bare name, whatever the scheme or port,
+         *     marked Ask first if `ask_first`.
          */
         post: operations["allow_host_api_conversations__conversation_id__allowed_web_post"];
         delete?: never;
@@ -1218,7 +1318,8 @@ export interface paths {
          * Add Attachment
          * @description One file for the conversation's next message, or a frame the page took of a video
          *     of it: kept, and said what it is - by its bytes, not its name. With `size`: a video
-         *     larger than a file may be, by its first bytes - it goes as its frames alone.
+         *     larger than a file may be, by its first bytes - it goes as its frames alone. Only from
+         *     the app's own page.
          */
         post: operations["add_attachment_api_conversations__conversation_id__attachments_post"];
         delete?: never;
@@ -1238,7 +1339,7 @@ export interface paths {
         put?: never;
         /**
          * Add Github Issue
-         * @description Item 57, "From a GitHub issue…": an issue - its number in the project's repository or its
+         * @description "From a GitHub issue…": an issue - its number in the project's repository or its
          *     address - read with the user's own gh, kept as a file of the next message. Anyone can write
          *     an issue: its text is framed as data (`web.framed`, as a fetched page is), and noted where it
          *     reads like orders; its name holds its number alone, never its title.
@@ -1282,7 +1383,10 @@ export interface paths {
         put?: never;
         /**
          * Start
-         * @description The user's own, from the app's page: two models are set to work on their message.
+         * @description The user's own, from the app's page: two models are set to work on their message. 422
+         *     for an empty message or a side that cannot be one; 409 where the chat is above the level the
+         *     box showed, for a chat with no folder, or where KOLONİ is over its monthly budget or a side's
+         *     provider over its limit (unless the request says `over_budget`).
          */
         post: operations["start_api_conversations__conversation_id__compare_post"];
         delete?: never;
@@ -1326,9 +1430,9 @@ export interface paths {
         put?: never;
         /**
          * Looking
-         * @description herdr's rule (28 Nov 2026): whether the page `client` has the chat on screen now - a notice
-         *     that something waits, or that a background agent ended, is shown only where nobody does. On
-         *     screen, the chat is seen (`seen_at`: not "done · not seen").
+         * @description The page `client` says whether it has the chat on screen now - a notice that something
+         *     waits, or that a background agent ended, is shown only where nobody does. On screen, from a
+         *     page whose stream is open, the chat is seen (`seen_at`: not "done · not seen").
          */
         post: operations["looking_api_conversations__conversation_id__looking_post"];
         delete?: never;
@@ -1346,7 +1450,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post Message */
+        /**
+         * Post Message
+         * @description The user's message: it starts a turn (running, or queued behind one still open), with the
+         *     files added to it. A message that does not say it is from the app's own page is 403 in a
+         *     chat above Ask; at Ask it is taken, but it ends no Away, opens no folder it names, and holds
+         *     the chat at Ask while what it started is open. 422 for an empty message, a topic refused, or
+         *     a file that is not one added to this conversation's next message; 409 where the chat is
+         *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
+         *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
+         *     own page). With `now` (the app's own page only) it goes into the turn at work where one
+         *     takes it.
+         */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
         options?: never;
@@ -1365,7 +1480,7 @@ export interface paths {
         put?: never;
         /**
          * Finish Team
-         * @description The user's Finish now on a chat team's running recipe (batch-17): its loop goes round no
+         * @description The user's Finish now on a chat team's running recipe: its loop goes round no
          *     more, and its work is at Ready for you with what was found so far.
          */
         post: operations["finish_team_api_conversations__conversation_id__teams__team_id__finish_post"];
@@ -1386,7 +1501,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Team
-         * @description The user's Stop on one of a chat's teams (slice 84b-2): its agents stop at their next
+         * @description The user's Stop on one of a chat's teams: its agents stop at their next
          *     step, its row says so; the other teams go on.
          */
         post: operations["stop_team_api_conversations__conversation_id__teams__team_id__stop_post"];
@@ -1403,7 +1518,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Views */
+        /**
+         * List Views
+         * @description The conversation's views.
+         */
         get: operations["list_views_api_conversations__conversation_id__views_get"];
         put?: never;
         post?: never;
@@ -1424,7 +1542,7 @@ export interface paths {
         put?: never;
         /**
          * False Alarm
-         * @description The user's "False alarm" on a warning of text that read like orders (93-A4): counted
+         * @description The user's "False alarm" on a warning of text that read like orders: counted
          *     for its rule, once.
          */
         post: operations["false_alarm_api_conversations__conversation_id__warnings__warning_id__false_alarm_post"];
@@ -1523,12 +1641,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Experimental Clis */
+        /**
+         * Experimental Clis
+         * @description Whether experimental features are shown.
+         */
         get: operations["experimental_clis_api_experimental_clis_get"];
         /**
          * Set Experimental Clis
-         * @description Show experimental features (Settings › The app › Agents; 0.1.8's Show experimental CLIs)
-         *     - the user's, from the app's own page.
+         * @description Show experimental features (Settings › How agents work) - the user's, from the app's
+         *     own page.
          */
         put: operations["set_experimental_clis_api_experimental_clis_put"];
         post?: never;
@@ -1547,7 +1668,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
+        /**
+         * Approve
+         * @description Approve a proposed file change; 409 if it is no longer waiting.
+         */
         post: operations["approve_api_file_changes__change_id__approve_post"];
         delete?: never;
         options?: never;
@@ -1586,7 +1710,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Reject a proposed file change; 409 if it is no longer waiting.
+         */
         post: operations["reject_api_file_changes__change_id__reject_post"];
         delete?: never;
         options?: never;
@@ -1603,7 +1730,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revert */
+        /**
+         * Revert
+         * @description Revert one applied change (`revert_one`); 409 with why where it cannot be.
+         */
         post: operations["revert_api_file_changes__change_id__revert_post"];
         delete?: never;
         options?: never;
@@ -1618,7 +1748,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Folders */
+        /**
+         * Folders
+         * @description The places KOLONİ never opens, each with why; one place is said once.
+         */
         get: operations["folders_api_folders_get"];
         put?: never;
         post?: never;
@@ -1660,11 +1793,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Goal */
+        /**
+         * Delete Goal
+         * @description Delete a goal; its stories stay, with no goal.
+         */
         delete: operations["delete_goal_api_goals__goal_id__delete"];
         options?: never;
         head?: never;
-        /** Change Goal */
+        /**
+         * Change Goal
+         * @description Rename a goal or move it to a position.
+         */
         patch: operations["change_goal_api_goals__goal_id__patch"];
         trace?: never;
     };
@@ -1696,7 +1835,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Hold */
+        /**
+         * Read Hold
+         * @description Whether Stop everything holds now, and what it stopped.
+         */
         get: operations["read_hold_api_hold_get"];
         put?: never;
         /**
@@ -1739,7 +1881,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Judge */
+        /**
+         * Get Judge
+         * @description The Judge model: the user's choice, whom the judges ask now, and what may be chosen.
+         */
         get: operations["get_judge_api_judge_get"];
         /**
          * Put Judge
@@ -1760,7 +1905,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tree Limits */
+        /**
+         * Tree Limits
+         * @description The most files and MB a repository or a folder may hold to be learned.
+         */
         get: operations["tree_limits_api_knowledge_limits_get"];
         /**
          * Set Tree Limits
@@ -1782,7 +1930,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Knowledge */
+        /**
+         * Get Knowledge
+         * @description One knowledge, as seen from the project `project_id`; 404 if it is not there.
+         */
         get: operations["get_knowledge_api_knowledge__knowledge_id__get"];
         /**
          * Put Knowledge
@@ -1795,7 +1946,7 @@ export interface paths {
         /**
          * Delete Knowledge
          * @description Gone from the page and from the roles that used it; its guide stays in the folder - a
-         *     repository's clone goes (K-bilgi-repo).
+         *     repository's clone goes.
          *     shortcut: the clone of this project's folder only - one of every project's knowledge learned
          *     in another project stays there; delete it in each if that is missed.
          */
@@ -1834,7 +1985,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Learn */
+        /**
+         * Learn
+         * @description Learn (again), in the background (202): its sources read and its guide written in the
+         *     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
+         *     The page reads how it went. 409 while it learns already, for Project notes, for one that
+         *     reads the web in a project whose Docker has no network, where no model can learn it or its
+         *     model is over its provider's limit, and where KOLONİ is over its monthly budget unless
+         *     `over_budget` is set.
+         */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
         options?: never;
@@ -1850,10 +2009,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Use Knowledge */
+        /**
+         * Use Knowledge
+         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot.
+         */
         put: operations["use_knowledge_api_knowledge__knowledge_id__roles__role_id__put"];
         post?: never;
-        /** Stop Using */
+        /**
+         * Stop Using
+         * @description Make a role stop using a knowledge.
+         */
         delete: operations["stop_using_api_knowledge__knowledge_id__roles__role_id__delete"];
         options?: never;
         head?: never;
@@ -1934,7 +2099,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Local Server */
+        /**
+         * Local Server
+         * @description The model server's status.
+         */
         get: operations["local_server_api_local_server_get"];
         /**
          * Set Local Server
@@ -1957,7 +2125,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restart */
+        /**
+         * Restart
+         * @description Start the model server anew.
+         */
         post: operations["restart_api_local_server_restart_post"];
         delete?: never;
         options?: never;
@@ -1974,7 +2145,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start */
+        /**
+         * Start
+         * @description Start the model server.
+         */
         post: operations["start_api_local_server_start_post"];
         delete?: never;
         options?: never;
@@ -1991,7 +2165,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stop */
+        /**
+         * Stop
+         * @description Stop the model server.
+         */
         post: operations["stop_api_local_server_stop_post"];
         delete?: never;
         options?: never;
@@ -2006,10 +2183,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Servers */
+        /**
+         * List Servers
+         * @description Every connected MCP server, oldest first: of its variables only the names; one whose
+         *     kept tools cannot be shown comes without them and says why.
+         */
         get: operations["list_servers_api_mcp_servers_get"];
         put?: never;
-        /** Create Server */
+        /**
+         * Create Server
+         * @description Connect a server: its name (1 to 16 of a-z, 0-9 and -, a letter first), its command and
+         *     its variables, checked; 409 for a name already taken, 422 for anything refused. Nothing is
+         *     started.
+         */
         post: operations["create_server_api_mcp_servers_post"];
         delete?: never;
         options?: never;
@@ -2069,11 +2255,21 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Server */
+        /**
+         * Delete Server
+         * @description Delete a server, and its name from every role that named it.
+         */
         delete: operations["delete_server_api_mcp_servers__server_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Server */
+        /**
+         * Patch Server
+         * @description Change a server's command, variables, trust, enabled mark or its tools' marks. A changed
+         *     command or variables make its tools not offered until they are read again, and a changed
+         *     command or other variable names drop its trust; trust is given only for tools that were read
+         *     for the command and variables as they are now (409). 422 for a mark on a tool it does not
+         *     have.
+         */
         patch: operations["patch_server_api_mcp_servers__server_id__patch"];
         trace?: never;
     };
@@ -2094,7 +2290,7 @@ export interface paths {
          *     first whether its package is known malware: one it lists is not started and no tool of
          *     it is offered, and one it could not be asked about is started all the same.
          *
-         *     One that runs a file from a folder agents write in (97) is not started until the page
+         *     One that runs a file from a folder agents write in is not started until the page
          *     sends back those files as it was told them (`in_project`), unchanged since: the user's
          *     yes, kept for agents' starts too (`trusted_files`).
          */
@@ -2235,29 +2431,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve */
-        post: operations["approve_api_merges__merge_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/merges/{merge_id}/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
-         * Check
-         * @description Run the project's check command on what the card would take. The click is the
-         *     command's leave: nobody is asked a second time.
+         * Approve
+         * @description Take the card's changes in, with the user's choices where files clash.
          */
-        post: operations["check_api_merges__merge_id__check_post"];
+        post: operations["approve_api_merges__merge_id__approve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2295,7 +2473,7 @@ export interface paths {
         put?: never;
         /**
          * Go On
-         * @description K-devam-butce: Continue on the kept card of an agent that stopped at a step limit - it
+         * @description Continue on the kept card of an agent that stopped at a step limit - it
          *     gets the project's `continue_steps` more and goes on in its kept copy; the card is
          *     withdrawn as it does (events say so). 409 with why it cannot.
          */
@@ -2315,7 +2493,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Throw the card's changes away.
+         */
         post: operations["reject_api_merges__merge_id__reject_post"];
         delete?: never;
         options?: never;
@@ -2334,7 +2515,7 @@ export interface paths {
         put?: never;
         /**
          * Resolve
-         * @description K-dal-takim D2: an agent puts the files a branch clashes on together, in the branch's
+         * @description An agent puts the files a branch clashes on together, in the branch's
          *     worktree; the card asks again with what came of it.
          */
         post: operations["resolve_api_merges__merge_id__resolve_post"];
@@ -2379,7 +2560,8 @@ export interface paths {
         /**
          * Open Page
          * @description The page key, for the code the opened browser's address carries (`open_code`): once,
-         *     in time, from the app's own page. Anything else is told as a request without the key is.
+         *     in time, from the app's own page. A request from another origin is refused (403); a wrong,
+         *     used or expired code is told as a request without the key is (401).
          */
         post: operations["open_page_api_open_post"];
         delete?: never;
@@ -2401,7 +2583,13 @@ export interface paths {
          */
         get: operations["list_commands_api_own_commands_get"];
         put?: never;
-        /** Create Command */
+        /**
+         * Create Command
+         * @description Save a command. 422 for a name that is not 1 to 40 characters without a space or /, the
+         *     message box's own command, an empty text, or an unknown project or role; 409 for a role's
+         *     name or a command of that name already there (a global one is compared with every other, a
+         *     project's with its project's).
+         */
         post: operations["create_command_api_own_commands_post"];
         delete?: never;
         options?: never;
@@ -2419,11 +2607,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Command */
+        /**
+         * Delete Command
+         * @description Remove a command.
+         */
         delete: operations["delete_command_api_own_commands__command_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Command */
+        /**
+         * Patch Command
+         * @description Change a command; name, description and template sent as null stay as they are.
+         */
         patch: operations["patch_command_api_own_commands__command_id__patch"];
         trace?: never;
     };
@@ -2457,7 +2651,7 @@ export interface paths {
         };
         /**
          * Read Preferences
-         * @description The user's own preferences (22b): one text, given to every agent in every project.
+         * @description The user's own preferences: one text, given to every agent in every project.
          */
         get: operations["read_preferences_api_preferences_get"];
         /**
@@ -2480,7 +2674,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read From Words */
+        /**
+         * Read From Words
+         * @description What the Orchestrator does with a preference the user states: add it at once (the
+         *     default), or ask.
+         */
         get: operations["read_from_words_api_preferences_from_words_get"];
         /**
          * Set From Words
@@ -2502,7 +2700,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Prices */
+        /**
+         * List Prices
+         * @description The prices the user wrote, by model; one without a cache price shows none.
+         */
         get: operations["list_prices_api_prices_get"];
         /**
          * Set Price
@@ -2510,7 +2711,10 @@ export interface paths {
          */
         put: operations["set_price_api_prices_put"];
         post?: never;
-        /** Delete Price */
+        /**
+         * Delete Price
+         * @description Delete the price of one model; answers with every price there is.
+         */
         delete: operations["delete_price_api_prices_delete"];
         options?: never;
         head?: never;
@@ -2546,10 +2750,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Projects */
+        /**
+         * List Projects
+         * @description Every project, oldest first.
+         */
         get: operations["list_projects_api_projects_get"];
         put?: never;
-        /** Create Project */
+        /**
+         * Create Project
+         * @description Open an existing folder as a project, one its agents then work in: the user's to open,
+         *     from the app's own page. 422 for a folder that does not exist or is not a full path, a share
+         *     or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
+         *     project.
+         */
         post: operations["create_project_api_projects_post"];
         delete?: never;
         options?: never;
@@ -2564,7 +2777,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Project */
+        /**
+         * Get Project
+         * @description One project; 404 if it is not there.
+         */
         get: operations["get_project_api_projects__project_id__get"];
         put?: never;
         post?: never;
@@ -2573,8 +2789,8 @@ export interface paths {
          * @description KOLONİ's record of the project gone for good, in one transaction: its chats with all
          *     of their turns, its memory, knowledge, To-do, nights and usage. Not
          *     while anything of it is at work (409, why in words). Its folder, files, git and .koloni/
-         *     are never touched - but KOLONİ's own worktrees and copies in .koloni/ (K-koloni-alan,
-         *     `copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
+         *     are never touched - but KOLONİ's own worktrees and copies in .koloni/ go
+         *     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
          *     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
          *     app's clock is.
          *     shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
@@ -2584,7 +2800,14 @@ export interface paths {
         delete: operations["delete_project_api_projects__project_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Project */
+        /**
+         * Patch Project
+         * @description Change a project's settings - where its commands run (Docker or this machine), the
+         *     command that scores an agent's work, how a team's branch reaches the user's, its secret
+         *     variables, its folders and teams. Every field is the user's to say, from the app's own page: not
+         *     a command's that an agent runs against the app's address. What changed is saved into the
+         *     folder's .koloni/ too. On the event loop, as everything that reaches the runner is.
+         */
         patch: operations["patch_project_api_projects__project_id__patch"];
         trace?: never;
     };
@@ -2597,7 +2820,7 @@ export interface paths {
         };
         /**
          * Project Allowed
-         * @description What runs without asking in each chat of the project (tek-ev: Settings › This project): its
+         * @description What runs without asking in each chat of the project (the Project page): its
          *     "Always run" commands made here and its web rules, by chat, newest chat first; chats with
          *     none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
          *     The sites, the project's, are `/sites`.
@@ -2620,9 +2843,10 @@ export interface paths {
         };
         /**
          * Read Night
-         * @description The project's night that runs, else its last one; null: it never had one. With its strip
-         *     on Ready for you (Part B, `away_night`): read here alone - every decision of the night is
-         *     built, and a chat's snapshot, on the event loop, reads every night it had.
+         * @description The project's night that runs, else its last one; null: it never had one; 404 for an
+         *     unknown project. Only this answer carries the night's strip on Ready for you
+         *     (`away_night`): building it reads every decision of the night, and a chat's snapshot, on
+         *     the event loop, reads every night the chat had.
          */
         get: operations["read_night_api_projects__project_id__away_get"];
         put?: never;
@@ -2640,10 +2864,20 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Backlog */
+        /**
+         * Read Backlog
+         * @description The project's tasks in order, each with `not_in` (a task in review whose chat holds work
+         *     not in the project yet: changes waiting for Take in, or a kept working copy), `waiting` (a
+         *     task being done whose turn waits for the user's word now) and its story's fields; 404 for an
+         *     unknown project.
+         */
         get: operations["read_backlog_api_projects__project_id__backlog_get"];
         put?: never;
-        /** Add Task */
+        /**
+         * Add Task
+         * @description Add a task of the user's own; 422 for an empty title or a story of another project;
+         *     404 for an unknown project.
+         */
         post: operations["add_task_api_projects__project_id__backlog_post"];
         delete?: never;
         options?: never;
@@ -2747,25 +2981,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Board */
+        /**
+         * Board
+         * @description One project's board, with the count of what was decided for the user and waits for
+         *     their OK (`decided`); 404 for an unknown project.
+         */
         get: operations["board_api_projects__project_id__board_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/budget": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Project Budget */
-        get: operations["project_budget_api_projects__project_id__budget_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2783,7 +3004,10 @@ export interface paths {
         };
         /**
          * Project Changes
-         * @description null where the project shows no git: the tab lists KOLONİ's own record then.
+         * @description What git says is changed, for the Changes tab (with `ref`, what that branch changed
+         *     since it left the project's branch). null where the project shows no git: the tab lists
+         *     KOLONİ's own record then. With `ref`, null where the project has no commit to compare from,
+         *     and 404 where git refuses.
          */
         get: operations["project_changes_api_projects__project_id__changes_get"];
         put?: never;
@@ -2803,7 +3027,7 @@ export interface paths {
         };
         /**
          * Project Change Diff
-         * @description `side` (0.1.11, Source Control's two lists): what is staged of the file, or what is not
+         * @description One file's diff. `side`: what is staged of the file, or what is not
          *     staged yet; a branch (`ref`) has one side.
          */
         get: operations["project_change_diff_api_projects__project_id__changes_diff_get"];
@@ -2822,10 +3046,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Conversations */
+        /**
+         * List Conversations
+         * @description The chats of one folder, the latest first.
+         */
         get: operations["list_conversations_api_projects__project_id__conversations_get"];
         put?: never;
-        /** Create Conversation */
+        /**
+         * Create Conversation
+         * @description A chat in the folder `project_id`.
+         */
         post: operations["create_conversation_api_projects__project_id__conversations_post"];
         delete?: never;
         options?: never;
@@ -2840,7 +3070,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Day */
+        /**
+         * Day
+         * @description A project's day since `since`, counted from the record - no model is asked; 404 for an
+         *     unknown project.
+         */
         get: operations["day_api_projects__project_id__day_get"];
         put?: never;
         post?: never;
@@ -2859,7 +3093,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Day Words */
+        /**
+         * Day Words
+         * @description The day said in at most three plain sentences by a model asked once, on the user's
+         *     click: the first fast model the Lead may pick, else the Lead's own model in this conversation.
+         *     It is given the day's numbers only. 404 for an unknown conversation or one of another
+         *     project; 409 where KOLONİ is over its budget or the asked provider over its limit, unless
+         *     `over_budget` is set, or for a model that is not listed; 502 where the model is not answering
+         *     or says nothing (a provider's key is masked in the message).
+         */
         post: operations["day_words_api_projects__project_id__day_words_post"];
         delete?: never;
         options?: never;
@@ -2939,7 +3181,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save Diagram Picture */
+        /**
+         * Save Diagram Picture
+         * @description The user's "Save as PNG / SVG" in the Workspace - their own write, no card: the
+         *     picture the viewer drew, beside the diagram, by its name, over an earlier one. 404 for a path
+         *     that is not a file; 422 for one that is not a diagram, a picture that is not base64 or not
+         *     of its format, one over 20 MB, or a picture whose name is a secret's or a file later turns
+         *     obey.
+         */
         post: operations["save_diagram_picture_api_projects__project_id__diagram_picture_post"];
         delete?: never;
         options?: never;
@@ -2954,7 +3203,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project File */
+        /**
+         * Project File
+         * @description A file of the project, read only; with `ref`, as that branch has it.
+         */
         get: operations["project_file_api_projects__project_id__file_get"];
         put?: never;
         post?: never;
@@ -2971,7 +3223,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project File History */
+        /**
+         * Project File History
+         * @description The last works KOLONİ has on record of one file, for the line over it in the
+         *     Workspace; the path is vetted as the file endpoints vet theirs (a secret: 404, nothing said).
+         */
         get: operations["project_file_history_api_projects__project_id__file_history_get"];
         put?: never;
         post?: never;
@@ -2988,7 +3244,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project Files Of */
+        /**
+         * Project Files Of
+         * @description One level of the project's tree for the Files window; with `ref`, a branch's full name
+         *     from the git map, that branch is read from git instead - without switching to it.
+         */
         get: operations["project_files_of_api_projects__project_id__files_get"];
         put?: never;
         post?: never;
@@ -3007,7 +3267,7 @@ export interface paths {
         };
         /**
          * Project Git
-         * @description The project's git for the top bar and its map (slice 70), read with git only: null
+         * @description The project's git for the top bar and its map, read with git only: null
          *     where the project is not a repository's top folder, or git does not answer in time.
          */
         get: operations["project_git_api_projects__project_id__git_get"];
@@ -3028,7 +3288,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Commit */
+        /**
+         * Git Commit
+         * @description Commit the staged changes as the user. While a turn of the project is not over, a Take in
+         *     waits or a copy is kept it answers `busy` with why and does not commit, unless `anyway`.
+         */
         post: operations["git_commit_api_projects__project_id__git_commit_post"];
         delete?: never;
         options?: never;
@@ -3067,8 +3331,10 @@ export interface paths {
         put?: never;
         /**
          * Git Discard
-         * @description Each file's bytes are on record before it is touched: a discard whose record was lost
-         *     could not be brought back. The record stays wherever the file went, whatever git said.
+         * @description Throw changes away. Each file's bytes are on record before it is touched: a discard whose
+         *     record was lost could not be brought back. The record stays wherever the file went, whatever
+         *     git said. 409 while a turn of the project is not over, a Take in waits or a copy is kept;
+         *     files whose bytes could not be kept are not discarded unless `for_good` (`not_kept`).
          */
         post: operations["git_discard_api_projects__project_id__git_discard_post"];
         delete?: never;
@@ -3109,7 +3375,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Fetch */
+        /**
+         * Git Fetch
+         * @description Fetch from the remote; touches no file and does not wait at the project's way in.
+         */
         post: operations["git_fetch_api_projects__project_id__git_fetch_post"];
         delete?: never;
         options?: never;
@@ -3144,7 +3413,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Git Log */
+        /**
+         * Git Log
+         * @description The last `most` commits HEAD holds, read only; null where git gives no answer.
+         */
         get: operations["git_log_api_projects__project_id__git_log_get"];
         put?: never;
         post?: never;
@@ -3163,7 +3435,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Pull */
+        /**
+         * Git Pull
+         * @description Pull (with `rebase` where asked); it moves the files, so it waits at the project's way in
+         *     and is 409 while a turn of the project is not over, a Take in waits or a copy is kept.
+         */
         post: operations["git_pull_api_projects__project_id__git_pull_post"];
         delete?: never;
         options?: never;
@@ -3204,7 +3480,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Stage */
+        /**
+         * Git Stage
+         * @description Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
+         *     name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
+         *     the paths left out are answered (`left_out`). 422 where git refuses.
+         */
         post: operations["git_stage_api_projects__project_id__git_stage_post"];
         delete?: never;
         options?: never;
@@ -3239,7 +3520,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Git Stashes */
+        /**
+         * Git Stashes
+         * @description What is set aside (it never leaves the machine); null where git gives no answer.
+         */
         get: operations["git_stashes_api_projects__project_id__git_stashes_get"];
         put?: never;
         post?: never;
@@ -3258,7 +3542,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Stash Apply */
+        /**
+         * Git Stash Apply
+         * @description Apply (or, with `pop`, pop) a stash; not under an agent's work (409).
+         */
         post: operations["git_stash_apply_api_projects__project_id__git_stashes_apply_post"];
         delete?: never;
         options?: never;
@@ -3295,7 +3582,9 @@ export interface paths {
         };
         /**
          * Git State
-         * @description null where the project is no repository's top folder, or git does not answer in time.
+         * @description The repository's state: staged, changed, untracked and conflicted files, each with the
+         *     agent that last wrote it, and the newest discards. null where the project is no repository's top
+         *     folder, or git does not answer in time.
          */
         get: operations["git_state_api_projects__project_id__git_state_get"];
         put?: never;
@@ -3317,7 +3606,7 @@ export interface paths {
         put?: never;
         /**
          * Switch Branch
-         * @description K-dallar: the git map's Switch to, or New branch from here - from the app's own page
+         * @description The git map's Switch to, or New branch from here - from the app's own page
          *     only (an agent's request must not move the project under another's work). Not while a
          *     turn of the project runs, a Take in or a kept copy waits, or the working tree holds what
          *     is not committed (409, why in words); a turn that starts meanwhile waits for it
@@ -3339,7 +3628,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Git Unstage */
+        /**
+         * Git Unstage
+         * @description Unstage paths.
+         */
         post: operations["git_unstage_api_projects__project_id__git_unstage_post"];
         delete?: never;
         options?: never;
@@ -3358,7 +3650,7 @@ export interface paths {
         put?: never;
         /**
          * Github Issues
-         * @description Item 57, "From a GitHub issue…": the open issues of the project's GitHub repository, read
+         * @description "From a GitHub issue…": the open issues of the project's GitHub repository, read
          *     with the user's own gh - or none, and why (gh not installed or logged in, no GitHub remote).
          *     A POST from the app's own page only: it reads GitHub as the user.
          */
@@ -3378,7 +3670,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add Goal */
+        /**
+         * Add Goal
+         * @description Add a goal of the user's own; 422 for a title nobody can see.
+         */
         post: operations["add_goal_api_projects__project_id__goals_post"];
         delete?: never;
         options?: never;
@@ -3395,12 +3690,15 @@ export interface paths {
         };
         /**
          * List Knowledge
-         * @description The project's knowledge and every project's, oldest first - not the Project notes of
-         *     0.1.9, which are Memory's since 0.1.10 (`project_notes`).
+         * @description The project's knowledge and every project's, oldest first - not the Project notes,
+         *     which are Memory's (`project_notes`).
          */
         get: operations["list_knowledge_api_projects__project_id__knowledge_get"];
         put?: never;
-        /** Add Knowledge */
+        /**
+         * Add Knowledge
+         * @description Add a knowledge to the project; 422 says why not.
+         */
         post: operations["add_knowledge_api_projects__project_id__knowledge_post"];
         delete?: never;
         options?: never;
@@ -3419,7 +3717,7 @@ export interface paths {
         put?: never;
         /**
          * Use Koloni
-         * @description The user's yes to the settings the folder's .koloni/settings.json asks for (slice 86c),
+         * @description The user's yes to the settings the folder's .koloni/settings.json asks for,
          *     which may come from another machine: where its commands run is the user's to say. Only
          *     to what the page showed (`body.asks`): a script, a pull or a checkout may have changed
          *     the file since, and what it says now has not been seen.
@@ -3438,7 +3736,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Project Map Of */
+        /**
+         * Project Map Of
+         * @description The project's map, in Settings (This folder), with the user's test commands.
+         */
         get: operations["project_map_of_api_projects__project_id__map_get"];
         put?: never;
         post?: never;
@@ -3457,7 +3758,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Refresh Map */
+        /**
+         * Refresh Map
+         * @description The project's map, scanned afresh.
+         */
         post: operations["refresh_map_api_projects__project_id__map_refresh_post"];
         delete?: never;
         options?: never;
@@ -3475,15 +3779,17 @@ export interface paths {
         get?: never;
         /**
          * Set Part Test
-         * @description The user's test command for a part, from the app's own page only: a later slice runs it
-         *     without asking at Full auto, so an agent's request must not set it. Empty: no test. A part
-         *     the map no longer has may still be changed where the user set one for it.
+         * @description The user's test command for a part, from the app's own page only: run to the letter in
+         *     its part's folder, it is asked at no level and Full auto's judge lets it run, so an agent's
+         *     request must not set it. Empty: no test. 422 for a path that is not a part of the map,
+         *     unless the user set a command for it before (a part the map no longer has may still be
+         *     changed).
          */
         put: operations["set_part_test_api_projects__project_id__map_test_put"];
         post?: never;
         /**
          * Reset Part Test
-         * @description KOLONİ's guess again for a part: the user's test command for it is forgotten.
+         * @description The user's test command for a part is taken away: the Orchestrator is asked for it again.
          */
         delete: operations["reset_part_test_api_projects__project_id__map_test_delete"];
         options?: never;
@@ -3498,7 +3804,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Memory */
+        /**
+         * Read Memory
+         * @description The project's memory as the page shows it.
+         */
         get: operations["read_memory_api_projects__project_id__memory_get"];
         put?: never;
         /**
@@ -3561,7 +3870,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Others Instructions */
+        /**
+         * Others Instructions
+         * @description For the Project page: the agent instruction files of other projects below this one's
+         *     root (never the root's own) - the first `MOST_SHOWN` paths, how many more, and whether a cap
+         *     stopped the walk first. Names only: no file is read, no link followed. The walk may take its
+         *     2 s, so it runs in a thread.
+         */
         get: operations["others_instructions_api_projects__project_id__others_instructions_get"];
         put?: never;
         post?: never;
@@ -3581,7 +3896,7 @@ export interface paths {
         get?: never;
         /**
          * Set Project Notes
-         * @description 0.1.10: the Project notes, the rules' second box - what the user kept at turns' ends, a
+         * @description The Project notes, the rules' second box - what the user kept at turns' ends, a
          *     line each, as the user corrects them (`project_notes.check`); one text, as the preferences.
          */
         put: operations["set_project_notes_api_projects__project_id__project_notes_put"];
@@ -3601,7 +3916,7 @@ export interface paths {
         };
         /**
          * Pull Request Ready
-         * @description D2, for Settings › This project: whether a finished branch can go as a pull request - null -
+         * @description For the Project page: whether a finished branch can go as a pull request - null -
          *     or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push.
          */
         get: operations["pull_request_ready_api_projects__project_id__pull_request_get"];
@@ -3648,7 +3963,10 @@ export interface paths {
          */
         put: operations["change_folder_recipe_api_projects__project_id__recipes__file__put"];
         post?: never;
-        /** Delete Folder Recipe */
+        /**
+         * Delete Folder Recipe
+         * @description Delete a recipe kept in the folder; 404 if it is not there.
+         */
         delete: operations["delete_folder_recipe_api_projects__project_id__recipes__file__delete"];
         options?: never;
         head?: never;
@@ -3682,7 +4000,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Shared Files */
+        /**
+         * Shared Files
+         * @description The files in the teams' shared folder, for the canvas.
+         */
         get: operations["shared_files_api_projects__project_id__shared_get"];
         put?: never;
         post?: never;
@@ -3701,7 +4022,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take Shared */
+        /**
+         * Take Shared
+         * @description Take a file of the shared folder into the project (the user's word: from the app's own
+         *     page only); answers with its path.
+         */
         post: operations["take_shared_api_projects__project_id__shared_take_post"];
         delete?: never;
         options?: never;
@@ -3718,14 +4043,14 @@ export interface paths {
         };
         /**
          * Project Sites
-         * @description The sites the project's agents' browsers open (K-tarayici-disari A3), oldest first: read
+         * @description The sites the project's agents' browsers open, oldest first: read
          *     as a chat's rules are, from anywhere; changed only from the app's own page (web_requests).
          */
         get: operations["project_sites_api_projects__project_id__sites_get"];
         put?: never;
         /**
          * Add Site
-         * @description A site the project's agents' browsers open, added on Settings › This project as "Allow this
+         * @description A site the project's agents' browsers open, added on the Project page as "Allow this
          *     site" on a card adds it; `kind` is not read (a site).
          */
         post: operations["add_site_api_projects__project_id__sites_post"];
@@ -3742,10 +4067,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Tree */
+        /**
+         * Read Tree
+         * @description The project's goals, stories and tasks as a tree.
+         */
         get: operations["read_tree_api_projects__project_id__stories_get"];
         put?: never;
-        /** Add Story */
+        /**
+         * Add Story
+         * @description Add a story of the user's own, in a goal of the project or none; 422 for an empty title, a
+         *     title the project's stories have already, or another project's goal.
+         */
         post: operations["add_story_api_projects__project_id__stories_post"];
         delete?: never;
         options?: never;
@@ -3760,10 +4092,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Providers */
+        /**
+         * Get Providers
+         * @description Every provider, in order: the first is what a conversation uses by default.
+         */
         get: operations["get_providers_api_providers_get"];
         put?: never;
-        /** Create Provider */
+        /**
+         * Create Provider
+         * @description Add a provider: the program KOLONİ starts, the server its agents' work and its key go
+         *     to. The user's, from the app's own page, every field. 422 for an unknown kind or anything
+         *     refused; 409 for a name already taken.
+         */
         post: operations["create_provider_api_providers_post"];
         delete?: never;
         options?: never;
@@ -3868,11 +4208,21 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Provider */
+        /**
+         * Delete Provider
+         * @description Delete a provider; conversations and roles that chose it go back to no choice, and no
+         *     role picks from it any more. 409 for the last provider. What was read of its plan goes with
+         *     the last provider on that account; its own sign-in folder goes with it, where it has one.
+         */
         delete: operations["delete_provider_api_providers__provider_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Provider */
+        /**
+         * Patch Provider
+         * @description Change a provider's name, address, key, models, limits, mode, executable or switches.
+         *     The user's, from the app's own page. 422 for anything refused, and for switching on a kind
+         *     KOLONİ no longer runs; 409 for a name already taken.
+         */
         patch: operations["patch_provider_api_providers__provider_id__patch"];
         trace?: never;
     };
@@ -4092,7 +4442,7 @@ export interface paths {
         post?: never;
         /**
          * Forget Tried
-         * @description What KOLONİ learned sending a model files (slice 85b), taken away by the user: what
+         * @description What KOLONİ learned sending a model files, taken away by the user: what
          *     models.dev or their own mark says counts again, and the next file is tried once more.
          */
         delete: operations["forget_tried_api_providers__provider_id__tried_inputs_delete"];
@@ -4110,7 +4460,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer */
+        /**
+         * Answer
+         * @description The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
+         *     options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
+         *     takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
+         *     the question is no longer waiting for an answer.
+         */
         post: operations["answer_api_questions__question_id__answer_post"];
         delete?: never;
         options?: never;
@@ -4148,7 +4504,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ok */
+        /**
+         * Ok
+         * @description The user's OK of what the Lead answered for them: it leaves "Decided for you".
+         */
         post: operations["ok_api_questions__question_id__ok_post"];
         delete?: never;
         options?: never;
@@ -4167,7 +4526,7 @@ export interface paths {
         put?: never;
         /**
          * Typing
-         * @description ☾ Away: the user types this question's answer - the Lead does not decide it for them
+         * @description Away: the user types this question's answer - the Lead does not decide it for them
          *     until `TYPING_HOLD_SECONDS` after the last such word (a ping nobody waits on is nothing).
          */
         post: operations["typing_api_questions__question_id__typing_post"];
@@ -4186,11 +4545,15 @@ export interface paths {
         };
         /**
          * List Recipes
-         * @description KOLONİ's own, the ready ones first; with a project, its folder's own after them.
+         * @description KOLONİ's own, the ready ones first; with a project, its folder's own after them. Also
+         *     whom "Or write it" asks (`writer`) and the recipes that could not be read (`broken`).
          */
         get: operations["list_recipes_api_recipes_get"];
         put?: never;
-        /** Create Recipe */
+        /**
+         * Create Recipe
+         * @description Save a recipe, once it can run (422 says where it cannot); 409 for a name already taken.
+         */
         post: operations["create_recipe_api_recipes_post"];
         delete?: never;
         options?: never;
@@ -4212,9 +4575,9 @@ export interface paths {
          * @description A balanced model (else the Lead's) asked once, with no tools, to draw the user's
          *     sentence as a recipe: the draft is shown on the board, and saved only when the user saves
          *     it.
-         *     shortcut: not held back by a project's budget (the Agents page is no project's), only by
-         *     the provider's own limit; hold it there too if recipes are drafted often. What it spends is
-         *     on Usage as "KOLONİ itself", and counts toward that provider's limits (K-56).
+         *     shortcut: not held back by KOLONİ's monthly budget, only by the provider's own limit; hold it
+         *     there too if recipes are drafted often. What it spends is on Usage as "KOLONİ itself", and
+         *     counts toward that provider's limits and KOLONİ's budget.
          */
         post: operations["draft_recipe_api_recipes_draft_post"];
         delete?: never;
@@ -4231,10 +4594,17 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change Recipe */
+        /**
+         * Change Recipe
+         * @description Change a saved recipe; 409 for a ready one (save a copy) or a name already taken; 422
+         *     where it cannot run.
+         */
         put: operations["change_recipe_api_recipes__recipe_id__put"];
         post?: never;
-        /** Delete Recipe */
+        /**
+         * Delete Recipe
+         * @description Delete a saved recipe; no team or chat keeps it as its recipe.
+         */
         delete: operations["delete_recipe_api_recipes__recipe_id__delete"];
         options?: never;
         head?: never;
@@ -4268,10 +4638,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Roles */
+        /**
+         * List Roles
+         * @description Every role.
+         */
         get: operations["list_roles_api_roles_get"];
         put?: never;
-        /** Create Role */
+        /**
+         * Create Role
+         * @description Add a role of the user's own, from the app's own page. 409 for a name already taken;
+         *     422 for anything refused.
+         */
         post: operations["create_role_api_roles_post"];
         delete?: never;
         options?: never;
@@ -4288,9 +4665,9 @@ export interface paths {
         };
         /**
          * Activity
-         * @description What the Agents page draws from the record: each role's latest agent, its agents at
-         *     work now, and the agents the Lead (a turn's own, not a sub-agent's) opened in each role
-         *     in the last 30 days.
+         * @description What the Agents page draws from the record, by role name: the provider, model and tier
+         *     of each role's latest agent that was opened (`last`; not one proposed or turned down) and how
+         *     many of its agents are at work now (`running`).
          */
         get: operations["activity_api_roles_activity_get"];
         put?: never;
@@ -4312,7 +4689,7 @@ export interface paths {
         put?: never;
         /**
          * Create Expert
-         * @description K-bilgi: an expert at once - the role, its knowledge on the project's Knowledge page, and the
+         * @description An expert at once - the role, its knowledge on the project's Knowledge page, and the
          *     role using it in full; all or nothing (a name taken leaves no knowledge behind).
          */
         post: operations["create_expert_api_roles_experts_post"];
@@ -4379,11 +4756,19 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Role */
+        /**
+         * Delete Role
+         * @description Delete a role of the user's; 409 for a built-in role or a team's lead.
+         */
         delete: operations["delete_role_api_roles__role_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Role */
+        /**
+         * Patch Role
+         * @description Change a role: its name, words, tools, model, limits, kind, tier rule, teams, MCP servers
+         *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
+         *     refused; 409 for a name already taken.
+         */
         patch: operations["patch_role_api_roles__role_id__patch"];
         trace?: never;
     };
@@ -4456,7 +4841,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reset Role */
+        /**
+         * Reset Role
+         * @description Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
+         *     limits, MCP server or skill of the user's; 409 for any other role.
+         */
         post: operations["reset_role_api_roles__role_id__reset_post"];
         delete?: never;
         options?: never;
@@ -4473,7 +4862,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel Run */
+        /**
+         * Cancel Run
+         * @description Stop a turn that has not ended; 409 where it has already finished.
+         */
         post: operations["cancel_run_api_runs__run_id__cancel_post"];
         delete?: never;
         options?: never;
@@ -4492,7 +4884,7 @@ export interface paths {
         put?: never;
         /**
          * Put Back Check
-         * @description CL-329 Put back: the files that changed while KOLONİ's own run of this turn went on, as
+         * @description Put back: the files that changed while KOLONİ's own run of this turn went on, as
          *     they were when it started - each only where it is still as the run left it (the user's
          *     click; KOLONİ never puts one back by itself). What was put back, and what not with why.
          */
@@ -4514,7 +4906,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Check
-         * @description "Stop this check" (kanıtlı bitiş S6): the turn's test run that runs now - its related
+         * @description "Stop this check": the turn's test run that runs now - its related
          *     tests while the answer waits, or its whole suite gone on after the answer - is stopped; what
          *     finished stays. The user's, from the app's own page, at every level.
          */
@@ -4536,7 +4928,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Ci
-         * @description S8 (decision 3) "Run these": the CI lines this turn's row showed are approved - exactly
+         * @description "Run these": the CI lines this turn's row showed are approved - exactly
          *     those, the user's own approval from the app's page; the end check runs them from the next
          *     change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
          *     on this turn's row, be the project's offer still, and its workflow files be as they are now -
@@ -4560,7 +4952,7 @@ export interface paths {
         put?: never;
         /**
          * Fix Held
-         * @description S11 (decision 18) Fix it on a "Not taken in" row: the user's answer to its question starts
+         * @description Fix it on a "Not taken in" row: the user's answer to its question starts
          *     a turn that goes on in the kept work's copy - the row's own kept copy, still undecided (409:
          *     decided since - Take in anyway, then Fix it).
          */
@@ -4662,7 +5054,7 @@ export interface paths {
         };
         /**
          * Run Spent
-         * @description Task 6: what the turn cost so far, for the line over its chat (`usage.spend`): None where
+         * @description What the turn cost so far, for the line over its chat (`usage.spend`): None where
          *     nothing of it is priced - never a made-up zero; at least where a part of it is not.
          */
         get: operations["run_spent_api_runs__run_id__spent_get"];
@@ -4681,15 +5073,52 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Undo Ahead */
+        /**
+         * Undo Ahead
+         * @description What undoing this turn would do: what it would revert, skip and discard, and what stays.
+         *     Changes nothing.
+         */
         get: operations["undo_ahead_api_runs__run_id__undo_get"];
         put?: never;
-        /** Undo */
+        /**
+         * Undo
+         * @description Undo this turn: revert its applied changes, discard its kept working copies, and say what
+         *     could not be taken back. Only from the app's own page.
+         */
         post: operations["undo_api_runs__run_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settings
+         * @description The app's settings.
+         */
+        get: operations["get_settings_api_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Settings
+         * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
+         *     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
+         *     your secrets commands see, what is checked after a change, the budget and the limits, the
+         *     search and the notifications, what a new chat starts with - in every project and chat: the
+         *     user's to say from the app's own page, never a command's that an agent runs against the app's
+         *     address. Every open chat is told.
+         */
+        patch: operations["patch_settings_api_settings_patch"];
         trace?: never;
     };
     "/api/skills": {
@@ -4699,10 +5128,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Skills */
+        /**
+         * List Skills
+         * @description Every kept skill, oldest first.
+         */
         get: operations["list_skills_api_skills_get"];
         put?: never;
-        /** Add Skill */
+        /**
+         * Add Skill
+         * @description Keep a skill: a copy of the source, read again; 409 if it changed since the user read it
+         *     (`sha256`), or a skill of that name exists and `replace` is not set. A skill it replaces keeps
+         *     its switch, and the roles that named it name the new one.
+         */
         post: operations["add_skill_api_skills_post"];
         delete?: never;
         options?: never;
@@ -4741,11 +5178,18 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Skill */
+        /**
+         * Delete Skill
+         * @description Delete a kept skill and its copy, and its name from every role that named it.
+         */
         delete: operations["delete_skill_api_skills__skill_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Skill */
+        /**
+         * Patch Skill
+         * @description Give a skill's scripts leave to run unasked, or take it back, or switch the skill on or
+         *     off.
+         */
         patch: operations["patch_skill_api_skills__skill_id__patch"];
         trace?: never;
     };
@@ -4756,11 +5200,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Steps */
+        /**
+         * Steps
+         * @description The most steps one agent takes on a job: the user's setting, else the configured default.
+         */
         get: operations["steps_api_steps_get"];
         /**
          * Set Steps
-         * @description B-398: the most steps one agent takes on a job, in every project - the user's to say.
+         * @description The most steps one agent takes on a job, in every project - the user's to say.
          */
         put: operations["set_steps_api_steps_put"];
         post?: never;
@@ -4779,7 +5226,7 @@ export interface paths {
         };
         /**
          * Storage
-         * @description What KOLONİ's data takes, counted when asked (0.1.0-hijyen) - and the copies kept for the
+         * @description What KOLONİ's data takes, counted when asked - and the copies kept for the
          *     user's word, which only their Discard deletes (a trigger over its budget keeps one a firing).
          */
         get: operations["storage_api_storage_get"];
@@ -4801,11 +5248,23 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Story */
+        /**
+         * Delete Story
+         * @description Delete a story; its tasks stay, with no story. Its git branch is not deleted with it: the
+         *     chat it is in is told, for git to merge or drop.
+         */
         delete: operations["delete_story_api_stories__story_id__delete"];
         options?: never;
         head?: never;
-        /** Change Story */
+        /**
+         * Change Story
+         * @description Change a story: its title, goal (null takes it out of its goal), position, or close and
+         *     reopen it. 422 for a title nobody can see or one another story of the project has, or
+         *     another project's goal. A story is closed only once each of its tasks is done (409); where
+         *     its work waits on a git branch, closing it starts a turn in that branch's chat that merges
+         *     the branch or opens a pull request (409 while that chat is at work), and the story is done
+         *     once that went in.
+         */
         patch: operations["change_story_api_stories__story_id__patch"];
         trace?: never;
     };
@@ -4816,10 +5275,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Teams */
+        /**
+         * Teams
+         * @description Every team, oldest first.
+         */
         get: operations["teams_api_teams_get"];
         put?: never;
-        /** Create Team */
+        /**
+         * Create Team
+         * @description Make a team, with its own lead and the default stages; 409 for a name already taken.
+         */
         post: operations["create_team_api_teams_post"];
         delete?: never;
         options?: never;
@@ -4837,11 +5302,20 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Team */
+        /**
+         * Delete Team
+         * @description Delete a team and its lead. Its roles stay, and so do a chat's other rows: one with
+         *     no row left works with every team. It is no project's default for new chats any more.
+         */
         delete: operations["delete_team_api_teams__team_id__delete"];
         options?: never;
         head?: never;
-        /** Change Team */
+        /**
+         * Change Team
+         * @description Rename a team (its lead is renamed with it; 409 for a name already taken), switch its
+         *     lead on or off (`lead_on`), set whether its lead may pick (`lead_may_pick`), or set its default
+         *     recipe (null takes it away; 422 for a recipe that is not one of KOLONİ's).
+         */
         patch: operations["change_team_api_teams__team_id__patch"];
         trace?: never;
     };
@@ -4873,9 +5347,15 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Order Stages */
+        /**
+         * Order Stages
+         * @description Set the order of the team's stages: `order` names every stage, each once (422).
+         */
         put: operations["order_stages_api_teams__team_id__stages_put"];
-        /** Add Stage */
+        /**
+         * Add Stage
+         * @description Add a stage at the end of the team's.
+         */
         post: operations["add_stage_api_teams__team_id__stages_post"];
         delete?: never;
         options?: never;
@@ -4900,7 +5380,11 @@ export interface paths {
         delete: operations["delete_stage_api_teams__team_id__stages__stage_id__delete"];
         options?: never;
         head?: never;
-        /** Change Stage */
+        /**
+         * Change Stage
+         * @description Rename a stage, or set whether its roles work at once, side by side, or one after
+         *     another.
+         */
         patch: operations["change_stage_api_teams__team_id__stages__stage_id__patch"];
         trace?: never;
     };
@@ -4911,11 +5395,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Test Load */
+        /**
+         * Read Test Load
+         * @description How many of KOLONİ's own test runs go at once, and how many test processes each may start.
+         */
         get: operations["read_test_load_api_test_load_get"];
         /**
          * Set Test Load
-         * @description Kanıtlı bitiş S6: how many of KOLONİ's own test runs go at once, and how many test
+         * @description How many of KOLONİ's own test runs go at once, and how many test
          *     processes each may start - the user's to say (the machine's load). A run already going keeps
          *     what it had.
          */
@@ -4934,7 +5421,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Tiers */
+        /**
+         * Get Tiers
+         * @description Each tier's models in the user's order.
+         */
         get: operations["get_tiers_api_tiers_get"];
         /**
          * Put Tiers
@@ -4957,7 +5447,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve Call */
+        /**
+         * Approve Call
+         * @description Approve a tool call that waits on the user (new role, outside path, skill).
+         */
         post: operations["approve_call_api_tool_calls__call_id__approve_post"];
         delete?: never;
         options?: never;
@@ -4974,7 +5467,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject Call */
+        /**
+         * Reject Call
+         * @description Reject a tool call that waits on the user.
+         */
         post: operations["reject_call_api_tool_calls__call_id__reject_post"];
         delete?: never;
         options?: never;
@@ -4993,7 +5489,7 @@ export interface paths {
         put?: never;
         /**
          * Give Secret
-         * @description The user's word on an agent's ask for a secret (slice 91), from the app's own page:
+         * @description The user's word on an agent's ask for a secret, from the app's own page:
          *     its value - kept in memory for that turn's commands, never on record - or null for no.
          *     The answer is the call, which says only given or denied.
          */
@@ -5031,11 +5527,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Unattended Limits */
+        /**
+         * Unattended Limits
+         * @description How long a turn nobody watches may stand still, and how long such a turn works at most.
+         */
         get: operations["unattended_limits_api_unattended_get"];
         /**
          * Set Unattended
-         * @description B-413: how long a turn nobody watches may go with nothing moving, and how long a night's
+         * @description How long a turn nobody watches may go with nothing moving, and how long a night's
          *     job or a To-do task's turn works at most (null: no ceiling) - the user's to say.
          */
         put: operations["set_unattended_api_unattended_put"];
@@ -5062,6 +5561,8 @@ export interface paths {
          *     (`OwnRequest`) is counted like one more agent, under the provider and model that were
          *     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
          *     in the project) too, as "KOLONİ itself" - though not in one chat's or one turn's.
+         *     Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat; 422
+         *     for a `since` or `until` out of range.
          */
         get: operations["usage_api_usage_get"];
         put?: never;
@@ -5079,9 +5580,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Gemini */
+        /**
+         * Gemini
+         * @description The Gemini voice settings: whether a key is saved (never the key), the speech model, the
+         *     voice and the style.
+         */
         get: operations["gemini_api_voice_gemini_get"];
-        /** Set Gemini */
+        /**
+         * Set Gemini
+         * @description Change the Gemini voice settings, from the app's own page. All of it is checked before
+         *     anything is kept, and before Google is asked; a key Google does not accept is 422, one that
+         *     could not be checked now is kept with a note.
+         */
         put: operations["set_gemini_api_voice_gemini_put"];
         post?: never;
         delete?: never;
@@ -5099,7 +5609,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Say */
+        /**
+         * Say
+         * @description Read a text aloud with Gemini, as WAV. 409 where no key is saved; 502 where Gemini fails,
+         *     its message with the key left out.
+         */
         post: operations["say_api_voice_gemini_say_post"];
         delete?: never;
         options?: never;
@@ -5138,7 +5652,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject */
+        /**
+         * Reject
+         * @description Say no to a search or request an agent asked leave for.
+         */
         post: operations["reject_api_web_requests__request_id__reject_post"];
         delete?: never;
         options?: never;
@@ -5150,7 +5667,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AdvisorOut */
+        /**
+         * AdvisorOut
+         * @description The Advisor model setting: the user's choice and what may be chosen.
+         */
         AdvisorOut: {
             /** Choices */
             choices: components["schemas"]["JudgeChoice"][];
@@ -5300,7 +5820,10 @@ export interface components {
             /** Prefix */
             prefix: string;
         };
-        /** AllowedHostIn */
+        /**
+         * AllowedHostIn
+         * @description GETs to a host without asking, or (`kind` "page") a site; `ask_first`: asked every time.
+         */
         AllowedHostIn: {
             /**
              * Ask First
@@ -5342,21 +5865,241 @@ export interface components {
             /** Project Id */
             project_id: string | null;
         };
-        /** AnswerIn */
+        /**
+         * AnswerIn
+         * @description The user's answer to a question card.
+         */
         AnswerIn: {
             /** Answer */
             answer: string;
         };
         /**
          * AnswerLanguage
-         * @description K-cevap-dili: the language every agent writes in, one setting of the whole app; null is
+         * @description The language every agent writes in, one setting of the whole app; null is
          *     Auto (`memory.answer_in`).
          */
         AnswerLanguage: {
             /** Answer In */
             answer_in?: string | null;
         };
-        /** ApproveIn */
+        /**
+         * AppSettingsOut
+         * @description The app's settings as GET gives them, the same in every project and chat. A setting that
+         *     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
+         *     starts with.
+         */
+        AppSettingsOut: {
+            /**
+             * After Change
+             * @enum {string}
+             */
+            after_change: "check" | "tests" | "nothing";
+            /** After Change From Off */
+            after_change_from_off: boolean;
+            /** Auto Notes */
+            auto_notes: boolean;
+            /** Away Minutes */
+            away_minutes: number;
+            /** Canary */
+            canary: boolean;
+            /**
+             * Check Kinds
+             * @default {}
+             */
+            check_kinds: {
+                [key: string]: boolean;
+            };
+            /** Day Note At */
+            day_note_at: string | null;
+            /** Discussion Budget */
+            discussion_budget: number | null;
+            /** Disposable Deletes */
+            disposable_deletes: boolean;
+            /** Fix Rounds */
+            fix_rounds: number | null;
+            /**
+             * Full Auto Check
+             * @enum {string}
+             */
+            full_auto_check: "ask" | "judge";
+            /** Full Auto Judge */
+            full_auto_judge: boolean;
+            /** Git Commit */
+            git_commit: boolean;
+            /** Hide Secrets */
+            hide_secrets: boolean;
+            /**
+             * Judge Risky
+             * @enum {string}
+             */
+            judge_risky: "refuse" | "ask";
+            /** Judge Words */
+            judge_words: boolean;
+            /**
+             * Lead Work
+             * @enum {string}
+             */
+            lead_work: "delegates" | "decides" | "itself";
+            /** Longest Command */
+            longest_command: number;
+            /** Max Agents */
+            max_agents: number | null;
+            /** Monthly Budget */
+            monthly_budget: number | null;
+            /** New Chat Lead Auto */
+            new_chat_lead_auto: boolean;
+            /**
+             * New Chat Mode
+             * @enum {string}
+             */
+            new_chat_mode: "ask" | "auto_edit" | "full_auto";
+            /** New Chat Model Id */
+            new_chat_model_id: string | null;
+            /** New Chat Plan First */
+            new_chat_plan_first: boolean;
+            /** New Chat Provider Id */
+            new_chat_provider_id: string | null;
+            /** Notify Desktop */
+            notify_desktop: boolean;
+            /**
+             * Review Files
+             * @default 3
+             */
+            review_files: number;
+            /**
+             * Review Lines
+             * @default 80
+             */
+            review_lines: number;
+            /** Search Agy */
+            search_agy: boolean;
+            /**
+             * Search Order
+             * @enum {string}
+             */
+            search_order: "builtin" | "cli";
+            /** Search Url */
+            search_url: string | null;
+            /**
+             * Spawn Approval
+             * @enum {string}
+             */
+            spawn_approval: "auto" | "always" | "never";
+            /** Spawn Max Agents */
+            spawn_max_agents: number;
+            /** Spawn Max Depth */
+            spawn_max_depth: number;
+            /** Spawn Max Parallel */
+            spawn_max_parallel: number;
+            /** Stronger Model */
+            stronger_model: boolean;
+            /** Suggest Tasks */
+            suggest_tasks: boolean;
+            /**
+             * Suggest Tier
+             * @enum {string}
+             */
+            suggest_tier: "fast" | "balanced" | "strongest";
+            /** Turn Token Limit */
+            turn_token_limit: number | null;
+            /**
+             * When Away
+             * @enum {string}
+             */
+            when_away: "waits" | "lead";
+        };
+        /**
+         * AppSettingsPatch
+         * @description Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
+         *     budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+         *     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
+         *     not have is refused (422).
+         */
+        AppSettingsPatch: {
+            /** After Change */
+            after_change?: ("check" | "tests" | "nothing") | null;
+            /** Auto Notes */
+            auto_notes?: boolean | null;
+            /** Away Minutes */
+            away_minutes?: number | null;
+            /** Canary */
+            canary?: boolean | null;
+            /** Check Kinds */
+            check_kinds?: {
+                [key: string]: boolean;
+            } | null;
+            /** Day Note At */
+            day_note_at?: string | null;
+            /** Discussion Budget */
+            discussion_budget?: number | null;
+            /** Disposable Deletes */
+            disposable_deletes?: boolean | null;
+            /** Fix Rounds */
+            fix_rounds?: number | "until" | null;
+            /** Full Auto Judge */
+            full_auto_judge?: boolean | null;
+            /** Git Commit */
+            git_commit?: boolean | null;
+            /** Hide Secrets */
+            hide_secrets?: boolean | null;
+            /** Judge Risky */
+            judge_risky?: ("refuse" | "ask") | null;
+            /** Judge Words */
+            judge_words?: boolean | null;
+            /** Lead Work */
+            lead_work?: ("delegates" | "decides" | "itself") | null;
+            /** Longest Command */
+            longest_command?: number | null;
+            /** Max Agents */
+            max_agents?: number | null;
+            /** Monthly Budget */
+            monthly_budget?: number | null;
+            /** New Chat Lead Auto */
+            new_chat_lead_auto?: boolean | null;
+            /** New Chat Mode */
+            new_chat_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** New Chat Model Id */
+            new_chat_model_id?: string | null;
+            /** New Chat Plan First */
+            new_chat_plan_first?: boolean | null;
+            /** New Chat Provider Id */
+            new_chat_provider_id?: string | null;
+            /** Notify Desktop */
+            notify_desktop?: boolean | null;
+            /** Search Agy */
+            search_agy?: boolean | null;
+            /** Search Order */
+            search_order?: ("builtin" | "cli") | null;
+            /** Search Url */
+            search_url?: string | null;
+            /** Spawn Approval */
+            spawn_approval?: ("auto" | "always" | "never") | null;
+            /** Spawn Max Agents */
+            spawn_max_agents?: number | null;
+            /** Spawn Max Depth */
+            spawn_max_depth?: number | null;
+            /** Spawn Max Parallel */
+            spawn_max_parallel?: number | null;
+            /** Stronger Model */
+            stronger_model?: boolean | null;
+            /** Suggest Tasks */
+            suggest_tasks?: boolean | null;
+            /** Suggest Tier */
+            suggest_tier?: ("fast" | "balanced" | "strongest") | null;
+            /** Turn Token Limit */
+            turn_token_limit?: number | null;
+            /** When Away */
+            when_away?: ("waits" | "lead") | null;
+        };
+        /**
+         * ApproveIn
+         * @description The user's way of approving a command's card.
+         *     `remember` also adds the command's prefix to the conversation's allow list. `disposable` also
+         *     allows such deletes in every project from now on: only on a delete KOLONİ found disposable,
+         *     and with no rule. `remember_line` also never asks about this line again in this project
+         *     ("Don't ask about this line again here"): only on Full auto's judge's own card, and with no
+         *     rule.
+         */
         ApproveIn: {
             /**
              * Disposable
@@ -5374,7 +6117,10 @@ export interface components {
              */
             remember_line: boolean;
         };
-        /** AskFirstIn */
+        /**
+         * AskFirstIn
+         * @description Whether a site's rule asks first (`ask_first`).
+         */
         AskFirstIn: {
             /** Ask First */
             ask_first: boolean;
@@ -5394,7 +6140,7 @@ export interface components {
         };
         /**
          * AttachmentOut
-         * @description A file the user added to a message (slice 85b).
+         * @description A file the user added to a message.
          */
         AttachmentOut: {
             /** Conversation Id */
@@ -5469,10 +6215,11 @@ export interface components {
         };
         /**
          * AwayBranchOut
-         * @description 0.1.9: a job's branch as its turn left it (`away_branch.row`) - its name, its commit and
-         *     the branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
-         *     address (never its password) and what moved outside it meanwhile (H2); `why`: what git said
-         *     where it could not look at the branch; `gone`: git deleted it at its Take in or Discard.
+         * @description A job's branch as its turn left it (`away_branch.row`): its name, its commit and the
+         *     branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
+         *     address (never its password) and what moved outside it meanwhile. `why` is what git said
+         *     where it could not look at the branch; `gone` is true once git deleted it at its Take in or
+         *     Discard.
          */
         AwayBranchOut: {
             /** Checks */
@@ -5507,7 +6254,8 @@ export interface components {
         /**
          * AwayGoIn
          * @description The user's Go away (☾ Away): the To-do tasks ticked, the panel's order of the list, the
-         *     places kept out and the limits - none unless named.
+         *     places kept out, the limits - none unless named: `until` (HH:MM) and `money` null - and
+         *     `word`, the user's word for tonight, read by each job and by the night's judge.
          */
         AwayGoIn: {
             /**
@@ -5529,12 +6277,14 @@ export interface components {
             task_ids: string[];
             /** Until */
             until?: string | null;
+            /** Word */
+            word?: string | null;
         };
         /**
          * AwayJobOut
-         * @description A job of the card, and once started how it stands: next (not started), working,
-         *     waits, done, failed or stopped (cut by the night's time, money or Stop all: B-148); `why`
-         *     says why it waits, failed or stopped.
+         * @description A job of the card, and once started how it stands: next (not started), working, waits,
+         *     done, failed or stopped (cut by the night's time, money or Stop all). `why` says why it
+         *     waits, failed or stopped.
          */
         AwayJobOut: {
             /**
@@ -5622,7 +6372,7 @@ export interface components {
         };
         /**
          * AwayOut
-         * @description ☾ Away (`app.away`): the Orchestrator's offer ("planned"), or the user's Go away and
+         * @description ☾ Away (`app.nights.away`): the Orchestrator's offer ("planned"), or the user's Go away and
          *     what came of it.
          */
         AwayOut: {
@@ -5683,8 +6433,14 @@ export interface components {
             until: string | null;
             /** Why */
             why: string | null;
+            /** Word */
+            word?: string | null;
         };
-        /** AwayTried */
+        /**
+         * AwayTried
+         * @description Something a job tried or changed in a place the user kept out (`AwayOut.tried` and
+         *     `slipped`): `what` says what, and `task_id` is the To-do task of that job, None for none.
+         */
         AwayTried: {
             /** Task Id */
             task_id: string | null;
@@ -5698,6 +6454,8 @@ export interface components {
         BacklogDoIn: {
             /** Conversation Id */
             conversation_id?: string | null;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Task Ids */
             task_ids: string[];
         };
@@ -5749,6 +6507,14 @@ export interface components {
             /** Why */
             why: string | null;
         };
+        /**
+         * BacklogFixIn
+         * @description Fix it on a stuck task's card, in its chat.
+         */
+        BacklogFixIn: {
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+        };
         /** BacklogPoOut */
         BacklogPoOut: {
             /** Chat */
@@ -5770,7 +6536,10 @@ export interface components {
             /** Why */
             why: string;
         };
-        /** BacklogTaskIn */
+        /**
+         * BacklogTaskIn
+         * @description A new To-do task: its title and, optionally, detail, criteria, priority, story and kind.
+         */
         BacklogTaskIn: {
             /** Criteria */
             criteria?: string | null;
@@ -5795,7 +6564,7 @@ export interface components {
         };
         /**
          * BacklogTaskOut
-         * @description A task of a project's backlog (`app.backlog`).
+         * @description A task of a project's backlog (`app.todo.backlog`).
          */
         BacklogTaskOut: {
             /**
@@ -5980,7 +6749,10 @@ export interface components {
             /** Running */
             running: number;
         };
-        /** BoardPostIn */
+        /**
+         * BoardPostIn
+         * @description A note the user adds to a turn's shared notebook.
+         */
         BoardPostIn: {
             /** Content */
             content: string;
@@ -6049,13 +6821,15 @@ export interface components {
         };
         /**
          * BudgetOut
-         * @description This calendar month's spend of a project at the user's prices, against its budget.
+         * @description This calendar month's spend of all of KOLONİ at the user's prices, against its budget.
          */
         BudgetOut: {
             /** At Least */
             at_least: boolean;
             /** Budget */
             budget: number | null;
+            /** Currencies */
+            currencies: string[];
             /** Currency */
             currency: string | null;
             /** Over */
@@ -6076,7 +6850,7 @@ export interface components {
         };
         /**
          * BuiltinToolOut
-         * @description One of KOLONİ's own tools the Tools page switches (slice 61).
+         * @description One of KOLONİ's own tools the Tools page switches.
          */
         BuiltinToolOut: {
             /** Name */
@@ -6164,7 +6938,10 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
-        /** CategoryIn */
+        /**
+         * CategoryIn
+         * @description A new role category: its name and colour.
+         */
         CategoryIn: {
             /**
              * Colour
@@ -6174,7 +6951,10 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** CategoryOrder */
+        /**
+         * CategoryOrder
+         * @description The new order of all the categories, by key.
+         */
         CategoryOrder: {
             /** Order */
             order: string[];
@@ -6191,7 +6971,10 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** CategoryPatch */
+        /**
+         * CategoryPatch
+         * @description Changes to a category; each field left out is kept.
+         */
         CategoryPatch: {
             /** Colour */
             colour?: ("violet" | "amber" | "green" | "blue" | "rose" | "teal" | "brown" | "olive") | null;
@@ -6216,6 +6999,8 @@ export interface components {
              * @enum {string}
              */
             kind: "task" | "report" | "message" | "reply" | "note" | "findings";
+            /** Record */
+            record?: string | null;
             /** Run Id */
             run_id: string;
             /** To Agent Id */
@@ -6223,7 +7008,7 @@ export interface components {
         };
         /**
          * ChatRulesOut
-         * @description What runs without asking in one chat of a project (tek-ev: Settings › This project).
+         * @description What runs without asking in one chat of a project (the Project page's).
          */
         ChatRulesOut: {
             /** Commands */
@@ -6334,7 +7119,7 @@ export interface components {
         };
         /**
          * CheckedPass
-         * @description One pass of KOLONİ's checks of a turn (`app.proof.new_pass`), as it happened:
+         * @description One pass of KOLONİ's checks of a turn (`app.checked.proof.new_pass`), as it happened:
          *     the canvas draws its loop from these, never from the order agents were opened in.
          */
         CheckedPass: {
@@ -6362,14 +7147,12 @@ export interface components {
         };
         /**
          * CheckedRow
-         * @description One line of a turn's Checked section (`app.proof.Row`).
+         * @description One line of a turn's Checked section (`app.checked.proof.Row`).
          */
         CheckedRow: {
             /** Command */
             command: string | null;
             counts?: components["schemas"]["CheckedCounts"] | null;
-            /** Guessed */
-            guessed: boolean;
             /** Kind */
             kind: string;
             /** Merge Id */
@@ -6390,7 +7173,10 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** CiApproveIn */
+        /**
+         * CiApproveIn
+         * @description The user's approval of the offer Run these, named by `offer`: only it is approved.
+         */
         CiApproveIn: {
             /** Offer */
             offer: string;
@@ -6417,7 +7203,10 @@ export interface components {
             /** Script */
             script: string;
         };
-        /** CommandOut */
+        /**
+         * CommandOut
+         * @description One command record as the API gives it, with its card's wording.
+         */
         CommandOut: {
             /** Agent Id */
             agent_id: string;
@@ -6480,6 +7269,11 @@ export interface components {
             timeout_seconds: number;
             /** Tool Call Id */
             tool_call_id: string | null;
+            /**
+             * Use It
+             * @default false
+             */
+            use_it: boolean;
             /** Web Off */
             web_off: boolean;
         };
@@ -6497,7 +7291,10 @@ export interface components {
             /** Run Id */
             run_id: string;
         };
-        /** CompareIn */
+        /**
+         * CompareIn
+         * @description Ask the same message of two models side by side: exactly two `sides`.
+         */
         CompareIn: {
             /** Content */
             content: string;
@@ -6511,6 +7308,8 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Sides */
             sides: components["schemas"]["CompareSideIn"][];
             /** Topic Id */
@@ -6576,10 +7375,25 @@ export interface components {
             /** Run Ids */
             run_ids: string[];
         };
-        /** ConversationIn */
+        /**
+         * ConversationIn
+         * @description A new chat: as `NewChatIn`, and the folder (`project_id`) it is made in; none: plain.
+         */
         ConversationIn: {
+            /** Lead Auto */
+            lead_auto?: boolean | null;
+            /** Lead Effort */
+            lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Permission Mode */
+            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** Plan First */
+            plan_first?: boolean | null;
             /** Project Id */
             project_id?: string | null;
+            /** Provider Id */
+            provider_id?: string | null;
         };
         /**
          * ConversationListed
@@ -6592,16 +7406,12 @@ export interface components {
             also_in: string[];
             /** Archived At */
             archived_at: string | null;
-            /** Away Minutes */
-            away_minutes: number;
             backlog_task: components["schemas"]["ListedBacklogTask"] | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Discussion Budget */
-            discussion_budget: number | null;
             /** Id */
             id: string;
             /** Kept */
@@ -6610,13 +7420,6 @@ export interface components {
             lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Lead Hands Code */
-            lead_hands_code: boolean;
-            /**
-             * Lead Work
-             * @enum {string}
-             */
-            lead_work: "delegates" | "decides" | "itself";
             /** Model Id */
             model_id: string | null;
             /** Page Scripts */
@@ -6636,17 +7439,6 @@ export interface components {
             provider_id: string | null;
             /** Read In */
             read_in: string[];
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
-            /** Spawn Max Agents */
-            spawn_max_agents: number;
-            /** Spawn Max Depth */
-            spawn_max_depth: number;
-            /** Spawn Max Parallel */
-            spawn_max_parallel: number;
             /** Teams */
             teams: components["schemas"]["ChatTeamOut"][];
             /**
@@ -6661,11 +7453,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /**
-             * When Away
-             * @enum {string}
-             */
-            when_away: "waits" | "lead";
             /** Wrote */
             wrote: boolean;
         };
@@ -6677,28 +7464,17 @@ export interface components {
             also_in: string[];
             /** Archived At */
             archived_at: string | null;
-            /** Away Minutes */
-            away_minutes: number;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Discussion Budget */
-            discussion_budget: number | null;
             /** Id */
             id: string;
             /** Lead Auto */
             lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Lead Hands Code */
-            lead_hands_code: boolean;
-            /**
-             * Lead Work
-             * @enum {string}
-             */
-            lead_work: "delegates" | "decides" | "itself";
             /** Model Id */
             model_id: string | null;
             /** Page Scripts */
@@ -6718,17 +7494,6 @@ export interface components {
             provider_id: string | null;
             /** Read In */
             read_in: string[];
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
-            /** Spawn Max Agents */
-            spawn_max_agents: number;
-            /** Spawn Max Depth */
-            spawn_max_depth: number;
-            /** Spawn Max Parallel */
-            spawn_max_parallel: number;
             /** Teams */
             teams: components["schemas"]["ChatTeamOut"][];
             /**
@@ -6743,13 +7508,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /**
-             * When Away
-             * @enum {string}
-             */
-            when_away: "waits" | "lead";
         };
-        /** ConversationPatch */
+        /**
+         * ConversationPatch
+         * @description A chat's changes (a field left out is kept). An app setting (`PATCH /api/settings`) sent here
+         *     is refused, not dropped unsaid - all but `after_change`, which a chat keeps of its own - and so
+         *     is the old `lead_hands_code`.
+         */
         ConversationPatch: {
             /** After Change */
             after_change?: ("off" | "on") | null;
@@ -6757,18 +7522,10 @@ export interface components {
             also_in?: string[] | null;
             /** Archived */
             archived?: boolean | null;
-            /** Away Minutes */
-            away_minutes?: number | null;
-            /** Discussion Budget */
-            discussion_budget?: number | null;
             /** Lead Auto */
             lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Lead Hands Code */
-            lead_hands_code?: boolean | null;
-            /** Lead Work */
-            lead_work?: ("delegates" | "decides" | "itself") | null;
             /** Model Id */
             model_id?: string | null;
             /** Page Scripts */
@@ -6785,24 +7542,17 @@ export interface components {
             provider_id?: string | null;
             /** Read In */
             read_in?: string[] | null;
-            /** Spawn Approval */
-            spawn_approval?: ("auto" | "always" | "never") | null;
-            /** Spawn Max Agents */
-            spawn_max_agents?: number | null;
-            /** Spawn Max Depth */
-            spawn_max_depth?: number | null;
-            /** Spawn Max Parallel */
-            spawn_max_parallel?: number | null;
             /** Teams */
             teams?: components["schemas"]["ChatTeamIn"][] | null;
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
             /** Title */
             title?: string | null;
-            /** When Away */
-            when_away?: ("waits" | "lead") | null;
         };
-        /** ConversationUsage */
+        /**
+         * ConversationUsage
+         * @description What the agents of one chat reported.
+         */
         ConversationUsage: {
             /** Agents */
             agents: number;
@@ -6828,7 +7578,7 @@ export interface components {
         };
         /**
          * ConversationsDeleteIn
-         * @description Archived conversations to delete (slice 76); the page sends more in parts of 500.
+         * @description Archived conversations to delete (at most 500); the page sends more in parts.
          */
         ConversationsDeleteIn: {
             /** Ids */
@@ -6951,7 +7701,7 @@ export interface components {
         };
         /**
          * DayOut
-         * @description A project's day, counted from the record (slice 56): no model is asked.
+         * @description A project's day, counted from the record: no model is asked.
          */
         DayOut: {
             /** Agents */
@@ -6974,7 +7724,10 @@ export interface components {
             /** Waiting */
             waiting: number;
         };
-        /** DayUsage */
+        /**
+         * DayUsage
+         * @description What the agents of one day reported.
+         */
         DayUsage: {
             /** Agents */
             agents: number;
@@ -7021,7 +7774,12 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** DecideIn */
+        /**
+         * DecideIn
+         * @description The user's word on a parked row: run, reject or answer (`answer` for an answer). On a
+         *     push's row, `tip` is the commit the row showed - a Run of another commit is 409 - and `seen`
+         *     the notes its first Run answered with 409, which the user saw, sent with its second Run.
+         */
         DecideIn: {
             /** Answer */
             answer?: string | null;
@@ -7105,7 +7863,11 @@ export interface components {
              */
             kind: "question" | "command" | "task" | "agent" | "noted";
         };
-        /** DecisionLog */
+        /**
+         * DecisionLog
+         * @description The decisions made for the user in a period: the newest `rows`, and how many the judge
+         *     found fine.
+         */
         DecisionLog: {
             /** Judge Fine */
             judge_fine: number;
@@ -7119,7 +7881,7 @@ export interface components {
         };
         /**
          * DiagramPictureIn
-         * @description K-drawio: the user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
+         * @description The user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
          *     diagram at `path`, base64; it is written beside it, by its name.
          */
         DiagramPictureIn: {
@@ -7178,7 +7940,10 @@ export interface components {
             /** Topic */
             topic: string;
         };
-        /** DiscussionPostIn */
+        /**
+         * DiscussionPostIn
+         * @description A post the user adds to a discussion.
+         */
         DiscussionPostIn: {
             /** Content */
             content: string;
@@ -7210,7 +7975,7 @@ export interface components {
         };
         /**
          * DisposableOut
-         * @description Coordination §4: what of a command KOLONİ found disposable ("build folder dist; branch
+         * @description What of a command KOLONİ found disposable ("build folder dist; branch
          *     old"), and whether it ran without a card for that (`unasked`).
          */
         DisposableOut: {
@@ -7233,7 +7998,7 @@ export interface components {
         };
         /**
          * ExperimentalClis
-         * @description 0.1.8: whether the Models page offers what is experimental - agy, and Codex run one step
+         * @description Whether the Models page offers what is experimental - agy, and Codex run one step
          *     at a time (`providers.EXPERIMENTAL_FLAG`). Off by default; a provider already set so runs.
          */
         ExperimentalClis: {
@@ -7242,7 +8007,7 @@ export interface components {
         };
         /**
          * ExpertIn
-         * @description K-bilgi: a new expert - its role, and its knowledge in this project.
+         * @description A new expert - its role, and its knowledge in this project.
          */
         ExpertIn: {
             knowledge: components["schemas"]["Knowledge"];
@@ -7252,13 +8017,16 @@ export interface components {
         };
         /**
          * FileChangeDiffOut
-         * @description A change's diff with the whole file around it: read when a fold is opened (slice 42a).
+         * @description A change's diff with the whole file around it: read when a fold is opened.
          */
         FileChangeDiffOut: {
             /** Diff */
             diff: string;
         };
-        /** FileChangeOut */
+        /**
+         * FileChangeOut
+         * @description One file change of a turn, with its diff and where it stands (`status`).
+         */
         FileChangeOut: {
             /** Additions */
             additions: number;
@@ -7308,7 +8076,7 @@ export interface components {
         };
         /**
          * FileHistoryOut
-         * @description One of the last works on a file of the project (K-devir-4): the agent, when, what it
+         * @description One of the last works on a file of the project: the agent, when, what it
          *     did and whether that is in the project, in `handoff._STATUS`'s words.
          */
         FileHistoryOut: {
@@ -7381,7 +8149,7 @@ export interface components {
         };
         /**
          * FindingOut
-         * @description One line of a report's Findings section (slice 84c), for the role that should take it.
+         * @description One line of a report's Findings section, for the role that should take it.
          */
         FindingOut: {
             /**
@@ -7406,7 +8174,7 @@ export interface components {
         };
         /**
          * FolderBrowseOut
-         * @description One folder for the folder picker (slice 86a), as it really is.
+         * @description One folder for the folder picker, as it really is.
          */
         FolderBrowseOut: {
             /** Entries */
@@ -7455,7 +8223,10 @@ export interface components {
             /** Frameable */
             frameable: boolean | null;
         };
-        /** FromWordsOut */
+        /**
+         * FromWordsOut
+         * @description How the Orchestrator treats a preference the user states in their words: "add" or "ask".
+         */
         FromWordsOut: {
             /**
              * Mode
@@ -7463,7 +8234,10 @@ export interface components {
              */
             mode: "add" | "ask";
         };
-        /** GeminiSayIn */
+        /**
+         * GeminiSayIn
+         * @description A text to be read aloud with Gemini.
+         */
         GeminiSayIn: {
             /** Style */
             style?: string | null;
@@ -7472,7 +8246,10 @@ export interface components {
             /** Voice */
             voice?: string | null;
         };
-        /** GeminiVoiceIn */
+        /**
+         * GeminiVoiceIn
+         * @description Changes to the Gemini voice settings; None keeps a value, "" removes a saved key or style.
+         */
         GeminiVoiceIn: {
             /** Api Key */
             api_key?: string | null;
@@ -7485,7 +8262,7 @@ export interface components {
         };
         /**
          * GeminiVoiceOut
-         * @description Reading aloud with Gemini (slice 32e): whether a key is saved - never the key.
+         * @description Reading aloud with Gemini: whether a key is saved - never the key.
          */
         GeminiVoiceOut: {
             /** Has Key */
@@ -7505,7 +8282,7 @@ export interface components {
          *     (`behind`) - None with no commit to count from, or past the ones counted -, whether it is
          *     joined (merged into the project's branch), its worktree's folder, and its last commit:
          *     short id, subject (the repository's words) and time. `ref`: its full name, as it is asked
-         *     for (K-dallar); `remote`: a remote-tracking one, as last fetched.
+         *     for; `remote`: a remote-tracking one, as last fetched.
          */
         GitBranchOut: {
             /** Ahead */
@@ -7547,9 +8324,8 @@ export interface components {
         };
         /**
          * GitChangeOut
-         * @description A file changed in the working tree and not committed, for the Workspace's Changes tab
-         *     (K-degisenler): its path from the project, and git's letter - M, A, D, R (by its new
-         *     path), ? untracked.
+         * @description A file changed in the working tree and not committed, for the Workspace's Changes tab: its
+         *     path from the project, and git's letter - M, A, D, R (by its new path), ? untracked.
          */
         GitChangeOut: {
             /** Path */
@@ -7562,8 +8338,8 @@ export interface components {
         };
         /**
          * GitCommitIn
-         * @description `anyway`: the user was asked about the work under way (`GitCommitOut.busy`). `hooks`
-         *     False: without the repository's commit hooks.
+         * @description Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+         *     `hooks` False: without the repository's commit hooks.
          */
         GitCommitIn: {
             /**
@@ -7621,7 +8397,8 @@ export interface components {
         };
         /**
          * GitDiscardIn
-         * @description `for_good`: the user was asked about what cannot be brought back (`not_kept`).
+         * @description Discard files. `for_good`: the user was asked about what cannot be brought back
+         *     (`not_kept`).
          */
         GitDiscardIn: {
             /**
@@ -7692,7 +8469,11 @@ export interface components {
             /** Was */
             was?: string | null;
         };
-        /** GitIdentity */
+        /**
+         * GitIdentity
+         * @description The user's name and e-mail as git takes them in this repository, from any of its settings;
+         *     a PUT sets them with `git config --local`.
+         */
         GitIdentity: {
             /** Email */
             email: string;
@@ -7701,10 +8482,9 @@ export interface components {
         };
         /**
          * GitOut
-         * @description The project's git, read only (slice 70): its branch ("" where HEAD is on none), how
-         *     many files are changed and not committed, its worktrees and other branches, what
-         *     agents said with report_git, and whether what is taken from a copy is offered for a
-         *     commit (the project's setting).
+         * @description The project's git, read only: its branch ("" where HEAD is on none), how many files are
+         *     changed and not committed, its worktrees and other branches, what agents said with report_git,
+         *     and whether what is taken from a copy is offered for a commit (`commit`: an app setting).
          */
         GitOut: {
             /** Branch */
@@ -7723,15 +8503,18 @@ export interface components {
             /** Worktrees */
             worktrees: components["schemas"]["GitWorktreeOut"][];
         };
-        /** GitPathsIn */
+        /**
+         * GitPathsIn
+         * @description A request naming the files it is about: at least one path, at most `MOST_PATHS`.
+         */
         GitPathsIn: {
             /** Paths */
             paths: string[];
         };
         /**
          * GitPullIn
-         * @description `rebase`: put your own commits onto what the upstream has, where a plain step forward
-         *     is not possible.
+         * @description Pull. `rebase`: put your own commits onto what the upstream has, where a plain step
+         *     forward is not possible.
          */
         GitPullIn: {
             /**
@@ -7742,8 +8525,8 @@ export interface components {
         };
         /**
          * GitPushIn
-         * @description `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said yes -
-         *     to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
+         * @description Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
+         *     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
          *     place opens no other.
          */
         GitPushIn: {
@@ -7793,7 +8576,8 @@ export interface components {
         };
         /**
          * GitStageIn
-         * @description `secrets_too`: the user was asked about the secrets among them (`GitStagedOut.left_out`).
+         * @description Stage files. `secrets_too`: the user was asked about the secrets among them
+         *     (`GitStagedOut.left_out`).
          */
         GitStageIn: {
             /** Paths */
@@ -7806,7 +8590,8 @@ export interface components {
         };
         /**
          * GitStagedOut
-         * @description `left_out`: the secrets by their names that were not staged - ask, and send them again.
+         * @description What staging did. `left_out`: the secrets by their names that were not staged - ask, and
+         *     send them again.
          */
         GitStagedOut: {
             /** Left Out */
@@ -7814,7 +8599,7 @@ export interface components {
         };
         /**
          * GitStashIn
-         * @description Set aside what changed; `untracked`: the new files too.
+         * @description Stash: set aside what changed, with a `message`; `untracked`: the new files too.
          */
         GitStashIn: {
             /**
@@ -7845,7 +8630,8 @@ export interface components {
         };
         /**
          * GitStashPickIn
-         * @description A stash, by the commit it is; `pop`: drop it once it went back on cleanly.
+         * @description A stash, by the commit it is (`sha`), to apply or drop; `pop` (apply): drop it once it went
+         *     back on cleanly.
          */
         GitStashPickIn: {
             /**
@@ -7898,7 +8684,7 @@ export interface components {
         };
         /**
          * GitSwitchIn
-         * @description K-dallar: the project's branch to switch to - or, `new`, to make where it stands.
+         * @description The project's branch to switch to - or, `new`, to make where it stands.
          */
         GitSwitchIn: {
             /** Name */
@@ -7945,7 +8731,7 @@ export interface components {
         };
         /**
          * GoalOut
-         * @description 0.1.8: a goal of a project's To-do, and how many of its stories are done (closed).
+         * @description A goal of a project's To-do, and how many of its stories are done (closed).
          */
         GoalOut: {
             /**
@@ -7978,7 +8764,7 @@ export interface components {
         };
         /**
          * HandedOut
-         * @description B-366: one of the agents whose work an agent's briefing carried (`Agent.handed_from`),
+         * @description One of the agents whose work an agent's briefing carried (`Agent.handed_from`),
          *     with its name and its chat - one of another chat too, which that chat's page does not hold.
          */
         HandedOut: {
@@ -8029,12 +8815,17 @@ export interface components {
             /** Tools Supported */
             tools_supported: boolean | null;
         };
-        /** HeldFixIn */
+        /**
+         * HeldFixIn
+         * @description The user's answer (`reply`) to a "Not taken in" row's question, for its kept copy.
+         */
         HeldFixIn: {
             /** Merge Id */
             merge_id: string;
             /** Reply */
             reply: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * HistoryCount
@@ -8130,7 +8921,10 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** JudgeChoice */
+        /**
+         * JudgeChoice
+         * @description A model that may be chosen, with the tier it is of.
+         */
         JudgeChoice: {
             /** Cli */
             cli: boolean;
@@ -8145,14 +8939,21 @@ export interface components {
             /** Tier */
             tier: string;
         };
-        /** JudgeIn */
+        /**
+         * JudgeIn
+         * @description The user's choice of Judge (or Advisor) model; both null: none.
+         */
         JudgeIn: {
             /** Model Id */
             model_id?: string | null;
             /** Provider Id */
             provider_id?: string | null;
         };
-        /** JudgeModel */
+        /**
+         * JudgeModel
+         * @description A model a judge may ask: its provider and name, whether it is a CLI, and whether it
+         *     runs as its measurement of Check what I said first passed.
+         */
         JudgeModel: {
             /** Cli */
             cli: boolean;
@@ -8165,7 +8966,11 @@ export interface components {
             /** Provider Name */
             provider_name: string;
         };
-        /** JudgeOut */
+        /**
+         * JudgeOut
+         * @description The Judge model setting: the user's choice, whom the judges ask now, and what may be
+         *     chosen.
+         */
         JudgeOut: {
             /** Choices */
             choices: components["schemas"]["JudgeChoice"][];
@@ -8177,18 +8982,20 @@ export interface components {
         };
         /**
          * Judged
-         * @description K-yargic: what the check of the user's words said of a command at Full auto: it ran with
-         *     no card ("run": on `quote`, a line of the user's found in `source`), it was not run and its
-         *     agent told that line ("refuse"), or it was asked ("ask"; `why`, the check's own sentence where
-         *     it said so). `model`: who was asked; `seen`: the user's OK on one that ran or was not run
-         *     (Decided for you). Full auto's judge's (`kind` "risk"): "fine", it ran; "risky", its card -
-         *     `why`, the judge's sentence, or KOLONİ's where it was not asked or gave no answer to go by
-         *     (`model` then "" where none was asked); "refuse", not run, its agent told the judge's sentence
-         *     (the project's Refuse and go on; `seen` as above). Since §8 the check of the user's words is
-         *     the judge's too, `kind` "words" ("" on a record from before 0.1.9). K5 (0.1.10): `kind` "said",
-         *     an "ask" whose card quotes the sentence of the user's own message (`quote`, `source`
-         *     "message") that asked for this push, pull request or merge (`judge.asked_for`) - which of
-         *     them, `action` (its card's verb; none on any other record).
+         * @description What KOLONİ's check of the user's words, or Full auto's judge, said of one command.
+         *     At Full auto the judge also checks the user's words: `kind` "words" ("" on a record from
+         *     before 0.1.9). Its `verdict` is "run" (the command ran with no card, on `quote`, a line of the
+         *     user's found in `source`), "refuse" (it was not run and its agent was told that line) or "ask"
+         *     (it was asked; `why` is the check's own sentence where it said so). Full auto's judge is `kind`
+         *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
+         *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
+         *     where none was asked) or "refuse" (not run; its agent was told the judge's sentence - the
+         *     app's setting Refuse and go on). `kind` "said" is a verdict "ask" - the command still got its
+         *     card, one click - whose card quotes the sentence of the user's own message in this turn
+         *     (`quote`, `source` "message") that asked for this push, pull request or merge
+         *     (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any other
+         *     record. `model` is who was asked; `seen` is the user's OK on a command that ran or was not
+         *     run (Decided for you).
          */
         Judged: {
             /** Action */
@@ -8254,9 +9061,9 @@ export interface components {
         };
         /**
          * Knowledge
-         * @description K-uzman: what an expert knows - each source an http(s) address, a path in the project
+         * @description What an expert knows - each source an http(s) address, a path in the project
          *     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-         *     `app.knowledge.checked`; or only "code:", the project's code, scanned (K-bilgi 8).
+         *     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned.
          */
         Knowledge: {
             learn_with?: components["schemas"]["LearnWith"] | null;
@@ -8289,7 +9096,10 @@ export interface components {
              */
             weekly: boolean;
         };
-        /** KnowledgeCopyIn */
+        /**
+         * KnowledgeCopyIn
+         * @description Copy a knowledge from `project_id` to `to_project_id`; `replace`: over one already there.
+         */
         KnowledgeCopyIn: {
             /** Project Id */
             project_id: string;
@@ -8303,7 +9113,7 @@ export interface components {
         };
         /**
          * KnowledgeOut
-         * @description K-bilgi: a knowledge on the project's Knowledge page, and how it stands there.
+         * @description A knowledge on the project's Knowledge page, and how it stands there.
          */
         KnowledgeOut: {
             /** Id */
@@ -8376,7 +9186,7 @@ export interface components {
         };
         /**
          * KnowsOut
-         * @description K-bilgi: a knowledge a role uses: in full (an expert in it) or as a map.
+         * @description A knowledge a role uses: in full (an expert in it) or as a map.
          */
         KnowsOut: {
             /** Knowledge Id */
@@ -8393,7 +9203,7 @@ export interface components {
         };
         /**
          * KoloniAsks
-         * @description What a folder's .koloni/settings.json may say (slice 86c): checked by this very type as
+         * @description What a folder's .koloni/settings.json may say: checked by this very type as
          *     it is read (`koloni.settings`), so what is shown and what is used cannot differ. A null
          *     is not one: the record holds none for these.
          */
@@ -8407,15 +9217,10 @@ export interface components {
              * @enum {string}
              */
             exec_location?: "host" | "docker";
-            /**
-             * Search Order
-             * @enum {string}
-             */
-            search_order?: "builtin" | "cli";
         };
         /**
          * KoloniOut
-         * @description The folder's `.koloni/` (slice 86c), kept in git with it.
+         * @description The folder's `.koloni/`, kept in git with it.
          */
         KoloniOut: {
             asks: components["schemas"]["KoloniAsks"];
@@ -8467,6 +9272,8 @@ export interface components {
             over_budget: boolean;
             /** Project Id */
             project_id: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -8524,7 +9331,7 @@ export interface components {
         };
         /**
          * LearnedCode
-         * @description K-bilgi-repo: what a repository's code came to - its files scanned (no model) and their
+         * @description What a repository's code came to - its files scanned (no model) and their
          *     names, its code files ranked for the guide, those in it, those read and left for the money,
          *     and what stopped the reading (None: nothing - all of them are in).
          */
@@ -8629,7 +9436,7 @@ export interface components {
         };
         /**
          * ListedBacklogTask
-         * @description The To-do list's task a chat works on (K-backlog-sohbet).
+         * @description The To-do list's task a chat works on.
          */
         ListedBacklogTask: {
             /** Id */
@@ -8658,7 +9465,7 @@ export interface components {
         };
         /**
          * LocalServerIn
-         * @description The model server on this machine, as the Models page sets it (slice 64): the program
+         * @description The model server on this machine, as the Models page sets it: the program
          *     and its arguments, one by one - never a line for a shell.
          */
         LocalServerIn: {
@@ -8669,9 +9476,8 @@ export interface components {
         };
         /**
          * LocalServerOut
-         * @description It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the
-         *     program's `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where
-         *     unknown.
+         * @description It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the program's
+         *     `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where unknown.
          */
         LocalServerOut: {
             /** Args */
@@ -9001,18 +9807,17 @@ export interface components {
         };
         /**
          * MergeBranchOut
-         * @description K-dal-takim: a line's work on its own git branch, on its way into the project's: the
-         *     branch, the one it merges into (None where git did not say), the files both changed that
-         *     git does not put together, the user's files in the way (uncommitted where the branch
-         *     changes them, or any staged), and why git did not say or merge. Merge waits while any.
-         *     D2: `resolve`, an agent may be asked to put the conflicts together (in the branch's
-         *     worktree); `way`, "pull_request" where the project's finished work goes as one;
-         *     `ask_way`, the card asks which way (the project's first finished branch with a GitHub
-         *     remote) - `pr_off`, why a pull request cannot be chosen now.
-         *     W-1: `taken_in`, whose Take in, in the folder and not committed, is among what is in the way
-         *     ((A).3); `started`, that the branch began from the user's last commit, not their folder as it
-         *     was, and why; `not_taken`, what of theirs its snapshot left out (a secret, a link) - both said,
-         *     never in the way (not in `note`, which the card counts so).
+         * @description A line's work on its own git branch, on its way into the project's: the branch, the one it
+         *     merges into (None where git did not say), the files both changed that git does not put
+         *     together, the user's files in the way (uncommitted where the branch changes them, or any
+         *     staged), and why git did not say or merge. Merge waits while any. `resolve`: an agent may be
+         *     asked to put the conflicts together (in the branch's worktree); `way`: "pull_request" where
+         *     the project's finished work goes as one; `ask_way`: the card asks which way (the project's
+         *     first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
+         *     chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
+         *     the way; `started`: that the branch began from the user's last commit, not their folder as it
+         *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
+         *     said, never in the way (not in `note`, which the card counts so).
          */
         MergeBranchOut: {
             /** Ask Way */
@@ -9072,7 +9877,7 @@ export interface components {
          * @description For each file whose two sides clash, by its path: whose is taken ("agent" or "project").
          *     `shown`: of Apply, each file the card showed, by path, as its `shown` - one not as the card has
          *     it now, and nothing is taken; None (a Take in that shows no files): as last shown, and choices
-         *     without it are refused. `files`: of Take in, only these (T93-01); the rest stay on the card.
+         *     without it are refused. `files`: of Take in, only these; the rest stay on the card.
          */
         MergeChoices: {
             /** Choices */
@@ -9093,7 +9898,10 @@ export interface components {
             /** Way */
             way?: ("merge" | "pull_request") | null;
         };
-        /** MergeCommitIn */
+        /**
+         * MergeCommitIn
+         * @description The message of the commit of the files taken in, and with or without git's hooks.
+         */
         MergeCommitIn: {
             /** Hooks */
             hooks?: ("with" | "without") | null;
@@ -9102,15 +9910,14 @@ export interface components {
         };
         /**
          * MergeCommitOut
-         * @description The commit of the files that were taken: "offered" to the user, or "committed" by
-         *     their own click (`sha`) - or "not_offered", with why as its `message` (the project is
-         *     a subfolder of a repository). `holds`: of a made commit, what `git show --stat` says it
-         *     holds; None before it is made, and where git did not say. `asks`: what of git's own an
-         *     agent changed in the turn ("hooks", "config") - the commit waits for the user to say
-         *     with them or without (K-yazma-denetimi); None: nothing is asked. `notes`: of a made
-         *     commit, what did not go in as the agent's change alone, a sentence each - a file that
-         *     went in whole, one left out and why, what a commit hook changed, an index git would not
-         *     set (`git.commit`).
+         * @description The commit of the files that were taken: "offered" to the user, or "committed" by their own
+         *     click (`sha`) - or "not_offered", with why as its `message` (the project is a subfolder of a
+         *     repository). `holds`: of a made commit, what `git show --stat` says it holds; None before it is
+         *     made, and where git did not say. `asks`: what of git's own an agent changed in the turn
+         *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
+         *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
+         *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
+         *     would not set (`git.commit`).
          */
         MergeCommitOut: {
             /** Asks */
@@ -9223,7 +10030,12 @@ export interface components {
             newer: ("project" | "agent") | null;
             project: components["schemas"]["MergeSideOut"];
         };
-        /** MessageIn */
+        /**
+         * MessageIn
+         * @description A message the user sends to a chat: its `content` (empty only with attachments) and,
+         *     optionally, a spoken answer, the topic it goes on in, attachments, and whether to send it
+         *     into the turn at work (`now`).
+         */
         MessageIn: {
             /**
              * Attachments
@@ -9252,16 +10064,23 @@ export interface components {
              * @default false
              */
             save_to_project: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
         };
-        /** MessageOut */
+        /**
+         * MessageOut
+         * @description One message of a chat as the API gives it; `role` says whose it is.
+         */
         MessageOut: {
             /** Agent Id */
             agent_id: string | null;
             /** Board Post Id */
             board_post_id: string | null;
+            /** By Koloni */
+            by_koloni?: boolean | null;
             /** Checked */
             checked?: components["schemas"]["CheckedRow"][] | null;
             /** Content */
@@ -9283,6 +10102,8 @@ export interface components {
             id: string;
             /** Passes */
             passes?: components["schemas"]["CheckedPass"][] | null;
+            /** Record */
+            record?: string | null;
             /**
              * Role
              * @enum {string}
@@ -9381,7 +10202,11 @@ export interface components {
             /** Why */
             why: string | null;
         };
-        /** ModelUsage */
+        /**
+         * ModelUsage
+         * @description What the agents of one model reported, with its cost at the user's price (None where
+         *     there is none).
+         */
         ModelUsage: {
             /** Agents */
             agents: number;
@@ -9416,6 +10241,26 @@ export interface components {
             /** Why */
             why: string;
         };
+        /**
+         * NewChatIn
+         * @description What the page picked for a new chat before it was made (the message box; To-do's Plan it in
+         *     a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+         *     elsewhere only what narrows is taken (`conversations._made`).
+         */
+        NewChatIn: {
+            /** Lead Auto */
+            lead_auto?: boolean | null;
+            /** Lead Effort */
+            lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Model Id */
+            model_id?: string | null;
+            /** Permission Mode */
+            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            /** Plan First */
+            plan_first?: boolean | null;
+            /** Provider Id */
+            provider_id?: string | null;
+        };
         /** NotDeleted */
         NotDeleted: {
             /** Id */
@@ -9425,15 +10270,18 @@ export interface components {
             /** Why */
             why: string;
         };
-        /** NotedChangeIn */
+        /**
+         * NotedChangeIn
+         * @description The user's own words for a decision they change (1 to 1000 characters).
+         */
         NotedChangeIn: {
             /** Words */
             words: string;
         };
         /**
          * NotesAnswerIn
-         * @description K-bilgi 6: the user's word on a Project notes offer: the lines its card showed, and those of
-         *     them ticked - none is Not now.
+         * @description The user's word on a Project notes offer: the lines its card showed, and those of them
+         *     ticked - none is Not now.
          */
         NotesAnswerIn: {
             /** Add */
@@ -9443,8 +10291,8 @@ export interface components {
         };
         /**
          * NotesOfferOut
-         * @description K-bilgi 6: what turns found for the project's Project notes, on a card under the turn whose
-         *     chat shows it until the user's word (`NotesAnswerIn`) - which never held it.
+         * @description What turns found for the project's Project notes, on a card under the turn whose chat
+         *     shows it until the user's word (`NotesAnswerIn`) - which never held it.
          */
         NotesOfferOut: {
             /** Answer */
@@ -9482,12 +10330,18 @@ export interface components {
             /** Why */
             why?: string | null;
         };
-        /** OpenIn */
+        /**
+         * OpenIn
+         * @description The one-time code the opened browser's address carries.
+         */
         OpenIn: {
             /** Code */
             code: string;
         };
-        /** OpenOut */
+        /**
+         * OpenOut
+         * @description The page key.
+         */
         OpenOut: {
             /** Key */
             key: string;
@@ -9621,7 +10475,10 @@ export interface components {
             /** Whole Env */
             whole_env: boolean;
         };
-        /** PartTestIn */
+        /**
+         * PartTestIn
+         * @description The user's test command for one part of the project map (`path`); empty means no test.
+         */
         PartTestIn: {
             /** Command */
             command: string;
@@ -9723,13 +10580,18 @@ export interface components {
             /** Stage Id */
             stage_id: string;
         };
-        /** PlanApproveIn */
+        /**
+         * PlanApproveIn
+         * @description The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed).
+         */
         PlanApproveIn: {
             /**
              * Over Budget
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
             /** Text */
             text?: string | null;
         };
@@ -9749,7 +10611,10 @@ export interface components {
             /** Why */
             why?: string | null;
         };
-        /** PlanRejectIn */
+        /**
+         * PlanRejectIn
+         * @description The user turning a plan down, with an optional reason (`why`).
+         */
         PlanRejectIn: {
             /** Why */
             why?: string | null;
@@ -9799,7 +10664,11 @@ export interface components {
             /** Provider Name */
             provider_name: string | null;
         };
-        /** PostMessageOut */
+        /**
+         * PostMessageOut
+         * @description What posting a message gives back: the stored `message` and the `run` it started or joined,
+         *     and `queued_why`, the reason a message sent now was queued instead (None if it was not).
+         */
         PostMessageOut: {
             message: components["schemas"]["MessageOut"];
             /** Queued Why */
@@ -9813,7 +10682,7 @@ export interface components {
         };
         /**
          * PreferencesOut
-         * @description The user's own preferences (22b): one text for every project; null when none.
+         * @description The user's own preferences: one text for every project; null when none.
          */
         PreferencesOut: {
             /** Text */
@@ -9821,7 +10690,7 @@ export interface components {
         };
         /**
          * PreferredModel
-         * @description One of a role's preferred models (K-rol-model-sirasi): a provider and a model of it.
+         * @description One of a role's preferred models: a provider and a model of it.
          */
         PreferredModel: {
             /** Model Id */
@@ -9882,7 +10751,7 @@ export interface components {
         };
         /**
          * ProjectEntryOut
-         * @description One file or folder of a project's tree, in the Files window (slice 42c).
+         * @description One file or folder of a project's tree, in the Files window.
          */
         ProjectEntryOut: {
             /**
@@ -9909,7 +10778,10 @@ export interface components {
             /** Too Large */
             too_large: boolean;
         };
-        /** ProjectIn */
+        /**
+         * ProjectIn
+         * @description Open an existing folder (`root_path`) as a project, with an optional `name`.
+         */
         ProjectIn: {
             /** Name */
             name?: string | null;
@@ -9979,28 +10851,8 @@ export interface components {
         };
         /** ProjectOut */
         ProjectOut: {
-            /**
-             * After Change
-             * @enum {string}
-             */
-            after_change: "check" | "tests" | "nothing";
-            /** After Change From Off */
-            after_change_from_off: boolean;
             /** Also In */
             also_in: string[];
-            /** Auto Notes */
-            auto_notes: boolean;
-            /** Away Minutes */
-            away_minutes: number;
-            /** Canary */
-            canary: boolean;
-            /**
-             * Check Kinds
-             * @default {}
-             */
-            check_kinds: {
-                [key: string]: boolean;
-            };
             /** Continue Steps */
             continue_steps: number;
             /**
@@ -10008,12 +10860,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Day Note At */
-            day_note_at: string | null;
-            /** Discussion Budget */
-            discussion_budget: number | null;
-            /** Disposable Deletes */
-            disposable_deletes: boolean;
             /** Docker Image */
             docker_image: string | null;
             /** Docker Network */
@@ -10025,100 +10871,28 @@ export interface components {
             exec_location: "host" | "docker";
             /** Finish Way */
             finish_way: ("merge" | "pull_request") | null;
-            /** Fix Rounds */
-            fix_rounds: number | null;
-            /**
-             * Full Auto Check
-             * @enum {string}
-             */
-            full_auto_check: "ask" | "judge";
-            /** Full Auto Judge */
-            full_auto_judge: boolean;
-            /** Git Commit */
-            git_commit: boolean;
             /**
              * Held Env
              * @description The secret variables of KOLONİ's environment its commands are not given: the
              *     names, never a value.
              */
             readonly held_env: string[];
-            /** Hide Secrets */
-            hide_secrets: boolean;
             /** Id */
             id: string;
-            /**
-             * Judge Risky
-             * @enum {string}
-             */
-            judge_risky: "refuse" | "ask";
-            /** Judge Words */
-            judge_words: boolean;
             /** @description What the folder's `.koloni/` holds, read now. */
             readonly koloni: components["schemas"]["KoloniOut"];
-            /**
-             * Lead Work
-             * @enum {string}
-             */
-            lead_work: "delegates" | "decides" | "itself";
-            /** Longest Command */
-            longest_command: number;
-            /** Max Agents */
-            max_agents: number | null;
             /** Measure Command */
             measure_command: string | null;
             /** Memory Links */
             memory_links: string[];
-            /** Monthly Budget */
-            monthly_budget: number | null;
             /** Name */
             name: string;
-            /** Notify Desktop */
-            notify_desktop: boolean;
             /** Pass Env */
             pass_env: string | null;
             /** Read In */
             read_in: string[];
-            /**
-             * Review Files
-             * @default 3
-             */
-            review_files: number;
-            /**
-             * Review Lines
-             * @default 80
-             */
-            review_lines: number;
             /** Root Path */
             root_path: string;
-            /** Search Agy */
-            search_agy: boolean;
-            /**
-             * Search Order
-             * @enum {string}
-             */
-            search_order: "builtin" | "cli";
-            /** Search Url */
-            search_url: string | null;
-            /**
-             * Spawn Approval
-             * @enum {string}
-             */
-            spawn_approval: "auto" | "always" | "never";
-            /** Spawn Max Agents */
-            spawn_max_agents: number;
-            /** Spawn Max Depth */
-            spawn_max_depth: number;
-            /** Spawn Max Parallel */
-            spawn_max_parallel: number;
-            /** Stronger Model */
-            stronger_model: boolean;
-            /** Suggest Tasks */
-            suggest_tasks: boolean;
-            /**
-             * Suggest Tier
-             * @enum {string}
-             */
-            suggest_tier: "fast" | "balanced" | "strongest";
             /** Teams */
             teams: components["schemas"]["ChatTeamIn"][];
             /**
@@ -10130,23 +10904,14 @@ export interface components {
             test_commands: {
                 [key: string]: string;
             };
+            /** Test Runs */
+            readonly test_runs: components["schemas"]["RunNow"][];
             /** Tests Found */
             tests_found: {
                 [key: string]: {
                     [key: string]: unknown;
                 };
             };
-            /** Tests Look */
-            tests_look: {
-                [key: string]: unknown;
-            } | null;
-            /** Turn Token Limit */
-            turn_token_limit: number | null;
-            /**
-             * When Away
-             * @enum {string}
-             */
-            when_away: "waits" | "lead";
         };
         /**
          * ProjectPartOut
@@ -10159,8 +10924,6 @@ export interface components {
             edited: boolean;
             /** Files */
             files: number;
-            /** Guess */
-            guess: string | null;
             /** Language */
             language: string;
             /** More */
@@ -10170,30 +10933,16 @@ export interface components {
             /** Test */
             test: string | null;
         };
-        /** ProjectPatch */
+        /**
+         * ProjectPatch
+         * @description A project's changes (a field left out is kept). An app setting (`PATCH /api/settings`)
+         *     sent here is refused, not dropped unsaid.
+         */
         ProjectPatch: {
-            /** After Change */
-            after_change?: ("check" | "tests" | "nothing") | null;
             /** Also In */
             also_in?: string[] | null;
-            /** Auto Notes */
-            auto_notes?: boolean | null;
-            /** Away Minutes */
-            away_minutes?: number | null;
-            /** Canary */
-            canary?: boolean | null;
-            /** Check Kinds */
-            check_kinds?: {
-                [key: string]: boolean;
-            } | null;
             /** Continue Steps */
             continue_steps?: number | null;
-            /** Day Note At */
-            day_note_at?: string | null;
-            /** Discussion Budget */
-            discussion_budget?: number | null;
-            /** Disposable Deletes */
-            disposable_deletes?: boolean | null;
             /** Docker Image */
             docker_image?: string | null;
             /** Docker Network */
@@ -10202,68 +10951,25 @@ export interface components {
             exec_location?: ("host" | "docker") | null;
             /** Finish Way */
             finish_way?: ("merge" | "pull_request") | null;
-            /** Fix Rounds */
-            fix_rounds?: number | "until" | null;
             /** Forget Tests Found */
             forget_tests_found?: boolean | null;
-            /** Full Auto Judge */
-            full_auto_judge?: boolean | null;
-            /** Git Commit */
-            git_commit?: boolean | null;
-            /** Hide Secrets */
-            hide_secrets?: boolean | null;
-            /** Judge Risky */
-            judge_risky?: ("refuse" | "ask") | null;
-            /** Judge Words */
-            judge_words?: boolean | null;
-            /** Lead Work */
-            lead_work?: ("delegates" | "decides" | "itself") | null;
-            /** Longest Command */
-            longest_command?: number | null;
-            /** Max Agents */
-            max_agents?: number | null;
             /** Measure Command */
             measure_command?: string | null;
             /** Memory Links */
             memory_links?: string[] | null;
-            /** Monthly Budget */
-            monthly_budget?: number | null;
-            /** Notify Desktop */
-            notify_desktop?: boolean | null;
             /** Pass Env */
             pass_env?: string | null;
             /** Read In */
             read_in?: string[] | null;
-            /** Search Agy */
-            search_agy?: boolean | null;
-            /** Search Order */
-            search_order?: ("builtin" | "cli") | null;
-            /** Search Url */
-            search_url?: string | null;
-            /** Spawn Approval */
-            spawn_approval?: ("auto" | "always" | "never") | null;
-            /** Spawn Max Agents */
-            spawn_max_agents?: number | null;
-            /** Spawn Max Depth */
-            spawn_max_depth?: number | null;
-            /** Spawn Max Parallel */
-            spawn_max_parallel?: number | null;
-            /** Stronger Model */
-            stronger_model?: boolean | null;
-            /** Suggest Tasks */
-            suggest_tasks?: boolean | null;
-            /** Suggest Tier */
-            suggest_tier?: ("fast" | "balanced" | "strongest") | null;
             /** Teams */
             teams?: components["schemas"]["ChatTeamIn"][] | null;
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
-            /** Turn Token Limit */
-            turn_token_limit?: number | null;
-            /** When Away */
-            when_away?: ("waits" | "lead") | null;
         };
-        /** ProviderIn */
+        /**
+         * ProviderIn
+         * @description A provider to add. `api_key` is kept only for an HTTP or Copilot one, and never sent back.
+         */
         ProviderIn: {
             /** Api Key */
             api_key?: string | null;
@@ -10506,7 +11212,7 @@ export interface components {
         };
         /**
          * QueuedOnOut
-         * @description The provider an agent stands in line for (K-paralel-saglayici): its agents at work in
+         * @description The provider an agent stands in line for: its agents at work in
          *     the whole app, and the most it lets work at once.
          */
         QueuedOnOut: {
@@ -10531,7 +11237,7 @@ export interface components {
         };
         /**
          * RawOut
-         * @description What an agent's CLI wrote itself, as it is kept in memory (`app.raw`).
+         * @description What an agent's CLI wrote itself, as it is kept in memory (`app.llm.raw`).
          */
         RawOut: {
             /** Available */
@@ -10559,8 +11265,7 @@ export interface components {
         };
         /**
          * RecipeBranchStep
-         * @description A step of a group's branch on the strip (K-tarif-kol); stopped: another branch was done
-         *     first.
+         * @description A step of a group's branch on the strip; `stopped`: another branch was done first.
          */
         RecipeBranchStep: {
             /** Name */
@@ -10573,8 +11278,8 @@ export interface components {
         };
         /**
          * RecipeChecks
-         * @description S5c (plan decision 16): what KOLONİ checks at the end of this recipe's turn, set for the
-         *     recipe - its Checks step's "Set for this recipe"; each part on or off.
+         * @description What KOLONİ checks at the end of this recipe's turn, set for the recipe - its Checks
+         *     step's "Set for this recipe"; each part on or off.
          */
         RecipeChecks: {
             /**
@@ -10630,7 +11335,10 @@ export interface components {
              */
             ui: boolean;
         };
-        /** RecipeDraftIn */
+        /**
+         * RecipeDraftIn
+         * @description A description (`text`) for a model to draw a recipe from.
+         */
         RecipeDraftIn: {
             /** Conversation Id */
             conversation_id?: string | null;
@@ -10708,7 +11416,10 @@ export interface components {
              */
             wait: "all" | "first";
         };
-        /** RecipeIn */
+        /**
+         * RecipeIn
+         * @description A recipe to save: its name and its graph.
+         */
         RecipeIn: {
             graph: components["schemas"]["RecipeGraph"];
             /** Name */
@@ -10888,7 +11599,7 @@ export interface components {
         };
         /**
          * RecordRediscovery
-         * @description K-devir-0: the reads its sub-agents made before their first write, on average, over
+         * @description The reads its sub-agents made before their first write, on average, over
          *     the `agents` of the row that have it on record.
          */
         RecordRediscovery: {
@@ -10899,7 +11610,7 @@ export interface components {
         };
         /**
          * RecordRow
-         * @description What was measured of the agents of one role on one provider and model (`app.record`):
+         * @description What was measured of the agents of one role on one provider and model (`app.teams.record`):
          *     counts, and the middle one of their steps, seconds and tokens - None unless every agent
          *     of the row has it on record. No score.
          */
@@ -10943,7 +11654,10 @@ export interface components {
             /** Secrets */
             secrets: boolean;
         };
-        /** RoleIn */
+        /**
+         * RoleIn
+         * @description A new role. `knowledge` is refused: it is kept on the project's Knowledge page.
+         */
         RoleIn: {
             /** Context Window */
             context_window?: number | null;
@@ -11118,7 +11832,7 @@ export interface components {
             knows: components["schemas"]["KnowsOut"][];
             /**
              * Locked Tools
-             * @description Karar 5: the tools it keeps whatever the user takes away, as `app.roles.locked_tools`
+             * @description The tools it keeps whatever the user takes away, as `app.teams.roles.locked_tools`
              *     gives them (a core role's: never off either); [] for any other.
              */
             readonly locked_tools: string[];
@@ -11158,7 +11872,10 @@ export interface components {
              */
             updated_at: string;
         };
-        /** RolePatch */
+        /**
+         * RolePatch
+         * @description Changes to a role; a field left out is kept. `knowledge` is refused.
+         */
         RolePatch: {
             /** Context Window */
             context_window?: number | null;
@@ -11241,7 +11958,10 @@ export interface components {
             /** Teams */
             teams: components["schemas"]["HistoryCount"][];
         };
-        /** RuleIn */
+        /**
+         * RuleIn
+         * @description A command to put on an allow list; tidied to one space between its words.
+         */
         RuleIn: {
             /** Prefix */
             prefix: string;
@@ -11269,10 +11989,27 @@ export interface components {
             docs: string;
         };
         /**
+         * RunNow
+         * @description One of the project's test runs (`proof.TestRun`): its command, its folder ("." the root),
+         *     and whose it is - the user's own (`yours`; `ci`: a CI line they approved), else kept with the
+         *     project: the Orchestrator's (`named`), or KOLONİ's of before 0.1.11.
+         */
+        RunNow: {
+            /** Ci */
+            ci: boolean;
+            /** Command */
+            command: string;
+            /** Cwd */
+            cwd: string;
+            /** Named */
+            named: boolean;
+            /** Yours */
+            yours: boolean;
+        };
+        /**
          * RunOn
          * @description A provider a role's agents could be given as their own model (the chat's team picker):
-         *     the model they would run with there, and whether such an agent could be a recipe's step
-         *     (B-89).
+         *     the model they would run with there, and whether such an agent could be a recipe's step.
          */
         RunOn: {
             /** Model Id */
@@ -11282,7 +12019,10 @@ export interface components {
             /** Step */
             step: boolean;
         };
-        /** RunOut */
+        /**
+         * RunOut
+         * @description One turn (run) as the API gives it.
+         */
         RunOut: {
             /** By User */
             by_user: boolean;
@@ -11333,9 +12073,9 @@ export interface components {
         };
         /**
          * RunSpentOut
-         * @description Task 6: what a turn cost so far at the user's prices - its agents and KOLONİ's own requests
-         *     for it (`GET /api/runs/{id}/spent`). `spent` None where nothing of it is priced (a CLI's, a
-         *     model with no price); `at_least` where a part of it is not.
+         * @description What a turn cost so far at the user's prices - its agents and KOLONİ's own requests for it
+         *     (`GET /api/runs/{id}/spent`). `spent` is None where nothing of it is priced (a CLI's, a
+         *     model with no price); `at_least` is true where a part of it is not priced.
          */
         RunSpentOut: {
             /** At Least */
@@ -11373,14 +12113,17 @@ export interface components {
             /** Who */
             who: string;
         };
-        /** SecretIn */
+        /**
+         * SecretIn
+         * @description The value of an ask_secret card, or null for no.
+         */
         SecretIn: {
             /** Value */
             value?: string | null;
         };
         /**
          * SeenOut
-         * @description What code says outright, read as text and never run (slice 92): never that it is safe.
+         * @description What code says outright, read as text and never run: never that it is safe.
          */
         SeenOut: {
             /** Addresses */
@@ -11402,17 +12145,22 @@ export interface components {
             /** Whole Env */
             whole_env: boolean;
         };
-        /** SendIn */
+        /**
+         * SendIn
+         * @description Send a message still queued after a restart, now (options `over_budget`, `shown_level`).
+         */
         SendIn: {
             /**
              * Over Budget
              * @default false
              */
             over_budget: boolean;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * SharedFileOut
-         * @description A file of the teams' shared folder (K-ortak-klasor): its path in it, when last written.
+         * @description A file of the teams' shared folder: its path in it, when last written.
          */
         SharedFileOut: {
             /**
@@ -11423,15 +12171,18 @@ export interface components {
             /** Path */
             path: string;
         };
-        /** SharedPathIn */
+        /**
+         * SharedPathIn
+         * @description A file's path: of the shared folder as sent; as an answer, where it went in the project.
+         */
         SharedPathIn: {
             /** Path */
             path: string;
         };
         /**
          * SignOut
-         * @description A count, not a judgement: the same call failed the same way, or a reading call
-         *     returned the same, `count` times with nothing changed in between (`app.signs`).
+         * @description A count, not a judgement: the same call failed the same way, a reading call returned the
+         *     same, or its message was the same, `count` times with nothing new between (`signs`).
          */
         SignOut: {
             /** Count */
@@ -11440,7 +12191,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "same_failure" | "same_result";
+            kind: "same_failure" | "same_result" | "same_message";
             /** Text */
             text: string;
         };
@@ -11451,7 +12202,10 @@ export interface components {
             /** Path */
             path: string;
         };
-        /** SkillIn */
+        /**
+         * SkillIn
+         * @description A skill to preview or add: from `folder`, `github` or an `upload` - exactly one of them.
+         */
         SkillIn: {
             /** Folder */
             folder?: string | null;
@@ -11500,7 +12254,7 @@ export interface components {
             license: string | null;
             /** Name */
             name: string;
-            /** @description What its `allowed-tools` asks of a role (`app.skills.needs`). */
+            /** @description What its `allowed-tools` asks of a role (`app.extensions.skills.needs`). */
             readonly needs: components["schemas"]["SkillNeeds"];
             /** Scripts */
             scripts: string[];
@@ -11518,7 +12272,10 @@ export interface components {
              */
             readonly version: string | null;
         };
-        /** SkillPatch */
+        /**
+         * SkillPatch
+         * @description Changes to a skill; a field left out is kept.
+         */
         SkillPatch: {
             /** Enabled */
             enabled?: boolean | null;
@@ -11588,9 +12345,8 @@ export interface components {
         };
         /**
          * SkillRecordRow
-         * @description K-skill-puan: a row of the agents given one skill (`app.record.rows` by_skill), and
-         *     how many of them read it whole, and (R190) how many were given it whole in their brief;
-         *     the rest only had it.
+         * @description A row of the agents given one skill (`app.teams.record.rows` by_skill), and how many of them
+         *     read it whole, and how many were given it whole in their brief; the rest only had it.
          */
         SkillRecordRow: {
             /** Agents */
@@ -11627,7 +12383,7 @@ export interface components {
         };
         /**
          * SkillUpload
-         * @description A skill uploaded from the app's page (slice 45b): exactly one of them.
+         * @description A skill uploaded from the app's page: exactly one of `files` and `zip`.
          */
         SkillUpload: {
             /** Files */
@@ -11705,7 +12461,9 @@ export interface components {
         };
         /**
          * SpokenIn
-         * @description What a message asks of the lead's answer when the user listens to it (slice 32a).
+         * @description What a message asks of the Orchestrator's answer when the user listens to it: the
+         *     `language` to speak it in (a browser voice's language tag) and optionally the `style`.
+         *     Unknown fields are refused.
          */
         SpokenIn: {
             /** Language */
@@ -11713,12 +12471,18 @@ export interface components {
             /** Style */
             style?: string | null;
         };
-        /** StageIn */
+        /**
+         * StageIn
+         * @description A new stage of a team: its name.
+         */
         StageIn: {
             /** Name */
             name: string;
         };
-        /** StageOrder */
+        /**
+         * StageOrder
+         * @description The new order of all of a team's stages, by id.
+         */
         StageOrder: {
             /** Order */
             order: string[];
@@ -11734,7 +12498,10 @@ export interface components {
             /** Together */
             together: boolean;
         };
-        /** StagePatch */
+        /**
+         * StagePatch
+         * @description Changes to a stage; a field left out is kept.
+         */
         StagePatch: {
             /** Name */
             name?: string | null;
@@ -11751,7 +12518,10 @@ export interface components {
             failed: string | null;
             staged: components["schemas"]["RestoreOut"] | null;
         };
-        /** StartUsage */
+        /**
+         * StartUsage
+         * @description What the agents reported for one kind of starter (`started_by`).
+         */
         StartUsage: {
             /** Agents */
             agents: number;
@@ -11776,7 +12546,7 @@ export interface components {
         };
         /**
          * StepLimit
-         * @description B-398: the most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
+         * @description The most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
          *     the whole app. A role's own limit, where nearer, still holds.
          */
         StepLimit: {
@@ -11786,8 +12556,8 @@ export interface components {
         /**
          * StorageOut
          * @description What KOLONİ's own data takes on this machine, in MB: the database (its WAL too), its
-         *     backups (each migration's and update's, and the daily ones: apart, R125 - they were most of
-         *     "db"), the working copies, the log. None: not counted in time. `kept`: the copies kept for
+         *     backups (each migration's and update's, and the daily ones: counted apart from
+         *     `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
          *     the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
          *     and `kept_mb` what they take (of `copies_mb`).
          */
@@ -11831,9 +12601,9 @@ export interface components {
         };
         /**
          * StoryOut
-         * @description 0.1.8: a story of a project's To-do: its goal, its state from its tasks
-         *     (`stories.story_state`: "done?" once each is done or waits at "done?"; "done" only once the
-         *     user closed it) and its notebook.
+         * @description A story of a project's To-do: its goal, its state from its tasks (`stories.story_state`:
+         *     "done?" once each is done or waits at "done?"; "done" only once the user closed it) and its
+         *     notebook.
          */
         StoryOut: {
             /** Closed At */
@@ -11911,8 +12681,9 @@ export interface components {
          * TaskDecideIn
          * @description The user's word on a task an agent proposed - and, from the decision log's Change, the
          *     state its row showed the Orchestrator's word in (`decisions.as_shown`): None from
-         *     the To-do page and the chat, which decide what waits now. (Here, not beside the log's shapes
-         *     in `app.schemas_decisions`: those are in `AwayJobOut`, which `app.schemas` imports.)
+         *     the To-do page and the chat, which decide what waits now. It lives here, not beside the log's
+         *     shapes in `app.schemas_decisions`, because those are used in `AwayJobOut`, which `app.schemas`
+         *     imports.
          */
         TaskDecideIn: {
             /**
@@ -11923,7 +12694,10 @@ export interface components {
             /** Expect */
             expect?: ("proposed" | "added") | null;
         };
-        /** TeamIn */
+        /**
+         * TeamIn
+         * @description A new team: its name.
+         */
         TeamIn: {
             /** Name */
             name: string;
@@ -11946,7 +12720,10 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["StageOut"][];
         };
-        /** TeamPatch */
+        /**
+         * TeamPatch
+         * @description Changes to a team; each field left out is kept, null takes `default_recipe_id` away.
+         */
         TeamPatch: {
             /** Default Recipe Id */
             default_recipe_id?: string | null;
@@ -11959,7 +12736,8 @@ export interface components {
         };
         /**
          * TellIn
-         * @description The user's own word to an agent while it works (89d C).
+         * @description The user's own word to an agent while it works: `words`, or with `to_lead` to the
+         *     Orchestrator about that agent. Unknown fields are refused.
          */
         TellIn: {
             /**
@@ -11972,7 +12750,7 @@ export interface components {
         };
         /**
          * TestLoad
-         * @description Kanıtlı bitiş S6: how many of KOLONİ's own test runs go at once, and how many test
+         * @description How many of KOLONİ's own test runs go at once, and how many test
          *     processes each may start - settings of the whole app (`proof.load_of`). Their ranges are
          *     `proof.TEST_RUNS_RANGE` and `TEST_WORKERS_RANGE`, written again here and in Settings.tsx.
          *     Sent one at a time - the one not sent stays as it is.
@@ -12006,7 +12784,7 @@ export interface components {
         };
         /**
          * TiersIn
-         * @description Each tier's models in the order they are tried (slice 81a).
+         * @description Each tier's models in the order they are tried.
          */
         TiersIn: {
             /** Balanced */
@@ -12074,7 +12852,10 @@ export interface components {
              */
             scope: "once" | "folder" | "ask_scripts";
         };
-        /** ToolCallOut */
+        /**
+         * ToolCallOut
+         * @description One tool call of an agent as the API gives it.
+         */
         ToolCallOut: {
             /** Agent Id */
             agent_id: string;
@@ -12136,7 +12917,10 @@ export interface components {
             /** Trigger Id */
             trigger_id: string | null;
         };
-        /** TopicPatch */
+        /**
+         * TopicPatch
+         * @description A new title for a topic.
+         */
         TopicPatch: {
             /** Title */
             title: string;
@@ -12175,7 +12959,10 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** TryIn */
+        /**
+         * TryIn
+         * @description A question (`question`) to try a project's knowledge on.
+         */
         TryIn: {
             /** Project Id */
             project_id: string;
@@ -12189,11 +12976,10 @@ export interface components {
         };
         /**
          * Unattended
-         * @description B-413: a turn nobody watches ends where nothing real moved for `stuck_minutes`, and a
-         *     night's job or a To-do task's turn after `turn_hours` (`away.unattended`): settings of the
-         *     whole app. Their ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and
-         *     in Settings.tsx. Sent one at a time - the one not sent stays as it is; `turn_hours` null is
-         *     no ceiling.
+         * @description A turn nobody watches ends where nothing real moved for `stuck_minutes`, and a night's job or
+         *     a To-do task's turn after `turn_hours` (`away.unattended`): settings of the whole app. Their
+         *     ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
+         *     one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling.
          */
         Unattended: {
             /** Stuck Minutes */
@@ -12214,7 +13000,7 @@ export interface components {
         /**
          * UndoOut
          * @description A turn undone, or the conversation put back to before one - or, looked ahead, what
-         *     that would do (slice 50): the turns it takes back; the changes reverted (a path for each,
+         *     that would do: the turns it takes back; the changes reverted (a path for each,
          *     latest first), those skipped and why; the files of kept working copies turned down, and
          *     those copies, whose folders are deleted; the commands run and what else is done but not
          *     on record to take back (`stays`); and, once done, what happened meanwhile (`note`).
@@ -12257,7 +13043,9 @@ export interface components {
         };
         /**
          * UsageOut
-         * @description Each list has what was spent most first.
+         * @description The Usage page: the same numbers by model, chat, starter and day. `by_model`,
+         *     `by_conversation` and `by_start` have what was spent most first; `by_day` has the oldest
+         *     day first.
          */
         UsageOut: {
             /** By Conversation */
@@ -12284,7 +13072,7 @@ export interface components {
         };
         /**
          * ViewOut
-         * @description A file of the conversation to be seen beside the chat (slice 39, `app.views`): one
+         * @description A file of the conversation to be seen beside the chat (`app.workspace.views`): one
          *     an agent wrote, or one it put before the user with `show`.
          */
         ViewOut: {
@@ -12339,8 +13127,8 @@ export interface components {
         };
         /**
          * WaitingOut
-         * @description A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words alone,
-         *     and - not decided yet - why it cannot be now (`closed`; None: it can).
+         * @description A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words
+         *     alone, and - not decided yet - why it cannot be now (`closed`; None: it can).
          */
         WaitingOut: {
             /** Answer */
@@ -12392,7 +13180,7 @@ export interface components {
         };
         /**
          * WarningOut
-         * @description Text from outside that read like orders to an agent (`app.injection`): the rule and
+         * @description Text from outside that read like orders to an agent (`app.judge.injection`): the rule and
          *     where it came from, never the text.
          */
         WarningOut: {
@@ -12503,7 +13291,7 @@ export interface components {
         };
         /**
          * WorkingCopyOut
-         * @description An agent's working copy as its work goes on (slice 70): the agent whose copy it is,
+         * @description An agent's working copy as its work goes on: the agent whose copy it is,
          *     its folder while that work goes on (None after), and what it changed.
          */
         WorkingCopyOut: {
@@ -13457,7 +14245,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BacklogFixIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -13644,6 +14436,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardOut"];
+                };
+            };
+        };
+    };
+    koloni_budget_api_budget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetOut"];
                 };
             };
         };
@@ -16493,41 +17305,6 @@ export interface operations {
             };
         };
     };
-    check_api_merges__merge_id__check_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MergeChoices"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     commit_api_merges__merge_id__commit_post: {
         parameters: {
             query?: never;
@@ -17536,37 +18313,6 @@ export interface operations {
             };
         };
     };
-    project_budget_api_projects__project_id__budget_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     project_changes_api_projects__project_id__changes_get: {
         parameters: {
             query?: {
@@ -17675,7 +18421,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NewChatIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -21083,6 +21833,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UndoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSettingsOut"];
+                };
+            };
+        };
+    };
+    patch_settings_api_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSettingsOut"];
                 };
             };
             /** @description Validation Error */

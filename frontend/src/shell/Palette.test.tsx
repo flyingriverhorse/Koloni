@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { Palette } from './Palette'
 import { resetStoreForTests } from '../state/store'
-import { conversation, projectMemory, run } from '../test-fixtures'
+import { appSettings, conversation, projectMemory, run } from '../test-fixtures'
 
 // Ctrl+K and the first steps, in the app as it is put together (slice 38f-1).
 
@@ -131,6 +131,7 @@ beforeEach(() => {
   )
   answers = {
     '/api/projects': [project],
+    '/api/settings': appSettings,
     '/api/health': health,
     '/api/roles': [role('r1', 'Reviewer'), role('r2', 'Documenter')],
     '/api/conversations': [listed('c1', 'Fix the login'), listed('c2', 'Tidy the docs')],
@@ -154,6 +155,9 @@ beforeEach(() => {
     },
     '/api/tiers': { strongest: [], balanced: [], fast: [] },
     '/api/projects/p/others-instructions': { paths: [], more: 0, partial: false },
+    // (the Project page's, 0.1.11)
+    '/api/projects/p/map': { parts: [], git: true, partial: false, not_copied: [], big: false },
+    '/api/projects/p/pull-request': { why_not: null },
     '/api/projects/p/decisions': { rows: [], judge_fine: 0, more: false },
   }
   asked = []
@@ -237,14 +241,16 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions")
-  // a section of the project's settings
+  // a section of the settings (the app's since 0.1.11) - the focus on its heading, not given back to the box under it
   await pick('memory and web')
-  expect(screen.getByRole('form', { name: 'Project settings' })).toBeInTheDocument()
+  expect(screen.getByRole('form', { name: 'Memory and web' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Web search' })).toBeInTheDocument()
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
   // a conversation, by its name: it is opened on the canvas
   await pick('tidy')
   await waitFor(() => expect(asked).toContain('/api/conversations/c2?turns=40'))
-  expect(screen.queryByRole('form', { name: 'Project settings' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('form', { name: 'Memory and web' })).not.toBeInTheDocument()
   expect(await screen.findByLabelText('Message')).toBeInTheDocument()
 })
 
@@ -255,16 +261,20 @@ test('a section picked while the settings are open is shown, and what is not sav
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
   await userEvent.click(
-    within(screen.getByRole('form', { name: 'Project settings' })).getByRole('button', { name: /^Limits and money/ }),
+    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
+      name: /^Limits and money/,
+    }),
   )
-  await userEvent.type(screen.getByLabelText('At most this many agents at work in this project'), '3')
+  await userEvent.type(screen.getByLabelText('At most this many agents at work'), '3')
   await userEvent.keyboard('{Control>}k{/Control}')
   await userEvent.type(within(palette()!).getByRole('combobox'), 'notifications{Enter}')
   expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
   await userEvent.click(
-    within(screen.getByRole('form', { name: 'Project settings' })).getByRole('button', { name: /^Limits and money/ }),
+    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
+      name: /^Limits and money/,
+    }),
   )
-  expect(screen.getByLabelText('At most this many agents at work in this project')).toHaveValue('3')
+  expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('3')
 })
 
 test('a section of the settings picked over a page picked before leaves that page as it was: what is written in it stays; ⚙ opens the settings on their first section again', async () => {
@@ -286,6 +296,7 @@ test('a section of the settings picked over a page picked before leaves that pag
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
+  // (0.1.11: The app's first section, How agents work)
   expect(screen.getByRole('heading', { name: 'How agents work' })).toBeInTheDocument()
 })
 
@@ -300,12 +311,17 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
       .map(one => one.textContent)
   }
   for (const [old, now] of [
-    ['runs without asking', 'When you’re asked'],
-    ['commands and secrets', 'When you’re asked'],
+    // (0.1.11: The app's Agents - most of its rows are How agents work's; Continue's steps, the Project page's)
+    ['agents', 'How agents work'],
+    ['continue gives', 'Project › Limits'],
+    ['runs without asking', 'Project › Runs without asking'],
+    ['commands and secrets', 'Project › Commands and secrets'],
+    ['commands and secrets', 'When you’re asked › Commands and secrets'],
     ['asking and away', 'When you’re asked'],
     ['checks and git', 'When the work is done'],
     ['slash commands', 'How agents work'],
-    ['new chats start with', 'How agents work'],
+    ['new chats start with', 'Project › New chats start with'],
+    ['this folder', 'Project'],
   ]) {
     expect(
       (await find(old)).some(one => one?.includes(now)),
@@ -329,12 +345,56 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   }
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
+  // Commands and secrets, both its parts (0.1.11): what stayed, under When you’re asked › More...
   await go('commands and secrets', 'When you’re asked › Commands and secrets')
   expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
-  await go('runs without asking', 'When you’re asked › Runs without asking')
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+  // ...and, second, what moved onto the Project page, opened in its window.
+  await userEvent.keyboard('{Control>}k{/Control}')
+  await userEvent.type(within(palette()!).getByRole('combobox'), 'commands and secrets')
+  await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
+  expect(screen.getByLabelText(/^This machine/)).toBeVisible()
+  await go('runs without asking', 'Project › Runs without asking')
   expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
-  await go('new chats start', 'How agents work › New chats start with')
+  await go('new chats start', 'Project › New chats start with')
   expect(screen.getByRole('list', { name: 'New chats’ other folders' })).toBeVisible()
+  // ...and back: a section of Settings is Settings again.
+  await go('slash commands', 'How agents work › Slash commands')
+  expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+})
+
+test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Settings is, on its first section', async () => {
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const go = async (words: string) => {
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(within(palette()!).getByRole('combobox'), words)
+    await userEvent.click(within(palette()!).getAllByRole('option')[0])
+  }
+  await go('project')
+  await userEvent.click(screen.getByRole('button', { name: 'Close the project page' }))
+  await go('settings')
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
+})
+
+test('Ctrl+K’s Settings, picked while the Project page is open, shows Settings on its first section', async () => {
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const go = async (words: string) => {
+    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.type(within(palette()!).getByRole('combobox'), words)
+    await userEvent.click(within(palette()!).getAllByRole('option')[0])
+  }
+  await go('limits')
+  await go('project')
+  expect(screen.getByRole('dialog', { name: /^Project · / })).toBeVisible()
+  await go('settings')
+  expect(screen.getByRole('region', { name: 'Settings' })).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
 })
 
 test('“Search in messages” opens the memory’s search with the words, and searches them', async () => {

@@ -85,7 +85,10 @@ Say "if the tests pass, commit it" and the Orchestrator commits only on green. A
 which tests failed, where and on what assertion (pytest, Playwright), and when the failure looks
 like the environment rather than the code. It is no fix round, and the turn's end still runs its
 own checks. See
-[Checks on asking](../use/checked.md#checks-on-asking).
+[Checks on asking](../use/checked.md#checks-on-asking). Its `tests` argument tells KOLONİ which
+commands run the project's tests, as the Orchestrator read them in the project - `[{"command":
+"...", "folder": "."}]`, at most 5, `[]` for none -, kept with the project and run from then on
+([Named by the Orchestrator](../use/checked.md#named-by-the-orchestrator)).
 
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
 you (cards, what a night parked, the morning's push, To-do proposals, tasks at "done?"), work kept and
@@ -104,7 +107,10 @@ in this turn with Open sub-agents, alone - its work so far kept for your **Take 
 project; any other is refused ("… is not one you opened in this turn", "… has finished"). The
 Orchestrator of an API model may open an agent **in the background** (Open sub-agents with `background`)
 and run a command in the background (Run commands with `background`, where it has the two tools for a
-command that keeps running): it goes on at once and is told when each ends. Beside them it has
+command that keeps running): it goes on at once and is told when each ends. With `quiet_minutes` (1 to 1440,
+0.1.11) it is also told, once for each silence, when such a command printed nothing for that many minutes and still
+runs - to read it with `command_output`, stop it with `stop_command`, or let it run ([Talk while agents
+work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them it has
 **agents_at_work** (who of the turn is at work, since when, what each waits for and last said), **update_plan** (its
 plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times a turn: your
 **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
@@ -119,17 +125,19 @@ None is a sub-agent's. See
 
 The Orchestrator of an API model also has **try_changes_together**, only while the work of two or
 more of its agents waits for your **Take in** (on its card, or kept in its copy) and the project has
-a test command of its own - the one you set on the project map, or one KOLONİ saved. Before you
+a test command of its own - the one you set on the project map, or one the Orchestrator named. Before you
 take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
 temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
 the order given - file by file as Take in brings it, a file two of them changed merged line by line;
-what Take in leaves out or refuses (a file holding a secret given in the turn, a link out of the
-copy) is not brought, and named - and runs the project's test commands there, as `run_checks` runs
-them (never a guess; a saved one no **Always** rule covers, or one that would run a program an agent
-wrote, on its card below Full auto - while you're away, a saved one with no card). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
+what Take in leaves out or refuses (a file holding a secret given in the turn - as UTF-8 or UTF-16,
+whatever its size, or in its name -, a link out of the copy) is not brought, and named - and runs the project's
+test commands there, as `run_checks` runs them (one the Orchestrator named, or one that would run a
+program an agent wrote, on its card below Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
 the end of the failing output), `TOGETHER: conflict` (the file and the agents whose lines clash:
 nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
-brought, a file that could not be read, a command not run). It never writes
+brought, a file that could not be read, a command not run, a command that is not
+[your own](../use/checked.md#what-a-pass-counts) - the one you wrote on the project map - passing with no count of tests that ran that KOLONİ could read from its output, a test run
+that timed out). It never writes
 to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
 after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
 command). Its runs are KOLONİ's runs aside: the turn's end never takes one for a run of your

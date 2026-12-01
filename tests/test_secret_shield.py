@@ -10,13 +10,14 @@ Docker's mounts), and secret variables are not handed on at all.
 import asyncio
 import json
 import sqlite3
+import sys
 import tempfile
 
 import pytest
 from alembic import command
 
 from app import workspace
-from app.agent import sandbox_denied
+from app.agent import AgentRunner, sandbox_denied
 from app.config import load_settings
 from app.db.models import Project
 from app.executors import executor_for
@@ -25,7 +26,9 @@ from app.executors.host import HostExecutor
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 from app.shell import commands
+from tests.conftest import set_settings
 from tests.fakes import Script, ScriptedExecutor
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
@@ -157,9 +160,23 @@ def test_a_command_is_told_which_secret_variables_were_held_back(
     held = said.splitlines()[-1]
     assert held.startswith("(secret variables held back from this command: ")
     assert "SHIELD_TEST_TOKEN" in held and held.endswith(
-        " - the user can pass one in Settings › This project › When you're asked, under More)"
+        " - the user can pass one on the Project page, under Commands)"
     )
     assert "a-value-never-said" not in said
+
+
+@pytest.mark.parametrize("hide", [True, False])
+def test_the_runner_hands_the_apps_setting_to_the_executor_each_command(
+    make_client, wait_run, project_dir, hide
+):
+    """`CommandRunner` reads the app's Hide secret files as each command starts and gives it to
+    its executor (Docker's empty mounts, `executor_for`)."""
+    executor = ScriptedExecutor([Script(["ok\n"])])
+    client, _ = make_client([cmd("pytest -q"), text("done")], executor=executor)
+    set_settings(client, hide_secrets=hide)
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id)
+    assert executor.hides == [hide]
 
 
 # --- the setting ------------------------------------------------------------------------------
@@ -170,17 +187,16 @@ def test_the_setting_is_on_for_a_new_project_and_only_the_user_changes_it(
 ):
     monkeypatch.setenv("SHIELD_TEST_TOKEN", "a-value-never-said")
     project = client.post("/api/projects", json={"root_path": str(project_dir)}).json()
-    assert (project["hide_secrets"], project["pass_env"]) == (True, None)
+    assert (client.get("/api/settings").json()["hide_secrets"], project["pass_env"]) == (True, None)
     assert "SHIELD_TEST_TOKEN" in project["held_env"]
     assert "a-value-never-said" not in json.dumps(project)
     url = f"/api/projects/{project['id']}"
     # a command an agent runs against the app's address says nothing of where it is from
-    for change in ({"hide_secrets": False}, {"pass_env": "SHIELD_TEST_TOKEN"}):
-        assert client.patch(url, json=change).status_code == 403
-    changed = client.patch(
-        url, json={"hide_secrets": False, "pass_env": "SHIELD_TEST_TOKEN"}, headers=OWN
-    ).json()
-    assert (changed["hide_secrets"], changed["pass_env"]) == (False, "SHIELD_TEST_TOKEN")
+    for to, change in (("/api/settings", {"hide_secrets": False}), (url, {"pass_env": "X"})):
+        assert client.patch(to, json=change, headers=NO_ORIGIN).status_code == 403
+    hidden = client.patch("/api/settings", json={"hide_secrets": False}, headers=OWN).json()
+    changed = client.patch(url, json={"pass_env": "SHIELD_TEST_TOKEN"}, headers=OWN).json()
+    assert (hidden["hide_secrets"], changed["pass_env"]) == (False, "SHIELD_TEST_TOKEN")
     assert "SHIELD_TEST_TOKEN" not in changed["held_env"]
     assert client.patch(url, json={"pass_env": " "}, headers=OWN).json()["pass_env"] is None
 
@@ -265,7 +281,7 @@ async def test_docker_covers_the_secrets_it_walks_and_none_with_the_setting_off(
     docker.forget_status()
 
 
-def test_executor_for_hands_on_the_projects_setting(tmp_path):
+def test_executor_for_hands_on_the_projects_variables_and_the_apps_hide(tmp_path):
     project = Project(
         id="p",
         name="p",
@@ -273,14 +289,12 @@ def test_executor_for_hands_on_the_projects_setting(tmp_path):
         exec_location="docker",
         docker_image="alpine",
         docker_network=False,
-        hide_secrets=True,
         pass_env="OPENAI_API_KEY",
     )
     runtime = tmp_path / "runtime"  # the app's, never the checkout's
-    assert executor_for("host", project, runtime)._pass_env == "OPENAI_API_KEY"
-    assert executor_for("docker", project, runtime)._empty == runtime / "empty"
-    project.hide_secrets = False
-    assert executor_for("docker", project, runtime)._empty is None
+    assert executor_for("host", project, runtime, True)._pass_env == "OPENAI_API_KEY"
+    assert executor_for("docker", project, runtime, True)._empty == runtime / "empty"
+    assert executor_for("docker", project, runtime, False)._empty is None
 
 
 # --- 103: the CLIs' own processes -------------------------------------------------------------
@@ -368,8 +382,7 @@ def test_copilots_sandbox_denies_the_keys_to_the_other_runs_tool_servers(tmp_pat
 
 def setting(client, project_dir, **change):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if change:
-        assert client.patch(f"/api/projects/{pid}", json=change, headers=OWN).status_code == 200
+    set_settings(client, pid, **change)
 
 
 def test_copilots_commands_run_in_its_sandbox_with_the_secret_files_denied(
@@ -453,3 +466,24 @@ def test_with_the_setting_off_copilot_is_not_sandboxed_or_asked(
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     seen = copilot_native.record()
     assert "sandbox_asked" not in seen and "sandboxConfig" not in seen["create"]
+
+
+def test_a_chat_with_no_folder_hides_them_with_the_apps_setting_off(
+    copilot_native, wait_run, project_dir, monkeypatch
+):  # noqa: F811
+    """Where `_native_work` finds no project for the chat, the secret files stay hidden with the
+    app's setting off: its Off is for a folder (as before 0.1.11, a chat with no folder always
+    hid them)."""
+    real = AgentRunner._project
+
+    def no_folder(self, session, cid):
+        # (only `_native_work`'s own read: the rest of the turn is the project chat's)
+        here = sys._getframe(1).f_code.co_name == "_native_work"
+        return None if here else real(self, session, cid)
+
+    monkeypatch.setattr(AgentRunner, "_project", no_folder)
+    client, provider = copilot_native([{"say": "done"}])
+    setting(client, project_dir, hide_secrets=False)
+    cid, run_id = start(client, project_dir, provider)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert copilot_native.record()["sandbox_asked"] is True

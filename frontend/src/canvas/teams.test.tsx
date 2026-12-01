@@ -1088,7 +1088,6 @@ test('k-sira-016: KOLONİ checks before Ready for you - the Checks node is the r
         state: 'passed' as const,
         text: 'Tests passed',
         command: null,
-        guessed: false,
         started_at: null,
         counts: null,
       },

@@ -1,8 +1,9 @@
-"""ask_advisor (0.1.11): the Orchestrator asks a second model for advice - who is asked
-(`pick`: the user's Advisor model, else another provider's than the Orchestrator's), what it is
-sent (`prompt`: the Orchestrator's summary and question, its recent steps and its agents at work,
-masked, as data) and the limits. The request goes out from `LeadToolsMixin._ask_advisor`, tool-less
-(`ask_once`), as KOLONİ's own request in the turn; its answer is data too."""
+"""ask_advisor: the Orchestrator asks a second model for advice.
+This module decides who is asked (`pick`: the user's Advisor model, else another provider's than
+the Orchestrator's), what it is sent (`prompt`: the Orchestrator's summary and question, its
+recent steps and its agents at work, masked, as data) and the limits. The request goes out from
+`LeadToolsMixin._ask_advisor`, tool-less (`ask_once`), as KOLONİ's own request in the turn; its
+answer is data too."""
 
 import json
 
@@ -18,7 +19,7 @@ SUMMARY_MOST, QUESTION_MOST, ANSWER_MOST = 4000, 1000, 2000  # characters
 STEPS_MOST = 12  # the Orchestrator's last calls it is sent
 STEP_MOST = 300  # characters of each
 API_SECONDS, CLI_SECONDS = 60.0, 120.0  # its time to answer: a CLI's start counts in it
-# The two Flag rows of the user's Advisor model (Settings › The app › Agents).
+# The two Flag rows of the user's Advisor model (Settings › How agents work).
 PROVIDER, MODEL = "advisor_provider", "advisor_model"
 
 ADVICE = (
@@ -30,8 +31,8 @@ ADVICE = (
 )
 NOT_NOW = "no advisor can be asked now: {why}"
 NO_MODEL = (
-    "no model answers with its tools off - choose an Advisor model in Settings › The app › "
-    "Agents, or give a model a tier"
+    "no model answers with its tools off - choose an Advisor model in Settings › How agents "
+    "work › More, or give a model a tier"
 )
 TOO_MANY = (
     f"ask_advisor was asked {ASKS_MOST} times in this turn already: decide with what you have"
@@ -48,11 +49,12 @@ def cut(text: str, most: int) -> str:
 
 
 def mask(text: str) -> str:
-    """Words as the advisor - another provider - is sent them: every secret KOLONİ knows, and those
-    known by their shape, masked (`OutputMask`), with `\\"` read as `"` first - a shell's or a
-    program's escaped JSON (`curl -d "{\\"password\\": \\"…\\"}"`, JSON kept as a string in
-    JSON) hid a secret's shape from the mask. Only here: the text goes out of the user's providers'
-    reach, and a quote read for an escaped one changes nothing it does.
+    """Words as the advisor - another provider - is sent them.
+    Every secret KOLONİ knows, and those known by their shape, are masked (`OutputMask`), with
+    `\\"` read as `"` first - a shell's or a program's escaped JSON
+    (`curl -d "{\\"password\\": \\"…\\"}"`, JSON kept as a string in JSON) hid a secret's shape
+    from the mask. Only here: the text goes out of the user's providers' reach, and a quote read
+    for an escaped one changes nothing it does.
     shortcut: a secret that itself holds a `"` is not masked by its shape, and the general
     OutputMask (what the Orchestrator's own provider is sent) still reads `\\"` as it is - on
     purpose; read through it there too if a secret is seen to pass that way."""
@@ -60,10 +62,10 @@ def mask(text: str) -> str:
 
 
 def masked_call(text: str) -> str:
-    """A call's arguments or result as the advisor is sent them: in JSON, each string in it
-    masked as it is (`"api_key": "…"` written into a file's content is escaped there, out of the
-    mask's sight) and encoded again; text that is no JSON as it is - its step is masked whole
-    besides (`LeadToolsMixin._ask_advisor`)."""
+    """A call's arguments or result as the advisor is sent them.
+    In JSON, each string in it is masked as it is (`"api_key": "…"` written into a file's content
+    is escaped there, out of the mask's sight) and encoded again; text that is no JSON stays as it
+    is - its step is masked whole besides (`LeadToolsMixin._ask_advisor`)."""
 
     def leaves(value: object) -> object:
         if isinstance(value, str):
@@ -121,11 +123,11 @@ def pick(
     picked: tuple[str, str] | None,
     lead_provider_id: str | None,
 ) -> tuple[Entry, str] | None:
-    """Whom the advisor is: the user's Advisor model (`picked`) where it is among the models that
-    answer with their tools off now (`judge_choices`); else the first of them on a provider other
-    than the Orchestrator's, the strongest tier first (the user's answer 5, 25 Nov: "another
-    provider's row" - which firm runs a model is not known for sure); else the strongest tier's
-    first, down to the fast tier's. None: nobody can be asked."""
+    """The advisor to ask, as (provider entry, model); None where nobody can be asked.
+    It is the user's Advisor model (`picked`) where it is among the models that answer with their
+    tools off now (`judge_choices`); else the first of them on a provider other than the
+    Orchestrator's, the strongest tier first (another provider's row: which firm runs a model is not
+    known for sure); else the strongest tier's first, down to the fast tier's."""
     choices = judge_choices(session, would, clients)
     if picked is not None:
         for one, name, _tier in choices:

@@ -1,3 +1,8 @@
+"""Routes for the commands agents ask to run: the user's Run once, Always run, Reject and
+Stop on a command's card, marking a judged command seen, whether a served page can be framed,
+and a conversation's allow list of rules.
+Deciding and changing rules are taken only from the app's own page."""
+
 import asyncio
 import re
 
@@ -23,9 +28,16 @@ MOST_REDIRECTS = 5
 
 class ApproveIn(BaseModel):
     # Also add this command's prefix to the conversation's allow list.
+    """The user's way of approving a command's card.
+    `remember` also adds the command's prefix to the conversation's allow list. `disposable` also
+    allows such deletes in every project from now on: only on a delete KOLONİ found disposable,
+    and with no rule. `remember_line` also never asks about this line again in this project
+    ("Don't ask about this line again here"): only on Full auto's judge's own card, and with no
+    rule."""
+
     remember: bool = False
-    # Coordination §4: also allow such deletes in the project from now on - only on a delete
-    # KOLONİ found disposable, and with no rule.
+    # Also allow such deletes in every project from now on (the app's) -
+    # only on a delete KOLONİ found disposable, and with no rule.
     disposable: bool = False
     # Full auto's judge: also never ask about this line again in this project ("Don't ask about
     # this line again here") - only on the judge's own card, and with no rule.
@@ -34,12 +46,16 @@ class ApproveIn(BaseModel):
 
 class RuleIn(BaseModel):
     # The command, as it is to be run; tidied to one space between its words.
+    """A command to put on an allow list; tidied to one space between its words."""
+
     prefix: str = Field(max_length=4 * MAX_RULE)
 
 
 async def _decide(
     command_id: str, decision: str, request: Request, session: Session, line: bool = False
 ) -> dict:
+    """Pass the user's decision on a command to the runner and answer once the agent task has
+    acted on it (5 s at most). 404 for an unknown command; 409 if it is no longer waiting."""
     command = session.get(Command, command_id)
     if command is None:
         raise HTTPException(404, "command not found")
@@ -48,7 +64,7 @@ async def _decide(
         raise HTTPException(409, "this command is no longer waiting for a decision")
     if decision != "reject":  # (Full auto's judge: its line, not asked again - `line`: here)
         runner._risk_approved(command_id, line)
-    # (Cards measured: the user's answer from the app's own page - a turn that ends with the card
+    # (What is measured: the user's answer from the app's own page - a turn that ends with the card
     # open, or KOLONİ's own no, is none.)
     command.decided_at = now()
     session.commit()
@@ -69,6 +85,12 @@ async def _decide(
 async def approve(
     command_id: str, body: ApproveIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Run a command that waits on the user's card: once, as an Always run rule (`remember`),
+    or as a delete KOLONİ found disposable (`disposable`); `remember_line` also keeps Full auto's
+    judge from asking about the line again in this project. 422 for `disposable` unless KOLONİ
+    found the delete disposable and no rule is asked for; 422 for `remember_line` unless the card
+    is Full auto's judge's and no rule or `disposable` is asked for; 409 for `remember` on a
+    judge's card: it keeps no rule (Run once, or Reject)."""
     if (
         body.disposable
         and (command := session.get(Command, command_id)) is not None
@@ -86,6 +108,13 @@ async def approve(
         raise HTTPException(
             422, "only a card of Full auto's judge keeps its line, and with no rule"
         )
+    # (Always there would make a line the judge found risky yours - on the map, unjudged)
+    if (
+        body.remember
+        and (command := session.get(Command, command_id)) is not None
+        and command.asked_reason == "judge"
+    ):
+        raise HTTPException(409, "a card of Full auto's judge keeps no rule: Run once, or Reject")
     decision = "disposable" if body.disposable else "always" if body.remember else "once"
     return await _decide(command_id, decision, request, session, body.remember_line)
 
@@ -96,6 +125,7 @@ async def approve(
     dependencies=[Depends(require_own_origin)],
 )
 async def reject(command_id: str, request: Request, session: Session = Depends(get_session)):
+    """Reject a command that waits on the user's card."""
     return await _decide(command_id, "reject", request, session)
 
 
@@ -105,9 +135,10 @@ async def reject(command_id: str, request: Request, session: Session = Depends(g
     dependencies=[Depends(require_own_origin)],
 )
 async def stop(command_id: str, request: Request, session: Session = Depends(get_session)):
-    """Stop a command that keeps running (a dev server), with every process it started.
+    """Stop a command that keeps running (a dev server), with every process it started - or
+    one an agent runs to its end, alone: its agent is told and goes on (`Foreground`).
     The user's, from the app's own page: answered at once, "killed" follows on its record.
-    One a CLI runs with its own tool ends that CLI's turn (B-357)."""
+    One a CLI runs with its own tool ends that CLI's turn."""
     command = session.get(Command, command_id)
     if command is None:
         raise HTTPException(404, "command not found")
@@ -128,7 +159,7 @@ async def stop(command_id: str, request: Request, session: Session = Depends(get
     dependencies=[Depends(require_own_origin)],
 )
 async def seen(command_id: str, request: Request, session: Session = Depends(get_session)):
-    """K-yargıç: the user's OK on a command the check of their words let run without a card, or
+    """The user's OK on a command the check of their words let run without a card, or
     did not run - it leaves Decided for you."""
     command = session.get(Command, command_id)
     judged = command.judged if command is not None else None

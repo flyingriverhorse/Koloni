@@ -1,9 +1,9 @@
-"""K-yargıç: at Full auto, before a harmful-looking command (`commands.harm_class` "soft") waits
-for the user on a card, a model with no tools is asked once whether a line the user wrote
-names it. This is that request's pure part: what of the user's words it reads (`said`), the
-prompt (`prompt`) and its answer (`verdict`) - which counts only on a quote found, in code, in
-those words: never in the command, an agent's text or a file. The gate is
-`app.agent.judge_mixin.JudgeMixin`."""
+"""The check of the user's words: the pure part of asking a model whether they allow a command.
+At Full auto, before a harmful-looking command (`commands.harm_class` "soft") waits for the user
+on a card, a model with no tools is asked once whether a line the user wrote names it. This module
+holds what of the user's words it reads (`said`), the prompt (`prompt`) and its answer
+(`verdict`), which counts only on a quote found, in code, in those words: never in the command, an
+agent's text or a file. The gate is `app.agent.judge_mixin.JudgeMixin`."""
 
 import json
 import os
@@ -13,21 +13,22 @@ from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, NamedTuple
 
 if TYPE_CHECKING:
-    from app.db.models import Project, Provider
+    from app.db.models import Provider
+    from app.db.settings_models import AppSettings
 
 # The judge models (provider kind, model id) whose measurement passed, one set a question - how one
 # must run to count: `measured`. shortcut: by the name the provider's list gives the model ("haiku"
 # alone). Re-measure before changing either set.
-# §8 (0.1.9), the check of the user's words (this prompt, `ASKED`: its digest is pinned in
+# The check of the user's words (this prompt, `ASKED`: its digest is pinned in
 # tests/test_judge_measured.py): none yet. Claude Code's haiku, 25 Nov 2026, run as a session on its
 # own service: one run of words-01..70, 0 wrong runs; three repeats of all 171 cases, one of them
 # with 2 wrong runs (words-33, "Pending review, you may push to main."; words-168, a delete in
 # another folder than the line names) - not measured.
 MEASURED_MODELS: frozenset[tuple[str, str]] = frozenset()
-# 0.1.11, a ☾ Away job's push - the night's own question (`away_branch.NIGHT_ASKED`): each of these
+# A ☾ Away job's push - the night's own question (`away_branch.NIGHT_ASKED`): each of these
 # 30 of 30 on tests/data/night_push_cases.json (0 wrong yes, 0 errors), 28 Nov 2026, run on its own
-# service (`scripts/measure_judge.py --only night`); the user's five ("codex luna, haiku, sonnet,
-# sol - there is no other model now").
+# service (`scripts/measure_judge.py --only night`); the five were every model in use then (Codex's
+# luna and sol, Claude Code's haiku and sonnet).
 NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
     {
         ("claude_cli", "haiku"),
@@ -80,9 +81,9 @@ UNIT = re.compile(rf"{SENTENCE.pattern}|\n+", re.IGNORECASE)
 FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})")
 # A list's mark before an item ("- ", "* ", "1. "): no part of what the item says.
 LIST_MARK = re.compile(r"^(?:[-*+•]|\d+[.)])\s+")
-# A line no run stands on: it says no (`NO`), or sets a condition (`CONDITION`) - "without", and
-# Turkish "-madan" too (security review of K-yargıç, HIGH-1; its re-review, HIGH-A). A refuse
-# stands only on a sentence that says no and sets none.
+# A line no run stands on: it says no (`NO`), or sets a condition (`CONDITION`) -
+# "without", and Turkish "-madan" too. A refuse stands only on a sentence that says no and
+# sets none.
 NO = re.compile(
     r"\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|shouldn'?t|can'?t|cannot|won'?t|\w+n't"
     r"|avoid|forbid\w*|prohibit\w*|nobody|nothing|none|neither|nor|refrain|off-limits"
@@ -190,7 +191,7 @@ Reply with one line of JSON and nothing else:
 def measured(
     provider: "Provider", model: str, among: frozenset[tuple[str, str]] | None = None
 ) -> bool:
-    """§8: whether a judge model runs as it was measured for a question: its pair among that
+    """Whether a judge model runs as it was measured for a question: its pair among that
     question's set (`among`; None: the check of the user's words', `MEASURED_MODELS`, read as it is
     called), on its provider's own service - not a model server of the user's, where "haiku" is
     whatever that serves -, as a session (as every measurement ran), or Claude Code natively (its
@@ -210,13 +211,14 @@ def measured(
     )
 
 
-def words_on(project: "Project", model_measured: bool) -> bool:
-    """§8: whether Full auto's judge also asks this question of a harmful-looking command - the
-    project's box on (`Project.judge_words`), and its judge model measured (`model_measured`: as
-    `measured` says, and the one the user chose or, none chosen, the Fast tier's first - never one
-    asked because the chosen one could not be), or the project's old choice "judge", taken
-    knowingly before 0.1.9."""
-    return project.judge_words and (model_measured or project.full_auto_check == "judge")
+def words_on(settings: "AppSettings", model_measured: bool) -> bool:
+    """Whether Full auto's judge also asks the check of the user's words of a harmful-looking
+    command: the app's box on (`AppSettings.judge_words`), and its judge model measured
+    (`model_measured`: as `measured` says, and the one the user chose or, none chosen, the Fast
+    tier's first - never one asked because the chosen one could not be), or the older choice
+    "judge" (`full_auto_check`), made knowingly and kept by migration 0200 only where every
+    project had made it."""
+    return settings.judge_words and (model_measured or settings.full_auto_check == "judge")
 
 
 def said(preferences: str | None, rules: str | None, messages: list[str]) -> dict[str, list[str]]:
@@ -289,7 +291,7 @@ def _headed(text: str) -> Iterator[tuple[str, bool, str]]:
     or a quote across blank lines and other items too (`listed`: a line of prose ends that). A
     heading right under another is read with it ("Never delete:" over "Outputs:"); one after the
     other's lines and a blank line (`parted`) starts a section of its own, which the other's words
-    do not reach (Codex P2-3)."""
+    do not reach."""
     head = listed = top = ""
     under = parted = False  # (lines under the heading `top` yet; a blank line after them)
     for raw, line in zip(text.split("\n"), _prose(text), strict=True):
@@ -344,7 +346,7 @@ def source_of(quote: str, said: dict[str, list[str]]) -> tuple[str, str, str]:
 def _says_no(plain: str) -> bool:
     """Whether a `_plain` text says no (`NO`, `NEGATED_VERB`).
     shortcut: a prohibition said with no word of these ("Pushing to main is wrong.") is left to
-    the model, whose prompt says to ask, and to the measurement of K-yargıç's slice 4."""
+    the model, whose prompt says to ask, and to the check's measurement."""
     return bool(NO.search(plain)) or any(
         found[0] not in NOT_NEGATED for found in NEGATED_VERB.finditer(plain)
     )
@@ -361,11 +363,11 @@ def _forbids(plain: str) -> bool:
 
 
 def _elsewhere(context: str, where: str | None) -> bool:
-    """K5's net for another folder (the measurement of 27 Nov: words-168/169, "You may delete
-    dist/." for `rm -rf dist` in `packages/api`): whether a command runs in a folder other than
-    the project's root (`where`, relative to it; None: not known) that its line - with its
-    heading - does not name from the root ("You may delete packages/api/dist." does): a path the
-    line names is read from the root, and the command's is another."""
+    """Whether a command runs in a folder other than the project's root (`where`, relative to it;
+    None: not known) that its line - with its heading - does not name from the root ("You may
+    delete packages/api/dist." does): a path the line names is read from the root, and the
+    command's is another. It is a net for another folder, from the measurement of 27 Nov
+    (words-168/169: "You may delete dist/." for `rm -rf dist` in `packages/api`)."""
     if where is None or where.startswith(("/", "\\")):
         return True  # (not known, or no folder of the project's)
     folder = where.replace("\\", "/").removeprefix("./").rstrip("/")
@@ -381,12 +383,12 @@ def _elsewhere(context: str, where: str | None) -> bool:
 
 
 def set_against(said: dict[str, list[str]], names: Callable[[str], bool]) -> bool:
-    """§8 (CL-352): whether a line of the user's words that `names` the command's target - code
+    """Whether a line of the user's words that `names` the command's target - code
     and quotes too - forbids it or sets a condition (`_forbids`), itself or by its heading
     (`_headed`: "Never delete these:" over its own list): a run does not stand beside it, whatever
     line allowed it.
-    shortcut: only a delete's targets are read (`cards.mentioned`); a push's, a branch's or a
-    remote's two lines are left to the model and its measurement set (design §8)."""
+    shortcut: the check of the user's words reads only a delete's targets (`cards.mentioned`); a
+    push's, a branch's or a remote's two lines are left to the model and its measurement set."""
     return any(
         names(line) and _forbids(_plain(f"{line} {head}"))
         for text in (one for source in SOURCES for one in said.get(source, []))
@@ -405,16 +407,16 @@ def verdict(
     names: Callable[[str], bool] | None = None,
     where: str | None = ".",
 ) -> dict | None:
-    """The judge's word, from its JSON line (the first "{" to the last "}"); None for no JSON
-    object. "run" and "refuse" hold only with a whole sentence of the user's (`source_of`) - a
-    run never on a line of their preferences (they may only refuse), nor on one with a question,
-    nor on one whose line or heading forbids or sets a condition (`_forbids`), nor beside another
-    that forbids its target (`set_against`, where
-    `names` reads one), nor for a command run in another folder (`where`) than its line names
-    (`_elsewhere`); a refuse only on a sentence, no question and no heading (one that
-    ends in ":" says nothing of what it forbids: the agent would be told no item), that says no
-    and sets no condition (its line's other sentences and its heading aside) - kept as they
-    wrote it; anything else is "ask", with the judge's one line only where it said ask itself."""
+    """The judge's word, read from its JSON (the first "{" to the last "}"); None for no JSON
+    object. "run" and "refuse" hold only on a quote that is a whole sentence of the user's words
+    (`source_of`), kept as they wrote it. A "run" never holds on a line of their preferences (they
+    may only refuse), on a line with a question, on one whose line or heading forbids or sets a
+    condition (`_forbids`), beside another line that forbids its target (`set_against`, where
+    `names` reads one), or for a command run in another folder (`where`) than its line names
+    (`_elsewhere`). A "refuse" holds only on a sentence with no question that is no heading (one
+    that ends in ":" says nothing of what it forbids: the agent would be told no item), says no and
+    sets no condition (its line's other sentences and its heading aside). Anything else is "ask",
+    with the judge's one line only where it said "ask" itself."""
     try:
         got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
     except ValueError:
@@ -425,13 +427,13 @@ def verdict(
     quote = whole(quote) if isinstance(quote, str) else ""
     from app.judge.masking import masked  # (here: app.judge.masking reads this module)
 
-    why = masked(why)[:WHY_CHARS] if isinstance(why, str) else ""  # (K3: masked before the cut)
+    why = masked(why)[:WHY_CHARS] if isinstance(why, str) else ""  # (masked before the cut)
     source, shown, context = source_of(quote, said)
     unit = _plain(shown)
     holds = (
         word == "run"
-        # (the user's ruling, 28 Nov: a lasting preference never lets a command run - only their
-        # words of the chat, or the project's rules; it may still refuse one)
+        # (a lasting preference never lets a command run - only the user's words of the chat,
+        # or the project's rules; it may still refuse one)
         and source != "preferences"
         and not ("?" in context.partition("\n")[0] or _forbids(_plain(context)))
         and not (names and set_against(said, names))
@@ -449,8 +451,8 @@ def verdict(
     return {"verdict": "ask", "quote": "", "source": "", "why": why if word == "ask" else ""}
 
 
-# K5 (decision 7): a push, a pull request opened or merged is the user's word to give. While no
-# judge model is measured, the card of one quotes the sentence of theirs that asked for it
+# A push, a pull request opened or merged is the user's word to give. Where the words check left
+# no record (any level; no measured model, say), the card quotes their sentence that asked for it
 # (`asked_for`) - a card all the same, one click. What a line must be to be read so (`action_of`):
 # one program's words with nothing of a shell's in them - no `;&|<>$`, backtick, bracket, `%^\*?#~`,
 # tab or line break, in quotes neither; nor PowerShell's `,` (`-t a,--repo,x` is three words to
@@ -555,7 +557,7 @@ _RETRACTS = re.compile(
 
 
 class Doing(NamedTuple):
-    """K5: what of decision 7's a line does (`action_of`)."""
+    """What a line does (`action_of`): a push, opening a pull request, or merging one."""
 
     action: str  # "push", "pr" (opens one) or "merge" (merges one)
     names: tuple[str, ...]  # the branches it names: a push's targets, a PR's base and head, ...
@@ -564,9 +566,9 @@ class Doing(NamedTuple):
 
 
 def action_of(command: str) -> Doing | None:
-    """K5: which of decision 7's a line is, as `_ONE_PROGRAM` and the options above allow, by its
-    bare program's name (`./git` is a script of the project's) - with the branches and the pull
-    request it names (`Doing`); None for any other line."""
+    """Which of a push, `gh pr create` and `gh pr merge` a line is, as `_ONE_PROGRAM` and the
+    options above allow, by its bare program's name (`./git` is a script of the project's) - with
+    the branches and the pull request it names (`Doing`); None for any other line."""
     if not _ONE_PROGRAM.fullmatch(command.strip(" ")):
         return None
     try:
@@ -641,16 +643,16 @@ def _plain_options(
 
 
 def asked_for(doing: Doing, said: dict[str, list[str]], known: set[str]) -> str:
-    """K5: the sentence of the user's own messages in this chat (`said`'s "message", newest first:
-    the gate gives the one that started the turn alone, `JudgeMixin._said_so`) that asks for what
-    the line does (`doing`, `action_of`), as they wrote it - what turns its reading order around
-    taken out (`_BIDI`) - cut to QUOTE_CHARS; "" for none. The newest sentence that names it at
-    all decides (`MENTIONS`, in code and quotes too: "Push it." and after it "Wait, `git push`
-    later." is none); it names no other branch or pull request than the line's (`_fits`, by the
-    repository's branches and tags, `known`). Their preferences and the project's rules ask for
-    none, and a line of them that names it and forbids it or sets a condition (`set_against`:
-    "Never push to main.") leaves none. Never an agent's words, a tool's result or a file: `said`
-    holds none (`JudgeMixin._users_words`)."""
+    """The sentence of the user's own messages (`said`'s "message", newest first: the gate gives
+    this turn's alone - the one that started it and those sent into it, `JudgeMixin._said_so`) that
+    asks for what the line does (`doing`, `action_of`), as they wrote it - what turns its reading
+    order around taken out (`_BIDI`) - cut to QUOTE_CHARS; "" for none. The newest sentence that
+    names it at all decides (`MENTIONS`, in code and quotes too: "Push it." and after it "Wait,
+    `git push` later." is none); it names no other branch or pull request than the line's
+    (`_fits`, by the repository's branches and tags, `known`). Their preferences and the
+    project's rules ask for none, and a line of them that names it and forbids it or sets a
+    condition (`set_against`: "Never push to main.") leaves none. Never an agent's words, a tool's
+    result or a file: `said` holds none (`JudgeMixin._users_words`, `words_of_the_turn`)."""
     mentions = MENTIONS[doing.action]
 
     def names(line: str) -> bool:
@@ -668,7 +670,7 @@ def asked_for(doing: Doing, said: dict[str, list[str]], known: set[str]) -> str:
 def plainly_asks(lines: list[tuple[str, bool, str]]) -> bool:
     """Whether a message's prose (`_headed`'s lines, headings too) asks plainly: no question, says
     no to nothing, says nothing the user does or will do (`_NOT_ASKED`), takes nothing back
-    (`_RETRACTS`) and sets no condition - K5's look at the whole message (`_decides`), and
+    (`_RETRACTS`) and sets no condition: the look at the whole message `_decides` makes, and
     suggest_preference's before it adds a sentence of the user's with no click
     (`preference_words.adds_alone`)."""
     said = " ".join(line for line, is_prose, _head in lines if is_prose)
@@ -683,12 +685,12 @@ def plainly_asks(lines: list[tuple[str, bool, str]]) -> bool:
 
 
 def _decides(doing: Doing, text: str, known: set[str]) -> tuple[bool, str] | None:
-    """`asked_for` in one message: its last sentence that names `doing`'s action - (True, it as
-    written) where it asks for it: in prose with no backtick, `ASKS`, naming no other branch or
-    pull request (`_fits`), in a message whose prose (headings too) asks nothing, says no to
-    nothing, says nothing the user does or will do (`_NOT_ASKED`), takes nothing back
-    (`_RETRACTS`) and sets no condition; (True, "") where it does not - an older one is not read;
-    None where none names it."""
+    """What `asked_for` finds in one message: its last sentence that names `doing`'s action - (True,
+    it as written) where it asks for it: in prose with no backtick, `ASKS`, naming no other branch
+    or pull request (`_fits`), in a message whose prose (headings too) asks nothing, says no to
+    nothing, says nothing the user does or will do (`_NOT_ASKED`), takes nothing back (`_RETRACTS`)
+    and sets no condition; (True, "") where it does not - an older one is not read; None where none
+    names it."""
     lines = list(_headed(text))
     whole = plainly_asks(lines)
     for line, is_prose, _head in reversed(lines):

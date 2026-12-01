@@ -16,6 +16,7 @@ from app.agent import recover_interrupted
 from app.db.models import AwayRun, Run, now
 from app.llm.model_client import ModelUnavailable
 from app.nights import away
+from tests.conftest import set_settings
 from tests.test_agent_writes import edit
 from tests.test_backlog_auto import tasks, until
 from tests.test_chat_flow import text
@@ -60,8 +61,7 @@ def evening(make_client, project_dir, steps, mode="full_auto", plan=None, **proj
     client.headers.update(ORIGIN)
     client.away_given = {key: plan[key] for key in ("kept_out", "until", "money") if key in plan}
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if project:
-        assert client.patch(f"/api/projects/{pid}", json=project).status_code == 200
+    set_settings(client, pid, **project)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert (
         client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}).status_code == 200
@@ -1144,3 +1144,48 @@ def test_the_offer_holds_only_the_tasks_its_orchestrator_added_in_that_turn(
     assert [(job["title"], job["line"], job["task_id"]) for job in offered["jobs"]] == [
         ("mine", "it is done", tasks(client, pid)["mine"]["id"])
     ]
+
+
+def test_a_nights_job_takes_nothing_of_settings(make_client, wait_run, project_dir):
+    """Settings in one place, slice 4: a night's job is the chat gone from's in its level, model,
+    Orchestrator model: automatic and Plan first - none of Settings' A new chat starts with, set
+    after the evening's chat was made: each of the four unlike Settings' (and a job's turn never
+    plans: only a message of the user's does)."""
+    client, _model, pid, cid, run_id = evening(
+        make_client,
+        project_dir,
+        [text("one done")],
+        mode="auto_edit",
+        plan={"jobs": [{"title": "one"}], "kept_out": ["secret/"]},
+    )
+    wait_run(client, cid, run_id)
+
+    def provider(name: str) -> str:
+        url = "http://127.0.0.1:9/v1"
+        made = client.post(
+            "/api/providers", json={"name": name, "kind": "openai_compat", "base_url": url}
+        )
+        return made.json()["id"]
+
+    mine, second = provider("Mine"), provider("Second")
+    chose = {"plan_first": True, "lead_auto": True, "provider_id": mine, "model_id": "mine"}
+    assert client.patch(f"/api/conversations/{cid}", json=chose).status_code == 200
+    set_settings(
+        client,
+        new_chat_mode="full_auto",
+        new_chat_plan_first=False,
+        new_chat_provider_id=second,
+        new_chat_model_id="big",
+        new_chat_lead_auto=False,
+    )
+    assert go_away(client, cid).status_code == 200
+    (job,) = ended(client, pid)["jobs"]
+    assert job["state"] == "done", job
+    chat = client.get(f"/api/conversations/{job['conversation_id']}").json()["conversation"]
+    assert (
+        chat["permission_mode"],
+        chat["plan_first"],
+        chat["provider_id"],
+        chat["model_id"],
+        chat["lead_auto"],
+    ) == ("auto_edit", True, mine, "mine", True)

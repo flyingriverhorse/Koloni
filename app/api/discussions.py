@@ -1,3 +1,6 @@
+"""Routes for a discussion, the shared place where agents talk: the user speaks in it,
+or ends it."""
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 

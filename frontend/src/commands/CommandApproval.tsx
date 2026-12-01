@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { errorText } from '../api/client'
 import type { Command } from '../api/types'
 import { CardMore } from '../shell/CardMore'
-import { useApp } from '../state/store'
-import { placeLabel } from './commandStatus'
+import { useSettings } from '../state/settings'
+import { placeLabel, stopsAfter } from './commandStatus'
 
-/** `disposable`: run once, and allow such deletes in the project from now on (coordination §4). `line`: run once, and
+/** `disposable`: run once, and allow such deletes in every project from now on (coordination §4). `line`: run once, and
  *  on a card of Full auto's judge (0.1.9) not ask about this line again in the project. */
 export type CommandDecision = 'once' | 'always' | 'disposable' | 'line' | 'reject'
 
@@ -66,9 +66,10 @@ function NothingYouSaid({ judged }: { judged: Command['judged'] }) {
   )
 }
 
-/** Coordination §4: a delete KOLONİ found disposable, while its chat's project does not allow such deletes yet. */
+/** Coordination §4: a delete KOLONİ found disposable, while the app does not allow such deletes yet (0.1.11: in every
+ *  project at once). */
 function useOffersDisposable(command: Command): boolean {
-  const allowed = useApp(s => s.projects.find(p => p.id === s.conv?.conversation.project_id)?.disposable_deletes)
+  const allowed = useSettings(s => s.settings?.disposable_deletes)
   return command.disposable != null && !allowed
 }
 
@@ -92,6 +93,9 @@ function noRule(command: Command): string {
   return command.web_off ? 'This command is asked every time while web is off.' : 'This command is asked every time.'
 }
 
+/** Where Allow such deletes is turned off again: the app's, every project's (0.1.11). */
+const TURNED_OFF_IN = 'Settings › When you’re asked (under More)'
+
 /** Under Details: why no rule is offered, and what Allow such deletes turns on. */
 function CardNotes({ command, rememberable, offers }: { command: Command; rememberable: boolean; offers: boolean }) {
   if (rememberable && !offers) return null
@@ -100,25 +104,20 @@ function CardNotes({ command, rememberable, offers }: { command: Command; rememb
       {!rememberable && <div>{noRule(command)}</div>}
       {offers && (
         <div>
-          KOLONİ checked {command.disposable?.what}: disposable. Allow such deletes in this project runs this one, and
-          from now on, at Auto-edit and Full auto in a chat you watch, such deletes (clean worktrees and merged branches
-          you no longer use, build and cache folders) go without a card. Settings › This project › When you’re asked
-          (under More) turns it off.
+          KOLONİ checked {command.disposable?.what}: disposable. Allow such deletes in every project runs this one, and
+          from now on, in every project, at Auto-edit and Full auto in a chat you watch, such deletes (clean worktrees
+          and merged branches you no longer use, build and cache folders) go without a card. {TURNED_OFF_IN} turns it
+          off.
         </div>
       )}
     </CardMore>
   )
 }
 
-/** Asks before a command runs: what, where, and whether to remember the answer. */
-export function CommandApproval({ command, why, onDecide }: Props) {
+/** A card's answer sent: its buttons held while it goes, and what went wrong said. */
+function useDecide(onDecide: Props['onDecide']) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [keep, setKeep] = useState(false)
-  // The server offers a rule only for commands a rule can safely cover: none for one asked because web is off (K-web-komut).
-  const rememberable = command.suggested_prefix !== ''
-  const offers = useOffersDisposable(command)
-  const words = wording(command)
 
   async function decide(decision: CommandDecision) {
     setBusy(true)
@@ -131,6 +130,64 @@ export function CommandApproval({ command, why, onDecide }: Props) {
       setBusy(false)
     }
   }
+
+  return { busy, error, decide }
+}
+
+/** Slice 3b: the card of a test command the Orchestrator named, where Run once · Always run · Reject would be asked
+ *  (`use_it`, the server's word): Use it makes it the project's own test command - no rule of the chat's -, Not this turns
+ *  it down until the Orchestrator names another. Both are this card's own, sent as Always run and Reject are. */
+function UseIt({ command, onDecide }: Props) {
+  const { busy, error, decide } = useDecide(onDecide)
+  const folder = command.cwd && command.cwd !== '.' ? command.cwd : null
+  return (
+    <div className="cmd-approval">
+      <div className="kicker cmd-approval-kicker">
+        The Orchestrator says this project’s tests run with <code>{command.command}</code>
+        {folder && (
+          <>
+            {' '}
+            (in <code>{folder}/</code>)
+          </>
+        )}
+        . Use it?
+      </div>
+      <p className="card-said">
+        Use it: KOLONİ runs it after every change from now on, in every chat of this project, without asking. You can
+        change that on the Project page.
+      </p>
+      <div className="change-actions">
+        <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('always')}>
+          <Check size={13} />
+          Use it
+        </button>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>
+          <X size={13} />
+          Not this
+        </button>
+      </div>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Asks before a command runs: what, where, and whether to remember the answer - or, for a test command the
+ *  Orchestrator named, whether to use it (`UseIt`). */
+export function CommandApproval(props: Props) {
+  return props.command.use_it ? <UseIt {...props} /> : <Ask {...props} />
+}
+
+function Ask({ command, why, onDecide }: Props) {
+  const { busy, error, decide } = useDecide(onDecide)
+  const [keep, setKeep] = useState(false)
+  // The server offers a rule only for commands a rule can safely cover: none for one asked because web is off (K-web-komut).
+  const rememberable = command.suggested_prefix !== ''
+  const offers = useOffersDisposable(command)
+  const words = wording(command)
 
   return (
     <div className="cmd-approval">
@@ -159,7 +216,7 @@ export function CommandApproval({ command, why, onDecide }: Props) {
           // (Not in a sandbox: it runs with this command's rights, and serves its page on this machine.)
           <span className="mono muted">keeps running, serves a page</span>
         ) : (
-          <span className="mono muted">stops after {command.timeout_seconds}s</span>
+          <span className="mono muted">{stopsAfter(command)}</span>
         )}
       </div>
       <KeepLine command={command} keep={keep} onKeep={setKeep} />
@@ -182,7 +239,7 @@ export function CommandApproval({ command, why, onDecide }: Props) {
         {offers && (
           <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('disposable')}>
             <Checks size={13} />
-            Allow such deletes in this project
+            Allow such deletes in every project
           </button>
         )}
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => decide('reject')}>

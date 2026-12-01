@@ -4,8 +4,8 @@
 (`_Transcript`), the watch over a copy (`_Watch`, `_Hold`), `TERMINAL`, `announce` /
 `announce_memory`, which tell the page what changed, and `sent_effort` (the thinking level a
 step's model is sent).
-A leaf: at run time it imports nothing else of `app.agent` (`app.clock` takes `TERMINAL` and
-`announce` at its top).
+A leaf: at run time it imports nothing else of `app.agent` (`app.nights.clock` takes
+`announce` from `app.agent` at its top).
 """
 
 import asyncio
@@ -34,9 +34,10 @@ FLUSH_SECONDS = 0.5
 
 
 def joined(content: str, text: str) -> str:
-    """A streamed answer with its next piece (Y1): an emoji's surrogate pair a model split between
-    two pieces (its high half last in one, its low half first in the next) is one character again.
-    A half alone stays until the answer is kept (`RecordMixin._save_message`: U+FFFD there)."""
+    """A streamed answer with its next piece: `content` and `text` put together.
+    An emoji's surrogate pair a model split between two pieces (its high half last in one, its
+    low half first in the next) is one character again. A half alone stays until the answer is
+    kept (`RecordMixin._save_message`: U+FFFD there)."""
     if content and text and "\ud800" <= content[-1] <= "\udbff" and "\udc00" <= text[0] <= "\udfff":
         pair = (content[-1] + text[0]).encode("utf-16-le", "surrogatepass").decode("utf-16-le")
         return content[:-1] + pair + text[1:]
@@ -56,14 +57,14 @@ class Ctx:
 
     run_id: str
     cid: str
-    # The project folder; None in a plain chat (slice 86a): no tool that needs one.
+    # The project folder; None in a plain chat: no tool that needs one.
     root: str | None
     agent_id: str
     role: str
     tools: tuple[str, ...]
     depth: int
     instructions: str = ""
-    task: str | None = None  # None for the lead
+    task: str | None = None  # None for the Orchestrator
     parent_role: str | None = None
     # Where this agent's model steps go; fixed when it starts.
     model: ModelClient | None = None
@@ -105,32 +106,35 @@ class Ctx:
     effort: str | None = None
     # How many tokens its model reads at most, as its role sets it; None: as found.
     context_window: int | None = None
-    # K-buyuk-proje: the part of the project it works in, as the map has it ("core/"): its
+    # The part of the project it works in, as the map has it ("core/"): its
     # commands run there unless they say, and it is told the part's AGENTS.md. None: the whole.
     part: str | None = None
 
     @property
     def folder(self) -> str:
-        """Its root, where what it does needs one: in a plain chat that is refused."""
+        """Its root, where what it does needs one.
+        Raises `ToolError` (`NO_FOLDER`) in a plain chat, which has none."""
         if self.root is None:
             raise ToolError(NO_FOLDER)
         return self.root
 
 
 class _GateRefused(ToolError):
-    """K-evrim review: KOLONİ's own run of a project command that a gate keeps from running
-    unasked, or that the user declined on its card (`_run_in_copy`): it did not run."""
+    """KOLONİ's own run of a project command that did not run.
+    A gate keeps it from running unasked, or the user declined it on its card (`_run_in_copy`)."""
 
 
 class _NobodyToAsk(ToolError):
-    """Refused where nobody can be asked - a night's job - or by the user's no to a path outside
-    the project; on record as denied, not as failed."""
+    """Refused where nobody can be asked (a night's job; a To-do task's chat, for a site), or by
+    the user's no on a card (a path outside the project, a secret, a site, an action on a page);
+    on record as denied, not as failed."""
 
 
 @dataclass
 class _Slow:
-    """K-yavas: a watched turn's Orchestrator while its model is asked (`AgentRunner._slow`):
-    its clock (None: off), the card about it, and how many cards since its model said anything."""
+    """A watched turn's Orchestrator while its model is asked (`AgentRunner._slow`).
+    It holds its clock (None: off), the card about it, and how many cards since its model said
+    anything."""
 
     agent_id: str
     timer: asyncio.TimerHandle | None = None
@@ -138,7 +142,7 @@ class _Slow:
     waited: int = 0
 
     def off(self) -> None:
-        """No clock, and its card closed (it ends by itself)."""
+        """No clock, and its card closed (it ends by itself); the count of waits starts over."""
         for left in (self.timer, self.card):
             if left is not None:
                 left.cancel()
@@ -162,6 +166,7 @@ class _Transcript:
         self._open: str | None = None
         self._said: str | None = None  # the last message closed
         self.opened = opened  # (the steps it took: from those it took before, told to go on)
+        self.last_word = False  # (its last step after the loop guard's stop - no step)
         # The message of the model that is being written, as its stream names it, and
         # the message here its calls hang off: None until the first of them.
         self._theirs: object = None
@@ -174,13 +179,19 @@ class _Transcript:
             self._theirs, self._calls = theirs, None
 
     def _begin(self) -> str:
+        """Open a streaming assistant message and return its id; for a session's step, first
+        count it against the step limits (`SessionStop` where one is reached)."""
         runner, ctx = self._runner, self._ctx
-        # (More text after a call, in one message of the model: counted with the call.)
-        if self._calls is None:
+        # (More text after a call, in one message of the model: counted with the call. Its last
+        # word after the loop guard stopped it: not counted, nor held to a step or its role's
+        # limits - only to the turn's own, as any step: `_last_word`.)
+        if self._calls is None and self.last_word:
+            runner._hold_to_limit(ctx)
+        elif self._calls is None:
             if self._held:
                 # A session's messages are steps KOLONİ counts: held to the app's own
                 # limit and to its role's. (With its own tools - no limit here - they
-                # are not.) Read again at each: a recipe's runner's grows (R147).
+                # are not.) Read again at each: a recipe's runner's grows.
                 limit = ctx.max_steps or runner._step_limit(ctx)
                 if limit is not None and self.opened >= limit:
                     runner._stopped_by_koloni(ctx)
@@ -192,7 +203,7 @@ class _Transcript:
             runner._hold_to_limit(ctx)
             self.opened += 1
             if self._held:
-                # B-382: what it has left after this one, by the nearer limit, as `_steps` keeps
+                # What it has left after this one, by the nearer limit, as `_steps` keeps
                 # it - told with its next tool result once that is few (`_near_a_limit`).
                 most = ctx.max_steps or runner._step_limit(ctx)
                 if (
@@ -230,6 +241,8 @@ class _Transcript:
         content = runner._live.pop(self._open)[1]
         payload = runner._save_message(self._open, content, "complete")
         runner.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
+        if self._held:  # (a session's - not a native CLI's, whose own results go unseen)
+            runner._said_counted(ctx, content)
         self._said, self._open = self._open, None
 
     def take(self) -> str:
@@ -242,10 +255,12 @@ class _Transcript:
 
     def said(self) -> str:
         """The message a note at its end belongs to: the one open, else the last one said -
-        not an empty one of its own, which would be its last word, its report (93-B6)."""
+        not an empty one of its own, which would be its last word, its report."""
         return self.take() if self._open or not self._said else self._said
 
     async def on_text(self, text: str) -> None:
+        """Add a streamed piece of text to the open message (one is opened if none is), tell the
+        page at once, and save it at most every `FLUSH_SECONDS`."""
         runner, ctx = self._runner, self._ctx
         message_id = self._open or self._begin()
         content = joined(runner._live[message_id][1], text)
@@ -291,10 +306,10 @@ class _Watch:
         # `_observe`'s "commands_held"): `unheld`.
         self.unboxed = False
         self.held = True
-        # B-310: its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
-        # KOLONİ's tools, a Lead that hands code on cannot, and writes itself.
+        # Its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
+        # KOLONİ's tools, an Orchestrator that hands code on cannot, and writes itself.
         self.unbridged = False
-        # K-yazma-denetimi: the project's standing files (`standing_files`) as they were let
+        # The project's standing files (`standing_files`) as they were let
         # stand - in the project, wherever it works - since `since` (monotonic), the paths of
         # them the user's yes to a write of its named (casefolded), and its commands the user
         # said yes to, by item id (what they name stands at the look after them): any other
@@ -303,7 +318,7 @@ class _Watch:
         self.since = 0.0
         self.named: set[str] = set()
         self.approved: set[str] = set()
-        # K-48: a Lead whose own writes are refused was told what its command changed.
+        # An Orchestrator whose own writes are refused was told what its command changed.
         self.told_hands_on = False
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)
         # Ends its CLI's turn, with why (`run_native`'s `on_end`): Stop on one of its commands.
@@ -332,17 +347,18 @@ class _Watch:
         # ...and one of KOLONİ's own tools that one of them is about to call, by its name and
         # input (`inside_key`): the id of that tool use (`USED_INSIDE`).
         self.koloni_inside: dict[str, str] = {}
-        # 89g: the roles offered to its CLI as sub-agents of its own, by the name each is
+        # The roles offered to its CLI as sub-agents of its own, by the name each is
         # offered by: the role's name, and the CLI's tools it may use.
         self.roles: dict[str, tuple[str, list[str]]] = {}
 
     @property
     def unheld(self) -> bool:
         """For a CLI in a copy: its CLI is held to no folder (`unboxed`), or its commands are not
-        (`held`: Claude Code's never, C2; Copilot's not until its own session says it has a
+        (`held`: Claude Code's never; Copilot's not until its own session says it has a
         sandbox - none where this machine has none, or secrets are not hidden; said for this watch
         alone, never on the client every chat shares): a command of it can write in the project
-        without a path being named, so the project is looked at after each."""
+        without a path being named, so the project is looked at after each. False where no view
+        of the project is kept (`project` is None)."""
         return self.project is not None and (self.unboxed or not self.held)
 
     def under(self, use_id: str) -> str | None:
@@ -352,8 +368,9 @@ class _Watch:
     def koloni_under(self, name: str, arguments: str) -> str | None:
         """The call of the sub-agent a call of KOLONİ's own tool comes from, where its hook
         said it does (`USED_INSIDE`); None for the agent's own. Failing closed: one the hook
-        said is a sub-agent's is never the agent's own - with no such sub-agent seen,
-        `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer leaves it out).
+        said is a sub-agent's is never the agent's own - its use's sub-agent, else one at work,
+        else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer
+        leaves it out).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
         use_id = self.koloni_inside.pop(inside_key(name, arguments), None)
@@ -378,9 +395,9 @@ class _Watch:
 
 
 async def _through_stops(task: asyncio.Future) -> bool:
-    """Wait for `task` to end, however many Stops cancel the waiter meanwhile (B-405) - never
-    raising what it raised. Whether a Stop came: the waiter's cancel is taken back, for its
-    caller to end as stopped."""
+    """Wait for `task` to end, however many Stops cancel the waiter meanwhile - never raising
+    what it raised. The result is whether a Stop came: the waiter's cancel is taken back, for
+    its caller to end as stopped."""
     stopped = False
     while not task.done():
         try:
@@ -415,16 +432,20 @@ class _Hold:
         self._lock, self._held, self._away = lock, False, 0
 
     async def take(self) -> None:
+        """Wait for the place, and hold it."""
         await self._lock.acquire()
         self._held = True
 
     def give(self) -> None:
+        """Let the place go, where it is held."""
         if self._held:
             self._held = False
             self._lock.release()
 
     @contextlib.asynccontextmanager
     async def away(self):
+        """A context in which the agent steps away from its place: it is given up on the first
+        entry (nested uses count), and waited for and taken again when the last one leaves."""
         self._away += 1
         if self._away == 1:
             self.give()
@@ -438,7 +459,8 @@ class _Hold:
 
 def announce_memory(session_factory, bus, project_id: str, but: str | None = None) -> None:
     """Tell whoever is watching a conversation of the project that its memory changed.
-    Not kept with any conversation: the memory is the project's, and is read again."""
+    Not kept with any conversation: the memory is the project's, and is read again. `but` is a
+    conversation that is not told."""
     announce(session_factory, bus, project_id, "memory.changed", but)
 
 
@@ -446,7 +468,9 @@ def announce(
     session_factory, bus, project_id: str | None, event: str, but: str | None = None
 ) -> None:
     """Tell whoever is watching a conversation of the project that something of the
-    project's changed (its memory, its backlog): not kept, it is read again."""
+    project's changed (its memory, its backlog): not kept, it is read again. `event` names
+    what changed and `but` is a conversation that is not told; a chat with no project tells
+    nobody."""
     if project_id is None:  # (no project: `== None` would name every plain chat)
         return
     with session_factory() as session:
@@ -461,7 +485,8 @@ def announce(
 def sent_effort(ctx: "Ctx", info: ModelInfo) -> str | None:
     """The level that goes with an agent's model's work: its own, where its model takes it,
     else the nearest lower one it takes (a sub-agent moved to another model, whose levels
-    differ); none where there is none below. Off goes only where Off itself was asked."""
+    differ); none where there is none below, or where no level was asked (the model's own).
+    Off goes only where Off itself was asked."""
     asked, takes = ctx.effort, info.efforts or ()
     if asked is None or asked == "off":
         return asked if asked in takes else None

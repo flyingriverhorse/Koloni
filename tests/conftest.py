@@ -1,6 +1,8 @@
 import asyncio
+import contextlib
 import os
 import shutil
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -15,7 +17,7 @@ from app.db.session import upgrade_db
 from app.llm.model_client import ModelUnavailable
 from app.main import create_app
 from tests.fakes import ScriptedModel
-from tests.keyed import TestClient
+from tests.keyed import OWN, TestClient
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted"}
 
@@ -36,6 +38,9 @@ def scaled(seconds: float) -> float:
 # migrations); one migrated once per run is copied instead. A database that is already
 # there (a test of an older one) is still upgraded for real.
 _migrated: list[Path] = []
+# The app's settings a fixture gives each new database (`app_settings_of_the_test`): SQL run on it
+# once it is made - never on one that is there (an app started again keeps what the test set).
+_settled: list[str] = []
 
 
 def _upgrade_or_copy(db_path: Path) -> None:
@@ -48,6 +53,64 @@ def _upgrade_or_copy(db_path: Path) -> None:
         _migrated.append(once)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(_migrated[0], db_path)
+    if _settled:
+        with contextlib.closing(sqlite3.connect(db_path)) as conn:
+            for sql in _settled:
+                conn.execute(sql)
+            conn.commit()
+
+
+def set_settings(client, pid: str | None = None, **values) -> None:
+    """Settings as the page saves them (slice 2): the app's to `PATCH /api/settings`, the rest to
+    project `pid`'s PATCH - from the app's own page, each answered 200."""
+    from app.shapes.schemas_settings import NOT_OWN
+
+    app = {name: value for name, value in values.items() if name in NOT_OWN["project"]}
+    rest = {name: value for name, value in values.items() if name not in app}
+    if app:
+        done = client.patch("/api/settings", json=app, headers=OWN)
+        assert done.status_code == 200, done.text
+    if rest:
+        assert pid is not None, f"no project for {rest}"
+        done = client.patch(f"/api/projects/{pid}", json=rest, headers=OWN)
+        assert done.status_code == 200, done.text
+
+
+def named(client, root, command: str, folder: str = ".") -> str:
+    """Slice 3b: `command` the test command the Orchestrator named for `folder` of the project
+    at `root` (made where it is not yet) - kept as its naming keeps it (`FoundMixin._name_one`):
+    never the user's own. The project's id."""
+    from app.checked import test_found
+    from app.db.models import Project, now
+
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {**project.tests_found, test_found.folder_key(folder): entry}
+        session.commit()
+    return pid
+
+
+def naming(make_client, root, command: str, folder: str = "."):
+    """`make_client` for a helper that makes its own client: each made with `command` named for
+    the project at `root` (`named`)."""
+
+    def make(*args, **more):
+        made = make_client(*args, **more)
+        named(made[0], root, command, folder)
+        return made
+
+    return make
+
+
+@contextlib.contextmanager
+def _settled_with(sql: str):
+    _settled.append(sql)
+    try:
+        yield
+    finally:
+        _settled.remove(sql)
 
 
 app.main.upgrade_db = _upgrade_or_copy
@@ -115,7 +178,7 @@ def no_search_is_waited_for(monkeypatch):
 # Slice 48 has the Lead hand code to sub-agents in a new conversation. In these modules the
 # Lead's own writes are incidental to what is tested, and come through helpers that cannot
 # take the setting without changing what the tests read: there a new conversation starts
-# with it off, as all did before. (No event: it is set as the conversation is made.)
+# with it off, as all did before.
 LEAD_WRITES = {
     # through helpers of earlier acceptance sets, which are not edited
     "test_memory_scenarios",  # memory: a fact backed by what the Lead wrote
@@ -147,40 +210,22 @@ def lead_writes_before_slice_48(request):
     if request.module.__name__.rpartition(".")[2] not in LEAD_WRITES:
         yield
         return
-    from sqlalchemy import event
-
-    from app.db.models import Conversation, Project
-
-    # (at construction: a column's default is cached in its compiled insert; a chat's is its
-    # folder's since tek-ev, a plain chat's its own)
-    def off(_target, _args, kwargs):
-        kwargs["lead_work"] = "itself"
-
-    for made in (Conversation, Project):
-        event.listen(made, "init", off)
-    yield
-    for made in (Conversation, Project):
-        event.remove(made, "init", off)
+    # (the app's, every chat's since slice 2: set in each new database the test's app makes)
+    with _settled_with("UPDATE app_settings SET lead_work = 'itself'"):
+        yield
 
 
 # The Scout asks the fast tier after a turn that did something, on by default (6 Nov). A
 # test marked `no_po` counts the model calls or the clients made for something else, where the
-# Scout's own request - made where it may be - is one more: there a new project starts with it off.
+# Scout's own request - made where it may be - is one more: there the app starts with it off.
 @pytest.fixture(autouse=True)
 def no_po_where_calls_are_counted(request):
     if request.node.get_closest_marker("no_po") is None:
         yield
         return
-    from sqlalchemy import event
-
-    from app.db.models import Project
-
-    def off(_target, _args, kwargs):
-        kwargs.setdefault("suggest_tasks", False)
-
-    event.listen(Project, "init", off)
-    yield
-    event.remove(Project, "init", off)
+    # (the app's since slice 2: off in each new database the test's app makes)
+    with _settled_with("UPDATE app_settings SET suggest_tasks = 0"):
+        yield
 
 
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary
@@ -202,13 +247,15 @@ def judge_only_where_marked(request, monkeypatch):
 # "checked" message under the answer - on by default, in every module's tests too. Off only where a
 # module counts the messages, commands or model steps of such turns in an order the end check
 # changes (END_CHECK_OFF); in NOTHING_AFTER a project starts on Nothing (its fake executor has no
-# run for the map's guesses).
+# run for a test command a part's test files may have).
 END_CHECK_OFF: set[str] = set()
 NOTHING_AFTER = {"test_copy_part"}
-# S1b: with no test command found, the end check asks the Fast tier's model once a project where
-# its tests are (`FoundMixin._look_for_tests`) - in a test, a step of the scripted model more in
-# every turn that changes code. On only where it is tested.
-LOOK_ON = {"test_found_scenarios"}
+# Slice 3a: with no test command known, the end check asks the Orchestrator once which command
+# runs the project's tests (`FoundMixin._ask_named`) - in a test, a step of the scripted Lead more
+# in every turn that changes code and has none, which no script has left. Off everywhere; on in a
+# test by its own fixture (`test_found_scenarios`' `asks`). The naming itself - run_checks'
+# `tests`, the answer read - is never switched off.
+NAME_ON: set[str] = set()
 # S3: a big or security-touching change is looked over at a turn's end by a Reviewer agent - in a
 # test, a scripted agent more (and its row) in every turn that writes much. On only where tested.
 REVIEW_ON = {
@@ -270,10 +317,12 @@ async def _as_it_was(_self, _ctx, _held, failed):
     return failed
 
 
-def _no_look(monkeypatch):
+def _no_name(monkeypatch):
+    """The end's question for a test command, not asked: a scripted model has no step left for
+    it (`NAME_ON`)."""
     from app.agent.found_mixin import FoundMixin
 
-    monkeypatch.setattr(FoundMixin, "_look_for_tests", _empty)
+    monkeypatch.setattr(FoundMixin, "_ask_named", lambda *_args, **_more: None)
 
 
 def _no_before(monkeypatch):
@@ -327,7 +376,7 @@ def _no_gate(monkeypatch):
 
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
-    (LOOK_ON, _no_look),
+    (NAME_ON, _no_name),
     (BEFORE_ON, _no_before),
     (REVIEW_ON, _no_review),
     (ASK_ON, _no_ask),
@@ -367,16 +416,9 @@ def end_check_where_it_fits(request, monkeypatch):
     if module not in NOTHING_AFTER:
         yield
         return
-    from sqlalchemy import event
-
-    from app.db.models import Project
-
-    def nothing(_target, _args, kwargs):
-        kwargs.setdefault("after_change", "nothing")
-
-    event.listen(Project, "init", nothing)
-    yield
-    event.remove(Project, "init", nothing)
+    # (the app's since slice 3: Nothing in each new database the test's app makes)
+    with _settled_with("UPDATE app_settings SET after_change = 'nothing'"):
+        yield
 
 
 @pytest.fixture(autouse=True)

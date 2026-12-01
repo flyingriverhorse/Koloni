@@ -1,15 +1,15 @@
-"""K-bilgi 8: this project's code as a knowledge (`knowledge.CODE`, "This project's code") - a scan
-with the standard library and no model, so it costs nothing. Python through `ast` (a big file line
-by line, `MAX_PARSED`; one that looks generated is skipped): its imports,
-its top-level functions and classes and their methods (`Class.method`), and its calls by name or
-attribute name (`self.x()` too); JS/TS by a light regex: `… from '…'`, `export function|class|
+"""The project's code as a knowledge (`knowledge.CODE`, "This project's code"), with no model.
+The scan uses the standard library alone, so it costs nothing. Python goes through `ast` (a file
+past `MAX_PARSED` line by line; one that looks generated is skipped): its imports, its top-level
+functions and classes and their methods (`Class.method`), and its calls by name or attribute name
+(`self.x()` too). JS/TS goes through a light regex: `… from '…'`, `export function|class|
 const …`, `function name(`, `class X`'s methods, and `name(` (`this.name(` too) as a call.
 It is kept in `.koloni/knowledge/code/`: `graph.json` (each file's symbols, imports and calls with
 its time, and the edges: a name's callers by file:line, a file's imports and importers, its tests)
 and `guide.md`, a line for each file (defines …, imported by …, tests: …). A rescan reads again
-only the files whose time changed. Agents have it as any knowledge: `lookup` answers who calls a
-name or where it is defined (`lookup`), and a Map role's brief has a line for each name or file
-its task names (`about`).
+only the files whose time changed. Agents have it as any knowledge: their look-up tool answers who
+calls a name or where it is defined (`lookup`), and a role that uses it as a map has a line in its
+brief for each name or file its task names (`about`).
 shortcut: calls are matched by name only (any `x.save()` is a caller of every `save`), and a name
 defined twice is both - its callers are said "maybe"; follow the imports if that is seen to
 mislead."""
@@ -32,7 +32,7 @@ from app.workspace.views import Refused
 
 WHERE = f"{knowledge.FOLDER}/code"  # in `.koloni/`: `knowledge.folder_of` a code knowledge
 GRAPH = "graph.json"
-# graph.json's shape: a scan of another reads every file again (2: methods, B-371).
+# graph.json's shape: a scan of another reads every file again (2: methods).
 VERSION = 2
 WHAT = "scan of the project's code"
 SCANNED = "a scan of the code, no model"
@@ -105,11 +105,12 @@ WORD = re.compile(r"`([^`\n]{1,200})`|([\w$./-]+(?:\(\))?)")
 
 
 def _walk(root: str, within: Collection[str] | None = None) -> tuple[list[str], int]:
-    """The code files of the project, folder by folder, as its file tools see it (`listing`: no
-    secret, link or place KOLONİ never opens) - not into others' code or build output
-    (`UNREAD_FOLDERS`), `.koloni/`, nor Claude Code's worktrees (whole checkouts); and how many
-    were left past `MAX_FILES`. `within`: the only paths gone into (a local folder's, as
-    `knowledge._counted` counted it)."""
+    """The project's code files, folder by folder, and how many were left past `MAX_FILES`.
+    The project is seen as its file tools see it (`listing`: no secret, link or place KOLONİ never
+    opens). The walk does not go into others' code or build output (`UNREAD_FOLDERS`), `.koloni/`
+    or Claude Code's worktrees (whole checkouts), skips minified files, and goes into no further
+    folder once `MAX_ENTRIES` entries were looked at. `within`: the only paths gone into (a local
+    folder's, as `knowledge._counted` counted it)."""
     files, todo, looked, left = [], [""], 0, 0
     while todo and looked < MAX_ENTRIES:
         rel = todo.pop(0)
@@ -138,9 +139,9 @@ def _walk(root: str, within: Collection[str] | None = None) -> tuple[list[str], 
 
 
 def _python(text: str) -> dict | None:
-    """A Python file's facts: its top-level functions and classes, what it imports
-    (`module:name`, a relative one with its dots) and the names it calls; None: it does not
-    parse."""
+    """A Python file's facts: its top-level functions and classes and their methods, each with its
+    line; what it imports (`module:name`, a relative one with its dots); and the names it calls,
+    with their lines. None where it does not parse."""
     try:
         with warnings.catch_warnings():  # (an old file's "\d": not this scan's to say)
             warnings.simplefilter("ignore")
@@ -228,7 +229,8 @@ def _lines(text: str, python: bool) -> dict:
 
 
 def _facts(root: str, rel: str) -> tuple[dict | None, str]:
-    """A file's facts (None: skipped, and why)."""
+    """A file's facts and ""; or None and why it was skipped (it looks generated, cannot be read,
+    is not UTF-8 or does not parse). A Python file past `MAX_PARSED` is read line by line."""
     if rel.casefold().endswith(GENERATED):
         return None, "it looks generated"
     try:
@@ -251,6 +253,7 @@ def _facts(root: str, rel: str) -> tuple[dict | None, str]:
 
 
 def _module(rel: str) -> list[str]:
+    """A file's module as its parts: `a/b/c.py` is a, b, c; a package's `__init__.py` its folder."""
     parts = rel.rsplit(".", 1)[0].split("/")
     return parts[:-1] if parts[-1] == "__init__" else parts
 
@@ -333,6 +336,7 @@ def _edges(files: dict[str, dict]) -> dict:
 
 
 def _bare(name: str) -> str:
+    """A name without its class: a method's own name, any other name as it is."""
     return name.rsplit(".", 1)[-1]  # (a method's own name: `Handler._json` is `_json`)
 
 
@@ -345,12 +349,13 @@ def _defined(files: dict[str, dict]) -> set[str]:
 
 
 def _listed(items: list[str], most: int = SHOWN) -> str:
+    """The first `most` items, comma-separated, then "+N" for the rest."""
     return ", ".join(items[:most]) + (f" +{len(items) - most}" if len(items) > most else "")
 
 
 def section(rel: str, graph: dict) -> str:
-    """A file's line: what it defines (and where; its methods after its top-level names),
-    imports, is imported by, and its tests."""
+    """A file's line in the guide: what it defines (and where; its methods after its top-level
+    names), imports, is imported by, and its tests; "nothing found" where there is none."""
     defs = sorted(graph["files"][rel]["defs"], key=lambda one: one[1] == "method")
     said = [
         f"defines {_listed([f'{name} ({line})' for name, _kind, line in defs])}" if defs else ""
@@ -368,13 +373,14 @@ def scan(
     where: str | None = None,
     within: Collection[str] | None = None,
 ) -> dict:
-    """Scan the project's code - again only the files whose time changed since the last scan -
-    and write its graph, its guide (a line a file) and learned.json (`Learned`'s shape: the
-    files scanned and skipped, no money spent). Returns learned.json's record. Refused: one could
-    not be written. `code`: the folder scanned where it is not the project - a repository a
-    knowledge cloned, its files by their paths in it: only its graph is written, in `where` (the
-    knowledge's `knowledge.KEPT`), and what was scanned and skipped returned. `within`:
-    `_walk`'s."""
+    """Scan the project's code and write its graph, its guide (a line a file) and learned.json.
+    Only the files whose time changed since the last scan are read again, at most `MAX_READ` bytes
+    in one scan (the rest are left for the next); a graph past `MAX_GRAPH` is trimmed
+    (`_trimmed`). learned.json has `Learned`'s shape (the files scanned and skipped, no money
+    spent) and its record is returned. Refused where a file could not be written. `code`: the
+    folder scanned where it is not the project - a repository a knowledge cloned, its files by
+    their paths in it: only its graph is written, in `where` (the knowledge's `knowledge.KEPT`),
+    and what was scanned and skipped is returned. `within`: as `_walk`'s."""
     when = datetime.now(UTC).isoformat()
     where = where or knowledge.folder_of(known)
     walked_root = code or root
@@ -508,7 +514,8 @@ def graph(root: str, where: str = WHERE) -> dict | None:
 
 @functools.lru_cache(maxsize=4)
 def _read(root: str, where: str, _stamp: int) -> dict | None:
-    """Read once for each scan (`_stamp`: when graph.json was written)."""
+    """The graph.json in `where`, read once for each scan (`_stamp`: when it was written, so a new
+    scan is read again); None where it cannot be read or is not of a scan's shape."""
     try:
         found = json.loads(
             project_files.bytes_of(root, f"{koloni.FOLDER}/{where}/{GRAPH}", MAX_GRAPH)
@@ -524,8 +531,8 @@ def _read(root: str, where: str, _stamp: int) -> dict | None:
 
 
 def _code_like(word: str) -> bool:
-    """A word that reads as code, not English: a name with _ or an inner capital, a call, a
-    dotted name, or a file of code."""
+    """Whether a word reads as code, not English: a name with _ or an inner capital, a call, a
+    dotted name, or a path (any word with a /)."""
     return bool(
         "_" in word
         or word.endswith("()")
@@ -536,8 +543,8 @@ def _code_like(word: str) -> bool:
 
 
 def named(text: str, found: dict, strict: bool) -> tuple[list[str], list[str]]:
-    """The names defined in the code and its files a text names: in backticks, or as a word that
-    reads as code - or (not `strict`) as any word.
+    """The names defined in the scanned code, and its files, that a text names: in backticks, as
+    a word that reads as code, or (not `strict`) as any word.
     shortcut: a plain word names a symbol only in a question (`strict` off), so a task that says
     "run" or "main" is not taken for a function of that name."""
     defined = _defined(found["files"])
@@ -587,7 +594,9 @@ def _of(name: str, found: dict) -> tuple[list[str], list[str], list[str], int, s
 def lookup(root: str, question: str, where: str = WHERE) -> list[tuple[str, str]]:
     """What the scan says of a question: for each name it names, where it is defined, its callers
     (file:line) and its tests; for each file it names, its line; with neither, the files' lines
-    that share most of its words. Each under the place it is about. `where`: as `graph`'s."""
+    that share most of its words (at most three). Each under the place it is about, at most
+    `knowledge.MOST_LOOKED_UP` parts of `knowledge.LOOKED_CHARS` characters; [] where there is no
+    readable scan. `where`: as `graph`'s."""
     found = graph(root, where)
     if found is None:
         return []
@@ -670,7 +679,8 @@ def central(found: dict) -> list[str]:
 
 def about(root: str, task: str) -> list[str]:
     """A line for each name and file of the code a task names (in backticks or as code): where it
-    is, its callers and its test - at most `MOST_NAMED`."""
+    is, its callers and its test - at most `MOST_NAMED` lines of 400 characters; [] where there is
+    no readable scan."""
     found = graph(root)
     if found is None:
         return []

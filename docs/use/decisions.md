@@ -1,7 +1,8 @@
 # Decisions
 
 Some things are decided for you while you are away, or at **Full auto**: the Orchestrator answers a
-question or opens a sub-agent, KOLONİ's judge refuses a risky command, and
+question or opens a sub-agent, KOLONİ's judge refuses a risky command (where you chose **Refuse and go
+on**), and
 [Check what I said first](permissions.md#check-what-i-said-first) runs a command on a line of yours.
 **Decided for you** on the [Ready for you](ready.md) page shows them in one list for the project: who
 decided what, and why - and what you can still do about each.
@@ -39,7 +40,7 @@ Each row says who decided, in words and in a colour of its own:
 | Who | What it decided |
 |---|---|
 | **Orchestrator** | It answered a question or one of KOLONİ's cards for you; it opened a sub-agent, or did not; it added a task the Scout proposed to To-do, or turned it down ([Answering for you](../automation/answering-for-you.md)); or it noted a decision it took itself, "Decided: …" (`note_decision`, [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work)). |
-| **KOLONİ's judge** | At Full auto it found a command risky, refused it, and the agent went on. A risky command it asked you about - on the command's card, or parked for you while you were away - is not listed: you decide that one, so it waits for you or you have decided it. |
+| **KOLONİ's judge** | At Full auto it found a command risky, refused it, and the agent went on (where you chose **Refuse and go on**; with **Ask me**, the default since 0.1.11, a risky command waits on its card). A risky command it asked you about - on the command's card, or parked for you while you were away - is not listed: you decide that one, so it waits for you or you have decided it. |
 | **Your rule**, or **Your words** for a line of your own message | [Check what I said first](permissions.md#check-what-i-said-first) ran a command without a card, or did not run it, because of a line of your preferences, the project's rules or your message. The reason shown is that line. |
 
 When the judge finds a command fine, it just runs. Those are not listed one by one: the list counts

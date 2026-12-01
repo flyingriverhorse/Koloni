@@ -1,10 +1,9 @@
-"""The project's own tree, read only, for the Files window (slice 42c): a folder one level at a
-time, a file's text, and a file a preview's frame asks for. Nothing outside the project, no link
-followed, no secret (`is_secret`) and no place KOLONİ never opens is listed or read - by its
-name, nor by a short name that leads to it (`ENV~1` for `.env`).
+"""The project's own tree, read only, for the Files window.
+It gives a folder one level at a time, a file's text, and a file a preview's frame asks for.
+Nothing outside the project, no link followed, no secret (`is_secret`) and no place KOLONİ never
+opens is listed or read - by its name, nor by a short name that leads to it (`ENV~1` for `.env`).
 
-Plain functions: they read files, and run in the server's threads, off its loop.
-"""
+Plain functions: they read files, and run in the server's threads, off its loop."""
 
 import itertools
 import os
@@ -34,8 +33,8 @@ MOST_LISTED = 2000
 
 
 def _inside(root: Path) -> list:
-    """The places KOLONİ never opens that lie in the project (`_hidden`'s), found once for many
-    paths of it."""
+    """The places KOLONİ never opens that lie in the project, found once for many paths of it.
+    `_hidden` asks of them."""
     top = _cased(root)
     return [
         place
@@ -45,9 +44,9 @@ def _inside(root: Path) -> list:
 
 
 def _hidden(root: Path, path: Path, places: list | None = None) -> bool:
-    """A secret, a link, or a place KOLONİ never opens that lies in the project (its own
-    record, say). (Places around the project are not asked: the e2e project lies in one.)
-    `places`: `_inside(root)`, where the caller asks of many paths of it."""
+    """Whether a path is a secret, a link, or a place KOLONİ never opens that lies in the project.
+    That place is its own record, say. Places around the project are not asked: the e2e project
+    lies in one. `places` is `_inside(root)`, where the caller asks of many paths of it."""
     rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
     cased = _cased(path)
     return (
@@ -60,9 +59,10 @@ def _hidden(root: Path, path: Path, places: list | None = None) -> bool:
 
 
 def _where(root: Path, rel: str) -> Path:
-    """A path of the project by its relative name, every part looked at from the root down:
-    as written (a link is refused before it is followed) and as it really is (a short name
-    is its long one then)."""
+    """A path of the project by its relative name, every part looked at from the root down.
+    Each part is judged as written (a link is refused before it is followed) and as it really is
+    (a short name is its long one then). Refused (400) for a name that is no path in the project
+    (a drive, a way up, a backslash, a device name), and (404) for a part that is hidden."""
     if rel in ("", "."):
         return root
     try:
@@ -78,6 +78,11 @@ def _where(root: Path, rel: str) -> Path:
 
 
 def listing(root_path: str, rel: str) -> list[dict]:
+    """One folder of the project, one level: a list of {name, kind, size}, folders first.
+    The kind is "dir" or "file"; the size is None for a folder. At most `MOST_LISTED` entries are
+    looked at. A secret, a link, a place KOLONİ never opens, and KOLONİ's own worktrees and
+    copies in `.koloni/` are left out. Refused (404) for no such folder, or one that cannot be
+    read."""
     root = Path(root_path).resolve()
     folder = _where(root, rel)
     if not folder.is_dir():
@@ -105,7 +110,10 @@ def listing(root_path: str, rel: str) -> list[dict]:
 
 
 def text_of(root_path: str, rel: str) -> dict:
-    """Its text, at most MAX_READ_BYTES; a larger or not-UTF-8 file says so instead."""
+    """A file's text as a dict {text, size, binary, too_large}, at most MAX_READ_BYTES.
+    A larger or not-UTF-8 file says so instead (its text is None). Refused (404) for no such
+    file, for one that has another name elsewhere (a hard link: that name may be a key anywhere),
+    and for one that cannot be read."""
     root = Path(root_path).resolve()
     target = _where(root, rel)
     if not rel or not target.is_file():
@@ -122,6 +130,7 @@ def text_of(root_path: str, rel: str) -> dict:
 
 
 def _shown(data: bytes, size: int) -> dict:
+    """A file's bytes as `text_of` tells them: text (CRLF as LF), `binary` or `too_large`."""
     if len(data) > MAX_READ_BYTES:
         return {"text": None, "size": size, "binary": False, "too_large": True}
     try:
@@ -132,11 +141,11 @@ def _shown(data: bytes, size: int) -> dict:
 
 
 def diff_of(root_path: str, rel: str, side: str = "head") -> dict:
-    """A file's unified diff against the project's git HEAD, whole, for the Workspace's Changes
-    tab (K-degisenler): by `text_of`'s rules and its size (MAX_READ_BYTES) - over it, or not
-    text, 413 / 415 say so instead. An untracked file is all added. 404 where the project
-    shows no git. `side` (0.1.11, Source Control): what is staged of it, or what is not yet
-    (`git.SIDES`)."""
+    """A file's unified diff against the project's git HEAD, whole, for the Workspace's Changes tab.
+    It follows `text_of`'s rules and its size (MAX_READ_BYTES): over it, or not text, 413 / 415
+    say so instead. An untracked file is all added. 404 where the project shows no git. `side` is
+    "head" (against HEAD, the default), "staged" (what is staged of it) or "worktree" (what is
+    not yet staged): `git.SIDES`."""
     root = Path(root_path).resolve()
     target = _where(root, rel)
     if not rel or target.is_dir():
@@ -163,6 +172,7 @@ def diff_of(root_path: str, rel: str, side: str = "head") -> dict:
 
 
 def _diff_shown(said: str) -> dict:
+    """A diff as `diff_of` gives it; Refused 413 past MAX_READ_BYTES, 415 for a binary file's."""
     if len(said.encode()) > MAX_READ_BYTES:  # (a deleted file: its size is HEAD's)
         raise Refused(413, "too large to show: over 256 KB")
     if "@@" not in said and any(line.startswith("Binary files ") for line in said.splitlines()):
@@ -170,10 +180,11 @@ def _diff_shown(said: str) -> dict:
     return {"diff": said}
 
 
-# K-dallar: a branch of the project, read from git without switching to it - nothing checked
+# A branch of the project, read from git without switching to it - nothing checked
 # out, nothing written - by the project's rules: no secret by any part of its path, no link.
 def _in_branch(rel: str) -> str:
-    """A path of a branch by its relative name ("" its top), vetted as `_where` vets one."""
+    """A path of a branch by its relative name ("" its top), vetted as `_where` vets one.
+    Refused (400) for no path in the project, (404) for a secret."""
     if rel in ("", "."):
         return ""
     try:
@@ -186,6 +197,7 @@ def _in_branch(rel: str) -> str:
 
 
 def _from_git(read, *args):
+    """Call a git reader; a refusal of git becomes Refused (404)."""
     try:
         return read(*args)
     except git.Refused as refused:
@@ -193,6 +205,7 @@ def _from_git(read, *args):
 
 
 def listing_at(root_path: str, ref: str, rel: str) -> list[dict]:
+    """One folder of a branch, read from git: as `listing` lists one, with no secret in it."""
     rel = _in_branch(rel)
     found = _from_git(git.folder_at, Path(root_path), ref, rel)
     if found is None:
@@ -202,6 +215,7 @@ def listing_at(root_path: str, ref: str, rel: str) -> list[dict]:
 
 
 def text_at(root_path: str, ref: str, rel: str) -> dict:
+    """A file of a branch as `text_of` gives it, read from git."""
     rel = _in_branch(rel)
     data = _from_git(git.file_at, Path(root_path), ref, rel, MAX_READ_BYTES) if rel else None
     if data is None:
@@ -212,10 +226,12 @@ def text_at(root_path: str, ref: str, rel: str) -> dict:
 
 
 def changes_at(root_path: str, ref: str) -> list[dict] | None:
+    """What a branch changes, as `git.changes_at` gives it; Refused (404) where git refuses."""
     return _from_git(git.changes_at, Path(root_path), ref)
 
 
 def diff_at(root_path: str, ref: str, rel: str) -> dict:
+    """One change of a branch as a diff, read from git; Refused (404) where there is none."""
     rel = _in_branch(rel)
     said = _from_git(git.diff_at, Path(root_path), ref, rel) if rel else None
     if said is None:
@@ -224,8 +240,8 @@ def diff_at(root_path: str, ref: str, rel: str) -> dict:
 
 
 def bytes_of(root_path: str, rel: str, most: int) -> bytes:
-    """A file of the project as it is, by the same rules - for one attached to a message
-    (slice 85b); Refused 413 past `most` bytes."""
+    """A file of the project as it is, by the same rules: for one attached to a message.
+    Refused (413) past `most` bytes."""
     root = Path(root_path).resolve()
     target = _where(root, rel)
     if not rel or not target.is_file() or has_other_names(target):
@@ -241,8 +257,9 @@ def bytes_of(root_path: str, rel: str, most: int) -> bytes:
 
 
 def raw(root_path: str, rel: str) -> tuple[bytes, str]:
-    """A file a preview's frame asks for - a page, or what is beside it - by slice 39's rules
-    (`views.read_file`, served with `views.HEADERS`); only of a kind a page is drawn with."""
+    """A file a preview's frame asks for, with its media type: a page, or what is beside it.
+    It follows the rules of the preview (`views.read_file`, served with `views.HEADERS`) and is
+    of a kind a page is drawn with only (Refused 404 for any other)."""
     root = Path(root_path).resolve()
     kind = views.type_of(_where(root, rel).resolve().name)
     if kind is None:
@@ -250,7 +267,7 @@ def raw(root_path: str, rel: str) -> tuple[bytes, str]:
     return views.read_file(Workspace(root), rel), kind
 
 
-# What CLI agents load by themselves from the folders they work in (K-yabanci-talimat), and
+# What CLI agents load by themselves from the folders they work in, and
 # Copilot's in `.github/`: below the project's root, another project's. (agy reads .agents/,
 # .agent/, _agents/, _agent/ - `model_agy`; Codex its skills from .agents/skills.)
 INSTRUCTIONS = frozenset(
@@ -272,9 +289,10 @@ MOST_SHOWN, MOST_DEEP, MOST_FOLDERS, MOST_SECONDS = 10, 8, 5000, 2.0
 
 
 def others_instructions(root_path: str) -> dict:
-    """Another project's agent instruction files below the project's root - never the root's
-    own, which are the user's: the first MOST_SHOWN paths, how many more, and whether a cap
-    stopped the walk first. Names only: no file is read, no link followed."""
+    """Another project's agent instruction files below the project's root.
+    The root's own are never listed: they are the user's. The result has the first MOST_SHOWN
+    paths, how many more, and whether a cap stopped the walk first. Names only: no file is read,
+    no link followed."""
     root = Path(root_path).resolve()
     skipped = copies.NOT_COPIED | copies.LINKED
     deadline = time.monotonic() + MOST_SECONDS

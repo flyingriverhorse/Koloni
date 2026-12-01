@@ -2,7 +2,10 @@
 // the turn at work and is off while none is; /coder hands the task to the Lead for a Coder,
 // whose sub-agent is still asked for as before; the menu and the chip read at 4.5 in both themes.
 import { expect, test, type Locator } from './fixtures'
-import { contrasts, openFreshConversation, shot, projectSettings, saveSettings } from './helpers'
+import { contrasts, openFreshConversation, shot, saveSettings, appSettings, putAppBack } from './helpers'
+
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -40,9 +43,9 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByRole('button', { name: 'More', exact: true })).toHaveAttribute('aria-expanded', 'false')
 
     // A sub-agent waits to be let open: nothing it would write is left for the other specs.
-    const settings = await projectSettings(page, /^When you’re asked/)
+    const settings = await appSettings(page, 'When you’re asked')
     await settings.getByLabel('Opening a sub-agent').selectOption('always')
-    await saveSettings(page)
+    await saveSettings(page, 'When you’re asked')
 
     // in the middle of a line `/` is only written
     await box.fill('a/b')
@@ -95,7 +98,7 @@ for (const theme of ['light', 'dark'] as const)
     await page.keyboard.press('Enter')
     await expect(box).toHaveValue('')
     await expect(page.getByText('STOPPED', { exact: true })).toBeVisible()
-    await expect(chat.getByRole('button', { name: 'Stop' })).toHaveCount(0)
+    await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
 
     // /coder: the chip, then the task; the Lead is asked to hand it on, and the sub-agent is asked for as before
     await box.fill('/cod')

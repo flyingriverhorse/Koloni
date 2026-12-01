@@ -1,14 +1,13 @@
-"""`.koloni/` in a folder (slice 86c): the folder's rules (`memory.RULES_FILE`) and settings,
-kept in git with it. KOLONİ's own page writes it, when the user saves one of them - never on
-opening a folder, never for an agent (`NOT_WRITTEN_UNATTENDED`) - but for the agents' scratch
-(K-koloni-klasor): once `.koloni/tmp/` is there (an agent's write or command made it, or KOLONİ
-needs it), `scratch` writes `.koloni/.gitignore` so git ignores it. What it holds is read as the
-Files window reads a file: no link followed, no other name of a file elsewhere.
-shortcut: `ProjectOut.koloni` reads two files per project each time projects are listed - slow
-on a network drive; keep what was read by the files' times if that is met.
+"""`.koloni/` in a folder: its rules (`memory.RULES_FILE`) and settings, kept in git with it.
+KOLONİ's own page writes it, when the user saves one of them - never on opening a folder, never
+for an agent (`NOT_WRITTEN_UNATTENDED`). The exception is the agents' scratch: once
+`.koloni/tmp/` is there (an agent's write or command made it, or KOLONİ needs it), `scratch`
+writes `.koloni/.gitignore` so git ignores it. What it holds is read as the Files window reads a
+file: no link followed, no other name of a file elsewhere.
+shortcut: `ProjectOut.koloni` reads two files per project each time projects are listed - slow on
+a network drive; keep what was read by the files' times if that is met.
 
-Plain functions: they read and write files.
-"""
+Plain functions: they read and write files."""
 
 import contextlib
 import json
@@ -26,17 +25,17 @@ from app.workspace.views import Refused
 
 FOLDER = ".koloni"
 SETTINGS_FILE = f"{FOLDER}/settings.json"
-# K-koloni-klasor: the agents' scratch in the folder - temp files, profiles, logs, downloads -
+# The agents' scratch in the folder - temp files, profiles, logs, downloads -
 # read and written with no card (`workspace.standing_names`, `commands._path_parts`), not
 # copied or taken in (`copies._scan`), ignored by git (`scratch`), and in no list of what a
 # turn changed (`workspace.in_scratch`): `workspace.SCRATCH`.
 # What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed) and when (monotonic),
 # by (the folder as it resolves, the path in it): no agent's doing, so not put back by a look
-# whose snapshot is older (K-yazma-denetimi, `_put_back`).
+# whose snapshot is older (`_put_back`).
 WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
 # What settings.json holds. Secrets, the user's own addresses and this machine's folders stay
 # in KOLONİ's record alone.
-SETTINGS = ("exec_location", "docker_image", "docker_network", "search_order")
+SETTINGS = ("exec_location", "docker_image", "docker_network")
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
 _CHECKED = TypeAdapter(KoloniAsks)
 
@@ -107,8 +106,9 @@ def state(project) -> dict:
 
 
 def write(root: str, name: str, text: str | None) -> None:
-    """Write (None: remove) a file of the folder's `.koloni/` - never through a link, never
-    over another name of a file elsewhere. Refused (422) says why it was not."""
+    """Write a file of the folder's `.koloni/`, or remove it when `text` is None.
+    It is never written through a link, and never over another name of a file elsewhere. Refused
+    (422) says why it was not."""
     rel = f"{FOLDER}/{name}"
     try:
         target = project_files._where(Path(root).resolve(), rel)
@@ -128,6 +128,7 @@ def write(root: str, name: str, text: str | None) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             # Whole or not at all: a half-written file would be broken for git and for the page.
             temp = target.with_name(f"{target.name}.koloni-tmp")
+            temp.unlink(missing_ok=True)  # (never written through one a command left there)
             temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
             os.replace(temp, target)
     except (Refused, OSError) as exc:
@@ -147,7 +148,7 @@ def save_settings(root: str, changed: dict) -> None:
 
 
 def save_rules(root: str, rules: str | None) -> None:
-    """The same for rules.md: an empty one is taken away."""
+    """Save rules.md as `save_settings` saves settings.json; an empty one (None) is taken away."""
     if memory.rules_file(root)[1] is None:
         write(root, "rules.md", rules)
 
@@ -156,16 +157,16 @@ def save_rules(root: str, rules: str | None) -> None:
 # neither shows in `git status` (`?? .koloni/`) where the user keeps no other `.koloni` file.
 # (Not `.git/info/exclude`: a folder with no git gets a scratch too. KOLONİ's worktrees and
 # copies in `.koloni/` are told to the repository's own too, where git is: `copy_git.exclude`.)
-# K-koloni-alan: and those two - a git-less project's copies stay ignored if it gets git later.
+# And those two - a git-less project's copies stay ignored if it gets git later.
 IGNORED = ("tmp/", ".gitignore", "worktrees/", "copies/")
 
 
 def scratch(root: str, made: bool = False) -> None:
-    """Make the agents' scratch, `.koloni/tmp/` (`SCRATCH`), where KOLONİ needs it - or, `made`,
-    only where an agent made it already (a look after its command or write) - and have git
-    ignore it by `.koloni/.gitignore` (`ignored`). Never on opening a folder: an untouched project
-    gets no `.koloni/`. A folder that cannot take it (a link, read-only) is left as it is: the
-    scratch is a convenience."""
+    """Make the agents' scratch, `.koloni/tmp/` (`SCRATCH`), where KOLONİ needs it.
+    Git is made to ignore it by `.koloni/.gitignore` (`ignored`). With `made` it is made only
+    where an agent made it already (a look after its command or write). Never on opening a
+    folder: an untouched project gets no `.koloni/`. A folder that cannot take it (a link,
+    read-only) is left as it is: the scratch is a convenience."""
     with contextlib.suppress(Refused, OSError):
         place = project_files._where(Path(root).resolve(), SCRATCH)
         if made and not place.is_dir():
@@ -175,9 +176,10 @@ def scratch(root: str, made: bool = False) -> None:
 
 
 def ignored(root: str) -> None:
-    """`.koloni/.gitignore` holds each line of `IGNORED`: one missing is added after what it holds,
-    whose bytes stay as they are - never through a link, nor over another name of a file elsewhere
-    (`_where`, `write`). One that is not UTF-8 text is left as it is."""
+    """Make `.koloni/.gitignore` hold each line of `IGNORED`.
+    One missing is added after what it holds, whose bytes stay as they are. It is never written
+    through a link, nor over another name of a file elsewhere (`_where`, `write`). One that is
+    not UTF-8 text is left as it is."""
     with contextlib.suppress(Refused, OSError, UnicodeDecodeError):
         place = project_files._where(Path(root).resolve(), f"{FOLDER}/.gitignore")
         body = place.read_bytes().decode("utf-8") if place.is_file() else ""
@@ -187,9 +189,10 @@ def ignored(root: str) -> None:
 
 
 def instructions(root: str, part: str = "") -> str:
-    """The folder's own instructions for agents - its AGENTS.md, else its CLAUDE.md - as the
-    lead is given them: as one quoted string, which no heading in it can step out of; "" when
-    it has neither. `part`: those of a part of it ("core/", K-buyuk-proje) instead.
+    """The folder's own instructions for agents, as the lead is given them.
+    They are its AGENTS.md, else its CLAUDE.md, as one quoted string, which no heading in it can
+    step out of; "" when it has neither. `part` names a part of the folder ("core/") whose
+    instructions are used instead.
     shortcut: at most MAX_RULES (1500) characters, as the user's rules; raise it when real
     AGENTS.md files are cut.
     shortcut: a command writes AGENTS.md or CLAUDE.md unasked at Full auto when it does not name

@@ -1,6 +1,6 @@
-"""The agent's own browser (slice 51, `app.browser`): the browser_* tools, which sites it may
-open and what a page may do unwatched, its screenshots, and view_image's copies of pictures
-(and a CLI's own look at one) - `BrowserMixin`.
+"""The agent's own browser (`app.toolbox.browser`): the browser_* tools, which sites it may open and
+what a page may do unwatched, its screenshots, and view_image's copies of pictures (and a CLI's
+own look at one) - `BrowserMixin`.
 """
 
 import asyncio
@@ -39,12 +39,12 @@ from app.workspace import (
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# 28e: view_image - the largest image it reads.
+# view_image - the largest image it reads.
 IMAGE_MOST = 10 * 2**20
 
 UNDER_STEP = " (the user sees it under the step: "  # (+ its copy's path and ")": `_picture`)
 
-# B-345: the arguments of a CLI's own image look that name the file (`_own_look`).
+# The arguments of a CLI's own image look that name the file (`_own_look`).
 LOOK_PATHS = ("path", "file_path", "AbsolutePath")
 
 SITE_UNWATCHED = (
@@ -55,7 +55,7 @@ SITE_UNWATCHED = (
     "with this machine's previews, and say in your report what you would have opened."
 )
 
-# S5b: KOLONİ's Tester at its live try opens this machine's preview alone.
+# KOLONİ's Tester at its live try opens this machine's preview alone.
 TRY_ONLY_HERE = (
     "browser_open is not available here: KOLONİ's Tester opens the preview it tries alone, {url}"
 )
@@ -79,18 +79,23 @@ def _number(args: dict, key: str) -> float | None:
 
 
 class BrowserMixin:
-    # --- the agent's own browser (slice 51, `app.toolbox.browser`) -----------------------------
+    """The agent's own browser in `AgentRunner`: its tools, its site rules, its pictures."""
+
+    # --- the agent's own browser (`app.toolbox.browser`) -----------------------------
 
     async def _browser(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, name: str, args: dict
     ) -> str:
         """A browser tool: on the agent's own headless browser, started at its first. Only
         this machine's previews are opened (`browser.allowed`) - nor is anything a page loads
-        by itself that is not (`Browser._judge`); what was refused ends the result. Nobody is
-        asked: it cannot reach out. K-tarayici-disari: a site out on the internet is opened
-        too where the user allows it (`_site`), in a browser started for sites alone
-        (`Browser.away`) - a preview and a site never share one: opening the other kind
-        starts the browser anew, empty."""
+        by itself that is not (`Browser._judge`); what was refused ends the result. A preview
+        opens unasked: it cannot reach out. A site out on the internet is opened too where the
+        user allows it (`_site`, which may ask on the web card), in a browser started for sites
+        alone (`Browser.away`) - a preview and a site never share one: opening the other kind
+        starts the browser anew, empty. ToolError where no browser is installed (`browser.NONE`),
+        or where the agent's browser has ended because its fence no longer held (any tool but
+        browser_open; an open starts a new one); a browser error comes back as a ToolError with
+        what was refused appended."""
         command = browser.find_browser()
         if command is None:
             raise ToolError(browser.NONE)
@@ -126,7 +131,7 @@ class BrowserMixin:
             # (A provider added since: its port is closed from this call on.)
             one.closed = self._closed_ports() | {one.port or 0}
             if (tried := self._try_agents.get(ctx.agent_id)) is not None:
-                one.only = browser.origin(tried)  # (S5b: what its pages load, too)
+                one.only = browser.origin(tried)  # (what its pages load, too)
             if one.away:
                 # A yes held for this browser (`_site`) lets its pages go on within the site.
                 # A site on the list taken off it is out from this call; one marked Ask first
@@ -144,8 +149,9 @@ class BrowserMixin:
             raise ToolError(str(exc) + (one.refused() if one else "")) from None
 
     def _site_named(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str | None:
-        """The site out on the internet a browser_open names; None for this machine's page. S5b:
-        KOLONİ's Tester at its live try is refused one - no card, nothing out there."""
+        """The site out on the internet a browser_open names; None for this machine's page.
+        KOLONİ's Tester at its live try is refused one - no card, nothing out there - and any
+        address but its preview's own (`TRY_ONLY_HERE`)."""
         try:
             site = browser.site_of(args.get("url")) if name == "browser_open" else None
         except browser.BrowserError as exc:
@@ -169,7 +175,10 @@ class BrowserMixin:
         one: "browser.Browser",
         site: str | None,
     ) -> str:
-        """`_browser`'s tool itself, on the agent's browser as it stands: what it says."""
+        """`_browser`'s tool itself, on the agent's browser as it stands: what it says.
+        A name that is none of the others is browser_scroll. On a site's page a click or a
+        typed field may wait for the user (`_page_stop`). ToolError for a missing `text` or
+        `dy`."""
         if name == "browser_open" and site is not None:
             url = args["url"].strip()
             browser.outside(url, one.sites, one.closed, main=True)
@@ -215,7 +224,10 @@ class BrowserMixin:
     async def _browser_key(
         self: "AgentRunner", ctx: Ctx, call_id: str, one: "browser.Browser", args: dict
     ) -> str:
-        """`_browser`'s browser_key: a key pressed, held on a site's page as a click is."""
+        """`_browser`'s browser_key: a key pressed, held on a site's page as a click is.
+        On a site's page one character goes into a password field (or a field KOLONİ cannot
+        see) only through browser_type, which asks the user: a key there is refused
+        (`KEY_HELD`); Enter or a space waits for the user like a click (`_page_stop`)."""
         if not isinstance(args.get("key"), str):
             raise ToolError("missing required argument: key")
         key = args["key"]
@@ -229,14 +241,14 @@ class BrowserMixin:
         return await one.key(args["key"])
 
     async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, url: str, host: str) -> bool:
-        """K-tarayici-disari: whether the agent opens `host`, a site out on the internet
-        (`browser.site_of`), as a web request is (the user's call, 3 Nov: "at Full auto it does
-        not ask, but it depends on the site"): unasked where the project allows it, at any
-        level; at Full auto unasked too, and not put on the list; a site marked Ask first on
-        the web card at every level, Full auto too; any other below Full auto on the card.
+        """Whether the agent opens `host`, a site out on the internet (`browser.site_of`), as a
+        web request is: unasked where the project allows it, at any level; at Full auto unasked
+        too, and not put on the list; a site marked Ask first on the web card at every level,
+        Full auto too; any other below Full auto on the card.
         True: it is held for this browser alone (`Browser.once`) - This time, any yes for a
         marked site, or Full auto's. Never in a turn nobody watches - a night's job, a backlog
-        task's: refused there, not asked."""
+        task's: refused there, not asked. A project that runs in Docker with no network is
+        refused too (`NETWORK_OFF`). A no on the card is refused as the user's decision."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
         # (As `_web`: the user took the network from this project - no tool is a way round.)
@@ -269,10 +281,11 @@ class BrowserMixin:
         action: str,
         found: object,
     ) -> None:
-        """K-tarayici-disari A2: on a site's page, an action that sends a form, types into a
-        password field or clicks words like Sign in or Pay (`browser.stop`) waits for the
-        user's yes on the web card - at every level, Full auto too; refused where nobody
-        watches, and on a no. A yes lets the form it sends go (`Browser.posting`)."""
+        """On a site's page, an action that sends a form, types into a password field or a field
+        KOLONİ cannot see into, clicks words like Sign in or Pay, or acts inside a frame or on
+        what cannot be read (`browser.stop` fails closed) waits for the user's yes on the web
+        card - at every level, Full auto too; refused where nobody watches, and on a no. A yes
+        lets the form it sends go (`Browser.posting`)."""
         stopped = browser.stop(found, action)
         if stopped is None:
             return
@@ -287,7 +300,7 @@ class BrowserMixin:
 
     def _site_unwatched(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether nobody watches this turn as far as sites go: a night's job's, or a backlog
-        task's chat (K-tarayici-disari).
+        task's chat.
         shortcut: a backlog task's chat is told by its task, so a turn the user starts there
         by hand counts too; mark the turns the backlog starts if that is missed."""
         if ctx.run_id in self._away_jobs:
@@ -301,9 +314,9 @@ class BrowserMixin:
             )
 
     def _page_rules(self: "AgentRunner", cid: str) -> dict[str, bool]:
-        """The sites the project's agents open (K-tarayici-disari), each with its Ask first
-        mark, as they stand right now: a site held twice (the chat's and the project's) is
-        asked about if either says so."""
+        """The sites the project's agents open, each with its Ask first mark, as they stand
+        right now: a site held twice (the chat's and the project's) is asked about if either
+        says so."""
         marks: dict[str, bool] = {}
         with self._factory() as session:
             for rule in session.scalars(
@@ -319,7 +332,9 @@ class BrowserMixin:
         what: str = "the browser is not started there",
     ) -> Path:
         """`.koloni/tmp/<sub>` of the project, looked at from the root down: a link (a
-        junction at .koloni/tmp) would put the profile and the screenshots outside it."""
+        junction at .koloni/tmp) would put the profile and the screenshots outside it.
+        ToolError, ending with `what`, where `.koloni/tmp` is a link or leads outside the
+        project."""
         root = Path(ctx.folder).resolve()
         try:
             folder = project_files._where(root, f"{koloni.SCRATCH}/{sub}")
@@ -330,11 +345,16 @@ class BrowserMixin:
         return folder
 
     def _view_image(self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, args: dict) -> str:
-        """28e: an image of the project (or of the agent's copy), read as the view beside the
-        chat reads a file (`views.read_file`: never outside, nor a secret, nor a hard link) and
-        taken for one by its bytes, never its name. A copy of it under the scratch is shown
-        to the model at its next step where it takes images (`_history`, as a screenshot is)
-        and to the user under the step. Nobody is asked: it only reads, as read_file does."""
+        """The view_image tool: an image of the project (or of the agent's copy), read as the
+        view beside the chat reads a file (`views.read_file`: never outside, nor a secret, nor a
+        hard link) and taken for one by its bytes, never its name. A copy of it under the
+        scratch is shown to the model at its next step where it takes images (`_history`, as a
+        screenshot is) and to the user under the step. Nobody is asked: it only reads, as
+        read_file does. The model gets the image's size and where it is shown (`IMAGE_HERE` in
+        a CLI session's result, `IMAGE_SHOWN` at its next step), or why it is not: its model
+        takes no images, it is over the size the model is sent, or it is not shown. ToolError
+        for a missing or unusable `path`, a secret file, an image over `IMAGE_MOST`, a file that
+        is no image by its bytes (PNG, JPEG, GIF or WebP)."""
         path = args.get("path")
         if not isinstance(path, str):
             raise ToolError("missing required argument: path")
@@ -363,7 +383,7 @@ class BrowserMixin:
         size = attachments.image_size(data)
         said = f"{size[0]}×{size[1]}" if size else "?×?"
         said += f", {attachments.size_text(len(data))}"
-        in_result = bool(getattr(ctx.model, "session", False))  # (B-344: `IMAGE_HERE`)
+        in_result = bool(getattr(ctx.model, "session", False))  # (`IMAGE_HERE`)
         with self._factory() as session:
             takes, _without, most = self._takes(session, ctx, in_result)
         copy = self._image_copy(ctx, call_id, rel, data, mime)
@@ -385,10 +405,10 @@ class BrowserMixin:
         self: "AgentRunner", ctx: Ctx, call_id: str, rel: str, data: bytes, mime: str
     ) -> str:
         """A copy of an image an agent looked at, under the scratch, put before the user under
-        its call's step (`app.views` serves it under the call's id). What its result says of
+        its call's step (`app.api.views` serves it under the call's id). What its result says of
         that, at its end: the copy (`UNDER_STEP`), or why there is none - too big for the view
-        (R128), or not written. B-346: in a folder of the call's own, by the image's own
-        name - what the step and the Workspace tab say - with its type's ending."""
+        (`views.MAX_BYTES`), or not written. It is in a folder of the call's own, by the image's
+        own name - what the step and the Workspace tab say - with its type's ending."""
         if len(data) > views.MAX_BYTES:
             return f" (too big to show under the step: over {views.MAX_BYTES // 2**20} MB)"
         # (Short of a file system's 255; a name the view would refuse - a device's, or one
@@ -438,11 +458,11 @@ class BrowserMixin:
         under: str | None,
         unasked: bool,
     ) -> None:
-        """B-347: a native CLI looked at an image with a tool of its own (`IMAGE_LOOKS`): its
-        model saw it, so the user is shown it under that call as under a view_image's - an
-        image by its name, then its bytes. A secret, or a file outside the project, is not
-        copied; one KOLONİ was not asked about (`unasked`) gets a note in red, as KOLONİ could
-        not stop it. Its model is told nothing."""
+        """A native CLI looked at an image with a tool of its own (`IMAGE_LOOKS`): its model
+        saw it, so the user is shown it under that call as under a view_image's - an image by
+        its name, then its bytes. A secret, or a file outside the project, is not copied; one
+        KOLONİ was not asked about (`unasked`) gets a note in red, as KOLONİ could not stop it.
+        Its model is told nothing. A file that is gone, too big or a hard link shows nothing."""
         path = next(
             (given for key in LOOK_PATHS if isinstance(given := args.get(key), str) and given), None
         )
@@ -488,10 +508,12 @@ class BrowserMixin:
         self: "AgentRunner", ctx: Ctx, one: "browser.Browser", call_id: str, marks: bool = False
     ) -> str:
         """A screenshot: saved under the scratch for the user, put in the view beside the
-        chat under the call's own id (`app.views` serves it there), and shown to the model
+        chat under the call's own id (`app.api.views` serves it there), and shown to the model
         at its next step where it takes images (`_history`) - a CLI session's in this result
-        (B-344, as `_view_image`'s). With `marks` (K-gorsel-motor), numbered, and the list of
-        the numbers first in the result."""
+        (as `_view_image`'s). With `marks`, numbered, and the list of the numbers first in the
+        result. A model not known to see images is told where the screenshot is saved and to
+        read the page with browser_read; so is a CLI session's whose image is over the size it
+        is sent."""
         data, listed = await one.screenshot(marks)
         name = f"{ctx.agent_id[:8]}-{call_id[:8]}.png"
         rel = f"{koloni.SCRATCH}/browser/shots/{name}"

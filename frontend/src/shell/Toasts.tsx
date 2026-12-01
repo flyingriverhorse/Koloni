@@ -137,7 +137,7 @@ function Toast({ note, onOpen, onGone, onHeld }: ToastProps) {
 interface Props {
   /** The project's Board as last read; null while it is not (a project just opened). */
   board: Board | null
-  /** This month's spend against the project's budget, as last read. */
+  /** This month's spend of all of KOLONİ against its budget, as last read. */
   budget?: Budget | null
   /** The plans' windows near their limit, as last read (`PlanUse`). */
   near?: Near[]

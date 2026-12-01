@@ -3101,8 +3101,7 @@ button.turn-name:hover {
   font-weight: var(--weight-title);
 }
 
-.composer-waits-short,
-.sheet-short {
+.composer-waits-short {
   display: none;
 }
 
@@ -3132,13 +3131,13 @@ button.turn-name:hover {
   display: none;
 }
 
-/* While the row under the box has no room for all its words (measured: `useTight`), "Chat settings" is "Settings", and
-   what waits "2 wait". */
-.composer-below[data-tight] :is(.sheet-long, .composer-waits-long) {
+/* While the row under the box has no room for all its words (measured: `useTight`), what waits is
+   "2 wait". */
+.composer-below[data-tight] .composer-waits-long {
   display: none;
 }
 
-.composer-below[data-tight] :is(.sheet-short, .composer-waits-short) {
+.composer-below[data-tight] .composer-waits-short {
   display: inline;
 }
 
@@ -3149,15 +3148,15 @@ button.turn-name:hover {
   }
 }
 
-/* Narrowest (a 340-380px chat): New topic and More are their icons, with their names and tooltips - Settings keeps its
-   word -; Send and Queue too; the model on the line over the box is its arrow alone (its name in its tooltip); the other
+/* Narrowest (a 340-380px chat): New topic and More are their icons, with their names and tooltips;
+   Send and Queue too; the model on the line over the box is its arrow alone (its name in its tooltip); the other
    place a message could go takes less. The level's name always stays. */
 @container composer (max-width: 360px) {
   .composer-status .model-picker-label {
     display: none;
   }
 
-  .composer-below .composer-words:not(.chat-sheet-button *),
+  .composer-below .composer-words,
   .composer-say {
     position: absolute;
     width: 1px;
@@ -3166,7 +3165,7 @@ button.turn-name:hover {
     clip-path: inset(50%);
   }
 
-  .composer-below .composer-icon:not(.chat-sheet-button *) {
+  .composer-below .composer-icon {
     display: inline;
   }
 

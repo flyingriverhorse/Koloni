@@ -1,5 +1,15 @@
-"""K-yargıç: at Full auto, in a turn the user watches, a harmful-looking command is first checked
-against what the user themself wrote before it waits for them on a card - `JudgeMixin`."""
+"""The check of the user's own words: at Full auto, a command that would wait for the user on a
+card for a harm the check may let go (`harm_class` "soft": a delete, a throw-away, a stop by
+name or a send off this machine, none of it asked at every level) is first checked against what
+they wrote - their preferences, the project's rules and their messages in the chat. A sentence
+of theirs that names it lets it run with no card, one that forbids it refuses it, and otherwise
+it keeps its card - `JudgeMixin`. It works in a turn of a Full auto chat that is no job's (one
+the user watches, a To-do task's; never a side of a comparison) and in a job's turn at Full
+auto (`_away_full_auto`), which reads the chat the user went away from while its night runs.
+In a job, and in the chat gone from, only a delete in the project's folder may run on their
+words (`_away_holds`). It is live only where the app's settings `full_auto_judge` and
+`judge_words` are on and its judge model is measured, or the older choice "judge" of
+`full_auto_check` is made (`_judging`, `judge.words_on`)."""
 
 import asyncio
 import hashlib
@@ -18,6 +28,7 @@ from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
+from app.db.settings_models import app_settings
 from app.judge import risk_judge
 from app.llm import raw
 from app.llm.providers import ask_once
@@ -41,7 +52,7 @@ def _names_git(command: str) -> bool:
     )
 
 
-# Nod b (0.1.11): how a turn ended (`Run.status`; `backlog.ENDED` but "completed") where its words
+# How a turn ended (`Run.status`; `backlog.ENDED` but "completed") where its words
 # are no leave - stopped (Stop), failed, or cut off by a restart. They are read as any word of the
 # user's (a "don't" there holds back as ever), but a yes or a run never rests on them alone
 # (`_given_leave`; the night's `_judge_reads`).
@@ -56,13 +67,13 @@ def _given_leave(
     names: Callable[[str], bool] | None,
     where: str | None,
 ) -> dict | None:
-    """Nod b: a run the check rested on a message of the user's (`got`, `judge.verdict` of
-    `answer`) stands only where the messages that give leave alone (`leave`: those shown of turns
-    not ended `NO_LEAVE`) let the same answer run - every net of `judge.verdict` on their own
-    occurrence of it: a stopped turn's plain repeat never lets by what its completed turn's
-    question, condition or heading held back. Else an ask, the card, never a refuse: a stopped or
-    failed turn's words hold back, they let nothing through. Any other answer, and a run on the
-    project's rules, as it was."""
+    """A "run" the check rested on a message of the user's (`got`, `judge.verdict` of `answer`)
+    stands only where the messages that give leave alone (`leave`: those shown, of turns not
+    ended `NO_LEAVE`) let the same answer run - every check of `judge.verdict` made again on
+    their own occurrence of the quote: a stopped turn's plain repeat never lets by what its
+    completed turn's question, condition or heading held back. Otherwise it becomes an ask, the
+    card, never a refuse: a stopped or failed turn's words hold back, they let nothing through.
+    Any other answer, and a run resting on the project's rules, is returned as it is."""
     if got is None or got["verdict"] != "run" or got["source"] != "message":
         return got
     alone = judge.verdict(answer, {**texts, "message": leave}, names, where)
@@ -72,12 +83,14 @@ def _given_leave(
 
 
 def words_of_the_turn(session, run_id: str) -> list[str]:
-    """K5's reader (`_said_so`): the user's own messages of a turn - the one that started it and
-    the words they sent into it (Send now) - newest first, as `judge.asked_for` reads them; never
-    an agent's line nor KOLONİ's note (role "agent"). Whose turn it is (`Run.by_user`) its caller
-    asks. Also suggest_preference's (`LeadToolsMixin`): its quote must be of these. Read by the
-    turn that runs, of its own words, so no status is looked at (`NO_LEAVE`): a Stop cancels it at
-    its next await and a failed or cut-off turn reads nothing more."""
+    """The user's own messages of a turn - the one that started it and the words they sent into
+    it (Send now) - newest first, as `judge.asked_for` reads them (`_said_so`); never an agent's
+    line (only messages of role "user" with no agent id: KOLONİ's note that starts a going-on
+    turn is one, in a turn that is no `Run.by_user`). Whether the turn
+    is the user's own (`Run.by_user`) its caller asks. Also read for suggest_preference
+    (`LeadToolsMixin`): its quote must be of these. Read by the turn that runs, of its own
+    words, so no status is looked at (`NO_LEAVE`): a Stop cancels it at its next await and a
+    failed or cut-off turn reads nothing more."""
     return [content for _at, content in said_in_turn(session, run_id)]
 
 
@@ -100,7 +113,7 @@ CHECK_STOOD_ASIDE = (
 )
 
 
-# ☾ Away (spec §6): what a check of the user's words may let run in a job, or in the chat the user
+# What a check of the user's words may let run in a job, or in the chat the user
 # went away from - a delete in the folder alone. A line that also sends work off, reaches beyond
 # this machine, touches a git remote's branches or Docker's (its containers, images and volumes
 # are no file of the folder, and `-H` / `--context` are another machine's) keeps its card,
@@ -113,10 +126,10 @@ _MORE_LINES = re.compile(r"(?:[\n\r\v\f\x1c-\x1e\x85\u2028\u2029])|(?:[`\\][ \t]
 
 
 def _refs(root: Path) -> tuple[set[str], set[str], set[str]] | None:
-    """K5: the names, case folded, of the repository's own branches, of its remotes' (the
-    remote's name off) and of its tags - the repository whose top folder `root` is
-    (`git.repository`); None where git does not answer. A look as `git.look` takes one: read
-    only, no hook, no fetch."""
+    """The names, case folded, of the repository's own branches, of its remote branches (the
+    remote's name off, and no "head") and of its tags, as three sets - the repository whose top
+    folder `root` is (`git.repository`); None where git does not answer. A look as `git.look`
+    takes one: read only, no hook, no fetch."""
     try:
         found, _folder = git.repository(root)
         code, out, _said = git._in(
@@ -149,6 +162,9 @@ def only_deletes(line: str) -> bool:
 
 
 class JudgeMixin:
+    """The part of `AgentRunner` that checks a command against the user's own words: it asks
+    a judge model whether a sentence of theirs names it (`_judged`)."""
+
     async def _judged(
         self: "AgentRunner",
         ctx: Ctx,
@@ -157,27 +173,31 @@ class JudgeMixin:
         reason: str,
         asked_anyway: bool = False,
     ) -> tuple[str, dict | None]:
-        """K-yargıç: `reason`, why `command` (run in `cwd`, as `with_cwd` judges it) waits for
-        the user, checked first against the user's own words where the project says so - since
-        0.1.9 a question of Full auto's judge's (§8: `Project.full_auto_judge`, and
-        `judge.words_on` for its model): ("", record) - a line of theirs names it, and it
-        runs with no card, that line on its record; (reason, record) - the check found none,
-        and its card says so, or (record "refuse") a sentence of theirs forbids it, and it is
-        neither asked nor run; (reason, None) - not checked: no reason, one asked at every level
-        (`asked_anyway`, `harm_class` other than "soft"), a side of a comparison, not a watched
-        Full auto turn, the check off - or its judge model not measured, nor the project's old
-        choice "judge" (`judge.words_on`) - or stood aside for the turn (`_stood_aside`), no
-        project, the turn over its token limit, no judge model (`judge_pick`), no room on its
-        provider, or any failure.
+        """`reason`, why `command` (run in `cwd`, as `with_cwd` judges it) waits for the user,
+        checked first against the user's own words where the app's Full auto judge asks it
+        (`AppSettings.full_auto_judge` and `judge_words`, and `judge.words_on` for its model):
+        ("", record) - a line of theirs names it, and it runs with no card, that line on its
+        record; (reason, record) - the check found none, and its card says so, or (record
+        "refuse") a sentence of theirs forbids it, and it is neither asked nor run;
+        (reason, None) - not checked: no reason, one asked at every level (`asked_anyway`,
+        `harm_class` other than "soft"), a side of a comparison, a turn whose chat is not at
+        Full auto (`_full_auto`, a To-do task's turn too; a job's: `_away_full_auto`), the app's
+        judge or
+        words check off, or its judge model not measured and the older choice "judge" not
+        made (`judge.words_on`), the check stood aside for the turn (`_stood_aside`), no
+        project, a line that keeps its card in a job or the chat gone from (`_away_holds`), the
+        turn over its token limit, no judge model (`judge_pick`), no room on its provider, the
+        user's words changed again while it was asked twice (`_judging`), or any failure.
         What it reads: the user's preferences, this project's rules as saved (the column - never
         the folder's `.koloni/rules.md`, which a pull or a script may change), and their own
-        messages in this chat (`Run.by_user`), each masked (`raw.hidden`) - never an agent's
-        words, a tool's result or a file. One tool-less request of the judges' model
-        (`judge_pick`: the user's Judge model, else the Fast tier's first; `ask_once`), in the
-        turn's usage (`_own_request`); a verdict is kept for the turn by
-        command, folder and those words as they are (`_judge_cache`: a rule taken away is asked
-        again). Whatever goes wrong in it but a Stop is today's card. K5: a card the check did not
-        decide may quote the user's sentence that asked for it (`_said_so`)."""
+        messages in this chat (`Run.by_user`) - in a job whose night runs, in the chat the user
+        went away from -, each masked (`raw.hidden`) - never an agent's words, a tool's result or
+        a file. One tool-less request of the judges' model (`judge_pick`: the user's Judge
+        model, else the Fast tier's first; `ask_once`), in the turn's usage (`_own_request`); a
+        verdict is kept for the turn by command, folder and those words as they are
+        (`_judge_cache`: a rule taken away is asked again). Whatever goes wrong in it but a Stop
+        is today's card. A card the check did not decide may quote the user's sentence that
+        asked for it (`_said_so`)."""
         try:
             found = await self._judging(ctx, command, cwd, reason, asked_anyway)
             if found[1] is None and reason and not asked_anyway:
@@ -188,18 +208,20 @@ class JudgeMixin:
             return reason, None
 
     async def _said_so(self: "AgentRunner", ctx: Ctx, command: str, cwd: str | None) -> dict | None:
-        """K5 (decision 7): a push, a pull request opened or merged (`judge.action_of`) at the
-        project's root, in a turn the user started from the app's own page (`Run.by_user`: not a
-        To-do task's, a trigger's, Fix it's nor a job's while they are away) and not a side of a
-        comparison, which no measured judge model let run: the record that its card quotes the
-        sentence of the user's own messages of this turn - the one that started it and the words
-        they sent into it (Send now, from the app's own page), the newest deciding - an earlier
-        turn's never: a later push is not its - that asked for it (`judge.asked_for`; over
-        MOST_CHARS together none is read, never cut: a condition may stand past the cut) - `kind`
-        "said", an ask: a card
-        all the same, one click, with its `action`. None where none asks for it, the project's
-        repository cannot be read (`_refs`), or a push sends by name what is no branch of the
-        repository's own (nor HEAD): a tag, another remote's, a name git would read otherwise."""
+        """The record that the card of a push, a pull request opened or merged
+        (`judge.action_of`) at the project's root quotes the sentence of the user's own messages
+        of this turn that asked for it: `kind` "said", an ask - a card all the same, one click,
+        with its `action`. Only in a turn the user started from the app's own page
+        (`Run.by_user`: not a trigger's, a plan's nor a task's), not a job's while they are away
+        and not a side of a comparison, for a line no measured judge model let run whose harm
+        is one the check may let go (`harm_class` "soft"). The words
+        are the user's own messages of this turn - the one that started it and the words they
+        sent into it (Send now, from the app's own page), the newest deciding - an earlier
+        turn's never: a later push is not its (`judge.asked_for`; over `judge.MOST_CHARS`
+        together none is read, never cut: a condition may stand past the cut). None where none
+        asks for it, the project's repository cannot be read (`_refs`), or a push sends by name
+        what is no branch of the repository's own (nor HEAD): a tag, another remote's, a name git
+        would read otherwise."""
         doing = judge.action_of(command)
         if (
             doing is None
@@ -236,11 +258,14 @@ class JudgeMixin:
         asked_anyway: bool,
         again: bool = False,
     ) -> tuple[str, dict | None]:
-        """`_judged`'s work, which may raise. ☾ Away: in a job too, its chat at Full auto
-        (`_away_full_auto`) - its check reads the chat the user went away from. Nod a (0.1.11): a
-        run is acted on only where the user's words, gathered again once it answered, are those it
-        was shown (`_words_still`) - else it is asked once more of the words now (`again`), and
-        where they changed again, (reason, None): the list's own card."""
+        """`_judged`'s work, which may raise. A job's turn is checked too, its chat at Full auto
+        (`_away_full_auto`) - while its night runs, its check reads the chat the user went
+        away from - but a job (and
+        the chat gone from) keeps its card, whatever the words say, for anything but a delete in
+        the folder (`_away_holds`). A "run" is acted on only where the user's words, gathered
+        again once the judge answered, are those it was shown (`_words_still`): it is otherwise
+        asked once more of the words now (`again`), and where they changed again, the answer is
+        (reason, None): the list's own card."""
         line, job = with_cwd(command, cwd), ctx.run_id in self._away_jobs
         if (
             not reason
@@ -258,7 +283,8 @@ class JudgeMixin:
             if (
                 project is None
                 # (the box first: `words_on` needs the model, which costs a look)
-                or not (project.full_auto_judge and project.judge_words)
+                or not (own := app_settings(session)).full_auto_judge
+                or not own.judge_words
                 or self._away_holds(session, ctx, line)
             ):
                 return reason, None
@@ -286,7 +312,7 @@ class JudgeMixin:
 
         got = await self._judge_asks(ctx, asking, mode, asked, texts, names, cwd, leave)
         record = self._this_turns_word(ctx, command, got)
-        # (nod a: a "don't" sent while it read is never passed over by a run on the words before)
+        # (a "don't" sent while it read is never passed over by a run on the words before)
         if (record or {}).get("verdict") == "run" and not self._words_still(ctx, digest):
             if again:
                 return reason, None
@@ -302,14 +328,16 @@ class JudgeMixin:
         project: Project,
         night: bool = False,
     ) -> Callable[[], tuple[Ctx, str | None] | None] | None:
-        """Whom the check of the user's words asks in `ctx`'s turn, the project's box on (§8):
-        None where no judge model may be asked it - none to pick (`judge_pick`: the user's Judge
-        model, else the Fast tier's first) or its check not live (`judge.words_on`) -; else what
+        """Whom the check of the user's words asks in `ctx`'s turn. None where no judge model
+        may be asked it: none to pick (`judge_pick`: the user's Judge model, else the Fast tier's
+        first) or its check not live (`judge.words_on`: the app's `judge_words` on, and the
+        model measured as it runs - not one asked only because the chosen one is down - or the
+        older choice "judge" of `full_auto_check` made). Else what
         asks it, looked at as it is called (`_judging` looks at its cache first): the model as
-        `ctx` asks it and how its provider runs (`_on`), or None - the turn over its token limit,
-        or no room on its provider. `_judging`'s, and a job's push's (`_words_ask`, `night`: the
-        night's own question, live too where that model passed its measurement -
-        `judge.NIGHT_MEASURED` -, the box not needed)."""
+        `ctx` asks it and how its provider runs (`_on`), or None - the turn over its token
+        limit (the app's), or no room on its provider. For `_judging`, and for a job's push
+        (`_words_ask`, `night`: the night's own question, live too where that model passed its
+        measurement, `judge.NIGHT_MEASURED`, with `judge_words` not needed)."""
         chosen = judge_chosen(session)
         fast = judge_pick(
             session,
@@ -325,11 +353,11 @@ class JudgeMixin:
         fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
         measured = judge.measured(provider, fast[1]) and not fallback
         tonight = night and judge.measured(provider, fast[1], judge.NIGHT_MEASURED) and not fallback
-        if not (tonight or judge.words_on(project, measured)):
+        if not (tonight or judge.words_on(app_settings(session), measured)):
             return None
 
         def asking() -> tuple[Ctx, str | None] | None:
-            limit = project.turn_token_limit
+            limit = app_settings(session).turn_token_limit
             if (
                 limit
                 and self._turn_spent(session, ctx.run_id)[0] > limit
@@ -343,12 +371,13 @@ class JudgeMixin:
     def _this_turns_word(
         self: "AgentRunner", ctx: Ctx, command: str, got: dict | None
     ) -> dict | None:
-        """The user's ruling (28 Nov, "ben dersem etsin"): a push, a pull request or a merge
-        (`judge.action_of`, or a line that names one: `judge.MENTIONS`) runs on their words of
-        this turn alone - the message that started it and what they sent into it, as K5 reads
-        them (`words_of_the_turn`): an earlier turn's sentence never lets one run (its "refuse"
-        stands). A "run" the judge rested on another turn's message is its card ("ask"). Other
-        commands, and the project's saved rules, as they were."""
+        """Where the judge's answer is a "run" on a user's message for a push, a pull request or
+        a merge (`judge.action_of`, or a line that names one: `judge.MENTIONS`), it stands only
+        on their words of this turn - the message that started it and what they sent into it
+        (`words_of_the_turn`): an earlier turn's sentence never lets one run (its "refuse"
+        stands). A "run" the judge rested on another turn's message becomes its card ("ask").
+        Any other command, a run resting on the project's saved rules (the git work is theirs
+        to decide), and any other answer are returned as they are."""
         if (
             got is None
             or got.get("verdict") != "run"
@@ -364,8 +393,9 @@ class JudgeMixin:
         return {**got, "verdict": "ask", "quote": "", "source": "", "why": ""}
 
     def _away_holds(self: "AgentRunner", session, ctx: Ctx, line: str) -> bool:
-        """☾ Away: whether `line` keeps its card, whatever the user's words say - in a job, or
-        the chat they went away from (`away.gone_from`), all but a delete in the folder."""
+        """Whether `line` keeps its card, whatever the user's words say: True in a job, or in
+        the chat the user went away from (`away.gone_from`), for all but a plain delete in the
+        folder (`only_deletes`, with `harm_class` "soft"). False in any other turn."""
         if ctx.run_id not in self._away_jobs and away.gone_from(session, ctx.cid) is None:
             return False
         return harm_class(line, True) != "soft" or not only_deletes(line)
@@ -373,10 +403,12 @@ class JudgeMixin:
     def _words_read(
         self: "AgentRunner", session, ctx: Ctx, project: Project
     ) -> tuple[dict[str, list[str]], str, list[str]]:
-        """What a judge reads of the user's words in `ctx`'s turn (`_users_said`, the project's
-        rules as saved; a job's: the chat the user went away from - never its task's own words),
-        their digest (how each turn ended too), and the messages a run may rest on. The check of
-        words' and Full auto's judge's."""
+        """What a judge reads of the user's words in `ctx`'s turn (`_users_said`: the user's
+        preferences, the project's rules as saved and their messages), their digest, and the
+        messages a run may rest on. The digest covers which turns give leave too, so a turn that
+        ended differently since changes it. In a job whose night runs, the chat read is the one
+        the user went away from, never the job's own task text. Read by the check of the user's
+        words and by Full auto's judge."""
         night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
         cid = night.conversation_id if night else ctx.cid
         texts, leave = self._users_said(session, cid, project.rules)
@@ -384,9 +416,11 @@ class JudgeMixin:
         return texts, digest, leave
 
     def _words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
-        """Nod a (0.1.11): whether the user's words of `ctx`'s turn, gathered again once a judge
-        answered - the project's rules read anew -, are still those `digest` was taken of (a
-        "Don't." sent in the 20-90 s it read is never passed over); False where they cannot be."""
+        """Whether the user's words of `ctx`'s turn, gathered again once a judge answered - the
+        project's rules read anew -, are still those `digest` was taken of (a "Don't." sent in
+        the up to 20 s, or 90 s for a CLI, the judge may take is never passed over:
+        `risk_judge.API_SECONDS`, `CLI_SECONDS`). False where they cannot be gathered (no
+        project)."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             return project is not None and self._words_read(session, ctx, project)[1] == digest
@@ -400,9 +434,10 @@ class JudgeMixin:
 
     @staticmethod
     def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:
-        """`_users_words`, and those of its messages a run may rest on (nod b), as the judge is
-        shown them (the last perhaps cut): each whose turn did not end stopped or failed
-        (`NO_LEAVE`) - such a turn's words are read all the same."""
+        """`_users_words`'s words, and with them those of its messages a run may rest on, as the
+        judge is shown them (the last perhaps cut): each whose turn did not end `NO_LEAVE`
+        (stopped, failed or cut off by a restart). Such a turn's words are read all the same,
+        but give no leave."""
         found = session.execute(
             select(Message.content, Run.status)
             .join(Run, Run.id == Message.run_id)
@@ -436,11 +471,12 @@ class JudgeMixin:
         where: str | None,
         leave: list[str],
     ) -> dict | None:
-        """`_judged`'s one request: the record of what the judge said (`kind` "words", §8), or
-        None where it failed, timed out (Full auto's judge's limits) or said nothing that can be
-        read - a run never beside a line that forbids what `names` reads, nor in a folder
-        (`where`) its line does not name (`judge._elsewhere`), nor where the messages that give
-        leave alone would not run it (`_given_leave`). Stop goes on as Stop."""
+        """`_judged`'s one request: the record of what the judge said (`kind` "words", the
+        verdict as `judge.verdict` reads it, and the model), or None where it failed, timed out
+        (Full auto's judge's limits) or said nothing that can be read. A "run" holds only as
+        `judge.verdict` and `_given_leave` allow: never beside a line that forbids what `names`
+        reads, nor in a folder (`where`) its line does not name (`judge._elsewhere`), nor where
+        the messages that give leave alone would not run it. A Stop goes on as a Stop."""
         said = await self._judge_said(ctx, asking, mode, asked)
         got = None if said is None else judge.verdict(said, texts, names, where)
         got = None if said is None else _given_leave(said, got, texts, leave, names, where)
@@ -451,10 +487,10 @@ class JudgeMixin:
     async def _judge_said(
         self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
     ) -> str | None:
-        """`_judge_asks`' request - and a ☾ Away job's push's (`_judge_reads`): what the judge's
+        """`_judge_asks`' request - and a night job's push's (`_judge_reads`): what the judge's
         model answered `asked` (a reasoning model's thinking taken off, `_answer`), in the turn's
         usage (`_own_request`); None where it failed or timed out (Full auto's judge's limits).
-        Stop goes on as Stop."""
+        A Stop goes on as a Stop."""
         try:
             try:
                 # (a CLI's one-shot start is longer: Full auto's judge's limit for it)
@@ -484,10 +520,12 @@ class JudgeMixin:
     def _judgement(
         self: "AgentRunner", ctx: Ctx, reason: str, record: dict | None
     ) -> tuple[str, dict | None]:
-        """`_judged`'s answer from a record: no reason where it says run; not checked where it
-        failed, or the check stood aside since it was asked. Counted for the turn, by all its
-        agents: a refusal (one kept for it too) in a row and in all, a run or an ask ends a row;
-        the refusal that reaches a limit is one still, and the chat is told."""
+        """`_judged`'s answer from a record, which may be one kept for the turn: ("", record)
+        where it says run; (reason, record) for any other verdict; (reason, None) where there is
+        no record (it failed) or the check stood aside since it was asked. Refusals are counted
+        for the turn, by all its agents: in a row and in all, a kept one counting again each
+        time it is used; a run or an ask ends a row. The refusal that reaches a limit is one
+        still, and the chat is told that the check stands aside (`CHECK_STOOD_ASIDE`)."""
         if record is None or self._stood_aside(ctx.run_id):
             return reason, None
         row, turn = self._judge_refused.get(ctx.run_id, (0, 0))

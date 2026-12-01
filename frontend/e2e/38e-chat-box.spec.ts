@@ -3,7 +3,7 @@
 // the open chat's column (0.1.4), the nodes at work kept clear of both wherever it is. And (from
 // the user's report, 16 October) the message box and Send always inside the open chat, whatever the tab.
 import { expect, test, type Locator, type Page } from './fixtures'
-import { level, openFreshConversation, OWN, say, settled, shot } from './helpers'
+import { appSettings, level, openFreshConversation, OWN, putAppBack, saveSettings, say, settled, shot } from './helpers'
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const viewOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
@@ -29,7 +29,7 @@ const apart = (a: Box, b: Box) =>
 async function reject(chat: Locator) {
   await chat.getByRole('button', { name: 'Reject' }).click()
   await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 15_000 })
-  await expect(chat.getByRole('button', { name: 'Stop' })).toBeHidden({ timeout: 15_000 })
+  await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 15_000 })
 }
 
 /** Drags a window by its grip, at the left of its header, by (dx, dy). */
@@ -182,8 +182,8 @@ test.describe('on a large window', () => {
       ).toBe(true)
     } finally {
       // (Stopped, so that nothing runs on into the next test.)
-      if (await chat.getByRole('button', { name: 'Stop' }).isVisible())
-        await chat.getByRole('button', { name: 'Stop' }).click()
+      if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
+        await chat.getByRole('button', { name: 'Stop', exact: true }).click()
       await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
     }
   })
@@ -302,7 +302,7 @@ for (const theme of ['light', 'dark'] as const)
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
       // (Stop is on the line over the message box; After this turn beside Send now, in Send's place.)
-      await expect(chat.locator('.composer-status').getByRole('button', { name: 'Stop' })).toBeVisible()
+      await expect(chat.locator('.composer-status').getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
       await expect(chat.locator('.composer-bar').getByRole('button', { name: 'After this turn' })).toBeVisible()
       await oneLine(chat)
       await reject(chat)
@@ -380,7 +380,7 @@ async function answerElsewhere(page: Page, other: string) {
 }
 
 // Full auto while a turn runs, a question waiting in another chat: Stop over the box, Queue in its row, and each row one
-// line inside the chat - what waits elsewhere in fewer words where the row has no room for more; Settings keeps its word.
+// line inside the chat - what waits elsewhere in fewer words where the row has no room for more.
 for (const width of [520, 480, 420, 340])
   test(`Full auto while a turn runs in a chat ${width}px wide, a question waiting elsewhere: Stop and Queue, and each row one line`, async ({
     page,
@@ -393,19 +393,14 @@ for (const width of [520, 480, 420, 340])
       await level(page, 'full_auto')
       await page.getByLabel('Message', { exact: true }).fill('run slow.py')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
-      await expect(chat.getByRole('button', { name: 'Stop' })).toBeVisible()
+      await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
       await expect(chat.getByRole('button', { name: 'After this turn' })).toBeVisible()
       await expect(chat.getByRole('button', { name: /^Open Ready for you: \d+ more waits? elsewhere$/ })).toBeVisible()
-      await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveText(/Settings/)
-      expect(
-        (await box(chat.locator('.chat-sheet-button .composer-words'))).width,
-        'Settings in words',
-      ).toBeGreaterThan(30)
       await oneLine(chat)
       if (process.env.KOLONI_SHOTS) await shot(chat.locator('.composer'), `38e-composer-full-auto-running-${width}`)
     } finally {
       // (Stopped, so that nothing runs on into the next test.)
-      const stop = chatOf(page).getByRole('button', { name: 'Stop' })
+      const stop = chatOf(page).getByRole('button', { name: 'Stop', exact: true })
       if (await stop.isVisible()) await stop.click()
       await answerElsewhere(page, other)
     }
@@ -454,7 +449,7 @@ for (const width of [574])
       const chat = chatOf(page)
       await page.getByLabel('Message', { exact: true }).fill('change the greeting again')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
-      await expect(chat.getByRole('button', { name: 'Stop' })).toBeVisible()
+      await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
       await oneLine(chat)
       // (0.1.5: what waits elsewhere is quiet words under the box, in its row's one line.)
       const elsewhere = chat.getByRole('button', { name: /^Open Ready for you: \d+ more waits? elsewhere$/ })
@@ -467,3 +462,26 @@ for (const width of [574])
       await answerElsewhere(page, other)
     }
   })
+
+test.describe('A new chat starts at Full auto (Settings, 0.1.11)', () => {
+  test.afterAll(async ({ request }) => putAppBack(request))
+
+  test('Full auto as a new chat’s level: Settings says commands run unasked, and a new chat carries the warning mark from its start', async ({
+    page,
+  }) => {
+    await openFreshConversation(page)
+    const form = await appSettings(page, 'How agents work')
+    await form
+      .getByRole('group', { name: 'A new chat starts with' })
+      .getByLabel('Permission level', { exact: true })
+      .selectOption('full_auto')
+    await expect(form.getByText('Commands run on this machine without asking. In every chat you start.')).toBeVisible()
+    await saveSettings(page, 'How agents work')
+    const chat = chatOf(page)
+    await expect(chat.getByRole('button', { name: /^Permission level: Ask before changes/ })).toBeVisible()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
+    await page.getByRole('button', { name: 'New chat', exact: true }).click()
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toBeVisible()
+    await expect(chat.locator('.composer-level-warn')).toBeVisible()
+  })
+})

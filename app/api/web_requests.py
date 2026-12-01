@@ -1,3 +1,8 @@
+"""Routes for what goes out of this machine unasked: the user's answer to a search or request
+an agent asks leave for, and the allow list of hosts and sites. All of it is the user's to say,
+from the app's own page: a request that does not say where it is from - a command an agent runs -
+is not the user."""
+
 import asyncio
 from collections.abc import Callable
 
@@ -19,6 +24,8 @@ router = APIRouter(prefix="/api", tags=["web requests"], dependencies=[Depends(r
 
 
 async def _decide(request_id: str, decision: str, request: Request, session: Session) -> dict:
+    """Pass the user's decision on a web request to the runner and answer once the agent task
+    has acted on it (5 s at most); 404 for an unknown request, 409 if it is no longer waiting."""
     asked = session.get(WebRequest, request_id)
     if asked is None:
         raise HTTPException(404, "web request not found")
@@ -45,6 +52,7 @@ async def approve(
 
 @router.post("/web-requests/{request_id}/reject", response_model=WebRequestOut)
 async def reject(request_id: str, request: Request, session: Session = Depends(get_session)):
+    """Say no to a search or request an agent asked leave for."""
     return await _decide(request_id, "reject", request, session)
 
 
@@ -90,8 +98,8 @@ async def allow_host(
     """Let GET requests to a host go without asking in this conversation, as a yes to
     "Always allow GET to …" does. The host is kept as a rule names it (`web.rule_of`);
     one that is already allowed stays the one rule it was. `kind` "page": a site the agents'
-    browsers open, in every chat of the project - its bare name, whatever the scheme or port
-    (K-tarayici-disari), marked Ask first if `ask_first`."""
+    browsers open, in every chat of the project - its bare name, whatever the scheme or port,
+    marked Ask first if `ask_first`."""
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise HTTPException(404, "conversation not found")
@@ -121,7 +129,7 @@ async def allow_host(
 async def add_site(
     project_id: str, body: AllowedHostIn, request: Request, session: Session = Depends(get_session)
 ):
-    """A site the project's agents' browsers open, added on Settings › This project as "Allow this
+    """A site the project's agents' browsers open, added on the Project page as "Allow this
     site" on a card adds it; `kind` is not read (a site)."""
     if session.get(Project, project_id) is None:
         raise HTTPException(404, "project not found")
@@ -148,7 +156,7 @@ async def ask_first(
     session: Session = Depends(get_session),
 ):
     """Mark a site Ask first, or take the mark off: a marked site is asked about every time
-    an agent opens it, at every level (K-tarayici-disari)."""
+    an agent opens it, at every level."""
     rule = session.get(AllowedWeb, rule_id)
     if rule is None or rule.kind != "page":
         raise HTTPException(404, "site not found")

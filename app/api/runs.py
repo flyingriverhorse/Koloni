@@ -1,3 +1,7 @@
+"""Routes for a run (a turn): Stop, the user's approval of CI commands, Stop this check and Put
+back, sending a message again, writing on the turn's notebook, approving or rejecting its plan,
+Fix it on held work, and what it spent."""
+
 import asyncio
 from pathlib import Path
 
@@ -7,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL
 from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS
-from app.api.conversations import new_turn, queue_or_start
+from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.checked import ci_commands
@@ -32,6 +36,7 @@ router = APIRouter(prefix="/api/runs", tags=["runs"])
 
 @router.post("/{run_id}/cancel", status_code=202, dependencies=[Depends(require_origin)])
 async def cancel_run(run_id: str, request: Request, session: Session = Depends(get_session)):
+    """Stop a turn that has not ended; 409 where it has already finished."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
@@ -43,7 +48,7 @@ async def cancel_run(run_id: str, request: Request, session: Session = Depends(g
 
 @router.post("/{run_id}/ci/approve", dependencies=[Depends(require_own_origin)])
 def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_session)):
-    """S8 (decision 3) "Run these": the CI lines this turn's row showed are approved - exactly
+    """ "Run these": the CI lines this turn's row showed are approved - exactly
     those, the user's own approval from the app's page; the end check runs them from the next
     change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
     on this turn's row, be the project's offer still, and its workflow files be as they are now -
@@ -80,7 +85,7 @@ def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_se
 
 @router.post("/{run_id}/check/stop", dependencies=[Depends(require_own_origin)])
 async def stop_check(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """ "Stop this check" (kanıtlı bitiş S6): the turn's test run that runs now - its related
+    """ "Stop this check": the turn's test run that runs now - its related
     tests while the answer waits, or its whole suite gone on after the answer - is stopped; what
     finished stays. The user's, from the app's own page, at every level."""
     if session.get(Run, run_id) is None:
@@ -92,12 +97,12 @@ async def stop_check(run_id: str, request: Request, session: Session = Depends(g
 
 @router.post("/{run_id}/check/put-back", dependencies=[Depends(require_own_origin)])
 async def put_back_check(run_id: str, request: Request, session: Session = Depends(get_session)):
-    """CL-329 Put back: the files that changed while KOLONİ's own run of this turn went on, as
+    """Put back: the files that changed while KOLONİ's own run of this turn went on, as
     they were when it started - each only where it is still as the run left it (the user's
     click; KOLONİ never puts one back by itself). What was put back, and what not with why."""
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")
-    if request.app.state.runner.checking(run_id):  # (it may change them again: CL-336)
+    if request.app.state.runner.checking(run_id):  # (it may change them again)
         raise HTTPException(409, "a test run of this turn still goes on: put back once it ends")
     said = await asyncio.to_thread(request.app.state.runner.put_back_changed, run_id)
     if said is None:
@@ -108,7 +113,7 @@ async def put_back_check(run_id: str, request: Request, session: Session = Depen
 def stop(session: Session, request: Request, run: Run) -> None:
     """The user's Stop on a turn that has not ended (also Stop everything's, `app.api.hold`)."""
     runner = request.app.state.runner
-    # (§10: a going-on turn is "queued" while what the user said Run runs - that is cut too)
+    # (a going-on turn is "queued" while what the user said Run runs - that is cut too)
     if (run.status != "queued" or away.going_on(session, run)) and runner.cancel(run.id):
         return
     # Never started, or its task is gone (the server restarted): settle it here.
@@ -127,11 +132,8 @@ def stop(session: Session, request: Request, run: Run) -> None:
 def _over(session: Session, conversation: Conversation, go_on: bool) -> None:
     """Held back as a message's turn is over the budget (`post_message`), unless the user said
     to go on over it - already their word, from the app's own page."""
-    project = project_of(session, conversation)
-    if (over := over_budget(session, project, conversation)) and not go_on:
-        raise HTTPException(
-            409, f"this {'project' if project else 'chat'} is {over}: say to go on over it"
-        )
+    if (over := over_budget(session, conversation)) and not go_on:
+        raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
 
 
 # Sent on the user's word, from the app's own page: an agent's request starts no turn.
@@ -163,6 +165,7 @@ async def send_again(
     ):
         raise HTTPException(409, "only a message of yours that was never sent can be sent")
     conversation = session.get_one(Conversation, run.conversation_id)
+    refuse_above_shown(conversation, body.shown_level if body else None)
     _over(session, conversation, bool(body and body.over_budget))
     queue_or_start(session, run)
     # The newest turn: last in the chat, in what its Lead is given and in the queue.
@@ -183,7 +186,7 @@ async def send_again(
     "/{run_id}/notes",
     response_model=BoardPostOut,
     status_code=201,
-    dependencies=[Depends(require_own_origin)],  # (0.1.10: it may go into a job's notebook)
+    dependencies=[Depends(require_own_origin)],  # (it may go into a job's notebook)
 )
 async def write_note(
     run_id: str, body: BoardPostIn, request: Request, session: Session = Depends(get_session)
@@ -208,6 +211,7 @@ APPROVED = "Go ahead: carry out the approved plan below.\n\nThe approved plan:\n
 
 
 def _proposed(session: Session, run_id: str) -> Run:
+    """The turn whose plan waits for a decision, or 404 / 409."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
@@ -236,6 +240,7 @@ async def approve_plan(
         # after, what came of that. It can still be turned down.
         raise HTTPException(409, "a later turn has started since this plan; reject it or ask again")
     conversation = session.get_one(Conversation, run.conversation_id)
+    refuse_above_shown(conversation, body.shown_level)
     # The work spends as a message's turn does: held back the same way, the plan still
     # proposed.
     _over(session, conversation, body.over_budget)
@@ -245,6 +250,8 @@ async def approve_plan(
     work, message = new_turn(session, run.conversation_id, run.topic_id, APPROVED + plan)
     conversation.updated_at = now()  # (activity, as a message is)
     session.commit()
+    if not run.by_user:  # (a plan for a message from no page: its work holds the level too)
+        request.app.state.from_no_page[work.id] = work.conversation_id
     bus = request.app.state.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     bus.emit(run.conversation_id, work.id, "run.started", run_out(work))
@@ -259,12 +266,13 @@ async def approve_plan(
 async def fix_held(
     run_id: str, body: HeldFixIn, request: Request, session: Session = Depends(get_session)
 ):
-    """S11 (decision 18) Fix it on a "Not taken in" row: the user's answer to its question starts
+    """Fix it on a "Not taken in" row: the user's answer to its question starts
     a turn that goes on in the kept work's copy - the row's own kept copy, still undecided (409:
     decided since - Take in anyway, then Fix it)."""
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(404, "run not found")
+    refuse_above_shown(session.get_one(Conversation, run.conversation_id), body.shown_level)
     note = session.scalar(
         select(Message).where(Message.run_id == run_id, Message.role == "checked")
     )
@@ -325,7 +333,7 @@ async def reject_plan(
 
 @router.get("/{run_id}/spent", response_model=RunSpentOut)
 def run_spent(run_id: str, session: Session = Depends(get_session)):
-    """Task 6: what the turn cost so far, for the line over its chat (`usage.spend`): None where
+    """What the turn cost so far, for the line over its chat (`usage.spend`): None where
     nothing of it is priced - never a made-up zero; at least where a part of it is not."""
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")

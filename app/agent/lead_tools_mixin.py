@@ -1,7 +1,7 @@
 """The Orchestrator's own tools beside its agents' work: its plan shown to the user, the advisor,
-its noted decisions, a pull request's feedback and checks - `LeadToolsMixin` (0.1.11). Offered from
-`AtWorkMixin._at_work_offered`, called through `AtWorkMixin._at_work_call`; what they keep of a
-turn goes with it (`_lead_tools_forget`)."""
+its noted decisions, a pull request's feedback and checks - `LeadToolsMixin`. They are offered
+from `AtWorkMixin._at_work_offered` and called through `AtWorkMixin._at_work_call`; what they
+keep of a turn goes with it (`_lead_tools_forget`)."""
 
 import asyncio
 import contextlib
@@ -69,13 +69,15 @@ CI_NOT_HERE = (
 
 
 class LeadToolsMixin(GitToolMixin, TogetherMixin):
+    """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
+
     def _lead_tools_init(self: "AgentRunner") -> None:
         """`_at_work_init`'s part for the Orchestrator's own tools."""
-        # Task 5: the Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
+        # The Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
         self._planned: dict[str, Ctx] = {}
-        # Task 9: how many times the advisor was asked, by the turn (`advisor.ASKS_MOST`).
+        # How many times the advisor was asked, by the turn (`advisor.ASKS_MOST`).
         self._advised: dict[str, int] = {}
-        # Task 11: whether gh is installed and the project's origin is on GitHub, by the turn.
+        # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
         # try_changes_together's pass while it runs, by the turn: "Stop this check" stops it too.
         self._together_held: dict[str, Proof] = {}
@@ -104,7 +106,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             schemas.append(UPDATE_PLAN_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
-        schemas.append(SUGGEST_PREFERENCE_SCHEMA)  # (the user, 28 Nov)
+        schemas.append(SUGGEST_PREFERENCE_SCHEMA)
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             schemas.append(GIT_SCHEMA)
         if self._together_offered(ctx):
@@ -114,7 +116,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
-        (a model may name one it was not given)."""
+        (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
             return self._update_plan(ctx, args)
         if name == "ask_advisor":
@@ -130,9 +132,12 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """update_plan: the API Orchestrator's plan, shown to the user as its own words - over the
-        chat and in its window, as a CLI's plan is (`_show_live`) - each step masked and cut, at
-        most PLAN_STEPS. Gone with the turn (`_lead_tools_forget`). Changes nothing else."""
+        """The update_plan tool: the API Orchestrator's plan, shown to the user as its own words.
+        It is shown over the chat and in its window, as a CLI's plan is (`_show_live`), each step
+        masked and cut, at most `model_native.PLAN_STEPS`. Gone with the turn
+        (`_lead_tools_forget`). Changes nothing else. The model gets `PLAN_SHOWN` (the step it
+        is on, and how many there are). ToolError where the agent is a CLI (it shows its own
+        plan) or `steps` holds no step."""
         if not self._background_offered(ctx):
             raise ToolError("update_plan is not available: a CLI shows its own plan")
         steps = args.get("steps")
@@ -153,27 +158,27 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         done = sum(one["status"] == "completed" for one in plan["plan"])
         return PLAN_SHOWN.format(k=min(done + 1, len(plan["plan"])), m=len(plan["plan"]))
 
-    # --- Task 11: the turn's git, and the git tool's pr_comments --------------------------
+    # --- the turn's git, and the git tool's pr_comments --------------------------
 
     async def _git_start(self: "AgentRunner", ctx: Ctx) -> None:
-        """The project's git as the turn begins (slice 70): what a CLI of it is told, and
-        what its end is compared with. Once a turn, by its Lead, before any agent of the turn
-        works (`_attempt`: where Stop is taken) - never at an agent's steps. A folder with no
-        `.git` is not looked at (no thread); one that is, in a thread: `git.where` keeps to its
-        own time limit.
+        """The project's git as the turn begins: what a CLI of it is told, and what its end is
+        compared with. Once a turn, by its Orchestrator, before any agent of the turn works
+        (`_attempt`: where Stop is taken) - never at an agent's steps. A folder with no `.git`
+        is not looked at (no thread); one that is, in a thread: `git.where` keeps to its own
+        time limit.
         shortcut: also a turn none of whose agents turns out to be a CLI or run a command;
         which will is not known yet as it begins.
-        Task 11 (0.1.11, moved here from `LoopMixin` to make room there): and, where gh is
-        installed, whether the project's origin is on GitHub - git's pr_comments goes by it,
-        the same all through the turn (`_pr_offered`). At Full auto, what a push goes by as it
-        begins ("push", `push_judge.at_start`): a push of the feature branch the judge decides
-        is compared with it (`_push_takes`) - a turn begun at another level has none: a card."""
+        It also records, where gh is installed, whether the project's origin is on GitHub -
+        git's pr_comments goes by it, the same all through the turn (`_pr_offered`). At Full
+        auto, what a push goes by as it begins ("push", `push_judge.at_start`): a push of the
+        feature branch the judge decides is compared with it (`_push_takes`) - a turn begun at
+        another level has none: a card."""
         if ctx.root is None or ctx.run_id in self._git_at:
             return
         self._git_at[ctx.run_id] = None  # (None: no git, or not read - nothing to compare)
         if os.path.lexists(Path(ctx.root) / ".git"):
             self._git_at[ctx.run_id] = await asyncio.to_thread(git.where, Path(ctx.root))
-        if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (Task 11, `_pr_offered`)
+        if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (`_pr_offered`)
             self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         # shortcut: at Full auto alone (a few git calls a turn); a turn moved to Full auto later
         # has none, and its pushes are cards - read it at every level if that is met often.
@@ -184,7 +189,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         """git's pr_comments: one pull request's reviews, comments, line comments and checks, read
         with the user's own gh off the event loop (`pr_feedback.read`) - data, masked, cut, framed.
         Only where it was offered (gh installed, origin on GitHub: `_git_start`); else, or where gh
-        is not logged in or the pull request is another repository's, refused with why."""
+        is not logged in or the pull request is another repository's, refused with why. A missing
+        `pr` is refused too. What reads like orders in it warns the user."""
         raw = args.get("pr")
         if not isinstance(raw, str | int) or isinstance(raw, bool) or not str(raw).strip():
             raise ToolError("missing required argument: pr")
@@ -218,8 +224,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         )
 
     async def _wait_for_ci(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
-        """wait_for_ci: GitHub's checks of a pull request waited for and read (`ci_checks.waited`).
-        Only an int reaches gh from the model; refused, with why, where it is not offered or gh,
+        """The wait_for_ci tool: GitHub's checks of a pull request waited for and read
+        (`ci_checks.waited`). Only an int reaches gh from the model; `timeout_minutes` is kept
+        between 1 and `ci_checks.MOST_MINUTES`. Refused, with why, where it is not offered or gh,
         GitHub or the pull request is not there. While it waits the Orchestrator's place is free
         (`_handing_over`, as `_held_for_work`) and a word of the user's ends the wait: its next
         step answers it. What GitHub says that reads like orders warns the user, as pr_comments'
@@ -250,11 +257,12 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         self._orders(ctx, "web", "a pull request's checks", said, call_id)
         return text
 
-    # --- Task 9: ask_advisor ---------------------------------------------------------------
+    # --- ask_advisor ---------------------------------------------------------------
 
     async def _ask_advisor(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """ask_advisor: a second model's advice, at most `advisor.ASKS_MOST` times a turn (counted
-        as it is asked, before anything is awaited: a CLI may call twice at once). Who is asked
+        """The ask_advisor tool: a second model's advice, at most `advisor.ASKS_MOST` times a turn
+        (counted as it is asked, before anything is awaited: a CLI may call twice at once; one
+        more is refused, `advisor.TOO_MANY`, as is a missing `question` or `summary`). Who is asked
         is `advisor.pick`'s - only a model that answers with its tools off, on another provider
         than the Orchestrator's unless the user chose it - and what it is sent is masked, as data
         (`advisor.prompt`); its request is KOLONİ's own in the turn (`_own_request`: under its
@@ -358,11 +366,12 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             return None
         return _answer(said)
 
-    # --- Task 10: note_decision --------------------------------------------------------------
+    # --- note_decision --------------------------------------------------------------
 
     def _note_decision(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
-        """note_decision: a row of Decided for you (`app.decisions`) - who and when KOLONİ's, what
-        and why the Orchestrator's words, masked, on one line, cut at LINE_MOST. It only adds:
+        """The note_decision tool: a row of Decided for you (`app.nights.decisions`) - who and when
+        KOLONİ's, what and why the Orchestrator's words, masked, on one line, cut at LINE_MOST.
+        ToolError for a missing `what` or `why`, and past NOTED_MOST a turn. It only adds:
         nothing here changes or deletes a row, and the row changes nothing by itself; its OK and
         Change are the user's, from the app's own page (`api.decisions`). At most NOTED_MOST a
         turn, counted on record (nothing awaited between the count and the row).
@@ -392,22 +401,26 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             session.commit()
             return NOTED.format(id=row.id, what=quoted(row.what))
 
-    # --- suggest_preference (the user, 28 Nov) -------------------------------------------------
+    # --- suggest_preference -------------------------------------------------
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """suggest_preference: a line for the user's preferences from their own words of this
-        turn - `quote` must be in a sentence of their own prose (`preference_words.sentence_of`:
-        not a fenced, `>`-quoted, indented or backticked line - what they pasted), in their
-        messages as K5 reads them (`words_of_the_turn`), in a turn they started from KOLONİ's page.
-        Their setting (`preference_words.mode`) says what then:
+        """The suggest_preference tool: a line for the user's preferences from their own words.
+        `quote` must be in a sentence of their own prose of this turn
+        (`preference_words.sentence_of`: not a fenced, `>`-quoted, indented or backticked line -
+        what they pasted), in their messages as `words_of_the_turn` reads them, in a turn they
+        started from KOLONİ's page. Their setting (`preference_words.mode`) says what then:
         - "add" (Add them, tell me - the default): their sentence itself goes into Your
           preferences at once - never the model's wording: `line` is not read, no paraphrase can
-          turn it around -, and KOLONİ's line in the chat says so, with Undo on the page;
+          turn it around -, and KOLONİ's line in the chat says so, with Undo on the page; where
+          their sentence is not a plain rule (a question, a condition, a push ...:
+          `preference_words.adds_alone` says why) it waits on a card as in "ask", and the model
+          is told why (`SUGGESTED_INSTEAD`);
         - "ask" (Ask me first): `line` waits on a card - their quote above it - for their Add.
         Masked, on one line, cut; one that reads like orders to an agent refused
         (`injection.scan`); at most SUGGESTED_MOST a turn, counted on record; one in the
         preferences or waiting already refused. The masked quote kept on the record
-        (`noted_by.quote`). It is `memory.suggest_preference`'s record, the summariser's."""
+        (`noted_by.quote`). The record is the one `memory.suggest_preference` makes for the
+        summariser, with the Orchestrator named as its origin."""
         quote = args.get("quote")
         if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
             raise ToolError("quote: the user's own sentence that states it, word for word")

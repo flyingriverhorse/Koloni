@@ -1,11 +1,12 @@
-"""K-ortak-klasor: the teams' shared folder, `.koloni/shared/` in the project. Every agent reads all
-of it; `decisions/` is KOLONİ's (a room's decision, K-not-oda, until 0.1.10), `contracts/` a team
-lead's (or a `request_work` contract), and each team's own folder (its name made a slug) only its
-own agents'. Outside the working copies (`copies._scan` leaves it out, Take in never touches it),
-out of git by its own `.gitignore`, and each file starts with a header saying who wrote it.
+"""The teams' shared folder, `.koloni/shared/` in the project.
+Every agent reads all of it. `decisions/` is KOLONİ's own, kept from the time when rooms wrote
+their decisions there (an agent writes a contract in `contracts/` instead); `contracts/` is a
+team lead's (or a `request_work` contract); and each team's own folder (its name made a slug) is
+only its own agents'. It is outside the working copies (`copies._scan` leaves it out, Take in
+never touches it), out of git by its own `.gitignore`, and each file starts with a header saying
+who wrote it.
 
-Plain functions: they read and write files. Who may write where is the caller's to say (`may`).
-"""
+Plain functions: they read and write files. Who may write where is the caller's to say (`may`)."""
 
 import os
 import re
@@ -27,7 +28,8 @@ MOST_LISTED = 200
 
 
 def _plain(words: str) -> str:
-    """Words as a plain name: "Ünite / İstanbul" is `unite-istanbul` (letters without marks)."""
+    """Words as a plain name: letters without marks and digits joined by `-`, at most 60 long.
+    "Ünite / İstanbul" is `unite-istanbul`."""
     bare = "".join(
         c
         for c in unicodedata.normalize("NFKD", words.replace("ı", "i"))
@@ -37,19 +39,24 @@ def _plain(words: str) -> str:
 
 
 def slug(team: tuple[str, str]) -> str:
-    """A team's folder, by its (id, name): "Backend / API" is `backend-api/`; a name with no Latin
-    letter in it, a short form of its id; never one of KOLONİ's own folders."""
+    """A team's folder name, from its (id, name): "Backend / API" is `backend-api`.
+    A name with no Latin letter in it gets a short form of its id (`team-` and six characters). A
+    name that would be one of KOLONİ's own folders (`decisions`, `contracts`) gets `team-` before
+    it: a team's folder is never one of them."""
     made = _plain(team[1]) or f"team-{team[0][:6].casefold()}"
     return f"team-{made}" if made in (DECISIONS, CONTRACTS) else made
 
 
 def name_of(what: str) -> str:
-    """A file name made of a line of words: "GET /api/items" is `get-api-items.md`."""
+    """A file name made of a line of words: "GET /api/items" is `get-api-items.md`.
+    It is `note.md` when no letter or digit is left."""
     return f"{_plain(what) or 'note'}.md"
 
 
 def header(by: str, turn: int | None, at: datetime, **more: str | None) -> str:
-    """Who wrote it (team · role, or KOLONİ), in which turn and when; `for`, `answers` if given."""
+    """The header of a shared file: who wrote it, in which turn and when.
+    "Who" is team · role, or KOLONİ. Each of `more` (`for`, `answers`) that is given is added as
+    a line of its own, on one line."""
     when = f"{at:%d %b %H:%M} UTC"
     lines = [f"by: {' · '.join(str(p) for p in (by, turn and f'turn {turn}', when) if p)}"]  # pyrefly: ignore[unnecessary-type-conversion]  # (ty sees an int)
     # (Each on one line: an agent's `answers` with a line break would write a `for:` of its own.)
@@ -81,15 +88,17 @@ def written_for(text: str) -> str | None:
 
 
 def checked(path: str) -> tuple[str, str]:
-    """A path in the shared folder as an agent writes it - "contracts/items-api.md" - as its
-    folder and name; ValueError with why for any other."""
+    """A path in the shared folder as an agent writes it, as its folder and name.
+    It is written like "contracts/items-api.md". ValueError with why for any other, and for a
+    name that steers later agents (AGENTS.md, CLAUDE.md ...): taken in, it would be the project's
+    without a card."""
     parts = path.strip().replace("\\", "/").removeprefix(f"{PLACE}/").split("/")
     if len(parts) != 2 or not NAME.fullmatch(parts[1]) or not re.fullmatch(r"[a-z0-9-]+", parts[0]):
         raise ValueError(
             f"{path!r} is not a file of the shared folder: write it as "
             "<folder>/<name>, a folder and a plain file name"
         )
-    # M1: nothing that steers later agents (AGENTS.md, CLAUDE.md...) - taken in, it would be the
+    # Nothing that steers later agents (AGENTS.md, CLAUDE.md...) - taken in, it would be the
     # project's without a card.
     if steers := next(
         (NOT_WRITTEN_UNATTENDED[_name(p)] for p in parts if _name(p) in NOT_WRITTEN_UNATTENDED),
@@ -102,15 +111,16 @@ def checked(path: str) -> tuple[str, str]:
 def may(
     folder: str, team: tuple[str, str] | None, lead: bool, others: Iterable[tuple[str, str]] = ()
 ) -> str | None:
-    """Why this writer may not write in `folder` (None: it may). `team`: the writer's team, (id,
-    name) (None: an agent of no team); `lead`: it is a team's lead; `others`: the chat's other
-    teams - one whose folder would be the same ("Web app", "web-app") makes it nobody's."""
+    """Why this writer may not write in `folder`; None when it may.
+    `team` is the writer's team as (id, name), None for an agent of no team; `lead` says it is a
+    team's lead; `others` are the chat's other teams: one whose folder would be the same ("Web
+    app", "web-app") makes it nobody's."""
     if folder == DECISIONS:
         return "decisions/ is KOLONİ's own, kept from before 0.1.10: write a contract in contracts/"
     if team is None:
         return "only an agent of a team writes in the shared folder"
     if folder == CONTRACTS:
-        # B-378 (live): the Docs writer was refused, and its coordinator - looking for a role to
+        # Seen live: the Docs writer was refused, and its coordinator - looking for a role to
         # hand it to - never wrote it: the same finding three rounds.
         return (
             None
@@ -140,11 +150,11 @@ def write(
     own: str | None = None,
     unique: bool = False,
 ) -> str:
-    """Write a file of the shared folder with its header `top`, and the folder's `.gitignore` the
-    first time; returns its path in the folder. `own`: who writes it (a team, KOLONİ) - a file
-    another one wrote is not written over, but a contract that is for it (B-378: the asked
-    team keeps the contract it works to). `unique`: a file of that name gets a number instead.
-    Refused (422) says why it was not written."""
+    """Write a file of the shared folder with its header `top`; returns its path in the folder.
+    The folder's `.gitignore` is written the first time. `own` is who writes it (a team, KOLONİ):
+    a file another one wrote is not written over, except a contract that is for `own` (the asked
+    team keeps the contract it works to). With `unique`, a file of that name gets a number
+    instead. Refused (422) says why it was not written."""
     if len(text) > MAX_CHARS:
         raise Refused(422, f"at most {MAX_CHARS} characters")
     base = Path(root) / koloni.FOLDER / FOLDER
@@ -183,7 +193,8 @@ def write(
 
 
 def read(root: str, rel: str) -> str:
-    """A file of the shared folder, as the Files window reads one."""
+    """A file of the shared folder, as the Files window reads one.
+    Refused (422) if it is not text, or too large to read."""
     found = project_files.text_of(root, f"{PLACE}/{rel}")
     if found["text"] is None:
         raise Refused(422, f"{rel} is not text, or too large to read")
@@ -191,8 +202,8 @@ def read(root: str, rel: str) -> str:
 
 
 def listing(root: str) -> list[dict]:
-    """Every file of the shared folder, folder by folder: its path in it and when it was last
-    written. No link is followed."""
+    """Every file of the shared folder, folder by folder, at most `MOST_LISTED`.
+    Each is its path in it and when it was last written. No link is followed."""
     base = Path(root) / koloni.FOLDER / FOLDER
     found: list[dict] = []
     # (Never through a link or a junction, as the Files window goes.)
@@ -213,8 +224,9 @@ def listing(root: str) -> list[dict]:
 
 
 def take(root: str, rel: str) -> str:
-    """Copy a file of the shared folder into the project at the same path (`contracts/x.md`),
-    without its header; never over a file that is there. Returns the path it was written to."""
+    """Copy a file of the shared folder into the project at the same path (`contracts/x.md`).
+    The header is left out, and it is never written over a file that is there (Refused, 409).
+    Returns the path it was written to."""
     folder, name = checked(rel)
     text = body_of(read(root, f"{folder}/{name}"))
     target = project_files._where(Path(root).resolve(), f"{folder}/{name}")

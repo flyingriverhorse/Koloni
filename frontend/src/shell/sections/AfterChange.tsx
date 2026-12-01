@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import type { Project } from '../../api/types'
+import type { AppSettings, Project } from '../../api/types'
 import { GUIDE } from '../guide'
 import { afterChangeSaid } from './afterChangeWords'
 import { FoundTests } from './FoundTests'
-import { fromOf, Marked, Row } from './part'
+import { fromOf, Marked, Row, useField } from './part'
 import { USUAL } from './usual'
 
-/** Kanıtlı bitiş: what KOLONİ checks after a turn that changed code, in this project. */
-export const AFTER_CHANGE: [value: Project['after_change'], label: string][] = [
+/** Kanıtlı bitiş: what KOLONİ checks after a turn that changed code, in every project (0.1.11). */
+export const AFTER_CHANGE: [value: AppSettings['after_change'], label: string][] = [
   ['check', 'Test and review'],
   ['tests', 'Tests only'],
   ['nothing', 'Nothing'],
@@ -25,9 +25,9 @@ export const UNTIL = 'Until it passes'
 /** S11 (decisions 18, 19): the rounds spent and a test still failing, the next stronger tier tries; off, the work waits. */
 export const STRONGER_NOTE =
   'The rounds spent with a test still failing, the next stronger tier on the Models page tries (it says what is wrong first; its model’s use is said). Failing work is never taken in: you decide. A Reviewer’s hold after the rounds waits for you (Fix it).'
-/** 0162: a project that had turned 89m's switch off is Nothing - said, never silently. */
+/** 0162: 89m's switch turned off is Nothing - said, never silently. */
 export const FROM_OFF =
-  'You had turned off “Finish only when the tests pass”, so this is Nothing: KOLONİ runs no tests after a change here.'
+  'You had turned off “Finish only when the tests pass”, so this is Nothing: KOLONİ runs no tests after a change.'
 
 /** The Fix rounds row: until it passes (null) or 1 to 10. */
 function fixRoundsRow(fix: number | null, setFix: (fix: number | null) => void, rounds: number | null) {
@@ -61,23 +61,21 @@ function fixRoundsRow(fix: number | null, setFix: (fix: number | null) => void, 
   )
 }
 
-/** Settings › This project › When the work is done (Checks and git before 0.1.10): After a change - its part of the
- *  section's Save, its rows, and under More what KOLONİ found. */
-export function useAfterChange(project: Project) {
-  // (A server older than the page has no such field yet: the default.)
-  const saved = project.after_change ?? 'check'
-  const [after, setAfter] = useState(saved)
-  const forget = useForget(project)
-  // (null: until it passes - the default, and what a server older than the page says by leaving it out)
-  const rounds = project.fix_rounds ?? null
-  const [fix, setFix] = useState<number | null>(rounds)
-  const strongerSaved = project.stronger_model ?? true
-  const [stronger, setStronger] = useState(strongerSaved)
+/** Settings › When the work is done (This project's before 0.1.11): After a change - its part of the
+ *  section's Save, and its rows. `project`: the open chat's, whose test commands its words name; none, a chat with no
+ *  folder. */
+export function useAfterChange(settings: AppSettings, project: Project | null) {
+  const saved = settings.after_change
+  const [after, setAfter] = useField(saved)
+  // (null: until it passes - the default)
+  const rounds = settings.fix_rounds ?? null
+  const [fix, setFix] = useField<number | null>(rounds)
+  const strongerSaved = settings.stronger_model
+  const [stronger, setStronger] = useField(strongerSaved)
   const patch = {
     ...(after !== saved && { after_change: after }),
     ...(fix !== rounds && { fix_rounds: fix ?? ('until' as const) }),
     ...(stronger !== strongerSaved && { stronger_model: stronger }),
-    ...forget.patch,
   }
   const view = (
     <>
@@ -89,8 +87,8 @@ export function useAfterChange(project: Project) {
         from={fromOf(after, saved, USUAL.after_change)}
         warn={
           <span id="after-change-note" className="choice-note">
-            {afterChangeSaid(project, after, fix, stronger)}
-            {project.after_change_from_off && after === 'nothing' && (
+            {afterChangeSaid({ ...project, ...settings }, after, fix, stronger)}
+            {settings.after_change_from_off && after === 'nothing' && (
               <span data-testid="after-change-from-off"> {FROM_OFF}</span>
             )}
           </span>
@@ -101,7 +99,7 @@ export function useAfterChange(project: Project) {
           className="input"
           value={after}
           aria-describedby="after-change-note"
-          onChange={e => setAfter(e.target.value as Project['after_change'])}
+          onChange={e => setAfter(e.target.value as AppSettings['after_change'])}
         >
           {AFTER_CHANGE.map(([value, label]) => (
             <option key={value} value={value}>
@@ -125,14 +123,13 @@ export function useAfterChange(project: Project) {
   return {
     patch,
     view,
-    found: forget.row,
     now: { after_change: after, fix_rounds: fix, stronger_model: stronger },
   }
 }
 
-/** Forget the test command KOLONİ found: sent only while there is one to forget - once forgotten, nothing is left to
- *  send, and the section is saved. */
-function useForget(project: Project) {
+/** The Project page's Named by the Orchestrator (0.1.11; When the work is done › More before): forget the test command
+ *  the Orchestrator named - sent only while there is one to forget; once forgotten, nothing is left to send, and the page is saved. */
+export function useForget(project: Project) {
   const found = project.tests_found ?? {}
   const [forget, setForget] = useState(false)
   return {

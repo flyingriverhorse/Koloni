@@ -1,5 +1,4 @@
-"""Source Control's requests and answers (0.1.11, `app.api.git`), beside `app.schemas` (that file
-is at its size limit)."""
+"""Source Control's requests and answers (`app.api.git`)."""
 
 from datetime import datetime
 from typing import Annotated, Literal
@@ -33,6 +32,9 @@ class GitEntryOut(BaseModel):
 
 
 class GitIdentity(BaseModel):
+    """The user's name and e-mail as git takes them in this repository, from any of its settings;
+    a PUT sets them with `git config --local`."""
+
     name: str = Field(max_length=200)
     email: str = Field(max_length=200)
 
@@ -71,23 +73,28 @@ class GitStateOut(BaseModel):
 
 
 class GitPathsIn(BaseModel):
+    """A request naming the files it is about: at least one path, at most `MOST_PATHS`."""
+
     paths: list[GitPath] = Field(min_length=1, max_length=MOST_PATHS)
 
 
 class GitStageIn(GitPathsIn):
-    """`secrets_too`: the user was asked about the secrets among them (`GitStagedOut.left_out`)."""
+    """Stage files. `secrets_too`: the user was asked about the secrets among them
+    (`GitStagedOut.left_out`)."""
 
     secrets_too: bool = False
 
 
 class GitStagedOut(BaseModel):
-    """`left_out`: the secrets by their names that were not staged - ask, and send them again."""
+    """What staging did. `left_out`: the secrets by their names that were not staged - ask, and
+    send them again."""
 
     left_out: list[str]
 
 
 class GitDiscardIn(GitPathsIn):
-    """`for_good`: the user was asked about what cannot be brought back (`not_kept`)."""
+    """Discard files. `for_good`: the user was asked about what cannot be brought back
+    (`not_kept`)."""
 
     for_good: bool = False
 
@@ -112,8 +119,8 @@ class GitDiscardedOut(BaseModel):
 
 
 class GitCommitIn(BaseModel):
-    """`anyway`: the user was asked about the work under way (`GitCommitOut.busy`). `hooks`
-    False: without the repository's commit hooks."""
+    """Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+    `hooks` False: without the repository's commit hooks."""
 
     message: str = Field(min_length=1, max_length=20_000)
     amend: bool = False
@@ -131,15 +138,15 @@ class GitCommitOut(BaseModel):
 
 
 class GitPullIn(BaseModel):
-    """`rebase`: put your own commits onto what the upstream has, where a plain step forward
-    is not possible."""
+    """Pull. `rebase`: put your own commits onto what the upstream has, where a plain step
+    forward is not possible."""
 
     rebase: bool = False
 
 
 class GitPushIn(BaseModel):
-    """`publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said yes -
-    to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
+    """Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
+    yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
     place opens no other."""
 
     publish: bool = False
@@ -175,14 +182,15 @@ class GitStashOut(BaseModel):
 
 
 class GitStashIn(BaseModel):
-    """Set aside what changed; `untracked`: the new files too."""
+    """Stash: set aside what changed, with a `message`; `untracked`: the new files too."""
 
     message: str = Field(default="", max_length=200)
     untracked: bool = False
 
 
 class GitStashPickIn(BaseModel):
-    """A stash, by the commit it is; `pop`: drop it once it went back on cleanly."""
+    """A stash, by the commit it is (`sha`), to apply or drop; `pop` (apply): drop it once it went
+    back on cleanly."""
 
     sha: str = Field(pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")
     pop: bool = False

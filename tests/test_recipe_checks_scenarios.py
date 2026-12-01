@@ -2205,7 +2205,7 @@ def test_the_next_turns_lead_is_told_an_earlier_recipes_work_waits_for_the_users
         "An earlier turn's recipe work waits for the user at Ready for you as a kept copy: Web app "
         "(Build then test): stopped - rule broken: Test it was not done"
     ) in told
-    assert "Take in or Discard there" in told
+    assert "Take in or Discard there" in told and "or start again; a message that only" in told
 
 
 def test_an_all_at_once_group_a_cli_lead_opens_one_call_at_a_time_works_together(

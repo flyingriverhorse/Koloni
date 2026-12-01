@@ -1,3 +1,6 @@
+"""The server-sent event stream of one conversation, and the page's word on whether it has
+the chat on screen."""
+
 import asyncio
 import contextlib
 import json
@@ -16,6 +19,7 @@ PING_SECONDS = 15
 
 
 def frame(event_id: int | None, type: str, payload: dict) -> str:
+    """One server-sent event as text: its id (where it has one), type and JSON payload."""
     head = f"id: {event_id}\n" if event_id is not None else ""
     return f"{head}event: {type}\ndata: {json.dumps(payload)}\n\n"
 
@@ -23,7 +27,7 @@ def frame(event_id: int | None, type: str, payload: dict) -> str:
 async def _until_closed(sub, closing: asyncio.Event, cursor: int):
     """A stream's events after its replay (those past `cursor`), a ping where none came for a
     while - until KOLONİ closes (`main.closing_server`): the server waits for this stream before
-    its shutdown, and it ends then, not at the graceful time's end (CL-311)."""
+    its shutdown, and it ends then, not at the graceful time's end."""
     shut = asyncio.ensure_future(closing.wait())
     item: asyncio.Future | None = None
     try:
@@ -66,9 +70,9 @@ async def looking(
     request: Request,
     session: Session = Depends(get_session),
 ) -> None:
-    """herdr's rule (28 Nov 2026): whether the page `client` has the chat on screen now - a notice
-    that something waits, or that a background agent ended, is shown only where nobody does. On
-    screen, the chat is seen (`seen_at`: not "done · not seen")."""
+    """The page `client` says whether it has the chat on screen now - a notice that something
+    waits, or that a background agent ended, is shown only where nobody does. On screen, from a
+    page whose stream is open, the chat is seen (`seen_at`: not "done · not seen")."""
     held = request.app.state.bus.look(conversation_id, body.client, body.looking)
     # (Seen only by a page that has its stream open: it says so again as the stream opens.)
     if held and body.looking and (chat := session.get(Conversation, conversation_id)) is not None:
@@ -113,7 +117,7 @@ async def stream_events(
                 yield frame(None, "message.sync", {"message_id": message_id, "content": content})
             for command_id, output in outputs.items():
                 yield frame(None, "command.sync", {"command_id": command_id, "output": output})
-            for one in shown:  # (89j: what agents' CLIs last said of their context and plan)
+            for one in shown:  # (what agents' CLIs last said of their context and plan)
                 yield frame(None, "agent.live", one)
             if once:
                 return

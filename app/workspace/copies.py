@@ -1,20 +1,18 @@
 """Working copies: each sub-agent changes files in a copy of the project of its own.
-
-A copy is a plain copy of the project's files in a folder under the runtime root - or in
-the user's data folder, where the runtime root is inside a repository (`folder`) - outside
-the project, so that neither the file watch, nor a search, nor git sees it; of a project with
-no git, in its own `.koloni/copies/`, where none of those looks (`workspace.TREES`). `.git` and the
+A copy is a plain copy of the project's files in a folder under the runtime root - or in the
+user's data folder, where the runtime root is inside a repository (`folder`) - outside the
+project, so that neither the file watch, nor a search, nor git sees it; of a project with no git,
+in its own `.koloni/copies/`, where none of those looks (`workspace.TREES`). `.git` and the
 caches are left out; the folders of installed dependencies are not copied but linked to the
-project's own (a directory junction on Windows, a symlink elsewhere): they are shared, not
-kept apart. What every file held when it was copied is kept (`base`), so that taking the
-copy into the project can tell three things apart for each file: what it was, what the
-project holds now, what the copy holds now. Of a file of at most 1 MiB the bytes are kept
-too (`BASE`): a file both sides changed can then be merged line by line.
+project's own (a directory junction on Windows, a symlink elsewhere): they are shared, not kept
+apart. What every file held when it was copied is kept (`base`), so that taking the copy into the
+project can tell three things apart for each file: what it was, what the project holds now, what
+the copy holds now. Of a file of at most 1 MiB the bytes are kept too (`BASE`): a file both sides
+changed can then be merged line by line.
 
 Nothing here touches the database or waits: `AgentRunner` owns the copies of the turns now
-running. Deleting is the careful part - a link is removed as a link, and what it leads to
-is never walked into.
-"""
+running. Deleting is the careful part - a link is removed as a link, and what it leads to is
+never walked into."""
 
 import contextlib
 import hashlib
@@ -68,12 +66,12 @@ LINKED = frozenset({"node_modules", ".venv", "venv"})
 # The teams' shared folder (`shared`): left out by its path, not its name - the project's
 # own `shared/` folders are copied as any other. It is written and read in the project alone.
 SHARED = ".koloni/shared"
-# The agents' scratch (`workspace.SCRATCH`, K-koloni-klasor) is left out the same way, so what
+# The agents' scratch (`workspace.SCRATCH`) is left out the same way, so what
 # an agent puts there is never offered at Take in - and so are KOLONİ's worktrees and copies in
-# the project's `.koloni/` (`workspace.TREES`, K-koloni-alan): no copy holds another.
+# the project's `.koloni/` (`workspace.TREES`): no copy holds another.
 # The folder that holds every copy, each in a folder of its own (`folder`).
 FOLDER = "copies"
-# K-koloni-alan: a branch's worktree (`make_branch`), and a git-less project's copy (`folder`), in
+# A branch's worktree (`make_branch`), and a git-less project's copy (`folder`), in
 # its own `.koloni/` - each runtime root's apart (`in_project`), ignored by `.git/info/exclude`.
 WORKTREES = "worktrees"
 EXCLUDED = (f"/.koloni/{WORKTREES}/", f"/.koloni/{FOLDER}/")
@@ -107,9 +105,9 @@ MAX_BASE_TEXT = 1024 * 1024
 MAX_LEFT = 100
 # Why a file is not taken, either way, when its path leaves the folder through a link.
 OUTSIDE = "it leads out of the project folder, or of the copy, through a link"
-# B-189: why a new file git ignores in the project is not offered (`Copy.ignored`).
+# Why a new file git ignores in the project is not offered (`Copy.ignored`).
 IGNORED = "not offered: ignored by git - it is not kept"
-# K-kopya-git: a file git ignores that the project has, which a copy of what git tracks did not
+# A file git ignores that the project has, which a copy of what git tracks did not
 # hold, written in the copy by its agent (`Copy.state`: a conflict of whole files).
 NOT_HELD = (
     "the copy did not hold this file (git ignores it): taking the agent's replaces the project's"
@@ -119,7 +117,7 @@ NOT_OFFERED = (
     "it differs from the project's and is not offered: what this copy started from is "
     "not known, and no change of the agent's to it is on record"
 )
-# K-buyuk-proje: a file a command made in a copy of one part, outside that part (`Copy.state`):
+# A file a command made in a copy of one part, outside that part (`Copy.state`):
 # shown, never taken - the copy is kept for the user to look at and discard.
 NOT_IN_PART = "made outside this agent's part, in its copy: not taken into the project"
 
@@ -149,11 +147,12 @@ def _clear(place: Path) -> bool:
 
 
 def folder(runtime_root: Path, project: Path | None = None) -> Path | None:
-    """Where copies are made: K-koloni-alan, for a `project` in no git repository (looked at
-    each time), in its own `.koloni/copies/` - no repository there answers a git in the copy;
-    the instruction files above it are its own (read twice). Else `<runtime root>/copies` - or,
-    where that is inside a repository or below a CLI's instructions (KOLONİ's own checkout is
-    both), this runtime root's folder in the user's data one. None where that is no better."""
+    """Where copies are made.
+    For a `project` in no git repository (looked at each time) that is its own `.koloni/copies/`:
+    no repository there answers a git in the copy, and the instruction files above it are its own
+    (read twice). Otherwise it is `<runtime root>/copies` or, where that is inside a repository
+    or below a CLI's instructions (KOLONİ's own checkout is both), this runtime root's folder in
+    the user's data one. None where that is no better."""
     if project is not None and not _in_git(Path(project).resolve()):
         held = in_project(project, runtime_root, FOLDER)
         if held is not None:
@@ -174,14 +173,14 @@ def _runtime_key(runtime_root: Path) -> str:
 
 
 def in_project(project: Path, runtime_root: Path, area: str) -> Path | None:
-    """K-koloni-alan: this runtime root's folder of `area` (`WORKTREES`, `FOLDER`) in the project's
-    `.koloni/` - None where a link on the way leads elsewhere: nothing is made or deleted there."""
+    """This runtime root's folder of `area` (`WORKTREES`, `FOLDER`) in the project's `.koloni/`.
+    None where a link on the way leads elsewhere: nothing is made or deleted there."""
     place = Path(os.path.realpath(project)) / ".koloni" / area / _runtime_key(runtime_root)
     return place if os.path.normcase(os.path.realpath(place)) == os.path.normcase(place) else None
 
 
 def register(runtime_root: Path, *projects: str | Path) -> None:
-    """K-koloni-alan: these projects' `.koloni/` may hold this runtime root's copies (`folders`)."""
+    """Record that these projects' `.koloni/` may hold this runtime root's copies (`folders`)."""
     _PROJECTS.setdefault(_runtime_key(runtime_root), set()).update(
         os.path.realpath(one) for one in projects
     )
@@ -197,10 +196,11 @@ def _both(runtime_root: Path) -> tuple[Path, Path]:
 
 
 def folders(runtime_root: Path) -> list[Path]:
-    """Every folder a copy may be in: where they are made first, then the other of the
-    two (`_both`) - a copy that was kept is still where it was made, whatever has been
-    put above either folder, or taken away, since - and this runtime root's worktrees and copies
-    in each project's `.koloni/` it knows of (`register`). Nothing is deleted anywhere else."""
+    """Every folder a copy may be in.
+    Where they are made comes first, then the other of the two (`_both`): a copy that was kept is
+    still where it was made, whatever has been put above either folder, or taken away, since.
+    Then come this runtime root's worktrees and copies in each project's `.koloni/` it knows of
+    (`register`). Nothing is deleted anywhere else."""
     known = sorted(_PROJECTS.get(_runtime_key(runtime_root), ()))
     inside = [in_project(Path(one), runtime_root, area) for one in known for area in TREES]
     found = (folder(runtime_root), *_both(runtime_root), *inside)
@@ -216,7 +216,7 @@ def _is_link(path: Path) -> bool:
     return path.is_symlink() or path.is_junction()
 
 
-# B-383 (live): a Coder made a .venv in its copy; Take in left it out, as it should, and nobody
+# Seen live: a Coder made a .venv in its copy; Take in left it out, as it should, and nobody
 # said so - the Lead told the user the venv was there. Of the folders Take in leaves out, the ones
 # an agent makes to install or build into (`__pycache__` and the tools' caches go unsaid: every
 # run makes them), how each is made again in the project.
@@ -232,8 +232,9 @@ LEFT_IN_COPY = "The {names} made in the copy {stay} out of the project: make {it
 
 
 def left_in(tree: Path) -> str:
-    """B-383: one line on the dependency and build folders at the top of a copy's tree that its
-    agent made there (not the project's own, linked in), which Take in leaves out; "" for none.
+    """One line on the dependency and build folders an agent made at the top of a copy's tree.
+    They are the copy's own folders, not the project's linked in, and Take in leaves them out; ""
+    for none.
     shortcut: the top of the tree only - a part's own node_modules below it goes unsaid; look one
     level down if that is missed."""
     try:
@@ -339,9 +340,9 @@ def _git_listed(project: Path) -> list[str] | None:
 
 
 def _holds(part: str | None, path: str, project: Path | None = None) -> bool:
-    """K-buyuk-proje: whether a path from the project root is one a copy of this part holds: a
-    file at the root, or one in the part's folder (as `_key` compares). No part: every path.
-    With `project`: not a name at the root that is a folder there (another part's)."""
+    """Whether a path from the project root is one a copy of this part holds.
+    It is a file at the root, or one in the part's folder (as `_key` compares). No part: every
+    path. With `project`: not a name at the root that is a folder there (another part's)."""
     if part is None:
         return True
     if "/" in path:
@@ -468,19 +469,19 @@ class Copy:
     # names of what was so left out (kept with `BASE_FILE`, as said to its agents).
     git: bool = False
     left: tuple[str, ...] = field(default=(), repr=False, compare=False)
-    # K-buyuk-proje: made for an agent in one part ("core/"): it holds that folder and the root's
+    # For an agent in one part ("core/"): it holds that folder and the root's
     # own files (`holds`); `left` then names the other top folders too. None: the whole project.
     part: str | None = None
     results: dict[str, dict] = field(default_factory=dict, repr=False, compare=False)
     joined: dict[str, str] = field(default_factory=dict, repr=False, compare=False)
-    # The secrets given on a card in its turn, as looked for (slice 91): a file holding one
+    # The secrets given on a card in its turn, as looked for: a file holding one
     # is not taken. shortcut: none once the turn is over - a kept copy taken in later is not
     # looked at for one; keep a digest of each line if that is ever needed.
     secrets: Callable[[], Sequence[str]] = field(default=tuple, repr=False, compare=False)
     # The paths that held one when the copy was kept (`save`): refused after its turn too, after
     # a restart - their names alone are written down, never what they held.
     secret_held: tuple[str, ...] = field(default=(), repr=False, compare=False)
-    # B-189: of each new file `changes` met, by `_key`, whether git ignores it in the project:
+    # Of each new file `changes` met, by `_key`, whether git ignores it in the project:
     # asked once a file (`git.ignored`), so a look again runs no git for it.
     ignores: dict[str, bool] = field(default_factory=dict, repr=False, compare=False)
     # Of this process alone, by path: what the project's file held just before and just after
@@ -489,18 +490,18 @@ class Copy:
         default_factory=dict, repr=False, compare=False
     )
     # When it was made, in this process (None: loaded from disk): a change record of its line
-    # from before then is another copy's (B-322: a stopped agent's kept one).
+    # from before then is another copy's (e.g. a stopped agent's kept one).
     # shortcut: a wall-clock time - the records' rowid is no sure order (a deleted
     # conversation's rows free theirs), and a clock set back while the copy is at work hides
     # its records from it; keep a counter of our own if that is ever seen.
     made_at: datetime | None = field(default=None, repr=False, compare=False)
-    # K-dal-takim: the git branch whose worktree the tree is (`make_branch`); None: a copy. Of
+    # The git branch whose worktree the tree is (`make_branch`); None: a copy. Of
     # this process alone: a kept one is loaded as a copy, and taken in file by file.
     branch: str | None = None
     # ... and the project's branch it was made from, with that one's commit then: what its merge
     # is held to (`git.branch_look`'s drift).
     start: tuple[str, str] | None = None
-    # W-1: the commit of the user's folder as the branch began (`git._snapshot`; not `snapshot`,
+    # The commit of the user's folder as the branch began (`git._snapshot`; not `snapshot`,
     # which is a look at the copy's files) - what its agents' work is measured from on its way
     # back (`git.agents_share`); None: it began at `start`'s commit. And why it did not begin
     # from the folder where it holds work of the user's that was not committed (said on its
@@ -518,19 +519,19 @@ class Copy:
         return _holds(self.part, path, self.project)
 
     def ignored(self, path: str) -> bool:
-        """B-189: a new file the project's git ignores (a generated data/clean.csv): not
-        offered, nor kept - as `changes` has found it."""
+        """Whether `changes` found this path a new file the project's git ignores.
+        Such a file (a generated data/clean.csv) is not offered, nor kept."""
         return self.ignores.get(_key(path), False)
 
     def left_out(self, target: Path) -> bool:
-        """K-kopya-git: whether a place in the project, as it really leads, is one this copy of
-        what git tracks (`git`) left out: not in the copy, ignored by the project's git, and
-        neither in git's own folder nor under a name a copy leaves out or links - what its
-        agents may read there (`AgentRunner._reads_left_out`) - and a top folder the copy holds
-        only part of (`left`: `data/*` with `!data/.gitkeep`), to list and search there.
-        K-buyuk-proje: so is, in a copy of one part (`part`), a place it does not hold - another
-        part, read in the project.
-        For a thread: git may be asked."""
+        """Whether a place in the project, as it really leads, is one this copy left out.
+        False for a copy that is neither of what git tracks (`git`) nor of one part (`part`), and
+        for any place in git's own folder or under a name a copy leaves out or links (`NOT_COPIED`,
+        `LINKED`). In a copy of what git tracks such a place is not in the copy and is ignored by
+        the project's git: what its agents may read there (`AgentRunner._reads_left_out`). A top
+        folder the copy holds only part of (`left`: `data/*` with `!data/.gitkeep`) is one too, to
+        list and search there. In a copy of one part (`part`) so is a place it does not hold:
+        another part, read in the project. For a thread: git may be asked."""
         if not (self.git or self.part):
             return False
         try:
@@ -605,12 +606,12 @@ class Copy:
         return Workspace(self.root.parent / BASE)
 
     def started_from(self, path: str, base: dict[str, str] | None = None) -> bytes | None:
-        """What a file held when the copy was made from it; None where that is not kept
-        - a file over `MAX_BASE_TEXT`, a copy from before this was kept, a file the
-        project did not have - or is not what the copy's record says the file was
-        (`base`: instead of the copy's own): what stands beside the tree, where a
-        command could reach it, is believed no further than its digest. W-1: of a branch
-        copy, which keeps none beside its tree, from git (`_from_git`) - believed as far."""
+        """What a file held when the copy was made from it.
+        None where that is not kept (a file over `MAX_BASE_TEXT`, a copy from before this was
+        kept, a file the project did not have), or is not what the copy's record says the file
+        was (`base`: instead of the copy's own): what stands beside the tree, where a command
+        could reach it, is believed no further than its digest. Of a branch copy, which keeps
+        none beside its tree, it is read from git (`_from_git`) - believed as far."""
         was = (self.base if base is None else base).get(_key(path))
         if self.two_way or was is None:
             return None
@@ -626,9 +627,9 @@ class Copy:
         return data if data is not None and hashlib.sha256(data).hexdigest() == was else None
 
     def _from_git(self, path: str) -> bytes | None:
-        """W-1: a branch copy's file as the commit it was made from holds it - the snapshot, or
-        the start - as git checked it out (`git.blob_at`), by the path as git spells it (`names`).
-        None for a copy, or where git does not say.
+        """A branch copy's file as the commit it was made from holds it.
+        That is the snapshot, or the start, as git checked it out (`git.blob_at`), by the path as
+        git spells it (`names`). None for a copy, or where git does not say.
         shortcut: a branch opened again was checked out at its tip, which is not on its record:
         its files are not merged line by line (no digest matches); record the tip it was opened
         at if that is missed."""
@@ -683,20 +684,20 @@ class Copy:
         base: dict[str, str] | None = None,
         sides: tuple[str | None, str | None] | None = None,
     ) -> tuple[str, str] | None:
-        """How one file of the copy stands against the project right now: its kind
-        ("new", "changed", "deleted") and whether it can be taken ("ready": the project
-        still holds what the copy was made from, or holds the same already; "conflict":
-        the project's file changed meanwhile, and differently; "refused": the path
-        leads out of the project, or out of the copy, through a link - `OUTSIDE`;
-        "left_out": not offered at all - `NOT_OFFERED`, where `two_way`, a new file git
-        ignores, `IGNORED`, or one outside a part copy's part, `NOT_IN_PART`).
-        None for a file the copy has not changed. `base`: instead of the copy's own.
-        `sides`: what the two hold (as `sides` gives it), where the caller has read
-        them already - what it shows of the file and how it stands are of one read."""
+        """How one file of the copy stands against the project right now, as (kind, state).
+        None for a file the copy has not changed, else (kind, state): the kind is "new",
+        "changed" or "deleted". The state says whether it can be taken: "ready" (the project
+        still holds what the copy was made from, or holds the same already); "conflict" (the
+        project's file changed meanwhile, and differently); "refused" (the path leads out of the
+        project, or out of the copy, through a link: `OUTSIDE`); "left_out" (not offered at all:
+        `NOT_OFFERED`, where `two_way`; a new file git ignores, `IGNORED`; or one outside a part
+        copy's part, `NOT_IN_PART`). `base` is used instead of the copy's own. `sides` is what
+        the two hold (as `sides` gives it), where the caller has read them already: what it shows
+        of the file and how it stands are of one read."""
         was = (self.base if base is None else base).get(_key(path))
         there, here = sides or self.sides(path)
         if not self.holds(path):
-            # K-buyuk-proje: not this part copy's - a file a command made there is shown and
+            # Not this part copy's - a file a command made there is shown and
             # kept for the user (`NOT_IN_PART`); one it does not hold is no deletion, nor is a
             # root file it left as it was that the project has made a folder since.
             return (
@@ -724,18 +725,18 @@ class Copy:
         if here == was:
             return None
         if there not in (was, here, None, OUTSIDE) and self._ends_alone(path):
-            there = was  # (T1: as git stores it, the project's file is what the copy began from)
+            there = was  # (as git stores it, the project's file is what the copy began from)
         kind = "deleted" if here is None else "new" if was is None else "changed"
         if there == OUTSIDE:
             return kind, "refused"
         if kind == "new" and (there is None or not self.git) and self.ignored(path):
-            return kind, "left_out"  # (B-189: `changes`; `git`: one the project has, a conflict)
+            return kind, "left_out"  # (`changes`; `git`: one the project has, a conflict)
         return kind, "ready" if there in (was, here) else "conflict"
 
     def _ends_alone(self, path: str) -> bool:
-        """T1: whether a branch copy's file was made from what the project holds but for its line
-        ends, where git stores the two alike (`_stored_alike`: a worktree git checked out with
-        `core.autocrlf=true`, Windows' default, holds CRLF where the project's file is LF) - not
+        """Whether a branch copy's file was made from what the project holds but for its line ends.
+        That is where git stores the two alike (`_stored_alike`: a worktree git checked out with
+        `core.autocrlf=true`, Windows' default, holds CRLF where the project's file is LF), not
         where git records the line ends as a change. Never of a plain copy, made byte for byte."""
         place = self.there(path) if self.branch else None
         try:
@@ -752,12 +753,13 @@ class Copy:
     def ends_kept(
         self, path: str, before: str | None, after: str | None, rows: Sequence
     ) -> tuple[str | None, str | None]:
-        """T1: the project's text of a file and this branch copy's (`before`, `after`), the copy's -
-        and its agent's records of it (`rows`, their after-texts) - turned to the project's own line
-        ends where the two hold one kind each and not the same, and git stores the copy's text so
-        turned as it is (`_stored_alike`: a worktree checked out with `core.autocrlf=true`): Take
-        in never turns a whole file's line ends - nor undoes an agent's own change of them where
-        git records one. As they are for a plain copy, made byte for byte, or a mixed file."""
+        """The project's text of a file (`before`) and this branch copy's (`after`), as a pair.
+        The copy's text, and its agent's records of it (`rows`, their after-texts), are turned to
+        the project's own line ends where the two hold one kind each and not the same, and git
+        stores the copy's text so turned as it is (`_stored_alike`: a worktree checked out with
+        `core.autocrlf=true`). So Take in never turns a whole file's line ends, nor undoes an
+        agent's own change of them where git records one. They are returned as they are for a
+        plain copy, made byte for byte, or a mixed file."""
         to, was = (_ends(before), _ends(after)) if self.branch else (None, None)
         if to is None or was is None or to == was:
             return before, after
@@ -772,8 +774,9 @@ class Copy:
         return before, turned
 
     def every_secret(self) -> list[str]:
-        """MEDIUM-2: the secrets given in its turn (`secrets`) and all KOLONİ checks a branch's
-        commit, merge and push for (`secret_set.checked`), as they are looked for."""
+        """The secrets to look for in this copy's turn and in a branch's commit, merge and push.
+        They are those given in its turn (`secrets`) and all KOLONİ checks a branch's commit,
+        merge and push for (`secret_set.checked`), as they are looked for."""
         from app.shell import secret_set  # (here: secret_set reads commands, which reads this)
 
         return secret_set.checked(self.secrets())
@@ -782,17 +785,15 @@ class Copy:
         self, base: dict[str, str] | None = None, names: dict[str, str] | None = None
     ) -> list[tuple[str, str, str]]:
         """Every file the copy has changed, as (path, kind, state), in path order.
-        `base` and `names`: the copy's own as they were when the caller looked - a scan
-        made in a thread is not made against records that another agent's taking in
-        changes meanwhile (`refresh`).
-        B-189 (live): a new file the project's git ignores (`ignored`: a generated
-        data/clean.csv two teams each made) is "left_out" - not offered, never a conflict,
-        not kept with the copy. One the project has (`.env`, `.vscode/settings.json`) goes
-        through Take in as any other, with its cards - a conflict where the copy did not hold
-        it (`git`).
-        shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on
-        the event loop too, for a file not seen before; a .gitignore changed meanwhile is
-        not seen for it."""
+        `base` and `names` are the copy's own as they were when the caller looked: a scan made in
+        a thread is not made against records that another agent's taking in changes meanwhile
+        (`refresh`). A new file the project's git ignores (`ignored`: a generated data/clean.csv
+        two teams each made) is "left_out": not offered, never a conflict, not kept with the
+        copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
+        other, with its cards - a conflict where the copy did not hold it (`git`).
+        shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the
+        event loop too, for a file not seen before; a .gitignore changed meanwhile is not seen
+        for it."""
         base = self.base if base is None else base
         names = self.names if names is None else names
         files, _links, _size = _scan(self.root)
@@ -916,11 +917,11 @@ class Copy:
     def put_back(
         self, paths: Iterable[str], was: dict[str, str | None], kept: dict[str, bytes | None]
     ) -> list[str]:
-        """Undo what a command did to these files of the copy since `snapshot`: a file
-        it made is deleted, and one it changed or deleted is what it was - its bytes of
-        then (`kept`, by path; None: no file) where they were kept, else the project's
-        file, which the copy had left alone and now leaves alone again (`give_up`).
-        Returns the paths that could not be put back."""
+        """Undo what a command did to these files of the copy since `snapshot`.
+        A file it made is deleted. One it changed or deleted is what it was: its bytes of then
+        (`kept`, by path; None: no file) where they were kept, else the project's file, which the
+        copy had left alone and now leaves alone again (`give_up`). Returns the paths that could
+        not be put back."""
         failed = []
         for path in paths:
             target = self.here(path)
@@ -993,18 +994,18 @@ def free(runtime_root: Path, name: str) -> str:
 def make(
     project: Path, runtime_root: Path, name: str, linked: bool = True, part: str | None = None
 ) -> Copy:
-    """Copy a project into `<copies folder>/<name>` (`folder`). TooBig, with nothing
-    made, for a copy over `MAX_FILES` or `MAX_BYTES`; OSError, with nothing left
-    behind, when the copying fails - and where there is no place for a copy
-    (`NO_PLACE`). Not `linked`: the dependency folders are not there at all.
-    A project too big to copy whole, in a git repository, is copied as git would track it
-    (`git.listed`; `Copy.git`): what git ignores (data, models, outputs) is neither copied nor
-    linked - a command at work in the copy would write through a link into the project
-    unasked. The dependency folders (`LINKED`) are linked all the same. The agent is told, and
-    reads what was left out in the project (`AgentRunner._reads_left_out`). Where git does not
-    answer, no copy, as before. `part` (K-buyuk-proje, "core/"): only that folder and the root's
-    own files are copied - to the caps, and by git's list, as a whole project is (`Copy.part`).
-    K-koloni-alan: in the project's own `.koloni/copies/` where it has no git (`folder`)."""
+    """Copy a project into `<copies folder>/<name>` (`folder`).
+    TooBig, with nothing made, for a copy over `MAX_FILES` or `MAX_BYTES`; OSError, with nothing
+    left behind, when the copying fails - and where there is no place for a copy (`NO_PLACE`).
+    Not `linked`: the dependency folders are not there at all. A project too big to copy whole,
+    in a git repository, is copied as git would track it (`git.listed`; `Copy.git`): what git
+    ignores (data, models, outputs) is neither copied nor linked - a command at work in the copy
+    would write through a link into the project unasked. The dependency folders (`LINKED`) are
+    linked all the same. The agent is told, and reads what was left out in the project
+    (`AgentRunner._reads_left_out`). Where git does not answer, no copy is made. `part`
+    ("core/"): only that folder and the root's own files are copied - to the caps, and by git's
+    list, as a whole project is (`Copy.part`). A project with no git gets its copy in its own
+    `.koloni/copies/` (`folder`)."""
     held = folder(runtime_root, project)
     if held is None:
         raise OSError(NO_PLACE)
@@ -1056,17 +1057,16 @@ def make(
 
 
 def seed(copy: Copy, source: Copy) -> list[str]:
-    """K-evrim: a candidate's copy starts from its recipe's (`source`): each file `source`
-    changed is written into `copy` as `source` holds it, or deleted there. Returns the paths
-    that could not be. Reads both trees: for a thread."""
+    """A candidate's copy starts from its recipe's (`source`).
+    Each file `source` changed is written into `copy` as `source` holds it, or deleted there.
+    Returns the paths that could not be. Reads both trees: for a thread."""
     return _carry(source, copy, [path for path, _kind, _state in source.changes()])
 
 
 def bring(source: Copy, into: Copy, paths: Iterable[str], was: dict[str, str | None]) -> list[str]:
-    """K-evrim: what the picked candidate changed (`paths`, in its copy `source`) into the
-    recipe's copy (`into`) - but a file the recipe's copy itself changed since the candidate was
-    seeded from it (`was`: its digests then, `Copy.snapshot`): that is never written over.
-    Returns the paths not brought."""
+    """Bring what the picked candidate changed (`paths`, in `source`) into the recipe's copy.
+    That copy is `into`. A file it changed itself since the candidate was seeded from it (`was`:
+    its digests then, `Copy.snapshot`) is never written over. Returns the paths not brought."""
     return _carry(source, into, paths, was)
 
 
@@ -1105,9 +1105,9 @@ def _ends(text: str | None) -> str | None:
 
 
 def _stored_alike(project: Path, path: str, one: bytes, other: bytes) -> bool:
-    """T1: whether git stores two texts of `path` alike in `project` - its line-end settings and
-    attributes applied, as `git hash-object --path` reads them, no filter driver of the
-    repository's run (`git._no_filters`). False where git does not say."""
+    """Whether git stores two texts of `path` alike in `project`; False where git does not say.
+    Its line-end settings and attributes are applied, as `git hash-object --path` reads them, and
+    no filter driver of the repository's runs (`git._no_filters`)."""
     from app import git  # (here: git's executors import commands, which imports this)
 
     found = set()
@@ -1136,7 +1136,7 @@ def _stored_alike(project: Path, path: str, one: bytes, other: bytes) -> bool:
 
 
 def _ended(text: str, ends: str) -> str:
-    """`text` with each line end `ends` (T1)."""
+    """`text` with each line end `ends`."""
     return text.replace("\r\n", "\n").replace("\n", ends)
 
 
@@ -1150,22 +1150,21 @@ def make_branch(
     tip: str | None = None,
     snapshot: str | None = None,
 ) -> Copy:
-    """K-dal-takim: a copy whose tree is a git worktree on a new branch `koloni/<short>`, made
-    from the user's folder as it is - or, over a copy's caps in new files or with an older git,
-    from where the project's branch is, and why (`git.add_worktree`: `Copy.snapshot_sha`,
-    `Copy.from_head`) - in `<copies folder>/<name>` as a copy is. It holds what git tracks
+    """A copy whose tree is a git worktree on a new branch `koloni/<short>`.
+    It is made in `<copies folder>/<name>` as a copy is, from the user's folder as it is or, over
+    a copy's caps in new files or with an older git, from where the project's branch is, and why
+    (`git.add_worktree`: `Copy.snapshot_sha`, `Copy.from_head`). It holds what git tracks
     (`Copy.git`): what the project's git ignores is read in the project. The dependency folders
     are linked in as a copy's. `git.Refused` where git will not (no repository, HEAD on no
-    branch); TooBig over a copy's caps - nothing left behind.
-    shortcut: the worktree is checked out whole before the caps are counted; count `git
-    ls-files` first if a project that big is ever put on a branch.
-    `short` a branch of KOLONİ's own (`koloni/x`): that branch as it is, opened again for an agent
-    that goes on (`git.reopen_worktree`, held to the `start` and `tip` on its record; `snapshot`,
-    the one it began from, as its record has it) - and never deleted here, which would take its
-    work.
-    K-koloni-alan: in the project's `.koloni/worktrees/` (a link there: where copies are made),
-    told to `.git/info/exclude` first (`EXCLUDED`) - no `git status` or snapshot sees it. Its own
-    `.git` answers a git in it; the instruction files above it are the project's (read twice)."""
+    branch); TooBig over a copy's caps - nothing left behind. With `short` a branch of KOLONİ's
+    own (`koloni/x`), that branch is used as it is, opened again for an agent that goes on
+    (`git.reopen_worktree`, held to the `start` and `tip` on its record; `snapshot`, the one it
+    began from, as its record has it) - and never deleted here, which would take its work. The
+    worktree is in the project's `.koloni/worktrees/` (a link there: where copies are made), told
+    to `.git/info/exclude` first (`EXCLUDED`): no `git status` or snapshot sees it. Its own
+    `.git` answers a git in it; the instruction files above it are the project's (read twice).
+    shortcut: the worktree is checked out whole before the caps are counted; count `git ls-files`
+    first if a project that big is ever put on a branch."""
     from app import git  # (here: git's executors import commands, which imports this)
 
     held = in_project(project, runtime_root, WORKTREES)
@@ -1235,27 +1234,27 @@ def make_branch(
 def load(
     project: Path, runtime_root: Path, name: str, part: str | None = None, at: object = None
 ) -> Copy:
-    """A copy a process that is gone left on disk, as it was made - without its links,
-    which a kept copy has lost. `project`: where its files go, as the caller's own
-    records have it; nothing in the copy's folder says where anything is written.
-    OSError or ValueError where what it was made from cannot be read (`BASE_FILE`):
-    nothing is made up for it, and nothing of such a copy can be compared.
+    """A copy a process that is gone left on disk, as it was made, without its links.
+    A kept copy has lost its links. `project` is where its files go, as the caller's own records
+    have it; nothing in the copy's folder says where anything is written. OSError or ValueError
+    where what it was made from cannot be read (`BASE_FILE`): nothing is made up for it, and
+    nothing of such a copy can be compared.
 
-    That file is in the copy's folder, where a command of its agent's could rewrite it:
-    it is read as what somebody else wrote. Nothing is read through a link, a path that
-    is not a plain one inside the project is not taken from it, nor one under a name a
-    copy leaves out or links - a kept copy reaches what a copy at work could. Which
-    files it says hold both sides together (`Copy.joined`) changes only how such a file
-    is put on record when it is taken, and only while the file has that digest.
-    `part`: the part the copy was made for, as the caller's records have it (K-buyuk-proje): the
-    file says nothing of it - what an agent can rewrite would hide its own work, or another
-    part's files would be "deleted". `at`: where the records say it is (`Merge.kept_in`) - a
-    folder of that name anywhere else is no copy of theirs (K-koloni-alan's review)."""
+    That file is in the copy's folder, where a command of its agent's could rewrite it: it is
+    read as what somebody else wrote. Nothing is read through a link, a path that is not a plain
+    one inside the project is not taken from it, nor one under a name a copy leaves out or links
+    - a kept copy reaches what a copy at work could. Which files it says hold both sides together
+    (`Copy.joined`) changes only how such a file is put on record when it is taken, and only
+    while the file has that digest. `part` is the part the copy was made for, as the caller's
+    records have it: the file says nothing of it - what an agent can rewrite would hide its own
+    work, or another part's files would be "deleted". `at` is where the records say it is
+    (`Merge.kept_in`): a folder of that name anywhere else is no copy of theirs."""
     held = place(runtime_root, name)
     said = f"{held / BASE_FILE} does not say what the copy was made from"
     if at is not None and Path(str(at)) not in (held, held / TREE):
         raise ValueError(f"{held} is not where the copy is on record")
-    if _is_link(held / TREE) or _is_link(held / BASE_FILE) or not (held / TREE).is_dir():
+    linked = (held.parent, held, held / TREE, held / BASE_FILE)  # (a link or a junction)
+    if any(_is_link(one) for one in linked) or not (held / TREE).is_dir():
         raise ValueError(said)
     if (held / BASE_FILE).stat().st_size > MAX_BASE_BYTES:
         raise ValueError(said)
@@ -1342,10 +1341,11 @@ def kept(
 
 
 def forget(runtime_root: Path, name: str) -> None:
-    """A copy is thrown away: what it was made from goes first, so that a folder that
-    cannot be deleted right now is never taken for work that was kept."""
+    """A copy is thrown away: what it was made from goes first, so that a folder that cannot be
+    deleted right now is never taken for work that was kept. Never through a link or a junction."""
     with contextlib.suppress(OSError, ValueError):
-        os.unlink(place(runtime_root, name) / BASE_FILE)
+        if not (_is_link(held := place(runtime_root, name)) or _is_link(held.parent)):
+            os.unlink(held / BASE_FILE)
 
 
 # --- deleting -------------------------------------------------------------------------
@@ -1360,9 +1360,10 @@ def _plain(name: str) -> str:
 
 
 def place(runtime_root: Path, name: str) -> Path:
-    """Where the copy of that name is: a folder directly inside one of the copies
-    folders (`folders`: the one that has it, else where copies are made), and nothing
-    else - ValueError for a name that would lead anywhere else, or more than one holds (review)."""
+    """Where the copy of that name is: a folder directly inside one of the copies folders.
+    That is the one that has it (`folders`), else where copies are made, and nothing else.
+    ValueError for a name that would lead anywhere else, and for one that more than one copies
+    folder holds."""
     held = folders(runtime_root)
     found = [one for one in held if os.path.lexists(one / _plain(name))]
     if len(found) > 1:
@@ -1450,8 +1451,8 @@ def unlink(runtime_root: Path, name: str) -> None:
 
 
 def relink(copy: Copy) -> None:
-    """B-322: a kept copy given back to its agent gets the links `unlink` took away. A
-    place something else holds now is left as it is."""
+    """Make the links `unlink` took away again, for a kept copy given back to its agent.
+    A place something else holds now is left as it is."""
     for path, target in copy.links.items():
         if not os.path.lexists(copy.root / path):
             _link(copy.root / path, target)
@@ -1489,9 +1490,10 @@ def clear(runtime_root: Path, keep: Callable[[str], bool] = lambda name: False) 
 
 
 def unread_worktree(folder: Path) -> bool:
-    """K-koloni-alan's review: a worktree whose note of what it was made from is gone - the
-    project's `git clean -fdx` takes it, not the tree with its `.git` (but `-ffdx`). What it holds
-    is not known: never deleted, uncommitted work and all (`clear`, `copy_git.drop_project`)."""
+    """Whether a worktree's note of what it was made from is gone, its tree and `.git` staying.
+    The project's `git clean -fdx` takes it, not the tree with its `.git` (but `-ffdx`). What it
+    holds is not known: never deleted, uncommitted work and all (`clear`,
+    `copy_git.drop_project`)."""
     unread = not os.path.lexists(folder / BASE_FILE) and os.path.lexists(folder / TREE / ".git")
     if unread:
         logging.getLogger(__name__).warning("%s: its note is gone - left as it is", folder)

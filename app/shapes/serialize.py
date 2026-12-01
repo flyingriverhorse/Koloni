@@ -1,4 +1,4 @@
-"""ORM row → JSON dict. API responses and event payloads share these shapes."""
+"""A database row as a JSON-ready dict: API responses and event payloads share these shapes."""
 
 from pathlib import PurePath
 
@@ -6,7 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import object_session
 
 from app.db.models import (
-    FOLLOWED,
     Agent,
     AllowedCommand,
     AllowedWeb,
@@ -23,8 +22,6 @@ from app.db.models import (
     ToolCall,
     Topic,
     WebRequest,
-    lead_work_of,
-    settings_of,
 )
 from app.judge import risk_judge
 from app.shapes.schemas import (
@@ -45,52 +42,38 @@ from app.shapes.schemas import (
     TopicOut,
     WebRequestOut,
 )
-from app.shell.cards import PLANTED_SAYS
+from app.shell.cards import CHECK_ON_CARD, PLANTED_SAYS, USE_IT
 from app.shell.commands import SEARCHES_FOLDER, danger, harms, suggest_prefix, with_cwd
 from app.workspace import unified_diff
 
 
 def conversation_out(conversation: Conversation) -> dict:
-    """With the sub-agent settings it follows, its folder's (`settings_of`), not its own."""
-    out = ConversationOut.model_validate(conversation).model_dump(mode="json")
-    session = object_session(conversation)
-    if session is not None:
-        own = settings_of(session, conversation)
-        out |= {name: getattr(own, name) for name in FOLLOWED}
-        out["lead_work"] = lead_work_of(session, conversation)
-        out["lead_hands_code"] = out["lead_work"] == "delegates"
-    return out
-
-
-def tell_chats(session, bus, project_id: str) -> None:
-    """Every chat of a project follows its settings (tek-ev): a page open on one shows them anew.
-    shortcut: told to each chat not put away, one at a time, and not kept; a project of thousands
-    of chats would want one project-wide event."""
-    for chat in session.scalars(
-        select(Conversation).where(
-            Conversation.project_id == project_id, Conversation.archived_at.is_(None)
-        )
-    ):
-        bus.emit_transient(chat.id, "conversation.updated", conversation_out(chat))
+    """A conversation row as the API gives it: a JSON-ready dict."""
+    return ConversationOut.model_validate(conversation).model_dump(mode="json")
 
 
 def run_out(run: Run) -> dict:
+    """A turn (run) row as the API gives it: a JSON-ready dict."""
     return RunOut.model_validate(run).model_dump(mode="json")
 
 
 def topic_out(topic: Topic) -> dict:
+    """A topic row as the API gives it: a JSON-ready dict."""
     return TopicOut.model_validate(topic).model_dump(mode="json")
 
 
 def message_out(message: Message) -> dict:
+    """A message row as the API gives it: a JSON-ready dict."""
     return MessageOut.model_validate(message).model_dump(mode="json")
 
 
 def attachment_out(attachment: Attachment) -> dict:
+    """An attachment row as the API gives it: a JSON-ready dict."""
     return AttachmentOut.model_validate(attachment).model_dump(mode="json")
 
 
 def tool_call_out(call: ToolCall) -> dict:
+    """A tool call row as the API gives it: a JSON-ready dict."""
     return ToolCallOut.model_validate(call).model_dump(mode="json")
 
 
@@ -122,9 +105,10 @@ def file_change_out(change: FileChange) -> dict:
 
 
 def command_out(command: Command, live_output: str | None = None, held: bool = False) -> dict:
-    """A command record; `live_output` replaces the stored output while it is running.
-    `held`: its search reaches a secret file of its folder (`search_reason`), as the caller found
-    (B-44, B-316) - not said unlooked."""
+    """A command record as a JSON-ready dict; `live_output` replaces the stored output while it
+    is running. `held`: the caller looked and found its search reaches a secret file of its folder
+    (`search_reason`); a proposed command's `danger` then says so. It never looks itself: a caller
+    that did not look passes False and the card says nothing of it."""
     return CommandOut.model_validate(
         {
             "id": command.id,
@@ -141,18 +125,22 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "output": command.output if live_output is None else live_output,
             "output_truncated": command.output_truncated,
             "timeout_seconds": command.timeout_seconds,
-            # (Y2: none where an agent wrote its program, or a file it reads (N9) - it would not
+            # (none where an agent wrote its program, or a file it reads - it would not
             # cover it, and runs once; nor on Full auto's judge's card: a rule would not let it by
-            # the judge)
+            # the judge; nor on a "Use it?" card: Use it makes the line the user's, no chat rule;
+            # nor where KOLONİ's gate gave its call a reason - a copy's, a branch's, a night's, an
+            # install's: asked at every level, no rule lets it by - but "no rule covers it"'s)
             "suggested_prefix": ""
             if command.keep_running
             or command.web_off
-            or command.asked_reason == "judge"
+            or command.asked_reason in ("judge", USE_IT)
             or _why_asked(command).startswith(PLANTED_SAYS)
+            or _why_asked(command) == CHECK_ON_CARD
+            or (bool(_why_asked(command)) and command.asked_reason != "rule")
             else suggest_prefix(command.command),
             "web_off": command.web_off,
-            # The card's reason, a send-off's too (R118: `danger` alone left a push's empty), and
-            # one its call was given (R125: a branch switch, a copy's link - `why_asked`).
+            # The card's reason, a send-off's too (else `danger` alone left a push's empty), and
+            # one its call was given (a branch switch, a copy's link - `why_asked`).
             # (Said on its card alone, while it waits: so a live event and a reload say the same.)
             "danger": harms(with_cwd(command.command, command.cwd))
             or _why_asked(command)
@@ -162,6 +150,7 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "judged": command.judged,
             # (as `RiskJudgeMixin._risk_approved` keeps one: a record with its line's key)
             "keeps_line": command.asked_reason == "judge" and risk_judge.kept(command.judged),
+            "use_it": command.asked_reason == USE_IT,
             "disposable": command.disposable,
             "created_at": command.created_at,
             "started_at": command.started_at,
@@ -179,6 +168,7 @@ def _why_asked(command: Command) -> str:
 
 
 def allowed_command_out(rule: AllowedCommand) -> dict:
+    """An "Always run" rule as the API gives it, with its prefix's `danger`; not its folder."""
     return AllowedCommandOut.model_validate(
         {
             "id": rule.id,
@@ -191,16 +181,17 @@ def allowed_command_out(rule: AllowedCommand) -> dict:
 
 
 def web_request_out(asked: WebRequest) -> dict:
+    """A web request row as the API gives it: a JSON-ready dict."""
     return WebRequestOut.model_validate(asked).model_dump(mode="json")
 
 
 def allowed_web_out(rule: AllowedWeb) -> dict:
+    """A web rule row as the API gives it: a JSON-ready dict."""
     return AllowedWebOut.model_validate(rule).model_dump(mode="json")
 
 
 def command_event(command: Command) -> dict:
     """A command for an event payload: everything but output that was streamed.
-
     The output streams as command.output chunks and is stored once on the record;
     repeating up to 1 MiB of it in every stored event would double it.
     """
@@ -213,29 +204,32 @@ def command_event(command: Command) -> dict:
 
 
 def agent_out(agent: Agent) -> dict:
+    """An agent row as the API gives it (by alias): a JSON-ready dict."""
     return AgentOut.model_validate(agent).model_dump(mode="json", by_alias=True)
 
 
 def merge_out(merge: Merge) -> dict:
+    """A merge row as the API gives it: a JSON-ready dict."""
     return MergeOut.model_validate(merge).model_dump(mode="json")
 
 
 def channel_message_out(message: ChannelMessage) -> dict:
+    """A channel message row as the API gives it: a JSON-ready dict."""
     return ChannelMessageOut.model_validate(message).model_dump(mode="json")
 
 
 def role_out(role: Role) -> dict:
+    """A role row as the API gives it: a JSON-ready dict."""
     return RoleOut.model_validate(role).model_dump(mode="json")
 
 
 def question_out(question: Question) -> dict:
+    """A question row as the API gives it: a JSON-ready dict."""
     return QuestionOut.model_validate(question).model_dump(mode="json")
 
 
 def discussion_out(session, discussion) -> dict:
     """A discussion with its members, in the order they speak."""
-    from sqlalchemy import select
-
     from app.db.models import DiscussionMember
     from app.shapes.schemas import DiscussionOut
 
@@ -259,6 +253,7 @@ def discussion_out(session, discussion) -> dict:
 
 
 def discussion_post_out(post) -> dict:
+    """A discussion post as the API gives it: a JSON-ready dict."""
     from app.shapes.schemas import DiscussionPostOut
 
     return DiscussionPostOut.model_validate(post).model_dump(mode="json")

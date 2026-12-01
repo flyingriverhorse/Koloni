@@ -43,6 +43,9 @@ def numbers(given: object) -> dict:
 
 
 def send(koloni: str, key: str, limits: dict) -> None:
+    """POST `limits` to KOLONİ's `/api/limits/claude-session`, with `key`.
+    Only to an http address on this machine (`HERE`), and never through a proxy the environment
+    names; anything that goes wrong is ignored, so the status line goes on all the same."""
     try:
         # Only to this machine, and never through a proxy the environment names.
         address = urlsplit(koloni)
@@ -87,6 +90,8 @@ def theirs(command: str, raw: bytes) -> None:
 
 
 def main() -> None:
+    """Read Claude Code's JSON from stdin, send the plan numbers to KOLONİ, and print a status line.
+    The status line is the one `--then` runs, or a short one of this script's own (`plain`)."""
     parser = argparse.ArgumentParser(description="KOLONİ's status line for Claude Code")
     parser.add_argument("--koloni", default="http://127.0.0.1:8790", help="KOLONİ's address")
     parser.add_argument("--key", default="", help="the key of KOLONİ's status line setup")

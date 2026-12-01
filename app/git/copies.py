@@ -1,14 +1,21 @@
-"""A branch's worktree for an agent and the snapshot of the user's folder it starts from (W-1),
-KOLONİ's own commit in it, and what git ignores or lists for a copy. Part of `app.git`."""
+"""A branch's worktree for an agent, and what git ignores or lists for a copy.
+The worktree is on a branch of KOLONİ's naming (`koloni/<name>`, `branch_name`, `task_branch`),
+made from a snapshot of the user's folder as it is, opened again where an agent goes on, and
+forgotten by git once its folder is gone; KOLONİ's own commit of the agents' work in it. Part of
+`app.git`.
+"""
 
 import contextlib
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
+import unicodedata
 from collections.abc import Callable, Iterable, Sequence
-from pathlib import Path
+from functools import partial
+from pathlib import Path, PurePosixPath
 
 from app import git as core
 from app.workspace import secret_in_branch
@@ -18,11 +25,11 @@ IGNORED_AT_ONCE = 200
 
 
 def ignored(project: Path, paths: list[str], above: bool = False) -> set[str]:
-    """B-189: those of `paths` (relative to the project, as given) its git leaves out by
-    .gitignore - git's own `check-ignore`, a look as `look` takes one: read only, no program
-    of the repository's run. A tracked file is never one (git's rule). Empty where the
-    project shows no git or git does not answer: nothing is left out then. `above`: in a
-    subfolder of a repository too (`_above`), as for a copy made of what git tracks."""
+    """Those of `paths` (relative to the project, as given) that its git leaves out by .gitignore.
+    That is git's own `check-ignore`, a look as `look` takes one: read only, no program of the
+    repository's run. A tracked file is never one (git's rule). Empty where the project shows no
+    git or git does not answer: nothing is left out then. `above`: in a subfolder of a repository
+    too (`_above`), as for a copy made of what git tracks."""
     # (Not `--literal-pathspecs`, which check-ignore refuses: a name that starts with `:`,
     # pathspec magic to it, is not asked - so not left out.)
     asked = {path.replace("\\", "/"): path for path in paths if not path.startswith(":")}
@@ -60,12 +67,11 @@ def ignored(project: Path, paths: list[str], above: bool = False) -> set[str]:
 
 
 def listed(project: Path) -> list[str] | None:
-    """What a working copy of a project too big to copy whole holds (`copies.make`), where it is
-    in a git repository (`_above`): the files git tracks and those it does not ignore
-    (`ls-files`, started in the project: relative to it, and only below it) - a submodule, or a
-    repository inside, by its folder. None where it shows no git or git does not answer: no
-    copy is made then, as before. A look as `look` takes one: read only, no hook, filter or
-    fetch of the repository's."""
+    """What a working copy of a project too big to copy whole holds (`copies.make`), in git.
+    That is the files git tracks and those it does not ignore (`ls-files`, started in the project:
+    relative to it, and only below it) in a repository (`_above`); a submodule, or a repository
+    inside, by its folder. None where it shows no git or git does not answer: no copy is made then.
+    A look as `look` takes one: read only, no hook, filter or fetch of the repository's."""
     try:
         git = core._above(project, core.SHORT_SECONDS)
         code, out, _said = core._in(
@@ -85,13 +91,13 @@ def listed(project: Path) -> list[str] | None:
         return None
 
 
-# --- a team's own branch (K-dal-takim) -------------------------------------------------------
+# --- a team's own branch ---------------------------------------------------------------------
 # A worktree on `koloni/<name>`, in the copies folder (`copies.make_branch`); KOLONİ's commit of
 # its agents' work there; the merge into the user's branch. No hook of the repository's runs: an
 # empty hooks folder, as `switch` makes one - the code is an agent's, not yet the user's.
 # shortcut (security): a worktree shares the user's .git - a command of an agent in it can
 # `git update-ref` their branches or write .git/config, as a command in the project can; the
-# project's watch (K-yazma-denetimi) is what sees .git/config and hooks. Look closer if agents
+# project's watch is what sees .git/config and hooks. Look closer if agents
 # are ever seen to.
 BRANCH_PREFIX = "koloni/"
 BRANCH_CHARS = 40
@@ -122,9 +128,10 @@ def branch_name(said: str) -> str:
 
 
 def task_branch(title: str, task_id: str) -> str:
-    """A task's branch name: its title's and 4 of its id's (R165), as `branch_name` leaves it -
-    "task" where the title holds a secret KOLONİ checks (any case, or spelt as a name) or one's
-    shape: a name is pushed. shortcut: a secret's head alone is not seen; look if titles hold it."""
+    """A task's branch name: its title's, as `branch_name` leaves it, and 4 characters of its id's.
+    The title's part is "task" where the title has no letter or digit, or holds a secret KOLONİ
+    checks (any case, or spelt as a name) or one's shape: a name is pushed.
+    shortcut: a secret's head alone is not seen; look if titles hold it."""
     from app.shell import secret_set  # (here: it reads app.shell.commands, which reads this module)
 
     said, slug = title.casefold(), core._slugged(title)
@@ -156,7 +163,7 @@ def _on_a_branch(project: Path) -> tuple[str, Path, str]:
     return git, folder, out.decode("utf-8", "replace").strip()
 
 
-# W-1: a branch starts from the user's folder as it is - a commit of it, the branch's first, made
+# A branch starts from the user's folder as it is - a commit of it, the branch's first, made
 # from an index of KOLONİ's own (`_snapshot`): what they changed, staged and made new is in it, what
 # git ignores is not. What its commit says, as `git log koloni/<name>` shows it.
 SNAPSHOT_MESSAGE = "KOLONİ: your folder as {branch} began"
@@ -648,12 +655,97 @@ def _worktree_add(project: Path, git: str, no_hooks: Path, *args: str):
         )
 
 
+def _names_said(tree: Path, git: str, *args: str, **more: str) -> list[str]:
+    """The paths a `git diff` of `args` names, as the index spells them; Refused where git does not
+    answer."""
+    code, out, said = core._in(
+        tree,
+        git,
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--no-ext-diff",
+        *args,
+        seconds=core.SHORT_SECONDS,
+        **more,
+    )
+    if code != 0:
+        raise core.Refused(f"git diff failed: {core._text(out, said)[-core.TAIL :]}")
+    return [one.decode("utf-8", "surrogateescape") for one in out.split(b"\0") if one]
+
+
+def _merge_without(
+    tree: Path, git: str, staged: list[str], mine: set[str], how: Sequence[str], listed: Path
+) -> list[str]:
+    """While a merge is being concluded in a worktree: what is staged there besides `mine` and
+    what the user's branch brought is taken out of the index, its file left in the folder as it
+    is; returns what stays staged. What it brought: the files MERGE_HEAD changed from any of the
+    merge bases (where the branches met more than once there are several, and git merges from
+    all of them) - a file the same in MERGE_HEAD and every base the merge never stages. `how`:
+    git's settings for it. Refused where the merge names no commit, or git will not."""
+    merging = core._head(tree, git, "MERGE_HEAD")
+    if merging is None:
+        raise core.Refused("the merge under way in its worktree names no commit")
+    code, out, said = core._in(tree, git, "merge-base", "--all", "HEAD", merging)
+    if code != 0:
+        raise core.Refused(f"git merge-base failed: {core._text(out, said)[-core.TAIL :]}")
+    # shortcut: a file held out (a secret) that the user's branch changed too and an agent
+    # staged is taken for the merge's own; tell the two apart if that is seen.
+    theirs = {
+        name
+        for base in out.decode("ascii", "replace").split()
+        for name in core._names_said(tree, git, base, merging)
+    }
+    stray = [one for one in staged if one not in mine and one not in theirs]
+    if stray:
+        listed.write_bytes(core._nul(stray))
+        code, out, said = core._in(
+            tree,
+            git,
+            *how,
+            "reset",
+            "-q",
+            f"--pathspec-from-file={listed}",
+            "--pathspec-file-nul",
+            seconds=core.COMMIT_SECONDS,
+        )
+        if code != 0:
+            raise core.Refused(f"git reset failed: {core._text(out, said)[-core.TAIL :]}")
+    return [one for one in staged if one not in stray]
+
+
+def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
+    """Of `paths`, those `git add` is given: in the worktree's folder or in its index - there
+    also spelled as the file system takes it (another case on Windows and macOS, NFD for NFC),
+    which `add` then refuses, as it does not match: said, never passed over. One the index
+    lacks in any spelling, and the folder too, is staged as gone already (an agent's own `git
+    rm` or `git mv`: in HEAD alone) or is nowhere (an agent committed it gone itself) - `add`
+    would refuse it. Refused where git does not list the index."""
+    code, out, said = core._in(tree, git, "ls-files", "-z", seconds=core.SHORT_SECONDS)
+    if code != 0:
+        raise core.Refused(f"git ls-files failed: {core._text(out, said)[-core.TAIL :]}")
+    if sys.platform in ("win32", "darwin"):
+        fold = lambda name: unicodedata.normalize("NFC", name).casefold()  # noqa: E731
+    else:
+        fold = lambda name: name  # noqa: E731
+    indexed = {fold(one.decode("utf-8", "surrogateescape")) for one in out.split(b"\0") if one}
+    return [one for one in paths if os.path.lexists(tree / one) or fold(one) in indexed]
+
+
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
-    """Commit these files of `branch`'s worktree as they are there - made, changed or gone -
-    and nothing else, as KOLONİ, unsigned, with no hook or filter of the repository's. False
-    where that changes nothing (none, or an agent committed them itself). Refused, with why,
-    where git will not - and where the worktree is on another branch now (an agent's `git
-    switch`): never onto one of the user's."""
+    """Commit these files of `branch`'s worktree as they are there - made, changed or gone
+    (by an agent's own `git rm` or `git mv` too, `_addable`) - and nothing else, as KOLONİ,
+    unsigned, with no hook or filter of the repository's: what else is staged there (an
+    agent's own `git add`, a `git mv`'s new name not among them) stays staged, uncommitted.
+    One spelled otherwise
+    than the index does (another case; on macOS, NFD for NFC) is not among them. While a merge
+    is being concluded (an agent putting a clash together) the commit is the merge's, whole, of
+    these files and what the user's branch brought: anything else staged is taken out of the
+    index first and stays in the folder, uncommitted (`_merge_without`). False where nothing
+    of them changes (none, or an agent committed them itself). Refused, with why, where git
+    will not - a cherry-pick or revert under way too - and where the worktree is on another
+    branch now (an agent's `git switch`): never onto one of the user's."""
     git = core.find()
     if git is None:
         raise core.Refused(core.NOT_FOUND)
@@ -662,26 +754,46 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         raise core.Refused(f"its worktree is no longer on {branch}")
     if not paths:
         return False
+    under_way = core._under_way(core.repository(tree)[1])
+    # (A pick's or a revert's own files are staged: KOLONİ's commit never ends one of them.)
+    if under_way not in (None, "a merge"):
+        raise core.Refused(f"{under_way} is under way in its worktree")
     off = core._no_filters(tree, git, core.SHORT_SECONDS)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
         listed = Path(empty) / "paths"  # (a list, not a command line: any number of them)
-        listed.write_bytes(b"\0".join(path.encode("utf-8") for path in paths))
         hooks = ("-c", f"core.hooksPath={empty}", "-c", "commit.gpgsign=false", *core.KEEP_REFLOG)
-        code, out, said = core._in(
-            tree,
-            git,
-            *hooks,
-            "add",
-            "-A",
-            f"--pathspec-from-file={listed}",
-            "--pathspec-file-nul",
-            seconds=core.COMMIT_SECONDS,
-            **off,
-        )
-        if code != 0:
-            raise core.Refused(f"git add failed: {core._text(out, said)[-core.TAIL :]}")
-        if core._in(tree, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] == 0:
+        # (none: no `add` at all - an empty list would be `add -A` of the whole worktree)
+        if present := core._addable(tree, git, paths):
+            listed.write_bytes(b"\0".join(path.encode("utf-8") for path in present))
+            code, out, said = core._in(
+                tree,
+                git,
+                *hooks,
+                "add",
+                "-A",
+                f"--pathspec-from-file={listed}",
+                "--pathspec-file-nul",
+                seconds=core.COMMIT_SECONDS,
+                **off,
+            )
+            if code != 0:
+                raise core.Refused(f"git add failed: {core._text(out, said)[-core.TAIL :]}")
+        staged = core._names_said(tree, git, "--cached", **off)
+        # (Only macOS's file system takes an NFD name for its NFC twin: elsewhere they are two.)
+        fold = partial(unicodedata.normalize, "NFC") if sys.platform == "darwin" else lambda x: x
+        asked = {fold(path) for path in paths}
+        mine = [one for one in staged if fold(one) in asked]
+        going, only = mine, ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
+        if under_way == "a merge":
+            going, only = core._merge_without(tree, git, staged, set(mine), hooks, listed), ()
+        else:
+            # (As the index spells them; not a file a folder took the place of - `--only` reads
+            # the folder as a submodule, and the files under it, committed, take its place.)
+            folders = {str(up) for one in staged for up in PurePosixPath(one).parents}
+            kept = [one for one in mine if one not in folders or not (tree / one).is_dir()]
+            listed.write_bytes(core._nul(kept))
+        if not going:
             return False
         code, out, said = core._in(
             tree,
@@ -690,6 +802,7 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
             "commit",
             "-q",
             "--no-verify",
+            *only,
             "-m",
             message,
             seconds=core.COMMIT_SECONDS,

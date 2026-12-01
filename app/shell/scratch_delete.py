@@ -1,6 +1,6 @@
-"""B-336: the one delete with no card at Full auto - of files in the agents' scratch,
-`.koloni/tmp/`; split from `app.commands` (K-koloni-alan). Judged where the card is decided
-(`AgentRunner._night_asks`); `commands.danger` stays as strict as ever.
+"""The one delete with no card at Full auto: of files in the agents' scratch folder, `.koloni/tmp/`.
+It is judged where the card is decided (`AgentRunner._night_asks`); `commands.danger` stays as
+strict as ever.
 """
 
 import os
@@ -8,7 +8,7 @@ import re
 
 from app.shell.commands import _CLIMBS, _IN_SCRATCH, _as_read, _holds_link, names_secret
 
-# B-336: the one card-free delete - a deleter alone on its line, by its bare name; plain forcing
+# The one card-free delete - a deleter alone on its line, by its bare name; plain forcing
 # and recursion (`_RECURSES`: a folder of the scratch, no link anywhere below it) its only
 # flags; its paths each spelt plainly under `.koloni/tmp/` (no part starting with ".", no
 # wildcard); and nothing in the line that joins, wraps, quotes, expands or redirects (`_NOT_PLAIN`:
@@ -26,22 +26,25 @@ _QUOTED_SCRATCH = re.compile(r"(?<!\S)(['\"])(" + _IN_SCRATCH.pattern + r")\1(?!
 
 
 def scratch_delete_only(command: str, root: str | None) -> bool:
-    """B-336: whether a line is one delete of files in `.koloni/tmp/`, the agents' scratch of
-    `root` (the folder it runs in), and nothing else - no card at Full auto, as writing there has
-    none. Judged where the card is decided (`AgentRunner._night_asks`): `danger` stays as strict
-    as ever, so no rule is offered for such a delete nor covers one. As narrow as it can be
-    (`_SCRATCH_DELETERS`, `_SCRATCH_FLAGS`, `_IN_SCRATCH`, `_NOT_PLAIN`), not climbing out
-    (`_CLIMBS`, the line read as the shell reads it), and each path, links resolved, inside the
-    project's own scratch - which is no link itself. A recursive one (`_RECURSES`) of a folder
-    that holds no link (`_holds_link`: Windows PowerShell's `Remove-Item -Recurse` deletes
-    through a junction). Not `rmdir /s /q`: `/s` is a path to sh and pwsh. Nor a delete after a
-    `cd` into the scratch (run_command's `cwd` there): a `cd` that fails leaves it in the project.
+    """Whether a line is one delete of files in `.koloni/tmp/`, the agents' scratch folder of
+    `root` (the folder the line runs in), and nothing else; False where `root` is None. Such a
+    delete gets no card at Full auto, as writing there gets none. It is judged where the card is
+    decided (`AgentRunner._night_asks`): `danger` stays as strict as ever, so no rule is offered
+    for such a delete and no rule covers one. The test is as narrow as it can be
+    (`_SCRATCH_DELETERS`, `_SCRATCH_FLAGS`, `_IN_SCRATCH`, `_NOT_PLAIN`); the line may not climb
+    out (`_CLIMBS`, the line read as the shell reads it); and each path, links resolved, must be
+    under the project's own scratch folder, which may not be a link itself. A recursive delete
+    (`_RECURSES`) must be of a folder that holds no link (`_holds_link`: Windows PowerShell's
+    `Remove-Item -Recurse` deletes through a junction). A recursive delete of or in a folder
+    KOLONİ keeps there (`_KOLONIS_OWN`), or a line that names a secret, is not one either.
+    `rmdir /s /q` is not one: `/s` is a path to sh and pwsh. Nor is a delete after a `cd` into the
+    scratch (run_command's `cwd` there): a `cd` that fails leaves it in the project.
     shortcut: only the links there when it is asked are checked; one made after that by a script
     (python's `_winapi.CreateJunction`: a `mklink` line is a card, a script that makes a link is
     not) is not seen, and Windows PowerShell 5.1's `Remove-Item -Recurse` follows it. Not given
     to Copilot's new shell for that (`_approve_command`); check again as it runs if it is.
-    K-koloni-alan, after its review: the scratch alone - KOLONİ's worktrees and copies in
-    `.koloni/` are each another agent's work, and a delete there is asked as any."""
+    Only the scratch folder counts: KOLONİ's worktrees and copies in `.koloni/` are each another
+    agent's work, and a delete there is asked as any other."""
     command = _QUOTED_SCRATCH.sub(r"\2", command)
     if root is None or _NOT_PLAIN.search(command) or _CLIMBS.search(_as_read(command)):
         return False

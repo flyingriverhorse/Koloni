@@ -23,7 +23,7 @@ import httpx2
 import pytest
 
 from app.shapes.schemas import RoleOut
-from tests.keyed import TestClient
+from tests.keyed import NO_ORIGIN, TestClient
 
 if "context_window" not in RoleOut.model_fields:
     pytest.skip("slice 59b is not built yet", allow_module_level=True)  # written before the code
@@ -132,7 +132,7 @@ def test_the_window_is_set_only_from_the_apps_own_page_and_must_make_sense(windo
     client, _model = windowed([])
     lead = f"/api/roles/{role_id(client, 'Lead')}"
     del client.headers["Origin"]
-    assert client.patch(lead, json={"context_window": 1000}).status_code == 403
+    assert client.patch(lead, json={"context_window": 1000}, headers=NO_ORIGIN).status_code == 403
     client.headers["Origin"] = ORIGIN
     assert client.patch(lead, json={"context_window": 0}).status_code == 422
     assert client.patch(lead, json={"context_window": None}).json()["context_window"] is None

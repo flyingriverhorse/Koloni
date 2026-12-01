@@ -24,7 +24,8 @@ Press **Add** → **A skill · from a folder or GitHub**. Then:
   `https://github.com/owner/repository/tree/main/folder`. Press **Read from GitHub**. First only the list
   of files, the `SKILL.md`, the licence and the scripts are read; the rest is downloaded when you add it.
 
-KOLONİ keeps its own copy. Secrets and links in the folder are not copied.
+KOLONİ keeps its own copy. Secrets, links and special files (a device, a FIFO, a socket) in the folder are not
+copied; each is listed as skipped.
 
 Before you add it, a card shows what the skill holds: its licence (or that it is unknown), its files,
 which files run as programs, what was not copied, and a look at its scripts. **Show SKILL.md** shows its

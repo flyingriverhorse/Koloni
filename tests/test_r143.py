@@ -3,8 +3,10 @@
 import time
 from dataclasses import replace
 
+from app.agent import native_mixin
 from app.llm import model_native
 from app.llm.model_client import ModelUnavailable
+from app.shell import command_runner
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import root_test
@@ -81,7 +83,9 @@ def test_a_command_codex_said_it_started_and_then_nothing_ran_too_long(
     monkeypatch,  # noqa: F811
 ):
     # (Review, 21 Nov: seen at work before it was allowed, it started - not "never started".)
-    monkeypatch.setattr(model_native, "CALL_SECONDS", 1.0)
+    # (0.1.11: its bound is the app's Longest command and a minute - one set here: 1 s and none)
+    monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 1)
+    monkeypatch.setattr(native_mixin, "OVER_LONGEST", 0.0)
     client, provider, _ = native_app([{"run": "pytest -q", "hold": 30}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
@@ -115,7 +119,8 @@ def test_a_command_of_codexs_at_work_past_the_bound_ends_its_turn(
     project_dir,
     monkeypatch,  # noqa: F811
 ):
-    monkeypatch.setattr(model_native, "CALL_SECONDS", 1.5)
+    monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 1)
+    monkeypatch.setattr(native_mixin, "OVER_LONGEST", 0.5)
     client, provider, _ = native_app(
         [{"run": "pytest -q", "delta": "1 passed", "hold": 30}, {"say": "ok"}]
     )
@@ -124,6 +129,26 @@ def test_a_command_of_codexs_at_work_past_the_bound_ends_its_turn(
     assert "still at work after 1.5 seconds" in snap["runs"][0]["error"]
     call = next(t for t in snap["tool_calls"] if t["name"] == "run_command")
     assert call["status"] == "failed"
+
+
+def test_with_no_limit_set_a_command_of_codexs_runs_past_the_old_bound(
+    native_app,
+    wait_run,
+    project_dir,
+    monkeypatch,  # noqa: F811
+):
+    # (0.1.11: the old bound was 660 s - 1 s here; the command is at work 2.5 s, and seen to start)
+    monkeypatch.setattr(model_native, "CALL_SECONDS", 1.0)
+    client, provider, _ = native_app(
+        [
+            {"run": "pytest -q", "delta": "1 passed", "hold": 2.5, "output": "1 passed\n"},
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert snap["commands"][0]["status"] == "exited"
 
 
 def test_a_card_left_open_past_the_bound_does_not_end_codexs_turn(
@@ -376,3 +401,14 @@ def test_a_recipes_take_in_at_auto_edit_runs_the_check_first_and_a_failing_one_i
     assert client.post(f"/api/merges/{merge['id']}/reject", headers=OWN).status_code == 200
     wait_run(client, cid, run_id)
     assert not (project_dir / "a.py").exists()
+
+
+def test_with_no_limit_a_command_of_codexs_has_no_bound_and_a_patch_keeps_its_own():
+    # (0.1.11: a command by the Longest command - none where none is set -, a patch as before)
+    at = 1e6
+    assert model_native._overdue({"c1"}, set(), {"c1": 0.0}, {}, at, None, {"c1"})[1] is None
+    _late, over, why = model_native._overdue({"p1"}, set(), {"p1": 0.0}, {}, at, None, set())
+    assert over == "p1" and f"after {model_native.CALL_SECONDS:g} seconds" in why
+    _late, over, why = model_native._overdue({"c1"}, set(), {"c1": 0.0}, {}, 100.0, 60.0, {"c1"})
+    assert over == "c1" and "after 60 seconds" in why
+    assert model_native._overdue({"p1"}, set(), {"p1": 0.0}, {}, 100.0, 60.0, set())[1] is None

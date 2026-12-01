@@ -39,9 +39,13 @@ if TYPE_CHECKING:
 
 
 class MemoryMixin:
+    """The project's memory in the runner: briefing, remember, recall; the user's note on a
+    notebook; a turn on a message."""
+
     # --- the project's memory ---------------------------------------------------
 
     def _project(self: "AgentRunner", session, cid: str) -> Project | None:
+        """The project of chat `cid`; None for a chat with none."""
         return session.scalar(
             select(Project)
             .join(Conversation, Conversation.project_id == Project.id)
@@ -49,7 +53,7 @@ class MemoryMixin:
         )
 
     def _work_of(self: "AgentRunner", session: Session, ctx: Ctx) -> str | None:
-        """What an agent is on: its task; the lead's is the user's message of the turn."""
+        """What an agent is on: its task; the Orchestrator's is the user's message of the turn."""
         return (
             ctx.task
             if ctx.depth > 0
@@ -62,13 +66,20 @@ class MemoryMixin:
         )
 
     def _briefing(self: "AgentRunner", ctx: Ctx, can_recall: bool) -> tuple[str, list[str] | None]:
-        """What the project's memory adds to this agent's instructions: the user's rules
-        and the facts of the core that its work names the subject of, read when the agent
-        takes its first step and the same from then on. Its work is its task; the lead's
-        is the user's message of the turn. Looking the rest up is spoken of only to an
-        agent that is offered `recall` in that request (`can_recall`). The first time it
-        also returns the facts in it - for `_briefed_with`, once the request they are in
-        has been built; None after that."""
+        """What the project's memory adds to this agent's instructions, and the facts given in
+        it: returns (text, facts). The text holds, in order: for the Orchestrator, or an agent in
+        a part, the folder's own instructions (AGENTS.md, else CLAUDE.md), with a list of the
+        project's documents for an Orchestrator that can read files and, for an agent in a part,
+        the part's instructions and where it works; then the user's rules and the facts of the
+        core that its work names the subject of (`kept.briefing`); what the project's last agents
+        on this work did and left (`handoff`; for an Orchestrator, in a new conversation only,
+        with the project's last commits read off git); and, for a team's new lead, what the leads
+        noted for its team in the turn before. Its work is its task and role for a sub-agent; the
+        Orchestrator's is the user's message of the turn. Looking the rest up is spoken of only
+        to an agent that is offered `recall` in that request (`can_recall`). It is read when the
+        agent takes its first step and the same from then on; the facts come back only the first
+        time - for `_briefed_with`, once the request they are in has been built - and are None
+        after that."""
         if ctx.agent_id in self._briefed:
             return self._briefed[ctx.agent_id], None
         with self._factory() as session:
@@ -76,7 +87,7 @@ class MemoryMixin:
             if project is None:
                 return "", []
             work = self._work_of(session, ctx)
-            # (K-devir-2: a sub-agent's role names the work too, so that the user's words at
+            # (a sub-agent's role names the work too, so that the user's words at
             # a card on a role's work reach its next agent - "feedback: Reviewer".)
             said, given = kept.briefing(
                 session,
@@ -99,10 +110,10 @@ class MemoryMixin:
                     is None
                 )
             ):
-                # K-devir-1: what the project's last agents on this work did and left, after
-                # the user's rules and the memory's facts (data after instructions); a new
-                # conversation's lead gets the last of them whatever they did. Not to an agent
-                # that goes on from itself: its chain has it.
+                # What the project's last agents on this work did and left, after the user's
+                # rules and the memory's facts (data after instructions); a new conversation's
+                # Orchestrator gets the last of them whatever they did. Not to an agent that
+                # goes on from itself: its chain has it.
                 handed, from_ids = handoff.earlier_on(
                     session,
                     project,
@@ -112,7 +123,7 @@ class MemoryMixin:
                     ctx.cid,
                 )
                 if ctx.depth == 0:
-                    # K-devir-3: and the project's last commits, read off git (no git: nothing).
+                    # ...and the project's last commits, read off git (no git: nothing).
                     handed = "\n\n".join(
                         p for p in (handed, handoff.commits(project.root_path)) if p
                     )
@@ -125,7 +136,7 @@ class MemoryMixin:
                 and (team := self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id))
                 and self._leads_teams(session, ctx)
             ):
-                # K-devir-5: a team's new lead is given what the leads noted for its team in
+                # A team's new lead is given what the leads noted for its team in
                 # the turn before (and what a room between teams decided, before 0.1.10). Once: the
                 # briefing is built once an agent (`_briefed`); a new turn's lead is a new agent.
                 # shortcut: not in a plain chat (no project: nothing is briefed there at all);
@@ -133,14 +144,14 @@ class MemoryMixin:
                 noted = self._noted_for_team(session, ctx, team[0])
             said = "\n\n".join(p for p in (said, handed, noted) if p)
             if ctx.depth == 0 or ctx.part:
-                # The lead is given the folder's AGENTS.md or CLAUDE.md, read only (slice 86c);
-                # an agent in a part (K-buyuk-proje) that too, then the part's, and where it is.
+                # The Orchestrator is given the folder's AGENTS.md or CLAUDE.md, read only;
+                # an agent in a part of the project map that too, then the part's, and where it is.
                 # shortcut: a CLI that reads the file itself is given it twice; leave it out
                 # for that CLI if the doubled size is met.
                 # shortcut: a part's test command is the map's only once the turn's map is made
-                # (a Lead's first step does not wait for it), else "none known"; wait for it
-                # if Leads in a part miss it.
-                # K-belge-haritasi: the Lead is told which documents there are, to read on need;
+                # (an Orchestrator's first step does not wait for it), else "none known"; wait for
+                # it if Orchestrators in a part miss it.
+                # The Orchestrator is told which documents there are, to read on need;
                 # a sub-agent has its task's context. (Their headings are the repository's.)
                 docs = (
                     project_map.documents(project.root_path)
@@ -252,9 +263,16 @@ class MemoryMixin:
         return all(line in seen for line in range(source.start, source.end + 1))
 
     def _remember(self: "AgentRunner", ctx: Ctx, ws: Workspace, args: dict) -> str:
-        """An agent writes into the project's journal. The model's part is the words, the
-        subject and the lines; who, when, in which turn and the digest are KOLONİ's.
-        Nothing here waits (no await): the note is checked and written in one go."""
+        """An agent writes into the project's journal; returns what it is told (noted; waiting
+        for the user; put forward for the core). The model's part is the words, the subject and
+        the lines; who, when, in which turn and the digest are KOLONİ's. A note that rests on
+        lines of a project file must rest on lines the agent read with read_file in this turn
+        (not asked of a model that reads with its own tools); one put forward for the core
+        (`propose`) must rest on lines of a file that did not change in this turn - no change to
+        it on the turn's record, the file not newer than the turn's start, and one that cannot be
+        looked at counts as changed (`kept.changed_in_turn`). ToolError where refused, also in a
+        turn taken on a message or in a discussion. Nothing here waits (no await): the note is
+        checked and written in one go."""
         if ctx.answering or ctx.in_turn:  # not offered there, and not taken either
             raise ToolError(
                 "nothing is written into the memory in a turn taken on a message or in a discussion"
@@ -323,10 +341,10 @@ class MemoryMixin:
         return "noted in the journal: agents find it with recall; nobody is handed it unasked."
 
     def _recall(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """An agent looks in the project's memory, and in what was said in the project's
-        earlier turns (`app.earlier`: the turns that are over, so never this one). What it
-        gets back is data - and a record of the memory is watched from here on like what
-        the agent was given when it started (`_no_longer_given`)."""
+        """An agent looks in the project's memory (and the linked projects'), and in what was
+        said in the project's earlier turns (`app.memory.earlier`: the turns that are over, so
+        never this one). What it gets back is data - and a record of the memory is watched from
+        here on like what the agent was given when it started (`_no_longer_given`)."""
         try:
             query = kept.plan_recall(args)
         except kept.Refused as exc:
@@ -335,9 +353,9 @@ class MemoryMixin:
             project = self._project(session, ctx.cid)
             if project is None:
                 return kept.NOTHING
-            # 22c: the linked projects too.
+            # The linked projects too.
             also = kept.also(session, project)
-            # (93-C5: the agent's work orders what is found, among equals; it never matches.)
+            # (the agent's work orders what is found, among equals; it never matches.)
             found, shown = kept.looked_up(
                 session, project, query, self._work_of(session, ctx) or "", also
             )
@@ -350,10 +368,11 @@ class MemoryMixin:
         return found
 
     async def _look_up(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
-        """0.1.10, one look-up: recall looks in what the agent holds - the project's memory and its
-        earlier turns (`_recall`) where its role has recall and it is not KOLONİ's read-only
-        Reviewer, then the pages of the knowledge its role uses (`_lookup`, its `topic`) where it
-        has lookup. lookup, its old name for one release, looks in those pages alone, as it did.
+        """One look-up for the agent: recall looks in what the agent holds - the project's memory
+        and its earlier turns (`_recall`) where its role has recall and it is not KOLONİ's
+        read-only Reviewer, then the pages of the knowledge its role uses (`_lookup`, its
+        `topic`) where it has lookup. Called as lookup (the tool's earlier name) it looks in
+        those pages alone, as it did. ToolError where neither is available to the role.
         shortcut: a later turn is shown such a recall as counts (`memory.looked_up_earlier`), its
         pages' "- " lines counted as excerpts; count the pages apart if that misleads."""
         query = args.get("query", args.get("question"))
@@ -400,14 +419,17 @@ class MemoryMixin:
         koloni: bool = False,
         left: str | None = None,
     ) -> tuple[str, str]:
-        """The receiver's turn on a message: it works on, or answers; then its reply.
-        `koloni`: the words are KOLONİ's own (G3's Go on), not the opener's - told as a
-        nudge, no message between agents, not counted against the turn's. `left`: the note it
-        was left (C1, `message_modes`), its message - read in this turn, once."""
+        """Run `target`'s turn on a message from `ctx`: it goes on with its work (`kind`
+        "continue") or answers ("answer"); returns (status, result) as the sender is told it.
+        `koloni`: the words are KOLONİ's own (a Go on), not the opener's - told as a nudge, no
+        message between agents, not counted against the turn's. `left`: the id of the note it was
+        left (`app.agent.message_modes`), its message - read in this turn, once. A turn on a
+        message writes nothing into the project's memory. Where the go on does not reach it
+        (`_go_on_gate`) the reason comes back as a failure."""
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
             previous, limited = record.status, _at_a_step_limit(record.error)
-            # (K-uzman: an expert's web search is for answering - its only work.)
+            # (an expert's web search is for answering - its only work.)
             searches = bool(
                 (
                     knows.known_here(
@@ -466,7 +488,7 @@ class MemoryMixin:
         # The sender goes nowhere until the turn is over (`app.workspace.claims`).
         self.claims.awaiting(ctx.agent_id, target.agent_id)
         try:
-            if gives == "once":  # (B-397: it runs on a fresh app's limit, `_loop`)
+            if gives == "once":  # (it runs on a fresh app's limit, `_loop`)
                 steps = self._app_steps()
                 if now_on.role_steps is not None:  # (what its role still lets it take)
                     steps = min(steps, now_on.role_steps - self._role_before(now_on))
@@ -511,15 +533,17 @@ class MemoryMixin:
     def _go_on_gate(
         self: "AgentRunner", ctx: Ctx, target: Ctx, now_on: Ctx, limited: bool
     ) -> tuple[str | None, str]:
-        """`_reply_turn`: whether the opener's go on reaches `target` - why not, or None and what
-        it is given: "once" (B-397: `limited`, its last stop was at a step limit - it goes on, on
-        a fresh app's limit, its role's still holding), or "". Once a turn for an agent
-        (`_budgeted`), with its card's Continue: past that more is the user's to give. B-401: an
-        agent with no steps left under its role's own limit is the user's alone at every level,
-        Full auto and a night too - their Continue on its kept card, or a raised limit."""
+        """`_reply_turn`: whether the opener's go on reaches `target`: (why not, "") or (None,
+        what it is given). Refused where the user stopped `target` in this turn, and where it has
+        no steps left under its role's own step limit - that is the user's alone at every level,
+        Full auto and a night too: their Continue on its kept card, or a raised limit. Also
+        refused where its last stop was at a step limit (`limited`) and it has had its one go on
+        already: once a turn for an agent (`_budgeted`), with its card's Continue - past that
+        more is the user's to give. Else it is given "once" where `limited` - it goes on, on the
+        app's step limit as Settings has it now, its role's still holding - or ""."""
         key = (ctx.run_id, target.name.casefold())
         if key in self._stopped_here:
-            return NO_GO_ON.format(name=target.name), ""  # (B-397: the user's Stop here)
+            return NO_GO_ON.format(name=target.name), ""  # (the user's Stop here)
         once = self._budgeted.get(key)
         if now_on.role_steps is not None and self._role_before(now_on) >= now_on.role_steps:
             with self._factory() as session:
@@ -562,7 +586,7 @@ class MemoryMixin:
                     session.commit()
                 self._left.get(ctx.run_id, set()).discard(left)  # (its turn's row: counted now)
             self._channel(ctx, ctx.agent_id, target.agent_id, "message", body)
-            # Read by it in its turn, with the note (`_from`): the user is told here (93-A4) -
+            # Read by it in its turn, with the note (`_from`): the user is told here -
             # but not of the word of the agent it works for.
             if not self._is_above(ctx.agent_id, target):
                 self._orders(target, "agent", f"a message from {ctx.name}", body)
@@ -573,14 +597,14 @@ class MemoryMixin:
         first where one is kept for it."""
         if kind == "continue":
             self._set_agent(ctx.cid, target.agent_id, status="running", error=None, ended_at=None)
-            # (Only its own: a recipe's agent leaves its lead's be.)
+            # (Only its own: a recipe's agent leaves its Orchestrator's be.)
             owner = self._copy_owner(target) or target.agent_id
             if owner == target.agent_id and owner not in self._copies:
                 if back := self._give_back(owner):
-                    self._copies[owner] = back  # (B-322: before it reads anything)
+                    self._copies[owner] = back  # (before it reads anything)
                     self._given_back.add(owner)
                 else:
-                    self._branch_again(target, owner)  # (K-dal-takim: its branch, if on one)
+                    self._branch_again(target, owner)  # (its branch, if on one)
         else:
             self._set_agent(ctx.cid, target.agent_id, status="running")
 

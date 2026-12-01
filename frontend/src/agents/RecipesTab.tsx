@@ -549,8 +549,8 @@ function whoShapes(step: RecipeStep | undefined) {
 }
 
 /**
- * S5c (plan decision 16): the recipe's Checks step - locked, always its last: what KOLONİ checks before its work is done. It follows the
- * project's After a change unless set for this recipe: each part on or off, and its Fix rounds (0: check only).
+ * S5c (plan decision 16): the recipe's Checks step - locked, always its last: what KOLONİ checks before its work is done. It follows
+ * Settings' After a change unless set for this recipe: each part on or off, and its Fix rounds (0: check only).
  */
 function ChecksPanel({
   graph,
@@ -573,10 +573,10 @@ function ChecksPanel({
         <label className="recipe-check">
           <input type="radio" name="recipe-checks" checked={!checks} onChange={() => set(null)} />
           <span>
-            Follow the project
+            Follow Settings
             <small className="muted">
               {' '}
-              After a change in Settings › This project: Test and review, Tests only or Nothing
+              After a change in Settings › When the work is done: Test and review, Tests only or Nothing
             </small>
           </span>
         </label>
@@ -607,7 +607,7 @@ function ChecksPanel({
                 value={checks.fix_rounds ?? ''}
                 onChange={e => set({ ...checks, fix_rounds: roundsChosen(e.target.value) })}
               >
-                <option value="">the project’s</option>
+                <option value="">Settings’</option>
                 <option value="until">until it passes</option>
                 <option value="0">0 - check only</option>
                 {FIX_ROUNDS.map(n => (

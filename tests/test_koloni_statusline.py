@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import scaled
+
 SCRIPT = Path(__file__).parent.parent / "scripts" / "koloni_statusline.py"
 INPUT = {
     "model": {"id": "claude-opus-5-5", "display_name": "Opus"},
@@ -64,13 +66,21 @@ def run(*arguments, given=INPUT):
 
 def heard_run(heard, *arguments, given=INPUT):
     """`run` again until KOLONİ heard it: the script waits 0.25 s for KOLONİ by design (a status
-    line must not lag), which a slow CI runner can miss."""
+    line must not lag), which a slow CI runner can miss (a Windows CI run missed 5 tries in a
+    row). It keeps trying until something was heard or a scaled deadline passes."""
     before = len(heard)
-    for _ in range(5):
+    deadline = time.monotonic() + scaled(30)
+    tries = 0
+    while True:
         said = run(*arguments, given=given)
-        if len(heard) > before:
-            break
-    return said
+        tries += 1
+        # The script may have exited just before the server's handler thread added it.
+        settle = time.monotonic() + 0.5
+        while len(heard) == before and time.monotonic() < settle:
+            time.sleep(0.01)
+        if len(heard) > before or time.monotonic() > deadline:
+            assert len(heard) > before, f"KOLONİ heard nothing in {tries} tries"
+            return said
 
 
 def test_it_sends_only_the_numbers_with_its_key_and_prints_a_short_line(koloni):

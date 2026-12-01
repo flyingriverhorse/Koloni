@@ -1,10 +1,8 @@
 """The track record: what was measured of the agents that ran, by role, provider and model.
-
-No score and no word of KOLONİ's on any of it: how many ran, how they ended, the middle
-one of their steps, seconds and tokens, and how many of the changes they made were taken
-or rejected, and how often a Lead's work was chosen in a comparison (slice 54). Read from
-the agents' records as they are; what nobody reported stays None.
-"""
+No score and no word of KOLONİ's on any of it: how many ran, how they ended, the middle one of
+their steps, seconds and tokens, how many of the changes they made were taken or rejected, and
+how often a Lead's work was chosen in a comparison. Read from the agents' records as they are;
+what nobody reported stays None."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -18,7 +16,7 @@ from app.db.models import Agent, Compare, FileChange, Merge, Message, ToolCall
 DAYS = 30
 # The lead is given only the rows of at least this many agents: a smaller one misleads.
 GIVEN_FROM = 3
-# K-model-puan: a role's models are set side by side for the lead only from this many jobs
+# A role's models are set side by side for the lead only from this many jobs
 # of the role on at least two models; fewer say nothing of a model.
 SCORED_FROM, SCORED_MODELS = 5, 2
 TURNED_DOWN = ("rejected", "discarded")
@@ -28,6 +26,8 @@ _WORDS = {"stopped_by_koloni": "stopped by KOLONİ", "stopped_by_user": "stopped
 
 
 def _ended(agent: Agent) -> str:
+    """How an agent ended, as one of `ENDED`.
+    A failure counts as "stopped_by_koloni" only where KOLONİ stopped the agent."""
     if agent.status == "failed":
         # Only the stops KOLONİ knows as its own; anything else that failed - a model, a
         # setup, a bug, a run that ended under it - is a failure.
@@ -36,18 +36,20 @@ def _ended(agent: Agent) -> str:
 
 
 def _utc(at: datetime) -> datetime:
+    """`at` brought to UTC if it names a time zone; a time with no zone is returned as it is."""
     # Times are kept in UTC without a zone: one that names another is brought there.
     return at.astimezone(UTC) if at.tzinfo else at
 
 
 def _middle(values: list) -> float | None:
-    """The middle one - only where every agent of the row has it on record."""
+    """The middle one of `values` (their median); None if there are none or any is missing."""
     return None if not values or None in values else median(values)
 
 
 def _cost_of(session: Session):
-    """What one agent cost, as the Usage page prices it: {"amount", "currency"}, or None
-    for a plan, a CLI, no price, nothing reported - or only part of it (a step cut short)."""
+    """A function that gives what one agent cost, as the Usage page prices it.
+    That function returns {"amount", "currency"}, or None for a plan, a CLI, no price, nothing
+    reported - or only part of it (a step cut short)."""
     from app.api.usage import _coster, _Sum  # (the API's: imported where it is used)
 
     priced = _coster(session)
@@ -70,9 +72,9 @@ def _cost_of(session: Session):
 
 
 def _skills_read(session: Session, ids) -> set[tuple[str, str]]:
-    """K-skill-puan: (agent id, skill) for each skill an agent read whole - KOLONİ's
-    use_skill of its SKILL.md, or Claude Code's own Skill tool on a skill KOLONİ gave it.
-    (One given its skills whole in its instructions never reads one: `in_brief`, R190.)
+    """(agent id, skill) for each skill an agent read whole, among the agents `ids`.
+    That is KOLONİ's use_skill of its SKILL.md, or Claude Code's own Skill tool on a skill KOLONİ
+    gave it. (An agent given its skills whole in its instructions never reads one: `in_brief`.)
     shortcut: Claude Code's Skill call as KOLONİ records it is not measured
     live - check its name on record if its rows never say "read"."""
     found = set()
@@ -99,9 +101,9 @@ def _skills_read(session: Session, ids) -> set[tuple[str, str]]:
 def rows(
     session: Session, since: datetime, until: datetime | None = None, by_skill: bool = False
 ) -> list[dict]:
-    """The agents that started and ended from `since` (to `until`), all projects, a row
-    for each role, provider and model - or, `by_skill`, for each skill given to them as
-    well (K-skill-puan), with how many of the row's agents read it (`used`)."""
+    """The rows for the agents that started and ended from `since` (to `until`), in all projects.
+    There is a row for each role, provider and model. With `by_skill`, a row is also kept for each
+    skill given to its agents, with how many of them read it (`used`)."""
     ended = [
         Agent.started_at.is_not(None),
         Agent.ended_at >= _utc(since),
@@ -127,14 +129,14 @@ def rows(
             .group_by(FileChange.agent_id, FileChange.status)
         )
     }
-    # K-model-puan: whose changes the user (or an unwatched turn) turned down, as a whole.
+    # Whose changes the user (or an unwatched turn) turned down, as a whole.
     turned_down: set[str] = set(
         session.scalars(
             select(Merge.agent_id).where(Merge.agent_id.in_(ids), Merge.status.in_(TURNED_DOWN))
         )
     )
     cost = _cost_of(session)
-    # The Lead of each side of a comparison the user decided (slice 54): chosen, or not -
+    # The Lead of each side of a comparison the user decided: chosen, or not -
     # also where both were thrown away.
     sides: dict[str, bool] = {
         side["run_id"]: side["run_id"] == compare.chosen_run_id
@@ -155,7 +157,7 @@ def rows(
         ended_as = {how: 0 for how in ENDED}
         for agent in them:
             ended_as[_ended(agent)] += 1
-        # K-devir-0: over the agents that have it (a lead, a CLI whose reads are not seen: None).
+        # Over the agents that have it (a lead, a CLI whose reads are not seen: None).
         reads = [agent.rediscovery for agent in them if agent.rediscovery is not None]
         costs = [cost(agent) for agent in them]
         currencies = {one["currency"] for one in costs if one}
@@ -166,7 +168,7 @@ def rows(
                 "model_id": model,
                 "agents": len(them),
                 "ended": ended_as,
-                # K-model-puan: done and nothing of it turned down; turned down, however it ended.
+                # Done and nothing of it turned down; turned down, however it ended.
                 "taken_in": sum(
                     _ended(agent) == "done" and agent.id not in turned_down for agent in them
                 ),
@@ -257,10 +259,11 @@ def for_lead(found: list[dict], skilled: list[dict] | None = None) -> str:
 
 
 def _lately(found: list[dict]) -> list[str]:
-    """K-model-puan: a role's models side by side - how many of each one's jobs were taken
-    in, its middle steps and cost - where the role had `SCORED_FROM` jobs on `SCORED_MODELS`
-    models or more - and K-skill-puan, the same for a role's work with one of its skills.
-    Numbers, said to be data: which to pick stays the lead's."""
+    """A role's models side by side, as lines of data for the lead.
+    For each role with `SCORED_FROM` jobs on `SCORED_MODELS` models or more, a line says how many of
+    each model's jobs were taken in, with its middle steps and cost. The same is said for a role's
+    work with one of its skills. The numbers are said to be data: which model to pick stays the
+    lead's."""
     from app.api.usage import money  # (the API's: imported where it is used)
 
     by_role: dict[tuple[str, str | None], list[dict]] = {}

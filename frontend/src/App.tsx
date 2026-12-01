@@ -40,6 +40,7 @@ import { kept, tabOf } from './shell/openTabs'
 import { type Place, Palette } from './shell/Palette'
 import { PageGuard } from './shell/PageGuard'
 import { HoldStatus } from './shell/HoldStatus'
+import { ProjectWindow, usePageAsk } from './shell/ProjectWindow'
 import { Settings, settingsPlaces } from './shell/Settings'
 import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
@@ -50,6 +51,7 @@ import { OPEN_CANVAS } from './git/scm'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
+import { loadSettings, useSettings } from './state/settings'
 import { useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -89,6 +91,18 @@ async function builtAnew(): Promise<boolean> {
 }
 // The events of the project's other conversations do not come here: what waits there is read again this often.
 const BOARD_POLL_MS = 5000
+/** The clicks on a Project page button on Chats: only the last one's page opens, once its chat is open. */
+let pageAsks = 0
+/** The chats those clicks are opening: a later open drops an earlier one's late answer (`openConversation`). */
+let pageOpens = 0
+async function pageOpen(id: string) {
+  pageOpens += 1
+  try {
+    await useApp.getState().openConversation(id)
+  } finally {
+    pageOpens -= 1
+  }
+}
 // The Agents page reads what each role would run on in a new conversation, with the levels each model takes: one function, read once per change of roles.
 const roleModelsNow = () => useApp.getState().roleModels(null, true)
 // The Models page reads what was used in every project: an API key's spend today, a model's last 30 days.
@@ -167,6 +181,7 @@ export function App() {
   const board = useApp(s => s.board)
   const everywhere = useApp(s => s.everywhere)
   const budget = useApp(s => s.budget)
+  const appSettings = useSettings(s => s.settings)
   // The plans' windows near their limit, from the top bar's readings: the toasts say each once.
   const [near, setNear] = useState<Near[]>([])
   const backlog = useApp(s => s.backlog)
@@ -199,13 +214,15 @@ export function App() {
   // its form anew; the memory keeps what is being written in it.
   const [pick, setPick] = useState<{ view: View; id: string; n: number } | null>(null)
   const picked = (where: View) => (pick?.view === where ? pick : undefined)
-  // A section of the settings asked for - from Ctrl+K, or a chat's "run without asking" link (the store's, so that the
-  // chat can ask): apart, so that the page hidden under them is not made anew. Each new ask opens Settings.
+  // A section of the settings asked for - from Ctrl+K, ⚙ beside the folder button or a link on a page (the store's,
+  // so that any page can ask): apart, so that the page hidden under them is not made anew. Each new ask opens Settings
+  // - or, a place of the Project page, its window over the chat (0.1.11).
   const section = useApp(s => s.settingsAsked)
   const [heard, setHeard] = useState(section)
+  const pageAsk = usePageAsk(projectId)
   if (section !== heard) {
     setHeard(section)
-    if (section) setSettingsOpen(true)
+    if (pageAsk.opensSettings(section)) setSettingsOpen(true)
   }
   // herdr's rule: the chat on screen now, looked at or not - a notice is shown only where nobody looks (looking.ts).
   useLooking(onScreen(view, settingsWanted, conv?.conversation.id))
@@ -259,6 +276,7 @@ export function App() {
   useEffect(() => {
     const { loadProjects, loadHealth } = useApp.getState()
     void loadProjects()
+    void loadSettings().catch(() => {}) // (0.1.11: the app's How agents work and When you're asked)
     void useApp
       .getState()
       .loadRoles()
@@ -325,15 +343,15 @@ export function App() {
     return () => clearInterval(timer)
   }, [])
 
-  // This month's spend against the budget (the strip, the toast, Usage): read as often as what waits.
+  // This month's spend against the budget, all of KOLONİ's (the strip, the toast, Usage): read as often as what waits.
   useEffect(() => {
-    if (!projectId) return
     const read = () => {
       void useApp
         .getState()
         .loadBudget()
         .catch(() => {})
-      // ...and the night while you're away (slice 106): the top bar says it on every page.
+      // ...and the project's night while you're away (slice 106): the top bar says it on every page.
+      if (!projectId) return
       const first = !morning.current
       morning.current = true
       void useApp
@@ -513,7 +531,6 @@ export function App() {
             unfinished={agent.status === 'failed'}
             also={agent.depth === 0 ? keptNote(turnTeams(conv, merge.run_id), conv.fileChanges, merge.run_id) : ''}
             onDecide={(...said) => useApp.getState().decideMerge(merge.id, ...said)}
-            onCheck={choices => useApp.getState().checkMerge(merge.id, choices)}
             onCommit={(message, hooks) => useApp.getState().commitMerge(merge.id, message, hooks)}
             onContinue={
               project && canContinue(conv, merge)
@@ -583,6 +600,7 @@ export function App() {
           onNew={useApp.getState().newConversation}
           onOpenFolder={useApp.getState().openFolder}
           onBrowse={useApp.getState().browseFolders}
+          onProjectPage={project || conv ? () => useApp.getState().askSettings('project') : undefined}
         />
       }
       git={project && <GitStatus projectId={project.id} />}
@@ -597,7 +615,8 @@ export function App() {
         onOpen={() => show('usage')}
         onNear={setNear}
       />
-      <BudgetPill budget={budget} onOpen={() => show('usage')} />
+      {/* (Usage at All projects: the budget is KOLONİ's, not shown under This project) */}
+      <BudgetPill budget={budget} onOpen={() => go('usage', 'all')} />
       {/* (The night at work: its report, on Work's Ready for you.) */}
       <AwayStatus away={away} onOpen={openReady} />
       <HoldStatus
@@ -664,19 +683,8 @@ export function App() {
       <Settings
         project={project}
         picked={section ?? undefined}
-        chat={
-          conv && project && conv.conversation.project_id === project.id
-            ? { id: conv.conversation.id, title: conv.conversation.title }
-            : undefined
-        }
-        dockerAvailable={health?.docker_available ?? false}
-        dockerError={health?.docker_error ?? null}
         // Not known yet is not "none": the server refuses it where there is none.
         desktopAvailable={health?.desktop_available ?? true}
-        shell={health?.shell ?? null}
-        shellNote={health?.shell_note ?? null}
-        onSave={useApp.getState().saveProjectSettings}
-        onUseKoloni={useApp.getState().takeKoloniSettings}
         spend={budget}
         onClose={() => {
           setSettingsOpen(false)
@@ -684,6 +692,27 @@ export function App() {
         }}
       />
     )
+
+  /** The open chat's Project page - or a plain chat's runs without asking - in a window over whatever is shown. */
+  const projectWindow = () => (
+    <ProjectWindow
+      project={project}
+      asked={pageAsk.asked}
+      shown={pageAsk.shown}
+      onClose={pageAsk.close}
+      chat={
+        conv && project && conv.conversation.project_id === project.id
+          ? { id: conv.conversation.id, title: conv.conversation.title }
+          : undefined
+      }
+      dockerAvailable={health?.docker_available ?? false}
+      dockerError={health?.docker_error ?? null}
+      shell={health?.shell ?? null}
+      shellNote={health?.shell_note ?? null}
+      onSave={useApp.getState().saveProjectSettings}
+      onUseKoloni={useApp.getState().takeKoloniSettings}
+    />
+  )
 
   // The pages of the rail, each drawn as it is shown; a page of a folder, in a plain chat, says it has none.
   const agentsPage = () => (
@@ -853,8 +882,9 @@ export function App() {
         onDraft={useApp.getState().draftTasks}
         onAddTree={useApp.getState().addTree}
         onPlan={async message => {
-          await useApp.getState().newConversation(project.id)
-          await useApp.getState().send(message)
+          // (KOLONİ's words, sent unshown: its chat at Ask before changes, as one KOLONİ opens itself - and into it)
+          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'ask' })
+          await useApp.getState().send(message, {}, id)
           setView('canvas')
         }}
         onChange={useApp.getState().changeTask}
@@ -880,6 +910,8 @@ export function App() {
     )
   const usagePage = () => (
     <UsagePage
+      key={picked('usage')?.n}
+      allFirst={picked('usage')?.id === 'all'}
       project={project}
       projects={projects}
       onLoad={useApp.getState().usage}
@@ -898,7 +930,7 @@ export function App() {
           <TodayView
             key={project.id}
             currentId={conv?.conversation.id ?? null}
-            noteAt={project.day_note_at}
+            noteAt={appSettings?.day_note_at ?? null}
             onLoad={useApp.getState().day}
             onWords={useApp.getState().dayWords}
             onOpenTurn={async (id, runId) => {
@@ -928,7 +960,7 @@ export function App() {
         sourcesPart={knowledgePart(project)}
         old={knowledge ? knowledge.filter(item => mayBeOld(item.state)).length : null}
         linked={projects.filter(one => project.memory_links?.includes(one.id)).map(one => one.name)}
-        onLinked={() => useApp.getState().askSettings('memory')}
+        onLinked={() => useApp.getState().askSettings('memory-links')}
         searchFor={pick?.view === 'memory' ? { words: pick.id, n: pick.n } : undefined}
         memory={memory}
         error={memoryError}
@@ -985,6 +1017,15 @@ export function App() {
       onOpen={id => {
         void useApp.getState().openConversation(id)
         setView('canvas')
+      }}
+      // (The Project page is the open chat's project's: a chat of that folder first - the last click's, not where another
+      // open or click came after.)
+      onProjectPage={async id => {
+        const mine = ++pageAsks
+        // (its chat open while an earlier click's open is on its way: opened again, so that one lands on nothing)
+        if (id !== useApp.getState().conv?.conversation.id || pageOpens > 0) await pageOpen(id)
+        if (mine === pageAsks && useApp.getState().conv?.conversation.id === id)
+          useApp.getState().askSettings('project')
       }}
       onNew={() => {
         void useApp.getState().newConversation()
@@ -1146,7 +1187,8 @@ export function App() {
       bellIn={bellIn}
       budget={budget}
       near={near}
-      onUsage={() => show('usage')}
+      // (the budget's note and a plan's: KOLONİ's both, read at All projects)
+      onUsage={() => go('usage', 'all')}
       shownId={view === 'canvas' && !settingsOpen ? (conv?.conversation.id ?? null) : null}
       onOpen={id => {
         void useApp.getState().openConversation(id)
@@ -1175,7 +1217,13 @@ export function App() {
       ...PAGES.map(([page, name]) => ({ kind: 'Page', name, go: () => show(page) })),
       { kind: 'Page', name: 'Work › Ready for you', go: openReady },
       { kind: 'Page', name: 'Work › To-do', go: () => openTodo() },
-      { kind: 'Page', name: 'Settings', go: () => setSettingsOpen(true) },
+      {
+        kind: 'Page',
+        name: 'Settings',
+        // (At its first section, as ⚙ opens it - How agents work: over the Project page too, and never a
+        // place asked before.)
+        go: () => useApp.getState().askSettings('agents'),
+      },
       ...conversations.map(c => ({
         kind: 'Conversation',
         name: c.title,
@@ -1238,6 +1286,7 @@ export function App() {
       </div>
       {toasts()}
       {readyPanelOver()}
+      {projectWindow()}
       <AskAboutThis />
       {palette()}
     </div>

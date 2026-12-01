@@ -20,7 +20,8 @@ from sqlalchemy import select
 from app import judge
 from app.agent import judge_mixin
 from app.config import load_settings
-from app.db.models import Message, Project, Provider, Run, now
+from app.db.models import Message, Provider, Run, now
+from app.db.settings_models import AppSettings
 from app.main import create_app
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
@@ -179,10 +180,10 @@ def test_each_measured_claude_code_alias_has_its_variable_among_elsewhere():
 
 
 def test_the_box_and_a_measured_model_or_the_old_choice():
-    box, unticked = (Project(judge_words=on, full_auto_check="ask") for on in (True, False))
+    box, unticked = (AppSettings(judge_words=on, full_auto_check="ask") for on in (True, False))
     assert judge.words_on(box, True) and not judge.words_on(box, False)
     assert not judge.words_on(unticked, True)
-    assert judge.words_on(Project(judge_words=True, full_auto_check="judge"), False)
+    assert judge.words_on(AppSettings(judge_words=True, full_auto_check="judge"), False)
 
 
 @pytest.fixture

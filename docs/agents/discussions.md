@@ -16,18 +16,18 @@ cut there and ends with "[the rest was cut]"; the rest is not kept.
 ## When it ends
 
 A discussion ends when nobody has anything to add, at its round limit, when it reaches its token
-budget, or when you end it. It also ends at the message's and the project's own limits. One that broke
+budget, or when you end it. It also ends at the message's token limit and KOLONİ's monthly budget. One that broke
 off with an error shows **Failed**; one its Orchestrator stopped waiting for shows **Stopped**.
 
 On the canvas, while it runs, the agent that opened it says "Waiting for the discussion" and a member
 opened for it "Waiting for its turn to speak".
 
 Each step of a speech sends the speaker's whole work so far again, so the token count grows faster
-than the talk does. The budget is set under Settings › This project › Limits and money › More limits › **A discussion's tokens, at
+than the talk does. The budget is set under Settings › Limits and money › More limits › **A discussion's tokens, at
 most**. Its speakers count toward the job's budget (**Stop the work on a message over this many tokens**) too: above
 that, the job stops first. Empty means
-no limit. It applies to discussions opened after you save it. A chat with no folder has no token limit
-for its discussions.
+no limit. It applies to discussions opened after you save it, in every project and in chats with no
+folder (0.1.11: before, a chat with no folder had no token limit for its discussions).
 
 ## The Discussion window
 

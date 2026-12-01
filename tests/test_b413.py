@@ -9,6 +9,8 @@ the user started the guard asks on a card; elsewhere it ends with why, and a To-
 import asyncio
 import json
 import sys
+import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +20,7 @@ from app.agent.limits_mixin import CIRCLING_WAIT
 from app.config import load_settings
 from app.main import create_app
 from app.toolbox import signs
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_backlog import setup as backlog_setup
@@ -25,10 +28,11 @@ from tests.test_backlog_auto import auto, tasks, worked
 from tests.test_backlog_auto import until as task_until
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_chat_teams_scenarios import former
+from tests.test_claim_scenarios import write
 from tests.test_lead_decides import fire, lead_timers
-from tests.test_parallel import until
+from tests.test_parallel import SPAWN_BOTH, until
 from tests.test_recipe_run_scenarios import answer, asked
-from tests.test_spawn import begin, call, role_id, step
+from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock
 
@@ -319,6 +323,303 @@ def test_what_counts_as_a_repeat():
     assert counts.idle == 1
 
 
+def test_heard_says_whether_a_call_is_new():
+    counts = signs.Counts()
+    assert counts.heard("read_file", "{}", "the same") is True
+    assert counts.heard("read_file", "{}", "the same") is False
+    assert counts.heard("read_file", "{}", "another") is True  # (another result: new)
+    counts.moved()
+    assert counts.heard("read_file", "{}", "the same") is True
+    # (a repeat in one step says what its first said: a fan-out of one call is one)
+    assert [counts.heard("list_dir", "{}", "a.py", step="m1") for _ in range(3)] == [True] * 3
+    assert [counts.heard("list_dir", "{}", "a.py", step="m2") for _ in range(3)] == [False] * 3
+    assert counts.idle == 1
+
+
+def held_until(box, name, steps, result):
+    """A step given once the agent `name` was asked for its `steps`-th step: what it called
+    before has run and been counted by then. Never waits past its limit: it fails instead."""
+
+    async def held(on_delta):
+        deadline = time.monotonic() + scaled(20)
+        while len(box["model"].calls_of.get(name, [])) < steps:
+            assert time.monotonic() < deadline, f"{name} never came to step {steps}"
+            await asyncio.sleep(0.01)
+        return result
+
+    return held
+
+
+GONE = call("read_file", {"path": "gone.py"}, "g")  # (fails the same way every time)
+
+
+def test_a_siblings_change_does_not_start_a_circling_agents_counts_again(
+    make_client, wait_run, project_dir
+):
+    # (the Tester reads a file that is not there; the Coder writes a file between each read)
+    box: dict = {}
+    client, box["model"] = make_client(
+        {
+            "Lead": [SPAWN_BOTH, text("both back")],
+            "Coder": [
+                held_until(box, "Tester", 2, step(write("a0.txt", "0"))),
+                held_until(box, "Tester", 3, step(write("a1.txt", "1"))),
+                text("written"),
+            ],
+            "Tester": [
+                step(GONE),
+                held_until(box, "Coder", 2, step(GONE)),
+                held_until(box, "Coder", 3, step(GONE)),
+                text("looked"),
+            ],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
+    assert (
+        (agent(snap, "Tester")["sign"] or {}).get("text", "").startswith("read_file failed 3 times")
+    ), agent(snap, "Tester")["sign"]
+
+
+def test_its_own_change_starts_its_counts_again(make_client, wait_run, project_dir):
+    own = [
+        part
+        for i in range(3)
+        for part in (step(GONE), step(write(f"a{i}.txt", str(i))))  # (it edits between)
+    ]
+    client, _model = make_client(
+        {"Lead": [spawn("Coder"), text("back")], "Coder": [*own, step(GONE), text("done")]}
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert agent(snap, "Coder")["sign"] is None, agent(snap, "Coder")["sign"]
+
+
+# --- a sub-agent going round in circles: told once, then stopped; its opener hears why (0.1.11) ---
+
+
+def told(tool):
+    return (
+        f"KOLONİ: you keep repeating {tool} and nothing has changed between the calls. Try "
+        "another way, or write your report and end."
+    )
+
+
+def fails(n):  # (the same failing call, n times)
+    return [step(GONE) for _ in range(n)]
+
+
+def coder_circling(make_client, project_dir, coder, mode="full_auto"):
+    client, model = make_client({"Lead": [spawn("Coder"), text("the Coder could not")], **coder})
+    cid, run_id = begin(client, project_dir, mode=mode, spawn_approval="never")
+    return client, model, cid, run_id
+
+
+def lead_heard(model):
+    return [m["content"] for m in model.calls_of["Lead"][1] if m["role"] == "tool"][0]
+
+
+def test_a_circling_sub_agent_is_told_once_then_stopped_and_its_lead_hears_why(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*fails(2 * signs.STOP_AT), text("never said")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    coder = agent(snap, "Coder")
+    seen = model.calls_of["Coder"]
+    # told with its 5th call's result, not before; stopped at its 10th, as KOLONİ's own stop -
+    # then its last step, with no tools (0.1.11, `_last_step`)
+    assert told("read_file") in str(seen[signs.STOP_AT]), seen[signs.STOP_AT]
+    assert told("read_file") not in str(seen[signs.STOP_AT - 1])
+    assert len(seen) == 2 * signs.STOP_AT + 1, len(seen)
+    assert coder["status"] == "failed", coder
+    assert coder["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times"), coder["error"]
+    # no card, no line of KOLONİ's in the chat: its opener hears it, and the turn goes on
+    assert snap["questions"] == []
+    assert not [m for m in snap["messages"] if m["role"] == "koloni" and "circles" in m["content"]]
+    heard = lead_heard(model)
+    assert heard.startswith(
+        "Coder failed: stopped going round in circles: read_file failed 5 times"
+    )
+    assert snap["runs"][0]["status"] == "completed"
+    assert "the Coder could not" in [m["content"] for m in snap["messages"]]
+
+
+def test_ten_calls_that_bring_nothing_new_stop_a_sub_agent_too(make_client, wait_run, project_dir):
+    client, model, cid, run_id = coder_circling(
+        make_client,
+        project_dir,
+        {"Coder": [*circles(LOOP), *circles(LOOP, LOOP), text("never said")]},
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    seen = model.calls_of["Coder"]
+    assert told("list_dir") in str(seen[LOOP]) and len(seen) == 2 * LOOP + 1, len(seen)  # (+ last)
+    assert (agent(snap, "Coder")["status"], agent(snap, "Coder")["error"]) == ("failed", CIRCLES)
+    assert lead_heard(model).startswith(f"Coder failed: {CIRCLES}")
+    assert snap["runs"][0]["status"] == "completed"
+
+
+def test_told_once_a_sub_agent_that_finds_another_way_ends_its_work(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*circles(LOOP), *looks(3), text("found it")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert told("list_dir") in str(model.calls_of["Coder"][LOOP])
+    assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
+    assert snap["runs"][0]["status"] == "completed"
+
+
+def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes_on(
+    make_client, wait_run, project_dir
+):
+    # (a To-do task's turn: nobody may be there, and no card is asked of a sub-agent anyway)
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder"), text("one done"), text("never said")],
+            "Coder": [*fails(2 * signs.STOP_AT), text("never said")],
+        }
+    )
+    pid, _ = backlog_setup(client, project_dir, "one")
+    assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
+    auto(client, pid, True)
+    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    cid, _run_id = first_run(client, pid)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert agent(snap, "Coder")["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")
+    # (and its last step: 0.1.11)
+    assert len(model.calls_of["Coder"]) == 2 * signs.STOP_AT + 1 and snap["questions"] == []
+
+
+class Repeating(ScriptedModel):
+    """A CLI session for every agent: the Lead opens a Coder, and once it is back answers with
+    what it heard of it; the Coder makes the same call up to 20 times - a read of `path` (one
+    not there fails), each after the message `says` where there is one."""
+
+    session = True
+
+    def __init__(self, says="", path="gone.py"):
+        super().__init__([])
+        self.says, self.path = says, path
+        self.coder: list[str] = []
+        self.lead_heard = ""
+
+    async def run_session(
+        self,
+        model_id,
+        messages,
+        tools,
+        call_tool,
+        on_text,
+        on_message=None,
+        effort=None,
+        on_live=None,
+    ):
+        done = SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
+        if "Your name here is" in str(messages[0]["content"]):  # (the Coder)
+            for _ in range(20):
+                if self.says:
+                    await on_text(self.says)
+                _ok, said, _images = await call_tool("read_file", json.dumps({"path": self.path}))
+                self.coder.append(said)
+            await on_text("never said")
+            return done
+        if not self.lead_heard and "Coder" in str(messages[1:]) and "failed" in str(messages[1:]):
+            self.lead_heard = str(messages)
+            await on_text("the Coder could not")
+            return done
+        await call_tool("spawn_agent", json.dumps({"role": "Coder", "task": "read gone.py"}))
+        await on_text("opened the Coder")
+        return done
+
+
+def test_a_session_cli_sub_agent_is_stopped_at_its_next_koloni_call(
+    settings_env, wait_run, project_dir
+):
+    cli = Repeating()
+    with TestClient(
+        create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
+    ) as client:
+        client.headers["Origin"] = OWN["Origin"]
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        snap = wait_run(client, cid, run_id, timeout=30)
+    # told with its 5th call's result; its 10th call's carries its last step's word (0.1.11), and
+    # its next call ends it there, not run
+    assert told("read_file") in cli.coder[signs.STOP_AT - 1], cli.coder
+    assert len(cli.coder) == 2 * signs.STOP_AT, cli.coder
+    coder = agent(snap, "Coder")
+    assert (coder["status"], coder["error"].startswith(signs.CIRCLING)) == ("failed", True), coder
+    assert "stopped going round in circles: read_file failed 5 times" in cli.lead_heard
+    assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
+
+
+# --- the same message again and again (0.1.11) ---------------------------------------------------
+
+
+def test_the_same_message_counts_and_anything_new_starts_it_again():
+    counts = signs.Counts()
+    assert [counts.said("Let me check.") for _ in range(2)] == [None, None]
+    sign = counts.said("  Let me\n check. ")  # (the same words, however spaced)
+    assert sign is not None and (sign["count"], sign["text"]) == (
+        3,
+        "it wrote the same message 3 times with nothing new between.",
+    )
+    assert counts.going_round(None) is None
+    counts.heard("read_file", "{}", "something new")  # (a call heard as new: back to 0)
+    assert [counts.said("Let me check.") for _ in range(2)] == [None, None]
+    counts.moved()  # (something moved: back to 0)
+    assert [counts.said("Let me check.") for _ in range(2)] == [None, None]
+    assert [counts.said(empty) for empty in ("", "  \n")] == [None, None]  # (never counted)
+    assert counts.said("Something else.") is None  # (another message: a row of its own)
+    for _ in range(signs.STOP_AT - 1):
+        counts.said("Something else.")
+    assert counts.going_round(None) == "it wrote the same message 5 times with nothing new between."
+
+
+def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_stopped(
+    settings_env, wait_run, project_dir
+):
+    cli = Repeating("Let me check the file.", "hello.py")
+    with TestClient(
+        create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
+    ) as client:
+        client.headers["Origin"] = OWN["Origin"]
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+        snap = wait_run(client, cid, run_id, timeout=30)
+    # (its first read is new: the five in a row are its 2nd to 6th messages; told with the 6th
+    # call's result, its counts start again, and the same comes once more: stopped at the 12th,
+    # whose result carries its last step's word - its 13th call ends it)
+    assert told("read_file") in cli.coder[5] and told("read_file") not in cli.coder[4], cli.coder
+    assert len(cli.coder) == 12, cli.coder
+    coder = agent(snap, "Coder")
+    assert (coder["status"], coder["error"]) == (
+        "failed",
+        f"{signs.CIRCLING}it wrote the same message 5 times with nothing new between.",
+    ), coder
+    assert "Coder failed: stopped going round in circles: it wrote the same" in cli.lead_heard
+    assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []
+
+
+def test_the_same_words_before_different_work_are_not_a_loop(make_client, wait_run, project_dir):
+    rounds = [
+        part
+        for i in range(6)
+        for part in (
+            step(write(f"a{i}.txt", str(i)), content="Editing."),
+            step(call("read_file", {"path": "hello.py"}, f"r{i}"), content="Running the tests."),
+        )
+    ]
+    client, _model, cid, run_id = coder_circling(
+        make_client, project_dir, {"Coder": [*rounds, text("all six")]}
+    )
+    snap = wait_run(client, cid, run_id, timeout=30)
+    coder = agent(snap, "Coder")
+    assert (coder["status"], coder["sign"]) == ("completed", None), coder
+
+
 # --- the review's findings ------------------------------------------------------------------------
 
 
@@ -413,7 +714,7 @@ def test_a_todo_task_that_keeps_changing_files_has_no_hour_its_clock_starts_agai
         make_client, project_dir, monkeypatch, *writes, text("all four parts"), text("two done")
     )
     full_auto(client, pid)
-    assert client.patch(f"/api/projects/{pid}", json={"lead_work": "itself"}).status_code == 200
+    assert client.patch("/api/settings", json={"lead_work": "itself"}).status_code == 200
     auto(client, pid, True)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
     stuck = [t for t in clock.set if t.delay == 30 * 60]
@@ -568,6 +869,37 @@ def test_what_is_under_way_keeps_its_clock_from_ending_it(silent_todo, wait_run,
     client.post(f"/api/runs/{run_id}/cancel")
 
 
+def test_its_end_check_waiting_for_the_machine_keeps_its_clock_from_ending_it(
+    silent_todo, wait_run
+):
+    """0.1.11: a command has no limit, so another chat's suite may hold KOLONİ's test-run slot
+    for hours: this turn's end check waiting for it (or for a copy another run holds) is no turn
+    stuck - a check not done is under way (`checking`). Once it is done, nothing is."""
+    from concurrent.futures import Future
+    from types import SimpleNamespace
+
+    from app.agent.limits_mixin import NO_PROGRESS
+
+    client, clock, pid = silent_todo(hangs=1)
+    auto(client, pid, True)
+    cid, run_id = idle_run(client, clock, pid)
+    runner = client.app.state.runner
+    waiting = Future()  # (its task: waiting for the machine, not done)
+    runner._checks[waiting] = SimpleNamespace(run_id=run_id, project_id=pid, call_id=None)
+    (timer,) = lead_timers(clock, 30 * 60.0)
+    fire(client, timer)
+    run = next(
+        r for r in client.get(f"/api/conversations/{cid}").json()["runs"] if r["id"] == run_id
+    )
+    assert run["status"] == "running"
+    waiting.set_result(None)  # (it got the machine and ended: nothing under way now)
+    runner._checks.pop(waiting)
+    timer = lead_timers(clock, 30 * 60.0)[-1]  # (its clock again)
+    fire(client, timer)
+    run = next(r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id)
+    assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
+
+
 def test_a_slow_model_step_keeps_its_clock_from_ending_it(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -674,6 +1006,193 @@ def test_with_no_ceiling_a_todo_tasks_turn_has_none(
     assert not [t for t in clock.set if t.delay > 30 * 60]
 
 
+class Round(ScriptedModel):
+    """A CLI session for every agent of a To-do run: the Lead's first opens a Coder and ends;
+    the Coder makes one call, waits for the test (`go`), makes `more` calls - the same as its
+    first, or each another - then says nothing more, with nothing open: idle."""
+
+    session = True
+
+    def __init__(self, same, more=4):
+        super().__init__([])
+        self.same, self.more, self.leads = same, more, 0
+        self.first, self.go, self.done = threading.Event(), threading.Event(), threading.Event()
+
+    async def run_session(
+        self,
+        model_id,
+        messages,
+        tools,
+        call_tool,
+        on_text,
+        on_message=None,
+        effort=None,
+        on_live=None,
+    ):
+        if "Your name here is" not in str(messages[0]["content"]):  # (the Lead)
+            self.leads += 1
+            if self.leads == 1:
+                await call_tool("spawn_agent", json.dumps({"role": "Coder", "task": "look"}))
+            await on_text("done")
+            return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
+        await call_tool("list_dir", "{}")
+        self.first.set()
+        while not self.go.is_set():
+            await asyncio.sleep(0.01)
+        for i in range(self.more):
+            await call_tool("list_dir", "{}" if self.same else json.dumps({"path": f"n{i}"}))
+        self.done.set()
+        await asyncio.sleep(3600)
+        return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
+
+
+@pytest.mark.parametrize("same", [True, False])
+def test_a_circling_sub_agent_does_not_keep_an_unattended_turns_clock(
+    settings_env, project_dir, wait_run, same
+):
+    from datetime import timedelta
+
+    from app.agent.limits_mixin import NO_PROGRESS
+    from app.db.models import now
+
+    model = Round(same)
+    with TestClient(
+        create_app(load_settings(settings_env), model=model), base_url="http://127.0.0.1:8790"
+    ) as client:
+        clock = client.app.state.runner.call_later = HeldClock()
+        pid, _ = backlog_setup(client, project_dir, "one")
+        assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
+        auto(client, pid, True)
+        assert model.first.wait(scaled(20)), "the Coder never made its first call"
+        cid, run_id = first_run(client, pid)
+        runner = client.app.state.runner
+        # (as if its minutes went by since its first call, which was new)
+        client.portal.call(
+            lambda: runner._worked_below.__setitem__(run_id, now() - timedelta(minutes=31))
+        )
+        model.go.set()
+        assert model.done.wait(scaled(20)), "the Coder never made its calls"
+        fire(client, lead_timers(clock, 30 * 60.0)[-1])
+        if same:  # (its calls brought nothing new: nothing moved)
+            run = next(
+                r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id
+            )
+            assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
+        else:  # (each brought something new: its clock starts again)
+            snap = client.get(f"/api/conversations/{cid}").json()
+            run = next(r for r in snap["runs"] if r["id"] == run_id)
+            assert run["status"] == "running" and lead_timers(clock, 30 * 60.0)
+            client.post(f"/api/runs/{run_id}/cancel")
+            wait_run(client, cid, run_id, timeout=20)
+
+
+@pytest.mark.parametrize("how", ["only busy", "new calls"])
+def test_a_sub_agents_own_clock_keeps_no_unattended_turn_alive(
+    settings_env, project_dir, wait_run, how
+):
+    # (the two clocks together: its own, 10 minutes in a To-do turn, comes before the turn's 30)
+    from datetime import timedelta
+
+    from app.agent.limits_mixin import NO_PROGRESS
+    from app.db.models import Agent, now
+
+    model = Round(False, more=0 if how == "only busy" else 2)
+    with TestClient(
+        create_app(load_settings(settings_env), model=model), base_url="http://127.0.0.1:8790"
+    ) as client:
+        clock = client.app.state.runner.call_later = HeldClock(agents=True)
+        pid, _ = backlog_setup(client, project_dir, "one")
+        assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
+        auto(client, pid, True)
+        assert model.first.wait(scaled(20)), "the Coder never made its first call"
+        cid, run_id = first_run(client, pid)
+        runner = client.app.state.runner
+        coder = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"]
+        if how == "only busy":  # (an agent it opened is at work, and moves nothing)
+            with runner._factory() as session:
+                session.add(
+                    Agent(
+                        run_id=run_id,
+                        role_name="Tester",
+                        name="Tester",
+                        parent_agent_id=coder,
+                        depth=2,
+                        tools=[],
+                    )
+                )
+                session.commit()
+        client.portal.call(
+            lambda: runner._worked_below.__setitem__(run_id, now() - timedelta(minutes=31))
+        )
+        model.go.set()
+        assert model.done.wait(scaled(20)), "the Coder never made its calls"
+        fire(client, runner._agent_clocks[coder])  # (its own minutes: busy, or told)
+        fire(client, lead_timers(clock, 30 * 60.0)[-1])  # (then the turn's)
+        if how == "only busy":
+            run = next(
+                r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id
+            )
+            assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
+        else:  # (its new calls moved: the turn goes on)
+            run = next(
+                r
+                for r in client.get(f"/api/conversations/{cid}").json()["runs"]
+                if r["id"] == run_id
+            )
+            assert run["status"] == "running", run
+            client.post(f"/api/runs/{run_id}/cancel")
+            wait_run(client, cid, run_id, timeout=20)
+
+
+def test_a_sub_agents_change_still_starts_the_orchestrators_counts_again(
+    make_client, wait_run, project_dir
+):
+    # (the Orchestrator's guard as it was: a change of its turn is a move for it - the review's P2)
+    from app.db.models import Agent, FileChange
+    from app.llm.model_client import ToolCallRequest
+
+    client, _model = make_client([text("hi")])
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    runner = client.app.state.runner
+    lead = client.get(f"/api/conversations/{cid}").json()["agents"][0]["id"]
+    with runner._factory() as session:
+        kid = Agent(run_id=run_id, role_name="Coder", name="Coder", depth=1, tools=[])
+        session.add(kid)
+        session.commit()
+        kid_id = kid.id
+    ctx = SimpleNamespace(agent_id=lead, run_id=run_id, cid=cid, depth=0, answering=False)
+    look = ToolCallRequest("x", "read_file", '{"path": "gone.py"}')
+    for n in range(signs.STOP_AT):
+        with runner._factory() as session:  # (its Coder's change lands between each)
+            session.add(
+                FileChange(
+                    run_id=run_id,
+                    agent_id=kid_id,
+                    path=f"a{n}.py",
+                    kind="create",
+                    after_content="x",
+                    after_sha="0" * 64,
+                    status="applied",
+                )
+            )
+            session.commit()
+        runner._counted(ctx, "x", look, "failed", "no such file: gone.py")
+    assert lead not in runner._stuck, runner._stuck
+
+
+def test_a_speech_or_an_answer_has_no_message_counted(client):
+    # (a speaker makes no call: nothing would set its count back)
+    runner = client.app.state.runner
+    for n, one in enumerate(({"answering": True}, {"discussion": "d1"})):
+        ctx = SimpleNamespace(
+            agent_id=f"a{n}", cid="c", run_id="r", **{"answering": False, "discussion": None, **one}
+        )
+        for _ in range(signs.STOP_AT):
+            runner._said_counted(ctx, "I agree.")
+    assert runner._counts == {}
+
+
 def test_an_answer_to_a_message_is_no_step_of_work_for_the_clock(
     make_client, wait_run, project_dir
 ):
@@ -693,6 +1212,6 @@ def test_an_answer_to_a_message_is_no_step_of_work_for_the_clock(
         "x",
         look,
         "succeeded",
-        "hello.py",
+        "hello.py\nnew.py",  # (0.1.11: a call it made before, with what it said then, is none)
     )
     assert run_id in runner._worked_below

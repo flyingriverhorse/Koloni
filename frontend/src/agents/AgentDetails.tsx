@@ -173,7 +173,7 @@ function Usage({ state, agent }: { state: ConvState; agent: Agent }) {
       {agent.steps_given > 0 && (
         // K-devam-butce: its model steps so far, over the limit it had and what it was given on top. The app's limit
         // is in no payload: 25, its default, here.
-        // shortcut: a limit changed in Settings › The app, or a coordinator's extra steps, is not shown; send it if missed.
+        // shortcut: a limit changed in Settings › Limits and money, or a coordinator's extra steps, is not shown; send it if missed.
         // shortcut: a go on after a stop at the app's 25 (no role limit) runs on a fresh 25 that is not counted in
         // steps_given (B-83's rule); put it on the record if the sum is seen to mislead.
         <>
@@ -239,7 +239,7 @@ export function CompactNow({
   const [said, setSaid] = useState<string | null>(null)
   if (agent.compacts_itself || agent.depth > 0) return null
   const why = AT_WORK.has(agent.status)
-    ? 'It is at work: it is compacted at its next step past the threshold in Settings › The app (“Summarise a long context at (%)”). Compact it once its work is over.'
+    ? 'It is at work: it is compacted at its next step past the threshold in Settings › How agents work (“Summarise a long context at (%)”, under More). Compact it once its work is over.'
     : goesOn
       ? 'A later agent goes on from this one: compact that one.'
       : null

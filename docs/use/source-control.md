@@ -6,7 +6,8 @@ right edge of every page of the workspace - the chat, the Canvas, the others; no
 button, **Source Control**, and on it how many files changed. Click it to open the bar beside the strip; click
 it again, or the bar's **✕**, to close it. It stays open as you move between pages, and is remembered on this
 machine. The strip, and the bar with it, is only there where the project's folder is the top folder of a git
-repository. In a narrow window the bar lies over the page; the strip keeps its place. There what the bar
+repository. Where git last read it as one, they stand there as the page opens, before git answers: the bar says
+**Reading git…** and has nothing to press but its **✕** until its read is in. In a narrow window the bar lies over the page; the strip keeps its place. There what the bar
 opens on the Canvas - a file's diff, ⋯'s **Open the Workspace**, **Take in…**, **Look** - closes the bar
 first, so that what it opens is in sight. What these open is on the Canvas page: from another page they take
 you there.
@@ -345,7 +346,7 @@ What no level and no word of yours opens for the tool:
   does nothing to your repository: "git is not available in a turn that works in a copy …". One
   exception, since 0.1.11: in a ☾ Away job on its own branch `push` and `pull_request` are taken as an
   ask - nothing is done then, no card - and KOLONİ pushes the job's branch itself as the turn ends,
-  where KOLONİ's judge finds your own words (the task you wrote, or what you said in the half hour
+  where KOLONİ's judge finds your own words (your word for tonight, the task you wrote, or what you said in the half hour
   before you went away) ask for it and its checks are green; otherwise - the judge off or not to
   be asked, or a preference or rule of yours that names a push or a pull request - its push waits
   for you. The title, body, `into` and

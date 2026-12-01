@@ -10,11 +10,12 @@ test are on in this module (conftest), so a turn ends as in the app."""
 import pytest
 
 from app.toolbox.tools import pick_schema
+from tests.conftest import naming
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
-from tests.test_proof_end_scenarios import guess, texts
+from tests.test_proof_end_scenarios import texts
 from tests.test_recipe_proof_scenarios import FAILED, PASSED, PYTEST
 from tests.test_recipe_run_scenarios import made, own_test, row
 from tests.test_recipes_scenarios import graph
@@ -77,14 +78,16 @@ def said(calls):
 
 @pytest.mark.no_po  # (the Scout's request would be one more call)
 def test_a_small_change_under_orchestrator_decides_picks_no_team_and_is_checked(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # Why no team, then KOLONİ's checks - before the fix they never ran after that line: "Tests
     # not run: the turn ended before KOLONİ's check" - then its ask for a test, answered in a line.
-    guess(monkeypatch, PYTEST)
     no_test = "No test: greet's text is all it changes."
     client, model, cid, run_id = small_turn(
-        make_client, project_dir, ScriptedExecutor([PASSED]), text(no_test)
+        naming(make_client, project_dir, PYTEST),
+        project_dir,
+        ScriptedExecutor([PASSED]),
+        text(no_test),
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -100,18 +103,20 @@ def test_a_small_change_under_orchestrator_decides_picks_no_team_and_is_checked(
     answers = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
     assert answers[-2:] == [NO_TEAM, no_test], answers
     rows = texts(snap)
-    assert f"Tests passed: {PYTEST} (guessed) - 4 passed" in rows, rows
+    assert f"Tests passed: {PYTEST} - 4 passed" in rows, rows
     assert any(one.startswith("No review: a small change") for one in rows), rows
 
 
 @pytest.mark.no_po
-def test_after_the_why_no_team_the_check_runs_once(make_client, wait_run, project_dir, monkeypatch):
+def test_after_the_why_no_team_the_check_runs_once(make_client, wait_run, project_dir):
     # (Its failing tests go back to the Orchestrator; an answer to that with no call stands, as
     # it did before: the check is not run round again.)
-    guess(monkeypatch, PYTEST)
     executor = ScriptedExecutor([FAILED, FAILED])  # (a second run would have its script)
     client, model, cid, run_id = small_turn(
-        make_client, project_dir, executor, text("I leave the test as it is.")
+        naming(make_client, project_dir, PYTEST),
+        project_dir,
+        executor,
+        text("I leave the test as it is."),
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -119,22 +124,19 @@ def test_after_the_why_no_team_the_check_runs_once(make_client, wait_run, projec
     calls = model.calls_of["Lead"]
     assert len(calls) == 4, said(calls)
     assert "1 failed" in str(calls[3][-1]["content"]), said(calls)
-    assert f"Tests failed: {PYTEST} (guessed) - 1 failed, 3 passed" in texts(snap), texts(snap)
+    assert f"Tests failed: {PYTEST} - 1 failed, 3 passed" in texts(snap), texts(snap)
 
 
 @pytest.mark.no_po
 @pytest.mark.parametrize("then", [[], [spawn("Coder", "fix the failing test", "c2")]])
-def test_a_recipe_left_at_a_step_is_not_checked_half_done(
-    make_client, wait_run, project_dir, monkeypatch, then
-):
+def test_a_recipe_left_at_a_step_is_not_checked_half_done(make_client, wait_run, project_dir, then):
     # Review of T2: an answer that leaves a recipe at its next step ("or say why it cannot run")
     # stands with no extra check - KOLONİ's fix round on half its work went to an Orchestrator its
     # step kept from fixing it (no Coder there), told the step again, then to a stronger model.
     # The row stops as it did, its work kept in its copy. (`then`: what the Lead would do next -
     # never asked.)
-    guess(monkeypatch, PYTEST)
     executor = ScriptedExecutor([FAILED] * 4)
-    client, model = make_client(
+    client, model = naming(make_client, project_dir, PYTEST)(
         {
             "Lead": [
                 spawn("Coder", "build"),

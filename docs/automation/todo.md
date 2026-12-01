@@ -38,7 +38,9 @@ stand alone. A story's **Add** adds that story; **✕** drops a task; **Add
 all** adds the rest. The tasks are yours and to do, as if you had typed them. Nothing is saved until you
 add it. **Plan it in a chat** works the other way: it opens a chat in the project whose first message
 asks for the Hive keeper. The Hive keeper reads the project and proposes tasks, which wait for you like
-any agent's.
+any agent's. That chat starts at Ask before changes, whatever Settings say - its first message is KOLONİ's,
+sent for you - with Plan first, model and Orchestrator model: automatic as Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with) say.
 
 ![Work's To-do tab: a rough note in its box, and under it the stories and tasks the model wrote from it, each story with Add and each task with a cross to drop it](../images/todo-draft.png)
 
@@ -85,7 +87,7 @@ plan, or whose pay-per-token use you refused in that turn. With no such model no
 The model is sent what was said in the turn, the files it changed, the steps that failed and the open
 tasks' titles. The secrets KOLONİ knows, and the variables the project passes to its commands, are
 masked. Jobs while you're away and To-do tasks' turns get suggestions too; discussions get
-none. Nothing is asked while the project is over its monthly budget.
+none. Nothing is asked while KOLONİ is over its monthly budget.
 
 After a turn of a story - one of its tasks' turns, or yours in its topic - a suggestion goes into that story,
 while the story is open; after any other turn it stands alone, in no story. One that comes from the first line
@@ -109,7 +111,7 @@ it asked when the Orchestrator runs on a CLI and the project does not let it ans
 It never adds a suggestion whose words look like orders. Suggestions from jobs while you're away always
 wait for you.
 
-Turn it off, or choose the tier, in [Settings › This project › How agents work](../settings.md#how-agents-work).
+Turn it off, or choose the tier, in [Settings › How agents work](../settings.md#how-agents-work) (every project's since 0.1.11).
 
 ## Stories { #goals-and-stories }
 
@@ -233,8 +235,10 @@ own topic; a task without a story gets a topic of its own. They wait in the chat
 your ticks as they stand when you press it: a task done meanwhile, one waiting in another chat's queue,
 a proposal, one the Orchestrator added for you that waits for your **OK**, a night's job or a task of
 another project is refused, and so is a story's task while another task of that story waits or works in
-another chat ("do the story there") - then nothing is queued. Over the project's monthly budget nothing
-is queued either.
+another chat ("do the story there") - then nothing is queued. Over KOLONİ's monthly budget nothing
+is queued either. **A new chat** starts at Ask before changes, whatever Settings say - KOLONİ opened it, not you; its
+Plan first, model and Orchestrator model: automatic are those of Settings › How agents work ›
+[A new chat starts with](../settings.md#a-new-chat-starts-with). A task's own turn is never a plan turn.
 
 ![A new chat running a story's tasks: each task's message "From To-do · task 2 / 3" with its title and the brief folded under, the Orchestrator's answer, and a "Done?" card with Yes, done and Not yet](../images/todo-in-chat.png)
 
@@ -266,7 +270,7 @@ turn the chat asks:
 - **Story done? - "…"**, once every task of a story is done: **Close the story** or **Add a task** (it joins
   the story and this chat's queue).
 
-A task's turn works as long as it makes progress. Once nothing has moved for Settings › The app › More limits ›
+A task's turn works as long as it makes progress. Once nothing has moved for Settings › Limits and money › More limits ›
 **Stuck after this many minutes with no progress** (30 unless you change it) - no file of the turn
 changed, no agent finished its work, no failing command passed - it stops, its work kept, and counts
 as not finished: its fix round comes, then it is stuck and the next task goes on. The same happens,
@@ -274,8 +278,8 @@ as a last resort, after **An unattended turn runs at most (hours)** (8 unless yo
 no limit). A task's turn also waits for its checks before it ends, so a check that failed gives it its
 fix round.
 
-**Stop** on a task's turn, a restart of KOLONİ, the project's monthly budget, a task's turn stopped by
-the project's token limit or its provider's limit, or archiving the chat stops the queue: the task and
+**Stop** on a task's turn, a restart of KOLONİ, KOLONİ's monthly budget, a task's turn stopped by
+the token limit or its provider's limit, or archiving the chat stops the queue: the task and
 those waiting go back to To-do, and one line in the chat says why ("The To-do queue stopped: …").
 **Stop everything** and **☾ Away** only hold it: the stopped task goes back to the head of the queue, and
 **Resume** - or your coming back - goes on.
@@ -308,7 +312,9 @@ In a project that is a git repository, a story's tasks run on the story's own br
 it. **Close the story** runs KOLONİ's check on the branch - the tests its tasks wrote: it passes, the branch
 is merged into yours, or sent as a pull request where the project's finished work goes so
 ([Branches](../use/workspace.md#branches)); it fails, the branch waits and the story's last task
-is stuck with why - **Fix it** goes on on the branch, then close it again. It goes in by itself only at
+is stuck with why - **Fix it** goes on on the branch, then close it again. Close the story is your word to run that
+check at any level - but at **Full auto** a test line that is not yours and that Full auto's judge finds risky still
+waits on its card (or, where you chose **Refuse and go on**, is not run and the branch waits). It goes in by itself only at
 **Full auto**, or where its check ran and passed; below that, a branch nothing tested waits on its **Merge**
 (or pull request) card in the chat, and **Discard** there keeps the branch and the story open. A branch
 holding a secret KOLONİ knows is held too, its last task stuck with why (KOLONİ looks at the files as the branch ends; a pull request sends its whole history, so a secret committed and removed on it still goes up). Where the branch cannot be opened -

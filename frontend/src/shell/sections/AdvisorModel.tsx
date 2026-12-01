@@ -10,8 +10,9 @@ export const ADVISOR_WHY =
 /** A choice's value in the list: its provider and its model. */
 const keyOf = (provider: string, model: string) => `${provider}\n${model}`
 
-/** Settings › The app › Agents (0.1.11): whom the Orchestrator's ask_advisor asks, in every project - another provider's
- *  model than the Orchestrator's unless one is chosen; kept as it is changed. Its row. */
+/** Settings › How agents work › More (0.1.11): whom the Orchestrator's ask_advisor asks, in every project - another
+ *  provider's model than the Orchestrator's unless one is chosen; kept as it is changed. Its row, and `set`: said on
+ *  More's button while one is chosen. */
 export function useAdvisorModel() {
   const [read, setRead] = useState<AdvisorOut | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +31,7 @@ export function useAdvisorModel() {
   const choices = read?.choices ?? []
   const chosen = read?.provider_id && read.model_id ? keyOf(read.provider_id, read.model_id) : ''
   const listed = choices.some(one => keyOf(one.provider_id, one.model_id) === chosen)
-  return (
+  const view = (
     <div className="settings-app-form">
       <Row
         label="Advisor model"
@@ -69,4 +70,5 @@ export function useAdvisorModel() {
       )}
     </div>
   )
+  return { set: chosen ? `Advisor model ${read?.model_id}` : null, view }
 }

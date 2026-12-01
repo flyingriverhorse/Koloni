@@ -1,11 +1,13 @@
 """`.koloni/` in a folder (slice 86c): its rules and settings, kept in git with it. Read over
 what KOLONİ saved; written only by KOLONİ's own page, never on opening a folder, never by an
-agent; a run setting from another machine waits for the user's word."""
+agent; a run setting from another machine waits for the user's word. (0.1.11: how KOLONİ searches
+is the app's - a folder's `search_order` is not read, asked about or written.)"""
 
 import json
 import os
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -14,6 +16,7 @@ from app.db.models import Project
 from app.shell import commands
 from app.workspace import koloni
 from tests.fakes import Script, ScriptedExecutor
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import start, start_in_mode, text
@@ -43,33 +46,37 @@ def test_opening_a_folder_writes_nothing_and_the_page_writes_only_what_it_change
     same = client.patch(
         f"/api/projects/{pid}",
         headers=OWN,
-        json={"exec_location": "host", "docker_network": False, "hide_secrets": False},
+        json={"exec_location": "host", "docker_network": False, "pass_env": ""},
     )
     assert same.status_code == 200 and not (project_dir / ".koloni").exists()
-    saved = client.patch(f"/api/projects/{pid}", json={"search_order": "cli"}, headers=OWN)
+    saved = client.patch(f"/api/projects/{pid}", json={"docker_network": True}, headers=OWN)
     assert saved.json()["koloni"] == {**NOTHING, "settings_kept": True}
-    assert kept_settings(project_dir) == {"search_order": "cli"}
+    assert kept_settings(project_dir) == {"docker_network": True}
     # Secrets, personal addresses and the rest stay in KOLONİ's own record.
     client.patch(
         f"/api/projects/{pid}",
         headers=OWN,
         json={
             "docker_image": " python:3.12 ",
-            "search_url": "http://localhost:8888",
             "pass_env": "NPM_TOKEN",
             "measure_command": "python measure.py",
         },
     )
-    assert kept_settings(project_dir) == {"search_order": "cli", "docker_image": "python:3.12"}
+    client.patch("/api/settings", headers=OWN, json={"search_url": "http://localhost:8888"})
+    assert kept_settings(project_dir) == {"docker_network": True, "docker_image": "python:3.12"}
     assert (project_dir / ".gitignore").exists() is False  # kept in git: nothing hides it
 
 
 def test_a_request_that_is_not_the_pages_own_writes_no_file_of_the_folder(client, project_dir):
     pid = opened(client, project_dir)["id"]
     patched = client.patch(
-        f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "python:3.12"}
+        f"/api/projects/{pid}",
+        json={"exec_location": "docker", "docker_image": "python:3.12"},
+        headers=NO_ORIGIN,
     )
-    assert patched.status_code == 200 and patched.json()["exec_location"] == "docker"
+    # (0.1.11: nor changes the project - where its commands run is the user's to say.)
+    assert patched.status_code == 403
+    assert client.get(f"/api/projects/{pid}").json()["exec_location"] != "docker"
     assert not (project_dir / ".koloni").exists()
 
 
@@ -81,8 +88,9 @@ def test_settings_from_another_machine_wait_for_the_users_word(client, project_d
                 "exec_location": "docker",
                 "docker_image": "other:1",
                 "docker_network": True,
-                "search_order": "builtin",  # as saved here: nothing to ask
-                # never read from it: they are not the folder's to say
+                # never read from it: they are not the folder's to say (search_order: the
+                # app's since 0.1.11)
+                "search_order": "cli",
                 "notify_url": "https://hooks.example.com/x",
                 "hide_secrets": False,
                 "pass_env": "AWS_KEY",
@@ -113,7 +121,7 @@ def test_settings_from_another_machine_wait_for_the_users_word(client, project_d
         True,
     )
     assert used["koloni"]["asks"] == {} and used["koloni"]["settings_kept"] is True
-    assert (used["hide_secrets"], used["pass_env"]) == (True, None)
+    assert (client.get("/api/settings").json()["hide_secrets"], used["pass_env"]) == (True, None)
     assert used["measure_command"] is None
 
 
@@ -152,9 +160,9 @@ def test_docker_without_an_image_from_the_folder_is_not_taken(client, project_di
 def test_a_settings_file_written_with_a_byte_order_mark_is_read(client, project_dir):
     (project_dir / ".koloni").mkdir()  # (PowerShell 5.1's Set-Content -Encoding utf8 writes one)
     (project_dir / ".koloni" / "settings.json").write_bytes(
-        '\ufeff{"search_order": "cli"}'.encode()
+        '\ufeff{"docker_network": true}'.encode()
     )
-    assert opened(client, project_dir)["koloni"]["asks"] == {"search_order": "cli"}
+    assert opened(client, project_dir)["koloni"]["asks"] == {"docker_network": True}
 
 
 @pytest.mark.parametrize(
@@ -168,7 +176,6 @@ def test_a_settings_file_written_with_a_byte_order_mark_is_read(client, project_
         # null where the record holds no null: the list of projects must still be answered
         '{"exec_location": null}',
         '{"docker_network": null}',
-        '{"search_order": null}',
         pytest.param("[" * 100000, id="deeper-than-json-loads-goes"),
         # not an image's name: a command line's option in its place
         '{"docker_image": "--privileged"}',
@@ -190,13 +197,37 @@ def test_a_broken_settings_file_is_not_read_said_and_not_written_over(client, pr
     assert state["broken"][0].endswith(
         "the settings saved in KOLONİ are used, and a save here does not change the file"
     )
-    saved = client.patch(f"/api/projects/{pid}", json={"search_order": "cli"}, headers=OWN)
-    assert saved.status_code == 200 and saved.json()["search_order"] == "cli"
+    saved = client.patch(f"/api/projects/{pid}", json={"docker_network": True}, headers=OWN)
+    assert saved.status_code == 200 and saved.json()["docker_network"] is True
     assert path.read_text(encoding="utf-8") == written
     assert (
         client.post(f"/api/projects/{pid}/koloni/use", json={"asks": {}}, headers=OWN).status_code
         == 422
     )
+
+
+def test_a_folders_search_order_is_not_read_asked_or_written(client, project_dir):
+    """How KOLONİ searches is the app's (0.1.11): a folder's `search_order` - from another machine,
+    or from before - is never read nor asked about, "Use them" cannot set it, and a save leaves it
+    in the file as it is (the user's file: KOLONİ does not tidy it)."""
+    (project_dir / ".koloni").mkdir()
+    path = project_dir / ".koloni" / "settings.json"
+    path.write_text('{"search_order": "cli", "docker_network": true}', encoding="utf-8")
+    project = opened(client, project_dir)
+    assert project["koloni"]["asks"] == {"docker_network": True}
+    # ("Use them" sent with it too - a page of before: it is no name a folder may say, dropped)
+    used = client.post(
+        f"/api/projects/{project['id']}/koloni/use",
+        json={"asks": {"search_order": "cli", "docker_network": True}},
+        headers=OWN,
+    )
+    assert used.status_code == 200 and used.json()["docker_network"] is True
+    assert client.get("/api/settings").json()["search_order"] == "builtin"
+    saved = client.patch(
+        f"/api/projects/{project['id']}", json={"docker_network": False}, headers=OWN
+    )
+    assert saved.status_code == 200
+    assert kept_settings(project_dir) == {"search_order": "cli", "docker_network": False}
 
 
 def test_the_folders_rules_are_read_over_the_saved_ones_and_saved_into_it(client, project_dir):
@@ -281,6 +312,48 @@ def test_a_file_of_the_folder_that_leads_elsewhere_is_neither_read_nor_written(
     assert koloni.instructions(str(project_dir)) == ""
     pid = opened(client, project_dir)["id"]
     assert client.get(f"/api/projects/{pid}/memory").json()["rules"] is None
+
+
+@pytest.mark.parametrize("left", ["nothing", "hard link", "symlink", "folder link"])
+def test_what_is_left_at_the_temp_name_is_not_written_through(project_dir, tmp_path, left):
+    """A security read of 0.1.11: a hard link `.koloni/rules.md.koloni-tmp` to a file outside
+    the project took the rules' text when the page saved them. A link to a folder (a junction
+    on Windows) there is taken away as a link, the folder untouched."""
+    away = tmp_path / "away"
+    outside = away / "outside.txt"
+    away.mkdir()
+    outside.write_bytes(b"THEIRS\n")
+    (project_dir / ".koloni").mkdir()
+    temp = project_dir / ".koloni" / "rules.md.koloni-tmp"
+    if left == "hard link":
+        os.link(outside, temp)  # (no privilege needed)
+    elif left == "symlink":
+        try:
+            os.symlink(outside, temp)
+        except OSError:
+            pytest.skip("this account may not make a link to a file")
+    elif left == "folder link" and sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(away), str(temp))
+    elif left == "folder link":
+        os.symlink(away, temp, target_is_directory=True)
+    koloni.write(str(project_dir), "rules.md", "RULES TEXT")
+    assert outside.read_bytes() == b"THEIRS\n" and os.listdir(away) == ["outside.txt"]
+    assert (project_dir / ".koloni" / "rules.md").read_bytes() == b"RULES TEXT\n"
+    assert not os.path.islink(project_dir / ".koloni" / "rules.md")
+    assert not os.path.lexists(temp)
+
+
+def test_a_folder_at_the_temp_name_is_refused_and_nothing_is_written(project_dir):
+    """The final review of the security read of 0.1.11: a real folder at the temp name cannot be
+    taken away as a link - the write fails closed, with its refusal."""
+    temp = project_dir / ".koloni" / "rules.md.koloni-tmp"
+    (temp / "inside").mkdir(parents=True)
+    with pytest.raises(koloni.Refused, match="could not be written"):
+        koloni.write(str(project_dir), "rules.md", "RULES TEXT")
+    assert (temp / "inside").is_dir()
+    assert not os.path.lexists(project_dir / ".koloni" / "rules.md")
 
 
 def test_the_lead_is_given_the_folders_agents_md_cut_to_the_rules_size(

@@ -12,6 +12,7 @@ from app.db.models import Agent, Command, Compare, FileChange, Run, ToolCall
 from app.judge import injection
 from app.llm.model_client import StepResult
 from app.shell.commands import RECALL_HINT, recallable
+from tests.conftest import named
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_native_agent import native_app, start  # noqa: F401
@@ -108,8 +109,10 @@ def test_a_turns_record_follows_it_and_is_said_the_same_at_every_later_turn(
             ),
             step(call("run_command", {"command": "python -m pytest -q"}, "t1")),
             step(call("run_command", {"command": "git status"}, "g1")),
-            # (Since S1b the end check takes the Lead's own failing pytest - it ran tests - as the
-            # project's and sends it back once: its answer to that round is still the first turn's.)
+            # (The project's test command is the one the Orchestrator named, `python -m pytest -q`
+            # - KOLONİ adopts no agent's run since slice 3b-A. The Lead's own failing run of it,
+            # after its change, stands for the end check's (S1b): the work goes back once, and its
+            # answer to that round is still the first turn's.)
             text("first answer"),
             text("first answer, after the fix round"),
             text("second answer"),
@@ -117,8 +120,12 @@ def test_a_turns_record_follows_it_and_is_said_the_same_at_every_later_turn(
         ],
         executor=executor,
     )
+    named(client, project_dir, "python -m pytest -q")  # (at Full auto: ordinary work, unjudged)
     cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    # (the Lead's runs alone: its failing pytest stood for the end check's, before and after the
+    # fix round, which changed nothing)
+    assert [one for one, _cwd in executor.started] == ["python -m pytest -q", "git status"]
     for words in ("and now?", "and then?"):
         later = client.post(f"/api/conversations/{cid}/messages", json={"content": words}).json()
         snap = wait_run(client, cid, later["run"]["id"])
@@ -328,11 +335,12 @@ def test_a_spawn_result_says_what_the_agent_and_those_it_opened_did_by_the_recor
             ledger.did(session, tester)
         )
         session.execute(mine.values(exit_code=0, output="==== 5 passed ===="))
-        # (Only of a command that is a test run: one that names a test tool may run nothing.)
+        # (Only of a command KOLONİ reads as a test run: one that only names a test tool passed
+        # plainly - no command, no "no need".)
         tests = update(Command).where(Command.agent_id == tester)
         session.execute(tests.values(command="echo pytest"))
         said = ledger.did(session, tester)
-        assert "last test run passed" in said and "no need" not in said
+        assert said.endswith("ran 1 command, last test run passed, 0 web."), said
         session.execute(tests.values(command=r".venv\Scripts\python.exe -m unittest -q"))
         assert "no need to run it again" in ledger.did(session, tester)
         assert "no need to run it again" in ledger.did(session, coder)

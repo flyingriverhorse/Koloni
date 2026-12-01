@@ -1,8 +1,9 @@
-"""herdr's `pane.wait_for_output`, for command_output (28 Nov 2026): wait for a piece of text in a
-command's output - "listening on", "passed" - instead of a step spent on each look. A piece of
-text, never a pattern: Python's `re` can backtrack without end on a pattern an agent writes, and a
-piece of text is found in time linear in the output. Looked for only in what command_output itself
-would hand the agent (its output as it was kept, secrets hidden), after the agent's `since`.
+"""Wait for a piece of text in a command's output, for command_output's `until`.
+As herdr's `pane.wait_for_output` does: "listening on", "passed" - instead of a step spent on each
+look. A piece of text, never a pattern: Python's `re` can backtrack without end on a pattern an
+agent writes, and a piece of text is found in time linear in the output. Looked for only in what
+command_output itself would hand the agent (its output as it was kept, secrets hidden), after the
+agent's `since`.
 """
 
 import asyncio
@@ -73,11 +74,13 @@ async def waited(
     since: object,
     kept: Callable[[], str] | None = None,
 ) -> str:
-    """Looks at `read()` - its output so far, None once it is no longer running - every LOOK
-    seconds until `until` is in it after `since`, it ends, or `seconds` pass: what is said first -
-    never `until` itself (a secret the agent wrote is not said back, unhidden). Ended, what it
-    printed is looked at once more as it was `kept` (on record): "passed", then its end, between
-    two looks - or before the first.
+    """What to tell the agent once `until` is in `read()`'s text after `since`, the command ends,
+    or `seconds` pass, looking every LOOK seconds: the line it was seen in, or why it was not.
+    `read()` gives the output so far, None once the command no longer runs. No answer quotes
+    `until` itself, only the output's own line as kept (a secret the agent wrote is not said back,
+    unhidden). Once it ended, what it
+    printed is looked at once more as it was `kept` (on record), so a "passed" printed just before
+    its end, between two looks or before the first, is still seen.
     shortcut: looked at, not woken by its output; wake on its next piece if a wait is felt."""
     start = since if isinstance(since, int) and not isinstance(since, bool) and since > 0 else 0
     loop = asyncio.get_running_loop()

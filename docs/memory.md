@@ -39,7 +39,7 @@ From the top:
 - At the left, **Facts** (the core) and **Notes** (the journal), and under them **History**, folded.
 - At the right, **Your words**: your preferences, this project's rules and its Project notes, set apart
   from what agents wrote. Only you write them. Under them, which other projects' memory **Search deeper**
-  and **Recall** also look in, with **Change** (Settings › This project › Memory and web).
+  and **Recall** also look in, with **Change** ([the Project page](use/project-page.md#memory)).
 
 ### The cells
 
@@ -193,7 +193,7 @@ Turkish", "never push without asking") - the Orchestrator can keep it for Your p
 only from your own words: the Orchestrator quotes your sentence of that turn, and KOLONİ checks the quote
 is in a sentence of your own prose - never a fenced, `>`-quoted, indented or backticked line (what you
 pasted: an agent's report, a file), an agent's words or a tool's. What then is your setting, **New
-preferences from your words** (Settings › The app › Agents):
+preferences from your words** (Settings › How agents work, under More):
 
 - **Add them, tell me** (the default): your own sentence - never the model's wording, which could turn it
   around - goes into Your preferences at once, and the chat says so: "Added to your preferences: "…"" with
@@ -212,7 +212,7 @@ line you have or that waits already is not kept twice, and at most 3 are kept in
 cannot do it. Your words it came from are kept with it. A line of Your preferences never lets Full auto run
 a command without its card - it can only stop one ([Check what I said first](use/permissions.md#check-what-i-said-first)).
 
-**Automatic notes** are off by default. Switch them on under Settings › This project › Memory and web ›
+**Automatic notes** are off by default. Switch them on under Settings › Memory and web ›
 **Note what the work found, by itself**. After each message's work, a fast model writes at most
 three notes of what it found. That is one more model request after every message, on your plan or
 your bill. These notes go into the journal, signed as that model's. They never go into the core
@@ -239,7 +239,7 @@ closed To-do tasks. Tool output is not searched.
 
 You can also start a deep search from Ctrl+K with **Search in messages**.
 
-**Memory of other projects.** Under Settings › This project › Memory and web › **Also look in the memory of**,
+**Memory of other projects.** On [the Project page](use/project-page.md#memory), under **Also look in the memory of**,
 tick other projects. Their records are found by **Search deeper** and **Recall**, but never given
 to an agent at its start.
 
@@ -325,7 +325,7 @@ who wrote it and when, and its source with its status now. Only facts are export
 file is a copy to read; editing it does not change the memory.
 
 To take everything KOLONİ keeps, memory included, use **Export everything** under
-Settings › The app › Your data. See [Settings](settings.md).
+Settings › Your data. See [Settings](settings.md).
 
 ## FAQ
 

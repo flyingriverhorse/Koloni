@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "koloni-agent"
-version = "0.1.10"
+version = "0.1.11"
 description = "Local-first agent workspace"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -50,8 +50,9 @@ packages = ["app"]
 testpaths = ["tests"]
 markers = ["live: needs a running local model; excluded from verify",
            "no_po: counts model calls the Assistant PO's own request would add to",
-           "judge: Full auto's judge is asked (off in every other test: tests/conftest.py)"]
-addopts = "-m 'not live' -p no:cacheprovider"
+           "judge: Full auto's judge is asked (off in every other test: tests/conftest.py)",
+           "rehearsal: starts two app processes and a stand-in model; CI's upgrade job (-m rehearsal)"]
+addopts = "-m 'not live and not rehearsal' -p no:cacheprovider"
 
 [tool.vulture]
 # CI lint: `python -m vulture` - code nothing calls, where it is 80% sure or more (below, mostly

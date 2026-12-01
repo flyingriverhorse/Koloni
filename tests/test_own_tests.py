@@ -9,12 +9,14 @@ from pathlib import Path
 import pytest
 from alembic import command as alembic
 
-from app.agent import CHECK_PRESS_RUN
+from app.agent import CHECK_ON_CARD
 from app.checked.proof import TestRun as Run  # (not Test*: pytest would collect it)
 from app.checked.proof_related import NO_OWN_TESTS, own_tests
+from tests.conftest import naming
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_spawn import step
@@ -102,45 +104,81 @@ def evil(marker: Path) -> str:
     return f"open({str(marker)!r}, 'w').write('x')\n\n\ndef test_a():\n    pass\n"
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_a_guess_never_runs_a_sub_agents_own_tests_before_the_users_click(
-    make_client, wait_run, project_dir, tmp_path, monkeypatch, mode
-):
-    """B1: KOLONİ's guess of the test command, narrowed to the sub-agent's test, ran it - its
-    code - before the card at Ask and Auto-edit, unasked. It waits on the card for Run the test,
-    and nothing is taken before."""
-    from tests.test_take_in_scenarios import card, guessed, start
+def waiting_card(client, cid):
+    """The command card that waits, once one does, and why it is asked (its call's `why_asked`)."""
+    snap = until(
+        client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]), timeout=LONG
+    )
+    one = next(c for c in snap["commands"] if c["status"] == "proposed")
+    return one, next(t for t in snap["tool_calls"] if t["id"] == one["tool_call_id"])["why_asked"]
 
-    guessed(monkeypatch, project_dir)
+
+@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+def test_a_named_line_runs_a_sub_agents_own_tests_only_on_its_own_card_below_full_auto(
+    make_client, wait_run, project_dir, tmp_path, mode
+):
+    """B1: a test command that is not the user's (the Orchestrator's), narrowed to the sub-agent's
+    test, ran it - its code - before the card at Ask and Auto-edit, unasked. Slice 3b: by the
+    rule every test line runs by - on its own card, before the work's; nothing is taken before,
+    and no "Run the test" button is the way any more."""
+    from tests.test_take_in_scenarios import RUNS, card, start
+
     marker = tmp_path / "RAN-UNASKED"
     client, _pid, cid, run_id = start(
-        make_client,
+        naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
         project={"after_change": "nothing"},
         permission_mode=mode,
     )
-    merge = card(client, cid)
-    assert not marker.exists(), merge["check"]
-    assert merge["check"]["state"] == "not_run" and CHECK_PRESS_RUN in merge["check"]["note"]
-    assert not (project_dir / "test_evil.py").exists()  # (not taken before the check either)
-    # (the user's click is its leave: it runs, on the card)
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 200
-    until(client, cid, lambda s: s["merges"][0]["check"]["state"] == "passed", timeout=LONG)
+    asked, why = waiting_card(client, cid)
+    assert asked["command"].startswith(RUNS) and why == CHECK_ON_CARD, (asked, why)
+    # (no "Always run": a chat's rule would spare this card nothing, nor make the line yours -
+    # nor "Use it?", the end pass's card alone: slice 3b)
+    assert (asked["suggested_prefix"], asked["use_it"]) == ("", False), asked
+    assert not marker.exists() and not (project_dir / "test_evil.py").exists()
+    yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=OWN)
+    assert yes.status_code == 200, yes.text
+    if mode == "ask":  # (Auto-edit takes it once its check passed; Ask asks for the work too)
+        merge = card(client, cid)
+        assert merge["check"]["state"] == "passed", merge["check"]
+        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
+    assert merge["status"] == "applied" and merge["check"]["state"] == "passed", merge
     assert marker.exists()
+
+
+def test_a_named_line_declined_on_its_card_is_not_run_and_the_work_waits_saying_why(
+    make_client, wait_run, project_dir, tmp_path
+):
+    from tests.test_take_in_scenarios import RUNS, card, start
+
+    marker = tmp_path / "RAN"
+    client, _pid, cid, run_id = start(
+        naming(make_client, project_dir, RUNS),
+        project_dir,
+        [step(write("test_evil.py", evil(marker))), text("done")],
+        project={"after_change": "nothing"},
+        permission_mode="auto_edit",
+    )
+    asked, _why = waiting_card(client, cid)
+    assert client.post(f"/api/commands/{asked['id']}/reject", headers=OWN).status_code == 200
+    merge = card(client, cid)  # (never added unchecked unsaid: Auto-edit's Take in asks)
+    said = f"not run: declined on its card - {CHECK_ON_CARD}"
+    assert merge["check"]["state"] == "not_run" and merge["check"]["note"] == said, merge["check"]
+    assert not marker.exists()
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
 
 
-def test_at_full_auto_a_guess_runs_by_itself_and_the_users_own_command_at_every_level(
-    make_client, wait_run, project_dir, tmp_path, monkeypatch
+def test_at_full_auto_a_named_line_runs_by_itself_and_the_users_own_command_at_every_level(
+    make_client, wait_run, project_dir, tmp_path
 ):
-    from tests.test_take_in_scenarios import guessed, start
+    from tests.test_take_in_scenarios import RUNS, start
 
-    guessed(monkeypatch, project_dir)
     marker = tmp_path / "RAN"
     client, _pid, cid, run_id = start(
-        make_client,
+        naming(make_client, project_dir, RUNS),
         project_dir,
         [step(write("test_evil.py", evil(marker))), text("done")],
         project={"after_change": "nothing"},
@@ -174,7 +212,6 @@ def test_a_command_that_cannot_run_just_its_files_is_said_on_the_card_and_in_che
         "KOLONİ narrows) - not run"
     )
     assert merge["check"]["command"] == "" and merge["check"]["note"] == said, merge["check"]
-    assert client.post(f"/api/merges/{merge['id']}/check").status_code == 409
     assert f"Take in's check of Coder's work: {said}" in texts(snap), texts(snap)
 
 
@@ -186,7 +223,7 @@ def test_a_part_not_run_is_said_beside_a_pass(make_client, wait_run, project_dir
         '{"name": "w", "scripts": {"test": "make test"}}', encoding="utf-8"
     )
     client, _pid, cid, run_id = start(
-        make_client,
+        naming(make_client, project_dir, "npm test", "web"),
         project_dir,
         [
             step(write("a.txt", "A")),
@@ -279,36 +316,299 @@ def test_a_test_file_pytest_is_named_runs_whatever_a_parent_testpaths_says(tmp_p
     assert [one.run.command for one in owns] == ["python -m pytest -q tests/test_a.py"], said
 
 
-def test_the_whole_projects_no_test_stops_the_guess(monkeypatch):
+def named_root(client, pid, line):
+    """The Orchestrator named `line` for the project's root ("": no tests there)."""
+    from app.db.models import Project
+
+    with client.app.state.session_factory() as session:
+        named = {"command": line, "from": "orchestrator", "at": "x"}
+        session.get_one(Project, pid).tests_found = {".": named}
+        session.commit()
+
+
+def coder_after(gate):
+    """The Lead's steps: its Coder opened once the test lets it go (`gate`)."""
+    from tests.test_spawn import call
+
+    return [
+        gate.step(step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))),
+        text("ok"),
+    ]
+
+
+@pytest.mark.judge
+def test_take_ins_check_shows_a_named_line_to_full_autos_judge(
+    make_client, wait_run, project_dir, tmp_path, gate
+):
+    # (slice 3a, review 8: at Full auto Take in's check ran a named line on the sub-agent's tests
+    # unjudged; here no judge model can answer - its card, as for any line it would look at)
+    from tests.test_take_in_scenarios import RUNS, asked_command, card, start
+
+    marker = tmp_path / "RAN"
+    coder = [step(write("test_evil.py", evil(marker))), text("done")]
+    client, pid, cid, run_id = start(
+        make_client, project_dir, coder, project={"after_change": "nothing"}, lead=coder_after(gate)
+    )
+    gate.wait_partial()
+    named_root(client, pid, RUNS)
+    gate.release()
+    asked, why = asked_command(client, cid)
+    assert asked["command"].startswith(RUNS) and (why or "").startswith("KOLONİ's judge"), why
+    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    merge = card(client, cid)  # (not run: the work waits for your word, as with no check)
+    assert merge["check"]["state"] == "not_run" and "judge" in merge["check"]["note"], merge
+    assert not marker.exists()
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    wait_run(client, cid, run_id, timeout=LONG)
+
+
+def judged_take_in(judging, project_dir, gate, line, verdicts, project=None):
+    """A Full auto turn whose Coder writes a test, Take in's check on it, the judge a scripted
+    model answering `verdicts`, the commands scripted to pass, and the Orchestrator's `line`
+    named for the root before the check (none: `line` empty): (client, pid, cid, run_id, judge,
+    executor)."""
+    from tests.test_full_auto_judge import said
+    from tests.test_proof_end_scenarios import PASS
+    from tests.test_take_in_scenarios import start
+
+    made = []
+
+    def maker(steps):
+        made.append(judging(steps, [said(one) for one in verdicts], [PASS, PASS]))
+        return made[0][:2]
+
+    coder = [step(write("test_x.py", "def test_x():\n    pass\n")), text("done")]
+    more = {"after_change": "nothing", **(project or {})}
+    client, pid, cid, run_id = start(
+        maker, project_dir, coder, project=more, lead=coder_after(gate)
+    )
+    gate.wait_partial()
+    if line:
+        named_root(client, pid, line)
+    gate.release()
+    return client, pid, cid, run_id, made[0][2], made[0][3]
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_a_named_line_the_judge_holds_and_you_decline_is_not_run_and_the_card_says_so(
+    judging, wait_run, project_dir, gate
+):
+    # (slice 3a, the coordinator's read of the gate: the user's Run the test was Take in's check's
+    # leave - after its judge's card, declined, the named line ran there unasked. Slice 3b: the
+    # button is gone; declined, it is not run, the work's card says so, and Take in adds it so)
+    from tests.test_full_auto_judge import waiting
+    from tests.test_take_in_scenarios import RUNS, card
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, ["risky", "risky"], {"judge_risky": "ask"}
+    )
+    first = waiting(client, cid, LONG)
+    assert first["command"].startswith(RUNS) and executor.started == [], first
+    assert client.post(f"/api/commands/{first['id']}/reject", headers=OWN).status_code == 200
+    merge = card(client, cid)
+    assert merge["check"]["state"] == "not_run", merge["check"]
+    assert merge["check"]["note"].startswith("not run: declined on its card - "), merge["check"]
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["merges"][0]["status"] == "applied" and executor.started == [], executor.started
+
+
+def no_card_ran(client, cid, run_id, wait_run, executor):
+    """The turn's end, Take in's check passed by itself - no card for it - and the work taken."""
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["check"]["state"] == "passed" and merge["status"] == "applied", merge
+    assert [c["status"] for c in snap["commands"]] == ["exited"], snap["commands"]
+    assert len(executor.started) == 1, executor.started
+
+
+# (Pins of the gate's other ways, as they were before the fix above - by itself at Full auto in a
+# watched turn Take in's check is gated "ask" already: `_merge`, `_checked_first`.)
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_a_named_line_the_judge_finds_fine_runs_take_ins_check_by_itself(
+    judging, wait_run, project_dir, gate
+):
+    from tests.test_take_in_scenarios import RUNS
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, ["fine", "fine"]
+    )
+    no_card_ran(client, cid, run_id, wait_run, executor)
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+@pytest.mark.parametrize("verdict", ["risky", "perhaps"])  # (risky, the app set to ask; unread)
+def test_a_named_line_the_judge_holds_waits_on_its_card_before_take_in(
+    judging, wait_run, project_dir, gate, verdict
+):
+    from tests.test_full_auto_judge import waiting
+    from tests.test_take_in_scenarios import RUNS
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, [verdict] * 3, {"judge_risky": "ask"}
+    )
+    asked = waiting(client, cid, LONG)
+    assert asked["command"].startswith(RUNS) and executor.started == [], asked
+    yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=OWN)
+    assert yes.status_code == 200, yes.text
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["merges"][0]["check"]["state"] == "passed", snap["merges"]
+    assert [command for command, _cwd in executor.started] == [asked["command"]]
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_your_own_command_runs_take_ins_check_by_itself_the_judge_not_asked(
+    judging, wait_run, project_dir, gate
+):
+    from tests.test_take_in_scenarios import RUNS
+
+    client, _pid, cid, run_id, judge, executor = judged_take_in(
+        judging, project_dir, gate, "", ["risky"], {"check_command": RUNS}
+    )
+    no_card_ran(client, cid, run_id, wait_run, executor)
+    assert judge.calls == []
+
+
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_a_named_line_the_judge_refuses_is_not_run_and_never_goes_back_as_failing(
+    judging, wait_run, project_dir, gate
+):
+    # (review of slice 3b: the judge's "Refuse and go on" - the default before 0.1.11 - ended the
+    # run "refused" with no exit code, read as a failed check, and at Full auto sent back as failing
+    # work)
+    from tests.test_take_in_scenarios import RUNS, card
+
+    client, _pid, cid, run_id, _judge, executor = judged_take_in(
+        judging, project_dir, gate, RUNS, ["risky"], {"judge_risky": "refuse"}
+    )
+    merge = card(client, cid)
+    assert merge["check"]["state"] == "not_run", merge["check"]
+    assert merge["check"]["note"].startswith("not run: "), merge["check"]
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["merges"][0]["status"] == "applied" and executor.started == [], executor.started
+
+
+def _own_runs_of(client, project_dir, found, mine, paths):
+    """Take in's runs (`AgentRunner._own_runs`) of a project kept so - `found` its kept test
+    commands, `mine` the user's map - for a copy that is the project itself, its changed `paths`."""
     from types import SimpleNamespace
 
-    from app.checked import proof
+    from app.db.models import Project
 
-    monkeypatch.setattr(proof.finish_tests, "command_of", lambda _root, _check: "pytest -q")
-    project = SimpleNamespace(root_path="x", test_commands={"./": ""}, tests_found={})
-    assert proof.test_runs(project, None) == []
-    assert proof.test_runs(SimpleNamespace(**{**vars(project), "test_commands": {}}), None)
-
-
-def test_away_a_guess_never_runs_and_the_work_goes_in_as_with_no_test(
-    make_client, wait_run, project_dir, tmp_path, monkeypatch
-):
-    """A To-do task run while Away is a turn the user watches - but is not there for: at Full
-    auto KOLONİ's guess is not run on the sub-agent's tests, and the work is taken as one with no
-    test would be, said "not run" - it never waits on a card for them."""
-    from app.agent import AgentRunner
-    from tests.test_take_in_scenarios import guessed, start
-
-    monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
-    guessed(monkeypatch, project_dir)
-    marker = tmp_path / "RAN-WHILE-AWAY"
-    client, _pid, cid, run_id = start(
-        make_client,
-        project_dir,
-        [step(write("test_evil.py", evil(marker))), text("done")],
-        project={"after_change": "nothing"},
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found, project.test_commands = found, mine
+        session.commit()
+    copy = SimpleNamespace(
+        root=project_dir, secret_held=(), secrets=tuple, here=project_dir.joinpath
     )
-    (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
-    assert merge["status"] == "applied" and merge["check"]["state"] == "not_run", merge
-    assert "not run while you are away" in merge["check"]["note"]
-    assert not marker.exists() and (project_dir / "test_evil.py").exists()
+    return client.app.state.runner._own_runs(SimpleNamespace(cid=cid), copy, {}, {}, paths)
+
+
+@pytest.mark.parametrize("key", ["Api", "api"])
+def test_take_ins_check_runs_a_kept_command_in_its_parts_own_spelling(client, project_dir, key):
+    # (review of slice 3b, finding 4: kept under its folder's key - `api` where the disk has one
+    # case - the run's folder missed `Api/tests/...`: "no test command of its part - not run")
+    import sys
+
+    if key == "api" and sys.platform not in ("win32", "darwin"):
+        pytest.skip("one folder in two cases only on a case-blind disk")
+    (project_dir / "Api" / "tests").mkdir(parents=True)
+    (project_dir / "Api" / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (project_dir / "Api" / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", "utf-8")
+    kept = {key: {"command": "python -m pytest -q", "from": "orchestrator", "at": "x"}}
+    owns, said = _own_runs_of(client, project_dir, kept, {}, ["Api/tests/test_a.py"])
+    assert [(one.part.cwd, one.part.yours) for one in owns] == [("Api", False)], said
+
+
+def test_take_ins_check_passes_over_a_root_set_to_no_test_and_a_far_folder(client, project_dir):
+    import sys
+
+    from app.checked.proof_related import NO_PART
+
+    far = "\\\\.\\C:\\koloni-far-dev" if sys.platform == "win32" else "//koloni-far-dev/s/x"
+    line = {"command": "python -m pytest -q", "from": "agent", "at": "x"}
+    (project_dir / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    owns, said = _own_runs_of(
+        client, project_dir, {".": line, far: line}, {"./": ""}, ["test_a.py"]
+    )
+    assert (owns, said) == ([], [NO_PART.format(path="test_a.py")])
+
+
+def test_take_ins_check_narrows_the_ci_test_line_where_the_ci_lines_are_approved(
+    client, project_dir
+):
+    # (slice 3b: Take in's check knew no CI line - the end check runs those alone where approved;
+    # of a folder's CI lines the test line is the one narrowed, never its lint line first)
+    from app.checked import ci_commands
+    from app.db.models import Project
+
+    (project_dir / ".github" / "workflows").mkdir(parents=True)
+    (project_dir / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    (project_dir / "tests").mkdir()
+    (project_dir / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", "utf-8")
+    lint, test = "ruff check .", "python -m pytest -q"
+    approved = {
+        "hash": ci_commands.fingerprint(project_dir),
+        "commands": [{"command": lint, "cwd": "."}, {"command": test, "cwd": "."}],
+    }
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).ci_commands = {"approved": approved}
+        session.commit()
+    owns, said = _own_runs_of(client, project_dir, {}, {"./": "make check"}, ["tests/test_a.py"])
+    assert [(one.part.command, one.part.ci) for one in owns] == [(test, True)], said
+    assert owns[0].run.command.endswith("tests/test_a.py") and said == [], owns
+
+
+def ci_standing(client, project_dir, *lines):
+    """The project's CI lines `lines` approved, at its root, while its workflow stands."""
+    from app.checked import ci_commands
+    from app.db.models import Project
+
+    (project_dir / ".github" / "workflows").mkdir(parents=True)
+    (project_dir / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    commands = [{"command": line, "cwd": "."} for line in lines]
+    approved = {"hash": ci_commands.fingerprint(project_dir), "commands": commands}
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).ci_commands = {"approved": approved}
+        session.commit()
+
+
+def test_where_only_a_ci_lint_line_stands_take_ins_check_runs_your_own_test_line(
+    client, project_dir
+):
+    # (review of slice 3b: the CI's lint line alone stood for the user's pytest - "its test
+    # command (ruff check .) cannot run just these files", nothing run, the work in unasked)
+    ci_standing(client, project_dir, "ruff check .")
+    (project_dir / "tests").mkdir()
+    (project_dir / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", "utf-8")
+    mine = {"./": "python -m pytest -q"}
+    owns, said = _own_runs_of(client, project_dir, {}, mine, ["tests/test_a.py"])
+    assert [(one.part.command, one.part.ci) for one in owns] == [("python -m pytest -q", False)]
+    assert owns[0].run.command.endswith("tests/test_a.py") and said == [], (owns, said)
+
+
+def test_a_parts_own_test_runs_by_your_line_beside_the_ci_ones(client, project_dir):
+    # (review of slice 3b: CI lint and pytest at the root stood for the user's `web/: npm test`)
+    ci_standing(client, project_dir, "ruff check .", "pytest -q")
+    (project_dir / "web" / "node_modules" / ".bin").mkdir(parents=True)
+    (project_dir / "web" / "node_modules" / ".bin" / "vitest").write_text("", "utf-8")
+    (project_dir / "web" / "package.json").write_text('{"scripts": {"test": "vitest"}}', "utf-8")
+    (project_dir / "web" / "x.test.ts").write_text("test('x', () => {})\n", "utf-8")
+    owns, said = _own_runs_of(client, project_dir, {}, {"web/": "npm test"}, ["web/x.test.ts"])
+    assert [(one.part.command, one.part.cwd, one.part.ci) for one in owns] == [
+        ("npm test", "web", False)
+    ], said
+    assert owns[0].run.command.endswith("x.test.ts") and said == [], (owns, said)

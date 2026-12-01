@@ -1,5 +1,6 @@
-"""The Scout after a turn (the user, 6-7 Nov): follow-up tasks proposed for the To-do
-list, and at Full auto in a watched turn the Lead's word on them - `PoMixin`."""
+"""The Scout after a turn: follow-up tasks proposed for the To-do list.
+At Full auto, after any turn but a night job's, the Orchestrator's word on them follows -
+`PoMixin`."""
 
 import asyncio
 import logging
@@ -22,6 +23,7 @@ from app.db.models import (
     Topic,
     project_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.judge.masking import masked
 from app.llm import raw
@@ -43,9 +45,10 @@ WHERE = "a To-do proposal of the Scout"
 
 @dataclass(frozen=True)
 class PoTurn:
-    """What `_propose_tasks` needs of a turn that is over: its Lead as it ended, whether the
-    Lead may decide at Full auto (a watched turn of the user's, not a night's),
-    and the providers whose pay-per-token use the user refused in it."""
+    """What `_propose_tasks` needs of a turn that is over.
+    That is its Orchestrator (`lead`) as it ended, whether the Orchestrator may decide at Full
+    auto (any turn but a night job's, `away.job_turn`: a To-do task's too), and the providers
+    whose pay-per-token use the user refused in it."""
 
     lead: Ctx
     decides: bool
@@ -54,6 +57,8 @@ class PoTurn:
 
 @dataclass(frozen=True)
 class _Asked:
+    """What `_po_setup` hands `_propose_tasks`: who is asked, with which words, and where."""
+
     asking: Ctx
     mode: str | None
     record: str
@@ -63,14 +68,15 @@ class _Asked:
     project_id: str
     full: bool
     # The lines of the turn's failed steps (a proposal from them is a bug), and the story of the
-    # turn's topic its proposals go into (0.1.8: the spec's "Scout"); None: of no story.
+    # turn's topic its proposals go into; None: of no story.
     failed: str = ""
     story_id: str | None = None
 
 
 def po_entries(entries: list[Entry], spent: set[str], passed: set[str]) -> list[Entry]:
     """Of `entries`, by name, not those `passed` over or `spent` (no room, a limit, a plan's
-    share) - nor another account of a CLI spent (`another_account_of`)."""
+    share) - nor another account of a CLI spent (`another_account_of`). The rest keep their
+    order."""
     gone = [entry for entry in entries if entry.name in spent]
     return [
         entry
@@ -81,8 +87,13 @@ def po_entries(entries: list[Entry], spent: set[str], passed: set[str]) -> list[
 
 
 class PoMixin:
+    """The Scout of `AgentRunner`: follow-up tasks proposed after a turn, and the Orchestrator's
+    word on them at Full auto."""
+
     def _po_turn(self: "AgentRunner", ctx: Ctx, decides: bool) -> PoTurn:
-        """Taken as the turn ends, while it still holds what it was told."""
+        """The `PoTurn` of a turn, taken as it ends, while it still holds what it was told.
+        Its `refused` are the providers whose pay-per-token use the user refused in the turn
+        (`_paid_word`, `_paid_asked`)."""
         refused = {
             key[1] for key, yes in self._paid_word.items() if key[0] == ctx.run_id and not yes
         }
@@ -90,23 +101,25 @@ class PoMixin:
         return PoTurn(self._ctxs.get(ctx.agent_id, ctx), decides, frozenset(refused))
 
     def _po_later(self: "AgentRunner", turn: PoTurn) -> None:
-        """Once the turn has let go of everything (`execute`'s `finally`): nothing waits for
-        it - not the next turn, nor a compaction. Cancelled with the app; none as it closes."""
+        """Start `_propose_tasks` once the turn has let go of everything (`execute`'s `finally`).
+        Nothing waits for it - not the next turn, nor a compaction. It is cancelled with the app,
+        and none starts as the app closes."""
         if self._closing:
             return
         self._noting.add(task := asyncio.ensure_future(self._propose_tasks(turn)))
         task.add_done_callback(self._noting.discard)
 
     async def _propose_tasks(self: "AgentRunner", turn: PoTurn) -> None:
-        """Where the project has it on (`suggest_tasks`) and the turn did something
-        (`backlog.po_asked`): the first model of its tier (`suggest_tier`) that may be asked
-        now (`_po_model`) is given the turn's record and the open tasks' titles, and proposes
-        at most three follow-up tasks. Each whose words are an agent's or a tool's in the turn
-        goes on the To-do list as proposed, the user's to add (`backlog.proposed`); at Full
-        auto in a watched turn the Lead decides them (`_lead_decides`). Not over the month's
-        budget, past the turn's limit, or while that provider is at work for an agent. It never
-        fails anything: why nothing was proposed is in the log - and, where it was asked, on
-        the turn's record for the canvas (`_po_noted`).
+        """Propose follow-up tasks after a turn, where the app has it on (`suggest_tasks`).
+        The turn must have done something (`backlog.po_asked`). The first model of its tier
+        (`suggest_tier`) that may be asked now (`_po_model`) is given the turn's record and the
+        open tasks' titles, and proposes at most `backlog.PROPOSE_MOST` (3) follow-up tasks.
+        Each whose words are an agent's or a tool's in the turn goes on the To-do list as
+        proposed, the user's to add (`backlog.proposed`); at Full auto, after any turn but a
+        night job's, the Orchestrator decides them (`_lead_decides`). Nothing is asked when the
+        month's budget is over, the turn's limit is past, or that provider is at work for an
+        agent. It never fails anything: why nothing was proposed is in the log - and, where it
+        was asked, on the turn's record for the canvas (`_po_noted`).
         shortcut: with no model of that tier nothing is proposed and no page says why, as with
         `_assess`; say it under the setting if users miss it."""
         ctx = turn.lead
@@ -177,17 +190,20 @@ class PoMixin:
             log.warning("run %s: no To-do proposals: %r", ctx.run_id, exc)
 
     def _po_setup(self: "AgentRunner", session, turn: PoTurn) -> _Asked | None:
+        """What `_propose_tasks` is to ask and of whom; None where nothing is to be asked.
+        That is: no project, the setting off, over the month's budget, a turn that did nothing,
+        past the turn's token limit, or no model that may be asked."""
         ctx = turn.lead
         conversation = session.get_one(Conversation, ctx.cid)
         project = project_of(session, conversation)
         if (
             project is None
-            or not project.suggest_tasks
-            or over_month(session, project)
+            or not app_settings(session).suggest_tasks
+            or over_month(session)
             or not backlog.po_asked(session, session.get_one(Run, ctx.run_id))
         ):
             return None
-        limit = project.turn_token_limit
+        limit = app_settings(session).turn_token_limit
         if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
             return None
         would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
@@ -224,7 +240,7 @@ class PoMixin:
         (`asked_how_hard`), of those the user's word allows now: not down when last looked at,
         refused pay-per-token use in the turn, past its limit, past its plan's step-down share
         or with no room (`_has_room`) - nor, past those last, another account of its CLI
-        (K-claude-hesap, as `Would.pick`)."""
+        (as `Would.pick`)."""
 
         def spent(entry) -> bool:
             return (
@@ -251,7 +267,7 @@ class PoMixin:
                 ),
             ),
             self.providers,
-            project.suggest_tier,
+            app_settings(session).suggest_tier,
         )
 
     def _proposals_added(
@@ -264,9 +280,9 @@ class PoMixin:
     ) -> list[str]:
         """Each on the To-do list, proposed - where the setting is still on, and none like a
         task that is there now (another turn's may have come meanwhile): one dropped is on
-        `po` too. One whose words read like orders (`injection`) is marked so - the Lead adds
-        none of those - and the user warned in its chat. In the turn's story (`story_id`)
-        where it is still open, else a task of no story."""
+        `po` too. One whose words read like orders (`injection`) is marked so - the Orchestrator
+        adds none of those - and the user warned in its chat. In the turn's story (`story_id`)
+        where it is still open, else a task of no story. The result is the new tasks' ids."""
         warned: list[str] = []
         with self._factory() as session:
             project = session.get_one(Project, project_id)
@@ -275,13 +291,14 @@ class PoMixin:
             ] + list(project.po_rejected or [])
             ids = []
             story = stories.open_story(session, story_id, project_id)
-            if not project.suggest_tasks:
+            on = app_settings(session).suggest_tasks
+            if not on:
                 log.info("run %s: To-do proposals dropped: the setting was turned off", ctx.run_id)
                 po.setdefault("dropped", []).extend(
                     {"title": one["title"][:80], "why": "the setting was turned off"}
                     for one in found
                 )
-            for one in found if project.suggest_tasks else []:
+            for one in found if on else []:
                 if like := next(
                     (title for title in titles if backlog.alike(one["title"], title)), None
                 ):
@@ -316,14 +333,15 @@ class PoMixin:
         return ids
 
     async def _lead_decides(self: "AgentRunner", ctx: Ctx, ids: list[str]) -> None:
-        """At Full auto the Lead's model is asked once, with no tools, whether each proposal
-        goes on the To-do list, and why: added ones are todo - started by nobody's word but the
-        user's (`backlog.unseen`) - the rest wait proposed, its word on them shown under
+        """At Full auto the Orchestrator's model is asked once, with no tools, whether each
+        proposal goes on the To-do list, and why: added ones are todo - started by nobody's word
+        but the user's (`backlog.unseen`) - the rest wait proposed, its word on them shown under
         "Decided for you" for the user's OK or Change. Not over the month's budget nor where the
-        Lead's provider has no room; on a CLI only where the user lets the Lead answer while
-        away (a request of their plan, as `_lead_answers`); not where the To-do list runs by
-        itself; never one whose words read like orders. Anything else - no answer it can read
-        included - and they wait for the user."""
+        Orchestrator's provider has no room; on a CLI only where the user lets the Orchestrator
+        answer while away (a request of their plan, as `_lead_answers`); never after a night
+        job's turn (its caller's `PoTurn.decides`); never one whose words read like orders. A
+        CLI that keeps tools of its own is asked through its plain talker where it has one, else
+        not at all. Anything else - no answer it can read included - and they wait for the user."""
         lead = ctx
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -339,7 +357,7 @@ class PoMixin:
             ):
                 return
             mode = mode_of(provider)
-            if mode is not None and project.when_away != "lead":
+            if mode is not None and app_settings(session).when_away != "lead":
                 return
             users = topics.first_line(
                 session.scalar(
@@ -387,8 +405,8 @@ class PoMixin:
     def _po_noted(self: "AgentRunner", ctx: Ctx, po: dict) -> None:
         """The Scout's request after `ctx`'s turn, as it went, on the turn's record for
         the canvas (`Run.po`, `PoOut`): `po` over what is there. Never fails what comes after
-        it (the proposals announced, the Lead's word): a chat deleted meanwhile has no run, and
-        a busy database only loses the node."""
+        it (the proposals announced, the Orchestrator's word): a chat deleted meanwhile has no
+        run, and a busy database only loses the node."""
         try:
             with self._factory() as session:
                 run = session.get(Run, ctx.run_id)
@@ -402,10 +420,10 @@ class PoMixin:
             log.warning("run %s: the Scout's request not on its record: %r", ctx.run_id, exc)
 
     def _has_room(self: "AgentRunner", session, provider: Provider, project: Project) -> bool:
-        """Whether KOLONİ may spend a request on `provider` for the project now: under its month's
-        budget and the provider's own limit, and its plan not known to be used up."""
+        """Whether KOLONİ may spend a request on `provider` for the project now: under the month's
+        budget (KOLONİ's) and the provider's own limit, and its plan not known to be used up."""
         return (
-            not (over_month(session, project) or past_its_limit(session, provider))
+            not (over_month(session) or past_its_limit(session, provider))
             and has_room(
                 session, provider, self.providers.limits.last(provider), never_ran_is_room=True
             )
@@ -416,10 +434,11 @@ class PoMixin:
         self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, messages: list[dict]
     ) -> tuple[str, Any] | None:
         """`messages` asked of `asking`'s model once, with no tools, as KOLONİ's own request in
-        `ctx`'s turn (`_own_request`), in the summariser's time. What it said, its thinking
-        taken off, and the answer as on record (what it spent); None, asking nothing, where an
-        agent is at work on that provider now: the user's turn comes first, and this takes no
-        place.
+        `ctx`'s turn (`_own_request`), in the summariser's time (`earlier.SUMMARISER_SECONDS`).
+        What it said, its thinking taken off, and the answer as on record (what it spent); None,
+        asking nothing, where an agent is at work on that provider now: the user's turn comes
+        first, and this takes no place. A request that fails or times out is recorded as sent,
+        not heard out, and the error propagates.
         shortcut: only looked at as it starts - an agent of a turn started meanwhile shares the
         provider with it; queue it behind them if a busy local server is seen to slow."""
         if any(

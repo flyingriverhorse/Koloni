@@ -1,4 +1,4 @@
-import { CaretDown, FolderSimple, X } from '@phosphor-icons/react'
+import { CaretDown, FolderSimple, GearSix, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, api, errorText } from '../api/client'
 import type { Conversation, FolderBrowse, Folders, ListedConversation, Project, ProjectMap } from '../api/types'
@@ -26,10 +26,22 @@ interface Props {
   /** The part of the main folder its agents work in (null: all of it). Throws ApiError with why not. */
   onPart: (part: string | null) => Promise<void>
   /** A new chat in this folder (null: none), opened. */
-  onNew: (projectId: string | null) => Promise<void>
+  onNew: (projectId: string | null) => Promise<unknown>
   /** A folder of the disk made a project. Throws ApiError with why not. */
   onOpenFolder: (path: string) => Promise<Project>
   onBrowse: (path: string | null) => Promise<FolderBrowse>
+  /** ⚙ beside the button (0.1.11): the main folder's Project page in a window - a plain chat's runs without asking. */
+  onProjectPage?: () => void
+}
+
+/** ⚙ beside the folder button: the Project page's window - for a chat with no folder, its runs without asking. */
+function PageGear({ plain, onOpen }: { plain: boolean; onOpen: () => void }) {
+  const name = plain ? 'Runs without asking in this chat' : 'Project page'
+  return (
+    <button type="button" className="icon-btn folder-page-button" aria-label={name} title={name} onClick={onOpen}>
+      <GearSix size={14} aria-hidden />
+    </button>
+  )
 }
 
 /** Where a path's folder is: the parent of `C:\a\b` is `C:\a`, of `C:\a` the drive `C:\`, of `/a` the root. */
@@ -309,6 +321,7 @@ export function FolderButton({
   onNew,
   onOpenFolder,
   onBrowse,
+  onProjectPage,
 }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const [changing, setChanging] = useState(false)
@@ -441,7 +454,6 @@ export function FolderButton({
     <>
       <button
         ref={button}
-        id="folder-button"
         type="button"
         className="folder-button"
         aria-expanded={open}
@@ -459,6 +471,9 @@ export function FolderButton({
         {count > 0 && <span className="tag tag-accent">+{count}</span>}
         <CaretDown size={11} aria-hidden />
       </button>
+      {/* 0.1.11: the main folder's Project page, in a window over the chat; a chat with no folder has none - its own
+          runs without asking instead. */}
+      {onProjectPage && <PageGear plain={!project} onOpen={onProjectPage} />}
       {dialog()}
       {browsing !== false && (
         <FolderBrowser

@@ -5,13 +5,16 @@ cannot ask for one."""
 import contextlib
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 
 from app.agent import Ctx
 from app.extensions import skills
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_skill_scenarios import ORIGIN, SKILL_MD, add, give
@@ -120,6 +123,31 @@ def test_no_link_of_any_kind_is_followed_or_copied(tmp_path):
     assert all(b"HIDDEN" not in data for data in found.contents.values())
 
 
+def test_what_is_not_a_regular_file_is_not_opened(tmp_path):
+    """A security read of 0.1.11: a file was judged regular only once opened - a folder (here),
+    and on Linux and macOS a FIFO (`open` waits on it) or a socket (`open` fails), was opened."""
+    folder = folder_of(tmp_path / "skill", {"SKILL.md": SKILL_MD, "sub/x.txt": "x"})
+    assert skills._bytes(folder.resolve(), folder / "sub", skills.MAX_BYTES) is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no FIFO on Windows")
+def test_a_fifo_in_the_folder_is_skipped_and_holds_nothing(tmp_path):
+    """A security read of 0.1.11: `open` waited on a FIFO in a skill's folder for ever (a server
+    thread). Read in a thread of its own: a wait fails here instead of holding the run."""
+    folder = folder_of(tmp_path / "skill", {"SKILL.md": SKILL_MD})
+    os.mkfifo(folder / "pipe")
+    found = []
+    reader = threading.Thread(target=lambda: found.append(skills.read(folder)), daemon=True)
+    reader.start()
+    reader.join(scaled(10))
+    held = reader.is_alive()
+    if held:  # (a writer that comes and goes lets it go)
+        with contextlib.suppress(OSError):
+            os.close(os.open(folder / "pipe", os.O_WRONLY | os.O_NONBLOCK))
+    assert not held, "reading the skill waited on its FIFO"
+    assert found[0].files == ["SKILL.md"] and "pipe" in found[0].shown()["skipped"]
+
+
 @pytest.mark.parametrize("name", ["$(echo pwned).py", "‘quoted’.py", "a;b.sh", "`x`.js"])
 def test_a_script_whose_name_could_run_code_is_refused(tmp_path, name):
     with pytest.raises(skills.SkillError, match="script"):
@@ -199,7 +227,8 @@ def test_the_routes_are_the_app_s_own_and_unknown_skills_are_refused(
         client.patch(f"/api/skills/{skill['id']}", json={"scripts_run_unasked": False}).status_code
         == 403
     )
-    assert client.patch(f"/api/roles/{coder}", json={"skills": ["tidy"]}).status_code == 403
+    refused = client.patch(f"/api/roles/{coder}", json={"skills": ["tidy"]}, headers=NO_ORIGIN)
+    assert refused.status_code == 403
     unknown = client.patch(f"/api/roles/{coder}", json={"skills": ["nope"]}, headers=ORIGIN)
     assert unknown.status_code == 422
     assert give(client, "Coder", "tidy")["skills"] == ["tidy"]

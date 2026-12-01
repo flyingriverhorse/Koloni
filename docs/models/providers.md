@@ -88,7 +88,7 @@ The **Models** tab lists the models that agents and you can pick, at most 30. Ea
 Open a row for more, such as **Its note for agents** (what the model is for, up to 120 characters)
 and **Used in 30 days**. Each change saves at once.
 
-**Add a model** adds one by name. **Fill from the catalogue** proposes a list: your rows first, then
+**Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused where a provider's, a chat's, a role's (its **Try first** list too), a Compare side's or a knowledge's model is saved, and **Fill from the catalogue** and a server's list skip it; a name already saved that starts so is not changed, but nothing is started with it - agents are not offered it. A role run inside Claude Code is given its model only where that model may run: on the provider's list where **Never run a model that is not on this list** is ticked, and switched on). **Fill from the catalogue** proposes a list: your rows first, then
 what the provider lists with your key, then the bundled models.dev catalogue's models, with their
 details; nothing changes until you press **Save these models**. At the top of
 the page, **Update catalogue** downloads a newer catalogue, and **Keep the catalogue fresh** lets

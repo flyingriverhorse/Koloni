@@ -2,12 +2,14 @@
 Split from test_away_push.py (file size); the helpers are imported from there."""
 
 import asyncio
+import sys
 
 import pytest
 from sqlalchemy import select
 
 from app import judge
 from app.agent.away_branch_mixin import (
+    CHECKS_NOT_GREEN,
     JUDGE_NONE,
     JUDGE_OFF,
     JUDGE_READ,
@@ -21,7 +23,9 @@ from app.agent.away_branch_mixin import (
     STOPPED_TURN,
     WORDS_MOVED,
 )
+from app.checked import test_found
 from app.db.models import AwayRun, BacklogTask, Project, Provider, Run, now
+from app.llm import raw
 from app.llm.model_client import ModelUnavailable
 from tests.keyed import OWN
 from tests.test_agent_writes import edit, write
@@ -42,6 +46,7 @@ from tests.test_away_push import (
     git_calls,
     judge_asked,
     judged_by,
+    kept_as_a_provider_key,
     koloni_said,
     on_origin,
     project_is,
@@ -212,9 +217,9 @@ def judge_on(*answers, kind="claude_cli", model="haiku", then=None, **more):
 
 
 def at_its_defaults(client):
-    with client.app.state.session_factory() as session:
-        (project,) = session.scalars(select(Project)).all()
-        return (project.full_auto_judge, project.judge_words, project.full_auto_check)
+    """The app's judge settings (every project's since 0.1.11)."""
+    own = client.get("/api/settings").json()
+    return (own["full_auto_judge"], own["judge_words"], own["full_auto_check"])
 
 
 @pytest.mark.no_po
@@ -238,6 +243,38 @@ def test_a_measured_judge_reads_the_users_words_in_an_ordinary_project(
     assert (row["decision"], row["by"]) == ("run", "koloni"), row
     assert row["result"].endswith(JUDGE_READ.format(quote="Then push it.")), row
     assert on_origin(origin, job["branch"]["name"])
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("kept", "given"),
+    [("abc12345", "xyzabc12345"), ("xyzabc12", "abc12345")],
+    ids=["one_inside_the_other", "sharing_a_middle"],
+)
+def test_the_quote_of_your_words_hides_a_kept_key_and_a_secret_of_the_job_whole(
+    make_client, wait_run, repo, nothing_elsewhere, monkeypatch, kept, given
+):
+    """A key KOLONİ keeps and a secret the job's process has (its environment's) that overlap in
+    your words: the sentence the judge rested on shows one `***` for both, nothing of either."""
+    monkeypatch.setenv("KOLONI_TEST_API_TOKEN", given)
+    said = "Change the greeting. Then push it, my key token xyzabc12345 end."
+
+    def keep(client):
+        kept_as_a_provider_key(client, kept)
+        raw.read_again()
+
+    client, done, _job, _origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        task={"title": "greet", "detail": said},
+        known=judge_on(answer("yes", "Then push it"), then=keep),
+    )
+    row = row_now(client, done)
+    assert (row["decision"], row["by"]) == ("run", "koloni"), row
+    quote = "Then push it, my key token *** end."
+    assert row["result"].endswith(JUDGE_READ.format(quote=quote)), row["result"]
 
 
 @pytest.mark.no_po
@@ -509,3 +546,52 @@ def test_a_whole_sentence_of_the_task_in_both_still_asks(
     row = row_now(client, done)
     assert row["decision"] == "run" and on_origin(origin, job["branch"]["name"]), row
     assert row["result"].endswith(JUDGE_READ.format(quote="Then push it.")), row
+
+
+# 0.1.11, slice 1: the checks the night's push needs are green only where each pass was counted, or
+# is the user's own command - a command KOLONİ saved that no Always covers needs its count.
+QUIET = "print('all good')\n"
+COUNTED = "print('===== 1 passed in 0.01s =====')\n"
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize(
+    ("check", "pushed"), [(QUIET, False), (COUNTED, True)], ids=["no_count", "counted"]
+)
+def test_a_saved_commands_pass_by_exit_code_alone_holds_the_nights_push(
+    make_client, wait_run, repo, check, pushed
+):
+    command = f"{sys.executable} saved_check.py"
+
+    def committed(repo):
+        (repo / "saved_check.py").write_text(check)
+        git_run(repo, "add", "saved_check.py")
+        git_run(repo, "commit", "-qm", "a check KOLONİ saved")
+        git_run(repo, "push", "-q", "origin", "main")
+
+    def saved_then_judged(client):
+        with client.app.state.session_factory() as session:
+            for project in session.scalars(select(Project)):
+                project.tests_found = {".": {"command": command, "from": "orchestrator", "at": "x"}}
+            session.commit()
+        judged_by(answer("yes", PUSH_IT["detail"]))(client)
+
+    client, done, job, origin = asked_night(
+        make_client,
+        wait_run,
+        repo,
+        [git_asks(), *STEPS],
+        before=committed,
+        known=saved_then_judged,
+        check_command=None,
+    )
+    messages = chat(client, job["conversation_id"])["messages"]
+    rows = [r["text"] for m in messages if m["role"] == "checked" for r in m["checked"]]
+    if pushed:
+        assert job["branch"]["checks"] == "green", (job, rows)
+        row = row_now(client, done)
+        assert row["decision"] == "run" and on_origin(origin, job["branch"]["name"]), (row, rows)
+    else:
+        assert job["branch"]["checks"] == "not complete", (job, rows)
+        waits_because(client, done, job, origin, CHECKS_NOT_GREEN.format(verdict="not complete"))
+        assert any(one.endswith(test_found.NO_COUNT) for one in rows), rows

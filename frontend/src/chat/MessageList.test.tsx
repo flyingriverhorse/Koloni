@@ -99,7 +99,6 @@ test('a checked message is not drawn as a KOLONİ line above the answer', () => 
       state: 'passed' as const,
       text: 'Tests passed: pytest -q - 4 passed',
       command: 'pytest -q',
-      guessed: false,
       started_at: null,
     },
   ]
@@ -181,7 +180,7 @@ test('a message not sent, held back over the budget, is sent on the user’s wor
   const sendAgain = vi
     .fn()
     .mockRejectedValueOnce(
-      new ApiError(409, "this project is over this month's budget (10.50 of 10.00 USD): say to go on over it"),
+      new ApiError(409, "KOLONİ is over this month's budget (10.50 of 10.00 USD): say to go on over it"),
     )
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce(new ApiError(409, 'only a message of yours that was never sent can be sent'))
@@ -692,7 +691,7 @@ test('K-r152: a team whose lead failed at once is not "ready" in the line', () =
 
 test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ’s record under it; KOLONİ’s frame of it is not shown', async () => {
   const report =
-    'Docs lead finished.\n\n### Summary\n\nI wrote **setup.md** for new users. It has three parts.\n\n```\nnpm start\n```\n\nWhat it did, from KOLONİ\'s record: read 2 files, wrote 1 ("setup.md"), ran 0 commands'
+    'Docs lead finished.\n\n### Summary\n\nI wrote **setup.md** for new users. It has three parts.\n\n```\nnpm start\n```\n\nWhat it did, from KOLONİ\'s record: read 2 files, wrote 1 ("setup.md"), ran 0 commands, 0 web.'
   const frame =
     'KOLONİ, of your spawn_agent for Docs lead (failed): what came of it follows, as a message from Docs lead.'
   const said = (id: string, content: string, from: string | null): Message => ({
@@ -710,7 +709,7 @@ test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ�
     messages: [
       userMessage('r', 'x'),
       said('k', frame, null),
-      said('n', report, 'd'),
+      { ...said('n', report, 'd'), record: report.split('\n').at(-1) },
       said('s', 'Which **file**?', 'd'),
       assistantMessage('m', 'r', 'All done.'),
     ],
@@ -720,18 +719,18 @@ test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ�
   const head = screen.getByRole('button', { name: /Docs lead · done · I wrote setup\.md for new users\.$/ })
   expect(head).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByText('npm start')).toBeNull()
-  expect(screen.getByText(/^What it did, from KOLONİ's record: read 2 files/)).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'What it did · from KOLONİ’s record' })).toHaveTextContent(/^read 2 files/)
   await userEvent.click(head)
   expect(screen.getByRole('heading', { name: 'Summary' })).toBeInTheDocument()
   expect(screen.getByText('npm start')).toBeInTheDocument()
-  expect(screen.getAllByText(/^What it did, from KOLONİ's record/)).toHaveLength(1)
+  expect(screen.getAllByRole('list', { name: /^What it did/ })).toHaveLength(1)
   // A short message is not folded: its markdown is drawn.
   expect(screen.getByText('file').tagName).toBe('STRONG')
 })
 
 test('K-r152: a failed report’s line says its name once, then why', () => {
-  const failed =
-    "Web app lead failed: the model said no tokens\n\nWhat it did, from KOLONİ's record: read 0 files, wrote 0, ran 0 commands"
+  const did = "What it did, from KOLONİ's record: read 0 files, wrote 0, ran 0 commands"
+  const failed = `Web app lead failed: the model said no tokens\n\n${did}`
   const state = convState({
     runs: [run('r', 'running')],
     agents: [
@@ -740,7 +739,7 @@ test('K-r152: a failed report’s line says its name once, then why', () => {
     ],
     messages: [
       userMessage('r', 'x'),
-      { ...assistantMessage('n', 'r', failed), role: 'agent', agent_id: 'r', from_agent_id: 'w' },
+      { ...assistantMessage('n', 'r', failed), role: 'agent', agent_id: 'r', from_agent_id: 'w', record: did },
     ],
   })
   render(<MessageList {...handlers} state={state} />)
@@ -759,6 +758,7 @@ test('B-362: an answer KOLONİ hands on as data is folded, with its real line br
     role: 'agent',
     agent_id: 'r',
     from_agent_id: 'c',
+    by_koloni: true, // (the server's mark: KOLONİ wrote it - team_requests `by_koloni`)
   })
   const state = convState({
     runs: [run('r', 'running')],

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from app.db.models import Project
+from app.db.settings_models import AppSettings
 
 USUAL = Path(__file__).resolve().parents[1] / "frontend/src/shell/sections/usual.ts"
 
@@ -18,7 +19,9 @@ def _page_defaults() -> dict[str, object]:
 
 
 def _model_default(name: str) -> object:
-    default = Project.__table__.columns[name].default
+    # (0.1.11: How agents work's and When you're asked's are the app's, `AppSettings`)
+    columns = Project.__table__.columns
+    default = (columns if name in columns else AppSettings.__table__.columns)[name].default
     if default is None:
         return None
     return default.arg(None) if callable(default.arg) else default.arg

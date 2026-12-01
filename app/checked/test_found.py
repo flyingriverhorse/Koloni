@@ -1,10 +1,8 @@
-"""S1b (kanıtlı bitiş, plan decisions 9 and 11), what needs no model: the counts a test runner's
-summary gives, which line of an agent's or a model's may be tried as a project's test command, and
-what the one look for one is told of the project - its layout, its test files, its notes - and how
-its answer is read. The runner's part: `FoundMixin`."""
+"""What needs no model of the test command KOLONİ runs: the counts a test runner's summary gives,
+the folder a kept command is kept under, and the test commands the Orchestrator names, read as data.
+The runner's part: `FoundMixin`."""
 
 import json
-import os
 import re
 import sys
 from collections.abc import Callable
@@ -13,7 +11,7 @@ from typing import NamedTuple
 
 from app.checked import ledger
 from app.shell.commands import plain
-from app.workspace import secret_in_project
+from app.workspace import far_or_device
 
 
 class Counts(NamedTuple):
@@ -26,6 +24,7 @@ class Counts(NamedTuple):
 
     @property
     def total(self) -> int:
+        """Every test counted: passed, failed and skipped."""
         return self.passed + self.failed + self.skipped
 
     @property
@@ -35,6 +34,7 @@ class Counts(NamedTuple):
 
 
 def _n(found: re.Match, name: str) -> int:
+    """The named group `name` of `found` as a number; 0 where it matched nothing."""
     return int(found.group(name) or 0)
 
 
@@ -45,6 +45,8 @@ def _words(text: str, word: str) -> int:
 
 
 def _pytest_like(text: str) -> Counts | None:
+    """The counts of the last line that sums a run up as pytest does ("3 failed, 10 passed"), errors
+    counted as failed; None where no line does."""
     lines = [line for line in text.splitlines() if ledger.SUMS_UP.search(line)]
     if not lines:
         return None
@@ -57,6 +59,7 @@ def _pytest_like(text: str) -> Counts | None:
 
 
 def _vitest(text: str) -> Counts | None:
+    """vitest's counts, from its last "Tests  N ..." line; None where there is none."""
     found = [line for line in text.splitlines() if re.match(r"\s*Tests\s{2,}\d", line)]
     return (
         None
@@ -72,6 +75,9 @@ _GO_NONE = re.compile(r"\[(?:build failed|setup failed|no tests to run)\]")
 
 
 def _go(text: str) -> Counts | None:
+    """go test's counts: its tests by their `--- PASS` / `--- FAIL` / `--- SKIP` lines, else its
+    packages by their `ok` and `FAIL` lines (not one that did not build or set up, or had no tests
+    to run); None where there are neither."""
     tests = tuple(
         len(re.findall(rf"^\s*--- {word}", text, re.M)) for word in ("PASS", "FAIL", "SKIP")
     )
@@ -86,6 +92,8 @@ def _go(text: str) -> Counts | None:
 
 
 def _cargo(text: str) -> Counts | None:
+    """cargo test's counts, every "test result:" line summed (ignored ones as skipped); None where
+    there is none."""
     found = re.findall(r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", text)
     if not found:
         return None
@@ -118,6 +126,9 @@ def _unittest(text: str) -> Counts | None:
 
 
 def _last(pattern: str, make: Callable[[re.Match], Counts]) -> Callable[[str], Counts | None]:
+    """A reader of a text's last match of `pattern`, made into counts by `make`; it gives None where
+    nothing matches."""
+
     def read(text: str) -> Counts | None:
         found = list(re.finditer(pattern, text))
         return make(found[-1]) if found else None
@@ -200,9 +211,9 @@ PARSERS: tuple[tuple[Callable[[str], Counts | None], bool], ...] = (
 
 
 def counts(output: str, command: str = "") -> Counts | None:
-    """What a run's output counts, by the first runner whose summary it holds - pytest's own first
-    where the command is pytest's; None: none known - the run is judged by its exit code alone,
-    and says so. Its colours aside (`commands.plain`: CL-316)."""
+    """What a run's output counts, by the first runner whose summary it holds (pytest's own first
+    where the command is pytest's); None: none known, so the run is judged by its exit code alone,
+    and says so. Its colours are set aside (`commands.plain`)."""
     output = plain(output)
     tail = output[-4000:]
     read = ledger.read_test(command) if command else None
@@ -218,87 +229,176 @@ def counts(output: str, command: str = "") -> Counts | None:
     )
 
 
-MOST_LINE = 200  # characters of a command line tried
-# Plan decision 11 / review of S1b: the only lines of an agent's or the look's that are tried as the
-# project's test command - the forms KOLONİ's own guesses take, each with at most `-q` or `-v`.
-# Nothing else: no prefix, no shell, no option with a value, no path, no file of tests.
-TRIED = frozenset(
-    {
-        "pytest",
-        "python -m pytest",
-        "npx vitest run",
-        "npx jest",
-        "npm test",
-        "yarn test",
-        "pnpm test",
-        "bun test",
-        "tox",
-        "nox",
-        "go test ./...",
-        "cargo test",
-        "dotnet test",
-        "mvn test",
-        "gradle test",
-        "./gradlew test",
-        "bundle exec rspec",
-        "composer test",
-        "vendor/bin/phpunit",
-        "mix test",
-        "swift test",
-        "ctest",
-        "ctest --test-dir build",
-        "make test",
-    }
+def ran_some(counts: dict | None) -> bool:
+    """Whether a row's counts (`Counts._asdict()`, read from what its runner printed - not checked
+    against anything) say a test ran, one that passed or failed: a pass counted so needs nothing
+    more to be green; none read, or a count of none that ran ("OK (0 tests, 0 assertions)"), is no
+    count."""
+    return counts is not None and counts["passed"] + counts["failed"] > 0
+
+
+# An uncounted pass is green only for the user's own command - said where it is not.
+NO_COUNT = (
+    " - KOLONİ read no count from this runner, so the checks are not complete: make the command "
+    "yours on the project map and its exit code is enough"
 )
+# ...and one whose runner counted no test that ran ("OK (0 tests)"): a count was read - no advice.
+RAN_NONE_COUNTED = " - its runner counted no test that ran, so the checks are not complete"
 
 
-def tryable(command: str) -> bool:
-    """Whether a line that is not the user's may be tried, and saved, as the project's test
-    command: exactly one of `TRIED`, at most `-q` or `-v` after it - single-spaced (a newline
-    or a tab would make it two commands, or another, where it is run as saved)."""
-    words = command.split()
-    if len(command) > MOST_LINE or len(words) > 6 or command != " ".join(words):
-        return False
-    if words and words[-1] in ("-q", "-v"):
-        words = words[:-1]
-    return " ".join(words) in TRIED
+def unread(counts: dict | None) -> str:
+    """What a pass of a command that is not the user's own says where its counts show no test
+    that ran (`ran_some`): none read (`NO_COUNT`), a count of none (`RAN_NONE_COUNTED`); "" else."""
+    return "" if ran_some(counts) else NO_COUNT if counts is None else RAN_NONE_COUNTED
+
+
+def unread_of(text: str) -> str:
+    """Which of the two a row's text ends with ("" neither): kept where its line is said anew."""
+    return next((one for one in (NO_COUNT, RAN_NONE_COUNTED) if text.endswith(one)), "")
+
+
+MOST_LINE = 200  # characters of a command line run
 
 
 MOST_SAID = 5
 
 
-def said_runs(said: str, root: Path) -> tuple[list[tuple[str, str]], int]:
-    """The look's answer as data: `{"tests": [{"command", "folder"}]}` (in a code fence or not) -
-    each a tryable line in a folder inside the project that is there, at most MOST_SAID; and how
-    many more it named that are not (never tried: not one of `TRIED`, or not in the project)."""
-    found = re.search(r"\{.*\}", said, re.S)
-    try:
-        given = json.loads(found.group(0)) if found else {}
-    except ValueError:
-        return [], 0
-    tests = given.get("tests") if isinstance(given, dict) else None
-    out: list[tuple[str, str]] = []
-    named = 0
-    for one in tests if isinstance(tests, list) else []:
+# Why a test command the Orchestrator named is not taken - said, never run.
+NOT_A_LIST = 'not a list of {"command", "folder"}'
+NOT_AN_ENTRY = 'not {"command", "folder"}'
+EMPTY = "no command in it"
+NOT_ONE_LINE = f"not one plain line of at most {MOST_LINE} characters"
+NOT_INSIDE = "its folder is not a folder inside the project"
+ONE_A_FOLDER = "one test command a folder"
+TOO_MANY = f"at most {MOST_SAID} test commands"
+MOST_WHAT = 60  # characters of what is left out, said
+MOST_READ = 32_000  # characters of an answer's JSON read
+
+
+def named(tests: object, root: Path) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """The test commands the Orchestrator named (`run_checks`' `tests`, or its answer to KOLONİ's
+    question) as data: the (command, folder)s taken - each one printable line of at most MOST_LINE
+    characters, run as it is written, in a folder inside the project (`inside`, "." the root), one
+    a folder, at most MOST_SAID - and the (what, why)s left out, a few rows at most. Never
+    raises."""
+    if not isinstance(tests, list):
+        return [], [(what_of(tests), NOT_A_LIST)]
+    taken: list[tuple[str, str]] = []
+    left: list[tuple[str, str]] = []
+    for one in tests[: 2 * MOST_SAID]:
         command = one.get("command") if isinstance(one, dict) else None
         folder = one.get("folder", ".") if isinstance(one, dict) else None
-        named += isinstance(command, str)
-        if (
-            isinstance(command, str)
-            and isinstance(folder, str)
-            and tryable(command.strip())
-            and ((place := inside(root, folder)) is not None)
-        ):
-            out.append((" ".join(command.split()), place))
-    return out[:MOST_SAID], named - len(out[:MOST_SAID])
+        if not isinstance(command, str) or not isinstance(folder, str):
+            left.append((what_of(command if isinstance(command, str) else one), NOT_AN_ENTRY))
+            continue
+        line = command.strip()
+        # (a quote: no key `FoundMixin` can keep it under)
+        place = inside(root, folder) if folder.isprintable() and '"' not in folder else None
+        why = _why_not(line, place, taken)
+        if why or place is None:
+            left.append((what_of(line), why or NOT_INSIDE))
+        else:
+            taken.append((line, place))
+    if len(tests) > 2 * MOST_SAID:
+        left.append((f"{len(tests) - 2 * MOST_SAID} more", TOO_MANY))
+    return taken, left
+
+
+def _why_not(line: str, place: str | None, taken: list[tuple[str, str]]) -> str | None:
+    # (blank, or the question's own `"..."` echoed - but "" a part's "no tests", never the root's)
+    """Why a named command is left out: empty, not one plain line, not inside the project, a second
+    one for its folder, or past MOST_SAID; None: it is taken."""
+    if not any(one.isalnum() for one in line) and (line or place in (None, ".")):
+        return EMPTY
+    if len(line) > MOST_LINE or not line.isprintable():  # (a newline, a NUL, U+2028: no line)
+        return NOT_ONE_LINE
+    if place is None:
+        return NOT_INSIDE
+    if any(folder_key(folder) == folder_key(place) for _command, folder in taken):
+        return ONE_A_FOLDER
+    return TOO_MANY if len(taken) >= MOST_SAID else None
+
+
+def what_of(value: object) -> str:
+    """What was left out, as one short printable line: a command quoted (its control characters
+    escaped), anything else by its kind."""
+    if not isinstance(value, str):
+        return (
+            "an object"
+            if isinstance(value, dict)
+            else "a list"
+            if isinstance(value, list)
+            else "a value"
+        )
+    shown = value[: 4 * MOST_WHAT]
+    shown = shown if shown.isprintable() else repr(shown)[1:-1]
+    return f'"{shown[:MOST_WHAT]}"' + ("…" if len(shown) > MOST_WHAT else "")
+
+
+def named_in(said: str) -> object | None:
+    """The `tests` of the Orchestrator's answer to KOLONİ's question: its JSON from the first `{` to
+    the last `}` (in a code fence or not), at most MOST_READ characters. None where none can be
+    read: no JSON, broken, nested past what json reads, or no "tests" in it; never the "no tests" of
+    an empty list."""
+    start, end = said.find("{"), said.rfind("}")
+    if start < 0 or end <= start or end - start >= MOST_READ:
+        return None
+    try:
+        given = json.loads(said[start : end + 1])
+    except (ValueError, RecursionError):
+        return None
+    return given.get("tests") if isinstance(given, dict) else None
+
+
+def green_forgotten(green: dict, found: dict, yours: dict) -> dict:
+    """The project's last green runs (`Project.tests_green`, by "<folder> <command>") once KOLONİ
+    forgets the commands it kept (`found`: Settings' Forget it): theirs go, so no later name is held
+    to a count that is no longer its folder's; never one of the user's own map commands (`yours`:
+    `Project.test_commands`).
+    shortcut: a folder named with a space keeps its run."""
+
+    def at(folder: str, command: object) -> tuple[str, object]:
+        return folder_key(folder.removeprefix("./").rstrip("/") or "."), command
+
+    gone = {at(where, one.get("command")) for where, one in found.items() if isinstance(one, dict)}
+    gone -= {at(part, line) for part, line in yours.items()}
+    return {key: run for key, run in green.items() if at(*key.partition(" ")[::2]) not in gone}
 
 
 def folder_key(folder: str) -> str:
     """A folder of the project as the key a saved test command is kept under
-    (`Project.tests_found`): POSIX, "." the root - in one case where the file system has one
-    (CL-316: on Windows and macOS `SUB` and `sub` are one folder, never two saves)."""
+    (`Project.tests_found`): POSIX, "." the root, in one case where the file system has one (on
+    Windows and macOS `SUB` and `sub` are one folder, never two saves)."""
     key = str(PurePosixPath(folder.replace("\\", "/").strip() or "."))
     return key.casefold() if sys.platform in ("win32", "darwin") else key
+
+
+def saved(
+    found: dict | None, off: bool, parts: dict | None = None, refused: bool = False
+) -> dict[str, dict]:
+    """The test commands kept with the project (`Project.tests_found`: the Orchestrator's, and ones
+    an earlier KOLONİ kept itself) by their folder: the map part's own spelling where one matches by
+    its key (`parts`, the map: a run's files are found by it), else the key.
+    Not the root's where the user said the whole project has none (`off`), nor one an older save
+    kept for a share's or a device's folder: never run nor looked up there (a share would be
+    dialled). Never one the user turned down on its "Use it?" card ("refused", Not this): no reader
+    runs it; those alone with `refused`."""
+    spelt = {
+        folder_key(at): at
+        for at in (one["path"].removeprefix("./").rstrip("/") or "." for one in _parts(parts))
+    }
+    return {
+        spelt.get(folder_key(folder), folder_key(folder)): one
+        for folder, one in (found or {}).items()
+        if not (off and folder_key(folder) == ".")
+        and not far_or_device(folder)
+        and bool(one.get("refused")) == refused
+    }
+
+
+def _parts(found: dict | None) -> list[dict]:
+    """The map's parts (`found`'s "parts"); [] where it has none."""
+    return (found or {}).get("parts", [])
 
 
 def inside(root: Path, folder: str) -> str | None:
@@ -308,128 +408,17 @@ def inside(root: Path, folder: str) -> str | None:
     if rel.is_absolute() or ".." in rel.parts or ":" in folder:
         return None
     place = root / rel
-    if not place.is_dir() or not _within(root, place):
+    try:  # (Python 3.12 off Windows re-raises a name too long, or one it may not read)
+        if not place.is_dir() or not _within(root, place):
+            return None
+    except OSError:
         return None
     return str(rel)
 
 
 def _within(root: Path, place: Path) -> bool:
+    """Whether `place` is `root` or under it, links resolved; False where they cannot be."""
     try:
         return place.resolve().is_relative_to(root.resolve())
     except OSError:
         return False
-
-
-def _linked(place: Path) -> bool:
-    """A link or (on Windows) a junction: not walked, not read."""
-    return place.is_symlink() or bool(getattr(os.path, "isjunction", lambda _p: False)(place))
-
-
-# What the look is shown of the project: its test files by these names, and the head of these notes.
-TEST_FILES = (
-    "test_*.py",
-    "*_test.py",
-    "*_test.go",
-    "*.test.[jt]s",
-    "*.test.[jt]sx",
-    "*.spec.[jt]s",
-    "*.spec.[jt]sx",
-    "*Test.java",
-    "*Tests.cs",
-    "*_spec.rb",
-    "*Test.php",
-    "*_test.exs",
-    "*Tests.swift",
-)
-NOTES = (
-    "README.md",
-    "README.rst",
-    "README",
-    "CONTRIBUTING.md",
-    "Makefile",
-    "justfile",
-    "tox.ini",
-    "noxfile.py",
-)
-SKIP = {
-    ".git",
-    ".venv",
-    "venv",
-    "node_modules",
-    "dist",
-    "build",
-    "target",
-    ".koloni",
-    "__pycache__",
-    ".tox",
-    ".nox",
-}
-MOST_FILES, MOST_NOTE, MOST_FOLDERS = 40, 1500, 2000
-
-
-def _test_files(root: Path) -> list[str]:
-    """The project's test files by name (`TEST_FILES`), up to MOST_FILES - walked through no link
-    or junction, past `SKIP`, MOST_FOLDERS folders at most; no secret file named."""
-    found: list[str] = []
-    for walked, (top, folders, files) in enumerate(os.walk(root), 1):
-        folders[:] = sorted(
-            name for name in folders if name not in SKIP and not _linked(Path(top) / name)
-        )
-        for name in sorted(files):
-            rel = (Path(top) / name).relative_to(root).as_posix()
-            if not secret_in_project(rel) and any(
-                PurePosixPath(name).match(pattern) for pattern in TEST_FILES
-            ):
-                found.append(f"- {rel}")
-        if len(found) >= MOST_FILES or walked >= MOST_FOLDERS:
-            break
-    return found[:MOST_FILES]
-
-
-def _note(root: Path, name: str) -> str | None:
-    """The head of a note, MOST_NOTE bytes - not one that is a link or a junction, lies outside
-    the project, is a secret file by its name, or has another name too (a hard link: its other
-    name may be anywhere)."""
-    place = root / name
-    if (
-        _linked(place)
-        or not place.is_file()
-        or not _within(root, place)
-        or (secret_in_project(name))
-    ):
-        return None
-    try:
-        if place.stat().st_nlink > 1:
-            return None
-        with place.open("rb") as handle:
-            return handle.read(MOST_NOTE).decode("utf-8", errors="replace")
-    except OSError:
-        return None
-
-
-def digest(root: Path, found: dict | None) -> str:
-    """The project as the look reads it - its parts and languages (the map's), the test files it
-    has, and the head of its notes (`NOTES`): KOLONİ reads, the model reads only this.
-    shortcut: a walk by name, not git's view of the folder; skip what git ignores if that is met."""
-    parts = [
-        f"- {part['path']} ({part.get('language') or 'no language known'}, "
-        f"{part.get('files', '?')} files)"
-        for part in (found or {}).get("parts", [])
-    ]
-    notes = [f"--- {name} ---\n{text}" for name in NOTES if (text := _note(root, name)) is not None]
-    return "\n".join(
-        [
-            "Parts of the project:",
-            *(parts or ["- none found"]),
-            "Test files:",
-            *(_test_files(root) or ["- none found"]),
-            *notes,
-        ]
-    )
-
-
-def fingerprint(found: dict | None) -> str:
-    """The map's parts and languages, as one line: the look is not asked again while they stand."""
-    return json.dumps(
-        sorted((part.get("path"), part.get("language")) for part in (found or {}).get("parts", []))
-    )

@@ -3,7 +3,7 @@ the changed files first - the answer waits for those only - and the whole suite 
 background, as a pull request's CI does: "Full tests running" under the answer and on the status
 line, the row written again when it ends. A failure then offers Fix it; nothing starts by itself.
 Turns nobody watches, and work in a copy, wait as before. KOLONİ's own runs at once and the test
-processes each may start are Settings › The app's; the user can stop a running check."""
+processes each may start are Settings › When the work is done's; the user can stop a running check."""
 
 import asyncio
 import time
@@ -21,11 +21,9 @@ from tests.test_chat_flow import text
 from tests.test_proof_end_scenarios import (
     OWN,
     PASS,
-    SAVED,
     begin,
     checked,
     failing,
-    guess,
     proof_calls,
     run,
     texts,
@@ -78,7 +76,7 @@ def test_a_long_run_goes_on_after_the_answer_and_updates_checked(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (ran,) = snap["commands"]
-    assert ran["status"] == "running" and ran["timeout_seconds"] == 600  # (the project's longest)
+    assert ran["status"] == "running" and ran["timeout_seconds"] == 0  # (no limit: the default)
     (row,) = until(lambda: [one for one in rows_of(client, cid, run_id) if one["started_at"]])
     assert (row["state"], row["text"]) == ("running", "Full tests running: python check.py")
     note = next(m for m in snap["messages"] if m["role"] == "checked")
@@ -368,7 +366,7 @@ def test_a_background_run_past_its_limit_is_timed_out(
 ):
     import app.shell.command_runner
 
-    # (the project's longest command, 10 min: one second here)
+    # (a Longest command the user set: one second here)
     monkeypatch.setattr(app.shell.command_runner, "longest_seconds", lambda _project: 1)
     client, _model = make_client(
         [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([held(gate)])
@@ -797,12 +795,11 @@ def test_a_to_do_turn_never_goes_on_in_the_background(make_client, wait_run, pro
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert (
         client.patch(
-            f"/api/projects/{pid}",
-            json={"check_command": "python check.py", "lead_work": "itself"},
-            headers=OWN,
+            f"/api/projects/{pid}", json={"check_command": "python check.py"}, headers=OWN
         ).status_code
         == 200
     )
+    assert client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN).is_success
     client.todo_mode = "full_auto"
     client.post(f"/api/projects/{pid}/backlog", json={"title": "greeting"}, headers=OWN)
     cid = run_todo(client, pid)["conversation_id"]
@@ -870,78 +867,6 @@ def test_runs_at_once_lets_two_runs_go_together(make_client, wait_run, tmp_path,
     for cid, run_id in ((cid1, run1), (cid2, run2)):
         wait_run(client, cid, run_id)
         until(lambda c=cid, r=run_id: rows_of(client, c, r)[0]["state"] == "passed")
-
-
-# --- S1b with S6: a guessed whole suite gone on after the answer ---------------------------
-
-
-def found_of(client, root):
-    return next(p for p in client.get("/api/projects").json() if p["root_path"] == str(root))[
-        "tests_found"
-    ]
-
-
-@pytest.mark.usefixtures("soon")
-def test_a_guessed_suite_gone_on_after_the_answer_is_saved_as_it_ends(
-    make_client, wait_run, project_dir, gate, monkeypatch
-):
-    # (A slow suite always goes on after the answer: saved only in the turn, it never would be.)
-    guess(monkeypatch, PYTEST)
-    executor = ScriptedExecutor([held(gate, "....\n", "===== 4 passed in 9s =====\n")])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
-    cid, run_id = begin(client, project_dir)
-    wait_run(client, cid, run_id)
-    until(lambda: rows_of(client, cid, run_id)[0]["started_at"])
-    assert found_of(client, project_dir) == {}
-    gate.release()
-    rows = until(lambda: (r := rows_of(client, cid, run_id)) and r[0]["state"] != "running" and r)
-    assert [row["text"] for row in rows] == [
-        f"Tests passed: {PYTEST} (guessed) - 4 passed in 9s",
-        SAVED,
-    ], rows
-    assert found_of(client, project_dir)["."]["command"] == PYTEST
-
-
-@pytest.mark.usefixtures("soon")
-def test_a_guessed_suite_stopped_after_the_answer_saves_nothing(
-    make_client, wait_run, project_dir, gate, monkeypatch
-):
-    guess(monkeypatch, PYTEST)
-    executor = ScriptedExecutor([held(gate, "....\n", "===== 4 passed in 9s =====\n")])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
-    cid, run_id = begin(client, project_dir)
-    wait_run(client, cid, run_id)
-    until(lambda: rows_of(client, cid, run_id)[0]["started_at"])
-    assert client.post(f"/api/runs/{run_id}/check/stop", headers=OWN).status_code == 200
-    (row,) = until(
-        lambda: [one for one in rows_of(client, cid, run_id) if one["state"] != "running"]
-    )
-    assert row["state"] == "not_run" and found_of(client, project_dir) == {}, row
-
-
-@pytest.mark.usefixtures("soon")
-def test_a_save_that_breaks_still_says_how_the_suite_ended(
-    make_client, wait_run, project_dir, gate, monkeypatch
-):
-    # (Review of the integration: the row stayed "running", and Stop this check then said 409.)
-    from app.agent import found_mixin
-
-    def broken(*_args, **_kw):
-        raise RuntimeError("database is locked")
-
-    monkeypatch.setattr(found_mixin.FoundMixin, "_found_saved", broken)
-    guess(monkeypatch, PYTEST)
-    executor = ScriptedExecutor([held(gate, "....\n", "===== 4 passed in 9s =====\n")])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
-    cid, run_id = begin(client, project_dir)
-    wait_run(client, cid, run_id)
-    until(lambda: rows_of(client, cid, run_id)[0]["started_at"])
-    gate.release()
-    rows = until(lambda: (r := rows_of(client, cid, run_id)) and r[0]["state"] != "running" and r)
-    assert [(row["state"], row["text"]) for row in rows] == [
-        ("passed", f"Tests passed: {PYTEST} (guessed) - 4 passed in 9s")
-    ], rows
-    assert found_of(client, project_dir) == {}
 
 
 class Yielding(ScriptedExecutor):

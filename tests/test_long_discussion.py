@@ -184,7 +184,7 @@ def test_after_a_restart_the_budget_and_how_a_discussion_ended_are_as_they_were(
         }
     ) as client:
         snap = client.get(f"/api/conversations/{cid}").json()
-        assert snap["conversation"]["discussion_budget"] == 100
+        assert client.get("/api/settings").json()["discussion_budget"] == 100
         assert [(t["status"], t["outcome"]) for t in snap["discussions"]] == [("ended", "budget")]
         # and a discussion of the next turn is held to it, from nothing
         run_id = client.post(
@@ -201,25 +201,20 @@ def test_after_a_restart_the_budget_and_how_a_discussion_ended_are_as_they_were(
 def test_the_budget_is_set_only_from_the_apps_own_page(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     change = f"/api/conversations/{client.post(f'/api/projects/{pid}/conversations').json()['id']}"
+    budget = lambda: client.get("/api/settings").json()["discussion_budget"]  # noqa: E731
     # a command an agent runs against the app's address says nothing of where it is from
     for more in (None, 9_000_000):
         assert client.patch(change, json={"discussion_budget": more}).status_code == 403
     # (none by default: the user, 6 Nov)
-    assert client.get(change).json()["conversation"]["discussion_budget"] is None
+    assert budget() is None
     own = {"Origin": ORIGIN}
     # its other settings are changed as before, and leave the budget as it is
-    assert (
-        client.patch(change, json={"spawn_max_parallel": 3}, headers=own).json()[
-            "discussion_budget"
-        ]
-        is None
-    )
+    assert client.patch(change, json={"spawn_max_parallel": 3}, headers=own).status_code == 200
+    assert budget() is None
     for bad in (True, "5000", 2**53 + 1):
         assert client.patch(change, json={"discussion_budget": bad}, headers=own).status_code == 422
-    assert (
-        client.patch(change, json={"discussion_budget": 1}, headers=own).json()["discussion_budget"]
-        == 1
-    )
+    assert client.patch(change, json={"discussion_budget": 1}, headers=own).status_code == 200
+    assert budget() == 1
 
 
 def test_migration_0038_and_back(tmp_path):

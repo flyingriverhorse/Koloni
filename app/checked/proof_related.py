@@ -1,10 +1,10 @@
-"""Kanıtlı bitiş S6 (plan decision 10): the tests RELATED to a turn's changed files, run first at
-its end while the user waits - the whole suite then goes on in the background, as a pull request's
-CI does. Read from the test command's own words, where its runner can name them: pytest - the
-changed test files and the ones named for a changed module; vitest - `vitest related`; jest -
-`--findRelatedTests`; go - the changed packages; cargo - the changed crates; dotnet - the one test
-project of the change. Elsewhere, or for a change it cannot place (a config file, `conftest.py`,
-another language's file), none: the whole suite alone. No model; nothing is run here."""
+"""The tests RELATED to a turn's changed files, run first at its end while the user waits; the whole
+suite then goes on in the background, as a pull request's CI does.
+Read from the test command's own words, where its runner can name them: pytest, the changed test
+files and the ones named for a changed module; vitest, `vitest related`; jest, `--findRelatedTests`;
+go, the changed packages; cargo, the changed crates; dotnet, the one test project of the change.
+Elsewhere, or for a change it cannot place (a config file, `conftest.py`, another language's file),
+none: the whole suite alone. No model; nothing is run here."""
 
 import configparser
 import fnmatch
@@ -42,10 +42,10 @@ LAUNCHERS = {
     ("bunx",),
 }
 # What leaves tests out. A file named on pytest's command line bypasses it - so where the user
-# left tests out, there is no related step (fail closed: review B3).
+# left tests out, there is no related step (fail closed).
 EXCLUDING = ("--ignore", "--deselect")
 # What picks, overrides or plugs into the config read here: what it leaves out is not known then
-# (review round 2) - long options, and short ones with their value glued on too.
+# - long options, and short ones with their value glued on too.
 CHOOSING = ("--config-file", "--override-ini", "--rootdir")
 CHOOSING_SHORT = ("-c", "-o", "-p")
 # pytest's default `norecursedirs`: a test file under one is collected only when named - never
@@ -126,6 +126,7 @@ def related(run: TestRun, paths: list[str], root: Path, anywhere: bool = False) 
 
 
 def _named(word: str) -> str:
+    """A command word's program: its file name, casefolded, without .exe."""
     return PurePosixPath(word.replace("\\", "/")).name.casefold().removesuffix(".exe")
 
 
@@ -166,9 +167,10 @@ def _walk(cwd: Path, wanted) -> list[str]:
 def _pytest(
     words: list[str], paths: list[str], cwd: Path, anywhere: bool = False
 ) -> list[str] | None:
-    """The changed test files, and the test files named for a changed module (`test_x.py`,
-    `x_test.py`) where pytest collects in the part. Not for `conftest.py`, nor any change but
-    Python's, nor where the user left tests out (`_collected`)."""
+    """pytest's command narrowed to the changed test files and the test files named for a changed
+    module (`test_x.py`, `x_test.py`), where pytest collects in the part; None: no narrower run. Not
+    for `conftest.py`, nor any change but Python's, nor where the user left tests out
+    (`_collected`)."""
     at = _runner(words, "pytest", "py.test")
     if at is None or not _plain_pytest(words[at + 1 :]):
         return None
@@ -197,8 +199,9 @@ def _pytest(
 
 
 def _plain_pytest(tail: list[str]) -> bool:
-    """Options only - none that leaves tests out, or picks or overrides the config - and no
-    PYTEST_ADDOPTS in KOLONİ's environment (its runs get it; what it holds is not read here)."""
+    """Whether pytest's words past the runner are options only (none that leaves tests out, or picks
+    or overrides the config) and no PYTEST_ADDOPTS is in KOLONİ's environment (its runs get it; what
+    it holds is not read here)."""
     return (
         _options_only(tail, PYTEST_VALUES)
         and not any(
@@ -209,6 +212,7 @@ def _plain_pytest(tail: list[str]) -> bool:
 
 
 def _under(path: str, within: list[str]) -> bool:
+    """Whether `path` is in one of the `within` folders ("" is all of them)."""
     return any(not top or path == top or path.startswith(f"{top}/") for top in within)
 
 
@@ -280,6 +284,9 @@ def _options_in(path: Path) -> dict[str, str] | None:
 
 
 def _toml_options(found: dict, pyproject: bool) -> dict[str, str] | None:
+    """The pytest options of a parsed TOML config, each as text: pyproject.toml's [tool.pytest] (its
+    `ini_options` where it has them), a pytest.toml's [pytest]; None where a pyproject.toml has
+    none."""
     table = found.get("tool", {}).get("pytest") if pyproject else found.get("pytest", {})
     if not isinstance(table, dict):
         return None if pyproject else {}
@@ -302,6 +309,7 @@ def _conftest_ignores(cwd: Path, at: Path) -> bool:
 
 
 def _holds(path: Path, words: tuple[str, ...]) -> bool:
+    """Whether a file's text holds any of `words`; False where it cannot be read."""
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -310,11 +318,12 @@ def _holds(path: Path, words: tuple[str, ...]) -> bool:
 
 
 def _js(words: list[str], paths: list[str], cwd: Path) -> list[str] | None:
-    """vitest's `related`, jest's `--findRelatedTests`, of the changed sources - named in the
-    command, or `npm test`'s script. vitest 5.0.3, measured 22 Nov: `related --run` ends (no
-    watch) and keeps the config's `exclude` (`related` of a file only e2e specs import found no
-    test). shortcut: jest is not measured on this machine - a `testPathIgnorePatterns` gives no
-    related step (fail closed); pnpm / yarn test give none - add theirs when met."""
+    """The command narrowed to the tests related to the changed sources: vitest's `related`, jest's
+    `--findRelatedTests`, named in the command or `npm test`'s script; None: no narrower run. vitest
+    5.0.3, measured 22 Nov: `related --run` ends (no watch) and keeps the config's `exclude`
+    (`related` of a file only e2e specs import found no test).
+    shortcut: jest is not measured on this machine - a `testPathIgnorePatterns` gives no related
+    step (fail closed); pnpm / yarn test give none - add theirs when met."""
     if any(PurePosixPath(path).suffix not in JS for path in paths):
         return None
     files = _files(paths, cwd)
@@ -333,6 +342,8 @@ def _js(words: list[str], paths: list[str], cwd: Path) -> list[str] | None:
 
 
 def _vitest(launcher: list[str], tail: list[str], files: list[str]) -> list[str] | None:
+    """vitest's `related` run of `files`: `launcher`, its options (but `run`), `--run` and
+    `--passWithNoTests`; None where `tail` names tests."""
     tail = [word for word in tail if word not in ("run", "--run")]
     if not _options_only(tail, VITEST_VALUES):
         return None
@@ -340,6 +351,8 @@ def _vitest(launcher: list[str], tail: list[str], files: list[str]) -> list[str]
 
 
 def _jest(words: list[str], files: list[str], cwd: Path) -> list[str] | None:
+    """jest's run of the tests related to `files` (`--findRelatedTests`); None where it watches,
+    names tests, or its settings may leave tests out (`testPathIgnorePatterns`)."""
     at = _runner(words, "jest") or 0
     if (
         WATCHING & set(words)
@@ -354,10 +367,10 @@ def _jest(words: list[str], files: list[str], cwd: Path) -> list[str] | None:
 
 
 def _npm_test(words: list[str], files: list[str], cwd: Path) -> list[str] | None:
-    """`npm test` whose script is vitest or jest alone. vitest through `npx --no` - only where
-    the project's own vitest is installed (the one its script runs; `--no`: never an install),
-    and no `pretest` runs first (a build, a codegen: npx would skip it); jest through the script
-    itself."""
+    """`npm test` narrowed to `files`, where its script is vitest or jest alone; None otherwise.
+    vitest through `npx --no`: only where the project's own vitest is installed (the one its script
+    runs; `--no`: never an install), and no `pretest` runs first (a build, a codegen: npx would skip
+    it); jest through the script itself."""
     try:
         scripts = json.loads((cwd / "package.json").read_text(encoding="utf-8"))["scripts"]
         script = scripts["test"]
@@ -384,9 +397,10 @@ def _npm_test(words: list[str], files: list[str], cwd: Path) -> list[str] | None
 
 
 def _go(words: list[str], paths: list[str], cwd: Path) -> list[str] | None:
-    """`go test ./...` with plain flags: the packages of the changed `.go` files that still
-    have some. shortcut: not measured here (no go on this machine); a flag with its value apart
-    (`-run X`) gives none."""
+    """`go test ./...` with plain flags narrowed to the packages of the changed `.go` files that
+    still have some; None: no narrower run.
+    shortcut: not measured here (no go on this machine); a flag with its value apart (`-run X`)
+    gives none."""
     tail = words[2:]
     if (
         words[:2] != ["go", "test"]
@@ -407,8 +421,9 @@ def _go(words: list[str], paths: list[str], cwd: Path) -> list[str] | None:
 
 
 def _cargo(words: list[str], paths: list[str], cwd: Path) -> list[str] | None:
-    """`cargo test` in a workspace: `-p` each changed crate. A crate of one gives none: the
-    whole of it is the suite. shortcut: not measured here (no cargo on this machine)."""
+    """`cargo test` in a workspace narrowed to `-p` each changed crate; None: no narrower run, as
+    for a crate of one, whose whole is the suite.
+    shortcut: not measured here (no cargo on this machine)."""
     tail = words[2:]
     if (
         words[:2] != ["cargo", "test"]
@@ -439,9 +454,10 @@ def _crate(cwd: Path, folder: PurePosixPath) -> str | None:
 
 
 def _dotnet(words: list[str], paths: list[str], cwd: Path) -> list[str] | None:
-    """`dotnet test` of the whole: the one test project of the changed `.cs` files - their
-    own, or the one that references theirs. shortcut: not measured here (no test project on this
-    machine); a change two test projects share gives none."""
+    """`dotnet test` of the whole narrowed to the one test project of the changed `.cs` files (their
+    own, or the one that references theirs); None: no narrower run.
+    shortcut: not measured here (no test project on this machine); a change two test projects share
+    gives none."""
     tail = words[2:]
     if (
         words[:2] != ["dotnet", "test"]
@@ -475,6 +491,7 @@ def _dotnet(words: list[str], paths: list[str], cwd: Path) -> list[str] | None:
 
 
 def _project_of(cwd: Path, folder: PurePosixPath) -> str | None:
+    """The first .csproj, by name, in `folder` or a folder above it, from `cwd`; None: none."""
     for at in (folder, *folder.parents):
         found = sorted((cwd / at).glob("*.csproj"))
         if found:
@@ -483,6 +500,8 @@ def _project_of(cwd: Path, folder: PurePosixPath) -> str | None:
 
 
 def _is_test(csproj: Path) -> bool:
+    """Whether a .csproj is a test project: it names Microsoft.NET.Test.Sdk or sets
+    IsTestProject."""
     try:
         text = csproj.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -490,8 +509,8 @@ def _is_test(csproj: Path) -> bool:
     return "Microsoft.NET.Test.Sdk" in text or "<IsTestProject>true" in text
 
 
-# --- Take in's check (the user, 23 Nov: "only the tests it created - running everything would
-# choke us; make it automatic"): the test files a sub-agent wrote, each part's runner narrowed to
+# --- Take in's check, by itself: only the test files a sub-agent wrote (all would choke the
+# machine), each part's runner narrowed to
 # them. The end gate still runs every test once, at the turn's end.
 
 NO_OWN_TESTS = "no tests of its own to run"
@@ -502,7 +521,7 @@ SCRIPT_CHANGED = (
     "before it is added"
 )
 NPM_TESTS = (["npm", "test"], ["npm", "t"], ["npm", "run", "test"])
-# Test files of languages the end gate's narrowing knows no more of than their names (round 2):
+# Test files of languages the end gate's narrowing knows no more of than their names:
 # JUnit's `*Test.java`, xUnit's `*Tests.cs`, Rust's integration `tests/*.rs`, RSpec's and
 # Minitest's `*_spec.rb`, `*_test.rb` - beside `proof_before.TEST_FILE`'s.
 _MORE_TESTS = re.compile(
@@ -519,6 +538,8 @@ class Own(NamedTuple):
 
 
 def is_test_file(path: str) -> bool:
+    """Whether a path is a test file by its name: the end gate's names (`proof_before.TEST_FILE`),
+    or JUnit's, xUnit's, Rust's, RSpec's and Minitest's (`_MORE_TESTS`)."""
     from app.checked.proof_before import TEST_FILE
 
     return bool(TEST_FILE.search(path) or _MORE_TESTS.search(path))
@@ -529,7 +550,7 @@ def own_tests(
 ) -> tuple[list[Own], list[str]]:
     """The take-in check's runs: of `paths` (what a sub-agent changed, from the root) its test
     files (`is_test_file`), each with the runner of the part it is in (`runs`: the project's by
-    part - its map's, KOLONİ's saved, the guess - the deepest folder holding it), narrowed to them
+    part - its map's, the Orchestrator's - the deepest folder holding it), narrowed to them
     (`related`, in `root`: where the copy is) - and what is said instead, with why: none written,
     a part with no runner, one that cannot be narrowed (never the whole suite), an `npm test`
     whose scripts the copy changed from the `project`'s (they would run in its stead)."""
@@ -545,7 +566,12 @@ def own_tests(
         if not holding:
             said.append(NO_PART.format(path=path))
             continue
-        by_run.setdefault(max(holding, key=lambda run: len(run.cwd)), []).append(path)
+        # (of a folder's CI lines, the test line that narrows - never its lint first)
+        deepest = max(
+            holding,
+            key=lambda run: (len(run.cwd), related(run, [path], root, anywhere=True) is not None),
+        )
+        by_run.setdefault(deepest, []).append(path)
     owns = []
     for run, mine in by_run.items():
         top = "" if run.cwd == "." else f"{run.cwd.rstrip('/')}/"

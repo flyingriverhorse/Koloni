@@ -1,12 +1,12 @@
-"""Coordination §4: what the checks of a disposable delete ask of the project's git
-(`app.disposable`), beside the `app.git` package, asking as it asks."""
+"""What the checks of a disposable delete (`app.shell.disposable`) ask of the project's git,
+beside the `app.git` package and asking as it asks."""
 
 import os
 from pathlib import Path
 
 from app.git import UNASKED, UNASKED_ENV, Refused, _in, _left, _looking, _said, run
 
-# Coordination §4: what the checks of a disposable delete ask of the project's git
+# What the checks of a disposable delete ask of the project's git
 # (`app.shell.disposable`) - looks as `where` takes them: read only, no program of the repository's
 # run, None where git does not answer.
 

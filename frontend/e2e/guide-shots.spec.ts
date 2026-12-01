@@ -6,20 +6,26 @@ import {
   LINK,
   OWN,
   appSettings,
+  closeProjectPage,
   e2eProject,
   level,
   openFreshConversation,
+  projectPage,
   rail,
   say,
   setProject,
   settled,
   story,
   todo,
+  putAppBack,
 } from './helpers'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
+// (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
+test.afterAll(async ({ request }) => putAppBack(request))
+
 // The guide's pictures (docs/images) and short videos (docs/videos), taken from the real app with the fake model, light,
-// at 1280×800 (the Away panel at 1280×900) and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
+// at 1280×800 (the Away panel's test at 1280×900, its picture at 1280×1080) and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
 test.skip(!process.env.KOLONI_SHOTS, 'the guide’s pictures are taken with KOLONI_SHOTS=1')
 test.use({ viewport: { width: 1280, height: 800 } })
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('koloni-theme', 'light')))
@@ -193,7 +199,17 @@ async function withFastJudge(page: Page, then: () => Promise<void>) {
   }
 }
 
-test('the Models, Settings › This project and Knowledge pages', async ({ page }) => {
+/** A Settings section's More opened, `shown` in it: clicked again while it is not open (a click as the section is drawn
+ *  again was lost once). */
+async function openMore(form: Locator, shown: Locator) {
+  const more = form.getByRole('button', { name: /^More ·/ })
+  await expect(async () => {
+    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+    await expect(shown).toBeVisible({ timeout: 1000 })
+  }).toPass()
+}
+
+test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
   await openFreshConversation(page)
   await rail(page, 'Models').click()
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
@@ -203,15 +219,19 @@ test('the Models, Settings › This project and Knowledge pages', async ({ page 
   await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true })
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
-  const settings = page.getByRole('form', { name: 'Project settings' })
   await withFastJudge(page, async () => {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    // (At When you’re asked: its sentence, Full auto's judge (0.1.9) and its box for your words (§8), when you're
-    // away; disposable deletes under More.)
-    await settings.getByRole('button', { name: /^When you’re asked/ }).click()
+    // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
+    // beside it, and its box for your words (§8), when you're away; what it does with a risky command and disposable
+    // deletes under More.)
+    const settings = await appSettings(page, 'When you’re asked')
     await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
+    await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
     await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toBeDisabled()
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
+    // (More open: its first row, what the judge does with a risky command - Ask me, the default since 0.1.11.)
+    const risky = settings.getByLabel('When the judge finds a command risky')
+    await openMore(settings, risky)
+    await expect(risky).toHaveValue('ask')
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })
@@ -350,6 +370,53 @@ test('talking while agents work: Send now, the line over the chat and At work in
   await expect(chat.getByText('Coder is stopped; I will not open it again.')).toBeVisible()
 })
 
+test('Stop on a running command’s row', async ({ page }) => {
+  await openFreshConversation(page)
+  await level(page, 'full_auto') // (the command runs with no card)
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await page.getByLabel('Message', { exact: true }).fill('run slow.py')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  try {
+    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py', exact: true })
+    await expect(stop).toBeVisible({ timeout: 15_000 })
+    await expect(chat.locator('.tool-row-detail')).toContainText('tick 2')
+    await settled(page)
+    await picture(chat, 'command-stop')
+    // (That command alone ends: its agent is told and goes on.)
+    await stop.click()
+    await expect(chat.getByText('killed')).toBeVisible({ timeout: 15_000 })
+    await expect(chat.getByText(/I could not finish: .*stopped by the user from its row/)).toBeVisible({
+      timeout: 15_000,
+    })
+  } finally {
+    // (The turn ended, so that nothing runs on into the next test.)
+    const turn = chat.getByRole('button', { name: 'Stop', exact: true })
+    await turn.click({ timeout: 2_000 }).catch(() => {}) // (ended by itself meanwhile)
+    await expect(turn).toBeHidden({ timeout: 15_000 })
+  }
+})
+
+test('the Project page, opened by ⚙ beside the folder button', async ({ page }) => {
+  await openFreshConversation(page)
+  // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
+  await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
+  await page.reload()
+  await page.getByLabel('Message', { exact: true }).waitFor()
+  const form = await projectPage(page)
+  const shown = page.getByRole('dialog', { name: /^Project · / })
+  await expect(form.getByRole('heading', { name: 'Commands', exact: true })).toBeVisible()
+  // (Its head shows the project's folder: the e2e project's is under this machine's user's folder - a plain one in
+  // the picture.)
+  await shown.locator('.settings-head .settings-order').evaluate(el => (el.textContent = '~/code/project'))
+  // (Scrolled to New chats here start with, its head still in sight: Commands lists the variables held back from this
+  // machine's environment and says whether Docker runs, Tests and git whether gh answers - none the same elsewhere.)
+  await form
+    .getByRole('heading', { name: 'New chats here start with', exact: true })
+    .evaluate(el => el.scrollIntoView())
+  await picture(page, 'project-page')
+  await closeProjectPage(page)
+})
+
 test('a story’s strip and notebook', async ({ page }) => {
   await openFreshConversation(page)
   const pid = await e2eProject(page)
@@ -476,17 +543,18 @@ test('Memory search and Usage', async ({ page, request }) => {
   // Usage's picture: a price for the model and a monthly budget three times what the month spent at it (the earlier
   // pictures' turns too), so that the summary says what was spent and a third of the budget's cells fill. Both are
   // taken away after it, whatever happens: the backend is shared.
-  const project = await e2eProject(page)
+  // (KOLONİ's budget, all of its chats: 0.1.11 - shown with All projects)
   const price = { model_id: 'fake-qwen', input: 1000, output: 2000, currency: 'USD' }
   const budget = (monthly_budget: number | null) =>
-    request.patch(`/api/projects/${project}`, { headers: OWN, data: { monthly_budget } })
+    request.patch('/api/settings', { headers: OWN, data: { monthly_budget } })
   try {
     expect((await request.put('/api/prices', { headers: OWN, data: price })).ok()).toBe(true)
-    const { spent } = await (await request.get(`/api/projects/${project}/budget`)).json()
+    const { spent } = await (await request.get('/api/budget')).json()
     expect((await budget(Math.max(spent * 3, 0.5))).ok()).toBe(true)
     await page.reload()
     await rail(page, 'Usage').click()
     await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'This month' }).click()
+    await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
     await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
     await expect(page.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
     await picture(page, 'usage')
@@ -526,7 +594,8 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await expect(list.getByRole('button', { name: /^Say hello/ })).toContainText('Done · not seen', { timeout: 20_000 })
   const now = list.getByRole('complementary', { name: 'Now every folder' })
   await expect(now).toContainText('1 thing waits for your word')
-  await expect(now).toContainText('1 chat ended where you have not looked since.')
+  // (\d: a chat of a spec before, its turn ended after its page closed - the team's Take in -, is not seen either.)
+  await expect(now).toContainText(/\d chats? ended where you have not looked since\./)
   // (Its "Done" toast gone first: not in the picture.)
   await expect(page.locator('.toast')).toHaveCount(0, { timeout: 20_000 })
   await picture(page, 'chats')
@@ -534,6 +603,26 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await list.getByRole('button', { name: /^Run the tests/ }).click()
   await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
   await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+})
+
+test('the “Use it?” card of a test command the Orchestrator named (k-use-it)', async ({ page }) => {
+  test.setTimeout(300_000)
+  await openFreshConversation(page)
+  await setProject(page, { check_command: '', after_change: 'check', forget_tests_found: true })
+  await level(page, 'auto_edit')
+  await page.getByLabel('Message', { exact: true }).fill('write the file, k-use-it')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const card = chat.locator('.cmd-approval').filter({ hasText: 'Use it?' })
+  await expect(card).toBeVisible({ timeout: 120_000 })
+  await picture(card, 'use-it-card')
+  // (Not this: what was named is turned down - then forgotten, as the specs after it want no test command)
+  await card.getByRole('button', { name: 'Not this', exact: true }).click()
+  await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('you turned down', {
+    timeout: 120_000,
+  })
+  rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
+  await setProject(page, { check_command: '', after_change: 'nothing', forget_tests_found: true })
 })
 
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
@@ -821,7 +910,13 @@ test('☾ Away: the Away panel, and the summary when you are back', async ({ pag
   await expect(panel.getByRole('checkbox', { name: 'Say hello twice' })).toBeChecked()
   await panel.getByLabel('Until').fill('08:00')
   await panel.getByLabel(/spend at most/).fill('2')
+  await panel
+    .getByRole('textbox', { name: 'Your word for tonight' })
+    .fill("Finish both. Push each branch when its tests pass - no pull request. Don't touch the CI files.")
+  // (Taller still for this one picture since 0.1.11's box: the panel whole, down to its Go away.)
+  await page.setViewportSize({ width: 1280, height: 1080 })
   await picture(page, 'away-panel')
+  await page.setViewportSize({ width: 1280, height: 900 })
   await panel.getByRole('button', { name: 'Go away' }).click()
   await expect(page.locator('.composer-status')).toContainText('Away · To-do 2 of 2 looked at', { timeout: 30_000 })
   await page.getByRole('button', { name: 'I’m back' }).first().click()
@@ -897,33 +992,37 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(chat.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
     await picture(page, 'level-menu-checks')
     await page.keyboard.press('Escape')
-    // This project › When the work is done: its sentence, After a change with its live line, Fix rounds, Then a stronger
-    // model (Check by kind of work and Found by KOLONİ are under its More, below).
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-    const settings = page.getByRole('form', { name: 'Project settings' })
-    await settings.getByRole('button', { name: /^When the work is done/ }).click()
+    // Settings › When the work is done (This project's until 0.1.11): its sentence, After a change with its live line, Fix
+    // rounds, Then a stronger model (Check by kind of work is under its More, below; Named by the Orchestrator is the
+    // Project page's since 0.1.11).
+    const settings = await appSettings(page, 'When the work is done')
     await expect(settings.getByLabel('After a change')).toBeVisible()
     await expect(settings.getByLabel('Fix rounds')).toBeVisible()
     await picture(page, 'settings-checks')
     await page.getByRole('button', { name: 'Close settings' }).click()
-    // The app › Agents: KOLONİ's test runs at once, the test processes each may use, and Show experimental features and the
-    // Judge model (0.1.9) under Save (read once shown) - the fake model the Fast tier's first, as on a machine set up.
+    // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
+    // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
+    // model and New preferences from your words under How agents work's More; KOLONİ's test runs at once and the test
+    // processes each may use under When the work is done's More - the picture.
     await withFastJudge(page, async () => {
-      const app = await appSettings(page, 'Agents')
-      const experimental = app.getByRole('checkbox', { name: /Show experimental features/ })
-      await expect(experimental).toBeEnabled()
-      const judge = app.getByLabel('Judge model')
+      const sections = page.getByRole('navigation', { name: 'Settings sections' })
+      const asked = await appSettings(page, 'When you’re asked')
+      const judge = asked.getByLabel('Judge model', { exact: true })
       await expect(judge).toHaveValue('')
       await expect(judge.locator('option').first()).toHaveText('Fast tier’s first (now: fake-qwen)')
-      // (Under More limits since 0.1.10.)
-      await app.getByText(/^More limits/).click()
-      await judge.scrollIntoViewIfNeeded()
-      await expect(app.getByText('KOLONİ’s test runs at once')).toBeInViewport()
-      await expect(app.getByText('Test processes per run')).toBeInViewport()
-      await expect(experimental).toBeInViewport()
-      // (0.1.11: below the Judge model.)
-      await expect(app.getByLabel('Advisor model')).toBeInViewport()
-      await expect(app.getByLabel('New preferences from your words')).toBeInViewport()
+      await sections.getByRole('button', { name: 'How agents work', exact: true }).click()
+      const agents = page.getByRole('form', { name: 'How agents work' })
+      await agents.getByRole('button', { name: /^More ·/ }).click()
+      await expect(agents.getByRole('checkbox', { name: /Show experimental features/ })).toBeEnabled()
+      await expect(agents.getByLabel('Advisor model')).toBeVisible()
+      await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
+      await sections.getByRole('button', { name: 'When the work is done', exact: true }).click()
+      const checks = page.getByRole('form', { name: 'When the work is done' })
+      const runs = checks.getByLabel('KOLONİ’s test runs at once')
+      await openMore(checks, runs)
+      await runs.scrollIntoViewIfNeeded()
+      await expect(runs).toBeInViewport()
+      await expect(checks.getByLabel('Test processes per run')).toBeInViewport()
       await picture(page, 'settings-app-test-runs')
     })
   })
@@ -977,8 +1076,8 @@ test.describe('proven finish (0.1.6)', () => {
   test('a turn sent back twice: the loop of its looks and fixes, and its rounds in the inspector', async ({ page }) => {
     test.setTimeout(180_000)
     await openFreshConversation(page)
-    const id = await e2eProject(page)
-    const had = (await (await page.request.get(`/api/projects/${id}`)).json()).fix_rounds
+    // (the app's since 0.1.11)
+    const had = (await (await page.request.get('/api/settings')).json()).fix_rounds
     await setProject(page, { fix_rounds: 2 })
     try {
       await checksOn(page, PASSING)
@@ -1023,7 +1122,7 @@ test.describe('proven finish (0.1.6)', () => {
     test.setTimeout(180_000)
     const conversation = await openFreshConversation(page)
     const id = await e2eProject(page)
-    const { spawn_approval: spawns } = await (await page.request.get(`/api/projects/${id}`)).json()
+    const { spawn_approval: spawns } = await (await page.request.get('/api/settings')).json()
     const RECIPE = 'Write it (guide)'
     const graph = {
       version: 1,

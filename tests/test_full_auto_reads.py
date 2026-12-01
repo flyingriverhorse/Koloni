@@ -226,6 +226,59 @@ def test_a_search_that_reaches_a_secret_or_whose_scope_is_not_read_still_asks(he
     assert "secret file" in commands.search_reason(line, held)
 
 
+# The user's card (30 Nov): gci's `-Filter` narrows nothing - the search is the folders gci is given,
+# whole (8.3 names: `env*` is `.env`'s ENV~1) - so the secret at the project's top is not reached.
+FILTERED = (
+    'Get-ChildItem tests -Recurse -Filter *.py | Select-String -Pattern "__all__" -List | '
+    "Select-Object -First 10 Path; Get-ChildItem tests -Directory | Select Name"
+)
+
+
+def test_a_listing_filtered_by_name_is_kept_to_its_folder_whole(held):
+    assert commands.search_reason(FILTERED, held) == ""
+    assert commands.search_reason(FILTERED.replace("-Filter *.py", "-Filter:*.py"), held) == ""
+
+
+def test_a_listing_filtered_by_name_reaches_a_secret_in_its_folder(held):
+    # (written before the first look: the folder's secret files are held a while once walked)
+    (held / "tests" / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    assert "(tests/.env)" in commands.search_reason(FILTERED, held)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "gci -Recurse -Filter env* | sls KEY",  # (at the top: `.env` there)
+        "gci . -Recurse -Filter *.py | sls x",
+        r"gci tests -Recurse -Filter ..\* | sls x",
+        "gci tests -Recurse -Filter ../* | sls x",
+        "gci tests -Recurse -Filter a/b | sls x",
+        "gci tests -Recurse -Filter [e]* | sls x",
+        "gci tests -Recurse -Filter $f | sls x",
+        "gci $x -Recurse -Filter *.py | sls x",
+        "gci tests -Recurse -Filter *.py -Weird | sls x",
+        "gci tests -Recurse -Filter | sls x",
+    ],
+)
+def test_a_filtered_listing_that_reaches_a_secret_or_is_not_read_still_asks(held, line):
+    assert "secret file" in commands.search_reason(line, held), line
+
+
+# The review of 30 Nov: a lister after a pipe may be handed its folder by it (`'..' | gci`) - then
+# no scope is read, `-Filter` or not (the last line was let by before `-Filter` was read too).
+@pytest.mark.parametrize(
+    ("line", "cwd"),
+    [
+        ("cd tests; '..' | gci -Recurse -Filter * | gc", "."),
+        ("'..' | gci -Recurse -Filter *.py | sls x", "tests"),
+        ("Get-Item .. | gci -Recurse -Filter *.py | sls KEY", "tests"),
+        ("'..' | gci -Recurse | gc", "tests"),
+    ],
+)
+def test_a_listing_handed_its_folder_by_a_pipe_still_asks(held, line, cwd):
+    assert "secret file" in commands.search_reason(line, held, cwd), line
+
+
 def test_select_string_of_a_secret_named_still_asks(held):
     assert commands.danger("Select-String -Path .env -Pattern x") == commands.SECRET_FILE
 

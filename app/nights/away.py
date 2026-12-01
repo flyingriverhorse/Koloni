@@ -1,9 +1,9 @@
-"""☾ Away (slice 106): the To-do tasks the user ticks and their Go away - the only start; then,
-once the chat they went away from has finished its turn, one task after another, each in a new
-chat of its own and its own copy (`backlog.start`), a task that waits for the user's word or
-fails twice never holding up the next - until the user is back (I'm back, a message of theirs),
-a limit is reached or they say Stop all; and the one summary they come back to. Nothing of it
-goes into the project: that is the user's Take in, on the kept copies."""
+"""☾ Away: the To-do tasks the user ticks and their Go away - the only start; then, once the chat
+they went away from has finished its turn, one task after another, each in a new chat of its own
+and its own copy or branch (`backlog.start`), a task that waits for the user's word or fails
+twice never holding up the next - until the user is back (I'm back, a message of theirs), a
+limit is reached or they say Stop all; and the one summary they come back to. Nothing of it goes
+into the project: that is the user's Take in, on the kept copies and branches."""
 
 import asyncio
 import contextlib
@@ -41,6 +41,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.db.settings_models import app_settings
 from app.nights import away_branch
 from app.shapes.serialize import message_out
 from app.shell.commands import _words
@@ -51,15 +52,15 @@ from app.todo import backlog
 from app.toolbox import web
 
 log = logging.getLogger(__name__)
-# No stop time unless the Lead or the user sets one (the user, 6 Nov): the jobs, each held to
-# their ceiling, run until done, the money the user set or a provider's limit stops them. No
-# spend limit either unless one is set (the user, 6 Nov: a plan counts no dollars) - but the
-# month's budget, where one is set, still holds.
-# B-413 (the user, 8 Nov: an honest job may take hours): a turn nobody watches - a night's
+# No stop time unless the Orchestrator or the user sets one: the jobs, each held to their ceiling,
+# run until done, the money the user set or a provider's limit stops them. No spend limit
+# either unless one is set (a plan counts no dollars) - but the month's budget, where one is
+# set, still holds.
+# An honest job may take hours: a turn nobody watches - a night's
 # job, a To-do task's, a trigger's - ends where nothing real moved for STUCK_FLAG's minutes
 # (`AgentRunner._progress`), and, a last resort, a night's job or a To-do task's after
-# CEILING_FLAG's hours, its copy kept, as at the night's end. Settings › The app; a ceiling of
-# "" is none. (A trigger's own minutes hold its turns.)
+# CEILING_FLAG's hours, its copy kept, as at the night's end. Settings › Limits and money; a
+# ceiling of "" is none. (A trigger's own minutes hold its turns.)
 STUCK_FLAG, STUCK_RANGE, STUCK_MINUTES = "stuck_minutes", (5, 1440), 30
 CEILING_FLAG, CEILING_RANGE, CEILING_HOURS = "turn_hours", (1, 72), 8
 MAX_JOBS, MAX_KEPT_OUT = 10, 20
@@ -81,7 +82,7 @@ JOB_TOO_LONG = (
     "Stopped after {hours} hour{s}, the most one job works: what it did is kept in its copy."
 )
 CLOSED = "Stopped: KOLONİ was closed while you were away."
-# §10: ...while what the user said Run ran - or in the turn that went on after it: the job
+# ...while what the user said Run ran - or in the turn that went on after it: the job
 # stopped, Try again open.
 CLOSED_MEANWHILE = "Stopped: KOLONİ was closed while what you said Run ran."
 CLOSED_GOING_ON = "Stopped: KOLONİ was closed in the turn that went on after your decisions."
@@ -94,15 +95,18 @@ KEPT_OUT = (
 
 
 def needs_project(said: str) -> str | None:
-    """What a job's Lead says the job needs of the project itself (B-122); None: nothing."""
+    """What a job's Orchestrator says the job needs of the project itself: what follows the
+    `backlog.NEEDS_PROJECT` mark in its words `said`; None: no such line."""
     return backlog.marked(said, backlog.NEEDS_PROJECT)
 
 
 class Refused(ValueError):
-    """What is wrong with the Lead's card, said back to it - or with a request of the page."""
+    """What is wrong with the Orchestrator's offer (offer_away), said back to it - or with a
+    request of the page."""
 
 
 def running(session: Session, project_id: str) -> AwayRun | None:
+    """The project's Away that runs now; None where the user is not away from it."""
     return session.scalar(
         select(AwayRun)
         .where(AwayRun.project_id == project_id, AwayRun.status == "running")
@@ -128,13 +132,13 @@ def until_at(clock: str, at: datetime | None = None, zone: tzinfo | None = None)
     return (when.replace(tzinfo=zone) if zone else when.astimezone()).astimezone(UTC)
 
 
-def most_money(session: Session, project: Project, asked: float | None = None) -> float | None:
-    """`asked`, or what the month's budget has left if that is less; None: no limit."""
-    if project.monthly_budget is not None:
-        spent = month_spend(session, project)["spent"]
-        if spent is not None:
-            left = max(0.0, round(project.monthly_budget - spent, 2))
-            return left if asked is None else min(asked, left)
+def most_money(session: Session, asked: float | None = None) -> float | None:
+    """`asked`, or what the month's budget (KOLONİ's) has left if that is less - of the currency
+    nearest it, where prices are in several (`month_spend`); None: no limit."""
+    found = month_spend(session)
+    if found["budget"] is not None and found["spent"] is not None:
+        left = max(0.0, round(found["budget"] - found["spent"], 2))
+        return left if asked is None else min(asked, left)
     return asked
 
 
@@ -167,6 +171,8 @@ def outside(path: str) -> bool:
 
 
 def _kept_out(given: object, root: str) -> list[str]:
+    """The places kept out of `given`, each `clean`ed, once; [] for none. `Refused` for no list,
+    more than `MAX_KEPT_OUT`, an empty or over-long path, a pattern, or one outside the project."""
     if given is None:
         return []
     if (
@@ -188,6 +194,8 @@ def _kept_out(given: object, root: str) -> list[str]:
 
 
 def _limits(given: dict) -> tuple[datetime | None, float | None]:
+    """The night's end (`until_at` of "HH:MM") and its money, None each where not given.
+    `Refused` for a time or an amount of another shape."""
     until = given.get("until")
     if until is not None and (not isinstance(until, str) or not CLOCK.match(until)):
         raise Refused("until is a time of day, HH:MM")
@@ -201,7 +209,8 @@ def _limits(given: dict) -> tuple[datetime | None, float | None]:
 
 def _picked(session: Session, project_id: str, given: object) -> list[BacklogTask]:
     """The To-do tasks the user ticked, in the panel's order: open (proposed, or to do and not
-    started), of this project, each once."""
+    started), of this project, each once. `Refused` for more than `MAX_JOBS`, a task ticked
+    twice, or one that is no open task of the project's."""
     if not isinstance(given, list) or len(given) > MAX_JOBS:
         raise Refused(f"task_ids is a list of at most {MAX_JOBS} To-do tasks")
     if len(set(given)) != len(given):
@@ -243,11 +252,15 @@ def go(
     base: dict | None = None,
 ) -> AwayRun:
     """The user's Go away from chat `conversation` - the only start: the tasks ticked (`given`
-    task_ids, in its order; a proposed one is approved and held for Away), the places kept out
-    and the limits; how its jobs work on the project (`mode`, `away_branch.mode_of`: in a copy, on
-    a branch, and pushed in the morning), and why not on a branch; on a branch, what each job's push
-    is compared with (`base`: the repository as it is now). The chat's turn finishes first
-    (`go_on`); the cards waiting are decided now (`AgentRunner.away_now`)."""
+    task_ids, in its order; a proposed one is approved and held for Away), the places kept out,
+    the limits (the money held to what the month's budget has left) and their word for tonight
+    (`word`, stripped; "": none); how its jobs work on the project (`mode`,
+    `away_branch.mode_of`: in a copy, on a branch, and pushed in the morning), and why not on a
+    branch; on a branch, what each job's push is compared with (`base`: the repository as it is
+    now). An offer still planned is dismissed. The chat's turn finishes first (`go_on`); the
+    cards waiting are decided now (`AgentRunner.away_now`). Committed. `Refused` for a chat with
+    no folder or no turn yet, a project away already, everything held, the To-do list at work
+    (`busy`), or tasks, places or limits it does not take (`_picked`, `_kept_out`, `_limits`)."""
     project_id = conversation.project_id
     if project_id is None:
         raise Refused("a chat with no folder has nothing to work on while you're away")
@@ -282,8 +295,9 @@ def go(
         kept_out=kept,
         until=until,
         started_at=now(),
-        money=most_money(session, project, money),
+        money=most_money(session, money),
         spent_before=spend(session, alive)["spent"],
+        word=(given.get("word") or "").strip() or None,
     )
     session.add(night)
     session.flush()
@@ -332,8 +346,9 @@ def offer(
     kept out and the limits it heard them name, and the tasks it put on To-do itself in this
     turn (`lead_id`'s add_task: never a sub-agent's, nor an earlier turn's - those stay in the
     panel, for the user to tick; None: none, its own cannot be told apart) - in place of one this
-    chat still shows. Nothing starts: Go
-    away is the user's."""
+    chat still shows. Nothing starts: Go away is the user's. Its answer to the Orchestrator
+    (`OFFERED`); `Refused` for a chat with no folder, a project away already, a place kept out or
+    a limit it does not take (`_kept_out`, `_limits`)."""
     if conversation.project_id is None:
         raise Refused("a chat with no folder has nothing to work on while the user is away")
     if running(session, conversation.project_id):
@@ -406,7 +421,8 @@ def tasks_of(session: Session, away: AwayRun) -> list[BacklogTask]:
 
 
 def at_work(session: Session, task: BacklogTask) -> bool:
-    """A job whose turn runs now - not one that waits for the user's word."""
+    """Whether a job is at work: no `away_state` (not waiting, done, failed nor stopped) and a
+    turn of its chat not ended."""
     return (
         task.away_state is None
         and task.conversation_id is not None
@@ -443,7 +459,7 @@ def spent(session: Session, away: AwayRun) -> dict:
 
 
 def over(session: Session, away: AwayRun, at: datetime | None = None) -> str | None:
-    """Why the night stops now (`at`): its time has come, or its money is spent."""
+    """Why the night stops now (`at`): its time has come, or its money is spent; None: neither."""
     if away.until is not None and (at or now()) >= away.until:
         return f"Stopped at {away.until.astimezone():%H:%M}, the time you set."
     if away.money is not None:
@@ -457,9 +473,10 @@ def over(session: Session, away: AwayRun, at: datetime | None = None) -> str | N
 
 
 def unattended(session: Session) -> tuple[int, int | None]:
-    """B-413: the minutes with nothing moving that end a turn nobody watches, and the hours a
-    night's job or a To-do task's turn works at most (None: no ceiling) - as Settings › The app
-    has them; a row out of its range is held to it, one that is no whole number is the default."""
+    """The minutes with nothing moving that end a turn nobody watches, and the hours a night's
+    job or a To-do task's turn works at most (None: no ceiling, an empty row) - as Settings ›
+    Limits and money has them; a row out of its range is held to it, one that is no whole number
+    is the default, and so is an empty minutes row."""
 
     def read(name: str, low_high: tuple[int, int], default: int | None) -> int | None:
         row = session.get(Flag, name)
@@ -479,11 +496,13 @@ def unattended(session: Session) -> tuple[int, int | None]:
 
 
 def too_long(hours: int) -> str:
+    """Why a job's turn is cut after `hours` hours (`JOB_TOO_LONG`)."""
     return JOB_TOO_LONG.format(hours=hours, s="" if hours == 1 else "s")
 
 
 def job_over(session: Session, cid: str, at: datetime | None = None) -> str | None:
-    """Why a job's turn at work is cut: it has worked its ceiling's hours (`unattended`)."""
+    """Why a job's turn at work is cut: it has worked its ceiling's hours (`unattended`); None:
+    not yet, or no ceiling."""
     hours = unattended(session)[1]
     began = session.scalar(
         select(Run.started_at)
@@ -512,9 +531,10 @@ def _cut_over(session: Session, working: list[BacklogTask], runner, at: datetime
 def busy(session: Session, project_id: str, waiting: bool = False) -> str | None:
     """Why no task of the backlog starts now - one is doing, or a task's own turn is still at
     work (its task moved on by hand while its turn runs), or the project works while the user
-    is away (`away`, `app.away`) - or None: what a night waits for.
-    `waiting`: a task whose turn waits for the user's word (a yes, an answer) is not at work
-    (B-147: an earlier night's job waiting for an approval held a new night off for good)."""
+    is away (`backlog.away`) - or None: what a night waits for.
+    `waiting`: a task whose turn waits for the user's word (a yes, an answer) is not at work,
+    unless another agent of that turn still works - else an earlier night's job waiting for an
+    approval would hold a new night off for good."""
     if backlog.away(session, project_id):
         return "you're away from this project"
     ended = (*backlog.ENDED, "waiting_approval") if waiting else backlog.ENDED
@@ -577,9 +597,11 @@ def busy(session: Session, project_id: str, waiting: bool = False) -> str | None
 
 def go_on(session: Session, project_id: str, runner, at: datetime | None = None) -> bool:
     """Where the project is away and no job of it is at work: the next job starts - a new
-    one, or one that failed once, again in its chat - or the night ends: every job looked
-    at, a limit reached, the month's budget or a provider's limit spent. Whether anything
-    changed. Never raises: where starting fails, the night stops with why."""
+    one, or one that failed once, again in its chat - or the night ends: a limit reached, the
+    month's budget or a provider's limit spent. Every job looked at, the night goes on until the
+    user is back (`_looked_at`); while everything is held (Stop everything) nothing starts, but
+    its time and money still end it. A job past its ceiling's hours is cut (`_cut_over`).
+    Whether anything changed. Never raises: where starting fails, the night stops with why."""
     try:
         away = running(session, project_id)
         if away is None:
@@ -599,8 +621,8 @@ def go_on(session: Session, project_id: str, runner, at: datetime | None = None)
             _looked_at(session, away)
             return False
         chat = session.get(Conversation, task.conversation_id or away.conversation_id)
-        if why := over_budget(session, session.get_one(Project, project_id), chat):
-            stop(session, away, f"Stopped: the project is {why}.", runner)
+        if why := over_budget(session, chat):
+            stop(session, away, f"Stopped: KOLONİ is {why}.", runner)
             return True
         if task.conversation_id is None:
             _start(session, away, task, runner)
@@ -646,12 +668,12 @@ def _chat_at_work(session: Session, away: AwayRun) -> bool:
 
 def _looked_at(session: Session, away: AwayRun) -> None:
     """Every task was looked at: Away goes on until the user is back - the user's desktop is
-    told so, once."""
+    told so, once in this process, where it shows notifications and a task was ticked."""
     if away.id in _told_looked_at or not away.jobs:  # (none ticked: nothing to tell)
         return
     _told_looked_at.add(away.id)
     project = session.get_one(Project, away.project_id)
-    if project.notify_desktop:
+    if app_settings(session).notify_desktop:
         send((project.name, f"Every To-do task was looked at. {line(session, away)}."))
 
 
@@ -660,11 +682,12 @@ _told_looked_at: set[str] = set()
 
 
 def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
-    """A job in a new chat: as the chat gone from - its model and its level (0.1.8: the chat's
-    rules hold tonight too; what nobody watching may do unasked is held to,
-    `AgentRunner._night_asks`) - with the teams the user picked there. Who changes the
-    files and the rest of its sub-agent settings are the project's, as any chat's
-    (`settings_of`, `lead_work_of`)."""
+    """A job in a new chat: as the chat gone from - its model, Orchestrator model: automatic, Plan
+    first and its level (the chat's rules hold tonight too; what nobody watching may do unasked
+    is held to, `AgentRunner._night_asks`), none of Settings' A new chat starts with - with the
+    job's team, else the teams the user picked there. Who changes the files, when a sub-agent
+    asks, who answers while you are away and the sub-agent limits are the app's (`app_settings`),
+    as any chat's. On a branch its first message says so (`AWAY_BRANCH_JOB`)."""
     job = next(job for job in away.jobs if job.get("task_id") == task.id)
     evening = session.get_one(Conversation, away.conversation_id)
     team = session.scalar(select(Team).where(Team.name == job["team"])) if job.get("team") else None
@@ -677,6 +700,7 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
     def shape(chat: Conversation) -> None:
         chat.permission_mode = evening.permission_mode
         chat.provider_id, chat.model_id = evening.provider_id, evening.model_id
+        chat.lead_auto, chat.plan_first = evening.lead_auto, evening.plan_first
         if team is not None:
             chat.teams_mode = "manual"
             chat.teams = [
@@ -696,14 +720,15 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
                 for one in evening.teams
             ]
 
-    # (0.1.9: on its branch, where Go away found a git repository - `AwayBranchMixin`)
+    # (on its branch, where Go away found a git repository - `AwayBranchMixin`)
     branch = git.BRANCH_PREFIX + git.task_branch(task.title, task.id)
     on_branch = job.get("mode") in ("branch", "push")
     night = away_branch.AWAY_BRANCH_JOB.format(branch=branch) if on_branch else True
-    backlog.start(session, task, runner.bus, runner.start, shape, night=night)
+    backlog.start(session, task, runner.bus, runner.start, shape, night=night, word=away.word)
 
 
 def job_of(session: Session, cid: str) -> BacklogTask | None:
+    """The task chat `cid` works on as a job of an Away, running or over; None: no job's chat."""
     return session.scalar(
         select(BacklogTask)
         .where(BacklogTask.conversation_id == cid, BacklogTask.away_run_id.is_not(None))
@@ -724,12 +749,13 @@ def night_job(session: Session, cid: str) -> BacklogTask | None:
 
 
 def going_on(session: Session, run: Run) -> bool:
-    """§10: whether a turn is a job's going-on turn after the user's decisions (`app.parked`)."""
+    """Whether a turn is a job's going-on turn - a `Parked` row went on in it: the one after the
+    user's decisions on what the job parked (`app.nights.parked`), or Change and redo's."""
     return session.scalar(select(Parked.id).where(Parked.went_on == run.id).limit(1)) is not None
 
 
 def cut_morning(session: Session, run: Run) -> None:
-    """§10, at the next start (`recover_interrupted`): a going-on turn a hard stop cut - before
+    """At the next start (`recover_interrupted`): a going-on turn a hard stop cut - before
     it began or in it - leaves its job stopped, with why (Try again works it), not at work for
     good. Not committed."""
     task = session.get(BacklogTask, run.task_id or "") if going_on(session, run) else None
@@ -739,22 +765,24 @@ def cut_morning(session: Session, run: Run) -> None:
 
 
 def job_turn(session: Session, run: Run) -> bool:
-    """A job's turn: of its night while it runs, or the going-on turn after it (§10)."""
+    """Whether a turn is a job's: of its night while it runs, or a going-on turn (`going_on`)."""
     return night_job(session, run.conversation_id) is not None or going_on(session, run)
 
 
 def turn_ended(session: Session, run: Run, status: str) -> bool:
-    """A turn of a job's chat ended (`run.status` set): done, to be tried once more where it
-    failed while the night goes on, or could not be done, with why. Whether a job moved;
-    not committed."""
+    """Whether the chat of a turn that ended (`run.status` set) is a job's - not a comparison's
+    turn - and so its job's state was looked at: done; waiting, where it parked something or its
+    Orchestrator says it needs the project itself; to be tried once more where it failed while
+    the night goes on (`TRIES`); else could not be done, with why - one the night's stop stopped
+    stays stopped, and True all the same. Not committed."""
     if run.compare_id or (task := job_of(session, run.conversation_id)) is None:
         return False
     # (Gone with the chat its card was in: as a night that is over.)
     away = session.get(AwayRun, task.away_run_id) if task.away_run_id else None
     if status == "completed":
-        # B-122: one its Lead says needs the project itself (what its copy leaves out) waits.
+        # One its Orchestrator says needs the project itself (what its copy leaves out) waits.
         needs = needs_project(backlog.last_word(session, run))
-        # §10: ...and so does one that parked something for the user, "{n} parked".
+        # ...and so does one that parked something for the user, "{n} parked".
         why = "; ".join(
             ([f"{n} parked"] if (n := parked_left(session, task.id)) else [])
             + ([f"{backlog.NEEDS_PROJECT} {needs}"] if needs else [])
@@ -785,11 +813,12 @@ def turn_ended(session: Session, run: Run, status: str) -> bool:
 
 def after_the_night(session: Session, run: Run) -> Message | None:
     """A job of a night that is over moved on (Allow and go on, say): the night ends when its
-    last job did, and the morning's line says it now - live, both stayed as the night left them
-    ("0 done, 2 wait"). The line changed, or None. Not committed."""
+    last job did - not by Change and redo's turn - and the morning's line says it now - live,
+    both stayed as the night left them ("0 done, 2 wait"). Only a turn of the night or a going-on
+    turn counts. The line changed, or None. Not committed."""
     task = job_of(session, run.conversation_id)
     away = session.get(AwayRun, task.away_run_id) if task and task.away_run_id else None
-    # (Only the night's own turn, gone on after it - or its going-on turn, §10: a later message in
+    # (Only the night's own turn, gone on after it - or its going-on turn: a later message in
     # the job's chat is not its.)
     if (
         away is None
@@ -839,7 +868,7 @@ def after_the_night(session: Session, run: Run) -> Message | None:
 
 def waits(session: Session, run_id: str, waiting: bool) -> str | None:
     """A job's turn waits for the user's word - the job waits, and the next one may go on -
-    or goes on after it. The project's id where a job moved; committed."""
+    or goes on after it. The project's id where a job moved, committed; None: nothing moved."""
     run = session.get(Run, run_id)
     task = job_of(session, run.conversation_id) if run is not None else None
     if task is None or (task.away_state == "waits") == waiting:
@@ -991,7 +1020,8 @@ def kept_out(
 
 
 def tried(session: Session, away: AwayRun, task_id: str | None, what: str) -> None:
-    """Something of a job tried a place kept out, and was refused: on record for the morning."""
+    """Something of a job tried a place kept out, and was refused: on record for the morning
+    (`what` cut to 300 characters). Committed."""
     away.tried = [*away.tried, {"task_id": task_id, "what": what[:300]}]
     session.commit()
 
@@ -1000,10 +1030,13 @@ def stop(
     session: Session, away: AwayRun, why: str, runner, ends: bool = True, waiting: bool = False
 ) -> None:
     """Stop all (`waiting`), or a limit reached: the night ends, and a job at work is cut - its
-    copy kept (`AgentRunner.cut`) and stopped, not failed (B-148). One that waits for the user's
-    word waits on at a limit; Stop all stops it too. Not `ends`: Stop everything
-    (`app.api.hold`) - the night stays, and its next job waits for Resume (`go_on`); a job that
-    waits for the user's word is stopped too, as every turn is then."""
+    copy kept (`AgentRunner.cut`) and stopped, not failed. One that waits for the user's word
+    waits on at a limit; Stop all stops it too. Not `ends`: Stop everything (`app.api.hold`) -
+    the night stays, and its next job waits for Resume (`go_on`); a job that waits for the
+    user's word is stopped too, as every turn is then. A waiting job is stopped only where a turn
+    of its chat is still open (a card): one that waits only for what it parked, or for the
+    project itself, stays as it is, at Stop all too. Each way, a turn still open in the chat the
+    user went away from is cut too."""
     # (The chat gone from at its turn too: Stop all stops everything of Away.)
     cut = list(
         session.scalars(
@@ -1034,6 +1067,7 @@ def stop(
 
 
 def counts(session: Session, away: AwayRun) -> dict[str, int]:
+    """How many of its jobs are done, wait, failed and stopped - and not started (no chat)."""
     tasks = tasks_of(session, away)
     return {
         state: sum(1 for task in tasks if task.away_state == state)
@@ -1043,7 +1077,7 @@ def counts(session: Session, away: AwayRun) -> dict[str, int]:
 
 def decided(session: Session, away: AwayRun) -> list[str]:
     """What the Orchestrator decided for the user while they were away, in its chats - the
-    cards it answered, and the commands their own words let run (K-yargıç) - oldest first."""
+    cards it answered, and the commands their own words let run - oldest first."""
     chats = [
         away.conversation_id,
         *(task.conversation_id for task in tasks_of(session, away) if task.conversation_id),
@@ -1100,8 +1134,9 @@ def _close(
     session: Session, away: AwayRun, why: str | None, notify: bool = True
 ) -> tuple[Message, tuple | None]:
     """Away on record as over, with why, and its one summary at the bottom of the chat it was
-    gone from; and the notification for it, where the project shows them on the desktop (not
-    for the user's own coming back: `notify` False). Not committed."""
+    gone from; and the notification for it, where the app shows them on the desktop
+    (`notify_desktop`; not for the user's own coming back: `notify` False). A task of the To-do
+    list's it never started is the list's again. Not committed."""
     away.status, away.ended_at, away.why = "ended", now(), why
     # (A task of the To-do list's it never started is the list's again: the night held it.)
     made = {job["task_id"] for job in away.jobs if not job.get("was_todo")}  # (by the night)
@@ -1122,13 +1157,13 @@ def _close(
     session.add(message)
     project = session.get_one(Project, away.project_id)
     note = (project.name, f"{why or 'You are back.'} {said}.")
-    return message, note if notify and project.notify_desktop else None
+    return message, note if notify and app_settings(session).notify_desktop else None
 
 
 def end(session: Session, away: AwayRun, why: str | None, runner) -> None:
     """Away is over (why: a limit, Stop all, a failure to start): on record with why, its one
-    summary in the chat it was gone from, and one notification where the project shows them
-    on the desktop."""
+    summary in the chat it was gone from, and one notification where the app shows them on
+    the desktop. The chats' queues of To-do tasks, held meanwhile, go on. Committed."""
     message, note = _close(session, away, why)
     session.commit()
     runner.bus.emit(away.conversation_id, None, "message.created", message_out(message))
@@ -1149,8 +1184,9 @@ _sending: set[asyncio.Task] = set()
 
 
 async def _notify(name: str, text: str) -> None:
+    """Show one notification on the desktop; one that fails is only logged."""
     try:
-        await web.show(f"KOLONİ — {name}", text)
+        await web.show(f"KOLONİ — {name}" if name else "KOLONİ", text)  # (a plain chat: none)
     except Exception as exc:
         log.warning(
             "a notification of %s was not sent to the desktop: %s",
@@ -1160,14 +1196,16 @@ async def _notify(name: str, text: str) -> None:
 
 
 def settle(session: Session, notes: list | None = None) -> None:
-    """When the app comes up: a night a previous process left running is over - its jobs at
-    work or waiting were cut with it - with its line in the chat as any end; its notification
+    """When the app comes up: a night a previous process left running is over, with its line in
+    the chat as any end. Its jobs at work or waiting were cut with it: failed, `CLOSED` in place
+    of their reason - one that waits only for the project itself too - but one whose last turn
+    completed with something parked waits on for the morning (`_waits_parked`). Its notification
     goes in `notes`, sent once the app's loop runs. Nothing is started again. Not committed."""
     for away in session.scalars(select(AwayRun).where(AwayRun.status == "running")).all():
         for task in tasks_of(session, away):
             if task.conversation_id is not None and task.away_state in (None, "waits"):
                 if task.away_state == "waits" and _waits_parked(session, task):
-                    continue  # (§10: its turn was over - what it parked waits for the morning)
+                    continue  # (its turn was over - what it parked waits for the morning)
                 task.away_state, task.away_why = "failed", CLOSED
         _message, note = _close(session, away, CLOSED)
         if note and notes is not None:
@@ -1175,8 +1213,8 @@ def settle(session: Session, notes: list | None = None) -> None:
 
 
 def parked_left(session: Session, task_id: str) -> int:
-    """§10: what of a job is parked for the user and not decided yet (`app.parked`) - not its
-    push (0.1.9), KOLONİ's own row: a job whose push waits is done."""
+    """How many rows of a job are parked for the user and not decided yet (`app.nights.parked`) -
+    not its push, KOLONİ's own row: a job whose push waits is done."""
     return (
         session.scalar(
             select(func.count())
@@ -1215,9 +1253,9 @@ def kept_copies(session: Session, cid: str) -> list[Merge]:
 
 
 def taken_in(session: Session, away: AwayRun, cid: str, status: str = "applied") -> list[str]:
-    """A job's files the user took into the project from its kept copy (B-123): of its turns
-    of the night - not of later work in its chat. `status` "rejected": the files of a card the
-    user discarded whole, each it offered (N12: such a job did change something)."""
+    """A job's files the user took into the project from its kept copy: of its turns of the
+    night - not of later work in its chat. `status` "rejected": the files of a card the user
+    discarded whole, each it offered (such a job did change something)."""
     night = [Run.created_at >= (away.started_at or now()).replace(tzinfo=None)] + (
         [Run.created_at <= away.ended_at.replace(tzinfo=None)] if away.ended_at else []
     )
@@ -1236,7 +1274,7 @@ def taken_in(session: Session, away: AwayRun, cid: str, status: str = "applied")
 
 
 def doing_now(session: Session, cid: str) -> str | None:
-    """What a job's agents do right now, as the canvas says it (slice 84d): the newest tool
+    """What a job's agents do right now, as the canvas says it: the newest tool
     of its chat that runs - "Coder · editing a.py"; None while none does."""
     call = session.scalar(
         select(ToolCall)
@@ -1266,7 +1304,8 @@ def doing_now(session: Session, cid: str) -> str | None:
 def checks(session: Session, cid: str) -> list[str]:
     """What a job's reviews last said, role by role, as far as its agents reported (as Ready
     for you says it): "Reviewer: no findings", "Tester: 2 findings left", "Reviewer: 1
-    suggestion" (B-192: one that sends no work back)."""
+    suggestion" (a finding that does not block: it sends no work back) - and the lines of its
+    newest Checked note that say its work is not taken in."""
     said = {
         agent.role_name: agent.findings or []
         for agent in session.scalars(
@@ -1287,7 +1326,7 @@ def checks(session: Session, cid: str) -> list[str]:
             [counted(len(found) - left, "suggestion")] if len(found) > left else []
         )
         lines.append(f"{role}: {', '.join(parts) or 'no findings'}")
-    # S11 (decision 18): a job whose tests still fail is not taken in - its Checked line says so.
+    # A job whose tests still fail is not taken in - its Checked line says so.
     note = session.scalar(
         select(Message.blocks)
         .where(Message.conversation_id == cid, Message.role == "checked")
@@ -1399,12 +1438,13 @@ def report(session: Session, away: AwayRun) -> dict:
         "decided": decided(session, away),
         "job_minutes": (None if (hours := unattended(session)[1]) is None else hours * 60),
         "on_plan": on_plan(session, away),
+        "word": away.word,
     }
 
 
 def on_plan(session: Session, away: AwayRun) -> str | None:
-    """The provider the jobs' Lead runs on where it is a plan, whose use counts no money: the
-    money limit holds nothing back there (`app.api.usage._coster`). None otherwise."""
+    """The provider the jobs' Orchestrator runs on where it is a plan, whose use counts no money:
+    the money limit holds nothing back there (`app.api.usage._coster`). None otherwise."""
     evening = session.get(Conversation, away.conversation_id)
     provider = would_run(session, find_role(session, LEAD), evening).provider
     return provider.name if provider is not None and provider.plan else None

@@ -1,12 +1,13 @@
-"""0.1.7's fourth kind of work, Code style and types: the project's own ruff, eslint, tsc and mypy
-on the files a turn changed - each only where the project sets it up AND has it installed here,
-never a download (no npx, uvx or pip). Running one runs the project's code (an eslint.config.js is
-JavaScript, a mypy plugin Python): it goes as the project's test command goes - a card where no
-rule covers it (`KindsMixin._style`). Here, what needs no process: which tools and their lines,
-and what their output says - a problem on a line the turn wrote is the turn's.
+"""The Code style and types kind of work: the project's own ruff, eslint, tsc and mypy on the files
+a turn changed.
+Each runs only where the project sets it up AND has it installed here, never a download (no npx, uvx
+or pip). Running one runs the project's code (an eslint.config.js is JavaScript, a mypy plugin
+Python): it goes as the project's test command goes, a card where no rule covers it
+(`KindsMixin._style`). Here is what needs no process: which tools and their lines, and what their
+output says. A problem on a line the turn wrote is the turn's.
 
-The tools' output is text from the project's code: each line it gives is cut short, on one line,
-and goes to the Orchestrator only as data (`proof_kinds.KINDS_TO_FIX`)."""
+The tools' output is text from the project's code: each line it gives is cut short, on one line, and
+goes to the Orchestrator only as data (`proof_kinds.KINDS_TO_FIX`)."""
 
 import os
 import re
@@ -33,7 +34,7 @@ STYLE_SECONDS = 120  # the kind's, every command of it
 MOST_SAID = 160  # characters of one problem
 MOST_FAILED = 20  # problems a tool fails the turn with, then counted
 MOST_CONFIG = 256 * 1024  # of a pyproject.toml or setup.cfg read
-# A line of a tool's output is read this far (B2: a regex over a long run of spaces held the GIL).
+# A line of a tool's output is read this far (else a regex over a long run of spaces held the GIL).
 MOST_LINE = 2048
 # A path put in a command line as it is - no quoting needed in PowerShell or sh; another is said.
 _PLAIN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./@+-]*")
@@ -59,7 +60,6 @@ DECLINED = "declined on its card this turn"
 WROTE_IT = "this turn wrote in {folder}: no install of the project's"
 WROTE_BARE = "this turn wrote {name} in the folder it runs in"
 OUTSIDE = "its program is not in the project ({program})"
-NEEDS_LEAVE = "{tool}: not checked - it needs your leave once ({why})"
 NO_FILES = "tsc: not checked - its tsconfig names no files (references)"
 NO_TSCONFIG = "tsc: not checked - its tsconfig.json could not be read"
 NO_BASE = "tsc: not checked - what its tsconfig.json extends is not read in the project"
@@ -82,6 +82,7 @@ class Run(NamedTuple):
 
 
 def _read(path: Path) -> str:
+    """A settings file's text, at most MOST_CONFIG bytes of it; "" where it cannot be read."""
     try:
         with path.open("rb") as file:
             return file.read(MOST_CONFIG).decode("utf-8", "replace")
@@ -95,6 +96,8 @@ def _has_table(path: Path, table: str) -> bool:
 
 
 def _ruff_set(folder: Path) -> bool:
+    """Whether ruff is set up in `folder`: a ruff.toml, a .ruff.toml or pyproject.toml's
+    [tool.ruff]."""
     return (
         (folder / "ruff.toml").is_file()
         or (folder / ".ruff.toml").is_file()
@@ -103,6 +106,8 @@ def _ruff_set(folder: Path) -> bool:
 
 
 def _mypy_set(folder: Path) -> bool:
+    """Whether mypy is set up in `folder`: a mypy.ini, a .mypy.ini, pyproject.toml's [tool.mypy] or
+    setup.cfg's [mypy]."""
     return (
         (folder / "mypy.ini").is_file()
         or (folder / ".mypy.ini").is_file()
@@ -133,14 +138,18 @@ def _homes(root: Path, rel: str) -> Iterable[str]:
 
 
 def _home(root: Path, rel: str, found) -> str | None:
+    """The first of a file's folders, from its own up to the root, where `found` holds; None:
+    none."""
     return next((home for home in _homes(root, rel) if found(root / home)), None)
 
 
 def _line(program: str, words: str, files: Iterable[str]) -> str:
+    """A command line: `program`, its `words`, and each of `files` as "./<file>"."""
     return " ".join([program, words, *(f"./{one}" for one in files)]).strip()
 
 
 def _capped(tool: str, files: list[str]) -> tuple[list[str], list[str]]:
+    """At most MOST_FILES of `files`, and the note on the rest (none where nothing is left out)."""
     more = len(files) - MOST_FILES
     return files[:MOST_FILES], (
         [TOO_MANY.format(tool=tool, n=more, most=MOST_FILES)] if more > 0 else []
@@ -164,6 +173,7 @@ def configured(root: Path, paths: list[str]) -> bool:
 
 
 def _eslint_set(folder: Path) -> bool:
+    """Whether `folder` holds one of eslint's settings files (`_ESLINT_CONFIGS`)."""
     return any((folder / one).is_file() for one in _ESLINT_CONFIGS)
 
 
@@ -221,6 +231,7 @@ TSC_WORDS = (
 
 
 def _tsconfig(folder: Path) -> bool:
+    """Whether `folder` holds a tsconfig.json."""
     return (folder / "tsconfig.json").is_file()
 
 
@@ -288,12 +299,12 @@ MOST_TSC_READS = 32
 
 
 def tsc_reads(root: Path, cwd: str, words: Iterable[str]) -> set[str] | None:
-    """W7: the settings a tsc line reads - the nearest tsconfig.json from `cwd` up, a folder's
-    tsconfig.json or a `.json` any of its words names (`-p`'s, in any spelling, after `=` too),
-    and what each `extends` or `references` in the project (`root`) -, by real paths, casefolded;
-    None: more than MOST_TSC_READS (any JSON may be one).
-    shortcut: a package's config it extends (`@tsconfig/node20`) is not followed - an agent's
-    write there is under node_modules, or named tsconfig (`tsc_setting`)."""
+    """The settings a tsc line reads, by real paths, casefolded: the nearest tsconfig.json from
+    `cwd` up, a folder's tsconfig.json or a `.json` any of its words names (`-p`'s, in any spelling,
+    after `=` too), and what each of them `extends` or `references` in the project (`root`). None:
+    more than MOST_TSC_READS (any JSON may be one).
+    shortcut: a package's config it extends (`@tsconfig/node20`) is not followed - an agent's write
+    there is under node_modules, or named tsconfig (`tsc_setting`)."""
     here = root / cwd
     nearest = (one / "tsconfig.json" for one in (here, *here.parents) if _inside(one, root))
     todo = [next((one for one in nearest if one.is_file()), here / "tsconfig.json")]
@@ -321,10 +332,10 @@ def tsc_reads(root: Path, cwd: str, words: Iterable[str]) -> set[str] | None:
 
 
 def tsc_setting(root: Path, rel: str, read: set[str] | None) -> str | None:
-    """W7: `rel` (from the root) where tsc may read it as a setting - a `tsconfig*.json` or
+    """`rel` (from the root) where tsc may read it as a setting: a `tsconfig*.json` or
     `jsconfig*.json` anywhere, or one of what a line reads (`tsc_reads`; None: any JSON). tsc's
-    settings make it write: `generateTrace`, a composite build's info where `tsBuildInfoFile`
-    says, outside the project too (measured, 5.9)."""
+    settings make it write: `generateTrace`, a composite build's info where `tsBuildInfoFile` says,
+    outside the project too (measured, tsc 5.9)."""
     name = PurePosixPath(rel).name.casefold()
     a_json = name.endswith(".json")
     named = a_json and name.startswith(("tsconfig", "jsconfig"))
@@ -366,27 +377,29 @@ def _extended(folder: Path, name: object, root: Path) -> Path | None:
 
 
 def _inside(path: Path, root: Path) -> bool:
+    """Whether `path` is `root` or under it, by its normalized path (no link followed)."""
     return _within(*(os.path.normcase(os.path.normpath(one)) for one in (path, root)))
 
 
 def _real(path: Path) -> str:
+    """A path's real place (links followed), normcased and casefolded."""
     return os.path.normcase(os.path.realpath(path)).casefold()
 
 
 def _within(path: str, folder: str) -> bool:
+    """Whether the normalized `path` is `folder` or under it."""
     return path == folder or path.startswith(folder.rstrip("\\/") + os.sep)
 
 
 def planted(work: Path, project: Path, run: Run, written: Iterable[str]) -> str | None:
-    """B1: why `run`'s program is not run - None: it may be. Its real place is in neither the
-    work's folder nor the project (a link leading out: a copy's `node_modules` and `.venv` are
-    links into the project, so both are its places); or a file the turn wrote (`written`, from the
-    root) is that program, or in the folder it is installed in or a `node_modules` above it
-    (`wrote_program`): a program
-    planted by the turn, whatever case its folder was written in (Windows' and macOS's file
-    systems ignore it) and through any link; or (W1) a `node.cmd`, a `python.exe` - a name a shim
-    runs bare - in the folder it runs in. By real paths, casefolded on every system. A program on
-    PATH (ruff's) is no file of the project's.
+    """Why `run`'s program is not run; None: it may be.
+    Its real place is in neither the work's folder nor the project (a link leading out: a copy's
+    `node_modules` and `.venv` are links into the project, so both are its places); or a file the
+    turn wrote (`written`, from the root) is that program, or in the folder it is installed in or a
+    `node_modules` above it (`wrote_program`): a program planted by the turn, whatever case its
+    folder was written in (Windows' and macOS's file systems ignore it) and through any link; or the
+    turn wrote a `node.cmd`, a `python.exe` (a name a shim runs bare) in the folder it runs in. By
+    real paths, casefolded on every system. A program on PATH (ruff's) is no file of the project's.
     shortcut: what the turn wrote on record only - a file a command made unrecorded is not seen;
     `proof.unrecorded` says a turn had such a command."""
     written = list(written)
@@ -406,7 +419,7 @@ def planted(work: Path, project: Path, run: Run, written: Iterable[str]) -> str 
 
 # The folders a tool's program is installed in: an agent's write under one is a program planted.
 INSTALLS = ("node_modules", ".venv", "site-packages")
-# W1: the names a program's shim runs bare (npm's `.cmd` runs `node`) - cmd.exe looked for them
+# The names a program's shim runs bare (npm's `.cmd` runs `node`) - cmd.exe looked for them
 # in the folder it runs in first (`host.no_cwd_search` stops that where KOLONİ starts it) -, and
 # the endings Windows runs a file by (PATHEXT's, and none).
 _BARE = ("node", "python", "python3", "pythonw", "py")
@@ -417,13 +430,14 @@ RUNNABLE = (
 
 
 def wrote_program(work: Path, cwd: str, program: str, written: Iterable[str]) -> str | None:
-    """B1, W2: where a file of `written` (from the work's root) plants `program`, named by its path
-    and run in `cwd` - said from the root: the install folder it is in (the first of its folders
-    named in INSTALLS: what its `.cmd` shim runs is there too), else the program itself, written
-    as it is named or as a file Windows runs by that name (`check.cmd` for `check`) - and, for a
-    program in a `node_modules`, each `node_modules` above that one up to the root: Node loads
-    what the program needs from them too (a subfolder's eslint, the root's `espree`). None: no
-    such write. By real paths, casefolded, through any link."""
+    """Where a file of `written` (from the work's root) plants `program`, named by its path and run
+    in `cwd`, said from the root.
+    That is the install folder it is in (the first of its folders named in INSTALLS: what its `.cmd`
+    shim runs is there too), else the program itself, written as it is named or as a file Windows
+    runs by that name (`check.cmd` for `check`); and, for a program in a `node_modules`, each
+    `node_modules` above that one up to the root: Node loads what the program needs from them too (a
+    subfolder's eslint, the root's `espree`). None: no such write. By real paths, casefolded,
+    through any link."""
     parts = PurePosixPath(program.replace("\\", "/")).parts
     at = next((n for n, part in enumerate(parts) if part.casefold() in INSTALLS), None)
     named = PurePosixPath(*(parts if at is None else parts[: at + 1]))
@@ -446,9 +460,9 @@ def wrote_program(work: Path, cwd: str, program: str, written: Iterable[str]) ->
 
 
 def planted_in(work: Path, places: Iterable[str], anywhere: Iterable[str], rel: str) -> str | None:
-    """W6: the place of `places` (a folder or a file, from the root) that `rel` is in - by real
-    paths, casefolded, through any link -, else the install folder named one of `anywhere` that
-    it is in, from the root; None: neither."""
+    """The place of `places` (a folder or a file, from the root) that `rel` is in, by real paths,
+    casefolded, through any link; else the install folder named one of `anywhere` that it is in,
+    from the root. None: neither."""
     mine = _real(work / rel)
     for place in places:
         if _within(mine, _real(work / place)):
@@ -458,7 +472,7 @@ def planted_in(work: Path, places: Iterable[str], anywhere: Iterable[str], rel: 
     return None if at is None else PurePosixPath(*parts[: at + 1]).as_posix()
 
 
-# W6: what a Python imports from a folder on its path before any installed module - and the two
+# What a Python imports from a folder on its path before any installed module - and the two
 # its `site` imports before anything it runs (`sitecustomize`: measured through PYTHONPATH, under
 # `-P` too).
 MODULE_ENDINGS = (".py", ".pyc", ".pyd", ".so")
@@ -466,11 +480,12 @@ _STARTUP = ("sitecustomize", "usercustomize")
 
 
 def shadows(folder: str, rel: str, startup_only: bool = False) -> str | None:
-    """W6: `rel` (from the root) as a module a Python with `folder` on its path imports before the
-    standard one or the tool's own - a `subprocess.py` there, or a package folder's
-    `__init__.py` - said from the root; `startup_only`: a `sitecustomize` / `usercustomize`
-    alone. None: neither. (A file in a package of the project's own is not: a tool imports no
-    package of the project's by its name.)"""
+    """Where `rel` is a module that a Python with `folder` on its path imports before the standard
+    one or the tool's own, said from the root; None: it is not.
+    `rel` is from the root: a `subprocess.py` in `folder`, or a package folder's `__init__.py` there
+    (then the package folder is said). `startup_only`: a `sitecustomize` / `usercustomize` alone. (A
+    file in a package of the project's own is not: a tool imports no package of the project's by its
+    name.)"""
     here, mine = PurePosixPath(folder.casefold()), PurePosixPath(rel.casefold())
     if mine.suffix not in MODULE_ENDINGS:
         return None
@@ -485,21 +500,29 @@ def shadows(folder: str, rel: str, startup_only: bool = False) -> str | None:
 
 def still_written(work: Path, records: Iterable[tuple[str, str]]) -> list[str]:
     """Of an earlier turn's writes under an install folder (`records`: path from the root, the
-    digest of what the agent wrote), those whose file still holds it in the work's folder - a
-    program planted then and run by a rule now (B1 across turns: an Always rule matches by its
-    text, in any folder). One the user's install wrote over since is theirs again."""
-    held = []
+    digest of what the agent wrote), those whose file still holds it in the work's folder.
+    Such a file is a program an agent planted in an earlier turn, run by a rule now: an Always rule
+    matches by its text, in any folder. One the user's install wrote over since is theirs again; a
+    file that cannot be read is not listed. The text is compared as it is and with CRLF read as LF.
+    A path may come with several digests (each version an agent wrote): its file holding any of them
+    is the agent's (one it wrote, committed and checked out again after a later write). Each path is
+    read once, said once."""
+    wrote: dict[str, set[str]] = {}
     for rel, digest in records:
+        wrote.setdefault(rel, set()).add(digest)
+    held = []
+    for rel, digests in wrote.items():
         try:
             text = (work / rel).read_bytes().decode("utf-8", "replace")
         except OSError:
             continue
-        if digest in (sha256_text(text), sha256_text(text.replace("\r\n", "\n"))):
+        if digests & {sha256_text(text), sha256_text(text.replace("\r\n", "\n"))}:
             held.append(rel)
     return held
 
 
 def _on_path(tool: str) -> bool:
+    """Whether `tool` is a program on PATH."""
     return shutil.which(tool) is not None
 
 
@@ -523,6 +546,8 @@ def runs_tool(line: str, tool: str) -> bool:
 
 
 def _runs(words: list[str], tool: str) -> bool:
+    """Whether one command's words run `tool` as `runs_tool` means: past runners, options and
+    variables, not only asking its version or help, and for ruff with a subcommand that checks."""
     at = 0
     while at < len(words) and _program(words[at]) != tool:
         if not (words[at] in _RUNNERS or words[at].startswith("-") or "=" in words[at]):
@@ -538,14 +563,14 @@ def _runs(words: list[str], tool: str) -> bool:
 # --- what a tool said ----------------------------------------------------------------------------
 
 # ruff (concise) and mypy: `path:line:col: said`, `path:line: said`; tsc: `path(line,col): said`;
-# eslint (stylish): the file on a line of its own, each problem under it, indented. (B2: no lazy
+# eslint (stylish): the file on a line of its own, each problem under it, indented. (No lazy
 # part before an optional one - mypy's `[code]` is read off the end by `_mypy`; each line is cut
 # at MOST_LINE first.)
 _COLON = re.compile(r"^(?P<path>[^\n]+?):(?P<line>\d+):(?:\d+:)?\s+(?P<said>\S.*)$")
 _TSC = re.compile(r"^(?P<path>[^\n(]+?)\((?P<line>\d+),\d+\):\s+(?P<said>\S.*)$")
 _ESLINT = re.compile(r"^\s+(?P<line>\d+):\d+\s+(?P<said>\S.*)$")
 _RUFF = re.compile(r"^(?P<code>[A-Z]+\d+)\s+(?:\[\*\]\s+)?(?P<message>.+)$")
-# (W3: a file it cannot parse - `invalid-syntax:` now, `SyntaxError:` before ruff 0.6)
+# (a file it cannot parse - `invalid-syntax:` now, `SyntaxError:` before ruff 0.6)
 _RUFF_SYNTAX = re.compile(r"^(?:invalid-syntax|SyntaxError):\s*(?P<message>\S.*)$")
 _MYPY = re.compile(r"^error:\s+(?P<message>\S.*)$")
 _MYPY_CODE = re.compile(r"[\w-]+")
@@ -553,6 +578,9 @@ _TS = re.compile(r"^(?P<level>error|warning)\s+(?P<code>TS\d+):\s+(?P<message>.+
 
 
 class Problem(NamedTuple):
+    """One problem a tool said: its file from the root, its line, its words, and whether it is an
+    error."""
+
     path: str  # from the root
     line: int
     said: str  # "ruff F401 - `os` imported but unused"
@@ -560,6 +588,7 @@ class Problem(NamedTuple):
 
 
 def _one_line(text: str) -> str:
+    """`text` on one line, cut to MOST_SAID characters with an ellipsis."""
     said = " ".join(text.split())
     return said if len(said) <= MOST_SAID else said[: MOST_SAID - 1] + "…"
 
@@ -592,8 +621,8 @@ def _said(tool: str, said: str) -> tuple[str, bool] | None:
 
 
 def _mypy(message: str) -> tuple[str, bool]:
-    """mypy's error, its `[code]` read off the end (`... [attr-defined]`) - by `rpartition`, never
-    a lazy match before an optional group (B2: quadratic over a long run of spaces)."""
+    """mypy's error, its `[code]` read off the end (`... [attr-defined]`) by `rpartition`, never by
+    a lazy match before an optional group: that is quadratic over a long run of spaces."""
     head, sep, tail = message.rstrip().rpartition(" [")
     if sep and tail.endswith("]") and _MYPY_CODE.fullmatch(tail[:-1]):
         return f"mypy {tail[:-1]} - {head.rstrip()}", True
@@ -641,15 +670,17 @@ def problems(tool: str, output: str, root: Path, cwd: str) -> list[Problem]:
 
 class Changed:
     """The lines the turn added or changed in each file it changed (`proof.changed_lines`), each
-    file's worked out once and only when asked - for a file a tool said a problem in (W4: a
-    large file's diff is long work) - while `until` (`time.monotonic`'s) is not past. None: not
-    judged, too large to compare in time."""
+    file's worked out once and only when asked: for a file a tool said a problem in, since a large
+    file's diff is long work. Only while `until` (`time.monotonic`'s) is not past; None: not judged,
+    too large to compare in time."""
 
     def __init__(self, texts: Mapping[str, tuple[str, str]], until: float) -> None:
         self.texts, self.until = texts, until
         self._lines: dict[str, frozenset[int] | None] = {}
 
     def get(self, path: str, default: Iterable[int] = ()) -> Iterable[int] | None:
+        """The changed lines of `path`: `default` for a file the turn did not change, None where
+        they could not be compared in time."""
         if path not in self.texts:
             return default
         if path not in self._lines:
@@ -674,11 +705,11 @@ def rows_of(
     root: Path,
     added: Changed | Mapping[str, Iterable[int] | None],
 ) -> list[Row]:
-    """A run's lines: each error on a line the turn added or changed in a file it changed is
-    failed (at most MOST_FAILED, the rest counted); its warnings there one note, what is on other
-    lines another, what is in a file too large to compare (`Changed`) another; none, a pass. An
-    exit with nothing read from its output is said, never failed; nor is a run that checked none
-    of the files (W5) a pass."""
+    """A run's lines: each error on a line the turn added or changed in a file it changed is failed
+    (at most MOST_FAILED, the rest counted); its warnings there one note, what is on other lines
+    another, what is in a file too large to compare (`Changed`) another; none, a pass. An exit with
+    nothing read from its output is said, never failed; nor is a run that checked none of the files
+    a pass."""
     if code is None:
         return [row(STYLE, "note", UNREAD.format(tool=run.tool, why="it did not end"))]
     if none := _NONE_FOUND.search(_COLOUR.sub("", output)[: MOST_LINE * 8]):
@@ -715,7 +746,7 @@ def rows_of(
     return rows or [row(STYLE, "passed", CLEAN.format(tool=run.tool, n=len(run.files)))]
 
 
-# W5: a tool's settings files - one the turn changed where the run is or above it (or above a
+# A tool's settings files - one the turn changed where the run is or above it (or above a
 # file it checks) changes what it checks: said beside what it found. In a file other tools
 # share, its own part: pyproject's [tool.ruff] and [tool.ruff.*] tables, setup.cfg's [mypy].
 # shortcut: by its tables' lines - a dotted key outside them (`tool.ruff.x = 1` under [tool])
@@ -732,8 +763,8 @@ _PART = {"pyproject.toml": "tool.{tool}", "setup.cfg": "{tool}", "package.json":
 def settings_changed(
     run: Run, texts: Mapping[str, tuple[str, str]], gone: Iterable[str] = ()
 ) -> str | None:
-    """W5: the note that `run`'s tool's settings changed this turn (`texts`: each file the turn
-    changed, its first before and last after; `gone`: those it deleted) - None: they did not."""
+    """The note that `run`'s tool's settings changed this turn (`texts`: each file the turn changed,
+    its first before and last after; `gone`: those it deleted); None: they did not."""
     places = [PurePosixPath(run.cwd), *(PurePosixPath(one).parent for one in run.files)]
     places = [PurePosixPath(place.as_posix().casefold()) for place in places]
     for path in sorted({*texts, *gone}):

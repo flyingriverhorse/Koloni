@@ -1,31 +1,32 @@
-import type { Project } from '../../api/types'
+import type { AppSettings, Project } from '../../api/types'
+import { whose } from './FoundTests'
 
-type Testing = Pick<Project, 'tests_found' | 'test_commands'>
+/** A project's test runs; none (a chat with no folder): the Orchestrator names one. */
+type Testing = Partial<Pick<Project, 'tests_found' | 'test_runs'>>
+type Run = Project['test_runs'][number]
 
-/** Where none is known yet: KOLONİ finds one, and asks you once. */
-export const FINDS_ONE = 'the test command KOLONİ finds (it asks you once)'
+/** Where none is known yet: the Orchestrator is asked for one (slice 3a). */
+export const FINDS_ONE = 'the test command the Orchestrator names'
+/** Slice 3a: the Orchestrator said the project has no tests (Project page › Tests and git: Forget it takes it back). */
+export const NO_TESTS = 'no tests (the Orchestrator says the project has none)'
+/** Slice 3b: nothing else runs, and you turned down the command the Orchestrator named (Not this on its card). */
+export const TURNED_DOWN = 'no tests (you turned down the command the Orchestrator named)'
 
-/** A folder by its path in the project, "" the root: "./" and "web/" are the project map's keys, "." and "web" a save's. */
-const folderOf = (key: string) => key.replace(/^\.(\/|$)/, '').replace(/\/$/, '')
+/** Whose a run is, as Checked says it: yours unsaid, an approved CI line's, else who kept it. */
+const by = (run: Run) => (run.ci ? ' (from CI)' : run.yours ? '' : ` (${whose(run.named ? 'orchestrator' : '')})`)
 
 /**
- * The test command(s) the end check runs now, as the project stands (`proof.test_runs`, `FoundMixin._runs_found`): each
- * part's test command you set on the project map, then what KOLONİ saved for any other folder; none: it finds one. `where`: with each folder, and who found it.
- * shortcut: a part the map no longer finds is still named; drop it if a project whose parts moved reads this line wrong.
+ * The test command(s) the end check runs now, as the server says (`test_runs`: the one list, `proof.test_runs`) - the CI
+ * lines you approved alone, else each part's command you set on the project map, then what the Orchestrator named for
+ * any other folder; none: it names one, or it said there are none (its "no tests" kept). `where`: with each folder, and
+ * whose it is.
  */
 export function testsRun(project: Testing, where = true): string {
-  const yours = Object.entries(project.test_commands ?? {}).filter(([, line]) => line.trim())
-  // (A save for a folder whose part has your command is not run: yours is. Folders in one case - Windows keeps saves so.)
-  const theirs = new Set(yours.map(([key]) => folderOf(key).toLowerCase()))
-  const found = Object.entries(project.tests_found ?? {}).filter(
-    ([folder]) => !theirs.has(folderOf(folder).toLowerCase()),
+  const runs = (project.test_runs ?? []).map(run =>
+    where ? `${run.command} in ${run.cwd === '.' ? './' : `${run.cwd}/`}${by(run)}` : run.command,
   )
-  const named = (line: string, key: string, by = '') =>
-    where ? `${line} in ${folderOf(key) ? `${folderOf(key)}/` : './'}${by}` : line
-  const runs = [
-    ...yours.map(([key, line]) => named(line.trim(), key)),
-    ...found.map(([folder, one]) => named(String(one.command), folder, ' (found by KOLONİ)')),
-  ]
+  if (!runs.length && Object.values(project.tests_found ?? {}).some(one => !one.command)) return NO_TESTS
+  if (!runs.length && Object.values(project.tests_found ?? {}).some(one => one.refused)) return TURNED_DOWN
   return runs.length ? runs.join(', ') : FINDS_ONE
 }
 
@@ -41,10 +42,11 @@ export const WAITS = { detach: 60, copy: 120 }
 const minutes = (seconds: number) =>
   seconds === 60 ? '1 minute' : seconds % 60 ? `${seconds} seconds` : `${seconds / 60} minutes`
 
-/** Settings › After a change: what it does in this project now - live as the choice and Fix rounds change. */
+/** Settings › When the work is done › After a change: what it does now, with the open chat's project's test
+ *  commands - live as the choice and Fix rounds change. */
 export function afterChangeSaid(
-  project: Testing & Pick<Project, 'review_lines' | 'review_files'>,
-  after: Project['after_change'],
+  project: Testing & Pick<AppSettings, 'review_lines' | 'review_files'>,
+  after: AppSettings['after_change'],
   fix: number | null,
   stronger = true,
 ): string {
@@ -53,7 +55,14 @@ export function afterChangeSaid(
     after === 'check'
       ? `; a change over ${project.review_lines} lines or ${project.review_files} files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request)`
       : '; no review'
-  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
+  const back = `Failing work goes back ${goesBack(fix)}${stronger ? ', then to a stronger model' : ''}.`
+  // (slice 3a review: no tests has no related tests, no suite and no wait to say)
+  const none = {
+    [NO_TESTS]: 'the Orchestrator says the project has none',
+    [TURNED_DOWN]: 'you turned down the command the Orchestrator named',
+  }[testsRun(project)]
+  if (none) return `Runs no tests: ${none} (Project page › Tests and git: Forget it takes that back)${review}. ${back}`
+  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
 }
 
 /** The permission menu's switch, of what runs: "runs <command> after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */

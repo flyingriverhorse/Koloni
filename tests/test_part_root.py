@@ -92,7 +92,7 @@ def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_tol
     told = system(model, "Coder")
     assert "Root rules: be brief." in told and CORE_RULES in told
     assert 'The folder "core/"\'s AGENTS.md' in told
-    assert 'You work in the project\'s part "core/"; its test command is "pytest"' in told
+    assert 'You work in the project\'s part "core/"; its test command is ' in told
     # (A CLI's own shell starts at the root: only KOLONİ's run_command goes there by itself.)
     assert 'a shell of your own starts at the project root: go into "core/" first' in told
     # The Lead was offered the folder, and told to pass it.

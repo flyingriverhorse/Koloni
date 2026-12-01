@@ -26,6 +26,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
 from app.shapes.serialize import allowed_command_out, command_event, command_out
@@ -54,7 +55,9 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.commands import ANSI as _ANSI
-from app.toolbox.tools import MAX_TIMEOUT, ToolError, plan_command
+from app.shell.disposable import allow_such_deletes
+from app.shell.foreground import Ended, Foreground, told
+from app.toolbox.tools import ToolError, plan_command
 from app.workspace import Workspace, project_map
 
 FLUSH_SECONDS = 0.5
@@ -63,7 +66,7 @@ DRAIN_GRACE_SECONDS = 2.0
 # How long killing a command may take before we stop waiting for it.
 KILL_SECONDS = 20.0
 TRUNCATED_NOTE = "\n[output truncated: more than 1 MiB]"
-# command_output (0.1.8): at most this much of a command that keeps running at a time - as much
+# command_output: at most this much of a command that keeps running at a time - as much
 # as of a command's output the model is shown (`for_model`).
 OUTPUT_AT_MOST = MODEL_HEAD + MODEL_TAIL
 # stop_command: the one way round the command gate is to stop a command the agent started itself.
@@ -71,8 +74,8 @@ NOT_YOURS = (
     "command {id} was not started by you, and you stop only one you started: another agent's "
     "or an earlier turn's is the user's to stop, under Preview"
 )
-# B-321: a refusal ends that one action, not the task - told "do not try another way" and
-# "stop and ask", Codex gave up the whole task over one part of one command.
+# A refusal ends that one action, not the task - told "do not try another way" and
+# "stop and ask", Codex once gave up the whole task over one part of one command.
 CARRY_ON = (
     "Carry on with the rest of the task without it, and say in your report what you could not do."
 )
@@ -80,9 +83,9 @@ REJECTED = (
     "rejected: the user declined to run this command. This is their decision, not a tool "
     "error: do not run it again, or anything that does the same. " + CARRY_ON
 )
-# K-yargic: a command a sentence of the user's forbids at Full auto (`judge.verdict` "refuse"),
+# A command a sentence of the user's forbids at Full auto (`judge.verdict` "refuse"),
 # told as a declined one is: not "another way" - one no pattern of KOLONİ's sees (`python -c`,
-# `find -exec rm`) would go around the rule (the security review of slice 2).
+# `find -exec rm`) would go around the rule.
 REFUSED = (
     'KOLONİ did not run this: your user\'s rule says "{quote}". Do not run it again, or '
     "anything that does the same; do what the rule allows, or ask them. " + CARRY_ON
@@ -92,7 +95,7 @@ REFUSED_BY_A_MESSAGE = (
     "it. Do not run it again, or anything that does the same; do what it "
     "allows, or ask them. " + CARRY_ON
 )
-# B-389 (R187, live): a patch sent as a command, refused, and the agent gave up its change. Not
+# Seen live: a patch sent as a command, refused, and the agent gave up its change. Not
 # the change was refused - the command: it is made with the file tools, as a card of its own.
 FILE_TOOLS = (
     "If the change is still needed, make it with edit_file / write_file (or your own "
@@ -103,7 +106,7 @@ PATCH_REJECTED = (
     "rejected: the user declined to run this patch as a command. Do not run it again, or "
     "anything else that applies a patch, as a command. " + FILE_TOOLS + CARRY_ON
 )
-# B-393 (R188, live): refused a patch, Copilot's Coder wrote the file with PowerShell instead.
+# Seen live: refused a patch, Copilot's Coder wrote the file with PowerShell instead.
 WRITE_REJECTED = (
     "rejected: the user declined to run this command, which writes a file. Do not run it "
     "again, or anything else that writes a file, as a command. " + FILE_TOOLS + CARRY_ON
@@ -154,13 +157,20 @@ def refused_by_rule(judgement: dict) -> str:
 
 def _gate_open(mode: str, check: bool, judgement: dict | None, judge: bool, line: str) -> bool:
     """Whether what the check of the user's words said still holds: at Full auto with the project's
-    check on (`check`, §8) - else its card (the security review of K-yargic). Full auto's judge's
-    "risk" and K5's "said" have none - but a risk "fine" on a line the list asks of (`line`: K3's,
-    a push's): only at Full auto and `judge` (its switch on, `risk_judge.on_disk` as written)."""
+    check on (`check`), else its card. Full auto's judge's "risk" and a "said" hold at any level,
+    but a "risk", fine or risky, on a harmful line (`harms` of `line`: a harm the judge decides, a
+    push) holds only at Full auto with `judge` (its switch on, `risk_judge.on_disk` as written)."""
     kind = judgement.get("kind") if judgement is not None else None
     if kind == "risk" and harms(line, False):
         return mode == "full_auto" and judge
     return kind in ("risk", "said") or mode == "full_auto" and check
+
+
+def _same_tree(fine: bool, root: Path, seen: Path | None) -> None:
+    """A judge's "fine" that opened the gate on a harm (`fine`) holds for the tree it looked at
+    (`seen`) alone: where the command would run in another (a copy made anew), it does not start."""
+    if fine and seen is not None and root.resolve() != seen.resolve():
+        raise ToolError("it would run in another folder than Full auto's judge saw")
 
 
 def _refuses(judgement: dict | None, gate: bool) -> bool:
@@ -176,10 +186,10 @@ def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
 
 
 def _free(ask: bool, disposable: dict | None, mode: str, allows: bool) -> bool:
-    """Coordination §4: whether a delete found disposable goes without the level's own card -
-    the caller found it so in a turn the user watches (`allowed`) and, read again as it is
-    decided, the project allows such deletes (`allows`) and the chat is at Auto-edit or Full
-    auto. What asks at every level is asked all the same."""
+    """Whether a delete found disposable goes without the level's own card: the caller found it so
+    in a turn the user watches (`allowed`) and, read again as it is decided, the app allows such
+    deletes (`allows`) and the chat is at Auto-edit or Full auto. What asks at every level is
+    asked all the same."""
     return (
         ask
         and disposable is not None
@@ -191,7 +201,7 @@ def _free(ask: bool, disposable: dict | None, mode: str, allows: bool) -> bool:
 
 def _lapsed(disposable: dict | None, free: bool) -> bool:
     """Whether a delete its caller found free (`allowed`) is no longer so as it is decided - the
-    project's switch turned off, the chat's level changed meanwhile: its caller made no ask of
+    app's switch turned off, the chat's level changed meanwhile: its caller made no ask of
     its own for it (the harm ask of a watched turn), so it is asked here, as `_gate_open`'s."""
     return disposable is not None and disposable["allowed"] and not free
 
@@ -205,7 +215,7 @@ def _noted(disposable: dict | None, unasked: bool) -> dict | None:
 PLANTED_REFUSED = "KOLONİ did not run this: {why}, and nobody is here to ask. " + CARRY_ON
 
 
-# W6: a package runner finds the program it runs by itself - npx, npm exec, yarn, pnpm and bun
+# A package runner finds the program it runs by itself - npx, npm exec, yarn, pnpm and bun
 # (`corepack` before one: the same) in the node_modules of the folder it runs in or of one above
 # it, beside the files that make it run code of their own there: `.npmrc` (`node-options`,
 # `script-shell`), yarn's (`yarnPath` names the JS it runs, `.yarn/releases`, Plug'n'Play's
@@ -233,10 +243,10 @@ _NODE_SETTINGS = {
     "bun": ("bunfig.toml", *_BUN_ENV),
     "bunx": ("bunfig.toml", *_BUN_ENV),
 }
-# W7: npx and `npm exec` run a name the local package's `bin` gives first (measured, npm 11.9:
+# npx and `npm exec` run a name the local package's `bin` gives first (measured, npm 11.9:
 # installed into its cache and run from there, never node_modules/.bin), yarn and pnpm a script of
-# its own, `npm install` every workspace's lifecycle scripts (W7d), and npm reads any `*.npmrc` it
-# is pointed at (W7c) - so an agent's write of any package.json or runner setting in the project
+# its own, `npm install` every workspace's lifecycle scripts, and npm reads any `*.npmrc` it
+# is pointed at - so an agent's write of any package.json or runner setting in the project
 # (`_NODE_EVERYWHERE`, a package's in a node_modules too) stops the rule: an install follows a
 # lock's `resolved` address and runs node-gyp on a `binding.gyp`. A line of npm's or pnpm's that
 # runs a script by its name (`npm run x`, `npm test`) runs the project's code by design and is not
@@ -252,8 +262,8 @@ _NODE_EVERYWHERE = frozenset(
 
 
 def _node_setting(rel: str) -> str | None:
-    """W7c, W7d: the package.json, lock or runner setting (`.npmrc` / `x.npmrc`, `.yarnrc*`,
-    `.yarn/`, `_NODE_EVERYWHERE`) `rel` (from the root) is or is in; None: none."""
+    """The package.json, lock or runner setting (`.npmrc` / `x.npmrc`, `.yarnrc*`, `.yarn/`,
+    `_NODE_EVERYWHERE`) `rel` (from the root) is or is in; None: none."""
     parts = PurePosixPath(rel).parts
     for at, part in enumerate(part.casefold() for part in parts):
         if part in _NODE_EVERYWHERE or part.endswith(".npmrc") or part.startswith(".yarnrc"):
@@ -267,7 +277,7 @@ _PY_RUNNER_MODULES = _PY_RUNNERS | {"build"}
 # ...and uv, poetry, pipenv, pdm, hatch resolve `[project.scripts]` and build the project to run
 # in it, pip and build the one they install: an agent's `pyproject.toml` (or `setup.py`) there
 # stops theirs - but a test run's. So
-# does one anywhere in the project (F395, as W7d: a workspace member's or a path dependency's,
+# does one anywhere in the project (a workspace member's or a path dependency's,
 # built with it), and any of their settings, locks and requirements (`_python_setting`).
 _PY_MANIFESTS = ("pyproject.toml", "setup.py")
 _PY_EVERYWHERE = frozenset(
@@ -281,7 +291,7 @@ _PY_RUNNER_SETTINGS = {"pipenv": (".env",)}  # (loaded into its environment: PAT
 
 
 def _python_setting(rel: str, runner: str) -> str | None:
-    """F395: `rel` (from the root) where it is a Python runner's manifest, setting or lock
+    """`rel` (from the root) where it is a Python runner's manifest, setting or lock
     (`_PY_EVERYWHERE`, the runner's own `_PY_RUNNER_SETTINGS`) or requirements (`requirements*.txt`,
     `requirements/x.txt`); None: none.
     shortcut: by the tools' documents, not measured (no uv, poetry, pipenv, pdm or hatch runs
@@ -303,7 +313,7 @@ _COPY_PATH = (".", "src")  # (`host.copy_python_path`'s, from the copy's root)
 
 
 class _Reach(NamedTuple):
-    """W6: where a line's program comes from - folders and files from the root (None: its path,
+    """Where a line's program comes from - folders and files from the root (None: its path,
     `proof_style.wrote_program`), install folders it may take it from anywhere in the project -
     and, of a Python, whether it imports the modules of the folder it runs in first (`python
     -m`), whether it reads PYTHONPATH (a copy's root and `src`), and whether only
@@ -343,8 +353,7 @@ def _python_module(words: list[str]) -> tuple[str, str] | None:
 
 
 def _runner_places(words: list[str], cwd: str) -> _Reach | None:
-    """W6: where a package runner's or a Python's line (`words`) finds what it runs (`_Reach`);
-    None: neither."""
+    """Where a package runner's or a Python's line (`words`) finds what it runs; None: neither."""
     words = words[1:] if words and _program(words[0]) == "corepack" else words
     name = _program(words[0]) if words else ""
     above = [PurePosixPath(cwd), *PurePosixPath(cwd).parents]
@@ -379,7 +388,7 @@ def _runner_places(words: list[str], cwd: str) -> _Reach | None:
 
 def _program_word(words: list[str]) -> str:
     """The word naming what a line runs: its program, or the script an interpreter is handed
-    from an install folder (`node node_modules/typescript/bin/tsc`, W6)."""
+    from an install folder (`node node_modules/typescript/bin/tsc`)."""
     program = words[0] if words else ""
     script = next((word for word in words[1:] if not word.startswith("-")), "")
     parts = PurePosixPath(script.replace("\\", "/")).parts
@@ -392,7 +401,7 @@ def _program_word(words: list[str]) -> str:
 
 def _path_reach(parts: tuple[str, ...]) -> _Reach:
     """A program named by its path: a console script of a Python environment (`.venv/Scripts/x`,
-    `venv/bin/x`) reads PYTHONPATH as its Python does (W6)."""
+    `venv/bin/x`) reads PYTHONPATH as its Python does."""
     folded = [part.casefold() for part in parts]
     script = any(
         one in (".venv", "venv") and two in ("scripts", "bin")
@@ -403,10 +412,10 @@ def _path_reach(parts: tuple[str, ...]) -> _Reach:
 
 
 def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[str], bool] | None:
-    """W2, W6: where a line's program comes from (`_Reach`), the names of what a write there is
-    looked up by - and whether it runs tsc (W7: tsc's settings count too - but on Code style's own
-    line, word for word `proof_style.TSC_WORDS`, whose `--composite false --generateTrace null`
-    win over them: measured, 5.9); None: none of these."""
+    """Where a line's program comes from (`_Reach`), the names of what a write there is looked up
+    by - and whether it runs tsc (tsc's settings count too - but on Code style's own line, word for
+    word `proof_style.TSC_WORDS`, whose `--composite false --generateTrace null` win over them:
+    measured, 5.9); None: none of these."""
     parts = PurePosixPath(program.replace("\\", "/")).parts
     # (a runner first: `.venv/Scripts/python.exe -m x` is named by its path, and reads its folder)
     reach = _runner_places(words, cwd)
@@ -436,10 +445,10 @@ def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[st
 def _written_settings(
     reach: _Reach, root: Path, cwd: str, words: list[str], tsc: bool
 ) -> tuple[list[str], Callable[[str], str | None]]:
-    """W7, F395: the settings files anywhere in the project an agent's write of which stops a
-    rule of the line - a node runner's (`_node_setting`), a Python runner's (`_python_setting`),
-    tsc's (`proof_style.tsc_setting`) -: the names a write's record is looked up by, and the test
-    of its path (the place said; None: not one)."""
+    """The settings files anywhere in the project an agent's write of which stops a rule of the
+    line - a node runner's (`_node_setting`), a Python runner's (`_python_setting`), tsc's
+    (`proof_style.tsc_setting`): the names a write's record is looked up by, and the test of its
+    path (the place said; None: not one)."""
     names: list[str] = []
     tests: list[Callable[[str], str | None]] = []
     if reach.node_settings:
@@ -456,17 +465,16 @@ def _written_settings(
 
 
 def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | None:
-    """W2, W6: why a rule, a yes given before or a trigger's leave - each matches by the line's
-    text, in any folder - does not cover `command`: its program, named by its path, is one an
-    agent wrote on record - any turn's, as it still stands in `root` (`proof_style.
-    still_written`) -, or is in the install folder such a write is in (`proof_style.
-    wrote_program`); or a package runner's line (`_runner_places`) finds its program where such
-    a write is; or a Python imports a module such a write is (`proof_style.shadows`); or such a
-    write is a setting the line reads (`_written_settings`). None: no such write. In a thread:
-    the records are matched to the program's place first, and only those files are read, once
-    the session is closed.
-    shortcut: the program alone - a script an interpreter is given (`node x.js`) is not judged
-    so; judge it too if a rule of one is seen to run one an agent wrote."""
+    """Why a rule, a yes given before or a trigger's leave - each matches by the line's text, in any
+    folder - does not cover `command`: its program, named by its path, is one an agent wrote on
+    record - any turn's, as it still stands in `root` (`proof_style.still_written`) -, or is in the
+    install folder such a write is in (`proof_style.wrote_program`); or a package runner's line
+    (`_runner_places`) finds its program where such a write is; or a Python imports a module such a
+    write is (`proof_style.shadows`); or such a write is a setting the line reads
+    (`_written_settings`). None: no such write. In a thread: the records are matched to the
+    program's place first, and only those files are read, once the session is closed.
+    shortcut: the program alone - a script an interpreter is given (`node x.js`) is not judged so;
+    judge it too if a rule of one is seen to run one an agent wrote."""
     words = [word.strip("'\"") for word in _words(command)]
     words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
     program = _program_word(words)
@@ -506,13 +514,12 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
             )
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
-    newest = {path: digest for path, digest in found}
     places, anywhere = reach.places, reach.anywhere
     # (the folders a Python imports from first, and whether only its `sitecustomize` counts)
     imported = [(cwd, False)] * own + [(one, reach.startup_only) for one in _COPY_PATH] * path
 
     def plants(rel: str) -> str | None:
-        """Why `rel` stops the line's rule: its program, or (N9) a file it may read or load."""
+        """Why `rel` stops the line's rule: its program, or a file it may read or load."""
         if places is None:
             found = proof_style.wrote_program(root, cwd, program, [rel])
         elif found := proof_style.planted_in(root, places, anywhere, rel):
@@ -525,14 +532,15 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
             return PLANTED.format(place=found)
         return PLANTED_READ.format(place=read) if (read := setting(rel)) else None
 
-    held = proof_style.still_written(root, [one for one in newest.items() if plants(one[0])])
+    # (every version an agent wrote: its file holding any of them is the agent's)
+    held = proof_style.still_written(root, [one for one in found if plants(one[0])])
     said = [one for rel in held if (one := plants(rel))]
     # (a program an agent wrote is said first, whichever write came first: it is what runs)
     return next((one for one in said if one.startswith(PLANTED_SAYS[0])), next(iter(said), None))
 
 
-# Y1: cmd.exe's word for a bare name it did not find - under KOLONİ only on PATH (W1, as under
-# git), so a batch file of the user's that calls its neighbour so no longer finds it.
+# cmd.exe's word for a bare name it did not find - under KOLONİ only on PATH (as under
+# git), so a batch file of the user's that calls its neighbour so does not find it.
 NOT_RECOGNIZED = "' is not recognized as an internal or external command"
 BARE_NAME = (
     "\n(KOLONİ's commands find a program named bare on PATH only, never in the folder they run "
@@ -541,7 +549,7 @@ BARE_NAME = (
 
 
 def _bare_name_hint(output: str, folder: Path) -> str:
-    """Y1: the hint for a bare name cmd.exe did not find (`NOT_RECOGNIZED`) that the run's
+    """The hint for a bare name cmd.exe did not find (`NOT_RECOGNIZED`) that the run's
     folder has, as it is or with a program's ending; "" for none."""
     output = output[-64 * 1024 :]  # (its last words: the line cmd.exe ended on is there)
     if NOT_RECOGNIZED not in output:
@@ -562,7 +570,7 @@ def _bare_name_hint(output: str, folder: Path) -> str:
 
 HELD_BACK = (
     "(secret variables held back from this command: {names} - the user can pass one "
-    "in Settings › This project › When you're asked, under More)"
+    "on the Project page, under Commands)"
 )
 
 
@@ -573,13 +581,11 @@ def _held_note(names: list[str], into: list[str] | None) -> str:
     return f"\n{HELD_BACK.format(names=', '.join(names))}" if names and into is None else ""
 
 
-# A command that keeps running (a dev server, slice 42b): the tool answers once it printed
+# A command that keeps running (a dev server): the tool answers once it printed
 # its address, or its output went quiet for SERVE_QUIET after it began, or SERVE_AT_MOST is up.
 SERVE_QUIET = 1.0
 SERVE_AT_MOST = 10.0
 MAX_SERVING = 3
-# How a command ended: its status, exit code, output, and why it failed to start if it did.
-Ended = tuple[str, int | None, str, str | None]
 # An address on this machine with its port, as a server prints it - up to the space after it,
 # so that one cut between two chunks of output is not taken half.
 _LOOPBACK = re.compile(
@@ -596,13 +602,14 @@ def preview_url(output: str, closed: set[int]) -> str | None:
     return None
 
 
-def longest_seconds(project: Project | None) -> int:
-    """The longest a command may take in `project` (0.1.8: its `longest_command`), in seconds -
-    an agent's, and KOLONİ's own test runs'; MAX_TIMEOUT where there is no project."""
-    return project.longest_command * 60 if project is not None else MAX_TIMEOUT
+def longest_seconds(session) -> int | None:
+    """The longest a command may take (the app's `longest_command`), in seconds: an agent's, and
+    KOLONİ's own test runs'. None (the default): no limit."""
+    return app_settings(session).longest_command * 60 or None
 
 
 def port_of(url: str | None) -> int | None:
+    """An address's port, or its scheme's own (80, 443); None for none, or one that is no port."""
     try:
         parts = urlsplit(url or "")
         return parts.port or {"http": 80, "https": 443}.get(parts.scheme)
@@ -611,11 +618,13 @@ def port_of(url: str | None) -> int | None:
 
 
 class CommandRunner:
+    """Records agents' commands and gets each decided; runs those of run_command to their end."""
+
     def __init__(
         self,
         session_factory,
         bus,
-        executors: Callable[[str, Project], Executor],
+        executors: Callable[[str, Project, bool], Executor],
         update_run: Callable[..., None],
     ):
         self._factory = session_factory
@@ -624,13 +633,17 @@ class CommandRunner:
         self._update_run = update_run
         # command id -> future resolved with "once", "always", "disposable" or "reject"
         self._decisions: dict[str, asyncio.Future[str]] = {}
-        # The commands whose own card the user answered "Always run" (the end check reads it:
-        # option A, a saved test command kept as the user's - `said_always`).
+        # The commands whose own card the user answered "Always run" or Use it (`said_always`).
         self._always: set[str] = set()
+        self.use_it: dict[str, bool] = {}  # (calls whose card may ask "Use it?": `FoundMixin`)
         # command id -> (conversation id, output so far) while the command runs
         self._live: dict[str, tuple[str, str]] = {}
-        # command id -> what hides the secrets in its output, while it runs (slice 90)
+        # command id -> what hides the secrets in its output, while it runs
         self._masks: dict[str, OutputMask] = {}
+        # command id -> when it last printed or started, while it runs (`heard_at`); one
+        # that runs to its end, stopped alone from its row (`Foreground`)
+        self._heard: dict[str, float] = {}
+        self.foreground = Foreground(session_factory, self._set)
         # The kills under way, each with the folder its command ran in. One that failed
         # stays: its process may still be alive.
         self._ending: dict[asyncio.Future, Path] = {}
@@ -643,7 +656,7 @@ class CommandRunner:
         ) = None
         # The ports a served address may not have: KOLONİ's own, the model servers'.
         self.closed_ports: Callable[[], set[int]] = set
-        # A turn's secrets the user gave on a card (slice 91), by run id: name -> value.
+        # A turn's secrets the user gave on a card, by run id: name -> value.
         self.secrets: Callable[[str], dict[str, str]] = lambda _run_id: {}
         # command id -> (conversation id, its task) while a command that keeps running runs
         self._serving: dict[str, tuple[str, asyncio.Task]] = {}
@@ -657,14 +670,18 @@ class CommandRunner:
         future.set_result(decision)
         return True
 
-    def longest(self, cid: str) -> int:
-        """The longest a command may take in conversation `cid`'s project, in seconds."""
+    def longest(self, cid: str) -> int | None:
+        """The longest a command may take in conversation `cid` (the app's), in seconds; None:
+        no limit."""
         with self._factory() as session:
-            conversation = session.get(Conversation, cid)
-            project_id = conversation.project_id if conversation is not None else None
-            return longest_seconds(session.get(Project, project_id) if project_id else None)
+            return longest_seconds(session)
+
+    def heard_at(self, command_id: str) -> float | None:
+        """When a running command last printed (half a line, past what is kept too) or started."""
+        return self._heard.get(command_id) if command_id in self._live else None
 
     def live_outputs(self, conversation_id: str) -> dict[str, str]:
+        """The output so far of each command running in a conversation, by the command's id."""
         return {k: text for k, (cid, text) in self._live.items() if cid == conversation_id}
 
     async def run(
@@ -685,26 +702,27 @@ class CommandRunner:
         env: Mapping[str, str] | None = None,
         park: Callable[[str], Awaitable[str]] | None = None,
         held_into: list[str] | None = None,
+        seen: Path | None = None,
     ) -> tuple[str, str]:
-        """Returns the tool call's final status and the result text for the model.
-        `ask` is False where the command has its leave already (a skill's script the user lets
-        run, the user's own Run): it runs, whatever the conversation says.
-        `ws` is where it runs: the project folder, or the agent's working copy.
-        `where`: asked once the command may run, for where it then runs - an agent's
-        working copy is made by its first command, and not for one that is refused.
-        `always`: asked about at every level, as `ask_for`'s (`copy_reason`). `web_off`: that
-        is because web is off (`web_off_reason`): no rule is offered. `once`: commands the
-        user said yes to on a card, exactly as written, that the level alone does not ask again
-        (K-evrim's measure, for its run) - what asks at every level still does; a yes on this
-        one's card is added to it. `judgement`: what the check of the user's words said of it
-        (K-yargic, `AgentRunner._judged`) - not kept as a run where it is asked all the same; one
-        it refused (`_refuses`) goes on record ended, "refused", and is neither asked nor run.
-        `disposable`: what of it KOLONİ found disposable, {"what", "allowed"} (coordination §4):
-        `allowed` lifts the level's own ask only (`_free`), and its card offers "Allow such
-        deletes in this project" where it is asked. `env`: what its environment gets besides
-        (KOLONİ's own test runs: their processes, S6) - never an agent's command. `park` (☾ Away):
-        one asked is parked, not waited on - what it returns, the model is told. `held_into` (☾
-        Away's morning): the secrets held back go into it by name, not into the result (F411 P4)."""
+        """Returns the tool call's final status and the result text for the model. `ask` is False
+        where the command has its leave already (a skill's script the user lets run, the user's own
+        Run): it runs, whatever the conversation says. `ws` is where it runs: the project folder, or
+        the agent's working copy. `where`: asked once the command may run, for where it then runs -
+        an agent's working copy is made by its first command, and not for one that is refused.
+        `always`: asked about at every level, as `ask_for`'s (`copy_reason`). `web_off`: that is
+        because web is off (`web_off_reason`): no rule is offered. `once`: commands the user said
+        yes to on a card, exactly as written, that the level alone does not ask again - what
+        asks at every level still does; a yes on this one's card is added to it.
+        `judgement`: what the check of the user's words said of it (`AgentRunner._judged`) - not
+        kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
+        ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found
+        disposable, {"what", "allowed"}: `allowed` lifts the level's own ask only (`_free`), and its
+        card offers "Allow such deletes in every project" where it is asked. `env`: what its
+        environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
+        command. `park` (☾ Away): one asked is parked, not waited on - what it returns, the model is
+        told. `held_into` (☾ Away's morning): the secrets held back go into it by name, not into the
+        result. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
+        (None: not made yet, and a judge's "fine" on a harm opens nothing)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
@@ -718,11 +736,13 @@ class CommandRunner:
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = session.get_one(Project, conversation.project_id)
-            check, judge = project.full_auto_judge and project.judge_words, project.full_auto_judge
+            apps = app_settings(session)
+            check, judge = apps.full_auto_judge and apps.judge_words, apps.full_auto_judge
             # (Judged with its cwd, `with_cwd`: `cwd=.koloni/tmp` and `.. ` reach out of it.)
             judged = with_cwd(planned.command, planned.cwd_rel)
-            # (K3's R2: a "fine" holds where what it names is where it was, a push's branch too)
-            on = judge and (where is None and risk_judge.on_disk(ws.root, judged)) and not moved
+            # (a "fine" holds where what it names is where it was, a push's branch too)
+            seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
+            on = judge and seen is not None and risk_judge.on_disk(seen, judged) and not moved
             gate = _gate_open(conversation.permission_mode, check, judgement, on, judged)
             forbidden = _refuses(judgement, gate)
             if planned.keep_running and not forbidden:
@@ -749,16 +769,16 @@ class CommandRunner:
             # start is waited for it is not shown as waiting for the user, and a turn
             # that ends before it starts does not leave it "rejected". A server is asked
             # for every time but in Full auto: no rule covers one. One that names a secret
-            # file is asked for at every level (slice 90), and so is one that searches the
-            # whole folder while it holds one, or names `.koloni` (86c) or another file that
-            # steers later turns (`names_standing`, B-79), or has a reason in a working copy
+            # file is asked for at every level, and so is one that searches the
+            # whole folder while it holds one, or names `.koloni` or another file that
+            # steers later turns (`names_standing`), or has a reason in a working copy
             # (`copy_reason`, which its card shows from its call's record). One that only reads
-            # is not (K-ask-okuma), nor the user's own test command run in its part's folder
+            # is not, nor the user's own test command run in its part's folder
             # (`project_map.own_test`). Nor is one the check of the user's words let run - while
             # that holds (`_gate_open`).
             own = project_map.own_test(project.test_commands, planned.command, planned.cwd_rel)
-            # (K-fullauto-sorma: at Full auto an instruction file alone is not asked.)
-            free = _free(ask, disposable, conversation.permission_mode, project.disposable_deletes)
+            # (At Full auto an instruction file alone is not asked.)
+            free = _free(ask, disposable, conversation.permission_mode, apps.disposable_deletes)
             covered = (
                 is_allowed(planned.command, prefixes)
                 or reads
@@ -766,7 +786,7 @@ class CommandRunner:
                 or free
                 or planned.command in (once or ())
             )
-            # W2: never a program an agent wrote by a rule or a yes given before - on its card -,
+            # Never a program an agent wrote by a rule or a yes given before - on its card -,
             # nor by a trigger's leave where nobody can be asked: refused. (Full auto, watched:
             # it runs, as any command does.)
             by_leave = conversation.permission_mode != "full_auto" and covered
@@ -797,7 +817,7 @@ class CommandRunner:
                 cwd=planned.cwd_rel,
                 location=project.exec_location,
                 image=project.docker_image if project.exec_location == "docker" else None,
-                timeout_seconds=planned.timeout,
+                timeout_seconds=planned.timeout or 0,  # (0: none, as a server's)
                 status="refused"
                 if forbidden or refused
                 else ("parked" if park else "proposed")
@@ -819,6 +839,7 @@ class CommandRunner:
                     searched=bool(searched),
                     web_off=web_off,
                     keep_running=planned.keep_running,
+                    use_it=self.use_it.pop(call_id, False),
                 )
                 if asks and not forbidden
                 else None,
@@ -830,9 +851,9 @@ class CommandRunner:
             payload = command_out(command, held=bool(searched))
             rule = payload["suggested_prefix"]
         self.bus.emit(cid, run_id, "command.created", payload)
-        if forbidden and judgement:  # K-yargic: a sentence of the user's forbids it - not run
+        if forbidden and judgement:  # a sentence of the user's forbids it - not run
             return "denied", refused_by_rule(judgement)
-        if refused or asks and park is not None:  # (☾ Away, §10: a card parked, not waited on)
+        if refused or asks and park is not None:  # (☾ Away: a card parked, not waited on)
             by = None if refused else park
             return "denied", await by(command_id) if by else PLANTED_REFUSED.format(why=planted)
 
@@ -849,6 +870,7 @@ class CommandRunner:
             if where is not None:
                 ws = await where()
                 planned = plan_command(ws, args, cap)
+                _same_tree(on and not asks and bool(harms(judged, False)), ws.root, seen)
         except ToolError as exc:  # its folder is not in the copy (one that is left out)
             self._set(
                 cid, command_id, status="failed_to_start", output=f"error: {exc}", ended_at=now()
@@ -856,10 +878,10 @@ class CommandRunner:
             return "failed", f"error: {exc}"
         try:
             in_copy = ws.root != Path(project.root_path).resolve()
-            # shortcut: a command that keeps running (42b) keeps what it was given after the
+            # shortcut: a command that keeps running keeps what it was given after the
             # turn; stop such a one at the turn's end if a secret is ever given to a server.
             given = self.secrets(run_id)
-            running = await self._executors(location, project).start(
+            running = await self._executors(location, project, apps.hide_secrets).start(
                 command_id,
                 planned.command,
                 planned.cwd_path,
@@ -877,11 +899,12 @@ class CommandRunner:
 
         self._set(cid, command_id, status="running", started_at=now())
         self._live[command_id] = (cid, "")
+        self._heard[command_id] = time.monotonic()
         # (The command gets this machine's environment, `KOLONI_*` and the secret variables
         # the user did not pass aside: what of it is a secret is hidden in what it prints. In
         # Docker it gets none; hiding is harmless.)
         self._masks[command_id] = OutputMask([*secret_values(os.environ), *given.values()])
-        # Which were held back (slice 103), by name: the model is told, and that the user can
+        # Which were held back, by name: the model is told, and that the user can
         # pass one. (Not one the user gave this turn on a card: it has that.)
         held = (
             [name for name in held_back(os.environ, project.pass_env) if name.upper() not in given]
@@ -891,7 +914,8 @@ class CommandRunner:
         note = _held_note(held, held_into)
         started = time.monotonic()
         if not planned.keep_running:
-            ended = await self._through(cid, command_id, running, ws.root, planned.timeout)
+            watched = self._through(cid, command_id, running, ws.root, planned.timeout)
+            ended = await self.foreground.through(cid, command_id, watched)
             status, said = self._told(*ended, planned.timeout, time.monotonic() - started, recall)
             return status, said + _bare_name_hint(ended[2], planned.cwd_path) + note
         heard = {"url": None, "at": None, "scanned": 0, "closed": self.closed_ports()}
@@ -922,8 +946,11 @@ class CommandRunner:
             status = "exited"
             # The process is done. Whatever it left running may still hold the output
             # open, so the rest of the output gets a moment, not forever.
-            with contextlib.suppress(TimeoutError, Exception):
-                await asyncio.wait_for(asyncio.shield(drain), DRAIN_GRACE_SECONDS)
+            try:
+                with contextlib.suppress(TimeoutError, Exception):
+                    await asyncio.wait_for(asyncio.shield(drain), DRAIN_GRACE_SECONDS)
+            except asyncio.CancelledError:  # (a Stop now: it ended by itself - its leftovers go)
+                cancelled = True
         except TimeoutError:
             status = "timed_out"
         except asyncio.CancelledError:
@@ -933,7 +960,7 @@ class CommandRunner:
             status = "killed"
         # From here to the record below nothing may be skipped, whatever arrives:
         # a second Stop must not leave the command "running".
-        cancelled = await self._end(running, status != "exited", root) or cancelled
+        cancelled = await self._end(running, status != "exited" or cancelled, root) or cancelled
         drain.cancel()
         # What was held back - half a line, with no end after it - comes out hidden now.
         mask = self._masks.pop(command_id, None)
@@ -950,29 +977,7 @@ class CommandRunner:
             raise asyncio.CancelledError
         return status, code, output, failure
 
-    @staticmethod
-    def _told(
-        status: str,
-        code: int | None,
-        output: str,
-        failure: str | None,
-        timeout: int | None,
-        seconds: float,
-        call_id: str | None = None,
-    ) -> tuple[str, str]:
-        """How a command ended, for the model: the tool call's status and its result - where
-        that is cut, with the id that gives the whole of it (K-gecmis-zengin).
-        shortcut: not a server's (`_first_words`): it goes on printing; pass its id there if
-        an agent is seen to need a server's whole output."""
-        shown = for_model(output, call_id)
-        if failure:
-            return "failed", f"error: {failure}\n{shown}"
-        if status == "timed_out":
-            return "failed", f"error: timed out after {timeout} seconds and was stopped\n{shown}"
-        if status != "exited":
-            return "failed", f"error: the command was stopped\n{shown}"
-        # A non-zero exit code is a result for the model to read, not a tool failure.
-        return "succeeded", f"exit code {code} ({seconds:.1f}s)\n{shown}"
+    _told = staticmethod(told)  # (`app.shell.foreground.told`)
 
     def _may_serve(
         self,
@@ -1065,10 +1070,11 @@ class CommandRunner:
         )
 
     def stop(self, command_id: str) -> bool:
-        """Stop a command that keeps running, with what it started; False if none does."""
+        """Stop a command that keeps running, or one running to its end (its row's), with
+        what it started; False if none does."""
         serving = self._serving.get(command_id)
         if serving is None:
-            return False
+            return self.foreground.stop(command_id)
         serving[1].cancel()
         return True
 
@@ -1136,9 +1142,8 @@ class CommandRunner:
 
     async def stop_own(self, command: Command, agent_id: str) -> str:
         """stop_command: a command that keeps running (`server`), stopped with what it started -
-        only one `agent_id` started itself (its card was its) - and waited for until it is on
-        record ended, so that it can be started again at once (its port free, MAX_SERVING not
-        reached)."""
+        only one `agent_id` started itself (its card was its) - and waited for until it is on record
+        ended, so that it can be started again at once (its port free, MAX_SERVING not reached)."""
         command_id = command.id
         if command.agent_id != agent_id:
             raise ToolError(NOT_YOURS.format(id=command_id))
@@ -1216,15 +1221,12 @@ class CommandRunner:
             conversation = session.get_one(Conversation, cid)
             mode = conversation.permission_mode
             prefixes = [rule.prefix for rule in session.scalars(rules_here(conversation))]
-            tests, judge, words, allows = session.execute(
-                select(
-                    Project.test_commands,
-                    Project.full_auto_judge,
-                    Project.judge_words,
-                    Project.disposable_deletes,
-                ).where(Project.id == conversation.project_id)
-            ).one()
-            # (judged in its folder, as `run`'s: `> settings.json` in `.claude` - denetim-010 #18)
+            tests = session.execute(
+                select(Project.test_commands).where(Project.id == conversation.project_id)
+            ).scalar_one()
+            apps = app_settings(session)
+            judge, words, allows = apps.full_auto_judge, apps.judge_words, apps.disposable_deletes
+            # (judged in its folder, as `run`'s: `> settings.json` in `.claude`)
             judged = with_cwd(command, cwd)
             gate = _gate_open(mode, judge and words, judgement, judge and not moved, judged)
             forbidden = _refuses(judgement, gate)
@@ -1290,11 +1292,9 @@ class CommandRunner:
         return [kill for kill, at in self._ending.items() if at == root]
 
     async def _end(self, running, kill: bool, root: Path) -> bool:
-        """Kill (if asked) and release a command; returns whether Stop arrived meanwhile.
-
-        Bounded and shielded: a kill that hangs, fails or is interrupted never keeps
-        the caller from recording how the command ended. `root`: where it ran.
-        """
+        """Kill (if asked) and release a command; returns whether Stop arrived meanwhile. Bounded
+        and shielded: a kill that hangs, fails or is interrupted never keeps the caller from
+        recording how the command ended. `root`: where it ran."""
 
         async def end() -> None:
             if kill:
@@ -1320,11 +1320,10 @@ class CommandRunner:
     def close_open(
         self, run_id: str, cid: str, agent_id: str | None = None, calls: list[str] | None = None
     ) -> None:
-        """Settle whatever a run (or one of its agents, or these of its tool calls) leaves
-        behind: a command nobody decided on is rejected, one the user said yes to that never
-        started - its agent never got its place, or its start never came back - is
-        interrupted ("rejected" is the user's own no), and one still marked running (its task
-        was cut short) is killed."""
+        """Settle whatever a run (or one of its agents, or these of its tool calls) leaves behind: a
+        command nobody decided on is rejected, one the user said yes to that never started - its
+        agent never got its place, or its start never came back - is interrupted ("rejected" is the
+        user's own no), and one still marked running (its task was cut short) is killed."""
         with self._factory() as session:
             query = select(Command).where(
                 Command.run_id == run_id,
@@ -1339,6 +1338,7 @@ class CommandRunner:
             for command in leftover:
                 if command.status == "running":
                     command.output = self._live.pop(command.id, (cid, command.output))[1]
+                    self._heard.pop(command.id, None)
                     command.status = "killed"
                 else:
                     command.status = "interrupted" if command.status == "approved" else "rejected"
@@ -1365,7 +1365,7 @@ class CommandRunner:
                 self._add_rule(cid, rule)
                 self._always.add(command_id)
             elif word == "disposable":
-                self._allow_disposable(cid, command_id)
+                allow_such_deletes(self._factory, command_id)
             # A yes is on record the moment it is given - "approved", not the user's to decide a
             # second time - whether or not anything is waited for before the command runs: a place
             # for its agent, or its start (a container, a working copy). And where its agent has to
@@ -1388,14 +1388,14 @@ class CommandRunner:
         return decision
 
     def said_always(self, command_id: str) -> bool:
-        """Whether the user answered this command's own card "Always run" (asked once: forgotten
-        as it is read)."""
-        if command_id not in self._always:
-            return False
+        """Whether the user answered this command's own card "Always run" or Use it (asked once:
+        forgotten as it is read)."""
+        said = command_id in self._always
         self._always.discard(command_id)
-        return True
+        return said
 
     def _add_rule(self, cid: str, prefix: str) -> None:
+        """Add `prefix` to a chat's "Always run" rules in its folder, once; send the rules out."""
         if not prefix:
             return
         with self._factory() as session:
@@ -1407,18 +1407,8 @@ class CommandRunner:
                 session.rollback()
         self.emit_rules(cid)
 
-    def _allow_disposable(self, cid: str, command_id: str) -> None:
-        """ "Allow such deletes in this project" on a disposable delete's card: the project's own
-        switch on (`Project.disposable_deletes`), from now on - only from a row KOLONİ found
-        disposable (the API takes the word on no other)."""
-        with self._factory() as session:
-            if session.get_one(Command, command_id).disposable is None:
-                return
-            project_id = session.get_one(Conversation, cid).project_id
-            session.get_one(Project, project_id).disposable_deletes = True
-            session.commit()
-
     def emit_rules(self, cid: str) -> None:
+        """Send the page a chat's "Always run" rules as they hold (`rules_here`), oldest first."""
         with self._factory() as session:
             rules = session.scalars(
                 rules_here(session.get_one(Conversation, cid)).order_by(AllowedCommand.created_at)
@@ -1434,6 +1424,7 @@ class CommandRunner:
         last_flush = time.monotonic()
         mask = self._masks[command_id]
         async for chunk in running:
+            self._heard[command_id] = time.monotonic()
             if state["truncated"]:
                 continue  # keep reading so the process is never blocked on a full pipe
             if heard is not None:
@@ -1463,7 +1454,7 @@ class CommandRunner:
     def _look_for_address(self, cid: str, command_id: str, output: str, heard: dict) -> None:
         # (From a little before where the last look ended: an address cut by a chunk is whole.)
         # shortcut: the address is only what the output says - a server that prints none stays
-        # "starting"; find the loopback port its process tree listens on if one is seen (B-351).
+        # "starting"; find the loopback port its process tree listens on if one is seen.
         url = preview_url(output[max(0, heard["scanned"] - 512) :], heard["closed"])
         heard["scanned"] = len(output)
         if url:
@@ -1478,7 +1469,9 @@ class CommandRunner:
     def _finish(
         self, cid: str, command_id: str, status: str, code: int | None, truncated: bool
     ) -> str:
+        """Record how a command ended, with its output (no longer live); returns that output."""
         output = self._live.pop(command_id, (cid, ""))[1]
+        self._heard.pop(command_id, None)
         self._set(
             cid,
             command_id,

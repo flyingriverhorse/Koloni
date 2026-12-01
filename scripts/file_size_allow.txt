@@ -4,23 +4,23 @@
 # list only gets shorter: never add a file to it - split the file.
 
 # app/, frontend/src/, scripts/
-9796 app/agent/__init__.py
-2242 app/agent/context_mixin.py
-1602 app/agent/merge.py
-3129 app/agent/spawn_mixin.py
+9793 app/agent/__init__.py
+2236 app/agent/context_mixin.py
+1598 app/agent/merge.py
+3128 app/agent/spawn_mixin.py
 1696 app/toolbox/browser.py
-6552 app/shell/commands.py
-1779 app/db/models.py
-2950 app/memory/knowledge.py
-2013 app/memory/__init__.py
-5710 app/llm/model_native.py
+6548 app/shell/commands.py
+1695 app/db/models.py
+2946 app/memory/knowledge.py
+2012 app/memory/__init__.py
+5709 app/llm/model_native.py
 1984 app/checked/proof_kinds.py
-4645 app/shapes/schemas.py
-1642 app/toolbox/tools.py
+4644 app/shapes/schemas.py
+1641 app/toolbox/tools.py
 1520 frontend/src/agents/RecipesTab.tsx
 2579 frontend/src/chat/MessageList.test.tsx
-1642 frontend/src/chat/MessageList.tsx
-2128 frontend/src/state/store.ts
+1634 frontend/src/chat/MessageList.tsx
+2108 frontend/src/state/store.ts
 
 # tests/
 2392 tests/test_agy_agent.py
@@ -28,12 +28,12 @@
 1777 tests/test_claude_native.py
 2002 tests/test_coordination.py
 1675 tests/test_copy_runner.py
-2814 tests/test_dal_takim.py
-1733 tests/test_lead_decides.py
+2812 tests/test_dal_takim.py
+1730 tests/test_lead_decides.py
 1615 tests/test_live.py
 2735 tests/test_memory.py
 1689 tests/test_native_agent.py
-1611 tests/test_places.py
+1603 tests/test_places.py
 1602 tests/test_proof_pages.py
 2006 tests/test_proof_style.py
 2701 tests/test_recipe_checks_scenarios.py

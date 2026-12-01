@@ -25,12 +25,20 @@ function keep(agentId: string, answer: Answer) {
 // What a click on the sign does to the node or row it sits on: nothing.
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation()
 
+/** A sign's count in a word, and what it was counted from, by its kind. */
+const COUNTED: Record<Sign['kind'], [string, string]> = {
+  same_failure: ['same error', 'its own tool calls'],
+  same_result: ['same result', 'its own tool calls'],
+  same_message: ['same message', 'its own messages'],
+}
+
 /**
- * What was counted of an agent's own tool calls, as a chip: the count in a word, the sentence under
- * the pointer and in the panel it opens, with three answers kept in this browser. A fact, not a judgement.
- * `stopped`: its work was ended for it (a turn nobody watched); otherwise nothing was.
+ * What was counted of an agent's own tool calls or messages, as a chip: the count in a word, the sentence
+ * under the pointer and in the panel it opens, with three answers kept in this browser. A fact, not a judgement.
+ * `stopped`: KOLONİ's loop guard ended its work for it (in a turn watched or not); otherwise nothing was.
  */
 export function SignChip({ agentId, sign, stopped = false }: { agentId: string; sign: Sign; stopped?: boolean }) {
+  const [word, from] = COUNTED[sign.kind]
   const now = useNow(MINUTE)
   const [, answered] = useState(0)
   const panel = useId()
@@ -54,7 +62,7 @@ export function SignChip({ agentId, sign, stopped = false }: { agentId: string; 
         onClick={stop}
         onDoubleClick={stop}
       >
-        {sign.count}× {sign.kind === 'same_failure' ? 'same error' : 'same result'}
+        {sign.count}× {word}
       </button>
       <div
         id={panel}
@@ -67,8 +75,8 @@ export function SignChip({ agentId, sign, stopped = false }: { agentId: string; 
       >
         <p>{sign.text}</p>
         <p className="muted">
-          Counted from its own tool calls.{' '}
-          {stopped ? 'Its work was stopped for it: nobody watched this turn.' : 'Nothing was stopped for it.'} Your
+          Counted from {from}.{' '}
+          {stopped ? 'Its work was stopped for it: it went round in circles.' : 'Nothing was stopped for it.'} Your
           answer is kept in this browser.
         </p>
         <div className="sign-answers">

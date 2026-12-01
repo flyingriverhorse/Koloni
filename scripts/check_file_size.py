@@ -1,4 +1,4 @@
-"""Fails when a source file grows past LIMIT lines (the user, 24 Nov: "a 1500-line limit per file").
+"""Fails when a source file grows past LIMIT (1500) lines.
 
   python scripts/check_file_size.py           check
   python scripts/check_file_size.py --update  lower the list's counts to the files' own, take off
@@ -32,7 +32,7 @@ GENERATED = frozenset({"frontend/src/api/generated.ts"})
 
 
 def lines(path: Path) -> int:
-    """A file's lines as `wc -l` counts them, and a last one with no newline after it."""
+    """A file's lines as `wc -l` counts them, plus a last line with no newline after it."""
     data = path.read_bytes()
     return data.count(b"\n") + (not data.endswith(b"\n") and bool(data))
 
@@ -110,6 +110,8 @@ def check(counts: dict[str, int], allowed: dict[str, int]) -> tuple[list[str], l
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check the files' sizes (with `--update`, lowering the allow-list first); print the result.
+    Returns 1 where a file fails the check or the allow-list is malformed, else 0."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--update", action="store_true", help="lower the list; never raise it")
     update = parser.parse_args(argv).update

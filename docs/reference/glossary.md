@@ -4,7 +4,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Advisor model**
 : A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`, at most 3 times a turn).
-  You choose it in Settings › The app › Agents. See [Talking while agents
+  You choose it in Settings › How agents work, under More. See [Talking while agents
   work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
 **After this turn**
@@ -21,8 +21,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Away (☾)**
 : On a chat's status line: that chat finishes its turn, then the To-do tasks you tick are worked
-  through, each in its own copy, until you press **I'm back** or write again. The Orchestrator decides
-  for you what it safely can meanwhile. See [Work while you're away](../automation/overnight.md).
+  through, each in its own copy (where the project is the top folder of a git repository, on a branch of
+  its own), until you press **I'm back** or write again. The Orchestrator decides for you what it safely
+  can meanwhile. See [Work while you're away](../automation/overnight.md).
 
 **Always run**
 : A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
@@ -49,7 +50,7 @@ KOLONİ's own words, as they appear on screen.
   searches, secret files, opening a sub-agent, plans and more.
 
 **Check what I said first**
-: Full auto's judge's question of your words (its box in Settings › This project › When you're asked,
+: Full auto's judge's question of your words (its box in Settings › When you're asked,
   since 0.1.9): at Full auto, before a delete, a push or a send waits for you on a card - or a delete
   in the project, or a plain push of your feature branch, goes to Full auto's judge -, a fast model
   reads your own words, and the command runs without a card only where a line of yours names it - never
@@ -71,9 +72,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Decided for you**
 : Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
-  card waited the project's minutes (Settings › This project › When you're asked › **When you're
+  card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
-  **Change** takes your own words); the commands KOLONİ's judge refused; and the commands **Check what
+  **Change** takes your own words); the commands KOLONİ's judge refused (with **Refuse and go on**); and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 
@@ -99,12 +100,20 @@ KOLONİ's own words, as they appear on screen.
   web pages or project files into pages and a guide. Roles that know a topic use it while they work,
   and an agent's **Recall** looks in its role's. See [Sources](../knowledge.md).
 
+**Loop guard**
+: KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
+  call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
+  with nothing moving between. The first time, the agent is told; the second time a sub-agent is
+  stopped and its Orchestrator told, and in a turn you started or a To-do task's, a card asks you about the
+  Orchestrator; in a job while you're away it fails.
+  See [Step limits](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
+
 **MCP server**
 : A program on your machine that gives agents more tools. You add it on the Tools page, under
   **Servers**. Each tool asks before it runs unless you say otherwise.
 
 **Measure command**
-: A command, set under Settings › This project › When the work is done, whose last line of output is a score from 0 to
+: A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
   100. It scores candidates.
 
 **Memory**
@@ -122,7 +131,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, and hands changes to files to
-  sub-agents, unless you let it change files itself (Settings › This project › How agents work › **Who
+  sub-agents, unless you let it change files itself (Settings › How agents work › **Who
   changes the files**). (Behind the scenes its role is named Lead.)
 
 **Outside content**
@@ -158,6 +167,11 @@ KOLONİ's own words, as they appear on screen.
 : The lines you keep from the **Add to Project notes?** card at the end of a turn: part of
   [Memory](../memory.md#project-notes), under the project's rules, given to the Orchestrator every turn
   as notes.
+
+**Project page**
+: A project's own page, in a window over the chat, opened by ⚙ beside the folder button, the Chats page or
+  Ctrl+K's **Project**: what truly belongs to that project - where its commands run, its map, tests and git, what a new
+  chat in it starts with, and Delete project. See [The Project page](../use/project-page.md).
 
 **Provider**
 : Where a model runs: an OpenAI-compatible server, the Anthropic API, or a CLI you are signed in to
@@ -275,6 +289,12 @@ KOLONİ's own words, as they appear on screen.
 : A copy of your project, outside your folder (in its `.koloni/copies/` where it has no git), where a
   sub-agent makes its changes. Its work comes
   back to you on a card to take in or discard.
+
+**Your word for tonight**
+: A box of the Away panel (☾ Away), since 0.1.11: what you want of tonight's work in your own words
+  ("push it when the tests pass", "don't touch the CI files"), 2000 characters at most, for that night
+  alone. Each job's Orchestrator reads it, and KOLONİ's judge reads it when a job asks for a push or a
+  pull request. See [Work while you're away](../automation/overnight.md#your-word-for-tonight).
 
 ## How a CLI runs
 

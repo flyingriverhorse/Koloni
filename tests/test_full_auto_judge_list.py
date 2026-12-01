@@ -4,7 +4,7 @@ Full auto's judge decides in a turn the user watches with its switch on: "fine" 
 refused (Refuse and go on) or its card. A line asked of at every level stays the list's card (out
 of the folder, all of it, a send, a git remote's branches, `.koloni`, a secret, KOLONİ itself, an
 unread line), and so does every line at Ask and Auto-edit, with the switch off, with no judge model
-to answer, in a To-do task's turn and in a job while the user is away."""
+to answer, in a To-do task's turn and in a job while the user is away below Full auto."""
 
 import asyncio
 import functools
@@ -300,7 +300,7 @@ def test_risky_is_refused_and_the_agent_goes_on(judging, wait_run, project_dir, 
     client, lead, judge, executor = judging(
         [cmd(line), text("went another way")], [said("risky", "Not asked for.")], []
     )
-    _, cid, run_id = go_with(client, project_dir, line)
+    _, cid, run_id = go_with(client, project_dir, line, risky="refuse")
     snap = wait_run(client, cid, run_id)
     (refused,) = snap["commands"]
     assert refused["status"] == "refused" and refused["judged"]["verdict"] == "refuse"
@@ -356,7 +356,7 @@ def test_a_refused_one_is_refused_again_in_the_turn_unasked(judging, wait_run, p
         [said("risky", "Not asked for.")],
         [],
     )
-    _, cid, run_id = go_with(client, project_dir, line)
+    _, cid, run_id = go_with(client, project_dir, line, risky="refuse")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["refused"] * 2
     assert len(judge.calls) == 1 and executor.started == []
@@ -420,7 +420,7 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     path, body = (
         (f"/api/conversations/{cid}", {"permission_mode": "auto_edit"})
         if changed == "level"
-        else (f"/api/projects/{pid}", {"full_auto_judge": False})
+        else ("/api/settings", {"full_auto_judge": False})
     )
     assert client.patch(path, json=body, headers=OWN).is_success
     release.set()
@@ -502,9 +502,9 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
     )
     if why == "no model":
         monkeypatch.setattr("app.agent.risk_judge_mixin.judge_pick", lambda *_a, **_k: None)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    client.post("/api/projects", json={"root_path": str(project_dir)})
     if why == "switch off":
-        off = client.patch(f"/api/projects/{pid}", json={"full_auto_judge": False}, headers=OWN)
+        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
         assert off.status_code == 200
     _, cid, run_id = go_with(client, project_dir, line)
     asked = card(client, cid)
@@ -585,8 +585,12 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, project_dir)
     assert executor.started == []
 
 
-@pytest.mark.parametrize("line", ["rm -rf src", "git push --force origin main"])
-def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, line):
+# (0.1.11, slice 4-D: a Full auto job's plain delete in its copy is the judge's -
+# test_full_auto_judge_night; a job below Full auto, and any push, keep the list's)
+@pytest.mark.parametrize(
+    "line, mode", [("rm -rf src", "auto_edit"), ("git push --force origin main", "full_auto")]
+)
+def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, line, mode):
     from app.db.away_models import Parked
     from tests.test_away_scenarios import ended, proposed_in, to_do
 
@@ -595,7 +599,7 @@ def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, l
         [said("fine")] * 3,
         [],
     )
-    pid, cid, run_id = go(client, project_dir, "do one while I sleep")
+    pid, cid, run_id = go(client, project_dir, "do one while I sleep", mode=mode)
     wait_run(client, cid, run_id)
     gone = client.post(
         f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
@@ -645,7 +649,7 @@ def test_a_spacing_variant_of_a_refused_line_is_refused_again_unasked(
         [said("risky", "Not asked for."), said("fine", "Fine now.")],
         [Script([])],
     )
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="refuse")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["refused"] * 2
     assert len(judge.calls) == 1 and executor.started == []

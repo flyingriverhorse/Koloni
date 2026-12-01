@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
@@ -400,4 +400,28 @@ test('a folder whose map has no part besides its root offers no part', async () 
   await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
   await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/projects/a/map'))
   expect(within(panel()).queryByRole('combobox')).toBeNull()
+})
+
+test('0.1.11: ⚙ beside the folder button opens the main folder’s Project page; the panel has no link to it any more', async () => {
+  const onProjectPage = vi.fn()
+  button({ onProjectPage })
+  const gear = screen.getByRole('button', { name: 'Project page' })
+  expect(gear).toHaveAttribute('title', 'Project page')
+  // (right beside the folder button)
+  expect(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }).nextElementSibling).toBe(gear)
+  await userEvent.click(gear)
+  expect(onProjectPage).toHaveBeenCalledOnce()
+  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
+  expect(within(panel()).queryByRole('button', { name: /Project page/ })).toBeNull()
+})
+
+test('a plain chat’s ⚙ is its runs without asking - it has no Project page; with no chat open there is none', async () => {
+  const onProjectPage = vi.fn()
+  button({ project: null, onProjectPage })
+  await userEvent.click(screen.getByRole('button', { name: 'Runs without asking in this chat' }))
+  expect(onProjectPage).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('button', { name: 'Project page' })).toBeNull()
+  cleanup()
+  button({ project: null })
+  expect(screen.queryByRole('button', { name: /^(Project page|Runs without asking)/ })).toBeNull()
 })

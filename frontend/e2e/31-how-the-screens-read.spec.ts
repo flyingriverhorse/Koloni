@@ -1,7 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
 import {
-  chatSheet,
   contrasts,
   editRole,
   more,
@@ -108,9 +107,6 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await more(page)
   await snap('2-more')
   await page.keyboard.press('Escape')
-  // (The sub-agents' settings and the rules are the project's, in Settings - tek-ev: ⚙ Chat has a link there.)
-  await expect((await chatSheet(page)).getByRole('button', { name: '0 run without asking →' })).toBeVisible()
-  await page.keyboard.press('Escape')
 
   // 4: a turn of two nodes; the lead's three lines (what was guessed is in the side panel - the user's, 5 Nov).
   await say(page, 'hello, everything at once', 'Hello! Ask me to read or change a file.')
@@ -118,9 +114,10 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await settled(page)
   await snap('4-canvas')
 
-  // 3: the notes under the settings - the project's here; a provider's, a role's and a server's below.
+  // 3: the notes under the settings - the app's here (0.1.11: ⚙ opens How agents work); a provider's, a role's and a
+  // server's below.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByRole('form', { name: 'Project settings' })).toBeVisible()
+  await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
   await snap('3-project-settings')
   await page.getByRole('button', { name: 'Close settings' }).click()
 
@@ -226,7 +223,7 @@ const look = (label: Locator) =>
     return [word.fontFamily, word.fontSize, dot.width, dot.height, dot.borderRadius, dot.backgroundColor === word.color]
   })
 
-test('the row under the message box reads whole, ⚙ Chat and the model open their panels the same way: inside the window, closed by Esc, a click anywhere else or their own button', async ({
+test('the row under the message box reads whole, and the model opens its panel inside the window, closed by Esc, a click anywhere else or its own button', async ({
   page,
   request,
 }) => {
@@ -237,15 +234,14 @@ test('the row under the message box reads whole, ⚙ Chat and the model open the
     await openFreshConversation(page)
     const chat = page.getByRole('region', { name: 'Chat' })
     const model = await longModelName(page)
-    const sheet = chat.getByRole('button', { name: 'This chat’s settings' })
     const moreButton = chat.getByRole('button', { name: 'More', exact: true })
 
     // The model's button, on the line over the message box (0.1.5), says the model first: where the chat is narrow it is
     // its arrow alone, and its tooltip says all of it.
     await expect(model.locator('.model-picker-label')).toHaveText('fake-strong · Local · Orchestrator: automatic')
     await expect(model).toHaveAttribute('title', /^Orchestrator: automatic · Local · fake-strong: /)
-    // The buttons that were an icon alone say what they open, and are named as they were.
-    await expect(sheet).toContainText('Settings')
+    // A chat with a folder has no settings of its own under the box (0.1.11): Settings is on the rail.
+    await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveCount(0)
     // The model stands over how far the conversation may go and Send, which share the box's row; More is under the box.
     const [m, level, opener, send] = await Promise.all(
       [
@@ -262,7 +258,6 @@ test('the row under the message box reads whole, ⚙ Chat and the model open the
 
     // (The model's last: More, open from above, lies over its button.)
     const panels: [button: Locator, panel: Locator][] = [
-      [sheet, chat.getByRole('dialog', { name: 'This chat' })],
       [model, chat.getByRole('form', { name: 'Model for this conversation' })],
     ]
     // In a big window and in a small one: each opens over the row, inside the window, with the focus in it.
@@ -498,23 +493,14 @@ for (const theme of ['light', 'dark'] as const)
       await more(page)
       await check(page.locator('.composer'), 6)
       await check(chat.locator('.chat-top'), 3)
-      // (More closed: open, it lies over the model's line, where ⚙ Chat is.)
+      // (More closed: open, it lies over the model's line.)
       await page.keyboard.press('Escape')
-      for (const [button, panel, least] of [
-        [
-          chat.getByRole('button', { name: 'This chat’s settings' }),
-          chat.getByRole('dialog', { name: 'This chat' }),
-          8,
-        ],
-        // (last: More, open from above, lies over its button)
-        [model, chat.getByRole('form', { name: 'Model for this conversation' }), 8],
-      ] as const) {
-        await button.click()
-        await expect(panel).toBeVisible()
-        await check(panel, least)
-        await button.click()
-        await expect(panel).toHaveCount(0)
-      }
+      const picker = chat.getByRole('form', { name: 'Model for this conversation' })
+      await model.click()
+      await expect(picker).toBeVisible()
+      await check(picker, 8)
+      await model.click()
+      await expect(picker).toHaveCount(0)
 
       // The canvas: an agent's header; the turn list; the chat's rows.
       await say(page, 'hello, everything at once', 'Hello! Ask me to read or change a file.')
@@ -563,20 +549,17 @@ for (const theme of ['light', 'dark'] as const)
 
       // The settings whose notes were folded: the project's, a provider's, a role's, a server's.
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-      // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.)
-      const settings = page.getByRole('form', { name: 'Project settings' })
-      await check(settings.locator('.agents-list'), 11)
+      // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.
+      // 0.1.11: one list, no levels - the four that were This project's read here with How agents work and When you’re
+      // asked. Its list is the eight sections' names: the line under it, "… has its own page: Project page →", went
+      // with slice 4 - the Project page opens in its own window from ⚙ beside the folder button, the Chats page and
+      // Ctrl+K.)
+      const settings = page.locator('.settings-panel')
+      await check(settings.locator('.agents-list'), 8)
       let pieces = 0
-      for (const section of [
-        'How agents work',
-        'When you’re asked',
-        'When the work is done',
-        'Limits and money',
-        'Memory and web',
-        'Notifications',
-      ]) {
+      for (const section of ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']) {
         await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
-        pieces += (await check(settings.locator('.role-editor'), 1)).length
+        pieces += (await check(settings.getByRole('form', { name: section }), 1)).length
       }
       expect(pieces).toBeGreaterThanOrEqual(30)
       await page.getByRole('button', { name: 'Close settings' }).click()
@@ -699,7 +682,8 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
   expect(auto.name).not.toContain('About this')
   await page.keyboard.press('Escape')
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  const settings = page.getByRole('form', { name: 'Project settings' })
+  // (0.1.11: the section list and the shown section's form - one list)
+  const settings = page.getByRole('region', { name: 'Settings' })
   await expect(settings).toBeVisible()
   await settings.getByRole('button', { name: /^When the work is done/ }).click()
   await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).toBeVisible()
@@ -711,16 +695,18 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
 
   // A field is described by all of its note: what is behind ⓘ too, while it is closed. (A browser reads what a
   // description points at, shown or not.)
-  const described = async () =>
-    (await readOut(page, /^At most this many agents at work in this project$/))[0].description
+  const described = async () => (await readOut(page, /^At most this many agents at work$/))[0].description
   await settings.getByRole('button', { name: /^Limits and money/ }).click()
   // (Under More limits since 0.1.10: closed, it is hidden; its description is read all the same.)
-  await expect(settings.getByLabel('At most this many agents at work in this project')).toBeHidden()
-  await settings.getByText(/^More limits/).click()
-  await expect(settings.getByLabel('At most this many agents at work in this project')).toBeVisible()
+  await expect(settings.getByLabel('At most this many agents at work')).toBeHidden()
+  await settings
+    .getByRole('form', { name: 'Limits and money' })
+    .getByText(/^More limits/)
+    .click()
+  await expect(settings.getByLabel('At most this many agents at work')).toBeVisible()
   await expect(settings.locator('.hint-bubble', { hasText: /waits for a slot/ })).toBeHidden()
   expect(await described()).toMatch(
-    /^Counted over all of this project’s conversations together\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
+    /^Counted over all of KOLONİ’s chats together\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
   )
   expect(await described()).not.toContain('About this')
   // A note that warns of what a setting does not hold, or of what it runs, is not folded at all. (0.1.7: Test before
@@ -730,6 +716,6 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
     settings.getByText(/^Before its work is added, the tests the sub-agent wrote or changed run/),
   ).toBeVisible()
   await expect(settings.getByText(/^Before its work is added/)).toContainText(
-    /with KOLONİ’s guess the card waits for your Run the test/,
+    /on its own card below it, and while you are away only where it is ordinary work/,
   )
 })

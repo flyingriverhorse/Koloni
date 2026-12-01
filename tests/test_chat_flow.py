@@ -33,6 +33,28 @@ def start_in_mode(client, project_dir, mode, content="hello"):
     return cid, posted["run"]["id"]
 
 
+def not_the_users(client, cid, content="hello"):
+    """A turn whose message is not the user's own (`Run.by_user` False), as KOLONİ starts one -
+    a decision's Change later (`noted_change`): with no request, as a chat above Ask takes a
+    message from nowhere but the app's own page (0.1.11). Its run's id: running, or queued."""
+    from app.api.conversations import new_turn
+    from app.todo import topics
+
+    state = client.app.state
+    with state.session_factory() as session:
+        topic, _ = topics.for_message(session, cid, content)
+        run, _ = new_turn(session, cid, topic.id, content)
+        session.commit()
+        run_id, running = run.id, run.status == "running"
+    if running:
+
+        async def go():
+            state.runner.start(run_id)
+
+        client.portal.call(go)
+    return run_id
+
+
 def test_plain_reply_is_stored_and_run_completes(make_client, wait_run, project_dir):
     client, model = make_client([text("Hi there")])
     cid, run_id = start(client, project_dir)

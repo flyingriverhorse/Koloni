@@ -2,13 +2,14 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { Command, Project } from '../api/types'
+import type { Command } from '../api/types'
+import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
-import { command, convState } from '../test-fixtures'
+import { appSettings, command, convState } from '../test-fixtures'
 import { AllowList } from './AllowList'
 import { CommandApproval } from './CommandApproval'
 import { CommandRow } from './CommandRow'
-import { commandStatus } from './commandStatus'
+import { commandStatus, timeLimit } from './commandStatus'
 import { outputPreview } from './outputPreview'
 
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
@@ -47,7 +48,7 @@ test('a command row shows the command and status and reveals its output', async 
   expect(screen.getByText('pytest -q')).toBeInTheDocument()
   expect(screen.getByText('exit 1')).toBeInTheDocument()
   expect(screen.queryByText(/line 200/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: /pytest -q/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^(?!Stop ).*pytest -q/ }))
   expect(screen.getByText(/line 200/)).toBeInTheDocument()
   expect(screen.getByText(/^140 lines omitted/)).toBeInTheDocument()
   // all of it a click further (the canvas's Command node had it)
@@ -66,9 +67,18 @@ test('a server’s row has Stop while it runs (slice 42b), and a CLI’s own com
   expect(asked).toHaveBeenCalledWith('/api/commands/k1/stop', expect.objectContaining({ method: 'POST' }))
   vi.unstubAllGlobals()
   unmount()
-  render(<CommandRow command={{ ...serving, id: 'k2', status: 'killed' }} />)
-  render(<CommandRow command={command('k3', 'r', { status: 'running', exit_code: null })} />)
+  const { unmount: over } = render(<CommandRow command={{ ...serving, id: 'k2', status: 'killed' }} />)
   expect(screen.queryByRole('button', { name: /^Stop/ })).not.toBeInTheDocument()
+  over()
+  // 0.1.11: a running command of an agent's own - it has no time limit by default - is stopped alone, from its row
+  const { unmount: foreground } = render(
+    <CommandRow command={command('k3', 'r', { status: 'running', exit_code: null })} />,
+  )
+  expect(screen.getByRole('button', { name: 'Stop pytest -q' })).toHaveAttribute(
+    'title',
+    'Stops this command, with everything it started; its agent goes on',
+  )
+  foreground()
   render(<CommandRow command={command('k4', 'r', { origin: 'cli', status: 'approved', exit_code: null })} />)
   expect(screen.getByRole('button', { name: 'Stop pytest -q' })).toHaveAttribute(
     'title',
@@ -78,7 +88,7 @@ test('a server’s row has Stop while it runs (slice 42b), and a CLI’s own com
 
 test('a running command says so when it has printed nothing yet', async () => {
   render(<CommandRow command={command('k', 'r', { status: 'running', exit_code: null, output: '' })} />)
-  await userEvent.click(screen.getByRole('button', { name: /pytest -q/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^(?!Stop ).*pytest -q/ }))
   expect(screen.getByText('(no output yet)')).toBeInTheDocument()
 })
 
@@ -122,10 +132,16 @@ test('the approval card of a command whose folder is not known names no folder',
   expect(container).not.toHaveTextContent(/\bin (null|undefined|\.)/)
   unmount()
   // the project folder itself is known, and needs no line either
-  const { container: root } = render(
+  const { container: root, unmount: rootGone } = render(
     <CommandApproval command={command('k', 'r', { status: 'proposed' })} onDecide={vi.fn()} />,
   )
   expect(root.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*stops after 120s$/)
+  rootGone()
+  // 0.1.11: 0 is no limit - never "stops after 0s"
+  const { container: none } = render(
+    <CommandApproval command={command('k', 'r', { status: 'proposed', timeout_seconds: 0 })} onDecide={vi.fn()} />,
+  )
+  expect(none.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*no time limit$/)
 })
 
 test('a command the server offers no rule for cannot be remembered', () => {
@@ -218,7 +234,6 @@ test('the allow list shows the rules and removes one', async () => {
     { id: 'b', conversation_id: 'c', prefix: 'git status', danger: '', created_at: 't' },
   ]
   render(<AllowList rules={rules} onRemove={onRemove} />)
-  await userEvent.click(screen.getByRole('button', { name: '2 rules' }))
   expect(screen.getByText('pytest')).toBeInTheDocument()
   expect(screen.queryByText(/covers nothing now/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Remove rule git status' }))
@@ -229,7 +244,6 @@ test('a rule kept for a command that deletes says it covers nothing now, and can
   const onRemove = vi.fn()
   const rules = [{ id: 'a', conversation_id: 'c', prefix: 'rm', danger: 'Deletes files or disks.', created_at: 't' }]
   render(<AllowList rules={rules} onRemove={onRemove} />)
-  await userEvent.click(screen.getByRole('button', { name: '1 rule' }))
   expect(screen.getByText('covers nothing now - it deletes or names a secret')).toHaveAttribute(
     'title',
     'Deletes files or disks.',
@@ -394,7 +408,7 @@ test('a said record with no action - one from before it was kept - is the plain 
   expect(screen.getByRole('button', { name: 'Run once' })).toBeInTheDocument()
 })
 
-test('a delete KOLONİ found disposable offers Allow such deletes in this project, until the project allows them', async () => {
+test('a delete KOLONİ found disposable offers Allow such deletes in every project, until the app allows them', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
   const asked = command('k', 'r', {
     status: 'proposed',
@@ -403,16 +417,18 @@ test('a delete KOLONİ found disposable offers Allow such deletes in this projec
     danger: 'Deletes files or disks.',
     disposable: { what: 'build folder build', unasked: false },
   })
-  const projectAllows = (allows: boolean) =>
-    useApp.setState({
-      projects: [{ id: 'p', disposable_deletes: allows } as Project],
-      conv: convState({ conversation: { ...convState().conversation, project_id: 'p' } }),
-    })
+  const projectAllows = (allows: boolean) => {
+    useApp.setState({ conv: convState({ conversation: { ...convState().conversation, project_id: 'p' } }) })
+    useSettings.setState({ settings: { ...appSettings, disposable_deletes: allows } })
+  }
   projectAllows(false)
   const { unmount } = render(<CommandApproval command={asked} onDecide={onDecide} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Allow such deletes in this project' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Allow such deletes in every project' }))
   expect(onDecide).toHaveBeenCalledWith('disposable')
-  expect(screen.getByText(/^KOLONİ checked build folder build: disposable\./)).toBeInTheDocument()
+  // (it says what it turns on: every project's, and where it is turned off)
+  expect(screen.getByText(/^KOLONİ checked build folder build: disposable\./)).toHaveTextContent(
+    /Allow such deletes in every project runs this one, and from now on, in every project, .* Settings › When you’re asked \(under More\) turns it off\./,
+  )
   unmount()
   projectAllows(true)
   render(<CommandApproval command={asked} onDecide={onDecide} />)
@@ -425,16 +441,59 @@ test('a delete KOLONİ found disposable offers Allow such deletes in this projec
   expect(screen.getByText('This command is asked every time.')).toBeInTheDocument()
 })
 
-test('Allow such deletes is sent as the approval’s own word, and the projects are read again', async () => {
+test('Allow such deletes is sent as the approval’s own word, and the app’s settings are read again', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
   const get = vi.spyOn(api, 'get').mockResolvedValue([] as never)
   await useApp.getState().decideCommand('k', 'disposable')
   expect(post).toHaveBeenCalledWith('/commands/k/approve', { remember: false, disposable: true })
-  expect(get).toHaveBeenCalledWith('/projects')
+  expect(get).toHaveBeenCalledWith('/settings')
   await useApp.getState().decideCommand('k', 'once')
   expect(post).toHaveBeenLastCalledWith('/commands/k/approve', { remember: false, disposable: false })
   post.mockRestore()
   get.mockRestore()
+})
+
+test('a test command the Orchestrator named asks “Use it?” with two answers, and says what Use it means', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const asked = command('k', 'r', {
+    status: 'proposed',
+    command: 'npm test',
+    cwd: 'web',
+    suggested_prefix: '',
+    use_it: true,
+  })
+  const { container, unmount } = render(<CommandApproval command={asked} onDecide={onDecide} />)
+  expect(container.querySelector('.cmd-approval-kicker')).toHaveTextContent(
+    'The Orchestrator says this project’s tests run with npm test (in web/). Use it?',
+  )
+  expect(screen.getAllByRole('button').map(one => one.textContent)).toEqual(['Use it', 'Not this'])
+  expect(
+    screen.getByText(
+      'Use it: KOLONİ runs it after every change from now on, in every chat of this project, without asking. You can change that on the Project page.',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Always run|Run once|Reject/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Use it' }))
+  expect(onDecide).toHaveBeenLastCalledWith('always')
+  await userEvent.click(screen.getByRole('button', { name: 'Not this' }))
+  expect(onDecide).toHaveBeenLastCalledWith('reject')
+  unmount()
+  // (at the root no folder is said; what went wrong is said on it)
+  render(<CommandApproval command={{ ...asked, cwd: '.' }} onDecide={vi.fn().mockRejectedValue(new Error('gone'))} />)
+  expect(document.querySelector('.cmd-approval-kicker')).toHaveTextContent(
+    /^The Orchestrator says this project’s tests run with npm test\. Use it\?$/,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Use it' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('gone')
+})
+
+test('Use it is sent as Always run is, Not this as Reject - the server keeps no rule for its card', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
+  await useApp.getState().decideCommand('k', 'always')
+  expect(post).toHaveBeenCalledWith('/commands/k/approve', { remember: true, disposable: false })
+  await useApp.getState().decideCommand('k', 'reject')
+  expect(post).toHaveBeenLastCalledWith('/commands/k/reject')
+  post.mockRestore()
 })
 
 /** A card of Full auto's judge (0.1.9), as the server sends it: its sentence the card's reason, no rule offered. */
@@ -557,4 +616,10 @@ test('a delete that ran with no card as disposable and failed says it failed, no
     />,
   )
   expect(screen.getByText('Ran without asking · disposable: build folder build')).toBeInTheDocument()
+})
+
+test('a time limit is said as the Inspector says it: seconds, none (0.1.11), or a CLI’s own', () => {
+  expect(timeLimit(command('k', 'r', { timeout_seconds: 120 }))).toBe('120s')
+  expect(timeLimit(command('k', 'r', { timeout_seconds: 0 }))).toBe('none')
+  expect(timeLimit(command('k', 'r', { timeout_seconds: 0, origin: 'cli' }))).toBe('its CLI’s own')
 })

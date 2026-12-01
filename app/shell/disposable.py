@@ -1,8 +1,8 @@
-"""Coordination §4: whether what a plain delete names (`disposable_targets`) is
-disposable - a build or cache folder git ignores, a clean worktree of the user's, a merged local
-branch nobody stands on - checked against the folder it runs in and the project's git. Any doubt
-(git that does not answer, a link, a folder not read) is no: its card, as before. Blocking: call
-it off the event loop.
+"""Whether what a plain delete names (`disposable_targets`) is disposable.
+That is a build or cache folder git ignores, a clean worktree of the user's, or a merged local
+branch nobody stands on, checked against the folder it runs in and the project's git. Any doubt
+(git that does not answer, a link, a folder not read) is no: the delete keeps its card.
+Blocking: call it off the event loop.
 
 shortcut: the folder is looked at as it is then - KOLONİ's own command a second time just before
 it runs (`AgentRunner._command_call`); one changed between that look and the delete (a folder
@@ -18,6 +18,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app import git
+from app.db.models import Command
+from app.db.settings_models import app_settings
 from app.shell import git_looks
 from app.shell.commands import (
     POSIX,
@@ -28,8 +30,8 @@ from app.shell.commands import (
 from app.workspace import Workspace, _held
 from app.workspace.copies import LINKED
 
-# Coordination §4: the deletes KOLONİ can check by itself, where the user allowed them in the
-# project (`Project.disposable_deletes`) - a build or cache folder, a worktree, a branch. Read
+# The deletes KOLONİ can check by itself, where the user allowed them in every
+# project (`AppSettings.disposable_deletes`) - a build or cache folder, a worktree, a branch. Read
 # from a line this plain only: words of ASCII letters, digits and `_ . / -`, one space between
 # them - no quote, backslash, drive, comment, splat, variable, wildcard or other space a shell
 # reads past a plain word - and no option that is not read here.
@@ -86,15 +88,15 @@ def disposable_targets(command: str, shell: str | None) -> list[tuple[str, str, 
 
 
 def _plain_name(part: str) -> bool:
-    """A path's or a branch's part as every shell and file system reads it: not empty, no
-    dot-name, nothing Windows opens as another (`node_modules.` is `node_modules`)."""
+    """Whether a path's or a branch's part reads the same to every shell and file system: not
+    empty, no dot-name, nothing Windows opens as another (`node_modules.` is `node_modules`)."""
     return bool(part) and not part.startswith(".") and not part.endswith(".")
 
 
 def _folder_targets(words: list[str], shell: str | None) -> list[tuple[str, str, bool]] | None:
-    """A bare deleter's recursive delete of build or cache folders below where it runs, in the
-    shell's own form (PowerShell's names and options in any case, sh's as spelt; no trailing
-    slash: `build/` is where a link named build leads)."""
+    """The targets of a bare deleter's recursive delete of build or cache folders below where it
+    runs, in the shell's own form (PowerShell's names and options in any case, sh's as spelt; no
+    trailing slash: `build/` is where a link named build leads); None for any other line."""
     if shell not in _DELETE_FORMS:
         return None
     deleters, recursions, others, forcings, most = _DELETE_FORMS[shell]
@@ -120,8 +122,8 @@ def _folder_targets(words: list[str], shell: str | None) -> list[tuple[str, str,
 
 
 def _worktree_target(rest: list[str]) -> list[tuple[str, str, bool]] | None:
-    """`git worktree remove <path>` alone - never forced; up and absolute paths too (a
-    worktree is registered where it is)."""
+    """The target of `git worktree remove <path>` alone - never forced; up and absolute paths
+    too (a worktree is registered where it is); None for any other line."""
     if len(rest) != 3 or rest[:2] != ["worktree", "remove"] or rest[2].startswith("-"):
         return None
     parts = rest[2].split("/")
@@ -134,8 +136,8 @@ def _worktree_target(rest: list[str]) -> list[tuple[str, str, bool]] | None:
 
 
 def _branch_targets(rest: list[str]) -> list[tuple[str, str, bool]] | None:
-    """`git branch -d|-D <name>...`: none of KOLONİ's own (`koloni/…` - Windows and macOS find
-    `Koloni/x`'s ref file as `koloni/x`'s)."""
+    """The targets of `git branch -d|-D <name>...`, none of them KOLONİ's own (`koloni/…` - Windows
+    and macOS find `Koloni/x`'s ref file as `koloni/x`'s); None for any other line."""
     if len(rest) < 3 or rest[0] != "branch" or rest[1] not in ("-d", "-D"):
         return None
     for name in rest[2:]:
@@ -233,6 +235,7 @@ def _another_repository(top: str, parts: list[str]) -> bool:
 
 
 def _real(path: str | Path) -> str:
+    """A path's real path, links resolved, in the case the system compares in."""
     return os.path.normcase(os.path.realpath(path))
 
 
@@ -252,10 +255,10 @@ def _a_folder(spelt: str) -> str | None:
 
 
 def _folder(project: Path, root: Path, here: str, rel: str) -> bool:
-    """A build or cache folder below where the command runs: a folder there as it is spelt (no
-    link on the way to it, each part in the case the disk has it), no part above it a dot-name, a
-    linked folder or KOLONİ's own; nothing below it a link or a repository; ignored by the
-    project's git, which keeps nothing in it in any case (its path in the project is its path in
+    """Whether `rel` is a build or cache folder below where the command runs: a folder there as it
+    is spelt (no link on the way to it, each part in the case the disk has it), no part above it a
+    dot-name, a linked folder or KOLONİ's own; nothing below it a link or a repository; ignored by
+    the project's git, which keeps nothing in it in any case (its path in the project is its path in
     a copy)."""
     top = os.path.realpath(root)
     spelt = os.path.normpath(os.path.join(here, rel))
@@ -324,12 +327,12 @@ def _holds_more(top: str, left: int = 10_000) -> bool:
 
 
 def _worktree(project: Path, here: str, path: str, seen: dict, copies_at: list[Path]) -> bool:
-    """A worktree git lists of the project - named with no link on the way, by no end of its
-    path another listed one shares; not its main one, nor the project's own or one the project
-    is in, not locked (KOLONİ's are while their agents work), not in KOLONİ's copies folders -
-    whose folder holds nothing its commits do not (`not_committed`), no link, no secret file
-    and nothing git ignores but whole build and cache folders: git deletes what it ignores with
-    the worktree."""
+    """Whether `path` is a worktree git lists of the project - named with no link on the way, by no
+    end of its path another listed one shares; not its main one, nor the project's own or one the
+    project is in, not locked (KOLONİ's are while their agents work), not in KOLONİ's copies folders
+    - whose folder holds nothing its commits do not (`not_committed`), no link, no secret file and
+    nothing git ignores but whole build and cache folders: git deletes what it ignores with the
+    worktree."""
     spelt = os.path.normpath(os.path.join(here, path))
     real = _a_folder(spelt)
     own = _real(project)
@@ -389,9 +392,9 @@ def _ends_alike(path: str, worktrees: list[dict], real: str) -> bool:
 def _branch(
     project: Path, name: str, force: bool, seen: dict, keep: str | None, default: str
 ) -> bool:
-    """A local branch by its exact name, not where the project, the turn or a worktree stands,
-    not the default (nor main or master), not KOLONİ's own (Windows and macOS find a ref file
-    in any case: compared so); forced (`-D`) only with no commit the default has not."""
+    """Whether `name` is a local branch by its exact name, not where the project, the turn or a
+    worktree stands, not the default (nor main or master), not KOLONİ's own (Windows and macOS find
+    a ref file in any case: compared so); forced (`-D`) only with no commit the default has not."""
     standing = {
         seen["branch"],
         keep,
@@ -405,3 +408,14 @@ def _branch(
         and not name.casefold().startswith(git.BRANCH_PREFIX)
         and (not force or git_looks.ahead(project, default, name) == 0)
     )
+
+
+def allow_such_deletes(factory: Callable, command_id: str) -> None:
+    """ "Allow such deletes in every project" on a disposable delete's card: the app's switch on
+    (`AppSettings.disposable_deletes`), from now on - only from a row KOLONİ found disposable (the
+    API takes the word on no other, from the app's own page only)."""
+    with factory() as session:
+        if session.get_one(Command, command_id).disposable is None:
+            return
+        app_settings(session).disposable_deletes = True
+        session.commit()

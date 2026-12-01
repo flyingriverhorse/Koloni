@@ -480,10 +480,23 @@ button.folder-row:hover,
   gap: 6px;
 }
 
-/* A folder's group on the Conversations page: its name, which opens and closes it. */
+/* A folder's group on the Conversations page: its name, which opens and closes it, its count, and its Project page -
+   wrapped under them where narrow. */
+.conv-folder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
 .conv-folder {
   margin: 0;
-  font-size: var(--text-body);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.conv-folder-page {
+  font-size: var(--text-note);
 }
 
 .conv-folder-button {
@@ -508,8 +521,9 @@ button.folder-row:hover,
   column-gap: 6px;
 }
 
-/* "Saved", beside the Save of the section that was. */
-.project-settings .role-actions {
+/* "Saved", beside the Save of the section that was (and of the Project page, and the project map's Refresh). */
+.project-settings .role-actions,
+.project-page-form .role-actions {
   align-items: center;
 }
 
@@ -555,6 +569,69 @@ fieldset.choice > label .choice-note,
 
 .choice-disabled {
   opacity: 0.6;
+}
+
+/* The Project page › Memory, "Also look in the memory of": a row each - its tick, its name, its folder small and cut in
+   the middle; past 8, the list scrolls in a box of its own. */
+.memory-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.memory-links-many {
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.memory-link {
+  align-items: baseline;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.memory-link input {
+  align-self: center;
+  margin-top: 0;
+}
+
+.memory-link-name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memory-link-path {
+  flex: 1 1 0;
+  font-size: var(--text-mono);
+  color: var(--muted);
+}
+
+/* A path cut in its middle (MiddleCut): its start shrinks with an ellipsis, its last part stays. */
+.middle-cut {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.middle-cut-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.middle-cut-tail {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A fold (<details className="more">): in the note's own size and colour. Only the words that
@@ -3647,6 +3724,23 @@ fieldset.choice > label .choice-note,
   overflow-wrap: anywhere;
 }
 
+/* Talk (0.1.11): what an agent wrote, in markdown as in the chat; a long one folded to its first 12 lines. */
+.channel-said {
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.channel-said-folded {
+  max-height: calc(12 * 1.5em);
+  overflow: hidden;
+}
+
+.channel-more {
+  align-self: flex-start;
+  font-size: var(--text-note);
+}
+
 .asked-by {
   margin-top: 4px;
   font-size: var(--text-meta);
@@ -4231,6 +4325,67 @@ fieldset.choice > label .choice-note,
   padding: 2px 0 2px 10px;
   color: var(--muted);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* KOLONİ's record under a sub-agent's report (ledger.py `did`), in the chat and Talk: a quiet label, its counts on one
+   wrapping row, and under them the files it wrote and its test command. */
+.did {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  font-size: var(--text-note);
+  line-height: 1.45;
+}
+
+/* (Under a folded report in a turn: in line with its row's caret.) */
+.chat .turn .msg-from > .did {
+  padding-left: 11px;
+}
+
+.did-label {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.did-parts {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-soft);
+}
+
+/* (After a part, not before the next: a row that wraps ends on its dot, the next starts with its words.) */
+.did-parts > li:not(.did-detail):has(+ li:not(.did-detail))::after {
+  content: '·' / '';
+  padding: 0 6px;
+  color: var(--muted);
+}
+
+.did-ok {
+  color: var(--ok);
+}
+
+.did-bad {
+  color: var(--del);
+}
+
+.did-detail {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.did-detail .mono {
+  font-size: var(--text-mono);
+  color: var(--text-soft);
+}
+
+.did-command {
   overflow-wrap: anywhere;
 }
 
@@ -5002,6 +5157,44 @@ fieldset.choice > label .choice-note,
 
 .checked-row[data-state='failed'] .checked-mark {
   color: var(--del);
+}
+
+/* A long section's first line ("4 ran · 1 failed · 23 notes"), and its notes folded a kind a line (a real button). */
+.checked-failed {
+  color: var(--del);
+}
+
+.checked-ok {
+  color: var(--ok);
+}
+
+.checked-fold {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.checked-fold:hover {
+  color: var(--text);
+}
+
+.checked-fold .checked-mark {
+  display: grid;
+  place-items: center;
+  align-self: center;
+}
+
+.checked-group-rows {
+  margin-top: 2px;
+  padding-left: calc(1em + 6px);
 }
 
 /* Plan decision 12: KOLONİ's Checks node on the canvas, and the Orchestrator's one line of it. */
@@ -5991,6 +6184,11 @@ fieldset.choice > label .choice-note,
   min-height: 0;
 }
 
+/* Kept, not shown: the Project page's window while Settings is shown in its place. */
+.modal-back[hidden] {
+  display: none;
+}
+
 .settings-head {
   display: flex;
   align-items: center;
@@ -6004,87 +6202,20 @@ fieldset.choice > label .choice-note,
   font-weight: var(--weight-title);
 }
 
-/* What the levels' order means, in one line beside the title. */
+/* What Settings is, in one line beside the title. */
 .settings-order {
   flex: 1;
   padding-bottom: 12px;
   font-size: var(--text-note);
 }
 
-/* The levels on the left, in their order (sample A); the one shown has its sections under it. */
-.settings-level {
-  display: block;
-  width: 100%;
-  padding: 6px 10px 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--text);
-  font: var(--weight-title) var(--text-heading) var(--sans);
-  text-align: left;
-  cursor: pointer;
-}
-
-.settings-level:hover {
-  background: var(--hover);
-}
-
-.settings-level[aria-current='true'] {
-  color: var(--accent);
-}
-
-.settings-level-note {
-  padding: 0 10px 4px;
-  font-size: var(--text-meta);
-}
-
-/* This chat (sample C's sheet, and This chat in Settings): its own settings, then what it takes from above. */
-.chat-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  white-space: normal;
-}
-
-.chat-sheet-panel {
-  width: 460px;
-}
-
-.chat-sheet-panel .set-row {
-  grid-template-columns: 120px minmax(0, 1fr);
-}
-
-.chat-sheet-from dl {
-  margin: 4px 0;
-  font-size: var(--text-note);
-}
-
-.chat-sheet-from dl > div {
-  display: flex;
-  gap: 10px;
-}
-
-.chat-sheet-from dt {
-  flex: none;
-  width: 150px;
-  color: var(--muted);
-}
-
-.chat-sheet-from dd {
-  margin: 0;
-}
-
-/* The app › Voice: the panel More had, as a section. */
+/* Settings › Voice: the panel More had, as a section. */
 .voice-settings .voice-panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
   max-width: 560px;
   margin-top: 10px;
-}
-
-.settings-levels .agents-row {
-  margin-left: 12px;
 }
 
 .settings-panel:not([hidden]) {
@@ -6268,7 +6399,7 @@ fieldset.choice > label .choice-note,
   }
 }
 
-/* Your data, in Settings › The app: its parts one under another, each button as wide as its words. */
+/* Settings › Your data: its parts one under another, each button as wide as its words. */
 .settings-app .backup {
   display: flex;
   flex-direction: column;
@@ -6298,4 +6429,92 @@ fieldset.choice > label .choice-note,
 
 .delete-project-box .input {
   max-width: 320px;
+}
+
+/* The Project page (0.1.11): in its window over the chat, one column that scrolls, Delete project at its foot. */
+.project-page-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px;
+}
+
+/* A long folder path wraps under the title at a narrow window instead of shrinking to a letter-wide column. */
+.project-page .settings-head {
+  flex-wrap: wrap;
+}
+
+.project-page .settings-order {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.project-page-form h3 {
+  margin: 14px 0 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.project-page-form h4 {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+/* Its window (and a plain chat's runs without asking): wide, at most 90% of the window high, its body scrolling; at a
+   narrow window it fills the screen. */
+/* (Its back has no scrollbar of its own: a press on one would be a click beside the window.) */
+.modal-back {
+  padding: 5vh 24px;
+  overflow: hidden;
+}
+
+.modal.project-page {
+  flex: none;
+  width: min(960px, 100%);
+  max-height: 90vh;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+
+.modal.chat-runs {
+  width: min(600px, 100%);
+}
+
+.modal.project-page > .confirm-box {
+  margin: 8px 32px 0;
+}
+
+.allow-list-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .modal-back {
+    padding: 0;
+  }
+
+  .modal.project-page {
+    width: 100%;
+    height: 100vh;
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+/* ⚙ beside the folder button in the top bar: the Project page's window. */
+.folder-page-button {
+  flex: none;
+}
+
+.project-page .delete-project {
+  max-width: var(--form-w);
+  margin-top: 20px;
+  padding: 12px 0 0;
 }

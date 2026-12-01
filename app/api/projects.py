@@ -1,8 +1,13 @@
+"""Routes for projects: the folders KOLONİ works in. Opening, deleting and every setting
+of a project is the user's, from the app's own page; reading is open, except that listing a
+GitHub repository's issues reads GitHub as the user and is the app's own page's alone. Also a
+project's git state, Files window, Changes, shared folder, project map and its `.koloni/`
+settings."""
+
 import asyncio
 import base64
 import binascii
 import json
-from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -14,9 +19,8 @@ from app import git
 from app.agent import announce, branch_held
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
+from app.checked import test_found
 from app.db.models import (
-    FOLLOWED,
-    SPAWN,
     Agent,
     AllowedCommand,
     AllowedWeb,
@@ -32,8 +36,8 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.memory import knowledge, knows
-from app.nights.clock import local_day
 from app.shapes.schemas import (
     AllowedWebOut,
     ChatRulesOut,
@@ -56,9 +60,9 @@ from app.shapes.schemas import (
     SharedFileOut,
     SharedPathIn,
 )
-from app.shapes.serialize import allowed_command_out, allowed_web_out, tell_chats
+from app.shapes.serialize import allowed_command_out, allowed_web_out
 from app.teams import handoff
-from app.toolbox import diagram, git_issues, web
+from app.toolbox import diagram, git_issues
 from app.workspace import (
     Workspace,
     WorkspaceError,
@@ -78,11 +82,20 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 @router.get("", response_model=list[ProjectOut])
 def list_projects(session: Session = Depends(get_session)):
+    """Every project, oldest first."""
     return session.scalars(select(Project).order_by(Project.created_at)).all()
 
 
-@router.post("", response_model=ProjectOut, status_code=201, dependencies=[Depends(require_origin)])
+# Any existing folder made a project - one its agents then work in: the user's to open, from the
+# app's own page.
+@router.post(
+    "", response_model=ProjectOut, status_code=201, dependencies=[Depends(require_own_origin)]
+)
 def create_project(body: ProjectIn, response: Response, session: Session = Depends(get_session)):
+    """Open an existing folder as a project, one its agents then work in: the user's to open,
+    from the app's own page. 422 for a folder that does not exist or is not a full path, a share
+    or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
+    project."""
     root = Path(body.root_path).expanduser()
     # (A share or a device is refused before it is looked at on disk: a share is dialled.)
     if far_or_device(str(root)) or not root.is_absolute() or not root.is_dir():
@@ -104,6 +117,7 @@ def create_project(body: ProjectIn, response: Response, session: Session = Depen
 
 @router.get("/{project_id}", response_model=ProjectOut)
 def get_project(project_id: str, session: Session = Depends(get_session)):
+    """One project; 404 if it is not there."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -138,8 +152,8 @@ async def delete_project(
     """KOLONİ's record of the project gone for good, in one transaction: its chats with all
     of their turns, its memory, knowledge, To-do, nights and usage. Not
     while anything of it is at work (409, why in words). Its folder, files, git and .koloni/
-    are never touched - but KOLONİ's own worktrees and copies in .koloni/ (K-koloni-alan,
-    `copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
+    are never touched - but KOLONİ's own worktrees and copies in .koloni/ go
+    (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
     app's clock is.
     shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
@@ -200,7 +214,7 @@ def _at_work(session: Session, project: Project, chats: list[str], runner) -> st
     if any(runner.commands.live_outputs(cid) for cid in chats):
         # (Kept running past its turn - a dev server - it would go on with no card to stop it.)
         return "a command it started is still running: stop it first"
-    if why := runner.checks_in(project.id):  # (S6: one waiting for the machine starts later)
+    if why := runner.checks_in(project.id):  # (one waiting for the machine starts later)
         return why
     if session.scalar(
         select(AwayRun.id)
@@ -218,7 +232,7 @@ def _at_work(session: Session, project: Project, chats: list[str], runner) -> st
 
 @router.get("/{project_id}/sites", response_model=list[AllowedWebOut])
 def project_sites(project_id: str, session: Session = Depends(get_session)):
-    """The sites the project's agents' browsers open (K-tarayici-disari A3), oldest first: read
+    """The sites the project's agents' browsers open, oldest first: read
     as a chat's rules are, from anywhere; changed only from the app's own page (web_requests)."""
     if session.get(Project, project_id) is None:
         raise HTTPException(404, "project not found")
@@ -231,7 +245,7 @@ def project_sites(project_id: str, session: Session = Depends(get_session)):
 
 @router.get("/{project_id}/allowed", response_model=list[ChatRulesOut])
 def project_allowed(project_id: str, session: Session = Depends(get_session)):
-    """What runs without asking in each chat of the project (tek-ev: Settings › This project): its
+    """What runs without asking in each chat of the project (the Project page): its
     "Always run" commands made here and its web rules, by chat, newest chat first; chats with
     none left out. Read as a chat's rules are, from anywhere; changed by their own endpoints.
     The sites, the project's, are `/sites`."""
@@ -268,8 +282,8 @@ def project_allowed(project_id: str, session: Session = Depends(get_session)):
 
 def checked_folders(given: list[str], root: str | None = None) -> list[str]:
     """Folders to work in besides a project, as they really are - or 422 with why not.
-    Never the project's own folder `root`, nor one in it (B-93: listed, it seemed added). One
-    that holds it may be (slice 75): an agent in a working copy is refused the project's
+    Never the project's own folder `root`, nor one in it (listed, it seemed added). One
+    that holds it may be: an agent in a working copy is refused the project's
     files through it (`OF_THE_PROJECT`), so its work still goes in by Take in only."""
     try:
         folders = [listed_folder(folder) for folder in given]
@@ -287,6 +301,7 @@ def checked_folders(given: list[str], root: str | None = None) -> list[str]:
 
 
 def _root(session: Session, project_id: str) -> str:
+    """The project's folder, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -294,6 +309,7 @@ def _root(session: Session, project_id: str) -> str:
 
 
 def _answer(read, *args):
+    """What `read` gives, or the HTTP error of what the Files code refuses."""
     try:
         return read(*args)
     except project_files.Refused as refused:
@@ -353,7 +369,7 @@ def _reports(session: Session, project: Project, seen: dict) -> list[dict]:
     "/{project_id}/git", response_model=GitOut | None, dependencies=[Depends(require_origin)]
 )
 def project_git(project_id: str, session: Session = Depends(get_session)):
-    """The project's git for the top bar and its map (slice 70), read with git only: null
+    """The project's git for the top bar and its map, read with git only: null
     where the project is not a repository's top folder, or git does not answer in time."""
     project = _project(session, project_id)
     root = Path(project.root_path)
@@ -363,14 +379,14 @@ def project_git(project_id: str, session: Session = Depends(get_session)):
 
 @router.get("/{project_id}/pull-request", dependencies=[Depends(require_origin)])
 def pull_request_ready(project_id: str, session: Session = Depends(get_session)) -> dict:
-    """D2, for Settings › This project: whether a finished branch can go as a pull request - null -
+    """For the Project page: whether a finished branch can go as a pull request - null -
     or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push."""
     return {"why_not": git.pr_ready(Path(_project(session, project_id).root_path))[1]}
 
 
 @router.post("/{project_id}/github-issues", dependencies=[Depends(require_own_origin)])
 def github_issues(project_id: str, session: Session = Depends(get_session)) -> dict:
-    """Item 57, "From a GitHub issue…": the open issues of the project's GitHub repository, read
+    """ "From a GitHub issue…": the open issues of the project's GitHub repository, read
     with the user's own gh - or none, and why (gh not installed or logged in, no GitHub remote).
     A POST from the app's own page only: it reads GitHub as the user."""
     found, why = git_issues.issues(Path(_project(session, project_id).root_path))
@@ -378,13 +394,15 @@ def github_issues(project_id: str, session: Session = Depends(get_session)) -> d
 
 
 def _git_out(session: Session, project: Project, seen: dict | None, unsaved: str | None):
+    """The project's git as the page is told of it, with the reports of agents and why a
+    branch switch is blocked; None where there is no git."""
     if seen is None:
         return None
     held = branch_held(session, project.id)
     return {
         **seen,
         "reports": _reports(session, project, seen),
-        "commit": project.git_commit,
+        "commit": app_settings(session).git_commit,
         "switch_blocked": held[1] if held else unsaved,
     }
 
@@ -397,7 +415,7 @@ def _git_out(session: Session, project: Project, seen: dict | None, unsaved: str
 async def switch_branch(
     project_id: str, body: GitSwitchIn, request: Request, session: Session = Depends(get_session)
 ):
-    """K-dallar: the git map's Switch to, or New branch from here - from the app's own page
+    """The git map's Switch to, or New branch from here - from the app's own page
     only (an agent's request must not move the project under another's work). Not while a
     turn of the project runs, a Take in or a kept copy waits, or the working tree holds what
     is not committed (409, why in words); a turn that starts meanwhile waits for it
@@ -419,8 +437,8 @@ async def switch_branch(
     return _git_out(session, project, seen, unsaved)
 
 
-# The Files window (slice 42c): the project's tree one level at a time, and a file read only.
-# K-dallar: `ref`, a branch's full name from the git map, reads that branch from git instead -
+# The Files window: the project's tree one level at a time, and a file read only.
+# `ref`, a branch's full name from the git map, reads that branch from git instead -
 # without switching to it - and Changes is what it changed since it left the project's branch.
 @router.get(
     "/{project_id}/files",
@@ -430,6 +448,8 @@ async def switch_branch(
 def project_files_of(
     project_id: str, path: str = "", ref: str | None = None, session: Session = Depends(get_session)
 ):
+    """One level of the project's tree for the Files window; with `ref`, a branch's full name
+    from the git map, that branch is read from git instead - without switching to it."""
     root = _root(session, project_id)
     return (
         _answer(project_files.listing_at, root, ref, path)
@@ -444,6 +464,7 @@ def project_files_of(
 def project_file(
     project_id: str, path: str, ref: str | None = None, session: Session = Depends(get_session)
 ):
+    """A file of the project, read only; with `ref`, as that branch has it."""
     root = _root(session, project_id)
     return (
         _answer(project_files.text_at, root, ref, path)
@@ -452,7 +473,7 @@ def project_file(
     )
 
 
-# K-degisenler: the Workspace's Changes tab - what git says is changed, and one file's diff.
+# The Workspace's Changes tab - what git says is changed, and one file's diff.
 @router.get(
     "/{project_id}/changes",
     response_model=list[GitChangeOut] | None,
@@ -461,7 +482,10 @@ def project_file(
 def project_changes(
     project_id: str, ref: str | None = None, session: Session = Depends(get_session)
 ):
-    """null where the project shows no git: the tab lists KOLONİ's own record then."""
+    """What git says is changed, for the Changes tab (with `ref`, what that branch changed
+    since it left the project's branch). null where the project shows no git: the tab lists
+    KOLONİ's own record then. With `ref`, null where the project has no commit to compare from,
+    and 404 where git refuses."""
     root = _root(session, project_id)
     return _answer(project_files.changes_at, root, ref) if ref else git.changes(Path(root))
 
@@ -478,7 +502,7 @@ def project_change_diff(
     side: Literal["head", "staged", "worktree"] = "head",
     session: Session = Depends(get_session),
 ):
-    """`side` (0.1.11, Source Control's two lists): what is staged of the file, or what is not
+    """One file's diff. `side`: what is staged of the file, or what is not
     staged yet; a branch (`ref`) has one side."""
     root = _root(session, project_id)
     return (
@@ -488,7 +512,7 @@ def project_change_diff(
     )
 
 
-# K-devir-4: the last works KOLONİ has on record of one file, for the line over it in the
+# The last works KOLONİ has on record of one file, for the line over it in the
 # Workspace; the path vetted as the file endpoints vet theirs (a secret: 404, nothing said).
 @router.get(
     "/{project_id}/file-history",
@@ -496,13 +520,15 @@ def project_change_diff(
     dependencies=[Depends(require_origin)],
 )
 def project_file_history(project_id: str, path: str, session: Session = Depends(get_session)):
+    """The last works KOLONİ has on record of one file, for the line over it in the
+    Workspace; the path is vetted as the file endpoints vet theirs (a secret: 404, nothing said)."""
     root = Path(_root(session, project_id)).resolve()
     if not path or _answer(project_files._where, root, path) == root:
         raise HTTPException(404, "no such file")
     return handoff.on_file(session, project_id, path)
 
 
-# K-ortak-klasor: the teams' shared folder, on the canvas; a file of it taken into the project
+# The teams' shared folder, on the canvas; a file of it taken into the project
 # (the user's word: from the app's own page only).
 @router.get(
     "/{project_id}/shared",
@@ -510,6 +536,7 @@ def project_file_history(project_id: str, path: str, session: Session = Depends(
     dependencies=[Depends(require_origin)],
 )
 def shared_files(project_id: str, session: Session = Depends(get_session)):
+    """The files in the teams' shared folder, for the canvas."""
     return shared.listing(_root(session, project_id))
 
 
@@ -517,13 +544,15 @@ def shared_files(project_id: str, session: Session = Depends(get_session)):
 def take_shared(
     project_id: str, body: SharedPathIn, session: Session = Depends(get_session)
 ) -> SharedPathIn:
+    """Take a file of the shared folder into the project (the user's word: from the app's own
+    page only); answers with its path."""
     try:
         return SharedPathIn(path=_answer(shared.take, _root(session, project_id), body.path))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
 
-# K-drawio: the user's "Save as PNG / SVG" in the Workspace - their own write, no card (as the
+# The user's "Save as PNG / SVG" in the Workspace - their own write, no card (as the
 # attachments they save): the picture the viewer drew, beside the diagram, by its name.
 @router.post(
     "/{project_id}/diagram-picture",
@@ -533,6 +562,11 @@ def take_shared(
 def save_diagram_picture(
     project_id: str, body: DiagramPictureIn, session: Session = Depends(get_session)
 ) -> SharedPathIn:
+    """The user's "Save as PNG / SVG" in the Workspace - their own write, no card: the
+    picture the viewer drew, beside the diagram, by its name, over an earlier one. 404 for a path
+    that is not a file; 422 for one that is not a diagram, a picture that is not base64 or not
+    of its format, one over 20 MB, or a picture whose name is a secret's or a file later turns
+    obey."""
     root = Path(_root(session, project_id)).resolve()
     # (Vetted as a file the Workspace reads - and there: no picture of a diagram that is not.)
     if not _answer(project_files._where, root, body.path).is_file():
@@ -548,23 +582,29 @@ def save_diagram_picture(
         ) from None
 
 
-# K-yabanci-talimat: said on Settings › This project. In a thread: the walk may take its 2 s.
+# Other projects' instruction files on the Project page. In a thread: the walk may take its 2 s.
 @router.get(
     "/{project_id}/others-instructions",
     response_model=OthersInstructionsOut,
     dependencies=[Depends(require_origin)],
 )
 def others_instructions(project_id: str, session: Session = Depends(get_session)):
+    """For the Project page: the agent instruction files of other projects below this one's
+    root (never the root's own) - the first `MOST_SHOWN` paths, how many more, and whether a cap
+    stopped the walk first. Names only: no file is read, no link followed. The walk may take its
+    2 s, so it runs in a thread."""
     return project_files.others_instructions(_root(session, project_id))
 
 
-# K-buyuk-proje: the project map in Settings (This folder), with the user's test commands.
+# The project map in Settings (This folder), with the user's test commands.
 # In a thread: a scan may take its seconds (`project_map`).
 def _map(project: Project, fresh: bool = False) -> dict:
+    """The project map with the user's test commands; a scan may take seconds, so in a thread."""
     return project_map.edited(project_map.scan(project.root_path, fresh), project.test_commands)
 
 
 def _project(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -575,6 +615,7 @@ def _project(session: Session, project_id: str) -> Project:
     "/{project_id}/map", response_model=ProjectMapOut, dependencies=[Depends(require_origin)]
 )
 def project_map_of(project_id: str, session: Session = Depends(get_session)):
+    """The project's map, in Settings (This folder), with the user's test commands."""
     return _map(_project(session, project_id))
 
 
@@ -584,6 +625,7 @@ def project_map_of(project_id: str, session: Session = Depends(get_session)):
     dependencies=[Depends(require_origin)],
 )
 def refresh_map(project_id: str, session: Session = Depends(get_session)):
+    """The project's map, scanned afresh."""
     return _map(_project(session, project_id), fresh=True)
 
 
@@ -593,9 +635,11 @@ def refresh_map(project_id: str, session: Session = Depends(get_session)):
     dependencies=[Depends(require_own_origin)],
 )
 def set_part_test(project_id: str, body: PartTestIn, session: Session = Depends(get_session)):
-    """The user's test command for a part, from the app's own page only: a later slice runs it
-    without asking at Full auto, so an agent's request must not set it. Empty: no test. A part
-    the map no longer has may still be changed where the user set one for it."""
+    """The user's test command for a part, from the app's own page only: run to the letter in
+    its part's folder, it is asked at no level and Full auto's judge lets it run, so an agent's
+    request must not set it. Empty: no test. 422 for a path that is not a part of the map,
+    unless the user set a command for it before (a part the map no longer has may still be
+    changed)."""
     project = _project(session, project_id)
     # (the root is always one: its test runs on the whole project - `project_map.edited`)
     if body.path not in (*project.test_commands, project_map.ROOT) and body.path not in {
@@ -613,7 +657,7 @@ def set_part_test(project_id: str, body: PartTestIn, session: Session = Depends(
     dependencies=[Depends(require_own_origin)],
 )
 def reset_part_test(project_id: str, path: str, session: Session = Depends(get_session)):
-    """KOLONİ's guess again for a part: the user's test command for it is forgotten."""
+    """The user's test command for a part is taken away: the Orchestrator is asked for it again."""
     project = _project(session, project_id)
     project.test_commands = {
         key: value for key, value in project.test_commands.items() if key != path
@@ -622,18 +666,22 @@ def reset_part_test(project_id: str, path: str, session: Session = Depends(get_s
     return _map(project)
 
 
-# A page, a drawing or a picture of the project, previewed in a frame by slice 39's policy. No
+# A page, a drawing or a picture of the project, previewed in a sandboxed frame. No
 # origin is asked for: the frame's own requests come from an origin of their own ("null").
 @router.get("/{project_id}/raw/{path:path}", include_in_schema=False)
 def project_raw(
     project_id: str, path: str, request: Request, session: Session = Depends(get_session)
 ):
+    """A page, a drawing or a picture of the project, as a frame previews it. No origin is
+    asked for: the frame's own requests come from an origin of their own ("null"). A document no
+    frame loads is 401 without the page key."""
     data, kind = _answer(project_files.raw, _root(session, project_id), path)
     keyed_if_read_by_the_app(request, kind)
     return Response(data, media_type=kind, headers=views.headers_of(kind))
 
 
 def _change_docker(project: Project, body: ProjectPatch) -> None:
+    """Apply the Docker image, network and where commands run; 422 for Docker with no image."""
     if body.docker_image is not None:
         project.docker_image = body.docker_image.strip() or None
     if body.docker_network is not None:
@@ -647,8 +695,10 @@ def _change_docker(project: Project, body: ProjectPatch) -> None:
 def _change_teams_and_folders(
     session: Session, request: Request, project: Project, body: ProjectPatch
 ) -> None:
+    """Apply the teams its new chats work with, and the folders it also works in or
+    reads in; each is the user's to say, from the app's own page."""
     if body.teams_mode is not None or body.teams is not None:
-        # The teams its new chats work with: the user's to say, as a chat's are (slice 84b).
+        # The teams its new chats work with: the user's to say, as a chat's are.
         require_own_origin(request)
         project.teams_mode = body.teams_mode or project.teams_mode
         rows = chat_rows(session, project.teams_mode, body.teams)
@@ -663,13 +713,13 @@ def _change_teams_and_folders(
 
 
 async def _change_commands(project: Project, body: ProjectPatch) -> None:
+    """Apply the measure command, how a finished branch is handed over (a pull request only
+    where gh can open one: 422 else) and the variables passed on."""
     if body.measure_command is not None:
         project.measure_command = body.measure_command.strip() or None
-    if body.git_commit is not None:
-        project.git_commit = body.git_commit
     if body.finish_way is not None:
-        # D2: a pull request is the user's consent to push its branches - only where gh can
-        # open one (greyed out with this why in Settings › This project).
+        # A pull request is the user's consent to push its branches - only where gh can
+        # open one (greyed out with this why on the Project page).
         if body.finish_way == "pull_request" and (
             why := (await asyncio.to_thread(git.pr_ready, Path(project.root_path)))[1]
         ):
@@ -679,48 +729,22 @@ async def _change_commands(project: Project, body: ProjectPatch) -> None:
         project.pass_env = body.pass_env.strip() or None
 
 
-def _change_switches(project: Project, body: ProjectPatch, spends: set[str]) -> None:
-    if body.notify_desktop and not web.has_desktop():
-        raise HTTPException(422, web.NO_DESKTOP)  # as the tool would say each time
-    for name in (
-        "search_order",
-        "search_agy",
-        "notify_desktop",
-        "auto_notes",
-        "suggest_tasks",
-        "suggest_tier",
-        "hide_secrets",
-        "canary",
-        "lead_work",
-        "continue_steps",
-        "longest_command",
-        "when_away",
-        "away_minutes",
-        "full_auto_judge",
-        "judge_words",
-        "judge_risky",
-        "disposable_deletes",
-        "after_change",
-        "stronger_model",
-        *SPAWN,
-    ):
-        if getattr(body, name) is not None:
-            setattr(project, name, getattr(body, name))
-    if "fix_rounds" in body.model_fields_set:  # (k-canli-016: null or "until" - until it passes)
-        project.fix_rounds = None if body.fix_rounds in (None, "until") else body.fix_rounds
-    for name in spends:
-        setattr(project, name, getattr(body, name))
-    if body.after_change is not None:  # (0162's note of the old switch is said no more: theirs now)
-        project.finish_tests = None
-    if body.forget_tests_found:  # (S1b: found again - looked at again - at the next change)
-        project.tests_found, project.tests_look = {}, None
-    if body.check_kinds is not None:  # (S5a: merged - a kind left out keeps its switch)
-        project.check_kinds = {**(project.check_kinds or {}), **body.check_kinds}
+def _change_switches(project: Project, body: ProjectPatch) -> None:
+    """Apply the continue-steps count, and forget the tests found (the Orchestrator is asked
+    again at the next change)."""
+    if body.continue_steps is not None:
+        project.continue_steps = body.continue_steps
+    if body.forget_tests_found:  # (the Orchestrator is asked again at the next change)
+        green, mine = project.tests_green or {}, project.test_commands or {}
+        project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)
+        project.tests_found = {}
 
 
 def _change_memory(session: Session, project: Project, body: ProjectPatch) -> None:
+    """Apply the projects whose memory its recall also reads: projects of this KOLONİ, never
+    itself (422 else)."""
     if body.memory_links is not None:
-        # 22c: whose memory its recall also reads - projects of this KOLONİ, never itself.
+        # Whose memory its recall also reads - projects of this KOLONİ, never itself.
         others = list(dict.fromkeys(body.memory_links))
         known = set(session.scalars(select(Project.id).where(Project.id.in_(others))))
         if project.id in others or set(others) - known:
@@ -728,131 +752,44 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
         project.memory_links = others
 
 
-def _change_addresses_and_day_note(
-    request: Request, project: Project, body: ProjectPatch, noted: bool
-) -> None:
-    if body.search_url is not None:
-        address = body.search_url.strip()
-        if address and not web.settable(address):
-            raise HTTPException(
-                422, "search_url must be an http or https address, without a user name or password"
-            )
-        project.search_url = address or None
-    if noted:
-        if body.day_note_at and not project.day_note_at:
-            # Switched on: a day it was off is no day to send late (`Clock.day_notes`).
-            yesterday = local_day(now(), request.app.state.clock.zone) - timedelta(days=1)
-            project.day_note_sent = max(project.day_note_sent or yesterday, yesterday)
-        project.day_note_at = body.day_note_at
-    # As the project is after this change: a time with nowhere to send it is never kept.
-    if project.day_note_at and not project.notify_desktop:
-        raise HTTPException(
-            422,
-            "the day's summary is sent as a desktop notification: keep it on, or empty the "
-            "summary's time",
-        )
-
-
-# On the event loop, as everything that reaches the runner is.
-@router.patch("/{project_id}", response_model=ProjectOut, dependencies=[Depends(require_origin)])
+# On the event loop, as everything that reaches the runner is. A project's settings - where its
+# commands run (Docker or this machine), the command that scores an agent's work, how a team's
+# branch reaches the user's, its secret variables, its folders and teams - are the user's to say,
+# from the app's own page: not a command's that an agent runs against the app's address (the
+# whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
+# all but that page too).
+@router.patch(
+    "/{project_id}", response_model=ProjectOut, dependencies=[Depends(require_own_origin)]
+)
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
+    """Change a project's settings - where its commands run (Docker or this machine), the
+    command that scores an agent's work, how a team's branch reaches the user's, its secret
+    variables, its folders and teams. Every field is the user's to say, from the app's own page: not
+    a command's that an agent runs against the app's address. What changed is saved into the
+    folder's .koloni/ too. On the event loop, as everything that reaches the runner is."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
     before = {name: getattr(project, name) for name in koloni.SETTINGS}
     _change_docker(project, body)
-    users_own = (
-        "search_order",
-        "search_url",
-        "search_agy",
-        "notify_desktop",
-        "measure_command",
-        "git_commit",
-        "finish_way",
-        "auto_notes",
-        "suggest_tasks",
-        "suggest_tier",
-        "hide_secrets",
-        "pass_env",
-        "canary",
-        "lead_work",
-        "continue_steps",
-        "longest_command",
-        "memory_links",
-        "when_away",
-        "away_minutes",
-        "full_auto_judge",
-        "judge_words",
-        "judge_risky",
-        "disposable_deletes",
-        "after_change",
-        "fix_rounds",
-        "stronger_model",
-        "forget_tests_found",
-        "check_kinds",
-        *SPAWN,
-    )
-    limited = "turn_token_limit" in body.model_fields_set  # null takes the limit away
-    # tek-ev: what a discussion may spend; null: no limit.
-    spends = {"discussion_budget"} & body.model_fields_set
-    crowded = "max_agents" in body.model_fields_set  # the same: null takes it away
-    noted = "day_note_at" in body.model_fields_set  # the same: null sends it no more
-    budgeted = "monthly_budget" in body.model_fields_set  # the same
-    rounds = "fix_rounds" in body.model_fields_set  # the same: null is Until it passes
-    if (
-        limited
-        or crowded
-        or noted
-        or budgeted
-        or rounds
-        or spends
-        or any(getattr(body, name) is not None for name in users_own)
-    ):
-        # Where a search and a notification go, how much a turn or a month may spend, how many
-        # agents may work at once is the user's to say, from the app's own page: not a
-        # command's that an agent runs against the app's address. And so is the command
-        # that checks or scores an agent's work (KOLONİ runs it), whether what is taken may be
-        # committed (it writes into the user's repository), and whether a model is asked
-        # after every turn what the turn found, or after every sub-agent's report what the
-        # record shows of it (requests KOLONİ makes and the user pays). And so is what of
-        # its secrets its commands see: a command must not hand itself one, nor take away the
-        # test key planted to catch one sent out (101). And whether a new
-        # chat's Lead writes files itself, or answers for the user while they are away (a
-        # request of their plan, K-cli-vekil), or what KOLONİ checks after a change (it runs the
-        # tests, and may ask a model).
-        # And so are its chats' sub-agent settings and what their discussions spend,
-        # and which deletes go without a card.
-        require_own_origin(request)
     _change_teams_and_folders(session, request, project, body)
     await _change_commands(project, body)
-    if limited:
-        project.turn_token_limit = body.turn_token_limit
-    if crowded:
-        project.max_agents = body.max_agents
-    if budgeted:
-        project.monthly_budget = body.monthly_budget
-    _change_switches(project, body, spends)
+    _change_switches(project, body)
     _change_memory(session, project, body)
-    _change_addresses_and_day_note(request, project, body, noted)
     changed = {
         name: getattr(project, name)
         for name in koloni.SETTINGS
         if getattr(project, name) != before[name]
     }
-    # Into the folder's .koloni/ (slice 86c) only from the app's own page: a command an agent
-    # runs against the app's address changes what is saved here, never a file of the repository.
-    if changed and request.headers.get("origin") in request.app.state.settings.allowed_origins:
+    # Into the folder's .koloni/: the route is the app's own page's alone.
+    if changed:
         try:
             koloni.save_settings(project.root_path, changed)
         except project_files.Refused as refused:
             raise HTTPException(refused.status, str(refused)) from None
     session.commit()
-    if crowded:
-        request.app.state.runner.let_in()  # there may be room now for agents that wait
-    if {*FOLLOWED, "lead_work"} & body.model_fields_set:
-        tell_chats(session, request.app.state.bus, project.id)
     if body.forget_tests_found:  # (as a save tells it, `FoundMixin._project_changed`)
         announce(
             request.app.state.session_factory, request.app.state.bus, project.id, "project.changed"
@@ -866,7 +803,7 @@ async def patch_project(
     dependencies=[Depends(require_own_origin)],
 )
 def use_koloni(project_id: str, body: KoloniUseIn, session: Session = Depends(get_session)):
-    """The user's yes to the settings the folder's .koloni/settings.json asks for (slice 86c),
+    """The user's yes to the settings the folder's .koloni/settings.json asks for,
     which may come from another machine: where its commands run is the user's to say. Only
     to what the page showed (`body.asks`): a script, a pull or a checkout may have changed
     the file since, and what it says now has not been seen."""

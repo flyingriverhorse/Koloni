@@ -31,6 +31,7 @@ from app.agent.questions_mixin import (
     USER_AGAIN,
 )
 from app.db.models import AwayRun, Command, OwnRequest, ToolCall
+from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app, on_local  # noqa: F401  (a fixture)
 from tests.test_backlog_auto import until
@@ -92,14 +93,10 @@ def until_answered(client, cid):
 # --- the setting ----------------------------------------------------------------------------
 
 
-def test_a_new_chat_lets_the_lead_decide_after_5_minutes_and_the_user_changes_it(
-    client, project_dir
-):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    got = client.get(f"/api/conversations/{cid}").json()["conversation"]
+def test_the_lead_decides_after_5_minutes_until_the_user_changes_it(client):
+    got = client.get("/api/settings").json()
     assert (got["when_away"], got["away_minutes"]) == ("lead", 5)  # (☾ Away, 0158)
-    path = f"/api/conversations/{cid}"
+    path = "/api/settings"
     # (an agent's command against the app's address cannot turn it on)
     assert client.patch(path, json={"when_away": "lead"}).status_code == 403
     for wrong in (
@@ -164,9 +161,9 @@ def test_the_lead_steps_in_at_once_while_the_folders_night_runs(make_client, wai
         session.add(AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="running"))
         session.commit()
     # (not from the app's own page: a message of the user's own would end Away)
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "sort it"}).json()[
-        "run"
-    ]["id"]
+    run_id = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "sort it"}, headers=NO_ORIGIN
+    ).json()["run"]["id"]
     wait_status(client, cid, "waiting_approval")
     (timer,) = lead_timers(clock, 0.0)
     fire(client, timer)
@@ -607,8 +604,8 @@ def test_the_lead_opens_a_sub_agent_only_on_a_provider_known_to_have_room(
     )
     clock = held(client)
     monkeypatch.setattr(client.app.state.runner.providers.limits, "last", lambda provider: plan)
-    monkeypatch.setattr("app.agent.questions_mixin.over_month", lambda session, project: over)
-    monkeypatch.setattr("app.agent.spawn_mixin.over_month", lambda session, project: over)
+    monkeypatch.setattr("app.agent.questions_mixin.over_month", lambda session: over)
+    monkeypatch.setattr("app.agent.spawn_mixin.over_month", lambda session: over)
     if first is None:  # (no turn before: nothing has run on it)
         cid, run_id = begin(
             client,
@@ -1045,21 +1042,21 @@ def test_at_full_auto_alone_a_cli_lead_spends_no_request(
     assert ONE_SHOT not in runs()
 
 
-def test_a_projects_away_default_is_its_users_and_reaches_a_new_chat(client, project_dir):
+def test_the_away_default_is_the_users_and_reaches_every_chat(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    path = f"/api/projects/{pid}"
+    path = "/api/settings"
     assert client.get(path).json()["when_away"] == "lead"
     assert client.patch(path, json={"when_away": "waits"}).status_code == 403
     assert client.patch(path, json={"away_minutes": 2000}, headers=OWN).status_code == 422
     done = client.patch(path, json={"when_away": "lead", "away_minutes": 3}, headers=OWN)
     assert (done.json()["when_away"], done.json()["away_minutes"]) == ("lead", 3)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    got = client.get(f"/api/conversations/{cid}").json()["conversation"]
-    assert (got["when_away"], got["away_minutes"]) == ("lead", 3)
-    # A chat's are its folder's (tek-ev): set from the chat, they are set for the project.
-    client.patch(f"/api/conversations/{cid}", json={"when_away": "waits"}, headers=OWN)
-    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["when_away"] == "waits"
-    assert client.get(path).json()["when_away"] == "waits"
+    # A chat's are the app's (slice 2): a chat's own PATCH is refused them.
+    sent = client.request(
+        "PATCH", f"/api/conversations/{cid}", json={"when_away": "waits"}, headers=OWN
+    )
+    assert sent.status_code == 422, sent.text
+    assert client.get(path).json()["when_away"] == "lead"
 
 
 # --- what always waits ------------------------------------------------------------------------
@@ -1104,7 +1101,7 @@ def test_at_night_the_lead_answers_a_question_and_a_delete_the_web_and_a_secret_
     done = ended(client, pid)
     assert [job["state"] for job in done["jobs"]] == ["done", "waits", "waits", "waits"]
     first = client.get(f"/api/conversations/{done['jobs'][0]['conversation_id']}").json()
-    assert first["conversation"]["when_away"] == "lead"  # (as the chat the card was in)
+    assert client.get("/api/settings").json()["when_away"] == "lead"  # (the app's, every chat's)
     assert [(q["answer"], q["lead_why"]) for q in first["questions"]] == [
         ("by date", "The spec says newest first.")
     ]

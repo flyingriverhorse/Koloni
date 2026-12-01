@@ -1,6 +1,7 @@
-"""☾ Away, park and continue (§10): in a job while the user is away, a command's card or a question
-the Orchestrator cannot answer does not stop the job - KOLONİ parks it (`Parked`), tells the agent
-it did not run, and the job goes on. In the morning the user decides each under Waiting for you.
+"""☾ Away, park and continue: in a job while the user is away, a command's card or a question the
+Orchestrator cannot answer does not stop the job - KOLONİ parks it (`Parked`), tells the agent it
+waits for the user (a command did not run), and the job goes on. In the morning the user decides
+each under Waiting for you, where a job's push waits too, as KOLONİ's own row.
 
 Every word here is KOLONİ's; what is parked - a line, a question - is data, quoted where it is said
 to a model, never read as an instruction."""
@@ -59,9 +60,9 @@ def said(line: str, cwd: str | None) -> str:
 
 def needs_project(line: str, git: bool = False) -> bool:
     """Whether a command needs the project itself, not a copy of it: a stage of it runs git (a
-    copy has no `.git` - but a job's worktree, `git`), or a word of it names a folder a copy
-    leaves out (`copies.NOT_COPIED`: `build`, `dist`...), split as `away.kept_out` splits words -
-    not `npm run build`'s script.
+    copy has no `.git` - but a job's worktree has: `git` True), or a word of it names a folder a
+    copy leaves out (`copies.NOT_COPIED`: `build`, `dist`...), each word split at `=,;:<>|&()`
+    and at slashes - not the script's name after a package manager's `run` (`npm run build`).
     shortcut: a script named by its runner without `run` (`yarn build`) counts as a folder; read
     the runner's own scripts if that keeps a line closed that need not be."""
     for words in _parts(line, _BLOCKS):
@@ -83,7 +84,8 @@ def park(
     session: Session, task: BacklogTask, kind: str, ref_id: str | None, what: str, data: dict
 ) -> Parked:
     """A row parked for task `task` (a job of an Away) - or the one parked already: the same kind,
-    the same line or question and folder, not decided yet. Not committed."""
+    the same line or question, folder and copy, not decided yet, which takes `ref_id` and `data`.
+    Not committed."""
     for one in session.scalars(
         select(Parked).where(
             Parked.task_id == task.id,
@@ -119,7 +121,7 @@ LAST = "Waits for this task's other decisions and its going-on turn"
 # ...and a command's Run (its Reject stays open).
 GONE = "Its copy is gone: there is nothing to run it in"
 NEEDS = "Needs the project itself: Take in first"
-# (L7: a line of a job on its branch, its work taken in since: it would run on your checkout - a git
+# (a line of a job on its branch, its work taken in since: it would run on your checkout - a git
 # line in a wrapper or a variable too, which no reading of it finds)
 BRANCH_GIT = "A line of its branch's worktree: it never runs in your project - run it yourself"
 NOWHERE = "Where it would run is not known: Reject it, or run it yourself"
@@ -128,7 +130,7 @@ ELSEWHERE = "The project runs commands elsewhere now: Reject it, or set that bac
 CLI_SHELL = "Its CLI's own shell would run it: Reject it, or run it yourself"
 SERVER = "A server line: run it yourself"
 # Why a line you said Run did not run in the morning, though: where it would run moved since you
-# decided (H2) - or anything of its job's copy changed after it was parked (H3: an agent's write, a
+# decided - or anything of its job's copy changed after it was parked (an agent's write, a
 # command's, a line of this morning's; not for a line that runs none of the project's code).
 MOVED = "its copy was taken in after your Run - run it yourself"
 WROTE_SINCE = "the job changed files after this was parked: run it yourself"
@@ -136,7 +138,7 @@ WROTE_SINCE = "the job changed files after this was parked: run it yourself"
 TAKEN_IN = "its work was taken in after this was parked: run it yourself"
 STOPPED = "Stopped by you."
 CLOSED_MEANWHILE = away.CLOSED_MEANWHILE
-# What the list's "Runs a file an agent wrote: ..." says of a line not read whole (F411 P1).
+# What the list's "Runs a file an agent wrote: ..." says of a line not read whole.
 UNREAD_FILES = "maybe - KOLONİ could not read all of this line"
 
 
@@ -164,7 +166,7 @@ class Kind:
 
 def where(session: Session, row: Parked) -> tuple[Literal["copy", "project", "gone"], Merge | None]:
     """Where a parked command would run now: in the job's copy, kept and untouched ("copy"); in
-    the project, some of the copy taken in ("project" - B-122's way); nowhere, the copy thrown
+    the project, some of the copy taken in ("project"); nowhere, the copy thrown
     away or never made ("gone"). With the copy's Merge."""
     copy = row.data.get("copy")
     merge = session.scalar(select(Merge).where(Merge.kept_in == copy).limit(1)) if copy else None
@@ -212,7 +214,7 @@ def gone_on_in(session: Session, run_id: str) -> Merge | None:
 
 
 def _command_closed(session: Session, row: Parked, task: BacklogTask) -> str | None:
-    """Why a parked command's Run is closed now - it runs only as it was recorded."""
+    """Why a parked command's Run is closed now - it runs only as it was recorded; None: open."""
     place, _merge = where(session, row)
     if place == "gone":
         return GONE
@@ -236,15 +238,16 @@ def _command_closed(session: Session, row: Parked, task: BacklogTask) -> str | N
     return None
 
 
-# A job's push (0.1.9, `AwayBranchMixin._push_row`): KOLONİ's own row - why its Run is closed.
+# A job's push (`AwayBranchMixin._push_row`): KOLONİ's own row - why its Run is closed.
 PUSH_TAKEN = "Its work was taken in or discarded: nothing to push"
 NOTES_FIRST = "Look at what KOLONİ notes, then Run again"
-# (L9: a Run is of the commit the row showed - never a later one made since it was read)
+# (a Run is of the commit the row showed - never a later one made since it was read)
 SEEN_MOVED = "Its branch moved since you looked: look at the row again"
 
 
 def _push_closed(session: Session, row: Parked, _task: BacklogTask) -> str | None:
-    """A push's Run is closed once its kept worktree is taken in - some of it - or discarded."""
+    """Why a push's Run is closed: its kept worktree was taken in - some of it - or discarded, or
+    none is on record (`PUSH_TAKEN`); None: open."""
     tree = row.data.get("tree")
     merge = session.scalar(select(Merge).where(Merge.kept_in == tree).limit(1)) if tree else None
     if merge is None or any(one.get("state") == "applied" for one in merge.files):
@@ -295,6 +298,7 @@ KINDS: dict[str, Kind] = {
 
 
 def at_work(session: Session, task: BacklogTask) -> bool:
+    """Whether a turn of the task's chat has not ended - one that waits for the user too."""
     return task.conversation_id is not None and (
         session.scalar(
             select(Run.id)
@@ -306,6 +310,7 @@ def at_work(session: Session, task: BacklogTask) -> bool:
 
 
 def _undecided(session: Session, task: BacklogTask, but: str = "") -> list[Parked]:
+    """The task's rows not decided yet, but the row whose id is `but`."""
     return list(
         session.scalars(
             select(Parked).where(
@@ -318,7 +323,7 @@ def _undecided(session: Session, task: BacklogTask, but: str = "") -> list[Parke
 def _held(session: Session, night: AwayRun, row: Parked, task: BacklogTask) -> str | None:
     """Why no decision of the row is taken now: the user is away (one at a time: a going-on
     turn would be a second job), its job's turn is at work - and, of a `last` kind, its task's
-    other rows wait, or its going-on turn runs."""
+    other rows wait, or its going-on turn runs. None: nothing holds it."""
     if away.running(session, night.project_id) is not None:
         return away.AWAY_NOW
     kind = KINDS.get(row.kind)
@@ -341,8 +346,10 @@ def closed(session: Session, night: AwayRun, row: Parked, task: BacklogTask) -> 
 
 
 def _why(row: Parked) -> str:
-    """Why it was parked, in KOLONİ's words alone: the card's family (`cards.REASONS`), the
-    judge's own sentence; a question's reason, the Orchestrator's, quoted."""
+    """Why it was parked: a command's, the card's family (`cards.REASONS`) or the card's own line
+    where a judge looked ("KOLONİ's judge: …"), whose why is the judge model's sentence, masked
+    and cut where it was read; a push's, `PUSH_WHY` - or `PUSHED_WHY` where KOLONİ pushed it
+    itself; a question's reason, the Orchestrator's, quoted."""
     if row.kind == "push":  # (never "before you say so" of one KOLONİ pushed itself)
         return PUSHED_WHY if row.data.get("by") == "koloni" else PUSH_WHY
     if row.kind != "command":
@@ -353,7 +360,8 @@ def _why(row: Parked) -> str:
 
 def waiting(session: Session, night: AwayRun) -> list[dict]:
     """Waiting for you (`WaitingOut`): what an Away parked, its jobs in the card's order, each
-    job's in the order parked - not a task's whose chat was deleted."""
+    job's in the order parked - not a task's whose chat was deleted, nor Change and redo's
+    record (kind "redo")."""
     from app.nights import decisions  # (here: `decisions` reaches this module through `app.agent`)
 
     order = {job["task_id"]: at for at, job in enumerate(night.jobs) if job.get("task_id")}
@@ -399,11 +407,11 @@ def waiting(session: Session, night: AwayRun) -> list[dict]:
                 # (no word of it is taken now - Reject too: away, its job at work, or a last kind's)
                 "held": not row.decision and _held(session, night, row, task) is not None,
                 "seq": row.seq,
-                # (a push's: the commit it pushes, sent back with its Run - L9)
+                # (a push's: the commit it pushes, sent back with its Run)
                 "tip": row.data.get("tip") if row.kind == "push" else None,
                 "opens_pr": opens_pr if row.kind == "push" else None,
                 "by": row.data.get("by") if row.kind == "push" else None,
-                # (L6: where it would run, the card's own sentence, a file an agent wrote it runs)
+                # (where it would run, the card's own sentence, a file an agent wrote it runs)
                 "place": where(session, row)[0] if row.kind == "command" else None,
                 "danger": row.data.get("danger") or None,
                 "wrote": (file or {}).get("rel")
@@ -428,7 +436,8 @@ def ready(session: Session, task: BacklogTask) -> bool:
 
 
 def _answered(row: Parked, word: str, answer: str | None) -> str:
-    """A question's answer as the user gave it - one of its options where it has some."""
+    """A question's answer as the user gave it, stripped - one of its options where it has some:
+    `Refused` 422 for an empty answer or one not among them."""
     given, options = (answer or "").strip(), row.data.get("options") or []
     if word == "answer" and (not given or (options and given not in options)):
         raise Refused(422, "answer with one of its options" if options else "an answer, please")
@@ -438,9 +447,13 @@ def _answered(row: Parked, word: str, answer: str | None) -> str:
 async def decide(
     session: Session, night: AwayRun, item_id: str, word: str, answer: str | None, **more
 ) -> BacklogTask | None:
-    """The user's word on a parked row (`Refused`: why not). A row with an `act` does its work
-    at once (`more`: what it is given - the runner, the notes seen); else the task, where this was
-    its last decision (`ready`) - its going-on turn may start - or None. Committed."""
+    """The user's word on a parked row. `Refused`: 404 no such row of `night`; 409 decided
+    already, held (`_held`) or its Run closed now (a Reject is refused only while the row is
+    held, never because its Run is closed), and a push's own refusals from its act (`SEEN_MOVED`,
+    `NOTES_FIRST` with its notes: `_push_now`); 422 a word or an answer it does not take. A row
+    with an `act` does its work at once (`more`: what it is given - the runner, the notes seen);
+    else the task, where this was its last decision (`ready`) - its going-on turn may start - or
+    None. Committed."""
     row = session.get(Parked, item_id)
     task = session.get(BacklogTask, row.task_id) if row is not None else None
     kind = KINDS.get(row.kind) if row is not None else None
@@ -456,7 +469,7 @@ async def decide(
         raise Refused(409, why)
     given = _answered(row, word, answer)
     row.decision, row.answer, row.decided_at = word, given or None, now()
-    if word == "run" and row.kind == "command":  # (where it would run as you said Run: H2)
+    if word == "run" and row.kind == "command":  # (where it would run as you said Run)
         row.data = {**row.data, "place": where(session, row)[0]}
     if row.kind == "question" and (question := session.get(Question, row.ref_id or "")):
         question.status, question.answer, question.answered_at = "answered", given, now()
@@ -478,7 +491,8 @@ def close_rows(session: Session, task: BacklogTask) -> None:
 
 
 def stop(session: Session, night: AwayRun, task: BacklogTask) -> None:
-    """Stop this task: what waits of it is closed, it is stopped by the user. Committed."""
+    """Stop this task: what waits of it is closed, it is stopped by the user. Committed.
+    `Refused` 404 for a task that is no job of `night`."""
     if task.away_run_id != night.id:
         raise Refused(404, "no such job of this card")
     close_rows(session, task)
@@ -495,18 +509,19 @@ GO_ON = "KOLONİ: the user decided: {decided}. Go on with the task."
 # How a line you said Run ended, as the going-on message says it (`AwayMixin._run_parked`).
 ENDED = {"ran": "ran {what} ({said})", "timed_out": "ran {what}, which timed out ({said})"}
 ENDED["stopped"] = "ran {what}, which was stopped ({said})"
-# ...and, once for all of them (F411 P4), the secrets held back from them (`AwayMixin._morning`).
+# ...and, once for all of them, the secrets held back from them (`AwayMixin._morning`).
 HELD = (
-    "(secret variables held back from these commands: {names} - the user can pass one in "
-    "Settings › This project › When you're asked, under More)"
+    "(secret variables held back from these commands: {names} - the user can pass one on "
+    "the Project page, under Commands)"
 )
 
 
 def told(rows: list[Parked]) -> str:
-    """The going-on turn's message: each decision of its rows, in the order parked - what a Run
-    printed, why one could not run and your answer all quoted, as data (a line of its own in
-    them cannot pass for KOLONİ's); what reads like orders behind KOLONİ's note. The secrets held
-    back from what ran, once (`HELD`)."""
+    """The going-on turn's message: each decision of `rows`, in their order (the caller's: as
+    parked) - what a Run printed, why one could not run and your answer all quoted, as data (a
+    line of its own in them cannot pass for KOLONİ's); what a Run printed that reads like orders
+    behind KOLONİ's note (`injection.noted`). A stopped row says nothing. The secrets held back
+    from what ran, once (`HELD`)."""
     said = []
     for row in rows:
         what = quoted(row.what)
@@ -524,7 +539,7 @@ def told(rows: list[Parked]) -> str:
 
 
 def stale(session: Session, row: Parked, task: BacklogTask) -> str | None:
-    """Why a line you said Run does not run now, after all (L1): its Run is closed now - or it
+    """Why a line you said Run does not run now, after all: its Run is closed now - or it
     would run elsewhere than where it would have as you said Run (`MOVED`: its copy taken in
     since)."""
     kind = KINDS.get(row.kind)

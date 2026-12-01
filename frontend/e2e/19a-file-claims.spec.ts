@@ -22,7 +22,7 @@ test('two agents want one file: the second waits for the first, the canvas says 
   const line = page.locator('.react-flow__edge.edge-waits')
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   // Files are written without asking, so that nothing in this turn waits for the user.
-  await expect(page.getByRole('button', { name: 'This chat’s settings' })).toBeAttached() // (⚙ Chat: there with a chat)
+  await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
   await level(page, 'auto_edit')
 
   await page.getByLabel('Message', { exact: true }).fill('two coders share a file')

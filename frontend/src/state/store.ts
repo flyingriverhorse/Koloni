@@ -51,6 +51,7 @@ import type {
   SkillPreview,
   SkillSource,
   McpServerChange,
+  NewChat,
   NewMcpServer,
   NewOwnCommand,
   OwnCommand,
@@ -106,6 +107,8 @@ import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabO
 import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
+import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
+import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
 export type { BranchSaid }
@@ -174,7 +177,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   showReady(open: boolean, at?: string): void
   /** The Work page's tab shown (0.1.10): Ready for you or To-do - kept while you go to other pages, not over a reload. */
   readyTab: 'ready' | 'todo'
-  /** A place in Settings asked for (Ctrl+K, a chat's "run without asking" link, a page's link), each time with a new count: Settings opens on it. */
+  /** A place in Settings asked for (Ctrl+K, a page's link), each time with a new count: Settings opens on it. */
   settingsAsked: { section: SettingsPlace; n: number } | null
   askSettings(section: SettingsPlace): void
   /** The other chats where something waits, as the Board counts them, read whole: their cards on Ready for you. */
@@ -294,7 +297,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   day(since: string): Promise<Day>
   /** The day's numbers in words, by a conversation's model: asked once; `overBudget`: the user's word to ask it over the month's budget. Throws ApiError. */
   dayWords(since: string, conversationId: string, overBudget?: boolean): Promise<DayWords>
-  /** This month's spend of the open project against its budget; null till read. */
+  /** This month's spend of all of KOLONİ against its budget (0.1.11); null till read. */
   budget: Budget | null
   loadBudget(): Promise<void>
   /**
@@ -397,8 +400,9 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   openTab(tab: string): Promise<void>
   /** Close a project's tab - no chat goes; closing the open one opens its neighbour. */
   closeTab(tab: string): Promise<void>
-  /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder. */
-  newConversation(projectId?: string | null): Promise<void>
+  /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder; `picked`: what it starts
+   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Ask before changes). Answers its id. */
+  newConversation(projectId?: string | null, picked?: NewChat): Promise<string>
   /** Put a conversation away (true) or bring it back; the list is read again. Throws ApiError. */
   archiveConversation(id: string, archived: boolean): Promise<void>
   /** Delete archived conversations for good (slice 76): the open one gives way to another. Throws ApiError. */
@@ -421,6 +425,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
       save_to_project?: boolean
       now?: boolean
     },
+    /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
+    to?: string,
   ): Promise<string | null>
   /** A file added to the next message (slice 85b), shown at once: its event may come a moment later. */
   attached(attachment: Attachment): void
@@ -452,7 +458,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   decidePlan(runId: string, decision: 'approve' | 'reject', text?: string, overBudget?: boolean): Promise<void>
   /** "False alarm" on a warning of the open chat (93-A4): counted for its rule, once. Throws ApiError. */
   falseAlarm(warningId: number): Promise<void>
-  /** Run once, always run (adds an allow-list rule), run once and allow such deletes in the project (a disposable one),
+  /** Run once, always run (adds an allow-list rule), run once and allow such deletes in every project (a disposable one),
    *  run once and not ask about the line again here (Full auto's judge's card) or reject a waiting command. */
   decideCommand(commandId: string, decision: 'once' | 'always' | 'disposable' | 'line' | 'reject'): Promise<void>
   removeRule(ruleId: string): Promise<void>
@@ -482,8 +488,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   resolveMerge(mergeId: string): Promise<void>
   /** K-devam-butce: Continue on a stopped agent's kept card - more steps, and it goes on in its copy. Throws ApiError. */
   continueMerge(mergeId: string): Promise<void>
-  /** Run the project's check command on what an agent's card would take. Throws ApiError. */
-  checkMerge(mergeId: string, choices: Record<string, 'agent' | 'project'>): Promise<void>
   /** Commit the files that were taken from an agent, they alone, with this message. Throws ApiError. */
   commitMerge(mergeId: string, message: string, hooks?: 'with' | 'without'): Promise<void>
   /** Create or decline a role an agent asked for; or let a path outside the project be opened once, for its folder, or not. Throws ApiError. */
@@ -572,6 +576,7 @@ export function resetStoreForTests(): void {
   generation += 1
   opening = null
   readyRows.clear()
+  forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
 }
 
@@ -608,7 +613,7 @@ export const useApp = create<AppStore>()((set, get) => {
     set(s => (s.conv && s.conv.conversation.id === id ? { conv: { ...s.conv, notesOffers } } : s))
   }
 
-  /** The open chat's folder is now this one: another folder's board, budget, memory and backlog are not shown for it. */
+  /** The open chat's folder is now this one: another folder's board, memory and backlog are not shown for it. */
   function follow(projectId: string | null) {
     if (projectId === get().projectId) return
     // (A reading of the folder left that answers late is not this one's.)
@@ -617,7 +622,6 @@ export const useApp = create<AppStore>()((set, get) => {
     set({
       projectId,
       board: null,
-      budget: null,
       memory: null,
       memoryError: null,
       backlog: null,
@@ -689,6 +693,7 @@ export const useApp = create<AppStore>()((set, get) => {
 
   /** CL-316: what KOLONİ saved of a project (its test command) shows in Settings at once - the project is read again. */
   function readProjectOn(type: string, payload: unknown) {
+    if (type === 'settings.changed') settingsTold(payload) // (0.1.11: the app's, every chat is told)
     if (type !== 'project.changed') return
     const id = (payload as { project_id: string }).project_id
     void api.get<Project>(`/projects/${id}`).then(
@@ -1074,7 +1079,7 @@ export const useApp = create<AppStore>()((set, get) => {
     async setFolder(projectId) {
       const conv = get().conv
       // A chat that has a turn stays in its folder (slice 86e): the other folder's tab, with a new chat in it.
-      if (!conv || conv.runs.length > 0) return get().newConversation(projectId)
+      if (!conv || conv.runs.length > 0) return void (await get().newConversation(projectId))
       const was = tabOf(conv.conversation.project_id)
       const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, { project_id: projectId })
       // Another chat was opened meanwhile: its folder is the one open.
@@ -1259,11 +1264,9 @@ export const useApp = create<AppStore>()((set, get) => {
 
     budget: null,
     async loadBudget() {
-      const { projectId } = get()
-      if (!projectId) return
-      const budget = await api.get<Budget>(`/projects/${projectId}/budget`)
-      // Not for a project left meanwhile; the same answer is not drawn again (it is read every few seconds).
-      if (get().projectId === projectId && JSON.stringify(budget) !== JSON.stringify(get().budget)) set({ budget })
+      const budget = await api.get<Budget>('/budget')
+      // The same answer is not drawn again (it is read every few seconds).
+      if (JSON.stringify(budget) !== JSON.stringify(get().budget)) set({ budget })
     },
 
     board: null,
@@ -1314,11 +1317,8 @@ export const useApp = create<AppStore>()((set, get) => {
     rawStream: (agentId, after, signal) => api.get<RawLines>(`/agents/${agentId}/raw?after=${after}`, signal),
 
     async setModelChoice(choice) {
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, choice)
-      set(s => (s.conv ? { conv: { ...s.conv, conversation: saved } } : s))
+      const saved = await pick(choice)
+      if (saved) set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
     },
 
     async saveRole(roleId, values) {
@@ -1767,35 +1767,30 @@ export const useApp = create<AppStore>()((set, get) => {
       await refreshConversations()
     },
 
-    async newConversation(projectId = get().projectId) {
-      const conversation = await api.post<Conversation>('/conversations', { project_id: projectId })
+    async newConversation(projectId = get().projectId, picked = {}) {
+      const conversation = await api.post<Conversation>('/conversations', { project_id: projectId, ...picked })
       await get().openConversation(conversation.id)
       await refreshConversations()
+      return conversation.id
     },
 
-    async send(content, where = {}) {
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (!conv) return
-      const sent = await api.post<PostMessageOut>(`/conversations/${conv.conversation.id}/messages`, {
-        content,
-        ...where,
-      })
+    async send(content, where = {}, to) {
+      // (what the box showed is what the chat gets: the level it showed goes with the message)
+      const post = (id: string, shown_level: PermissionMode) =>
+        api.post<PostMessageOut>(`/conversations/${id}/messages`, { content, ...where, shown_level })
+      const sent = await sendInto(post, to)
       void refreshConversations()
       return sent.queued_why ?? null
     },
 
     async compare(content, second, where = {}) {
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (!conv) return
-      // The first side is what a message would run on now: the conversation's model, else the first provider.
-      const first = conv.conversation.provider_id ?? get().providers[0]?.id
-      const sides = [
-        { provider_id: first, model_id: conv.conversation.provider_id ? conv.conversation.model_id : null },
-        second,
-      ]
-      await api.post(`/conversations/${conv.conversation.id}/compare`, { content, sides, ...where })
+      await sendInto((id, shown_level) => {
+        const chat = get().conv?.conversation
+        // The first side is what a message would run on now: the conversation's model, else the first provider.
+        const first = chat?.provider_id ?? get().providers[0]?.id
+        const sides = [{ provider_id: first, model_id: chat?.provider_id ? chat.model_id : null }, second]
+        return api.post(`/conversations/${id}/compare`, { content, sides, ...where, shown_level })
+      })
       void refreshConversations()
     },
 
@@ -1840,9 +1835,11 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async sendAgain(runId, overBudget = false) {
-      const sent = await api.post<{ message: ConvState['messages'][number]; run: Run }>(`/runs/${runId}/send`, {
-        over_budget: overBudget,
-      })
+      const sent = await postShown<{ message: ConvState['messages'][number]; run: Run }>(
+        `/runs/${runId}/send`,
+        { over_budget: overBudget },
+        chatOfRun(runId),
+      )
       // Its turn is the newest now: under the others, as the chat is read again (unless its events came first).
       set(s => {
         if (s.conv?.conversation.id !== sent.run.conversation_id) return s
@@ -1854,17 +1851,12 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async setPermissionMode(mode) {
-      // The level belongs to a conversation: choosing one before the first message starts it.
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (conv) await api.patch(`/conversations/${conv.conversation.id}`, { permission_mode: mode })
+      // The level belongs to a conversation: choosing one before the first message starts it, at that level (`pick`).
+      await pick({ permission_mode: mode })
     },
 
     async setPlanFirst(on) {
-      // As the level: a setting of a conversation, which choosing it before the first message starts.
-      if (!get().conv) await get().newConversation()
-      const conv = get().conv
-      if (conv) await api.patch(`/conversations/${conv.conversation.id}`, { plan_first: on })
+      await pick({ plan_first: on })
     },
 
     async setAfterChange(value) {
@@ -1882,10 +1874,10 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async decidePlan(runId, decision, text, overBudget) {
-      await api.post(
-        `/runs/${runId}/plan/${decision}`,
-        decision === 'approve' ? { text, over_budget: overBudget } : { why: text },
-      )
+      const url = `/runs/${runId}/plan/${decision}`
+      await (decision === 'approve'
+        ? postShown(url, { text, over_budget: overBudget }, chatOfRun(runId))
+        : api.post(url, { why: text }))
     },
 
     async falseAlarm(warningId) {
@@ -1915,12 +1907,8 @@ export const useApp = create<AppStore>()((set, get) => {
           disposable: decision === 'disposable',
           ...(decision === 'line' && { remember_line: true }),
         })
-      // (Its project allows such deletes now: no later card offers it again.)
-      if (decision === 'disposable')
-        void api.get<Project[]>('/projects').then(
-          projects => set({ projects }),
-          () => {},
-        )
+      // (The app allows such deletes now, in every project: no later card offers it again.)
+      if (decision === 'disposable') void loadSettings().catch(() => {})
     },
 
     async removeRule(ruleId) {
@@ -1970,10 +1958,6 @@ export const useApp = create<AppStore>()((set, get) => {
     async continueMerge(mergeId) {
       await api.post(`/merges/${mergeId}/continue`)
       // (The card is withdrawn, and the agent's steps come, as events.)
-    },
-
-    async checkMerge(mergeId, choices) {
-      await api.post(`/merges/${mergeId}/check`, { choices })
     },
 
     async commitMerge(mergeId, message, hooks) {
@@ -2048,10 +2032,6 @@ export const useApp = create<AppStore>()((set, get) => {
         ...('docker_image' in values && { docker_image: values.docker_image ?? '' }),
       })
       set(s => ({ projects: s.projects.map(p => (p.id === saved.id ? saved : p)) }))
-      if ('monthly_budget' in values)
-        void get()
-          .loadBudget()
-          .catch(() => {})
     },
 
     async takeKoloniSettings(asks) {

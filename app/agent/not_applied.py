@@ -1,8 +1,9 @@
-"""What an agent's opener is told of the changes of its working copy that did not reach the project
-(`AgentRunner._merge`, `_take_in`): moved out of `app.agent` whole, as it was."""
+"""The text an agent's opener carries about changes of its working copy that did not reach the
+project. It is built where the working copy is merged or taken in (`AgentRunner._merge`,
+`_take_in`)."""
 
 from app.agent.ctx import Ctx
-from app.agent.words import MAX_PATHS_TOLD
+from app.agent.words import MAX_PATHS_TOLD, SECRET_IN_COPY, SECRET_NOT_SHOWN
 
 NOT_APPLIED = (
     "These changes of {name}'s were not applied to the project: {files}. Do not go on "
@@ -13,8 +14,8 @@ PROJECTS_LINES = (
     "In {files} the user kept the project's own lines where {name} had changed the same "
     "ones: {name}'s version of those lines is not there."
 )
-# Of a file taken together with the project's own changes (B-59: the user's line was taken
-# for the agent's). Each file with the lines of it that are the project's, where it added any.
+# Of a file taken together with the project's own changes (else the user's line is taken for
+# the agent's). Each file with the lines of it that are the project's, where it added any.
 THEIRS_KEPT = (
     "In {files} the project's own changes made meanwhile were kept beside {name}'s: they "
     "are not {name}'s doing."
@@ -22,10 +23,16 @@ THEIRS_KEPT = (
 
 
 def not_applied(ctx: Ctx, files: dict, why: str | None) -> str:
-    """What an agent's opener is told of the changes that did not reach the project
-    ("" when all did). `why`: one reason for all of them, else each has its own.
-    And of a file that did, with the project's own lines where the two clashed: the
-    agent's version of those lines is not there, by the user's word."""
+    """What an agent's opener is told about the changes that did not reach the project.
+    The result is "" when every file was applied and nothing needs saying about a clash.
+    `why` is one reason given for all the files that were not applied; without it each file
+    gives its own (its `note`, else "changed in the project meanwhile"), each reason once with
+    its files. At most `MAX_PATHS_TOLD` of those files are named, the rest counted ("and N
+    more"); one refused for a secret (`SECRET_IN_COPY`) by none (`SECRET_NOT_SHOWN`, counted). A
+    file that was applied is mentioned too when the user kept the project's own lines
+    where the agent had changed the same ones (the agent's version of those lines is not there),
+    or when the project's own changes made meanwhile were kept beside the agent's (they are not
+    the agent's doing)."""
     left = [one for one in files.values() if one["state"] != "applied"]
     lines = [
         path
@@ -52,15 +59,19 @@ def not_applied(ctx: Ctx, files: dict, why: str | None) -> str:
     )
     if not left:
         return kept_lines
-    # Each reason once, with the files it goes for.
+    # Each reason once, with the files it goes for - a file refused for a secret by no path: its
+    # name may hold the secret (in a later turn nothing masks it).
+    named = [one for one in left if one.get("note") != SECRET_IN_COPY]
     by_reason: dict[str, list[str]] = {}
-    for one in left[:MAX_PATHS_TOLD]:
+    for one in named[:MAX_PATHS_TOLD]:
         reason = "" if why else one.get("note") or MEANWHILE
         by_reason.setdefault(reason, []).append(one["path"])
     told = [
         ", ".join(paths) + (f" ({reason})" if reason else "") for reason, paths in by_reason.items()
     ]
-    if len(left) > MAX_PATHS_TOLD:
-        told.append(f"and {len(left) - MAX_PATHS_TOLD} more")
+    if len(named) > MAX_PATHS_TOLD:
+        told.append(f"and {len(named) - MAX_PATHS_TOLD} more")
+    if held := len(left) - len(named):
+        told.append(SECRET_NOT_SHOWN + (f" ({held} files)" if held > 1 else ""))
     said = NOT_APPLIED.format(name=ctx.name, files="; ".join(told))
     return " ".join(filter(None, [f"{said}: {why}." if why else f"{said}.", kept_lines]))

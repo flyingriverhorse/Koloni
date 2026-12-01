@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUp, DotsSixVertical } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
-import { api } from '../api/client'
-import type { Away, BacklogTask, Project } from '../api/types'
+import { useEffect, useId, useState } from 'react'
+import type { Away, BacklogTask } from '../api/types'
 import { clock } from '../backlog/awayText'
 import { useAsk } from '../memory/useAsk'
 import type { ConvState } from '../state/applyEvent'
+import { saveSettings, useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { LEVELS } from './levels'
 
@@ -56,6 +56,7 @@ export function AwayPanel({ conv, offer, pick, onClose }: Props) {
     money: offer?.money == null ? '' : String(offer.money),
     kept: (offer?.kept_out ?? []).join(', '),
   })
+  const [word, setWord] = useState('')
   const { busy, error, ask } = useAsk()
   const ids = [
     ...(order ?? []).filter(id => tasks.some(t => t.id === id)),
@@ -86,6 +87,7 @@ export function AwayPanel({ conv, offer, pick, onClose }: Props) {
           .split(/[,\n]/)
           .map(one => one.trim())
           .filter(Boolean),
+        word: word.trim() || undefined,
       }),
     ).then(done => done && onClose())
   return (
@@ -103,6 +105,7 @@ export function AwayPanel({ conv, offer, pick, onClose }: Props) {
       {ids.length > 0 && (
         <AwayTasks tasks={ids.map(id => tasks.find(t => t.id === id)!)} cid={cid} on={on} onTick={tick} onMove={move} />
       )}
+      <AwayWord word={word} onChange={setWord} />
       <AwayColumns />
       <AwayLimits limits={limits} currency={offer?.currency ?? 'USD'} onChange={setLimits} />
       <div className="memory-actions">
@@ -130,20 +133,15 @@ export function AwayPanel({ conv, offer, pick, onClose }: Props) {
   )
 }
 
-/** S3: while you're away nobody looks at the work but KOLONİ's checks - Test and review is suggested where the project is not on it. */
+/** S3: while you're away nobody looks at the work but KOLONİ's checks - Test and review is suggested where Settings are
+ *  not on it (0.1.11: the app's, every project's). */
 export const CHECK_IT_SUGGESTED =
-  'While you’re away, Test and review is suggested: tests, and a review of big or security-touching changes.'
-
-/** This chat's project on Test and review - not the project open in the app, which may be another. */
-async function checkItFor(projectId: string) {
-  const saved = await api.patch<Project>(`/projects/${projectId}`, { after_change: 'check' })
-  useApp.setState(s => ({ projects: s.projects.map(one => (one.id === saved.id ? saved : one)) }))
-}
+  'While you’re away, Test and review is suggested (every project): tests, and a review of big or security-touching changes.'
 
 function CheckItSuggested({ projectId }: { projectId: string | null }) {
-  const after = useApp(s => s.projects.find(p => p.id === projectId)?.after_change)
+  const after = useSettings(s => s.settings?.after_change)
   const { busy, error, ask } = useAsk()
-  if (!after || after === 'check') return null
+  if (!projectId || !after || after === 'check') return null
   return (
     <p className="muted">
       {CHECK_IT_SUGGESTED}{' '}
@@ -151,7 +149,7 @@ function CheckItSuggested({ projectId }: { projectId: string | null }) {
         type="button"
         className="btn btn-small"
         disabled={busy}
-        onClick={() => void ask(() => checkItFor(projectId!))}
+        onClick={() => void ask(() => saveSettings({ after_change: 'check' }))}
       >
         Use Test and review
       </button>
@@ -211,6 +209,37 @@ function AwayTasks({ tasks, cid, on, onTick, onMove }: TasksProps) {
         ))}
       </ol>
     </section>
+  )
+}
+
+/** The most characters of your word for tonight (`AwayGoIn.word`). */
+const WORD_MOST = 2000
+export const WORD_HINT =
+  "Optional. In your own words: what you want of tonight's work - push it, open a pull request, leave it for the morning."
+
+/** 0.1.11: your word for tonight, in your own words - each job's Orchestrator reads it, and KOLONİ's judge when a job
+ *  asks to push. Empty each time the panel opens: last night's word is not tonight's. */
+function AwayWord({ word, onChange }: { word: string; onChange: (word: string) => void }) {
+  const id = useId()
+  return (
+    <div className="away-word">
+      <label htmlFor={id} className="kicker">
+        Your word for tonight
+      </label>
+      <textarea
+        id={id}
+        className="input"
+        rows={3}
+        maxLength={WORD_MOST}
+        aria-describedby={`${id}-hint`}
+        value={word}
+        onChange={e => onChange(e.target.value)}
+      />
+      <p id={`${id}-hint`} className="muted away-word-hint">
+        {WORD_HINT}
+        {word.length >= WORD_MOST && <b> {WORD_MOST} at most.</b>}
+      </p>
+    </div>
   )
 }
 

@@ -3,10 +3,15 @@ import type { components } from './generated'
 type Schemas = components['schemas']
 
 export type Project = Schemas['ProjectOut']
+/** The app's settings (0.1.11, Settings in one place): How agents work and When you're asked, every project's. */
+export type AppSettings = Schemas['AppSettingsOut']
+export type AppSettingsPatch = Schemas['AppSettingsPatch']
 export type ProjectDeletePreview = Schemas['ProjectDeletePreviewOut']
 export type Health = Schemas['HealthOut']
 export type SharedFile = Schemas['SharedFileOut']
 export type Conversation = Schemas['ConversationOut']
+/** What the page picked for a new chat before it was made (0.1.11): each in place of Settings'. */
+export type NewChat = Schemas['NewChatIn']
 /** A conversation as the project's list has it: also whether changes of it were kept and wait for a decision. */
 export type ListedConversation = Schemas['ConversationListed']
 export type ConversationsDeleted = Schemas['ConversationsDeletedOut']
@@ -29,7 +34,7 @@ export type AllowedCommand = Schemas['AllowedCommandOut']
 export type WebRequest = Schemas['WebRequestOut']
 /** What a conversation's turns do on the web without asking: search, or GET from one host. */
 export type AllowedWeb = Schemas['AllowedWebOut']
-/** What runs without asking in one chat of a project, for Settings › This project (tek-ev). */
+/** What runs without asking in one chat of a project, for the Project page's Runs without asking (0.1.11). */
 export type ChatRules = Schemas['ChatRulesOut']
 export type Role = Schemas['RoleOut']
 /** K-uzman: what an expert knows, and how it stands in a project (its Knowledge tab). */
@@ -84,7 +89,7 @@ export type RolesActivity = Schemas['RolesActivityOut']
 /** The Agents page's History: jobs by role, teams' and recipes' runs, the latest jobs (`/roles/history`). */
 export type RolesHistory = Schemas['RolesHistoryOut']
 export type Agent = Schemas['AgentOut']
-/** A count of an agent's own tool calls: the same failure, or the same result, so many times. A fact, not a judgement. */
+/** A count of an agent's own tool calls or messages: the same failure, result or message, so many times. A fact, not a judgement. */
 export type Sign = Schemas['SignOut']
 /** What was measured of the agents of one role on one model: counts, and the middle one of steps, seconds and tokens. */
 export type RecordRow = Schemas['RecordRow']

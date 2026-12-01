@@ -280,7 +280,7 @@ test('while it is read it says so; with nothing costed it says where a cost woul
   )
 })
 
-test('Plan limits are beside the boxes where a plan can be read, and the budget only for this project', async () => {
+test('Plan limits are beside the boxes where a plan can be read, and the budget - KOLONİ’s - only under All projects (0.1.11)', async () => {
   const cli: Provider = {
     id: 'cc',
     name: 'Claude Code',
@@ -316,6 +316,7 @@ test('Plan limits are beside the boxes where a plan can be read, and the budget 
     over: false,
     at_least: false,
     unpriced_runs: 0,
+    currencies: ['USD'],
   }
   render(
     <UsagePage
@@ -329,10 +330,31 @@ test('Plan limits are beside the boxes where a plan can be read, and the budget 
     />,
   )
   expect(await screen.findByRole('region', { name: 'Plan limits' })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'This month’s budget' })).toBeInTheDocument()
+  // (under This project a project's spend never reads as its share of all of KOLONİ's budget)
+  expect(screen.queryByRole('region', { name: /^This month’s budget/ })).toBeNull()
   await choose('All projects')
-  expect(screen.queryByRole('region', { name: 'This month’s budget' })).toBeNull()
+  expect(screen.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Plan limits' })).toBeInTheDocument()
+})
+
+test('opened from the budget’s pill or note, Usage starts on All projects, where the budget is (0.1.11)', async () => {
+  const onLoad = vi.fn().mockResolvedValue(usage)
+  const budget = {
+    budget: 12,
+    currency: 'USD',
+    spent: 10,
+    share: 0.84,
+    warn: true,
+    over: false,
+    at_least: false,
+    unpriced_runs: 0,
+    currencies: ['USD'],
+  }
+  render(<UsagePage project={project} projects={[project]} onLoad={onLoad} onOpen={vi.fn()} budget={budget} allFirst />)
+  expect(await screen.findByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
+  expect(pressed('Projects')).toHaveTextContent('All projects')
+  // (never read as this project's first)
+  expect(onLoad.mock.calls.map(([scope]) => scope)).toEqual([null, null])
 })
 
 test('the summary is worded by the period its reading is of: another period chosen says nothing of its own until read', async () => {
@@ -501,6 +523,7 @@ test('the advice to give a price is said once on the page: beside the Cost box',
     over: false,
     at_least: false,
     unpriced_runs: 2,
+    currencies: ['USD'],
   }
   render(
     <UsagePage

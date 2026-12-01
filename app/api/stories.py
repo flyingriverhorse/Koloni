@@ -1,4 +1,4 @@
-"""To-do's goals and stories (0.1.8, To-do in a chat), for the user: read them, add, change and
+"""To-do's goals and stories, for the user: read them, add, change and
 delete them. Every change here is the user's own, from the app's own page
 (`require_own_origin`): an agent's command against the app's address writes none. Reading is
 open. A link never crosses projects; deleting a goal or a story keeps what was under it."""
@@ -40,6 +40,7 @@ TAKEN = "the project has a story of this name already: “{title}”"
 
 
 def _project(session: Session, project_id: str) -> Project:
+    """The project row, or 404."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
@@ -47,6 +48,7 @@ def _project(session: Session, project_id: str) -> Project:
 
 
 def _goal(session: Session, goal_id: str) -> Goal:
+    """The goal row, or 404."""
     goal = session.get(Goal, goal_id)
     if goal is None:
         raise HTTPException(404, "goal not found")
@@ -54,6 +56,7 @@ def _goal(session: Session, goal_id: str) -> Goal:
 
 
 def _story(session: Session, story_id: str) -> Story:
+    """The story row, or 404."""
     story = session.get(Story, story_id)
     if story is None:
         raise HTTPException(404, "story not found")
@@ -61,30 +64,35 @@ def _story(session: Session, story_id: str) -> Story:
 
 
 def _told(request: Request, project_id: str) -> None:
+    """Tell the project's page that its To-do list changed."""
     announce(
         request.app.state.session_factory, request.app.state.bus, project_id, "backlog.changed"
     )
 
 
 def _title(title: str) -> str:
+    """A title, trimmed; 422 where it is empty."""
     if not (title := title.strip()):
         raise HTTPException(422, "a title is needed")
     return title
 
 
 def _seen_title(title: str, no_name: str = stories.NO_NAME) -> str:
-    """A story's or a goal's title, refused where it is of what nobody sees alone (K3, S1)."""
+    """A story's or a goal's title, trimmed; 422 (`no_name`) where it is empty or made only of
+    characters nobody sees."""
     if not stories.name_key(title := _title(title)):
         raise HTTPException(422, no_name)
     return title
 
 
 def _story_out(session: Session, story: Story) -> dict:
+    """A story as the page is told of it, with its tasks."""
     return stories.story_row(story, stories.tasks_of(session, story.id))
 
 
 @router.get("/projects/{project_id}/stories", response_model=TodoTreeOut)
 async def read_tree(project_id: str, session: Session = Depends(get_session)):
+    """The project's goals, stories and tasks as a tree."""
     return stories.tree(session, _project(session, project_id).id)
 
 
@@ -94,6 +102,7 @@ async def read_tree(project_id: str, session: Session = Depends(get_session)):
 async def add_goal(
     project_id: str, body: GoalIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Add a goal of the user's own; 422 for a title nobody can see."""
     title = _seen_title(body.title, stories.NO_GOAL_NAME)
     goal = stories.add_goal(session, _project(session, project_id).id, title, "user")
     session.commit()
@@ -105,6 +114,7 @@ async def add_goal(
 async def change_goal(
     goal_id: str, body: GoalPatch, request: Request, session: Session = Depends(get_session)
 ):
+    """Rename a goal or move it to a position."""
     goal = _goal(session, goal_id)
     if body.title is not None:
         goal.title = _seen_title(body.title, stories.NO_GOAL_NAME)
@@ -117,6 +127,7 @@ async def change_goal(
 
 @router.delete("/goals/{goal_id}", status_code=204, dependencies=OWN)
 async def delete_goal(goal_id: str, request: Request, session: Session = Depends(get_session)):
+    """Delete a goal; its stories stay, with no goal."""
     goal = _goal(session, goal_id)
     session.execute(update(Story).where(Story.goal_id == goal.id).values(goal_id=None))
     session.delete(goal)
@@ -133,6 +144,8 @@ async def delete_goal(goal_id: str, request: Request, session: Session = Depends
 async def add_story(
     project_id: str, body: StoryIn, request: Request, session: Session = Depends(get_session)
 ):
+    """Add a story of the user's own, in a goal of the project or none; 422 for an empty title, a
+    title the project's stories have already, or another project's goal."""
     project = _project(session, project_id)
     if body.goal_id is not None and not stories.of_project(session, Goal, project.id, body.goal_id):
         raise HTTPException(422, OTHER_GOAL)
@@ -149,6 +162,12 @@ async def add_story(
 async def change_story(
     story_id: str, body: StoryPatch, request: Request, session: Session = Depends(get_session)
 ):
+    """Change a story: its title, goal (null takes it out of its goal), position, or close and
+    reopen it. 422 for a title nobody can see or one another story of the project has, or
+    another project's goal. A story is closed only once each of its tasks is done (409); where
+    its work waits on a git branch, closing it starts a turn in that branch's chat that merges
+    the branch or opens a pull request (409 while that chat is at work), and the story is done
+    once that went in."""
     story = _story(session, story_id)
     changes = body.model_dump(exclude_unset=True)
     if changes.get("title") is not None:
@@ -228,6 +247,8 @@ def _close(request: Request, session: Session, story: Story) -> bool:
 
 @router.delete("/stories/{story_id}", status_code=204, dependencies=OWN)
 async def delete_story(story_id: str, request: Request, session: Session = Depends(get_session)):
+    """Delete a story; its tasks stay, with no story. Its git branch is not deleted with it: the
+    chat it is in is told, for git to merge or drop."""
     story = _story(session, story_id)
     # (Its branch is not deleted with it: said in the chat it is in, for git to merge or drop.)
     if (found := branch_of(session, story.id)) is not None:
