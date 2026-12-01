@@ -78,6 +78,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.judge import injection
+from app.llm import raw
 from app.llm.limits import another_account, has_room
 from app.llm.limits import window as limit_window
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
@@ -2218,7 +2219,7 @@ class SpawnMixin:
                     break  # (past the cut: no more diffs made)
                 if one := _merge_file(copy, path, base):
                     said.append(one["diff"] or f"{one['path']}: {one['kind']}, no diff shown")
-            return "\n".join(said)
+            return raw.hide("\n".join(said), copy.secrets())  # (a name may hold one: `_secret_in`)
 
         diff = await asyncio.to_thread(made)
         if not diff:

@@ -527,13 +527,14 @@ def kept_work(copy: copies.Copy, lead_id: str) -> list[tuple[proof.Change, str]]
     """A kept copy's work as Take in would bring it - each file it changes against
     the project, as its card shows it (`_merge_file`) - for the end check of the turn that goes on
     in it (Fix it on a "Not taken in" row): its change, where the tests run, and its diff. What
-    Take in leaves out or refuses (`left_out`, a link out) is not in it; a secret file, one whose
-    secret was given on a card (`Copy.secret_held`), one holding a secret of the turn's
-    (`_secret_in`), one not text or over MAX_WRITE_BYTES is named, its content never read into the
-    diff - a look's brief goes to a model. Blocking: it reads the copy and the project."""
+    Take in leaves out or refuses (`left_out`, a link out, a name holding a secret of the turn's -
+    never told to a model) is not in it; a secret file, one whose secret was given on a card
+    (`Copy.secret_held`), one holding a secret of the turn's (`_secret_in`), one not text or over
+    MAX_WRITE_BYTES is named, its content never read into the diff - a look's brief goes to a
+    model. Blocking: it reads the copy and the project."""
     found = []
     for path, kind, state in copy.changes():
-        if state in ("left_out", "refused"):
+        if state in ("left_out", "refused") or any(one and one in path for one in copy.secrets()):
             continue
         card = (
             None
