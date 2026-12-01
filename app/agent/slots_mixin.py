@@ -368,7 +368,7 @@ class SlotsMixin:
         if tell:
             self._tell_waits(ctx, asked)
         self._step_aside(ctx)
-        # K-lead-bekliyor (R116): a Lead that asked the user stood "working" for as long as
+        # Without this, a Lead that asked the user would stand "working" for as long as
         # the user was away. One at work that waits for the user's word is "waiting", as one
         # that waits for its sub-agents is - and at work again once it has the word and a
         # place. (Not with `back` False: the sub-agent's wait that follows says "waiting" itself.)

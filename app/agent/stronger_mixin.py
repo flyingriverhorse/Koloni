@@ -69,7 +69,7 @@ TEST_HELD = "Not a pass: the Reviewer held {model}'s test change"
 TEST_UNREAD = "Not a pass: the Reviewer did not read {model}'s test change ({why})"
 NO_LOOK = "no look"
 # What steers which tests run, besides the tests: a test changed too, under the same leave.
-# (pytest's own, as S6 reads them: pytest.toml first in pytest 9)
+# (pytest's own, as `proof_related` reads them: pytest.toml first in pytest 9)
 TEST_CONFIGS = frozenset(
     {"conftest.py", *PYTEST_FILES, "noxfile.py", "package.json", "Makefile", "makefile"}
 )
@@ -82,7 +82,7 @@ TEST_CONFIG = re.compile(
 # reads (`tests/data/cases.json`): conservative.
 _IN_TESTS = re.compile(r"(?:^|/)tests?/(?:[^/]+/)*[^/]+$")
 NO_VERDICT = "Not handed further: the tests gave no verdict after its round (not run or not ended)"
-# k-onceki-1 (K): its round's work failed Take in's own check - kept out (decision 18).
+# Its round's work failed Take in's own check - kept out.
 FIX_KEPT_OUT = (
     "Not taken in: {model}'s round - the project's check failed on it before Take in; "
     "it waits in its copy, on its card"
@@ -92,7 +92,7 @@ NOT_STARTED_OVER = "approach-wrong, but {why}: it goes on from the work as it is
 BRANCH_COPY = "the work is on a branch of its own, which KOLONİ does not start over"
 NOT_COPIED = "the project could not be copied again"
 NOT_HANDED = "Not handed to {model}: {why}"
-# k-canli-016: until it passes, a stronger model's rounds stopped short of a pass.
+# Until it passes, a stronger model's rounds stopped short of a pass.
 STRONGER_HALTED = "{model}'s rounds stopped: {why}"
 STILL_HANDED = "Still failing after rounds by {by}: you decide (Fix it)"
 DIAGNOSE_TASK = (
@@ -124,14 +124,14 @@ HOW = {
     "diagnosis.",
 }
 TIER_NAMES = {"fast": "Fast", "balanced": "Balanced", "strongest": "Strongest"}
-# Decision 18: failing work is not taken in, at any level - its copy kept, said in Checked.
+# Failing work is not taken in, at any level - its copy kept, said in Checked.
 RECIPE_FAILING = "the recipe's tests still fail after its fix rounds"
 TESTS_FAILING = "its tests still fail after its fix rounds"
-# R (CL-345): ...and work whose tests pass but fewer of them, or more skipped, after its rounds.
+# ...and work whose tests pass but fewer of them, or more skipped, after its rounds.
 TESTS_REMOVED = "fewer of its tests run, or more are skipped, after its fix rounds"
-# P: and so is work a look of KOLONİ's still holds after its fix rounds.
+# ...and so is work a look of KOLONİ's still holds after its fix rounds.
 ON_HOLD = "on hold - a look's findings still stand after its fix rounds"
-# k-a11y-2: ...and work a kind's check of still fails after them (a page, a document, a config).
+# ...and work a kind's check of still fails after them (a page, a document, a config).
 KINDS_FAILING = "KOLONİ's checks of what it wrote still fail after its fix rounds"
 # (the holds a later pass lets go once nothing of them stands: `_on_hold`. Never a kind's: a
 # later pass may not check it again - not judged, not run, cut by the look's time - the user's
@@ -155,7 +155,7 @@ NOT_TAKEN_TOLD = (
     "level: change it and KOLONİ checks it again at your answer's end; else the "
     "user decides."
 )
-# k-sira-016: a fix round of KOLONİ's checks at Ready for you, in the recipe - its roles fix it.
+# A fix round of KOLONİ's checks at Ready for you, in the recipe - its roles fix it.
 FIX_IN_RECIPE = (
     "\n\nKOLONİ's checks send the recipe back, as Ask for changes would: {back} Its "
     "end runs them again before Ready for you."
@@ -262,7 +262,7 @@ class StrongerMixin:
             and self._works_in(ctx) is not None
             and (kept := self._still_kept(held))
         ):
-            # (R: no test fails, but fewer run or more are skipped - or, k-a11y-2, a kind's check
+            # (no test fails, but fewer run or more are skipped - or a kind's check
             # fails - and no round is left to send it back for: work in a copy of the turn's own
             # is not taken in, its reason said)
             self._held_back.setdefault(ctx.run_id, kept)
@@ -273,11 +273,11 @@ class StrongerMixin:
             and self._works_in(ctx) is not None
             and (kept := self._still_kept(held))
         ):
-            # (until it passes, stopped by a limit: no stronger model - and, decision 18, failing
+            # (until it passes, stopped by a limit: no stronger model - and failing
             # work in a copy of the turn's own is never taken in)
             self._held_back.setdefault(ctx.run_id, kept)
             return None
-        # (k-canli-016: until it passes, also where the rounds stopped for no progress - never
+        # (until it passes, also where the rounds stopped for no progress - never
         # for a limit, which a stronger model would only spend more of.)
         if (
             held.escalated
@@ -291,15 +291,15 @@ class StrongerMixin:
         held.escalated = True
         still = await self._hand_up(ctx, held)  # (its rounds may empty `left_failing`)
         if still and self._works_in(ctx) is not None:
-            # (decision 18: failing work in a copy of the turn's own is never taken in - kept)
+            # (failing work in a copy of the turn's own is never taken in - kept)
             self._held_back.setdefault(
                 ctx.run_id, TESTS_REMOVED if proof.counts_only(held.rows) else TESTS_FAILING
             )
         elif not still and held.handed:
             held.passed_by_stronger = True  # (its recipe's row still says findings were left)
             # (held before, at the Lead's end: never inside Ready for you, which asks nothing while
-            # held - it asks now, these checks standing for it, k-sira-016; P: not while a look
-            # still holds the fixed work - `_on_hold`; k-a11y-2: nor while a kind's check of it
+            # held - it asks now, these checks standing for it; not while a look
+            # still holds the fixed work - `_on_hold`; nor while a kind's check of it
             # still fails - its tests are all the stronger model's rounds ran again)
             if self._works_in(ctx) is not None and (kept := self._still_kept(held)):
                 self._held_back[ctx.run_id] = kept
@@ -348,15 +348,15 @@ class StrongerMixin:
             and held.halted is None
             and (held.left_failing or self._kinds_failing(held.rows))
         ):
-            # (k-canli-016: until it passes, an answer that changed nothing is no progress - said,
+            # (until it passes, an answer that changed nothing is no progress - said,
             # and the stronger model's hand-off may come)
             held.halted = proof.NO_PROGRESS
-        held.unchanged = bool(held.rounds)  # (CL-342: numbered rounds - said as a spent one)
+        held.unchanged = bool(held.rounds)  # (numbered rounds - said as a spent one)
         try:
             await self._stronger(ctx, held)
         except Exception as exc:  # (a hand-off that broke fails nothing of the turn)
             log.warning("run %s: the stronger model's hand-off failed: %r", ctx.run_id, exc)
-        await self._on_hold(ctx, held)  # (P: as at the gate's end - O's look may hold)
+        await self._on_hold(ctx, held)  # (as at the gate's end - a held-back look may hold)
 
     async def _on_hold(self: "AgentRunner", ctx: Ctx, held: "Proof") -> None:
         """Hold back work in a copy of the turn's own that a look of KOLONİ's still holds after
@@ -441,7 +441,7 @@ class StrongerMixin:
                         Path(ctx.folder),
                         self.settings.runtime_root,
                         copies.named(self.settings.runtime_root, merge.kept_in),
-                        at=merge.kept_in,  # (K-koloni-alan: nowhere else of that name)
+                        at=merge.kept_in,  # (nowhere else of that name)
                     )
                     copies.relink(copy)
                 except (OSError, ValueError) as exc:
@@ -460,7 +460,7 @@ class StrongerMixin:
         self._copies[ctx.agent_id] = copy
         self._resumed[ctx.run_id] = ctx.agent_id
         self.bus.emit(ctx.cid, ctx.run_id, "merge.updated", payload)
-        if held_run is not None:  # (N3: its turn's line - its work waits in no Ready for you now)
+        if held_run is not None:  # (its turn's line - its work waits in no Ready for you now)
             self._resumed_from[ctx.run_id] = held_run
             self._say_landed(ctx.cid, held_run, True, again=True)
 
@@ -736,7 +736,7 @@ class StrongerMixin:
         with self._factory() as session:
             held.changes = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx))
         held.left_failing, held.judging = [], True
-        try:  # (J: the whole suite's own verdict - never one gone on after the answer)
+        try:  # (the whole suite's own verdict - never one gone on after the answer)
             await self._proof_tests(ctx, held)
         finally:
             held.judging = False
@@ -799,7 +799,7 @@ class StrongerMixin:
         test-wrong change that a fresh look of KOLONİ's Reviewer, whatever its size, did not
         MERGE: held, or not read (it failed, gave no verdict, the turn's limit)."""
         command = wanted[0][0].command if wanted else None
-        # (J: a test changed without leave is said whatever ran - first, never hidden behind a
+        # (A test changed without leave is said whatever ran - first, never hidden behind a
         # missing verdict; the test is no "New tests" of the turn then)
         touched = self._tests_touched(ctx, fixer) if kind != TEST_WRONG else []
         if touched:
@@ -814,7 +814,7 @@ class StrongerMixin:
         if not self._handed_passed(held, wanted):
             return proof.row("stronger", "failed", NO_VERDICT, command, reason="no_verdict")
         if kind != TEST_WRONG:
-            # (O: the look the failing tests held back, once, on the work as it passes now - the
+            # (The look the failing tests held back, once, on the work as it passes now - the
             # gate's own rule: big or security-touching; an earlier MERGE stands, as in the gate.
             # A hold that stands keeps work in a copy out: `_on_hold`)
             await self._proof_review(ctx, held)
@@ -945,12 +945,12 @@ class StrongerMixin:
         it may go in.
         shortcut: a check that ran nothing still waits on its Ready for you card - never taken in
         unasked either; fold it into this row if the card is felt."""
-        from app.agent import FINDINGS_LEFT  # (where S4 keeps it; this module is imported first)
+        from app.agent import FINDINGS_LEFT  # (kept in `app.agent`; this module is imported first)
 
         if (held := self._proofs.get(ctx.run_id)) is not None and held.passed_by_stronger:
             return None
 
-        # (Stopped before a next step, G1.2: a last review's findings, said at the end since T3, are
+        # (Stopped before a next step: a last review's findings, said at the end, are
         # no failing test's.)
         left = any(
             (state.get("why") or "").startswith(FINDINGS_LEFT)
