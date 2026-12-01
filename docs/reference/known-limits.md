@@ -381,6 +381,8 @@ for being slow or silent - a command at work counts as work going on:
   limits) does. With that emptied, nothing but your Stop ends it.
 - **In a job while you're away**, the same: the job's ceiling, or the night's end time, whichever comes first,
   cuts it. With neither, nothing does.
+- In a To-do task's turn or a job while you're away, KOLONİ's own tests that wait for another of its test runs
+  to free the machine do not count as stuck.
 - **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.
 - **KOLONİ's own whole suite that goes on after the answer** runs until it ends, you press **Stop this
   check**, a newer run of the same suite takes its place, or **Stop everything**. Meanwhile it holds one of

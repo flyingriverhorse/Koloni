@@ -865,6 +865,37 @@ def test_what_is_under_way_keeps_its_clock_from_ending_it(silent_todo, wait_run,
     client.post(f"/api/runs/{run_id}/cancel")
 
 
+def test_its_end_check_waiting_for_the_machine_keeps_its_clock_from_ending_it(
+    silent_todo, wait_run
+):
+    """0.1.11: a command has no limit, so another chat's suite may hold KOLONİ's test-run slot
+    for hours: this turn's end check waiting for it (or for a copy another run holds) is no turn
+    stuck - a check not done is under way (`checking`). Once it is done, nothing is."""
+    from concurrent.futures import Future
+    from types import SimpleNamespace
+
+    from app.agent.limits_mixin import NO_PROGRESS
+
+    client, clock, pid = silent_todo(hangs=1)
+    auto(client, pid, True)
+    cid, run_id = idle_run(client, clock, pid)
+    runner = client.app.state.runner
+    waiting = Future()  # (its task: waiting for the machine, not done)
+    runner._checks[waiting] = SimpleNamespace(run_id=run_id, project_id=pid, call_id=None)
+    (timer,) = lead_timers(clock, 30 * 60.0)
+    fire(client, timer)
+    run = next(
+        r for r in client.get(f"/api/conversations/{cid}").json()["runs"] if r["id"] == run_id
+    )
+    assert run["status"] == "running"
+    waiting.set_result(None)  # (it got the machine and ended: nothing under way now)
+    runner._checks.pop(waiting)
+    timer = lead_timers(clock, 30 * 60.0)[-1]  # (its clock again)
+    fire(client, timer)
+    run = next(r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id)
+    assert (run["status"], run["error"]) == ("failed", NO_PROGRESS.format(minutes=30))
+
+
 def test_a_slow_model_step_keeps_its_clock_from_ending_it(
     make_client, wait_run, project_dir, monkeypatch
 ):
