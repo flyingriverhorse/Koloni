@@ -2423,6 +2423,8 @@ class StagePatch(BaseModel):
 
 
 class StageOrder(BaseModel):
+    """The new order of all of a team's stages, by id."""
+
     # Every stage of the team (ids), each once, in its new order.
     order: list[str] = Field(max_length=200)
 
@@ -2436,6 +2438,8 @@ class LearnIn(SendIn):  # (`over_budget`: the user's word to learn over the mont
 
 
 class KnowledgeCopyIn(BaseModel):
+    """Copy a knowledge from `project_id` to `to_project_id`; `replace`: over one already there."""
+
     # From the project it was learned in, to another of the user's.
     project_id: str
     to_project_id: str
@@ -2454,7 +2458,7 @@ class LearnedPage(BaseModel):
 
 
 class LearnedCode(BaseModel):
-    """K-bilgi-repo: what a repository's code came to - its files scanned (no model) and their
+    """What a repository's code came to - its files scanned (no model) and their
     names, its code files ranked for the guide, those in it, those read and left for the money,
     and what stopped the reading (None: nothing - all of them are in)."""
 
@@ -2509,8 +2513,8 @@ class Learned(BaseModel):
 
 
 class NotesAnswerIn(BaseModel):
-    """K-bilgi 6: the user's word on a Project notes offer: the lines its card showed, and those of
-    them ticked - none is Not now."""
+    """The user's word on a Project notes offer: the lines its card showed, and those of them
+    ticked - none is Not now."""
 
     model_config = ConfigDict(extra="forbid")
     lines: list[Annotated[str, Field(max_length=2000)]] = Field(max_length=50)
@@ -2518,8 +2522,8 @@ class NotesAnswerIn(BaseModel):
 
 
 class NotesOfferOut(BaseModel):
-    """K-bilgi 6: what turns found for the project's Project notes, on a card under the turn whose
-    chat shows it until the user's word (`NotesAnswerIn`) - which never held it."""
+    """What turns found for the project's Project notes, on a card under the turn whose chat
+    shows it until the user's word (`NotesAnswerIn`) - which never held it."""
 
     id: str
     run_id: str | None
@@ -2563,7 +2567,7 @@ KnowsMode = Literal["full", "map"]
 
 
 class KnowsOut(BaseModel):
-    """K-bilgi: a knowledge a role uses: in full (an expert in it) or as a map."""
+    """A knowledge a role uses: in full (an expert in it) or as a map."""
 
     knowledge_id: str
     mode: KnowsMode
@@ -2584,7 +2588,7 @@ class KnowledgeUser(BaseModel):
 
 
 class KnowledgeOut(BaseModel):
-    """K-bilgi: a knowledge on the project's Knowledge page, and how it stands there."""
+    """A knowledge on the project's Knowledge page, and how it stands there."""
 
     id: str
     # None: in every project (an expert's from before the Knowledge page).
@@ -2595,6 +2599,8 @@ class KnowledgeOut(BaseModel):
 
 
 class TryIn(BaseModel):
+    """A question (`question`) to try a project's knowledge on."""
+
     project_id: str
     question: str = Field(min_length=1, max_length=2000)
 
@@ -2604,7 +2610,7 @@ class TryOut(BaseModel):
 
 
 class PreferredModel(BaseModel):
-    """One of a role's preferred models (K-rol-model-sirasi): a provider and a model of it."""
+    """One of a role's preferred models: a provider and a model of it."""
 
     provider_id: str
     model_id: str = Field(min_length=1, max_length=200)
@@ -2622,7 +2628,7 @@ class RoleOut(Out):
     @computed_field
     @property
     def locked_tools(self) -> list[str]:
-        """Karar 5: the tools it keeps whatever the user takes away, as `app.roles.locked_tools`
+        """The tools it keeps whatever the user takes away, as `app.roles.locked_tools`
         gives them (a core role's: never off either); [] for any other."""
         return list(CORE.get(self.name, ())) if self.builtin else []
 
@@ -2834,8 +2840,8 @@ class RecipeLoop(Shut):
 
 
 class RecipeChecks(Shut):
-    """S5c (plan decision 16): what KOLONİ checks at the end of this recipe's turn, set for the
-    recipe - its Checks step's "Set for this recipe"; each part on or off."""
+    """What KOLONİ checks at the end of this recipe's turn, set for the recipe - its Checks
+    step's "Set for this recipe"; each part on or off."""
 
     tests: bool = True
     review: bool = True
@@ -2869,6 +2875,8 @@ class RecipeGraph(Shut):
 
 
 class RecipeIn(BaseModel):
+    """A recipe to save: its name and its graph."""
+
     name: RecipeName
     graph: RecipeGraph
 
@@ -2907,6 +2915,8 @@ class RecipesOut(BaseModel):
 
 
 class RecipeDraftIn(BaseModel):
+    """A description (`text`) for a model to draw a recipe from."""
+
     text: str = Field(min_length=1, max_length=2000)
     # k-tarif-model: the chat the page is open on - its Orchestrator's model is asked too.
     conversation_id: str | None = Field(default=None, max_length=32)
@@ -2922,8 +2932,8 @@ class RecipeDraftOut(BaseModel):
 
 
 def no_knowledge(data: object) -> object:
-    """K-bilgi: a role's knowledge is on the Knowledge page - said, not dropped unseen (a page
-    from before would make a plain role)."""
+    """A role's knowledge is on the Knowledge page - said, not dropped unseen (a page from
+    before would make a plain role)."""
     if isinstance(data, dict) and "knowledge" in data:
         raise ValueError(
             "a role's knowledge is kept on the project's Knowledge page now: add it "
@@ -2933,6 +2943,8 @@ def no_knowledge(data: object) -> object:
 
 
 class RoleIn(BaseModel):
+    """A new role. `knowledge` is refused: it is kept on the project's Knowledge page."""
+
     _no_knowledge = model_validator(mode="before")(no_knowledge)
     name: str
     description: str = ""
@@ -2959,6 +2971,8 @@ class RoleIn(BaseModel):
 
 
 class RolePatch(BaseModel):
+    """Changes to a role; a field left out is kept. `knowledge` is refused."""
+
     _no_knowledge = model_validator(mode="before")(no_knowledge)
     name: str | None = None
     description: str | None = None
@@ -2999,7 +3013,7 @@ McpMark = Literal["ask", "free", "off"]
 
 
 class ExpertIn(BaseModel):
-    """K-bilgi: a new expert - its role, and its knowledge in this project."""
+    """A new expert - its role, and its knowledge in this project."""
 
     model_config = ConfigDict(extra="forbid")
     project_id: str
@@ -3108,7 +3122,7 @@ class McpReadIn(BaseModel):
 
 
 class BuiltinToolOut(BaseModel):
-    """One of KOLONİ's own tools the Tools page switches (slice 61)."""
+    """One of KOLONİ's own tools the Tools page switches."""
 
     name: str
     on: bool
@@ -3255,8 +3269,7 @@ class RolesHistoryOut(BaseModel):
 
 class RunOn(BaseModel):
     """A provider a role's agents could be given as their own model (the chat's team picker):
-    the model they would run with there, and whether such an agent could be a recipe's step
-    (B-89)."""
+    the model they would run with there, and whether such an agent could be a recipe's step."""
 
     provider_id: str
     model_id: str | None
@@ -3375,7 +3388,7 @@ class TierModelOut(TierModel):
 
 
 class TiersIn(BaseModel):
-    """Each tier's models in the order they are tried (slice 81a)."""
+    """Each tier's models in the order they are tried."""
 
     strongest: list[TierModel] = Field(max_length=1000)
     balanced: list[TierModel] = Field(max_length=1000)
@@ -3496,6 +3509,8 @@ def _key_warning(kind: str, key: str | None) -> str | None:
 
 
 class ProviderIn(BaseModel):
+    """A provider to add. `api_key` is kept and never sent back."""
+
     name: str
     kind: str
     base_url: str | None = None
@@ -3949,7 +3964,7 @@ class PreferencesIn(BaseModel):
 
 
 class PreferencesOut(BaseModel):
-    """The user's own preferences (22b): one text for every project; null when none."""
+    """The user's own preferences: one text for every project; null when none."""
 
     text: str | None
 
@@ -4140,7 +4155,7 @@ class DayConversation(BaseModel):
 
 
 class DayOut(BaseModel):
-    """A project's day, counted from the record (slice 56): no model is asked."""
+    """A project's day, counted from the record: no model is asked."""
 
     turns: int
     # The names of the agents that worked, each once.
@@ -4198,7 +4213,7 @@ class RecordCompared(BaseModel):
 
 
 class RecordRediscovery(BaseModel):
-    """K-devir-0: the reads its sub-agents made before their first write, on average, over
+    """The reads its sub-agents made before their first write, on average, over
     the `agents` of the row that have it on record."""
 
     mean: float
@@ -4233,9 +4248,8 @@ class RecordRow(BaseModel):
 
 
 class SkillRecordRow(RecordRow):
-    """K-skill-puan: a row of the agents given one skill (`app.record.rows` by_skill), and
-    how many of them read it whole, and (R190) how many were given it whole in their brief;
-    the rest only had it."""
+    """A row of the agents given one skill (`app.record.rows` by_skill), and how many of them
+    read it whole, and how many were given it whole in their brief; the rest only had it."""
 
     skill: str
     used: int
@@ -4360,6 +4374,8 @@ class BacklogPoOut(BaseModel):
 
 
 class BacklogTaskIn(BaseModel):
+    """A new To-do task: its title and, optionally, detail, criteria, priority, story and kind."""
+
     title: str = Field(min_length=1, max_length=200)
     detail: str | None = Field(default=None, max_length=4000)
     criteria: str | None = Field(default=None, max_length=4000)
@@ -4476,7 +4492,7 @@ class TodoTreeAdded(BaseModel):
 
 
 class GoalOut(Out):
-    """0.1.8: a goal of a project's To-do, and how many of its stories are done (closed)."""
+    """A goal of a project's To-do, and how many of its stories are done (closed)."""
 
     id: str
     title: str
@@ -4503,9 +4519,9 @@ class StoryNoteOut(BaseModel):
 
 
 class StoryOut(Out):
-    """0.1.8: a story of a project's To-do: its goal, its state from its tasks
-    (`stories.story_state`: "done?" once each is done or waits at "done?"; "done" only once the
-    user closed it) and its notebook."""
+    """A story of a project's To-do: its goal, its state from its tasks (`stories.story_state`:
+    "done?" once each is done or waits at "done?"; "done" only once the user closed it) and its
+    notebook."""
 
     id: str
     goal_id: str | None
@@ -4598,9 +4614,8 @@ class LocalServerGpu(BaseModel):
 
 
 class LocalServerOut(LocalServerIn):
-    """It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the
-    program's `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where
-    unknown."""
+    """It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the program's
+    `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where unknown."""
 
     models: list[str]
     state: Literal["stopped", "running", "exited"]

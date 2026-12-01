@@ -6536,7 +6536,10 @@ export interface components {
             /** Why */
             why: string;
         };
-        /** BacklogTaskIn */
+        /**
+         * BacklogTaskIn
+         * @description A new To-do task: its title and, optionally, detail, criteria, priority, story and kind.
+         */
         BacklogTaskIn: {
             /** Criteria */
             criteria?: string | null;
@@ -6847,7 +6850,7 @@ export interface components {
         };
         /**
          * BuiltinToolOut
-         * @description One of KOLONİ's own tools the Tools page switches (slice 61).
+         * @description One of KOLONİ's own tools the Tools page switches.
          */
         BuiltinToolOut: {
             /** Name */
@@ -7698,7 +7701,7 @@ export interface components {
         };
         /**
          * DayOut
-         * @description A project's day, counted from the record (slice 56): no model is asked.
+         * @description A project's day, counted from the record: no model is asked.
          */
         DayOut: {
             /** Agents */
@@ -8004,7 +8007,7 @@ export interface components {
         };
         /**
          * ExpertIn
-         * @description K-bilgi: a new expert - its role, and its knowledge in this project.
+         * @description A new expert - its role, and its knowledge in this project.
          */
         ExpertIn: {
             knowledge: components["schemas"]["Knowledge"];
@@ -8728,7 +8731,7 @@ export interface components {
         };
         /**
          * GoalOut
-         * @description 0.1.8: a goal of a project's To-do, and how many of its stories are done (closed).
+         * @description A goal of a project's To-do, and how many of its stories are done (closed).
          */
         GoalOut: {
             /**
@@ -9092,7 +9095,10 @@ export interface components {
              */
             weekly: boolean;
         };
-        /** KnowledgeCopyIn */
+        /**
+         * KnowledgeCopyIn
+         * @description Copy a knowledge from `project_id` to `to_project_id`; `replace`: over one already there.
+         */
         KnowledgeCopyIn: {
             /** Project Id */
             project_id: string;
@@ -9106,7 +9112,7 @@ export interface components {
         };
         /**
          * KnowledgeOut
-         * @description K-bilgi: a knowledge on the project's Knowledge page, and how it stands there.
+         * @description A knowledge on the project's Knowledge page, and how it stands there.
          */
         KnowledgeOut: {
             /** Id */
@@ -9179,7 +9185,7 @@ export interface components {
         };
         /**
          * KnowsOut
-         * @description K-bilgi: a knowledge a role uses: in full (an expert in it) or as a map.
+         * @description A knowledge a role uses: in full (an expert in it) or as a map.
          */
         KnowsOut: {
             /** Knowledge Id */
@@ -9324,7 +9330,7 @@ export interface components {
         };
         /**
          * LearnedCode
-         * @description K-bilgi-repo: what a repository's code came to - its files scanned (no model) and their
+         * @description What a repository's code came to - its files scanned (no model) and their
          *     names, its code files ranked for the guide, those in it, those read and left for the money,
          *     and what stopped the reading (None: nothing - all of them are in).
          */
@@ -9469,9 +9475,8 @@ export interface components {
         };
         /**
          * LocalServerOut
-         * @description It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the
-         *     program's `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where
-         *     unknown.
+         * @description It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the program's
+         *     `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where unknown.
          */
         LocalServerOut: {
             /** Args */
@@ -10274,8 +10279,8 @@ export interface components {
         };
         /**
          * NotesAnswerIn
-         * @description K-bilgi 6: the user's word on a Project notes offer: the lines its card showed, and those of
-         *     them ticked - none is Not now.
+         * @description The user's word on a Project notes offer: the lines its card showed, and those of them
+         *     ticked - none is Not now.
          */
         NotesAnswerIn: {
             /** Add */
@@ -10285,8 +10290,8 @@ export interface components {
         };
         /**
          * NotesOfferOut
-         * @description K-bilgi 6: what turns found for the project's Project notes, on a card under the turn whose
-         *     chat shows it until the user's word (`NotesAnswerIn`) - which never held it.
+         * @description What turns found for the project's Project notes, on a card under the turn whose chat
+         *     shows it until the user's word (`NotesAnswerIn`) - which never held it.
          */
         NotesOfferOut: {
             /** Answer */
@@ -10676,7 +10681,7 @@ export interface components {
         };
         /**
          * PreferencesOut
-         * @description The user's own preferences (22b): one text for every project; null when none.
+         * @description The user's own preferences: one text for every project; null when none.
          */
         PreferencesOut: {
             /** Text */
@@ -10684,7 +10689,7 @@ export interface components {
         };
         /**
          * PreferredModel
-         * @description One of a role's preferred models (K-rol-model-sirasi): a provider and a model of it.
+         * @description One of a role's preferred models: a provider and a model of it.
          */
         PreferredModel: {
             /** Model Id */
@@ -10960,7 +10965,10 @@ export interface components {
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
         };
-        /** ProviderIn */
+        /**
+         * ProviderIn
+         * @description A provider to add. `api_key` is kept and never sent back.
+         */
         ProviderIn: {
             /** Api Key */
             api_key?: string | null;
@@ -11269,8 +11277,8 @@ export interface components {
         };
         /**
          * RecipeChecks
-         * @description S5c (plan decision 16): what KOLONİ checks at the end of this recipe's turn, set for the
-         *     recipe - its Checks step's "Set for this recipe"; each part on or off.
+         * @description What KOLONİ checks at the end of this recipe's turn, set for the recipe - its Checks
+         *     step's "Set for this recipe"; each part on or off.
          */
         RecipeChecks: {
             /**
@@ -11326,7 +11334,10 @@ export interface components {
              */
             ui: boolean;
         };
-        /** RecipeDraftIn */
+        /**
+         * RecipeDraftIn
+         * @description A description (`text`) for a model to draw a recipe from.
+         */
         RecipeDraftIn: {
             /** Conversation Id */
             conversation_id?: string | null;
@@ -11404,7 +11415,10 @@ export interface components {
              */
             wait: "all" | "first";
         };
-        /** RecipeIn */
+        /**
+         * RecipeIn
+         * @description A recipe to save: its name and its graph.
+         */
         RecipeIn: {
             graph: components["schemas"]["RecipeGraph"];
             /** Name */
@@ -11584,7 +11598,7 @@ export interface components {
         };
         /**
          * RecordRediscovery
-         * @description K-devir-0: the reads its sub-agents made before their first write, on average, over
+         * @description The reads its sub-agents made before their first write, on average, over
          *     the `agents` of the row that have it on record.
          */
         RecordRediscovery: {
@@ -11639,7 +11653,10 @@ export interface components {
             /** Secrets */
             secrets: boolean;
         };
-        /** RoleIn */
+        /**
+         * RoleIn
+         * @description A new role. `knowledge` is refused: it is kept on the project's Knowledge page.
+         */
         RoleIn: {
             /** Context Window */
             context_window?: number | null;
@@ -11814,7 +11831,7 @@ export interface components {
             knows: components["schemas"]["KnowsOut"][];
             /**
              * Locked Tools
-             * @description Karar 5: the tools it keeps whatever the user takes away, as `app.roles.locked_tools`
+             * @description The tools it keeps whatever the user takes away, as `app.roles.locked_tools`
              *     gives them (a core role's: never off either); [] for any other.
              */
             readonly locked_tools: string[];
@@ -11854,7 +11871,10 @@ export interface components {
              */
             updated_at: string;
         };
-        /** RolePatch */
+        /**
+         * RolePatch
+         * @description Changes to a role; a field left out is kept. `knowledge` is refused.
+         */
         RolePatch: {
             /** Context Window */
             context_window?: number | null;
@@ -11988,8 +12008,7 @@ export interface components {
         /**
          * RunOn
          * @description A provider a role's agents could be given as their own model (the chat's team picker):
-         *     the model they would run with there, and whether such an agent could be a recipe's step
-         *     (B-89).
+         *     the model they would run with there, and whether such an agent could be a recipe's step.
          */
         RunOn: {
             /** Model Id */
@@ -12325,9 +12344,8 @@ export interface components {
         };
         /**
          * SkillRecordRow
-         * @description K-skill-puan: a row of the agents given one skill (`app.record.rows` by_skill), and
-         *     how many of them read it whole, and (R190) how many were given it whole in their brief;
-         *     the rest only had it.
+         * @description A row of the agents given one skill (`app.record.rows` by_skill), and how many of them
+         *     read it whole, and how many were given it whole in their brief; the rest only had it.
          */
         SkillRecordRow: {
             /** Agents */
@@ -12460,7 +12478,10 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** StageOrder */
+        /**
+         * StageOrder
+         * @description The new order of all of a team's stages, by id.
+         */
         StageOrder: {
             /** Order */
             order: string[];
@@ -12579,9 +12600,9 @@ export interface components {
         };
         /**
          * StoryOut
-         * @description 0.1.8: a story of a project's To-do: its goal, its state from its tasks
-         *     (`stories.story_state`: "done?" once each is done or waits at "done?"; "done" only once the
-         *     user closed it) and its notebook.
+         * @description A story of a project's To-do: its goal, its state from its tasks (`stories.story_state`:
+         *     "done?" once each is done or waits at "done?"; "done" only once the user closed it) and its
+         *     notebook.
          */
         StoryOut: {
             /** Closed At */
@@ -12762,7 +12783,7 @@ export interface components {
         };
         /**
          * TiersIn
-         * @description Each tier's models in the order they are tried (slice 81a).
+         * @description Each tier's models in the order they are tried.
          */
         TiersIn: {
             /** Balanced */
@@ -12937,7 +12958,10 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** TryIn */
+        /**
+         * TryIn
+         * @description A question (`question`) to try a project's knowledge on.
+         */
         TryIn: {
             /** Project Id */
             project_id: string;
