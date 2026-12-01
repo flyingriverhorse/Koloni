@@ -107,7 +107,8 @@ def utc(at: datetime) -> datetime:
 def offered(question: Question) -> list[str]:
     """The other answers a card's row offers for Change and for Change and redo, each as it is
     kept: only one shown as it is, none masked, cut or marked. Change and redo takes nothing else
-    (`redo._allowed`); Change itself (`app.api.questions.change`) takes any other option."""
+    (`redo._allowed`); Change itself (`app.api.questions.change`) takes any other of its
+    options, or any words where it has none."""
     return [one for one in question.options or [] if one != question.answer and said(one) == one]
 
 
@@ -136,9 +137,10 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     given to it, reads as discarded (refused, never another's work); so does a morning's going-on
     turn put in another topic (`parked.begin`: the chat's last turn's). Keep the copy a turn went on
     in on its record if that is seen.
-    shortcut: an agent's own card is its own copy's alone - a Lead that works in the project, its
-    sub-agents each in a copy of their own, has none: a fresh turn, none of theirs taken for its
-    work; read the line down too if a Lead's own card is seen to want one of them."""
+    shortcut: an agent's own card is its own copy's alone - an Orchestrator that works in the
+    project, its sub-agents each in a copy of their own, has none: a fresh turn, none of theirs
+    taken for its work; read the line down too if an Orchestrator's own card is seen to want one
+    of them."""
     turn = session.get_one(Run, question.run_id)
     agents = {
         one: (parent, (copy or {}).get("state"))
@@ -199,7 +201,8 @@ def card_undo(
     or one whose other answers all hold words masked here (`offered`). Else today's Change while
     the agent that asked works (`app.api.questions.change`); once it has finished, Change and redo
     (`app.nights.redo`) - not where its work was taken in, discarded or waits for a Take in
-    (`gone`: why, asked only then). The row and Change and redo's own click go by this alone.
+    (`gone`: why, asked only then). The row and Change and redo's own click go by this; that
+    click also checks the rest (`redo._allowed`).
     shortcut: Change not where its agent is a CLI that hears nothing more (`steer`) - known only
     to the runner at work; the Change says so when pressed."""
     if question.leave:

@@ -256,8 +256,8 @@ def _not_for_a_worktree(project: Path, exe: str) -> str | None:
 
 
 def _lfs(path: Path) -> bool:
-    """Whether a file says Git LFS: a `.lfsconfig`, or `filter=lfs` in its first MiB; False where
-    it cannot be read."""
+    """Whether a file says Git LFS: a `.lfsconfig` by its name alone, never read; another, with
+    `filter=lfs` in its first MiB - False where it cannot be read."""
     try:
         return path.name == ".lfsconfig" or b"filter=lfs" in path.read_bytes()[: 1 << 20]
     except OSError:

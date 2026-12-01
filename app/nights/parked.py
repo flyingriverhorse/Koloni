@@ -346,9 +346,10 @@ def closed(session: Session, night: AwayRun, row: Parked, task: BacklogTask) -> 
 
 
 def _why(row: Parked) -> str:
-    """Why it was parked, in KOLONİ's words alone: a command's, the card's family
-    (`cards.REASONS`) or the judge's own sentence; a push's, `PUSH_WHY` - or `PUSHED_WHY` where
-    KOLONİ pushed it itself; a question's reason, the Orchestrator's, quoted."""
+    """Why it was parked: a command's, the card's family (`cards.REASONS`) or the card's own line
+    where a judge looked ("KOLONİ's judge: …"), whose why is the judge model's sentence, masked
+    and cut where it was read; a push's, `PUSH_WHY` - or `PUSHED_WHY` where KOLONİ pushed it
+    itself; a question's reason, the Orchestrator's, quoted."""
     if row.kind == "push":  # (never "before you say so" of one KOLONİ pushed itself)
         return PUSHED_WHY if row.data.get("by") == "koloni" else PUSH_WHY
     if row.kind != "command":
@@ -446,8 +447,10 @@ def _answered(row: Parked, word: str, answer: str | None) -> str:
 async def decide(
     session: Session, night: AwayRun, item_id: str, word: str, answer: str | None, **more
 ) -> BacklogTask | None:
-    """The user's word on a parked row (`Refused`: 404 no such row of `night`, 409 decided already
-    or held or closed now - a Reject only held, 422 a word or an answer it does not take). A row
+    """The user's word on a parked row. `Refused`: 404 no such row of `night`; 409 decided
+    already, held (`_held`) or its Run closed now (a Reject is refused only while the row is
+    held, never because its Run is closed), and a push's own refusals from its act (`SEEN_MOVED`,
+    `NOTES_FIRST` with its notes: `_push_now`); 422 a word or an answer it does not take. A row
     with an `act` does its work at once (`more`: what it is given - the runner, the notes seen);
     else the task, where this was its last decision (`ready`) - its going-on turn may start - or
     None. Committed."""

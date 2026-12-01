@@ -347,7 +347,8 @@ def offer(
     turn (`lead_id`'s add_task: never a sub-agent's, nor an earlier turn's - those stay in the
     panel, for the user to tick; None: none, its own cannot be told apart) - in place of one this
     chat still shows. Nothing starts: Go away is the user's. Its answer to the Orchestrator
-    (`OFFERED`); `Refused` for a chat with no folder, a project away already, or a wrong limit."""
+    (`OFFERED`); `Refused` for a chat with no folder, a project away already, a place kept out or
+    a limit it does not take (`_kept_out`, `_limits`)."""
     if conversation.project_id is None:
         raise Refused("a chat with no folder has nothing to work on while the user is away")
     if running(session, conversation.project_id):
@@ -769,11 +770,11 @@ def job_turn(session: Session, run: Run) -> bool:
 
 
 def turn_ended(session: Session, run: Run, status: str) -> bool:
-    """A turn of a job's chat ended (`run.status` set): done; waiting, where it parked something
-    or its Orchestrator says it needs the project itself; to be tried once more where it failed
-    while the night goes on (`TRIES`); else could not be done, with why - one the night's stop
-    stopped stays stopped. Whether a job moved (False for a comparison's turn or a chat that is
-    no job's); not committed."""
+    """Whether the chat of a turn that ended (`run.status` set) is a job's - not a comparison's
+    turn - and so its job's state was looked at: done; waiting, where it parked something or its
+    Orchestrator says it needs the project itself; to be tried once more where it failed while
+    the night goes on (`TRIES`); else could not be done, with why - one the night's stop stopped
+    stays stopped, and True all the same. Not committed."""
     if run.compare_id or (task := job_of(session, run.conversation_id)) is None:
         return False
     # (Gone with the chat its card was in: as a night that is over.)
@@ -1032,8 +1033,10 @@ def stop(
     copy kept (`AgentRunner.cut`) and stopped, not failed. One that waits for the user's word
     waits on at a limit; Stop all stops it too. Not `ends`: Stop everything (`app.api.hold`) -
     the night stays, and its next job waits for Resume (`go_on`); a job that waits for the
-    user's word is stopped too, as every turn is then. Each way, a turn still open in the chat
-    the user went away from is cut too."""
+    user's word is stopped too, as every turn is then. A waiting job is stopped only where a turn
+    of its chat is still open (a card): one that waits only for what it parked, or for the
+    project itself, stays as it is, at Stop all too. Each way, a turn still open in the chat the
+    user went away from is cut too."""
     # (The chat gone from at its turn too: Stop all stops everything of Away.)
     cut = list(
         session.scalars(
@@ -1131,9 +1134,9 @@ def _close(
     session: Session, away: AwayRun, why: str | None, notify: bool = True
 ) -> tuple[Message, tuple | None]:
     """Away on record as over, with why, and its one summary at the bottom of the chat it was
-    gone from; and the notification for it, where the project shows them on the desktop (not
-    for the user's own coming back: `notify` False). A task of the To-do list's it never started
-    is the list's again. Not committed."""
+    gone from; and the notification for it, where the app shows them on the desktop
+    (`notify_desktop`; not for the user's own coming back: `notify` False). A task of the To-do
+    list's it never started is the list's again. Not committed."""
     away.status, away.ended_at, away.why = "ended", now(), why
     # (A task of the To-do list's it never started is the list's again: the night held it.)
     made = {job["task_id"] for job in away.jobs if not job.get("was_todo")}  # (by the night)
@@ -1159,8 +1162,8 @@ def _close(
 
 def end(session: Session, away: AwayRun, why: str | None, runner) -> None:
     """Away is over (why: a limit, Stop all, a failure to start): on record with why, its one
-    summary in the chat it was gone from, and one notification where the project shows them
-    on the desktop. The chats' queues of To-do tasks, held meanwhile, go on. Committed."""
+    summary in the chat it was gone from, and one notification where the app shows them on
+    the desktop. The chats' queues of To-do tasks, held meanwhile, go on. Committed."""
     message, note = _close(session, away, why)
     session.commit()
     runner.bus.emit(away.conversation_id, None, "message.created", message_out(message))
@@ -1193,9 +1196,10 @@ async def _notify(name: str, text: str) -> None:
 
 
 def settle(session: Session, notes: list | None = None) -> None:
-    """When the app comes up: a night a previous process left running is over - its jobs at
-    work or waiting were cut with it (failed, `CLOSED`), but one that waits only for what it
-    parked waits on for the morning - with its line in the chat as any end; its notification
+    """When the app comes up: a night a previous process left running is over, with its line in
+    the chat as any end. Its jobs at work or waiting were cut with it: failed, `CLOSED` in place
+    of their reason - one that waits only for the project itself too - but one whose last turn
+    completed with something parked waits on for the morning (`_waits_parked`). Its notification
     goes in `notes`, sent once the app's loop runs. Nothing is started again. Not committed."""
     for away in session.scalars(select(AwayRun).where(AwayRun.status == "running")).all():
         for task in tasks_of(session, away):

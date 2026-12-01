@@ -1,11 +1,11 @@
 """Change and redo: on a card the Orchestrator answered for the user, its agent finished since,
 the user's own answer in its place - and a going-on turn of its chat, as after a parked command
-(`AwayMixin._go_on_parked`): on KOLONİ's message, never the user's; in the turn's kept copy; in a
-job's chat a job's turn (a `Parked` row of kind "redo" it went on from: `away.going_on` - its
-work kept for Take in, on its branch, held to the job's ceiling). The question and both answers
-are agents' and models' words: masked, cut, marked where they read like orders and quoted - data,
-never an instruction. Only from the app's own page (`app.api.questions`); not while the project
-is away, nor twice for one decision."""
+(`AwayMixin._go_on_parked`): on KOLONİ's message, never the user's; in the turn's kept copy, where
+one is kept; in a job's chat a job's turn (a `Parked` row of kind "redo" it went on from:
+`away.going_on` - its work kept for Take in, on its branch, held to the job's ceiling). The
+question and both answers are agents' and models' words: masked, cut, marked where they read like
+orders and quoted - data, never an instruction. Only from the app's own page
+(`app.api.questions`); not while the project is away, nor twice for one decision."""
 
 from typing import cast
 
