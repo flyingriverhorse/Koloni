@@ -99,8 +99,6 @@ FinishWay = Literal["merge", "pull_request"]
 MAX_AWAY_MINUTES = 1440
 SpawnApproval = Literal["auto", "always", "never"]
 MAX_CHAT_TEAMS = 6
-# 0.1.8: the longest command, in minutes - the most the user may raise it to.
-LONGEST_COMMAND = (10, 60)
 
 
 def _refused(data, of: str):
