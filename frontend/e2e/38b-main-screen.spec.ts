@@ -218,8 +218,8 @@ test('as the inspector slides in and out over work in progress, every node at wo
     await expect.poll(() => workInView(page, running)).toBe(true)
   } finally {
     // (Stopped, so that nothing runs on into the next test.)
-    if (await chat.getByRole('button', { name: 'Stop' }).isVisible())
-      await chat.getByRole('button', { name: 'Stop' }).click()
+    if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
+      await chat.getByRole('button', { name: 'Stop', exact: true }).click()
     await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
   }
 })
@@ -257,8 +257,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       expect(await moves()).toEqual(['none', 'none'])
     } finally {
-      if (await chat.getByRole('button', { name: 'Stop' }).isVisible())
-        await chat.getByRole('button', { name: 'Stop' }).click()
+      if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
+        await chat.getByRole('button', { name: 'Stop', exact: true }).click()
       await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
     }
     // over: no blinking, no time, and how it ended

@@ -1,12 +1,12 @@
-"""run_checks (0.1.9): the Orchestrator asks for KOLONİ's checks in the middle of its turn and
-waits for them - the end gate's own pass (`ProofMixin._proof_pass`) run now: the tests, the
+"""The run_checks tool: the Orchestrator asks for KOLONİ's checks in the middle of its turn.
+It waits for them - the end gate's own pass (`ProofMixin._proof_pass`) run now: the tests, the
 types and style, the Reviewer, the live try. The answer's first line is green, red or not
 complete (`checks_now.verdict`): a step the user tied to a condition ("if the tests pass,
 commit") is taken on green alone. It is an extra pass, never the end's: a red answer is no fix
-round, and the turn's end always runs its own checks (security review, round 2: what "the same
-work" would skip could not be read whole - a command, a hook, a process going on). Offered to the
-Orchestrator at its own work in a project only, a CLI's over KOLONİ's bridge as any of its tools
-- `ChecksToolMixin`."""
+round, and the turn's end always runs its own checks (a pass reused for "the same work" would
+skip what could not be read whole - a command, a hook, a process going on). It is offered to the
+Orchestrator at its own work in a project only, and to a CLI Orchestrator over KOLONİ's bridge
+as any of its tools. `ChecksToolMixin` holds the offer, the schema and the call."""
 
 import asyncio
 import copy as copying
@@ -75,20 +75,23 @@ KEPT = (
 
 
 class ChecksToolMixin(StatusToolMixin):
+    """The run_checks tool of `AgentRunner` (and, through `StatusToolMixin`, read_status)."""
+
     async def _own_tool(
         self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict | None = None
     ) -> str:
-        """run_checks or read_status (0.1.9), the Orchestrator's own: one line of `AgentRunner`'s
-        calls for both."""
+        """Run one of the Orchestrator's own tools, read_status or else run_checks.
+        It is the one line of `AgentRunner`'s calls for both; the model gets that tool's answer."""
         if name == "read_status":
             return await self._read_status(ctx)
         return await self._run_checks(ctx, call_id, args)
 
     def _checks_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent is offered run_checks: the Orchestrator at its own work in a
-        project - not a sub-agent, a plan (no commands there), an answer, a discussion, a side of
-        a comparison, nor a CLI that cannot be handed KOLONİ's tools. The same all through a
-        turn: its tools and words stay the prompt cache's prefix.
+        project (depth 0, a project root, with run_command) - not a sub-agent, a plan (no
+        commands there), an answer, a discussion, a side of a comparison, nor a CLI that cannot
+        be handed KOLONİ's tools. The same all through a turn: its tools and words stay the
+        prompt cache's prefix.
         shortcut: a CLI waits for a tool of KOLONİ's as long as its own limit says - 24 hours set
         for Claude Code and Codex; Copilot's, agy's and Qoder's not measured: a long test run may
         outlast it there. Hold it back from such a CLI once its limit is measured short."""
@@ -105,12 +108,13 @@ class ChecksToolMixin(StatusToolMixin):
     def _gate_ran(self: "AgentRunner", run_id: str) -> bool:
         """Whether the turn's end gate ran (`Proof.gated`) - not run_checks alone, whose pass
         is no end: an answer after it with no call is still checked (`LoopMixin`). Nor while its
-        question for a test command waits (slice 3a): the answer is read by the gate, once."""
+        question for a test command waits (`named_asked` is "asked"): the answer is read by the
+        gate, once."""
         held = self._proofs.get(run_id)
         return held is not None and held.gated and held.named_asked != "asked"
 
     def _checks_schemas(self: "AgentRunner", ctx: Ctx) -> list[dict]:
-        """`TalkMixin._offered`'s run_checks, where it is offered."""
+        """`TalkMixin._offered`'s run_checks: its schema in a list, [] where it is not offered."""
         return [RUN_CHECKS_SCHEMA] if self._checks_offered(ctx) else []
 
     def _proof_lead(self: "AgentRunner", ctx: Ctx) -> str:
@@ -119,9 +123,9 @@ class ChecksToolMixin(StatusToolMixin):
         return PROOF_LEAD + (" " + RUN_CHECKS_LEAD if self._checks_offered(ctx) else "")
 
     def _proof_message(self: "AgentRunner", session, ctx: Ctx) -> str | None:
-        """The message KOLONİ's own runs of a pass are on record under: the run_checks call's,
-        while it asks (a CLI's call hangs off a message of its own); else the Lead's last
-        answer. None: none on record."""
+        """The message KOLONİ's own runs of a pass are on record under (its id).
+        While run_checks asks, it is the message of that call (a CLI's call hangs off a message
+        of its own); else this agent's last answer in the run. None: none on record."""
         held = self._proofs.get(ctx.run_id)
         if held is not None and held.asked_call is not None:
             return session.get_one(ToolCall, held.asked_call).message_id
@@ -139,14 +143,18 @@ class ChecksToolMixin(StatusToolMixin):
     async def _run_checks(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict | None = None
     ) -> str:
-        """run_checks: a pass of the end gate's on the work as it stands, waited for - each
-        command to its own limit, none going on after the answer, no fix round spent
-        (`Proof.asked_call` while it runs), nothing of the end's own left spent (`KEPT`) - and
-        its answer. One at a time, and never beside Ready for you's pass: none starts inside
-        this one (`_readying`). The project's test commands the Orchestrator names (`tests`,
-        slice 3a; null: none given) are kept first, and said on the pass's Checked (`_tests_named`).
-        shortcut: an agent that ends meanwhile asks no Ready for you - the Lead's answer does
-        (`_ready_at_end`); ask it after the pass too if a CLI's turn is seen to miss it."""
+        """The run_checks tool: a pass of the end gate's on the work as it stands, waited for.
+        Each command runs until it ends (no time limit but the app's Longest command, where one
+        is set), none goes on after the answer, no fix round is spent (`Proof.asked_call` while
+        it runs) and nothing of the end's own is left spent (`KEPT`). What the model gets is the
+        pass's answer (`_checks_answer`). It is told in an error that run_checks is not its
+        (`NOT_HERE`), that one is already running in this turn (`GOING`), or that Ready for
+        you's checks run now or its card waits (`READYING`): one at a time, and never beside
+        Ready for you's pass - none starts inside this one (`_readying`). The project's test
+        commands the Orchestrator names (`tests`; null: none given) are kept first, and said on
+        the pass's Checked (`_tests_named`).
+        shortcut: an agent that ends meanwhile asks no Ready for you - the Orchestrator's answer
+        does (`_ready_at_end`); ask it after the pass too if a CLI's turn is seen to miss it."""
         if not self._checks_offered(ctx):
             raise ToolError(NOT_HERE)
         if ctx.run_id in self._readying:
@@ -174,7 +182,8 @@ class ChecksToolMixin(StatusToolMixin):
         """`_run_checks` while its call holds the turn's checks: a pass each call, at most Fix
         rounds + 1 a turn - past them, not complete (nothing run says the work is checked). A
         pass counts as it starts: one stopped half way (a CLI that gave up on the call) was paid
-        for all the same."""
+        for all the same, but a call where nothing was due runs no pass, is not counted, and
+        answers not complete (`checks_now.NOTHING_TO_CHECK`)."""
         if held.asked_runs > held.most:
             capped = checks_now.CAPPED_ASKED.format(n=held.asked_runs)
             return checks_now.answer(checks_now.NOT_COMPLETE, [], None, None, capped)
@@ -188,8 +197,9 @@ class ChecksToolMixin(StatusToolMixin):
         return await self._checks_answer(ctx, held, said)
 
     async def _checks_answer(self: "AgentRunner", ctx: Ctx, held: Proof, said: str | None) -> str:
-        """run_checks' answer from the pass's rows (`checks_now.answer`), with where the checked
-        work stands in git."""
+        """run_checks' answer from the pass's rows (`checks_now.answer`).
+        It ends with where the checked work stands in git: in the agent's working copy where it
+        works in one, else in its folder; git is asked off the event loop."""
         verdict = checks_now.verdict(
             held.rows,
             said,
