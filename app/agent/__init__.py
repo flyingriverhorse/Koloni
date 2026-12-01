@@ -9,12 +9,12 @@ What is here, by module (what other code takes from them is importable from `app
 - `merge`: a copy's files against the project's: merge, Take in, put back, recovery at start-up.
 - `summary`: history cut to fit (summaries, compaction) and the findings read from a report.
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
-  from them; each method there takes `self: "AgentRunner"`):
+  from them and from more than these; each method there takes `self: "AgentRunner"`):
   - `browser_mixin`: the agent's own browser and view_image.
   - `claims_mixin`: who holds which file, and the release of claims.
   - `away_mixin`: a job while the user is away (`branch_held`).
   - `skills_mixin`: skills, and the waiting yes on a skill, an outside folder or a role.
-  - `questions_mixin`: questions for the user, the Lead answering for them, words at work.
+  - `questions_mixin`: questions for the user, the Orchestrator answering for them, words at work.
   - `tiers_mixin`: providers, tiers and tokens; why a model failed, one tier up.
   - `record_mixin`: record keeping - messages, calls, how a run finishes, the next turn.
   - `slots_mixin`: who is at work - the places agents take, queued, lent and given up.
@@ -30,7 +30,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `context_mixin`: the history a step is sent, compaction and summaries, what a turn found.
   - `loop_mixin`: opening an agent, its step loop and model step, a CLI session, tool calls.
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run, leads beside.
-  - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (rooms are gone, 0.1.10).
+  - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
 
 A test that patches a module-level name patches the module whose code reads it.
 """
@@ -613,7 +613,7 @@ COULD_NOT = re.compile(
 
 
 def report_line(report: str | None) -> str:
-    """B-187: what a report says was done, for its commit line: its first line that says
+    """What a report says was done, for its commit line: its first line that says
     anything and is no heading ("## Summary"), its marks off ("> **Done** - b.md" is "Done -
     b.md"); "" when none."""
     for line in (report or "").splitlines():
@@ -647,7 +647,7 @@ AGENT_WHERE = {"spawn_agent": "a sub-agent's report"}  # (a reply: `_message`)
 
 
 def _kept_framed(ws: Workspace, name: str, args: dict, output: str) -> str:
-    """K-bilgi-repo: what read_file or search returns of another project's code a knowledge keeps
+    """What read_file or search returns of another project's code a knowledge keeps
     (`is_kept_code`) framed as data, as a fetched page is - its output, so the lines it numbers
     stay the file's."""
     path = args.get("path") if name in ("read_file", "search") else None
@@ -1084,16 +1084,16 @@ TEST_STEPS = frozenset({"test", "tests"})
 
 
 def _held_to_run(role: Role | None, step: str, tools) -> bool:
-    """R3: whether a recipe's check passes only on a command it ran - one whose job is running
+    """Whether a recipe's check passes only on a command it ran - one whose job is running
     checks: the built-in Tester, or any role at a test step (`TEST_STEPS`), that may run commands.
-    A Data analyst or a Performance engineer reading a change is not (review of S4)."""
+    A Data analyst or a Performance engineer reading a change is not."""
     return "run_command" in tools and (
         step in TEST_STEPS or (role is not None and role.builtin and role.name == "Tester")
     )
 
 
 def _whole_branch(only: list[str] | None, on_branch: dict | None) -> None:
-    """L3: a branch's copy kept over a crash has a card with no `branch`, and goes in whole:
+    """A branch's copy kept over a crash has a card with no `branch`, and goes in whole:
     `git.Refused` where Take in names some of its files (`only`)."""
     if only is not None and on_branch:
         raise git.Refused(SOME_NOT_HERE)
@@ -1703,7 +1703,7 @@ class AgentRunner(
         return task
 
     def switching(self, root: str) -> asyncio.Lock:
-        """K-dallar: the lock a branch switch of the project in `root` holds (`_switching`)."""
+        """The lock a branch switch of the project in `root` holds (`_switching`)."""
         return self._switching.setdefault(os.path.normcase(root), asyncio.Lock())
 
     def is_active(self, run_id: str) -> bool:
@@ -1746,8 +1746,8 @@ class AgentRunner(
 
     def _closed_ports(self) -> set[int]:
         """The ports no preview is opened on: KOLONİ's own, and every model server's on this
-        machine - an API's out there is no port of loopback's (B-361: its 443 closed every
-        https site to the browser)."""
+        machine - an API's out there is no port of loopback's (counted, its 443 would close
+        every https site to the browser)."""
         with self._factory() as session:
             urls = [self.settings.model_base_url, *session.scalars(select(Provider.base_url))]
         return {self.settings.port} | {
@@ -1766,11 +1766,11 @@ class AgentRunner(
         return {mid: text for mid, (cid, text) in self._live.items() if cid == conversation_id}
 
     def live_agents(self, conversation_id: str) -> list[dict]:
-        """89j: what the CLIs of its agents at work last said of their context and plan."""
+        """What the CLIs of its agents at work last said of their context and plan."""
         return [dict(shown) for cid, shown in self._cli_live.values() if cid == conversation_id]
 
     def _show_live(self, ctx: "Ctx", item: dict) -> None:
-        """89j: what its CLI says of its context or plan, kept as the latest, and sent once
+        """What its CLI says of its context or plan, kept as the latest, and sent once
         LIVE_SECONDS after the first of it: whatever more comes meanwhile goes in that one."""
         _cid, shown = self._cli_live.setdefault(
             ctx.agent_id, (ctx.cid, {"agent_id": ctx.agent_id, "context": None, "plan": None})
@@ -2292,8 +2292,9 @@ class AgentRunner(
         highest of the agents it works for that works in one. None for an agent that works in
         the project: the lead, and a CLI with tools of its own that is not started in a copy
         (`only_in_project`). In a side of a comparison, every agent's is its lead: the side's
-        copy, kept for the user's choice - and so in a turn on a branch of its own (K-dal-takim,
-        `_branch_runs`): the Lead's branch copy.
+        copy, kept for the user's choice - and so in a turn on a branch of its own
+        (`_branch_runs`), in a job while the user is away and in a turn Fix it started on
+        kept work: the lead's one copy. A candidate's line has the candidate's own copy.
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
         # K-evrim: a candidate's line works in the candidate's own copy, first and always (none
@@ -2328,9 +2329,8 @@ class AgentRunner(
 
     def _works_in(self, ctx: Ctx) -> str | None:
         """The owner of the copy this agent's file tools and commands work in: `_copy_owner`'s -
-        and, in a recipe's turn, for the Lead the recipe's (B-113: it read the project, and
-        took the Coder's work for not done; B-311: its command imported the project's file, not
-        the one it read). What it writes there waits for the user's Take in."""
+        and, in a recipe's turn, for the Lead the recipe's (else it reads the project, and takes
+        the Coder's work for not done). What it writes there waits for the user's Take in."""
         return self._copy_owner(ctx) or (None if ctx.depth else self._recipe_copy.get(ctx.run_id))
 
     def _copy_of(self, ctx: Ctx) -> copies.Copy | None:
@@ -2341,8 +2341,7 @@ class AgentRunner(
     def _ws(self, ctx: Ctx) -> Workspace:
         """Where this agent's file tools and commands work right now: the working copy
         of its line once there is one (`_works_in`), the project until then - and, answering a
-        message (B-102), the copy its line's work was kept in, set aside: what its team did is
-        there."""
+        message, the copy its line's work was kept in, set aside: what its team did is there."""
         opener = self._ctxs.get(ctx.parent_id or "")
         if ctx.agent_id in self._read_only_agents and opener is not None:
             # (P: KOLONİ's look reads and runs where the work it looks at is - its opener's place,
@@ -2370,7 +2369,7 @@ class AgentRunner(
         return Workspace(ctx.folder)
 
     def _copy_part(self, owner: str | None) -> str | None:
-        """K-buyuk-proje: the part the working copy of this owner holds, made or about to be: a
+        """The part the working copy of this owner holds, made or about to be: a
         sub-agent in a part gets a copy of that part alone. None: the whole project, or none.
         shortcut: a Lead's copy (a recipe's, a side's, a night job's) is the whole
         project - agents of other parts share it; and one below a part's agent spawned in
@@ -2394,9 +2393,9 @@ class AgentRunner(
         left: dict | None = None,
     ) -> Callable[[], copies.Copy]:
         """What makes an owner's working copy, in a thread: on a git branch of its own where its
-        opener asked (K-dal-takim) - or the one it stopped on (`left`, `_branch_again`) - or,
-        where git refuses that now, a copy as any, and why is kept for its opener (`_no_branch`).
-        W-1: one opened again keeps the snapshot it began from, and why it began from a commit."""
+        opener asked - or the one it stopped on (`left`, `_branch_again`) - or, where git
+        refuses that now, a copy as any, and why is kept for its opener (`_no_branch`).
+        One opened again keeps the snapshot it began from, and why it began from a commit."""
         short = self._on_branch.pop(owner, None)
         start, tip = (left["start"], left["tip"]) if left else (None, None)
 
@@ -2424,7 +2423,7 @@ class AgentRunner(
         return make
 
     def _no_branch_here(self, ctx: Ctx) -> str | None:
-        """K-dal-takim: why this agent may not open one on a git branch of its own (spawn_agent's
+        """Why this agent may not open one on a git branch of its own (spawn_agent's
         `on_branch`); None where it may - the turn's Orchestrator, in a project on a branch, as
         the turn began (`_git_start`).
         shortcut: not in a comparison, a recipe (nor for a lead that starts one: `_spawn_one`) or a
@@ -2451,7 +2450,7 @@ class AgentRunner(
         return None if seen["head"] else "the project has no commit yet: leave on_branch out"
 
     def _branch_again(self, target: Ctx, earlier: str) -> None:
-        """K-dal-takim: an agent told to go on - itself (`_reply_turn`), or one reopened from an
+        """An agent told to go on - itself (`_reply_turn`), or one reopened from an
         earlier turn (`_go_on`, `earlier` the agent it goes on from) - whose copy was on a branch
         of KOLONİ's goes on in a worktree of that branch (`_make_copy`): its commits there stay,
         new work goes on top. Where that branch's work went in already (merged, or a pull
@@ -2608,7 +2607,7 @@ class AgentRunner(
     ) -> tuple[copies.Copy | None, str]:
         """`_working_copy`'s copy, made in a thread (`_make_copy`), and its state: "own", or none
         and why - "too_big", "failed". Stopped meanwhile: it is not left behind, nor its branch
-        where it was a new one. W-1: a branch's is made by the one way in (`_way_in`) - its
+        where it was a new one. A branch's is made by the one way in (`_way_in`) - its
         snapshot of the user's folder never beside a Take in's writes - held until its thread is
         over (the snapshot within `git.SNAPSHOT_SECONDS`, the worktree checked out within
         `git.COMMIT_SECONDS`), a Stop meanwhile too - a second Stop as well: what is not left
@@ -2658,7 +2657,7 @@ class AgentRunner(
             self._drop_branch(late, force=not again)
 
     def _give_back(self, owner: str) -> copies.Copy | None:
-        """B-322: an agent that stopped unfinished goes on - its kept copy, if its card is
+        """An agent that stopped unfinished goes on - its kept copy, if its card is
         still undecided and none of it applied, is its copy again: what it read and wrote
         there holds, and its card is withdrawn (its work comes to the user again when the
         agent is done). None where it cannot be: the agent gets a new copy, and the paths of
@@ -2775,8 +2774,8 @@ class AgentRunner(
         )
 
     def _told_left_out(self, ctx: Ctx, copy: copies.Copy, reads: bool | None) -> str:
-        """K-kopya-git: what an agent is told of what its copy of what git tracks left out -
-        K-buyuk-proje: or its copy of one part."""
+        """What an agent is told of what its copy of what git tracks left out - or, for a copy
+        of one part, of what is not in it."""
         if reads is None:
             reads = any(tool in ctx.tools for tool in READ_TOOLS - self._off())
         names = ", ".join(copy.left[:MOST_LEFT]) + (
@@ -2947,8 +2946,8 @@ class AgentRunner(
         not taken. Discard, or an Apply that took all it was asked for: the folder is
         removed. False where nothing is decided: no such kept copy, a decision on it
         that is under way (the first is the decision), or Apply where the card has
-        nothing to apply or the copy is not read at all (its tree is a link) - such a
-        copy is only to discard. One with nothing to say what it was made from is taken
+        nothing to apply or the copy is not read at all (no record says where its files
+        are, or its folder or tree is a link) - such a copy is only to discard. One with nothing to say what it was made from is taken
         as its card showed it: against the project alone (`copies.kept`). `choices`:
         whose side is taken of each file that clashes (`_join`); `only`: Apply takes those alone."""
         if merge_id in self._deciding:
@@ -3131,7 +3130,7 @@ class AgentRunner(
         return True
 
     async def _kept_some(self, merge_id: str, copy: copies.Copy | None, files: dict) -> None:
-        """L1: a Take in of some of a kept card (`copy`: the one it stays with): what each file
+        """A Take in of some of a kept card (`copy`: the one it stays with): what each file
         taken now held before and after, kept for the commit offered once the card closes
         (`_offer`) - `Copy.was` is this process's alone, and so is this copy."""
         if copy is not None and copy.was:
@@ -3148,7 +3147,7 @@ class AgentRunner(
         choices: dict[str, str] | None = None,
         said: dict | None = None,
     ) -> bool:
-        """Deliver the user's word on an agent's changes - "approve", "reject", or, D2, on a
+        """Deliver the user's word on an agent's changes - "approve", "reject", or, on a
         branch's card, "resolve": an agent puts the conflicts together - with whose side they
         chose of each file that clashes, and (`said`) of a branch whether it is kept after its
         merge and which way it goes, of Take in which files alone (`only`); False if nothing
@@ -3170,7 +3169,7 @@ class AgentRunner(
         them is offered (any more), where one is being made, and where git cannot make
         it - the files then stay in the project as they are.
 
-        K-yazma-denetimi: where git's hooks or config are not as they were when an agent
+        Where git's hooks or config are not as they were when an agent
         first worked in the project that turn, nothing is committed until the user says
         `hooks`: "with" them, or "without" (no hook runs: an empty hooks folder) - which a
         changed config refuses, as its filters run at `git add` whatever the hooks are."""
