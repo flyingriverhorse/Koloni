@@ -3271,10 +3271,10 @@ class AgentRunner(
         branch: dict | None = None,
         commit: dict | None = None,
     ) -> str:
-        """Put a copy's way into the project on record, as it stands now. `check`: how
-        the project's check command went on it (None: the project has none) - while the
-        user is asked, one that ran on other files than the card now shows says so.
-        K-dal-takim: `branch`, of a branch copy (`_merge_branch`); `commit`, its merge's."""
+        """Put a copy's way into the project on record as it stands now; its id (`merge_id` None:
+        a new record). `check`: Take in's check of the copy's own tests (None: it changed no test
+        file); while "pending", one run on other files than the card shows is marked stale. A branch
+        copy's card state (`branch`) and commit step (`commit`): None keeps what is on record."""
         if check is not None and status == "pending":
             check["stale"] = _is_stale(check, files)
         with self._factory() as session:
@@ -3296,23 +3296,28 @@ class AgentRunner(
         return merge_id
 
     async def _take_in(self, ctx: Ctx, status: str, ended: Callable[[], None]) -> str:
-        """A sub-agent's work is over (`status`: how it ended): what it, and the agents
-        below it, changed in its working copy is taken into the project - or put before
-        the user first, or not taken. Its opener hears back only after this. Returns
-        what the opener is told besides the report: "" when everything is in the
-        project, else which changes are not, and why.
+        """A sub-agent's work is over (`status`: how it ended): what it, and the agents below
+        it, changed in its working copy is taken into the project, put before the user first,
+        or kept. Its opener hears back only after this. Returns what the opener is told besides
+        the report: "" when nothing is left out, else which changes are not in the project and
+        why - and the line on dependency or build folders the agent made in the copy, which Take
+        in leaves out (`copies.left_in`; said in the chat too).
 
-        `ended` puts the agent on record as done, and is called here: once its changes
-        are in the project where nobody is asked - an agent that is done has its work
-        there - and before the user is asked where they are, so that the agent is not
-        shown at work while it waits for them.
+        `ended` puts the agent on record as done, and is called here: once its changes are in
+        the project where nobody is asked, and before the user is asked where they are, so that
+        the agent is not shown at work while it waits for them.
 
-        The copy is gone afterwards, and its files free, when everything it changed is
-        in the project, when the user turned it down, when nobody was there to ask -
-        and after Stop where it changed nothing (else kept: `_stopped_in_copy`). Not after
-        an error: then it stays, with what it holds. Nor
-        while it holds a file that was refused for where it is (a link in its path): it stays
-        as a kept copy, to discard (`_merge`)."""
+        No copy of its own, or the copy of an agent above it that is not done yet: nothing is
+        taken here. A candidate's finished copy stays for its step's pick. An agent let in beside
+        a recipe's step keeps its copy for the user's word. A plain copy whose agent did not
+        finish (a candidate's too) is kept for the user's Take in unless it changed nothing
+        (`_keep_stopped`); so is a job's copy while the user is away (`_into_project`). Else a
+        branch copy goes by `_merge_branch`, a plain one by `_merge`. The copy is gone afterwards,
+        and its files free, when everything it changed is in the project, when the user turned
+        it down, when nobody was there to ask, and where it changed nothing. It stays, as a kept
+        copy, after an error, where it cannot be read, and while it holds a file that was refused
+        (a path through a link, a secret given in the turn) or left out (not offered, outside its
+        part) - not one git ignores, nor one whose project's side the user kept (`_merge_over`)."""
         owner = self._ctxs.get(self._copy_owner(ctx) or "")
         copy = self._copies.get(owner.agent_id) if owner is not None else None
         if owner is not None and copy is not None and owner.agent_id != ctx.agent_id:
@@ -3515,20 +3520,29 @@ class AgentRunner(
     async def _merge_branch(  # noqa: C901
         self, ctx: Ctx, copy: copies.Copy, status: str, ended: Callable[[], None]
     ) -> str:
-        """K-dal-takim: a line's work on a git branch of its own goes into the project's branch.
-        What its agents changed is committed on the branch (`git.commit_branch`), the project's
-        check runs in its worktree, and the branch is merged (`git.merge_branch`): by itself at
-        Full auto where the check passed - or the project has none, as Take in - nothing clashes
-        and nothing of the user's is in the way (`git.branch_look`); else on a "Merge into"
-        card, where Merge does nothing while anything clashes or is in the way. Not finished:
-        the work stays committed on the branch, unmerged, and the opener is told. The worktree
-        goes afterwards, and the branch where it is merged or turned down (`_drop_copy`) -
-        unless the user kept it. Returns what the opener is told: "" where all is merged.
-        D2: where files clash, an agent of the line may put them together in the worktree
-        (`_resolve`): the card's "Let an agent resolve the conflicts", and once by itself at
-        Full auto. Where the project's finished work goes as a pull request (`finish_way`), the
-        branch is pushed and one opened instead (`_pull_request`) - never merged here; the
-        project's first finished branch with a GitHub remote asks which way, at every level."""
+        """A line's work on a git branch of its own goes into the project's branch: committed on
+        it (`_commit_line`; refused: kept as a kept copy, taken in file by file), the copy's own
+        tests run in its worktree by each line's rule (`_check`), and the branch squash-merged
+        (`git.merge_branch`). Returns what the opener is told: "" where all is merged. Nothing to
+        merge: the branch goes. Not finished, or the Orchestrator's branch of a story's task that
+        does not close it: left committed on the branch (`_branch_kept`; deleted where it holds a
+        secret given this turn). Merged by itself only at Full auto where the check lets it
+        (`_check_lets`), or at Close the story where its check ran and passed - and only where
+        nothing clashes, nothing of the user's is in the way, nothing blocks (`git.branch_look`'s
+        note, a squash left half way, a secret KOLONİ knows in what it would bring: never merged)
+        and nothing asks: which way finished work goes is not chosen yet (the project's first
+        finished branch with a GitHub remote, at every level), the project moved off what the
+        branch was made from, a file git reads as its own or that is no file, a change over what
+        the user had not committed when it began, a file that waits as at Take in. Else a "Merge
+        into" card, where Merge does nothing while anything clashes, is in the way or blocks.
+        At Close the story a check that does not let it, a secret or a turned-down card keeps the
+        branch. Where a sub-agent's branch clashes, an agent of the line may put the files
+        together (`_resolve`): on the card's button, and once by itself at Full auto; what it
+        made comes back on the card. Where finished work goes as a pull request (`finish_way`),
+        one is opened instead (`_pull_request`), never merged here: held where it cannot be
+        opened or holds a secret KOLONİ knows; on a click where a file is named as a secret,
+        where `_pr_asks` says, or git's config changed in the turn. The worktree goes afterwards,
+        and the branch where merged or turned down - unless the user kept it (`_keep_branch`)."""
         runtime, branch = self.settings.runtime_root, copy.branch or ""
         task = ctx.task
         if task is None:  # (a Lead's whole turn on a branch: what the user asked of it)
@@ -3888,9 +3902,9 @@ class AgentRunner(
         line: str,
         sha: str,
     ) -> str:
-        """`_merge_branch`'s end where git merged the branch (`line`, the commit `sha`): what it
-        holds, the card and its records, and the branch's worktree goes - out of the way in
-        (`_way_in`), which none of it needs. Returns what the opener is told."""
+        """`_merge_branch`'s end where git merged the branch (`line`, `sha`: the commit's message
+        and id), out of the way in: the card says what it holds, its records say "merged", and the
+        worktree goes - under `_way_in` again, beside another merge. What the opener is told."""
         # (Written by KOLONİ on a yes: no watch takes them for an agent's own.)
         await self._seen_by_watchers(ctx, set(look["files"]))
         try:
@@ -3923,10 +3937,10 @@ class AgentRunner(
         return self._not_applied(ctx, files, None)
 
     async def _keep_branch(self, copy: copies.Copy, said: dict, tip: str) -> list[str] | None:
-        """D2: the user's "Keep this branch after merging" - not where any of its commits since
-        it was made (its agents' own steps, which the squash left out) holds a secret given
-        this turn, which no branch keeps (`git.held_since`). What the card's commit step says
-        of it, or None."""
+        """The user's "Keep this branch after merging": kept, unless what it was made from is not
+        known or one of its commits since (its agents' own steps, which the squash left out) holds
+        a secret KOLONİ knows, which no branch keeps (`git.held_since`). What the card's commit
+        step says of it; None where the user did not ask."""
         if not said.get("keep_branch"):
             return None
         if copy.start is None or await asyncio.to_thread(
@@ -4009,12 +4023,14 @@ class AgentRunner(
         sent: dict[str, str],
         seen: tuple[str | None, str | None],
     ) -> dict:
-        """D2: a finished branch goes as a pull request (the project's `finish_way`, the user's
-        consent to push): its tip pushed to "origin" as one commit by KOLONİ (`git.push_one`),
-        and `gh pr create` into the branch it was made from (`git.open_pr`) - titled with the
-        task, the body its changed files, the check and the agent's own notes. No secret given
-        this turn is in either. Both in KOLONİ's process; never merged here. Returns the card's
-        commit step; Refused, with why."""
+        """A finished branch goes as a pull request (the project's `finish_way`, the user's consent
+        to push): what `_sent` gives is pushed to "origin" as one commit by KOLONİ (`git.push_one`;
+        once a tip, `sent`), and `gh pr create` opens one into the project's branch (`git.open_pr`)
+        - titled with the task, the body its files, the check and the agent's notes, each secret
+        KOLONİ knows masked (in the title, by its shape too). Both in KOLONİ's process; never
+        merged here. Returns the card's commit step. `git.Refused`, with why: git's config, or the
+        project's way the card did not say (`seen`), changed since the card's look; what the
+        branch was made from is not known; `_sent` or the push refuses; no pull request opened."""
         branch = copy.branch or ""
         with self._factory() as session:
             notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
@@ -4081,12 +4097,12 @@ class AgentRunner(
         }
 
     async def _pr_asks(self, copy: copies.Copy) -> str | None:
-        """Why a pull request of this branch is asked about at every level, Full auto too - what an
-        agent copied of the user's work into a commit of its own its history does not show: the
-        user has commits origin does not, or a stash (`git.unpushed_count`: `PR_UNPUSHED`, with
-        the other worktree of theirs that holds one, `PR_HELD_IN`; where git does not say, one
-        commit) - not the agent's own commits a worktree of theirs holds as they look at its branch
-        -, or the branch began from their uncommitted work (`PR_SNAPSHOT`). None where neither."""
+        """Why a pull request of this branch waits for a click at every level, Full auto too - an
+        agent may have copied the user's work into a commit of its own, which its history does not
+        show: origin did not answer (`PR_NO_ORIGIN`); the user has commits origin lacks, or a stash
+        (`git.unpushed_count`; where git does not say, one commit) - not the agent's own commits a
+        worktree of theirs holds - with the worktrees that hold them (`PR_UNPUSHED`); or the branch
+        began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so."""
         under = copies.folders(self.settings.runtime_root)
         try:  # (origin asked once, for both)
             origin = await asyncio.to_thread(git.origin_held, copy.project)
@@ -4121,9 +4137,9 @@ class AgentRunner(
 
     async def _sent(self, copy: copies.Copy, look: dict) -> str:
         """What a branch's pull request pushes (`git.push_one`): its tip - or, of a branch that
-        began from the user's folder (W-1), its agents' work alone on the commit it was made from
-        (`git.agents_share`): never the user's uncommitted work, nor over it (`BRANCH_ON_YOURS`),
-        nor a secret given this turn - scanned as what goes up. Refused, with why."""
+        began from the user's folder, its agents' work alone (`git.agents_share`) on where it left
+        the user's branch, never their uncommitted work: `git.Refused` where that clashes with
+        it (`BRANCH_ON_YOURS`) or holds a secret KOLONİ knows (`BRANCH_SECRET`)."""
         if not copy.snapshot_sha or copy.start is None:
             return look["tip"]
         # Onto where the branch left the user's branch, as a branch's push always went - not the
@@ -4237,25 +4253,28 @@ class AgentRunner(
         holds as the copy was made from is taken; one that changed in the project
         meanwhile is a conflict, and is not written over unasked.
 
-        Where the user is asked - the conversation asks before changes, or the agent
-        did not finish - one card shows all of it, and nothing is taken before their yes.
-        Otherwise what can be taken is, and a card is shown for what is left: the
-        conflicts, a file that could not be written, a copy that could not be read, and
-        a file that tells later turns what they may do (`stands_over_later_turns`),
-        which is asked about at every level.
-        Apply on a card takes what it showed, a conflict too: its diff showed what that
-        does to the project's file. A file that is not as the card showed it - in the
-        project or in the copy - and one the copy has got since are shown instead, and
-        the card stays.
+        Where the user is asked - the conversation asks before changes, the agent did not
+        finish, or the check below does not let it - one card shows all of it, and nothing is
+        taken before their yes (`asked`: given already, on a recipe's card). Otherwise what can
+        be taken is, and a card is shown for what is left: the conflicts, a file that could not
+        be written, a copy that could not be read (then nothing is taken unasked), a lockfile at
+        the project root, and a file that tells later turns what they may do
+        (`stands_over_later_turns`) - at every level, but an instruction file alone at Full auto
+        (`standing_asks`). Apply on a card takes what it showed, a conflict too: its diff showed
+        what that does to the project's file; Take in of some files takes those alone. A file
+        that is not as the card showed it - in the project or in the copy - and one the copy has
+        got since are shown instead, and the card stays.
 
-        A file both sides changed is merged line by line (`_merge_file`): where the two
-        went together it is taken like any file that is ready; where they clash the
-        user says, file by file, whose side is taken - never anybody else, whatever the
-        level. With a check command on the project, nothing is taken unasked before
-        the check has passed on what is about to be taken (`_check`): it runs by itself at
-        every level (B-355), each line by its rule (slice 3b); the card shows what it said, and
-        Take in on a result of an earlier state runs it again first. One that does not pass
-        leaves the decision to the user."""
+        A file both sides changed is merged line by line (`_merge_file`): where the two went
+        together it is taken like any file that is ready; where they clash the user says, file
+        by file, whose side is taken - never anybody else, whatever the level. Where the copy
+        changed test files, Take in's check runs the agent's own tests on what is about to be
+        taken (`_own_check`, `_check`), by itself at every level, each line by its rule, unless
+        files clash: nothing is taken unasked unless it lets the work go in (`_check_lets`), nor
+        where a copy of one part changes a root file. The card shows what it said, and Take in on
+        a result of an earlier state runs it again first. One that does not pass leaves the
+        decision to the user - but at Full auto a sub-agent's work goes back to its opener first,
+        its copy kept for it to go on (`_checked_first`, `MAX_SENT_BACK` times a turn)."""
         with self._factory() as session:
             mode = session.get_one(Conversation, ctx.cid).permission_mode
         # (`asked`: the user said yes already, on a recipe's "Ready for you".)
@@ -4487,8 +4506,9 @@ class AgentRunner(
         check: dict | None,
         merge_id: str | None,
     ) -> str:
-        """A copy's way into the project is over (`_merge`), nothing of it left to ask about:
-        it is kept for what was not taken, or on record as taken or not."""
+        """A copy's way into the project is over (`_merge`), nothing left to ask about: kept for a
+        file refused or left out (not one git ignores, nor the project's own the user kept), else
+        on record as taken (its commit offered) or not. What the opener is told."""
         # Refused for where it is - a path through a link - not for the user having kept the
         # project's own file.
         # (B-189: nor a new file git ignores - not kept.)
@@ -4636,30 +4656,28 @@ class AgentRunner(
         owns: list[proof_related.Own],
         leave: bool = False,
     ) -> None:
-        """Run the project's check command in a working copy, on what is about to go
-        into the project: the copy is first made to hold that - each file both sides
-        changed (`_join`), and the project's files that changed meanwhile and that the
-        copy left alone (`Copy.behind`). The project is not touched - but for its
-        dependency folders, which the copy has as links (`copies.LINKED`): what the
-        command writes there is written in the project's own. A command like any
-        other - on record, in the place the project's commands run, with their time
-        limit - but for the asking: whoever calls this has the leave (the level, or the user's
-        own click).
+        """Run Take in's check - the agent's own tests, `owns` - in a working copy, on what is
+        about to go into the project: a plain copy is first made to hold that - each file both
+        sides changed (`_join`), and the project's files that changed meanwhile and that the copy
+        left alone (`Copy.behind`). The project is not touched - but for its dependency folders,
+        which the copy has as links (`copies.LINKED`): what the command writes there is written
+        in the project's own. Each run is a command like any other - on record, in the place the
+        project's commands run, with their time limit - asked about or held by its rule.
 
-        `check` is brought up to date: "passed" only where the command ended with exit
-        code 0, "failed" for every other end - with its exit code where it has one, the
-        end of what it wrote, and why where it never ran to an end. `merge_id`: the card
-        that asks, which says "running" meanwhile. What the command did to the copy's
-        own files is undone afterwards (`Copy.put_back`): the card goes on asking about
-        what the agent changed, as it was checked.
+        `check` is brought up to date: "passed" only where every run ended with exit code 0 and
+        some test ran; "not_run", with why, where no test ran or none is left to run; "failed"
+        for every other end - with its exit code where it has one, the end of what it wrote, and
+        why where it never ran to an end. `merge_id`: the card that asks, which says "running"
+        meanwhile. What the command did to a plain copy's own files is undone afterwards
+        (`Copy.put_back`): the card goes on asking about what the agent changed, as it was checked.
         shortcut: run outside the count of agents at work - its agent's work is over
         and holds no place; give the check one if KOLONİ's limit is to hold it.
         shortcut: in a copy of one part (`Copy.part`) it runs without the other parts: where a
         root file changed - which every part reads - its passing does not take the copy in
         unasked, and the card says so (`_root_changed`); a project-wide check may also fail
         there. Run each part's own test command (`project_map`) if that is seen.
-        `leave`: the user's word to run it - Close the story's, the one caller since slice 3b -: a
-        command the gates ask about runs on it (`_run_in_copy`); the judge's card holds. Without
+        `leave`: the user's word to run it - Close the story's, its one caller: a command the
+        gates ask about runs on it (`_run_in_copy`); the judge's card holds. Without
         it each line goes by its rule (`_own_tests_run`). Not run so: "not_run", with why - never
         "failed"."""
         with self._factory() as session:
@@ -5135,11 +5153,13 @@ class AgentRunner(
         file that is as the card showed it, in the project and in the copy (its
         "shown": the two digests its diff was made from) - a conflict too. Not taken,
         and marked so: a file that is not as it was shown, or was not shown at all; one
-        whose path leads out of the project through a link; and a file that tells later
-        turns what they may do (`stands_over_later_turns`) - refused where `unattended`, as
-        no trigger allows it, and else left for the card until the user is `asked`. A
-        file the copy no longer changes leaves the list: nothing of it was taken. A file
-        that could not be written stays to be taken, with why. The files that were taken
+        whose path leads out of the project through a link; and a lockfile at the project root
+        or a file that tells later turns what they may do (`stands_over_later_turns`) - refused
+        where `unattended`, as no trigger allows it, else left for the card until the user is
+        `asked` (an instruction file alone at Full auto goes in like any file). A file the copy
+        no longer changes leaves the list: nothing of it was taken. A file that could not be
+        written - one holding a secret too (`_apply_file`) - stays to be taken, with why.
+        The files that were taken
         are then brought up to date in the other working copies of the project. Nothing
         here waits. Returns the paths written.
 
@@ -5147,7 +5167,7 @@ class AgentRunner(
         written together there (`_join`: "merged"). One whose sides clash is taken
         whole, as the agent has it, only where the user chose that (`choices`); a clash
         of lines is never taken as it stands. (A copy compared with the project alone
-        is taken as before, with nothing chosen file by file.)"""
+        is taken with nothing chosen file by file.)"""
         ws = Workspace(ctx.folder)
         taken: set[str] = set()
         with self._factory() as session:
@@ -5692,13 +5712,13 @@ class AgentRunner(
         in_copy: bool,
         shell: str | None = OWN_SHELL,
     ) -> dict | None:
-        """Coordination §4: what of a delete is disposable (`disposable.what`) - run in `cwd` of
-        `root` (the project, or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's
-        own command's by default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and
-        whether it goes without a card (`allowed`): the app's settings allow them, the chat is
-        at Auto-edit or Full auto, and the user watches the turn - not a side of a comparison, a
-        To-do task's, a job while they are away. None for no such delete, or where it runs is not
-        known (either None: a copy not made yet, a CLI's folder not known or its model's word)."""
+        """What of a delete is disposable (`disposable.what`) - run in `cwd` of `root` (the project,
+        or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's own command's by
+        default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and whether it goes
+        without a card (`allowed`): the chat has a project, the app's settings allow them, it is at
+        Auto-edit or Full auto, and the turn is not a side of a comparison nor a job while the user
+        is away. None for no such delete, where the look fails, or where it runs is not known
+        (either None: a copy not made yet, a CLI's folder not known or its model's word)."""
         if (
             root is None
             or cwd is None
@@ -5769,11 +5789,10 @@ class AgentRunner(
         return None, disposable.CHANGED
 
     def _shared_install(self, ctx: Ctx, command: str, linked: bool) -> str:
-        """K-koordinasyon: why an agent's command in a copy with the project's dependency folders
-        linked in (`linked`) is asked at every level in a turn the user watches - it installs
-        into them (`installs`): they are the project's own, and every agent's. "" otherwise: a
-        night's job keeps its own rule (`_night_asks`), and the project's check the user set
-        runs as theirs (`_run_in_copy`)."""
+        """Why an agent's command in a copy with the project's dependency folders linked in
+        (`linked`) is asked at every level, in any turn - it installs into them (`installs`):
+        they are the project's own, and every agent's. "" otherwise. KOLONİ's own runs of the
+        project's tests do not come here (`_run_in_copy`)."""
         return installs(command) if linked else ""
 
     async def _command_call(
@@ -6185,7 +6204,7 @@ class AgentRunner(
         output: str,
         own: bool = False,
     ) -> str:
-        """A call's result with what was counted of it at the end (`app.signs`): from the
+        """A call's result with what was counted of it at the end (`app.toolbox.signs`): from the
         third time on, a fact the agent is told, on its record for whoever looks. `own`: a
         command a CLI ran with its own tools - counted the same way and on its record, but
         apart from KOLONİ's own calls, so it never adds to a count that stops the CLI; the
