@@ -679,15 +679,24 @@ def _merge_without(
     tree: Path, git: str, staged: list[str], mine: set[str], how: Sequence[str], listed: Path
 ) -> list[str]:
     """While a merge is being concluded in a worktree: what is staged there besides `mine` and
-    what the user's branch brought (merge base to MERGE_HEAD) is taken out of the index, its
-    file left in the folder as it is; returns what stays staged. `how`: git's settings for it.
-    Refused where the merge names no commit, or git will not."""
+    what the user's branch brought is taken out of the index, its file left in the folder as it
+    is; returns what stays staged. What it brought: the files MERGE_HEAD changed from any of the
+    merge bases (where the branches met more than once there are several, and git merges from
+    all of them) - a file the same in MERGE_HEAD and every base the merge never stages. `how`:
+    git's settings for it. Refused where the merge names no commit, or git will not."""
     merging = core._head(tree, git, "MERGE_HEAD")
     if merging is None:
         raise core.Refused("the merge under way in its worktree names no commit")
+    code, out, said = core._in(tree, git, "merge-base", "--all", "HEAD", merging)
+    if code != 0:
+        raise core.Refused(f"git merge-base failed: {core._text(out, said)[-core.TAIL :]}")
     # shortcut: a file held out (a secret) that the user's branch changed too and an agent
     # staged is taken for the merge's own; tell the two apart if that is seen.
-    theirs = set(core._names_said(tree, git, f"HEAD...{merging}"))
+    theirs = {
+        name
+        for base in out.decode("ascii", "replace").split()
+        for name in core._names_said(tree, git, base, merging)
+    }
     stray = [one for one in staged if one not in mine and one not in theirs]
     if stray:
         listed.write_bytes(core._nul(stray))
@@ -725,6 +734,10 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         raise core.Refused(f"its worktree is no longer on {branch}")
     if not paths:
         return False
+    under_way = core._under_way(core.repository(tree)[1])
+    # (A pick's or a revert's own files are staged: KOLONİ's commit never ends one of them.)
+    if under_way not in (None, "a merge"):
+        raise core.Refused(f"{under_way} is under way in its worktree")
     off = core._no_filters(tree, git, core.SHORT_SECONDS)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
@@ -750,7 +763,7 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         asked = {fold(path) for path in paths}
         mine = [one for one in staged if fold(one) in asked]
         going, only = mine, ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
-        if core._under_way(core.repository(tree)[1]) == "a merge":
+        if under_way == "a merge":
             going, only = core._merge_without(tree, git, staged, set(mine), hooks, listed), ()
         else:
             listed.write_bytes(core._nul(mine))  # (as the index spells them)

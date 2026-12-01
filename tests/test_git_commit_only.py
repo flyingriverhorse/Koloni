@@ -2,6 +2,7 @@
 else: a file an agent staged itself in the branch's worktree stays staged, out of the commit.
 Every repository here is made by the test, in its own folder."""
 
+import os
 import subprocess
 import sys
 import unicodedata
@@ -208,10 +209,73 @@ def test_a_cherry_pick_under_way_is_refused_and_nothing_of_it_is_committed(copy,
     run(copy.root, "add", "a.txt")
     (copy.root / "b.txt").write_text("the job's\n")
     tip = run(copy.root, "rev-parse", "HEAD")
-    with pytest.raises(git.Refused, match="cherry-pick"):
+    with pytest.raises(git.Refused, match="a cherry-pick is under way in its worktree"):
         git.commit_branch(copy.root, copy.branch, ["b.txt"], "m", no_hooks)
     assert run(copy.root, "rev-parse", "HEAD") == tip
-    assert {"a.txt", "gone.txt", "b.txt"} <= staged(copy)
+    assert staged(copy) == {"a.txt", "gone.txt"}  # (b.txt not staged by KOLONİ either)
+
+
+def test_a_revert_under_way_is_refused_and_left_under_way(copy, no_hooks):
+    (copy.root / "a.txt").write_text("one\nAGENT\n")
+    (copy.root / "gone.txt").write_text("going\nAGENT\n")
+    run(copy.root, "commit", "-qam", "agent")
+    first = run(copy.root, "rev-parse", "HEAD")
+    (copy.root / "a.txt").write_text("one\nAGENT AGAIN\n")
+    run(copy.root, "commit", "-qam", "again")
+    done = subprocess.run(["git", "revert", "--no-edit", first], cwd=copy.root, capture_output=True)
+    assert done.returncode != 0, done.stdout  # (a.txt clashes; gone.txt is reverted, staged)
+    revert_head = copy.root / run(copy.root, "rev-parse", "--git-path", "REVERT_HEAD")
+    assert revert_head.exists()
+    (copy.root / "b.txt").write_text("the job's\n")
+    tip = run(copy.root, "rev-parse", "HEAD")
+    with pytest.raises(git.Refused, match="a revert is under way in its worktree"):
+        git.commit_branch(copy.root, copy.branch, ["b.txt"], "m", no_hooks)
+    assert run(copy.root, "rev-parse", "HEAD") == tip and revert_head.exists()
+    assert "b.txt" not in staged(copy)
+
+
+@pytest.mark.parametrize("job_first", [True, False], ids=["job-older", "user-older"])
+def test_where_the_branches_met_twice_the_merge_keeps_all_the_user_s_branch_brought(
+    copy, no_hooks, job_first
+):
+    """A criss-cross: two merge bases. The user's branch set gone.txt back as it was after both
+    had merged the job's change of it; `HEAD...MERGE_HEAD` reads one base - which, the commits'
+    dates decide - and from the user's (U1) gone.txt is no change of the user's branch."""
+    project = copy.project
+
+    def committed(folder, *args, at):
+        when = f"{at} +0000"
+        env = {**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+        subprocess.run(["git", *args], cwd=folder, env=env, check=True, capture_output=True)
+
+    job_at, user_at = (1_700_000_100, 1_700_000_200)[:: 1 if job_first else -1]
+    (copy.root / "gone.txt").write_text("m\n")
+    run(copy.root, "add", "gone.txt")
+    committed(copy.root, "commit", "-qm", "J1", at=job_at)
+    (project / "u.txt").write_text("u\n")
+    run(project, "add", "u.txt")
+    committed(project, "commit", "-qm", "U1", at=user_at)
+    committed(project, "merge", "-q", "--no-edit", copy.branch, at=1_700_000_300)
+    committed(copy.root, "merge", "-q", "--no-edit", "main~1", at=1_700_000_300)
+    (project / "gone.txt").write_text("going\n")
+    (project / "a.txt").write_text("one\nUSER\n")
+    run(project, "add", "-A")
+    committed(project, "commit", "-qm", "U3", at=1_700_000_400)
+    (copy.root / "a.txt").write_text("one\nAGENT\n")
+    committed(copy.root, "commit", "-qam", "J3", at=1_700_000_400)
+    assert len(run(copy.root, "merge-base", "--all", "HEAD", "main").split()) == 2
+    tip = run(copy.root, "rev-parse", "HEAD")
+    done = subprocess.run(["git", "merge", "-q", "main"], cwd=copy.root, capture_output=True)
+    assert done.returncode == 1, done.stderr
+    (copy.root / "a.txt").write_text("one\nUSER and AGENT\n")
+    assert git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
+    assert run(copy.root, "log", "-1", "--format=%P").split() == [
+        tip,
+        run(project, "rev-parse", "main"),
+    ]
+    assert said(copy, "show", "HEAD:gone.txt").splitlines() == ["going"]
+    assert said(copy, "show", "HEAD:u.txt").splitlines() == ["u"]
+    assert staged(copy) == set()
 
 
 def test_an_nfd_twin_an_agent_staged_is_not_the_job_s_nfc_file(copy, no_hooks):
