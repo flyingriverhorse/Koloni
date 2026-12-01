@@ -1,10 +1,9 @@
-"""Kanıtlı bitiş (proven finish, S1): a turn that changed the project does not end on the model's
-word. Where the Lead's answer would end the turn (`LoopMixin._loop_steps`, beside `_left_to_do`),
-KOLONİ runs the project's tests once on the work as it then stands, sends a failure back to the
-Orchestrator at most the app's Fix rounds (S3: a Reviewer's findings count too, `ReviewMixin`),
-and writes under the answer what was checked and what was not - a message of role "checked"
-(`_say_checked`) - `ProofMixin`. For every provider and CLI: it took over 89m's Claude-Code-only
-Stop hook."""
+"""The end gate (`ProofMixin`): a turn that changed the project does not end on the model's word.
+Where the Orchestrator's answer would end the turn (`LoopMixin._loop_steps`, beside
+`_left_to_do`), KOLONİ runs the project's tests once on the work as it then stands, sends a
+failure back to the Orchestrator at most the app's Fix rounds (a Reviewer's findings count too,
+`ReviewMixin`), and writes under the answer what was checked and what was not - a message of role
+"checked" (`_say_checked`). It works for every provider and CLI."""
 
 import asyncio
 import contextlib
@@ -104,7 +103,7 @@ ENDED_FIRST = "the turn ended before KOLONİ's check"
 @dataclass
 class Proof:
     """What the end gate found in one turn: its rows, the fix rounds spent, the commands said yes
-    to on a card (`once`), the changes it last looked at, and (S2, S3) what was asked."""
+    to on a card (`once`), the changes it last looked at, and what it asked."""
 
     rows: list[Row] = field(default_factory=list)
     rounds: int = 0
@@ -252,12 +251,13 @@ class ProofMixin:
     )
 
     async def _end_left(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """What the Lead is told before its answer may end the turn; None: it may."""
+        """What the Orchestrator is told before its answer may end the turn; None: it may."""
         return self._left_to_do(ctx) or await self._proof_left(ctx)
 
     async def _proof_left(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """The end gate (`_proof_pass`) - its own pass always, whatever run_checks answered -, then
-        the stronger models' rounds and a hold that stands."""
+        """What the end gate tells the Orchestrator: the nudge of its own pass (`_proof_pass`),
+        which runs whatever run_checks answered; None: none. Where that pass sends nothing back,
+        the stronger models' rounds and a hold that stands follow."""
         held, said = await self._proof_pass(ctx)
         if held is None or said is not None:
             return said
@@ -271,12 +271,12 @@ class ProofMixin:
     async def _proof_pass(
         self: "AgentRunner", ctx: Ctx, asked: bool = False
     ) -> tuple[Proof | None, str | None]:
-        """One pass of the gate's steps, and what its first nudge says (None: none): only for a
-        Lead's own work in a project (not an answer, a discussion, a side of a comparison), with
-        After a change not Nothing - nor off for this chat (`proof.after_change_of`) -, after a
-        turn whose changes are where the tests run; (None, None) where no pass is due. `asked`
-        (run_checks): a pass of its own kind, with no ask for a test - its nudge is the answer's,
-        never sent."""
+        """One pass of the gate's steps, and what its first nudge says (None: none): only for an
+        Orchestrator's own work in a project (not an answer, a discussion, a side of a
+        comparison), with After a change not Nothing - nor off for this chat
+        (`proof.after_change_of`) -, after a turn whose changes are where the tests run;
+        (None, None) where no pass is due. `asked` (run_checks): a pass of its own kind, with no
+        ask for a test - its nudge is the answer's, never sent."""
         if (
             ctx.depth
             or ctx.answering
@@ -358,10 +358,10 @@ class ProofMixin:
             )
 
     def _lead_opened(self: "AgentRunner", run_id: str, lead_id: str) -> list[str]:
-        """The agents the turn's Lead opened by a call of its own, oldest first - a spawn, or a
-        message that went on with an agent of an earlier turn (`_go_on` opens it by that call; a
-        message that only messaged opens none): never one of KOLONİ's (`PROOF_CALL`), nor a
-        member of a discussion (opened by that call)."""
+        """The agents the turn's Orchestrator opened by a call of its own, oldest first - a spawn,
+        or a message that went on with an agent of an earlier turn (`_go_on` opens it by that
+        call; a message that only messaged opens none): never one of KOLONİ's (`PROOF_CALL`),
+        nor a member of a discussion (opened by that call)."""
         with self._factory() as session:
             return list(
                 session.scalars(
@@ -379,8 +379,8 @@ class ProofMixin:
 
     @staticmethod
     def _pass_ended(held: "Proof", rounds: int, opened: list[str] | None) -> None:
-        """A pass's end: its tests, and - sent back (`opened`: the Lead's agents then) - how: a fix
-        round counted (`_round_left`), or the ask for a test, which spends none."""
+        """A pass's end: its tests, and - sent back (`opened`: the Orchestrator's agents then) -
+        how: a fix round counted (`_round_left`), or the ask for a test, which spends none."""
         one = held.passes[-1]
         one["tests"] = proof.tests_state(held.rows)
         if opened is not None:
@@ -390,9 +390,9 @@ class ProofMixin:
 
     @staticmethod
     def _fixed_by(held: "Proof", opened: list[str]) -> None:
-        """The fixers of the last pass sent back for a fix: the agents the Lead opened since -
-        its answer to KOLONİ's fix message, up to KOLONİ's next run. (After the ask for a test,
-        what it opened writes the test: no fixer.)"""
+        """The fixers of the last pass sent back for a fix: the agents the Orchestrator opened
+        since - its answer to KOLONİ's fix message, up to KOLONİ's next run. (After the ask for a
+        test, what it opened writes the test: no fixer.)"""
         last = held.passes[-1] if held.passes else None
         if last is None or "had" not in last:
             return
@@ -467,14 +467,14 @@ class ProofMixin:
             lock.release()
 
     def _kept_work(self: "AgentRunner", ctx: Ctx) -> "copies.Copy | None":
-        """Fix it on a "Not taken in" row: the kept copy this turn's Lead goes on in - its end check
-        covers the whole of it as Take in would bring it, the held work and the fix
+        """Fix it on a "Not taken in" row: the kept copy this turn's Orchestrator goes on in - its
+        end check covers the whole of it as Take in would bring it, the held work and the fix
         (`merge.kept_work`), never the fix alone; None: a turn of its own."""
         owner = self._resumed.get(ctx.run_id)
         return self._copies.get(owner) if owner is not None and owner == ctx.agent_id else None
 
     def _mark_ready(self: "AgentRunner", ctx: Ctx, held: Proof) -> None:
-        """k-sira-016: what Ready for you's pass checked (`Proof.ready_*`, `_checked_at_ready`)."""
+        """What Ready for you's pass checked, kept for `_checked_at_ready` (`Proof.ready_*`)."""
         with self._factory() as session:
             held.ready_seen = proof.change_states(session, ctx.run_id)
             mine = {
@@ -487,10 +487,11 @@ class ProofMixin:
         held.ready_calls = self._calls_of(ctx)
 
     def _checked_at_ready(self: "AgentRunner", ctx: Ctx) -> bool:
-        """k-sira-016: Ready for you ran this pass first, on the recipe's copy; the Lead has made
-        no call since, and every change since is that work's own Take in (its records, the
-        Lead's or its recipe's agents'): the work is as it was checked. An agent beside the
-        recipe whose work came in after (its own copy, ended later) - the gate runs for it."""
+        """Whether the work is as Ready for you's pass checked it, on the recipe's copy: the
+        Orchestrator has made no call since, and every change since is that work's own Take in (by
+        the Orchestrator or its recipe's agents, `Proof.ready_by`). Then what the gate last saw
+        moves to the newest change. An agent beside the recipe whose work came in after (its own
+        copy, ended later): the gate runs for it."""
         was = self._proofs.get(ctx.run_id)
         if was is None or was.ready_calls != self._calls_of(ctx):
             return False
@@ -508,10 +509,11 @@ class ProofMixin:
         return True
 
     async def _take_in_checked(self: "AgentRunner", ctx: Ctx, status: str) -> str:
-        """N2: the Lead's own copy (Fix it's kept work, a branch turn's) goes in after its end
-        check, Take in putting records of its own on the turn (the kept turn's files): where none
-        was made since the check, the work is as checked (as `_checked_at_ready`). shortcut: a
-        command's change after it is on no record - hold `_calls_of` to the check's if seen."""
+        """The Orchestrator's own copy (Fix it's kept work, a branch turn's) goes in after its end
+        check (what Take in says). Take in puts records of its own on the turn (the kept turn's
+        files): where none was made since the check, the work is as checked (as
+        `_checked_at_ready`). shortcut: a command's change after it is on no record - hold
+        `_calls_of` to the check's if seen."""
         with self._factory() as session:
             was = proof.last_change(session, ctx.run_id)
         said = await self._take_in(ctx, status, lambda: None)
@@ -527,12 +529,13 @@ class ProofMixin:
     async def _what_it_touched(
         self: "AgentRunner", ctx: Ctx, ran: tuple[str, Any], found: list[Change]
     ) -> tuple[str | None, list[str]]:
-        """Review of CL-321 D: in a git project, unrecorded commands count only where git lists a
-        file written since the first of them started (or committed since the turn began) - then
-        the first said with up to MOST_TOUCHED of them ("a.py, b.py - python gen.py"); none:
-        they changed nothing (a question's `python main.py`). Not a git project: the command
-        alone, as it may have changed anything. And (CL-329 G) the test files they deleted -
-        each a "Test removed" row, as one a change on record deleted."""
+        """What the unrecorded commands touched (`ran`: the first and when it started), and the
+        test files they deleted. In a git project they count only where git lists a file written
+        since the first of them started (or committed since the turn began) - then the first said
+        with up to MOST_TOUCHED of them ("a.py, b.py - python gen.py"); None: they changed
+        nothing (a question's `python main.py`). Not a git project: the command alone, as it may
+        have changed anything. A deleted test file is a "Test removed" row, as one a change on
+        record deleted."""
         command, since = ran
         head = (self._git_at.get(ctx.run_id) or {}).get("head")  # (`_git_start`)
         touched = await asyncio.to_thread(
@@ -610,12 +613,12 @@ class ProofMixin:
         ]
 
     def _recipe_spent(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a recipe of this turn ran a test-to-fix loop of its own to its last round (S4's
-        Bugfix: its checking step runs the tests - a test step, or the Tester - or, as Quality
+        """Whether a recipe of this turn ran a test-to-fix loop of its own to its last round
+        (Bugfix: its checking step runs the tests - a test step, or the Tester - or, as Quality
         check's and Upkeep's, its fixer loops back to one): its fix rounds were the turn's, and the
-        end check sends nothing back on top of them - a fix round, which keeps the rounds spent
-        (T3a), would only run the test step again. A review's loop or a candidates' `again` that
-        ran out leaves the end check's own rounds."""
+        end check sends nothing back on top of them - a fix round, which keeps the rounds spent,
+        would only run the test step again. A review's loop or a candidates' `again` that ran out
+        leaves the end check's own rounds."""
         from app.agent import TEST_STEPS  # (where S4 keeps them; this module is imported first)
 
         with self._factory() as session:
@@ -642,8 +645,8 @@ class ProofMixin:
         return False
 
     def _sharing(self: "AgentRunner", ctx: Ctx) -> set[str]:
-        """The turn's agents that work where the Lead does, in its own copy (an Away job's, a
-        branch turn's, a recipe's): their changes are where the tests run."""
+        """The turn's agents that work where the Orchestrator does, in its own copy (an Away job's,
+        a branch turn's, a recipe's): their changes are where the tests run."""
         place = self._works_in(ctx)
         return (
             set()
@@ -718,11 +721,10 @@ class ProofMixin:
         self: "AgentRunner", ctx: Ctx, held: "Proof", kind: str, failing: frozenset[str], why: str
     ) -> bool:
         """Whether the work goes back once more for `why` - counted - under the turn's Fix
-        rounds: up to their number; or, until it passes (k-canli-016), while each round makes
-        progress - not a failing set of its `kind` it was sent back for before (A, B, A
-        stops) -, within the turn's token limit and KOLONİ's budget, and at most `most`
-        (the ceiling). Once the
-        rounds stop short of a pass they stay stopped: `held.halted`, said under the answer.
+        rounds: up to their number; or, until it passes, while each round makes progress - not
+        a failing set of its `kind` it was sent back for before (A, B, A stops) -, within the
+        turn's token limit and KOLONİ's budget, and at most `most` (the ceiling). Once the rounds
+        stop short of a pass they stay stopped: `held.halted`, said under the answer.
         run_checks' pass (`asked_call`) says what would go back, and counts nothing."""
         if held.asked_call:
             return True
@@ -816,8 +818,8 @@ class ProofMixin:
         fresh: bool = True,
     ) -> tuple[Row, str]:
         """One test command's row, and its output: from a fresh run on record, or run now.
-        `until` (S6): a whole suite that goes on after the answer from then if not over.
-        `fresh` False (S9): run it now - the run on record failed on KOLONİ's own flags."""
+        `until`: a whole suite that goes on after the answer from then if not over.
+        `fresh` False: run it now - the run on record failed on KOLONİ's own flags."""
         if fresh and (reused := self._fresh_of(ctx, run)) is not None:
             return reused
         if until is not None:
@@ -877,11 +879,11 @@ class ProofMixin:
         """Whether KOLONİ's own run of `run` gets no card of the level's (`held.yes`): the user's
         own command - or any while they are away (`away.gone_from`: the chat they went away from,
         or a job's while its night runs): nobody is there to answer one, so it runs as at Full
-        auto (the user, 28 Nov). Not `_away_now`: a job still at work after I'm back, and its
-        going-on turn after the morning's decisions, are the user's again. What asks at every
-        level still asks - and, below Full auto, a line whose program an agent wrote (W2,
-        `commands.run`'s `planted`), as for the user's own command. Slice 3a: not a line the
-        Orchestrator named that is no ordinary work (`_named_unplain`): asked as its own is."""
+        auto. Not `_away_now`: a job still at work after the user is back, and its going-on turn
+        after the morning's decisions, are the user's again. What asks at every level still asks
+        - and, below Full auto, a line whose program an agent wrote (`commands.run`'s `planted`),
+        as for the user's own command. Not a line the Orchestrator named that is no ordinary
+        work (`_named_unplain`): asked as its own is."""
         if run.yours:
             return True
         with self._factory() as session:
@@ -889,10 +891,10 @@ class ProofMixin:
         return gone and not self._named_unplain(ctx, run)
 
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
-        """As the Lead's own run_command would be: "ask" - the user's own command, an Always run
-        rule, the part's own test and Full auto pass unasked, a command the Orchestrator named at
-        Ask or Auto-edit gets one card a turn in a turn the user watches (`_runs_unasked`); else
-        why not."""
+        """As the Orchestrator's own run_command would be: "ask" - the user's own command, an
+        Always run rule, the part's own test and Full auto pass unasked, a command the
+        Orchestrator named at Ask or Auto-edit gets one card a turn in a turn the user watches
+        (`_runs_unasked`); else why not."""
         if off := web_off_reason(run.command, self._off()):
             return off
         return "ask"
@@ -906,10 +908,10 @@ class ProofMixin:
         seconds: int | None,
         later: float | None = None,
     ) -> tuple[Row, str]:
-        """Run one test command where the Lead's work is (`_ws`: the project, or its own copy),
-        on record as KOLONİ's call on the Lead's last answer (`_proof_message`: run_checks' own,
-        while it asks) - the user sees it run, and its card where one is asked. `later` (S6): it
-        goes on after the answer past that many seconds."""
+        """Run one test command where the Orchestrator's work is (`_ws`: the project, or its own
+        copy), on record as KOLONİ's call on the Orchestrator's last answer (`_proof_message`:
+        run_checks' own, while it asks) - the user sees it run, and its card where one is asked.
+        `later`: it goes on after the answer past that many seconds."""
         with self._factory() as session:
             message_id = self._proof_message(session, ctx)
             runs, workers = proof.load_of(session)
@@ -1063,10 +1065,10 @@ class ProofMixin:
     async def _sources_now(
         ctx: Ctx, held: Proof, copy
     ) -> tuple[proof.Before | None, datetime] | None:
-        """CL-329: in the project itself (not a copy, nor S7's old code), its tracked files as
-        they are as the pass's first run of KOLONİ's starts, and when - what changed while its
-        runs went on is said after each (`_changed_said`). CL-336 L: one look for them all - a
-        file the related tests rewrote is no change to the whole suite's own look."""
+        """The project's tracked files as they are as the pass's first run of KOLONİ's starts, and
+        when - what changed while its runs went on is said after each (`_changed_said`). Only in
+        the project itself: None in a copy or on the old code's throwaway copy. One look serves
+        them all - a file the related tests rewrote is no change to the whole suite's own look."""
         if copy is not None or held.place is not None:
             return None
         if held.look is None:
@@ -1081,10 +1083,10 @@ class ProofMixin:
         at: tuple[proof.Before | None, datetime] | None,
         check: Check,
     ) -> None:
-        """CL-329 (review: say it, never revert it by itself): a tracked file of the project that
-        changed while KOLONİ's own runs went on (since the pass's look, `at`) - by a run (a check
-        that formats), the user's editor or another chat - is said on the turn's row with Put
-        back, the user's click (`put_back_changed`); one an agent wrote on record since is not.
+        """Say, never revert by itself, a tracked file of the project that changed while KOLONİ's
+        own runs went on (since the pass's look, `at`) - by a run (a check that formats), the
+        user's editor or another chat: on the turn's row with Put back, the user's click
+        (`put_back_changed`); one an agent wrote on record since is not said.
         shortcut: a run that was stopped says nothing of what changed; say it there too if seen."""
         before, started = at or (None, None)
         if before is None:
@@ -1186,7 +1188,7 @@ class ProofMixin:
             return None
 
     def put_back_changed(self: "AgentRunner", run_id: str) -> dict | None:
-        """The user's Put back (CL-329): each file changed while KOLONİ's run went on, as it was
+        """The user's Put back: each file changed while KOLONİ's run went on, as it was
         when the run started - where it is still as the run left it; one changed again since is
         refused, said. What was put back and what not; None: nothing waits. Blocking."""
         state = self._changed_state(run_id)
@@ -1218,8 +1220,8 @@ class ProofMixin:
 
     def _own_limit(self: "AgentRunner", ctx: Ctx, seconds: int) -> int:
         """A run of KOLONİ's own given `seconds` (a check's wait), held to the app's Longest command
-        where one is set - 0.1.11: a set one may be under such a wait - so that never more is asked
-        than a command may take (`plan_command` would refuse it)."""
+        where one is set (a set one may be under such a wait), so that never more is asked than
+        a command may take (`plan_command` would refuse it)."""
         return min(seconds, self.commands.longest(ctx.cid) or seconds)
 
     def _limit_of(self: "AgentRunner", ctx: Ctx, call_id: str, wait: int | None) -> int | None:
@@ -1245,10 +1247,10 @@ class ProofMixin:
 
     @staticmethod
     async def _tests_put_back(copy, was: dict, kept: dict) -> None:
-        """What the tests wrote in the Lead's copy (a report, a cache) is not the turn's work: put
-        back, as the Take-in check's is (`_check`) - never taken in, nor kept aside for the user.
-        shortcut: a run that was stopped leaves its files in the copy; put them back there too if
-        a kept copy is seen holding them."""
+        """What the tests wrote in the Orchestrator's copy (a report, a cache) is not the turn's
+        work: put back, as the Take-in check's is (`_check`) - never taken in, nor kept aside for
+        the user. shortcut: a run that was stopped leaves its files in the copy; put them back
+        there too if a kept copy is seen holding them."""
         if copy is None:
             return
         touched = await asyncio.to_thread(copy.moved_since, was)
@@ -1262,7 +1264,7 @@ class ProofMixin:
     ) -> None:
         """What was checked at the turn's end, under its answer: a "checked" message (one a
         turn, written again where there is one), its rows in `blocks`, which no agent is given.
-        Nothing where not `due` or the turn changed nothing (N1: unless the turn before still
+        Nothing where not `due` or the turn changed nothing (unless the turn before still
         failed - said again, `_still_failing`). Under Nothing: that it was not
         checked, and the last test run an agent made. A turn that never reached the gate: why."""
         if not due:
@@ -1403,7 +1405,7 @@ class ProofMixin:
 
     @staticmethod
     def _take_in_rows(session, run_id: str) -> list[Row]:
-        """Round 2, B2: what Take in's check of each sub-agent's work could not run, and why (a
+        """What Take in's check of each sub-agent's work could not run, and why (a
         part whose command cannot run just its files, one with none) - said here as on its card,
         never left out of a pass."""
         found = session.execute(
@@ -1421,7 +1423,7 @@ class ProofMixin:
 
     @staticmethod
     def _waiting_rows(session, found: list[Change]) -> list[Row]:
-        """One row an agent whose work waits in Ready for you: not what was checked."""
+        """One row for each agent whose work waits in Ready for you: it was not checked."""
         # (k-onceki-1: and one whose newer change of a path the project holds waits in a copy)
         waiting = list(
             dict.fromkeys(
