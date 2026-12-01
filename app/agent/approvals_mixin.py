@@ -1,7 +1,6 @@
-"""A CLI asking leave for a tool of its own: the card that asks the user, or the rule or Lead
-that answers instead (`_approve`, moved whole), and a question asked in words
-(`_ask_leave`) - `ApprovalsMixin`.
-"""
+"""A CLI asking leave for a tool of its own: the card that asks the user, or the rule or
+Orchestrator that answers instead (`_approve`), and a question asked in words (`_ask_leave`) -
+`ApprovalsMixin`."""
 
 import asyncio
 import json
@@ -112,9 +111,9 @@ CARD_CHARS = 20_000  # of a question asked in words (`_ask_leave`): longer, it i
 
 
 def _searched(tool: str, given: dict) -> str:
-    """The folder a CLI's own Grep or Glob looks in: its path, or the folder it works in -
-    and a Glob's pattern from there (a pattern is a path too; braces pick names as
-    wildcards do)."""
+    """The place a CLI's own Grep or Glob looks in: its `path`, or "." for the folder it works in.
+    For a Glob, the fixed part of its pattern (up to the first `*`, `?`, `[` or `{`) from there,
+    unless that is absolute or starts with `~`: a pattern is a path too."""
     start = given.get("path") if isinstance(given.get("path"), str) and given["path"] else None
     if tool != "Glob" or not isinstance(given.get("pattern"), str):
         return start or "."
@@ -129,16 +128,19 @@ def _searched(tool: str, given: dict) -> str:
 class ApprovalsMixin:
     # --- a CLI asking leave for a tool of its own -----------------------------
 
+    """The part of the agent runner that answers a CLI's request for leave to use a tool of its own:
+    a command, a write or a read, each held to the role's limits and the permission level."""
+
     async def _runs_as_patch(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", arguments: str
     ) -> bool:
-        """R175 (review): whether a patch Codex (or Copilot, B-389) runs as a command
-        (`model_native._heredoc_patch`) is asked about as that patch, file by file. Its shell
-        still starts, so only where every rule of a command that is not the user's word lets it
-        run, as `_approve` judges one: its role runs commands, 101's key is not in it, and
-        nothing makes it a card at every level (Codex's own reason, a folder out of the one it
-        works in, the search, web, copy, branch and night reasons). Else it is asked about as the
-        command it is."""
+        """Whether a patch that Codex (or Copilot) runs as a command (`model_native._heredoc_patch`)
+        is asked about as that patch, file by file (True), or as the command it is (False). Its
+        shell still starts, so True only where no rule of a command that is not the user's word
+        makes it a card, as `_approve` judges one: its role runs commands, it carries no reason of
+        the CLI's own, the turn's planted test key (the canary) is not in it, it names no folder out
+        of the one it works in (nor a share), and no search, web, working-copy, branch,
+        shared-install or night reason asks about it."""
         try:
             given = json.loads(arguments or "{}")
         except ValueError:
@@ -173,11 +175,25 @@ class ApprovalsMixin:
     async def _approve(  # noqa: C901
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch", arguments: str
     ) -> dict:
-        """Answer a permission prompt of a CLI working with its own tools: the role's
-        limits first, then the conversation's permission level, the user where it says so.
-
-        What is allowed goes back exactly as it came: what was approved is what runs.
-        """
+        """Answer a permission request of a CLI working with its own tools, as its protocol takes
+        it: allow (what is allowed goes back exactly as it came: what was approved is what runs) or
+        deny with words for the CLI. The role's limits first, then the conversation's permission
+        level, the user where it says so. A standing file one of its commands wrote unnamed is put
+        back before anything more is let run, and nothing is answered while a card of its turn asks
+        whether to keep one.
+        Refused with no card: a request KOLONİ cannot read; a tool use the CLI did not announce
+        (leave is given for an announced tool use only); a tool of a role run inside the CLI that
+        its role does not give; a call, other than a write, whose input carries the turn's planted
+        test key (the turn is stopped); a place the user kept out of a job done while they are away.
+        A tool of KOLONİ's own (`PREFIX`) is allowed: it is judged where it runs. A command that
+        names a folder to run in, from a CLI that does not report where its commands run, is a card
+        at every level.
+        A command goes to `_approve_command`, a write to `_approve_write`, any other tool to
+        `_approve_read`'s refusals. The output or end of a command it was let run
+        (`CLAUDE_SHELL_OUTPUT`) is allowed where the role runs commands. What is left, where the CLI
+        gives no reason of its own, is allowed unasked if it is a read of the CLI's own or the level
+        is Full auto (not in a job done while the user is away, nor for an Orchestrator that hands
+        code on); else the user is asked in words (`_ask_leave`)."""
         # K-yazma-denetimi: a standing file one of its commands wrote unnamed is put back
         # before anything more is let run (a hook, before `git commit`) - and nothing is
         # answered while a card of its turn asks whether to keep one.
@@ -425,7 +441,17 @@ class ApprovalsMixin:
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
     ) -> dict:
-        """`_approve`'s answer to a command of the CLI's own (`CLAUDE_RUNS`)."""
+        """`_approve`'s answer to a command of the CLI's own (`CLAUDE_RUNS`): allow, or deny with
+        the words the CLI is told. A command is judged as KOLONİ's own are, in the folder it runs in
+        where that is known: it is a card at every level where a reason of KOLONİ's own applies -
+        among them web access that is off, a search of a folder that holds a secret, a path it names
+        outside the folder or at a secret file, or one it may write that tells later turns what they
+        may do, a working-copy, branch or shared-install rule, a night's reason - or where the CLI
+        gives one itself; else the permission level decides, with Full auto's judge. Its paths and
+        addresses, where the CLI reports them, are judged too. A role that may not run commands is
+        refused; one started read-only is told to read with KOLONİ's tools. A no is final for this
+        call, in KOLONİ's own words. In a job done while the user is away the card is parked for
+        them and the CLI is told so."""
         judged_in(copy.root if copy is not None else None)  # (K-koloni-alan: its own tree)
         if not isinstance(given.get("command"), str) or not given["command"]:
             # (Its Monitor can watch other things than a command: those are not judged.)
@@ -635,9 +661,10 @@ class ApprovalsMixin:
         return allow
 
     def _close_asked_again(self: "AgentRunner", ctx: Ctx, call_id: str, command_id: str) -> None:
-        """A command its CLI asked about again for the same call (Copilot's own request after its
-        hook's, saying more: `CopilotNativeClient._permit`): it runs under the record of the second
-        ask, and the first is closed - approved, and never run under it."""
+        """Close the record of a command its CLI asked about a second time for the same call
+        (Copilot's own request after its hook's, saying more: `CopilotNativeClient._permit`): the
+        command runs under the record of the second ask, and the first is closed as interrupted - it
+        may have been approved, and is never run under it."""
         with self._factory() as session:
             row = session.get_one(Command, command_id)
             if row.status in ("proposed", "approved", "running"):
@@ -665,7 +692,20 @@ class ApprovalsMixin:
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
     ) -> dict:
-        """`_approve`'s answer to a write of the CLI's own (`CLAUDE_WRITES`)."""
+        """`_approve`'s answer to a write of the CLI's own (`CLAUDE_WRITES`): allow, or deny with
+        the words the CLI is told. Refused, nobody asked: by the role (`_write_by_role`); in a
+        working copy, a path outside the copy, one the copy leaves out, one shared with the project
+        or not of its part - the user is asked once, for what is in the copy, when its work is over;
+        a device, a stream, or a file with other hard links (as for KOLONİ's own write tools). A
+        path outside the project goes through `_native_outside`. Asked in words whatever the level:
+        a change of the CLI's own settings (`.claude`, `.mcp.json`, `.claude.json`), which decide
+        what it may do without asking. A file another agent holds is waited for, and the request is
+        refused if the file changed meanwhile (`_write_claim`). The change is asked about on a card
+        with its diff where the level is Ask, where a standing file (one that tells later turns what
+        they may do) asks at that level, or where the CLI gives a reason - in a working copy only
+        where it gives one; otherwise it is allowed and recorded when the CLI reports it done. A
+        change KOLONİ cannot work out as a diff is asked in words, or, outside the project at a
+        level that does not ask, allowed with no record of its own."""
         named = str(given.get("file_path") or given.get("notebook_path") or "")
         if (
             no := self._write_by_role(
@@ -861,7 +901,10 @@ class ApprovalsMixin:
         who: str,
         named: str,
     ) -> dict | None:
-        """`_approve_write`'s refusals by the role and the Lead's rule; None: none."""
+        """`_approve_write`'s refusals by the role and the Orchestrator's rule: a role with no write
+        tool, an agent started read-only (it writes with KOLONİ's write tools), and an Orchestrator
+        that hands code on (as for KOLONİ's own write tools). Returns the refusal as `deny` gives
+        it, or None where none applies."""
         if not any(name in ctx.tools for name in WRITE_TOOLS):
             self._note(
                 ctx,
@@ -896,8 +939,9 @@ class ApprovalsMixin:
         target: Path,
         relative: str,
     ) -> dict | None:
-        """`_approve_write`'s claim on the file: the refusal where it cannot be had, or was
-        changed while this request waited for it; None: claimed."""
+        """`_approve_write`'s claim on the file, as for KOLONİ's own write tools: a file another
+        agent holds is waited for. Returns the refusal where waiting would never end, or the file
+        changed while this request waited (the CLI must read it again); None: claimed."""
         asked_at = await asyncio.to_thread(copies.digest, target, follow=True)
         waiting: list[str] = []
         try:
@@ -957,8 +1001,14 @@ class ApprovalsMixin:
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
     ) -> dict | None:
-        """`_approve`'s refusals of any other tool, a read's above all: None where none
-        refuses it, and `_approve` goes on."""
+        """`_approve`'s refusals of any other tool, a read's above all: None where none refuses it,
+        and `_approve` goes on. Refused: a tool KOLONİ does not know (an MCP server of the user's, a
+        sub-agent), for a role not allowed both to run commands and to change files; in a working
+        copy, a read outside the copy (what the copy shares with the project may be read) or of
+        another part; outside the project, a path outside the folders it also works in, unless the
+        user allows it, and never what KOLONİ never opens; a Grep or Glob over a folder that holds
+        KOLONİ's own checkout or record, at every level, with the place to leave out. Then
+        `_secret_reads`."""
         if tool not in CLAUDE_READS and not (
             "run_command" in ctx.tools and any(name in ctx.tools for name in WRITE_TOOLS)
         ):
@@ -1077,8 +1127,12 @@ class ApprovalsMixin:
         deny: Callable[..., dict],
         inside: Callable[[str], tuple[Path, str | None]],
     ) -> dict | None:
-        """`_approve_read`'s secret files, each on the user's word: the refusal of the
-        first not allowed; None: all were."""
+        """`_approve_read`'s secret files, each on the user's word: a read of a secret file in the
+        folder the CLI works in is allowed only once the user says so, each time, for each one it
+        would open (`_ask_outside`). That covers its Read by path and its Grep by path, or over a
+        folder by each secret file there its `glob` could take, as the project's last look listed
+        them; Glob and LS, which only list names, are not asked. Returns the refusal for the first
+        one not allowed; None: all were."""
         if tool in CLAUDE_READS and tool not in ("Glob", "LS"):  # (those two only list names)
             # A secret in the folder it works in, as for KOLONİ's own read_file: read only
             # on the user's word, each time - each one it would open. Every read reaches here
@@ -1141,9 +1195,10 @@ class ApprovalsMixin:
         deny,
         question: str,
     ) -> dict:
-        """Ask the user in words about a tool KOLONİ cannot show as a diff or a command.
-        The question is shown whole; one too long for a card is refused, never cut short:
-        what is after the cut would be allowed unseen."""
+        """Ask the user in words (Allow or Deny) about a tool KOLONİ cannot show as a diff or a
+        command: allow, or deny with `LEAVE_REJECTED`. The question is shown whole; one too long for
+        a card (`CARD_CHARS`) is refused, never cut short: what is after the cut would be allowed
+        unseen."""
         cli = getattr(ctx.model, "command", "claude")
         name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]
         if len(question) > CARD_CHARS:
