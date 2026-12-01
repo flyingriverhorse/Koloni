@@ -6834,8 +6834,8 @@ class AgentRunner(
                     for one in first
                 )
             )
-        # KOLONİ opens no step the Orchestrator picks a role for - seen live, its runner watched
-        # the first group and opened them only once it was done.
+        # KOLONİ opens no step the Orchestrator picks a role for - the Orchestrator once watched
+        # the first group and opened them only after it was done.
         if picks := recipe_run.lead_picks(state):
             split += (
                 f". Open these now, beside the rest - not after them: {'; '.join(picks)} - "
@@ -7380,7 +7380,7 @@ class AgentRunner(
             if (wrote)
             else NOT_REPRODUCED
         )
-        self._not_checked[child.agent_id] = f"Not checked: {held['what']}"  # (stops, as declined)
+        self._not_checked[child.agent_id] = f"Not checked: {held['what']}"  # (its run stops)
         return [held]
 
     def _ran_held(self, session, child: Ctx, found: list | None) -> list[dict]:
@@ -8353,7 +8353,7 @@ class AgentRunner(
                 top[state["at"]] = {"agent": picks[word], "name": word, "score": score}
             state["picked"] = top[state["at"]]["agent"]
         elif entry["ok"] is False and word == "Try again":
-            state.setdefault("retried", []).append(entry["step"])  # (once, at Full auto)
+            state.setdefault("retried", []).append(entry["step"])
             state["here"].remove(entry)
         elif entry["ok"] is False and word == RUN_THERE and offer:
             # (The user's yes to that model: its next agent of the run is opened there.)
@@ -8984,7 +8984,7 @@ class AgentRunner(
                 "nobody)." + "".join(f"\n\n{one}" for one in (left, here, stays) if one)
             )
         if word == "Take in":
-            # (In a result only, the Orchestrator would take it for the Reviewer's words.)
+            # (In a result only, the Orchestrator would read it as the Reviewer's, not confirmed.)
             self._users_card(ctx, READY_FOR_YOU, FIX_FINDINGS if fix else word)
             return (
                 "\n\nThe user took the work in."
