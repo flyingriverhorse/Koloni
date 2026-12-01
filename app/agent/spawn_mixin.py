@@ -229,7 +229,7 @@ TEAM_DOES_IT = (
     "running commands): open them with spawn_agent ({roles}) - hand them the work, "
     "then report to the Orchestrator."
 )
-# A team's lead follows its stages in order - a default, not a recipe.
+# A team's lead is told to work in its stages' order - a default, not a recipe.
 STAGE_ORDER = (
     "Work in your team's stages, in order: {order}. Open a stage's roles and read "
     "their reports before the next stage's, passing a stage only when the work has "

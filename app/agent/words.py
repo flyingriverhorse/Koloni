@@ -93,7 +93,7 @@ ASKED_AGAIN = "asked again: its CLI's own request for it named more, and it ran 
 ANSWER_TOOLS = READ_TOOLS | {"recall", LOOKUP}
 
 # A role's own step limit is the user's safety stop - only the user lifts it (their
-# Continue on its kept card, a raised limit), never the Orchestrator's go on, at any level.
+# Continue on its kept card, a raised limit), never an agent's go on, at any level.
 NO_STEPS_LEFT = (
     "{name} is at its role's limit of {limit} steps{given}; more steps are the user's to give: "
     "ask them to {how}. Nothing was sent to it."
