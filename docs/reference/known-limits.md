@@ -383,7 +383,8 @@ opened, or the network), or never ends, for being slow or silent - a command at 
   command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits and money › More
   limits) does. With that emptied, nothing but your Stop ends it.
 - **In a job while you're away**, the same: the job's ceiling, or the night's end time, whichever comes first,
-  cuts it. With neither, nothing does.
+  cuts it. With neither, nothing does. Once you are back (**I'm back**, or a message of yours), neither holds for
+  a job's turn still at work then: only your **Stop** ends it.
 - In a To-do task's turn or a job while you're away, KOLONİ's own tests that wait for another of its test runs
   to free the machine do not count as stuck.
 - **A sub-agent** whose command hangs is not stopped as idle; its turn's limits above apply.

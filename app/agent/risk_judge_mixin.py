@@ -610,8 +610,9 @@ class RiskJudgeMixin:
         ("", None) - not judged; (`CARD`, record "risky") - its card; ("", record "refuse") - not
         run, its agent told so (`risk_judge.REFUSED`).
         Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's and a comparison's
-        side too) and in a job's at Full auto while its night runs or in its going-on turn
-        (`_away_full_auto`); not judged: any other turn, a line the user lets
+        side too) and in a job's at Full auto - while its night runs, in its going-on turn
+        (`_away_full_auto`), and still at work after its night ended (`_job_at_full_auto`: its
+        card the user's); not judged: any other turn, a line the user lets
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
         (`AppSettings.full_auto_judge`, read at each command), one that only reads (and an
@@ -660,7 +661,7 @@ class RiskJudgeMixin:
             if found != ("", None) and not takes:
                 return found
             watched = self._full_auto(ctx)
-            if not (watched or self._away_full_auto(ctx)):
+            if not (watched or self._away_full_auto(ctx) or self._job_at_full_auto(ctx)):
                 return found if takes else ("", None)  # (a level changed meanwhile: its card)
             lock = _lock(command, pushes)
             judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock)
@@ -731,6 +732,15 @@ class RiskJudgeMixin:
             return self._away_full_auto(ctx)
         with self._factory() as session:
             return away.gone_from(session, ctx.cid) is None
+
+    def _job_at_full_auto(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether this turn is a ☾ Away job's (`_away_jobs`) in a chat at Full auto now - also one
+        still at work after its night ended (I'm back, a message of the user's: nothing cuts
+        it), where `_away_full_auto` is False and its card is the user's (`_parker` None)."""
+        if ctx.run_id not in self._away_jobs:
+            return False
+        with self._factory() as session:
+            return session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
 
     def _in_its_copy(self: "AgentRunner", ctx: Ctx, root: Path) -> bool:
         """Whether `root` is the tree of the copy this turn works in, made - a job's is made as it

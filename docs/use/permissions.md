@@ -501,7 +501,10 @@ again there.) And a box under the switch lets it also run a harmful-looking comm
 [Check what I said first](#check-what-i-said-first).
 
 It looks at Full auto's commands in a chat you watch (a To-do task done in a chat too) and in a job while
-you're away (☾ Away) - not at **Ask before changes** or **Auto-edit files**. Since 0.1.11 it looks at
+you're away (☾ Away) - not at **Ask before changes** or **Auto-edit files**. Since 0.1.11 it also looks at
+those of a job still at work once you are back (**I'm back**, or a message of yours): its risky one waits
+for you on its card, never refused, and it reads your preferences and the project's rules there, not the
+chat you went away from. Since 0.1.11 it looks at
 KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named
 ([Checked › Asking](checked.md#asking)): its risky one is its card (or refused, where you chose
 Refuse and go on), or parked at night, as an agent's.

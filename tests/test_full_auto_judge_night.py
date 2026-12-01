@@ -19,15 +19,16 @@ from app.agent.ctx import Ctx
 from app.db.away_models import Parked
 from app.db.judge_models import JudgeAllowed
 from app.db.models import Command
+from app.judge import risk_judge
 from app.nights import parked
 from app.shell.commands import DELETES_THROUGH_LINKS, KILLS_BY_NAME, SHARED_GIT
 from tests.conftest import scaled
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import edit
+from tests.test_agent_writes import edit, write
 from tests.test_away_branch_scenarios import repo  # noqa: F401  (a fixture)
-from tests.test_away_park import call_result
+from tests.test_away_park import call_result, commands_in
 from tests.test_away_scenarios import ended, night, proposed_in, to_do
 from tests.test_away_waiting import decide, waiting
 from tests.test_backlog_auto import until
@@ -499,3 +500,155 @@ def test_a_going_on_turn_after_the_night_is_judged_and_its_risky_is_a_live_card(
     until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
     assert executor.started == [] and len(parked_rows(client)) == 1
     assert ["rm -rf dist" in one for one in asked_of(judge)] == [False, True]
+
+
+# --- a job's turn still at work after the night ended ----------------------------------------
+# (I'm back, or a message of the user's, ends the night but not the job's turn: no night, no
+# going-on turn - its commands are judged all the same, and a card is the user's, not parked)
+
+GEN = "python gen.py"
+RUNS_IT = "It runs a script an agent wrote."
+
+
+def back_mid_job(judging, wait_run, project_dir, gate, verdicts, scripts=(), **more):
+    """A chat at `mode` (Full auto) puts one job on To-do and the user goes away; the job writes
+    gen.py, and its next step - `line` (`GEN`) - is held while the user comes back (`by`: "back",
+    I'm back; "message", a message of theirs in the chat they went away from), then let go: its
+    command comes after the night. `off`: Full auto's judge switched off first; `risky`: what
+    the judge's "risky" does ("refuse": Refuse and go on). (client, judge, executor, pid, the
+    job's chat)."""
+    line, by = more.get("line", GEN), more.get("by", "back")
+    steps = [to_do(ONE), text("on your To-do"), write("gen.py", "print(1)\n")]
+    steps += [gate.step(cmd(line, id="k1")), *([text("welcome back")] if by == "message" else [])]
+    client, _lead, judge, executor = judging([*steps, text("one done")], verdicts, list(scripts))
+    if more.get("off"):
+        assert client.patch(
+            "/api/settings", json={"full_auto_judge": False}, headers=OWN
+        ).is_success
+    mode, risky = more.get("mode", "full_auto"), more.get("risky")
+    pid, cid, run_id = go(client, project_dir, GONE_WORDS, mode=mode, risky=risky)
+    wait_run(client, cid, run_id)
+    gone = client.post(
+        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
+    )
+    assert gone.status_code == 200, gone.text
+    gate.wait_partial()
+    found = night(client, pid)
+    assert found["status"] == "running", found
+    if by == "back":
+        back = client.post(f"/api/away/{found['id']}/back", headers=OWN)
+        assert back.status_code == 200, back.text
+    else:
+        later = client.post(
+            f"/api/conversations/{cid}/messages", json={"content": "I'm here"}, headers=OWN
+        )
+        assert later.status_code in (200, 201), later.text
+        wait_run(client, cid, later.json()["run"]["id"])
+    assert night(client, pid)["status"] == "ended"
+    gate.release()
+    return client, judge, executor, pid, found["jobs"][0]["conversation_id"]
+
+
+def row_of(client, job_cid, line):
+    """The job's command of `line`, once it is on record and no longer only approved."""
+    return until(
+        lambda: next(
+            (
+                one
+                for one in commands_in(client, job_cid)
+                if one["command"] == line and one["status"] != "approved"
+            ),
+            None,
+        )
+    )
+
+
+def asked_about(judge, line):
+    return [one for one in asked_of(judge) if f'"command": "{line}"' in one]
+
+
+@pytest.mark.parametrize("by", ["back", "message"])
+def test_a_jobs_line_after_the_night_is_judged_and_its_risky_is_the_users_card(
+    judging, wait_run, project_dir, gate, by
+):
+    client, judge, executor, pid, job_cid = back_mid_job(
+        judging, wait_run, project_dir, gate, [said("risky", RUNS_IT)] * 6, by=by
+    )
+    row = row_of(client, job_cid, GEN)
+    assert (row["status"], (row["judged"] or {}).get("verdict")) == ("proposed", "risky"), row
+    assert row["judged"]["why"] == RUNS_IT and row["danger"] == f"KOLONİ's judge: {RUNS_IT}"
+    (prompt,) = asked_about(judge, GEN)
+    assert "print(1)" in prompt  # (the program the agent wrote, shown to it)
+    assert parked_rows(client) == [] and executor.started == []  # (a live card: not parked)
+    assert client.post(f"/api/commands/{row['id']}/reject", headers=OWN).status_code == 200
+    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    assert executor.started == [] and len(asked_about(judge, GEN)) == 1
+
+
+def test_a_jobs_risky_after_the_night_is_never_refused(judging, wait_run, project_dir, gate):
+    # (Refuse and go on is for a turn the user watches: a job's risky is the user's card)
+    client, judge, executor, pid, job_cid = back_mid_job(
+        judging, wait_run, project_dir, gate, [said("risky", RUNS_IT)] * 6, risky="refuse"
+    )
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
+    row = row_of(client, job_cid, GEN)
+    assert (row["status"], (row["judged"] or {}).get("verdict")) == ("proposed", "risky"), row
+    assert parked_rows(client) == [] and executor.started == []
+    assert client.post(f"/api/commands/{row['id']}/reject", headers=OWN).status_code == 200
+    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    told = call_result(client, job_cid, "k1")
+    assert risk_judge.REFUSED not in told and not told.startswith(parked.said(GEN, ".")), told
+    assert executor.started == [] and len(asked_about(judge, GEN)) == 1
+
+
+def test_a_jobs_line_after_the_night_runs_on_the_judges_fine(judging, wait_run, project_dir, gate):
+    client, judge, executor, pid, job_cid = back_mid_job(
+        judging, wait_run, project_dir, gate, [said("fine", RUNS_IT)] * 6, [Script([])]
+    )
+    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    ((line, cwd),) = executor.started
+    assert line == GEN and os.path.realpath(cwd) != os.path.realpath(project_dir)
+    (row,) = [one for one in commands_in(client, job_cid) if one["command"] == GEN]
+    assert row["status"] == "exited" and (row["judged"] or {}).get("verdict") == "fine", row
+    assert len(asked_about(judge, GEN)) == 1 and parked_rows(client) == []
+
+
+def test_a_jobs_line_after_the_night_at_ask_is_its_levels_card_unjudged(
+    judging, wait_run, project_dir, gate
+):
+    client, judge, executor, pid, job_cid = back_mid_job(
+        judging, wait_run, project_dir, gate, [said("fine")] * 6, mode="ask"
+    )
+    row = row_of(client, job_cid, GEN)
+    assert (row["status"], row["judged"]) == ("proposed", None), row
+    assert asked_about(judge, GEN) == [] and executor.started == []
+    assert client.post(f"/api/commands/{row['id']}/reject", headers=OWN).status_code == 200
+    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    assert asked_about(judge, GEN) == []
+
+
+def test_a_jobs_plain_delete_after_the_night_keeps_the_lists_card_unjudged(
+    judging, wait_run, project_dir, gate
+):
+    # (the judge decides a job's delete in its copy only while its night runs, or in its going-on
+    # turn: after the night the list's card stays, now the user's)
+    client, judge, executor, pid, job_cid = back_mid_job(
+        judging, wait_run, project_dir, gate, [said("fine")] * 6, line="rm -rf docs"
+    )
+    row = row_of(client, job_cid, "rm -rf docs")
+    assert (row["status"], row["judged"]) == ("proposed", None), row
+    assert row["danger"] == "Deletes files or disks." and parked_rows(client) == []
+    assert asked_of(judge) == [] and executor.started == []
+    assert client.post(f"/api/commands/{row['id']}/reject", headers=OWN).status_code == 200
+    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    assert asked_of(judge) == []
+
+
+def test_a_jobs_line_after_the_night_with_the_judge_off_runs_unjudged(
+    judging, wait_run, project_dir, gate
+):
+    client, judge, executor, pid, _job_cid = back_mid_job(
+        judging, wait_run, project_dir, gate, [said("risky")] * 6, [Script([])], off=True
+    )
+    until(lambda: night(client, pid)["jobs"][0]["state"] == "done")
+    assert [line for line, _cwd in executor.started] == [GEN] and asked_of(judge) == []
