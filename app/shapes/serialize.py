@@ -125,7 +125,7 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "output": command.output if live_output is None else live_output,
             "output_truncated": command.output_truncated,
             "timeout_seconds": command.timeout_seconds,
-            # (Y2: none where an agent wrote its program, or a file it reads (N9) - it would not
+            # (None where an agent wrote its program, or a file it reads - it would not
             # cover it, and runs once; nor on Full auto's judge's card: a rule would not let it by
             # the judge; nor on a "Use it?" card: Use it makes the line the user's, no chat rule;
             # nor where KOLONİ's gate gave its call a reason - a copy's, a branch's, a night's, an
@@ -139,8 +139,8 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             or (bool(_why_asked(command)) and command.asked_reason != "rule")
             else suggest_prefix(command.command),
             "web_off": command.web_off,
-            # The card's reason, a send-off's too (R118: `danger` alone left a push's empty), and
-            # one its call was given (R125: a branch switch, a copy's link - `why_asked`).
+            # The card's reason, a send-off's too (else `danger` alone left a push's empty), and
+            # one its call was given (a branch switch, a copy's link - `why_asked`).
             # (Said on its card alone, while it waits: so a live event and a reload say the same.)
             "danger": harms(with_cwd(command.command, command.cwd))
             or _why_asked(command)

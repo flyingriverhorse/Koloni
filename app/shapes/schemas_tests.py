@@ -26,7 +26,7 @@ class RunsNowOut(BaseModel):
     from, and the CI lines they approved (not shown). It is read with no turn: a workflow changed
     in a turn is not seen. With no map, a kept command's folder is as it is kept."""
 
-    # K-buyuk-proje: the user's own test command by part of the project map ("./" the root part,
+    # The user's own test command by part of the project map ("./" the root part,
     # "sub/" another; "" their "no test" there) - run before what the Orchestrator named there.
     test_commands: dict[str, str]
     ci_commands: dict | None = Field(None, exclude=True)

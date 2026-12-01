@@ -49,7 +49,7 @@ class AppSettingsOut(Out):
     lead_work: LeadWork
     suggest_tasks: bool
     suggest_tier: Tier
-    # When you're asked: Full auto's judge, its box for your words (§8), its "risky"; the old
+    # When you're asked: Full auto's judge, its box for your words, its "risky"; the old
     # choice "judge" lets the box work unmeasured (`judge.words_on`) - read only.
     full_auto_check: FullAutoCheck
     full_auto_judge: bool
@@ -59,11 +59,11 @@ class AppSettingsOut(Out):
     when_away: WhenAway
     away_minutes: int
     spawn_approval: SpawnApproval
-    # Whether a delete KOLONİ checked is disposable goes without a card (coordination §4).
+    # Whether a delete KOLONİ checked is disposable goes without a card.
     disposable_deletes: bool
     # The longest a command (KOLONİ's own test runs too) may take, in minutes; 0: no limit.
     longest_command: int
-    # Whether commands see secret files as denied or empty; whether a test key is planted (101).
+    # Whether commands see secret files as denied or empty; whether a test key is planted.
     hide_secrets: bool
     canary: bool
     # When the work is done (`app.checked.proof`): what KOLONİ checks after a turn that changed
@@ -75,7 +75,7 @@ class AppSettingsOut(Out):
     stronger_model: bool
     git_commit: bool
     check_kinds: dict[str, bool] = {}
-    # S3: a change this big is read by the Reviewer (lines added and removed, files: of code,
+    # A change this big is read by the Reviewer (lines added and removed, files: of code,
     # config and screens) - `proof.BIG_LINES` / `BIG_FILES` (proof imports what imports this
     # module: the same numbers, held equal by a test), said where After a change is chosen.
     review_lines: int = 80
@@ -103,7 +103,7 @@ class AppSettingsOut(Out):
     # project's day summary is sent at (None: never).
     notify_desktop: bool
     day_note_at: str | None
-    # A new chat starts with (slice 4): its level, Plan first, its model (null: the Models page's
+    # A new chat starts with: its level, Plan first, its model (null: the Models page's
     # first; a provider gone since stays, as the Judge model's) and "Orchestrator model: automatic".
     new_chat_mode: PermissionMode
     new_chat_plan_first: bool
@@ -147,16 +147,16 @@ class AppSettingsPatch(BaseModel):
     away_minutes: int | None = Field(default=None, ge=0, le=MAX_AWAY_MINUTES, strict=True)
     spawn_approval: SpawnApproval | None = None
     disposable_deletes: bool | None = None
-    # Minutes, 1 to a day; 0: no limit (the user, 30 Nov: "whoever needs a limit sets one").
+    # Minutes, 1 to a day; 0: no limit (whoever needs a limit sets one).
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
     canary: bool | None = None
     after_change: AfterChange | None = None
-    # k-canli-016: 1 to 10, or "until" (null too) - until it passes.
+    # 1 to 10, or "until" (null too) - until it passes.
     fix_rounds: Annotated[int, Field(ge=1, le=10, strict=True)] | Literal["until"] | None = None
     stronger_model: bool | None = None
     git_commit: bool | None = None
-    # S5a: the kinds switched, merged into what is saved (a kind left out keeps its switch).
+    # The kinds switched, merged into what is saved (a kind left out keeps its switch).
     check_kinds: dict[CheckKind, bool] | None = None
     # A number as such: not `true`, not "5".
     monthly_budget: float | None = Field(
@@ -189,7 +189,7 @@ class AppSettingsPatch(BaseModel):
 
 # What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings and their
 # read-only carrier - but a chat keeps its own Test and review changes (`after_change`, "on" /
-# "off": S10), and is refused slice 48's old switch besides.
+# "off"), and is refused the old `lead_hands_code` switch besides.
 _APPS = frozenset({*AppSettingsPatch.model_fields, "full_auto_check"})
 NOT_OWN = {
     "project": _APPS,

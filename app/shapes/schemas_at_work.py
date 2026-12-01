@@ -33,11 +33,11 @@ class MessageIn(BaseModel):
     new_topic: bool = False
     # The user's word to start it though KOLONİ is over this month's budget.
     over_budget: bool = False
-    # The files added to it (slice 85b), by id: this conversation's, not sent before.
+    # The files added to it, by id: this conversation's, not sent before.
     attachments: list[str] = Field(default=[], max_length=10)  # attachments.MAX_FILES
-    # "Save these to the project too" (slice 23): into docs/attachments/, no card.
+    # "Save these to the project too": into docs/attachments/, no card.
     save_to_project: bool = False
-    # D2 (0.1.11), Send now: into the turn at work, its Orchestrator reads it in it - the
+    # Send now: into the turn at work, its Orchestrator reads it in it - the
     # user's own word, from the app's own page; where that turn takes none, queued, with why.
     now: bool = False
     # The level the page's box showed as Send was pressed: a chat above it takes nothing (409).
@@ -50,7 +50,7 @@ class PostMessageOut(BaseModel):
 
     message: MessageOut
     run: RunOut
-    # D2: why a message sent now waits in the queue instead (`AtWorkMixin.takes_word`).
+    # Why a message sent now waits in the queue instead (`AtWorkMixin.takes_word`).
     queued_why: str | None = None
 
 
@@ -60,8 +60,8 @@ class TellIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     words: str = Field(min_length=1, max_length=4000)
-    # B-164: to the Orchestrator instead, about the agent - one whose CLI hears nothing while it
-    # works (Copilot's, agy's own; the user's answer 2, 25 Nov).
+    # To the Orchestrator instead, about the agent - one whose CLI hears nothing while it
+    # works (Copilot's, agy's own).
     to_lead: bool = False
 
 

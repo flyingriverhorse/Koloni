@@ -19,7 +19,7 @@ class AwayGoIn(BaseModel):
     until: str | None = None  # HH:MM; null: no time limit
     money: float | None = Field(default=None, ge=0)  # null: no money limit
     kept_out: list[str] = Field(default=[], max_length=20)
-    # "Your word for tonight" (0.1.11): the user's own, read by each job and by the night's judge.
+    # "Your word for tonight": the user's own, read by each job and by the night's judge.
     word: str | None = Field(default=None, max_length=2000)
 
 
@@ -73,12 +73,12 @@ class AwayJobOut(BaseModel):
     conversation_id: str | None = None
     state: Literal["planned", "next", "working", "waits", "done", "failed", "stopped"] = "planned"
     why: str | None = None
-    # The Scout's view (slice 52b), as on its task.
+    # The Scout's view, as on its task.
     assessment: str | None = None
     # Its work kept for the user's Take in: the kept copies, and the files in them.
     kept: list[str] = []
     files: list[str] = []
-    # The files of its work the user took into the project (B-123) - or discarded, all of it.
+    # The files of its work the user took into the project - or discarded, all of it.
     taken: list[str] = []
     discarded: list[str] = []
     # The files another done job of the night changed too: joined line by line at Take in.
@@ -88,10 +88,10 @@ class AwayJobOut(BaseModel):
     asks: list[AwayAsk] = []
     # What its reviews last said, as far as its agents reported: "Reviewer: no findings".
     checks: list[str] = []
-    # What it does right now, while it works (slice 84d's words): "Coder · editing a.py".
+    # What it does right now, while it works: "Coder · editing a.py".
     now: str | None = None
     spent: float | None = None
-    # 0.1.9: how it works on the project - in a copy, on a branch, pushed in the morning too -
+    # How it works on the project - in a copy, on a branch, pushed in the morning too -
     # and why in a copy where git is there; its branch once its turn ended.
     mode: Literal["copy", "branch", "push"] | None = None
     mode_why: str | None = None
