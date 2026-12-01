@@ -368,8 +368,8 @@ class SlotsMixin:
         if tell:
             self._tell_waits(ctx, asked)
         self._step_aside(ctx)
-        # Without this, a Lead that asked the user would stand "working" for as long as
-        # the user was away. One at work that waits for the user's word is "waiting", as one
+        # Without this, an Orchestrator that asked the user would stand "working" for as long
+        # as the user is away. One at work that waits for the user's word is "waiting", as one
         # that waits for its sub-agents is - and at work again once it has the word and a
         # place. (Not with `back` False: the sub-agent's wait that follows says "waiting" itself.)
         # shortcut: a message to it meanwhile is routed as to one waiting on sub-agents

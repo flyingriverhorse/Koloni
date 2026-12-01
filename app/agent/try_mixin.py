@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 TESTER = "Tester"
 FIXER = "Orchestrator"
-TRY_CALL = f"{proof.PROOF_CALL}try_"  # (KOLONİ's own calls: never sent to a model as the Lead's)
+TRY_CALL = f"{proof.PROOF_CALL}try_"  # (KOLONİ's calls: not sent to a model as the Orchestrator's)
 TRY_ASK = (
     "KOLONİ opened you at the end of a turn to try its change as a user would. The project's "
     "preview runs at {url}. Open it with browser_open, go through what the user's request "

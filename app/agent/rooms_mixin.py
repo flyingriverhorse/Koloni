@@ -56,7 +56,7 @@ if TYPE_CHECKING:
 # The line, as the lead writes it: plain or in bold.
 SAY_LINE = re.compile(r"^\*{0,2}Say:\*{0,2}\s*(.+)$")
 
-# What the chat is told once, a Codex Lead in native mode at a chat with a recipe: it
+# What the chat is told once, a Codex Orchestrator in native mode at a chat with a recipe: it
 # may open the team's roles over MCP, and then the recipe runs - only it often does not.
 CODEX_NATIVE_NO_RECIPE = (
     "Codex in native mode often does the work itself instead of running "
@@ -73,7 +73,7 @@ ROLE_REJECTED = (
 
 def _taken(session: Session, role: Role) -> str:
     """What an agent that would make a role of a name already taken is told."""
-    if is_team_lead(session, role):  # (no agent is opened in one yet)
+    if is_team_lead(session, role):  # (its agent is opened only once its team starts)
         return (
             f"there is already a role named {role.name}: a team's coordinator - "
             f"{LEADS_LATER}. Make no role for it"
@@ -292,7 +292,7 @@ class RoomsMixin:
                 raise ToolError(_taken(session, existing))
             if known and (taken := knows.folder_taken(session, project_id, known)):
                 raise ToolError(taken)  # (and its knowledge's folder)
-            # In no team: put in the chat's, the Lead would get round the teams the
+            # In no team: put in the chat's, the Orchestrator would get round the teams the
             # user chose with a role of any tools; the user puts it in one on the Agents page.
             held = chat_teams(session, session.get_one(Conversation, ctx.cid)).teams
             role = Role(
@@ -304,7 +304,7 @@ class RoomsMixin:
                 kind=landing_kind(session, "plan") if known else landing_kind(session),
             )
             if known:  # (the chat's project's knowledge; in a chat with no folder, every
-                # project's, as an expert's was before)
+                # project's, as an expert's from before the Knowledge page is)
                 row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
                 session.add(row)
                 session.flush()

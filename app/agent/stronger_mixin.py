@@ -297,7 +297,7 @@ class StrongerMixin:
             )
         elif not still and held.handed:
             held.passed_by_stronger = True  # (its recipe's row still says findings were left)
-            # (held before, at the Lead's end: never inside Ready for you, which asks nothing while
+            # (held before, at the end gate: never inside Ready for you, which asks nothing while
             # held - it asks now, these checks standing for it; not while a look
             # still holds the fixed work - `_on_hold`; nor while a kind's check of it
             # still fails - its tests are all the stronger model's rounds ran again)
@@ -370,8 +370,8 @@ class StrongerMixin:
             self._held_back[ctx.run_id] = ON_HOLD
         elif held.verdict != "HOLD" and self._held_back.get(ctx.run_id) in LET_GO:
             # (the look lets it go - or, held for its tests, a later pass ran every test command
-            # to a pass, the Lead having changed it; failing tests, fewer of them or a kind's
-            # failing check still keep it out, and so does a tests row that is no pass)
+            # to a pass, the Orchestrator having changed it; failing tests, fewer of them or a
+            # kind's failing check still keep it out, and so does a tests row that is no pass)
             was = self._held_back[ctx.run_id]
             tests = [one["state"] for one in held.rows if one["kind"] == "tests"]
             unseen = was in (TESTS_FAILING, TESTS_REMOVED) and (
@@ -380,7 +380,7 @@ class StrongerMixin:
             if (kept := self._still_kept(held)) or unseen:
                 self._held_back[ctx.run_id] = kept or was
                 return
-            del self._held_back[ctx.run_id]  # (held at the Lead's end: never inside Ready for you)
+            del self._held_back[ctx.run_id]  # (held at the end gate: never inside Ready for you)
             self._mark_ready(ctx, held)
             await self._ready_at_end(ctx)
 
@@ -930,7 +930,7 @@ class StrongerMixin:
             fixing = (was := self._proofs.get(ctx.run_id)) is not None and was.rounds > rounds
             back = self._rows_to(ctx, "Ask for changes", "", anew=False) if fixing else ""
             return f"\n\n{said}" + (FIX_IN_RECIPE.format(back=back) if back else "")
-        if was := self._proofs.get(ctx.run_id):  # (not again at the Lead's end, `_proof_left`)
+        if was := self._proofs.get(ctx.run_id):  # (not again at the end gate, `_proof_left`)
             self._mark_ready(ctx, was)
         if held := self._recipe_held(ctx, rows) or self._held_back.get(ctx.run_id):
             self._held_back[ctx.run_id] = held

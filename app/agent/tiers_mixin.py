@@ -71,7 +71,7 @@ REFUSED_LAST = " - it was this provider's only model, so no tier uses it now"
 # tier above the one it ran on may be picked for its role. Advice: nothing is switched.
 ONE_TIER_UP = "One tier up: {provider} · {model} ({tier}) - {how}."
 
-# After the last round a check may go back to the Lead at Full auto, the
+# After the last round a check may go back to the Orchestrator at Full auto, the
 # same advice names the way: a new agent of the role, one tier up (a tier is the user's own
 # ladder: no card for it), in a copy of its own. Nothing is opened by KOLONİ itself.
 REOPEN_UP = (
@@ -137,8 +137,8 @@ class TiersMixin:
                 return ctx
             asking, mode = self._on(session, ctx, *fast)
             project_id = conversation.project_id
-        # The map started with the turn (`_map_start`), a little while; shielded,
-        # so a Stop here leaves it to the Lead's brief. shortcut: not ready by then, the facts
+        # The map started with the turn (`_map_start`), a little while; shielded, so a Stop
+        # here leaves it to the Orchestrator's brief. shortcut: not ready by then, the facts
         # name no part; wait longer if a big project's parts are seen missing.
         parts_map = None
         if (making := self._map_tasks.get(ctx.run_id)) is not None:
@@ -298,7 +298,7 @@ class TiersMixin:
                 later(WAITS_SECONDS, self._show_waits, ctx.cid, title)
                 waiting = self._users_awaited[ctx.cid] = []
             if any(asked is one for *_told, one in waiting):
-                return  # (told again by the Lead that gave it up before its notice)
+                return  # (told again by the Orchestrator that gave it up before its notice)
             question = any(asked is one for one in self._answers.values())
             who = ctx.name if ctx.depth and ctx.name else title_of(ctx.role)
             waiting.append((who, question, asked))

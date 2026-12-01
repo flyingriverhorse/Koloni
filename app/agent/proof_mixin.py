@@ -60,15 +60,15 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# KOLONİ's own test call on the Lead's answer: left out of every agent's history (`ContextMixin.
-# _history_calls`) - a call added to an answer after the fact would have Anthropic's replay drop
-# that answer's signed thinking. The Lead hears the result in the nudge; a later turn, from the
-# record (`ledger.of_turn`'s "last tests": the Command is the Lead's).
+# KOLONİ's own test call on the Orchestrator's answer: left out of every agent's history
+# (`ContextMixin._history_calls`) - a call added to an answer after the fact would have Anthropic's
+# replay drop that answer's signed thinking. The Orchestrator hears the result in the nudge; a
+# later turn, from the record (`ledger.of_turn`'s "last tests": the Command is the Orchestrator's).
 PROOF_CALL = proof.PROOF_CALL
-# A turn the user watches waits at most this
-# long for the tests at its end - all its test commands, and another turn's run before them; past
-# it they are stopped and said not waited for. An Away job's and a To-do task's turn
-# wait to the commands' own limit (the app's longest command), each command.
+# A turn the user watches waits at most this long for the tests at its end - all its test
+# commands, and another turn's run before them; past it they are stopped and said not waited for,
+# but a whole suite that may go on after the answer goes on (`_go_on_tests`). An Away job's and a
+# To-do task's turn wait to the commands' own limit (the app's longest command), each command.
 END_WAIT_SECONDS = 120
 # How long Put back's kept folder of a run stays, unclicked (or its chat deleted).
 KEPT_DAYS = 3
@@ -129,7 +129,7 @@ class Proof:
     failing_now: frozenset[str] = frozenset()
     # ...and the stronger models' rounds: one ceiling for the turn's rounds in all.
     stronger_rounds: int = 0
-    # `BeforeMixin`: where a run of KOLONİ's goes instead of the Lead's work (the old code's
+    # `BeforeMixin`: where a run of KOLONİ's goes instead of the Orchestrator's work (the old code's
     # throwaway copy; None: the work); and the failing tests that were failing before the turn.
     place: Workspace | None = None
     before_ids: list[str] = field(default_factory=list)
@@ -216,8 +216,8 @@ class Proof:
     # And the tests it changed without leave: no "New tests" of the turn.
     judging: bool = False
     loosened: list[str] = field(default_factory=list)
-    # What Ready for you's pass (first, on the recipe's copy) checked - the Lead's
-    # calls then, the change records then, and whose work it was (the Lead's and its recipe's
+    # What Ready for you's pass (first, on the recipe's copy) checked - the Orchestrator's calls
+    # then, the change records then, and whose work it was (the Orchestrator's and its recipe's
     # agents'): the end gate looks again after a call since or a change of anyone else's.
     ready_calls: int | None = None
     ready_seen: dict[str, tuple[str, str | None]] = field(default_factory=dict)
@@ -240,8 +240,8 @@ class Proof:
 
 class ProofMixin:
     # The gate's steps, run in order: the first nudge ends the pass.
-    # (The live try before the ask for a test - an answer to that ask with a reason
-    # and no call ends the turn, and the try was never made.)
+    # (The live try before the ask for a test: an answer to that ask with a reason and no
+    # call ends the turn - else the try would never be made.)
     PROOF_STEPS: tuple[str, ...] = (
         "_proof_tests",
         "_proof_kinds",

@@ -98,9 +98,9 @@ MESSAGE_WENT = {
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
 TURN_ENDING = "{name}'s turn is ending; try again once it has finished"
 
-# What a recipe's runner is told with where its recipe is (else a Lead asks mid-recipe whether
-# to copy the work into the project, then ends its turn).
-# (Seen live: in Manual a Lead reviewed the work itself instead of running the chosen recipe.)
+# What a recipe's runner is told with where its recipe is (else an Orchestrator asks mid-recipe
+# whether to copy the work into the project, then ends its turn). (Seen live: in Manual an
+# Orchestrator reviewed the work itself instead of running the chosen recipe.)
 RECIPE_RULES = (
     "Work a chosen team's recipe covers runs through the recipe: open its step's "
     "roles - never do a step's work (writing, reviewing, testing) yourself in its "
@@ -119,7 +119,7 @@ RECIPE_RULES = (
 MAX_MESSAGES_PER_TURN = 30
 
 log = logging.getLogger(__name__)
-# The stored recipes that no longer read, each said once (read at every Lead step).
+# The stored recipes that no longer read, each said once (read at every Orchestrator step).
 _UNREAD: set[str] = set()
 
 
@@ -268,7 +268,7 @@ class TalkMixin:
                 roles = [role for role in list_roles(session) if not closed(role, door, named)] + [
                     lead for _r, _t, lead in self._rows(session, ctx.cid) if lead and not ctx.depth
                 ]
-            # Lead decides: the Lead at its own work picks the chat's teams.
+            # Orchestrator decides: the Orchestrator at its own work picks the chat's teams.
             may = [] if self._no_pick(ctx, conversation) else pickable(session)
             pick = (
                 [
@@ -286,7 +286,7 @@ class TalkMixin:
                 if may
                 else []
             )
-            # ☾ Away: the Lead at the user's own turn may offer them to go away.
+            # ☾ Away: the Orchestrator at the user's own turn may offer them to go away.
             away_tool = [offer_schema()] if self._no_away(session, ctx) is None else []
             # Read at every step, like the roles: what the user unticks is gone at once.
             team = (
@@ -375,12 +375,12 @@ class TalkMixin:
         if files:
             schemas = self._offered_files(schemas, off)
         if ctx.part or ctx.depth == 0 and self._map_told(ctx):
-            # spawn_agent's folder: only with parts to name (the Lead's brief lists
-            # them): a project of one part is offered spawn_agent as it was.
+            # spawn_agent's folder: only with parts to name (the Orchestrator's brief lists
+            # them); a project of one part is offered spawn_agent without it.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["folder"] = FOLDER_PROPERTY
         if self._no_branch_here(ctx) is None:
-            # spawn_agent's on_branch: only where it can be had - offered as it was elsewhere.
+            # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
         self._at_work_offered(ctx, schemas)  # (background, stop_agent)
@@ -413,7 +413,8 @@ class TalkMixin:
         """In a recipe's step (`Door.step`), tell spawn_agent where the recipe is: the step now,
         the roles refused in this turn that the step does not name, and, while the recipe runs,
         its rules (`RECIPE_RULES`)."""
-        # Where the chat's recipes are, read at every step as the roles are.
+        # Where the chat's recipes are, read at every step as the roles are - and the roles
+        # refused in this turn, else one of them is asked for again first.
         refused = sorted(
             role
             for role in self._refused_roles.get(ctx.run_id, ())
@@ -537,9 +538,9 @@ class TalkMixin:
                 continue
             # One that is answering somebody is, for everyone else, still what it was.
             status = self._answering.get(agent_id, status)
-            # One that waits for the user's word alone is shown "waiting", but
-            # for a message it is at work as before - a note for its next step, or steered
-            # through a CLI's door; "answer" would leave a CLI Lead out of reach while it asks.
+            # One that waits for the user's word alone is shown "waiting", but for a message it
+            # is at work as before - a note for its next step, or steered through a CLI's door;
+            # "answer" would leave an Orchestrator on a CLI out of reach while it asks.
             if status == "waiting" and self._asks.get(agent_id) and not self._out.get(agent_id):
                 status = "running"
             if status in ("completed", "failed"):
