@@ -1,5 +1,4 @@
-"""What a project's end check runs now, as the project is served (`ProjectOut.test_runs`) - beside
-`app.schemas`, which is at its size limit."""
+"""What a project's end check runs now, as the project is served (`ProjectOut.test_runs`)."""
 
 import logging
 from typing import Any, TypedDict, cast
@@ -22,10 +21,10 @@ class RunNow(TypedDict):
 
 
 class RunsNowOut(BaseModel):
-    """Slice 3b: the project's one list of test runs (`proof.test_runs`), read as it is served - the
-    page says what runs by it, never by a list of its own - with the user's map commands it is
-    read from, and the CI lines they approved (not shown). No turn: a workflow changed in one is
-    not seen; no map: a kept command's folder as it is kept."""
+    """The project's one list of test runs (`proof.test_runs`), read as it is served - the page
+    says what runs by it, never by a list of its own - with the user's map commands it is read
+    from, and the CI lines they approved (not shown). It is read with no turn: a workflow changed
+    in a turn is not seen. With no map, a kept command's folder is as it is kept."""
 
     # K-buyuk-proje: the user's own test command by part of the project map ("./" the root part,
     # "sub/" another; "" their "no test" there) - run before what the Orchestrator named there.

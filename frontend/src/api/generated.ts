@@ -5876,7 +5876,12 @@ export interface components {
             /** Answer In */
             answer_in?: string | null;
         };
-        /** AppSettingsOut */
+        /**
+         * AppSettingsOut
+         * @description The app's settings as GET gives them, the same in every project and chat. A setting that
+         *     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
+         *     starts with.
+         */
         AppSettingsOut: {
             /**
              * After Change
@@ -6201,10 +6206,11 @@ export interface components {
         };
         /**
          * AwayBranchOut
-         * @description 0.1.9: a job's branch as its turn left it (`away_branch.row`) - its name, its commit and
-         *     the branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
-         *     address (never its password) and what moved outside it meanwhile (H2); `why`: what git said
-         *     where it could not look at the branch; `gone`: git deleted it at its Take in or Discard.
+         * @description A job's branch as its turn left it (`away_branch.row`): its name, its commit and the
+         *     branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
+         *     address (never its password) and what moved outside it meanwhile. `why` is what git said
+         *     where it could not look at the branch; `gone` is true once git deleted it at its Take in or
+         *     Discard.
          */
         AwayBranchOut: {
             /** Checks */
@@ -6239,7 +6245,8 @@ export interface components {
         /**
          * AwayGoIn
          * @description The user's Go away (☾ Away): the To-do tasks ticked, the panel's order of the list, the
-         *     places kept out and the limits - none unless named.
+         *     places kept out and the limits. There is no limit unless one is named: `until` (HH:MM) and
+         *     `money` are null for none.
          */
         AwayGoIn: {
             /**
@@ -6266,9 +6273,9 @@ export interface components {
         };
         /**
          * AwayJobOut
-         * @description A job of the card, and once started how it stands: next (not started), working,
-         *     waits, done, failed or stopped (cut by the night's time, money or Stop all: B-148); `why`
-         *     says why it waits, failed or stopped.
+         * @description A job of the card, and once started how it stands: next (not started), working, waits,
+         *     done, failed or stopped (cut by the night's time, money or Stop all). `why` says why it
+         *     waits, failed or stopped.
          */
         AwayJobOut: {
             /**
@@ -6420,7 +6427,11 @@ export interface components {
             /** Word */
             word?: string | null;
         };
-        /** AwayTried */
+        /**
+         * AwayTried
+         * @description Something a job tried or changed in a place the user kept out (`AwayOut.tried` and
+         *     `slipped`): `what` says what, and `task_id` is the To-do task of that job, None for none.
+         */
         AwayTried: {
             /** Task Id */
             task_id: string | null;
@@ -7501,7 +7512,10 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** ConversationUsage */
+        /**
+         * ConversationUsage
+         * @description What the agents of one chat reported.
+         */
         ConversationUsage: {
             /** Agents */
             agents: number;
@@ -7673,7 +7687,10 @@ export interface components {
             /** Waiting */
             waiting: number;
         };
-        /** DayUsage */
+        /**
+         * DayUsage
+         * @description What the agents of one day reported.
+         */
         DayUsage: {
             /** Agents */
             agents: number;
@@ -7809,7 +7826,11 @@ export interface components {
              */
             kind: "question" | "command" | "task" | "agent" | "noted";
         };
-        /** DecisionLog */
+        /**
+         * DecisionLog
+         * @description The decisions made for the user in a period: the newest `rows`, and how many the judge
+         *     found fine.
+         */
         DecisionLog: {
             /** Judge Fine */
             judge_fine: number;
@@ -8269,8 +8290,8 @@ export interface components {
         };
         /**
          * GitCommitIn
-         * @description `anyway`: the user was asked about the work under way (`GitCommitOut.busy`). `hooks`
-         *     False: without the repository's commit hooks.
+         * @description Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+         *     `hooks` False: without the repository's commit hooks.
          */
         GitCommitIn: {
             /**
@@ -8328,7 +8349,8 @@ export interface components {
         };
         /**
          * GitDiscardIn
-         * @description `for_good`: the user was asked about what cannot be brought back (`not_kept`).
+         * @description Discard files. `for_good`: the user was asked about what cannot be brought back
+         *     (`not_kept`).
          */
         GitDiscardIn: {
             /**
@@ -8399,7 +8421,11 @@ export interface components {
             /** Was */
             was?: string | null;
         };
-        /** GitIdentity */
+        /**
+         * GitIdentity
+         * @description The user's name and e-mail for one repository, as git takes them (set with
+         *     `git config --local`).
+         */
         GitIdentity: {
             /** Email */
             email: string;
@@ -8430,15 +8456,18 @@ export interface components {
             /** Worktrees */
             worktrees: components["schemas"]["GitWorktreeOut"][];
         };
-        /** GitPathsIn */
+        /**
+         * GitPathsIn
+         * @description A request naming the files it is about: at least one path, at most `MOST_PATHS`.
+         */
         GitPathsIn: {
             /** Paths */
             paths: string[];
         };
         /**
          * GitPullIn
-         * @description `rebase`: put your own commits onto what the upstream has, where a plain step forward
-         *     is not possible.
+         * @description Pull. `rebase`: put your own commits onto what the upstream has, where a plain step
+         *     forward is not possible.
          */
         GitPullIn: {
             /**
@@ -8449,8 +8478,8 @@ export interface components {
         };
         /**
          * GitPushIn
-         * @description `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said yes -
-         *     to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
+         * @description Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
+         *     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
          *     place opens no other.
          */
         GitPushIn: {
@@ -8500,7 +8529,8 @@ export interface components {
         };
         /**
          * GitStageIn
-         * @description `secrets_too`: the user was asked about the secrets among them (`GitStagedOut.left_out`).
+         * @description Stage files. `secrets_too`: the user was asked about the secrets among them
+         *     (`GitStagedOut.left_out`).
          */
         GitStageIn: {
             /** Paths */
@@ -8513,7 +8543,8 @@ export interface components {
         };
         /**
          * GitStagedOut
-         * @description `left_out`: the secrets by their names that were not staged - ask, and send them again.
+         * @description What staging did. `left_out`: the secrets by their names that were not staged - ask, and
+         *     send them again.
          */
         GitStagedOut: {
             /** Left Out */
@@ -8521,7 +8552,7 @@ export interface components {
         };
         /**
          * GitStashIn
-         * @description Set aside what changed; `untracked`: the new files too.
+         * @description Stash: set aside what changed, with a `message`; `untracked`: the new files too.
          */
         GitStashIn: {
             /**
@@ -8552,7 +8583,8 @@ export interface components {
         };
         /**
          * GitStashPickIn
-         * @description A stash, by the commit it is; `pop`: drop it once it went back on cleanly.
+         * @description A stash to bring back, by the commit it is (`sha`); `pop`: drop it once it went back on
+         *     cleanly.
          */
         GitStashPickIn: {
             /**
@@ -8900,18 +8932,19 @@ export interface components {
         };
         /**
          * Judged
-         * @description K-yargic: what the check of the user's words said of a command at Full auto: it ran with
-         *     no card ("run": on `quote`, a line of the user's found in `source`), it was not run and its
-         *     agent told that line ("refuse"), or it was asked ("ask"; `why`, the check's own sentence where
-         *     it said so). `model`: who was asked; `seen`: the user's OK on one that ran or was not run
-         *     (Decided for you). Full auto's judge's (`kind` "risk"): "fine", it ran; "risky", its card -
-         *     `why`, the judge's sentence, or KOLONİ's where it was not asked or gave no answer to go by
-         *     (`model` then "" where none was asked); "refuse", not run, its agent told the judge's sentence
-         *     (the project's Refuse and go on; `seen` as above). Since §8 the check of the user's words is
-         *     the judge's too, `kind` "words" ("" on a record from before 0.1.9). K5 (0.1.10): `kind` "said",
-         *     an "ask" whose card quotes the sentence of the user's own message (`quote`, `source`
-         *     "message") that asked for this push, pull request or merge (`judge.asked_for`) - which of
-         *     them, `action` (its card's verb; none on any other record).
+         * @description What KOLONİ's check of the user's words, or Full auto's judge, said of one command.
+         *     The check of the user's words is `kind` "words" ("" on a record from before 0.1.9). Its
+         *     `verdict` is "run" (the command ran with no card, on `quote`, a line of the user's found in
+         *     `source`), "refuse" (it was not run and its agent was told that line) or "ask" (it was asked;
+         *     `why` is the check's own sentence where it said so). Full auto's judge is `kind` "risk":
+         *     "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
+         *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
+         *     where none was asked) or "refuse" (not run; its agent was told the judge's sentence - the
+         *     project's Refuse and go on). `kind` "said" is an "ask" whose card quotes the sentence of the
+         *     user's own message (`quote`, `source` "message") that asked for this push, pull request or
+         *     merge (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any
+         *     other record. `model` is who was asked; `seen` is the user's OK on a command that ran or
+         *     was not run (Decided for you).
          */
         Judged: {
             /** Action */
@@ -9943,7 +9976,12 @@ export interface components {
             newer: ("project" | "agent") | null;
             project: components["schemas"]["MergeSideOut"];
         };
-        /** MessageIn */
+        /**
+         * MessageIn
+         * @description A message the user sends to a chat: its `content` (empty only with attachments) and,
+         *     optionally, a spoken answer, the topic it goes on in, attachments, and whether to send it
+         *     into the turn at work (`now`).
+         */
         MessageIn: {
             /**
              * Attachments
@@ -10107,7 +10145,11 @@ export interface components {
             /** Why */
             why: string | null;
         };
-        /** ModelUsage */
+        /**
+         * ModelUsage
+         * @description What the agents of one model reported, with its cost at the user's price (None where
+         *     there is none).
+         */
         ModelUsage: {
             /** Agents */
             agents: number;
@@ -10556,7 +10598,11 @@ export interface components {
             /** Provider Name */
             provider_name: string | null;
         };
-        /** PostMessageOut */
+        /**
+         * PostMessageOut
+         * @description What posting a message gives back: the stored `message` and the `run` it started or joined,
+         *     and `queued_why`, the reason a message sent now was queued instead (None if it was not).
+         */
         PostMessageOut: {
             message: components["schemas"]["MessageOut"];
             /** Queued Why */
@@ -11941,9 +11987,9 @@ export interface components {
         };
         /**
          * RunSpentOut
-         * @description Task 6: what a turn cost so far at the user's prices - its agents and KOLONİ's own requests
-         *     for it (`GET /api/runs/{id}/spent`). `spent` None where nothing of it is priced (a CLI's, a
-         *     model with no price); `at_least` where a part of it is not.
+         * @description What a turn cost so far at the user's prices - its agents and KOLONİ's own requests for it
+         *     (`GET /api/runs/{id}/spent`). `spent` is None where nothing of it is priced (a CLI's, a
+         *     model with no price); `at_least` is true where a part of it is not priced.
          */
         RunSpentOut: {
             /** At Least */
@@ -12315,7 +12361,9 @@ export interface components {
         };
         /**
          * SpokenIn
-         * @description What a message asks of the lead's answer when the user listens to it (slice 32a).
+         * @description What a message asks of the Orchestrator's answer when the user listens to it: the
+         *     `language` to speak it in (a browser voice's language tag) and optionally the `style`.
+         *     Unknown fields are refused.
          */
         SpokenIn: {
             /** Language */
@@ -12361,7 +12409,10 @@ export interface components {
             failed: string | null;
             staged: components["schemas"]["RestoreOut"] | null;
         };
-        /** StartUsage */
+        /**
+         * StartUsage
+         * @description What the agents reported for one kind of starter (`started_by`).
+         */
         StartUsage: {
             /** Agents */
             agents: number;
@@ -12570,7 +12621,8 @@ export interface components {
         };
         /**
          * TellIn
-         * @description The user's own word to an agent while it works (89d C).
+         * @description The user's own word to an agent while it works: `words`, or with `to_lead` to the
+         *     Orchestrator about that agent. Unknown fields are refused.
          */
         TellIn: {
             /**
@@ -12868,7 +12920,8 @@ export interface components {
         };
         /**
          * UsageOut
-         * @description Each list has what was spent most first.
+         * @description The Usage page: the same numbers by model, chat, starter and day. Each list has what was
+         *     spent most first.
          */
         UsageOut: {
             /** By Conversation */

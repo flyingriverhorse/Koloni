@@ -1,7 +1,7 @@
-"""The decision log (`app.decisions`) as the API gives it - beside `app.schemas`, which is at its
-size limit, and imports nothing of it: a night's job carries its rows (`AwayJobOut.decisions`).
-Read only: nothing here adds, changes or deletes a row of it (the Orchestrator's note_decision only
-adds one of its own; the user's OK and Change are `api.decisions`')."""
+"""The decision log (`app.decisions`) as the API gives it. A night's job carries its rows
+(`AwayJobOut.decisions`). Read only: nothing here adds, changes or deletes a row of it (the
+Orchestrator's note_decision only adds one of its own; the user's OK and Change are
+`api.decisions`')."""
 
 from datetime import datetime
 from typing import Literal
@@ -58,6 +58,9 @@ class Decision(BaseModel):
 
 
 class DecisionLog(BaseModel):
+    """The decisions made for the user in a period: the newest `rows`, and how many the judge
+    found fine."""
+
     rows: list[Decision]  # newest first: the newest `decisions.MOST`
     # The judge's "fine" in the period: a count, not rows (a night can have hundreds).
     judge_fine: int
