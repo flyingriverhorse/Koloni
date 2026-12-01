@@ -113,8 +113,8 @@ class TiersMixin:
         request fails, its answer cannot be read, or no model has the tier: the Orchestrator runs
         where it would have. The request holds a place like any model step, on the provider it goes
         to; what it spent is on a record of its own, under the model that was asked (`_asked`); Stop
-        ends it. It is sent the project's facts (`earlier.how_hard_facts`) too, where the project's
-        map is ready within `MAP_FOR_FACTS` seconds."""
+        ends it. It is sent the project's facts too (`earlier.how_hard_facts`); they name the
+        project's parts only where its map is ready within `MAP_FOR_FACTS` seconds."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             # (A plan turn's model is the strongest one, chosen as it opened; a side of a
@@ -260,8 +260,8 @@ class TiersMixin:
 
     async def _tell_budget(self: "AgentRunner", cid: str) -> None:
         """At 80% of KOLONİ's monthly budget the desktop is told so, once a month, where the user
-        has desktop notifications on (`notify_desktop`) - after a turn in any chat, one with no
-        folder too. Never fails the turn."""
+        has desktop notifications on (`notify_desktop`). Called at the end of every turn, a plain
+        chat's (no folder) too. Never fails the turn."""
         with contextlib.suppress(Exception):
             month = datetime.now(UTC).astimezone().strftime("%Y-%m")
             with self._factory() as session:

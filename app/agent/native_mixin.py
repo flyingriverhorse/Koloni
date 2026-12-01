@@ -245,11 +245,13 @@ class NativeMixin:
         as its description, its instructions, its tools (capped by this agent's) as the CLI's own
         and, on Claude Code, its model where it runs on this agent's provider and that provider may
         run it. Nothing else of the role's or the user's goes. A role with no tools is not given (it
-        would get every tool of the CLI); nor, under an agent that hands code on, one that would
-        change things (its Bash would write in that agent's folder, past any diff): it is opened as
-        an agent of KOLONİ's. Each is put on `watch` with its tools as `approve` is asked of them,
-        and `_approve` holds it to those. Copilot's is also given `asks`: whether it is asked about
-        before it opens, judged as its task comes (`_inside_asks`, `OwnAgents.gate`).
+        would get every tool of the CLI); nor, where this agent's own writes are withheld (it hands
+        code on, or has no write tool), one that would change things (its Bash would write in that
+        agent's folder, past any diff); nor one given no model here where this agent's own model is
+        closed to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
+        `watch` with its tools as `approve` is asked of them, and `_approve` holds it to those.
+        Copilot's is also given `asks`: whether it is asked about before it opens, judged as its
+        task comes (`_inside_asks`, `OwnAgents.gate`).
         An empty dict where spawn_agent is not among the tools offered, where a spawn_agent of this
         agent's would be asked about every time, or could not go a level deeper, nor in a job done
         while the user is away (whose cost nothing here would hold).
@@ -330,14 +332,16 @@ class NativeMixin:
         or ("failed", why) where it cannot start (`needs_full_auto`, or a working copy made with the
         project's dependency folders linked in, which this CLI may not work in). A CLI that asks
         KOLONİ for leave before a tool of its own acts (`asks`) is answered request by request, held
-        to its role's limits and the permission level (`_approve`); one that neither asks nor only
-        reads runs only at Full auto (`needs_full_auto`); one that only reads runs at every
-        permission level and for every role. KOLONİ writes down what the CLI does (a look at its
-        folder after each command and at the end), and runs the collaboration tools the CLI asks
-        KOLONİ for (`_native_work_call`). What it wrote of the project's standing files unnamed is
-        put back at the end. A command of the CLI's own may be at work up to the app's Longest
-        command plus `OVER_LONGEST` seconds before its turn is ended; none where no Longest command
-        is set."""
+        to its role's limits and the permission level (`_approve`); what it does without asking
+        (what its own settings allow) is recorded, not held. One that neither asks nor only reads
+        runs only at Full auto (`needs_full_auto`); one that only reads runs at every permission
+        level and for every role. KOLONİ writes down what the CLI does (a look at its folder after
+        each command and at the end), and runs the collaboration tools the CLI asks KOLONİ for
+        (`_native_work_call`). What it wrote of the project's standing files unnamed is put back at
+        the end. Every CLI's client is given the app's Longest command plus `OVER_LONGEST` seconds
+        as the most a command of its own may be at work (`command_most`; none where no Longest
+        command is set), but only Codex holds its commands to it: one past it ends its turn,
+        failed."""
         self._schema_reports.pop(ctx.agent_id, None)  # (one handed back before is not this run's)
         who = ctx.provider or "this CLI"
         # A CLI that asks KOLONİ for leave before a tool of its own acts can be held to
@@ -583,12 +587,13 @@ class NativeMixin:
         usage: SessionResult,
     ) -> dict:
         """What the agent's session is kept with for the topic's next turn (`_session_mark`); {}
-        where none is kept: the run left no session, or its CLI has a `session_cap` (a size past
-        which its session costs more: Copilot's price step; Codex's, before it compacts with a
-        summary KOLONİ cannot read) and the session reached the share of its window set by Summarise
-        a long context at (%) - the role's window, else the one the CLI said, at most the cap - or
-        did not say its size. Such a session is said on the agent's record, and its next turn starts
-        anew, sent the history KOLONİ keeps and compacts."""
+        where none is kept: the run left no session, or its CLI has a `session_cap` (the most a kept
+        session may hold before KOLONİ goes on in it no more: Copilot's price step, past which a
+        request costs more; Codex's, the size a thread was measured to reach before Codex compacts
+        it itself with a summary KOLONİ cannot read) and the session reached the share of its window
+        set by Summarise a long context at (%) - the role's window, else the one the CLI said, at
+        most the cap - or did not say its size. Such a session is said on the agent's record, and
+        its next turn starts anew, sent the history KOLONİ keeps and compacts."""
         if not usage.session:
             return {}
         if cap := model.session_cap:
@@ -788,9 +793,9 @@ class NativeMixin:
         its own calls KOLONİ next (`USED_INSIDE`); leave for a tool of its own (`approve`, answered
         by `_approve`); and any other call as one of KOLONİ's collaboration tools, run on the
         agent's record. While KOLONİ works for it the CLI does nothing of its own, so another agent
-        with tools of its own may work. Only with such a result does anything reach the CLI while it
-        works: the notes for the agent (`_deliver`). Raises OwnStop where KOLONİ's own guard stops
-        the agent."""
+        with tools of its own may work. Only with such a result do KOLONİ's notes for the agent
+        reach the CLI while it works (`_deliver`); the user's words may also be steered into its
+        turn (`_native_work_door`). Raises OwnStop where KOLONİ's own guard stops the agent."""
         if name == PATCH_MAY_RUN:  # (nor this: Codex's patch run as a command, R175)
             return True, json.dumps(await self._runs_as_patch(ctx, watch, arguments))
         if name == USED_INSIDE:  # (nor this: which sub-agent of its own calls KOLONİ next)

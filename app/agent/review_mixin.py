@@ -1,12 +1,14 @@
 """The end gate's review: under Test and review, a big change, one that touches security or one that
 deletes a test is looked over at the turn's end by a read-only Reviewer agent that KOLONİ opens
 itself - and, for a security touch, the Security reviewer too, told to try to refute that the change
-is safe. Each reads the files it needs (its role's read tools, and a command only where it only
-reads or is the project's approved test command exactly as set: it changes nothing) and ends with a
-verdict, MERGE or HOLD, and findings with file and line. Blocking findings go back to the
-Orchestrator as a fix round (the app's Fix rounds, one count with failing tests); KOLONİ runs the
-tests again and the Reviewer looks again, until MERGE or the cap - then the user decides (Fix it).
-`ReviewMixin._proof_review` is the gate's review step, after the tests and the kinds' checks."""
+is safe. Each reads the files it needs with its role's read tools, and may run a command only where
+it only reads or is the project's approved test command exactly as set: it has no write tool, and
+what such a command writes in a working copy is put back after it (in the project it stays, as any
+test run's). Each ends with a verdict, MERGE or HOLD, and findings with file and line. Blocking
+findings go back to the Orchestrator as a fix round (the app's Fix rounds, one count with failing
+tests); KOLONİ runs the tests again and the Reviewer looks again, until MERGE or the cap - then the
+user decides (Fix it). `ReviewMixin._proof_review` is the gate's review step, after the tests and
+the kinds' checks."""
 
 import asyncio
 import contextlib
@@ -279,10 +281,12 @@ def verdict_of(report: str) -> str | None:
 
 
 def _verdict_said(words: str) -> str | None:
-    """What a verdict's words say, by the first keyword that is one (`_KEYWORD`): a hold word not
-    negated in the three words before it holds; MERGE merges unless a negation is among the three
-    words before it or it is said not to be (`MERGE is not possible`, `MERGE? No`). A negation
-    reaches no further than punctuation (`_STOP`). None: neither."""
+    """What a verdict's words say, by the first keyword that is one (`_KEYWORD`), a choice
+    ("MERGE or HOLD") read as none: a hold word not negated in the three words before it holds;
+    MERGE merges unless a negation is among the three words before it, or the words after it say
+    it is not to be, is blocked or waits on a condition (`_MERGE_NOT`: `MERGE is not possible`,
+    `MERGE? No`, `MERGE once it is fixed`). A negation reaches no further than punctuation
+    (`_STOP`), nor past the keyword before. None: neither."""
     words, since = _CHOICE.sub(" ", words), 0
     for found in _KEYWORD.finditer(words):
         # (only the words since the last keyword: "I'd not block: MERGE" negates no MERGE)
@@ -380,8 +384,8 @@ class ReviewMixin:
         pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
         the recipe's own Review step looked, the tests still fail, nothing changed since the last
         look, the change is small, the turn's token limit is reached, or the turn's only change was
-        made by a command (no record of it). A big change to documents alone is read once instead
-        (`_docs_look`)."""
+        made by a command (no record of it) - but a change in which a stronger model changed a test
+        is always looked at. A big change to documents alone is read once instead (`_docs_look`)."""
         held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -884,10 +888,11 @@ class ReviewMixin:
         return call_id in self._read_only_calls and self._cannot_be_held(None, provider)
 
     def _mark_read_only(self: "AgentRunner", call_id: str, agent_id: str) -> None:
-        """The agent of a spawn of KOLONİ's own (`call_id`): where it is KOLONİ's Reviewer, each of
-        its calls is held to reading (`_review_refuses`) and no team's tools are offered it; it
-        joins the copy where the turn's work is (`_join_copy`); where it is the live try's Tester,
-        its preview is kept for it."""
+        """The agent of a spawn (`call_id`): where it is KOLONİ's Reviewer, each of its calls is
+        held to reading (`_review_refuses`) and no team's tools are offered it; where it is a fixer
+        KOLONİ opened in a turn whose recipe's copy holds the work, it joins that copy
+        (`_join_copy`); where it is the live try's Tester, its preview is kept for it. Nothing for
+        any other spawn."""
         if call_id in self._read_only_calls:
             self._read_only_agents.add(agent_id)
         self._join_copy(call_id, agent_id)  # (S11's fixer: where the turn's work is)
@@ -913,8 +918,9 @@ class ReviewMixin:
         raising. It runs only where it only reads (`reads_here`: git's only at the folder's root,
         with no secret file there) or is one of the project's approved test commands to the letter,
         in its folder (`_approved_tests`) - and stops by itself and is asked at no level
-        (`_asked_anyway`). The refusal names the approved test commands, so it can run one. Full
-        auto's judge is not asked: neither a read nor such a test line looks harmful."""
+        (`_asked_anyway`). The refusal names the approved test commands, so it can run one.
+        Neither the check of the user's own words nor Full auto's judge is asked: neither a read nor
+        such a test line looks harmful."""
         command, cwd = planned.command, planned.cwd_rel
         if planned.keep_running:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why="it would keep running"))
@@ -962,8 +968,9 @@ class ReviewMixin:
     @staticmethod
     def _never_asked(review: bool, command: str, why: str) -> None:
         """KOLONİ's Reviewer is never put on a card: where `review` is set, one of its commands that
-        would be asked at every level (`why`: web off, a branch's or a night's reason) is refused by
-        raising ToolError. Nothing where `why` is empty."""
+        would be asked at every level (`why`: web off, a branch's, a shared install's or a night's
+        reason, or what `_asked_anyway` finds) is refused by raising ToolError. Nothing where `why`
+        is empty."""
         if review and why:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why=why))
 
@@ -1026,9 +1033,9 @@ class ReviewMixin:
     ) -> list[str]:
         """The tools of a spawn. Where it is KOLONİ's Reviewer: its role's read tools and
         run_command (held to commands that only read and the approved tests, `_review_runs`), capped
-        by `caps`; it changes nothing, whatever tools the user gave its role. The live try's Tester
-        also gets its role's browser tools (this machine's preview alone, `_browser`), and its
-        `caps` is None: KOLONİ's own, not capped by the Orchestrator's. Any other spawn keeps
+        by `caps`; it gets no write tool, whatever tools the user gave its role. The live try's
+        Tester also gets its role's browser tools (this machine's preview alone, `_browser`), and
+        its `caps` is None: KOLONİ's own, not capped by the Orchestrator's. Any other spawn keeps
         `tools`."""
         browse = [tool for tool in tools if tool in BROWSER] if call_id in self._try_calls else []
         return (

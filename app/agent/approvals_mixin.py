@@ -1,6 +1,6 @@
-"""A CLI asking leave for a tool of its own: the card that asks the user, or the rule or
-Orchestrator that answers instead (`_approve`), and a question asked in words (`_ask_leave`) -
-`ApprovalsMixin`."""
+"""A CLI asking leave for a tool of its own: the card that asks the user, or what answers instead -
+a refusal, the permission level, the chat's Always run rules, the check of the user's own words or
+Full auto's judge (`_approve`) - and a question asked in words (`_ask_leave`) - `ApprovalsMixin`."""
 
 import asyncio
 import json
@@ -181,18 +181,22 @@ class ApprovalsMixin:
         level, the user where it says so. A standing file one of its commands wrote unnamed is put
         back before anything more is let run, and nothing is answered while a card of its turn asks
         whether to keep one.
-        Refused with no card: a request KOLONİ cannot read; a tool use the CLI did not announce
-        (leave is given for an announced tool use only); a tool of a role run inside the CLI that
-        its role does not give; a call, other than a write, whose input carries the turn's planted
-        test key (the turn is stopped); a place the user kept out of a job done while they are away.
-        A tool of KOLONİ's own (`PREFIX`) is allowed: it is judged where it runs. A command that
-        names a folder to run in, from a CLI that does not report where its commands run, is a card
-        at every level.
-        A command goes to `_approve_command`, a write to `_approve_write`, any other tool to
-        `_approve_read`'s refusals. The output or end of a command it was let run
-        (`CLAUDE_SHELL_OUTPUT`) is allowed where the role runs commands. What is left, where the CLI
-        gives no reason of its own, is allowed unasked if it is a read of the CLI's own or the level
-        is Full auto (not in a job done while the user is away, nor for an Orchestrator that hands
+        Refused with no card, in this order: a request KOLONİ cannot read; a tool of a role run
+        inside the CLI that its role does not give - KOLONİ's own tools among them. A tool of
+        KOLONİ's own (`PREFIX`) is then allowed, announced or not: it is judged where it runs. Any
+        other tool is refused with no card where the CLI did not announce its use (leave is given
+        for an announced tool use only); where it is not a write and its input carries the turn's
+        planted test key (the turn is stopped); and, in a job done while the user is away, where it
+        is a command or a write that touches a place the user kept out, or the agent's own git push
+        in a job on its branch (`_keeps_out`).
+        A command that names a folder to run in, from a CLI that does not report where its commands
+        run, is a card at every level.
+        A command goes to `_approve_command`, a write to `_approve_write`, any other tool first to
+        `_approve_read`, which refuses some and asks the user about a path outside the project or a
+        secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
+        allowed where the role runs commands. What is left, where the CLI gives no reason of its
+        own, is allowed with no further question if it is a read of the CLI's own or the level is
+        Full auto (not in a job done while the user is away, nor for an Orchestrator that hands
         code on); else the user is asked in words (`_ask_leave`)."""
         # K-yazma-denetimi: a standing file one of its commands wrote unnamed is put back
         # before anything more is let run (a hook, before `git commit`) - and nothing is
@@ -442,16 +446,22 @@ class ApprovalsMixin:
         inside: Callable[[str], tuple[Path, str | None]],
     ) -> dict:
         """`_approve`'s answer to a command of the CLI's own (`CLAUDE_RUNS`): allow, or deny with
-        the words the CLI is told. A command is judged as KOLONİ's own are, in the folder it runs in
-        where that is known: it is a card at every level where a reason of KOLONİ's own applies -
-        among them web access that is off, a search of a folder that holds a secret, a path it names
-        outside the folder or at a secret file, or one it may write that tells later turns what they
-        may do, a working-copy, branch or shared-install rule, a night's reason - or where the CLI
-        gives one itself; else the permission level decides, with Full auto's judge. Its paths and
-        addresses, where the CLI reports them, are judged too. A role that may not run commands is
-        refused; one started read-only is told to read with KOLONİ's tools. A no is final for this
-        call, in KOLONİ's own words. In a job done while the user is away the card is parked for
-        them and the CLI is told so."""
+        the words the CLI is told. One that names no command (its Monitor watching something else)
+        is refused. A command is judged as KOLONİ's own are, in the folder it runs in where that is
+        known: it is a card at every level where a reason of KOLONİ's own applies - among them web
+        access that is off, a search of a folder that holds a secret, a path it names outside the
+        folder or at a secret file, or one it may write that tells later turns what they may do, a
+        working-copy, branch or shared-install rule, a folder out of the one it works in, or one to
+        read in only named by its full path - or where the CLI gives one itself. A harm
+        (`_night_asks`: a delete, an overwrite, a send off this machine; in a job done while the
+        user is away also what runs unseen through a shell, or an install into the project's own)
+        is a card at every level too, but not a delete the user lets go as disposable, and not where
+        the check of the user's own words (`_judged`) finds a line of theirs that lets it run - or a
+        sentence that forbids it: then it is refused. Else the permission level decides, with Full
+        auto's judge. Its paths and addresses, where the CLI reports them, are judged too. A role
+        that may not run commands is refused; one started read-only is told to read with KOLONİ's
+        tools. A no is final for this call, in KOLONİ's own words. In a job done while the user is
+        away the card is parked for them and the CLI is told so."""
         judged_in(copy.root if copy is not None else None)  # (K-koloni-alan: its own tree)
         if not isinstance(given.get("command"), str) or not given["command"]:
             # (Its Monitor can watch other things than a command: those are not judged.)
@@ -703,9 +713,10 @@ class ApprovalsMixin:
         refused if the file changed meanwhile (`_write_claim`). The change is asked about on a card
         with its diff where the level is Ask, where a standing file (one that tells later turns what
         they may do) asks at that level, or where the CLI gives a reason - in a working copy only
-        where it gives one; otherwise it is allowed and recorded when the CLI reports it done. A
-        change KOLONİ cannot work out as a diff is asked in words, or, outside the project at a
-        level that does not ask, allowed with no record of its own."""
+        where it gives one; otherwise, in the project, it is allowed and recorded when the CLI
+        reports it done, and outside it is recorded at once as approved. A change KOLONİ cannot work
+        out as a diff is asked in words, or, outside the project at a level that does not ask,
+        allowed with no record of its own."""
         named = str(given.get("file_path") or given.get("notebook_path") or "")
         if (
             no := self._write_by_role(
@@ -903,8 +914,9 @@ class ApprovalsMixin:
     ) -> dict | None:
         """`_approve_write`'s refusals by the role and the Orchestrator's rule: a role with no write
         tool, an agent started read-only (it writes with KOLONİ's write tools), and an Orchestrator
-        that hands code on (as for KOLONİ's own write tools). Returns the refusal as `deny` gives
-        it, or None where none applies."""
+        that hands code on and can hand it on (`_own_writes_refused`: not a CLI handed none of
+        KOLONİ's tools), as for KOLONİ's own write tools. Returns the refusal as `deny` gives it, or
+        None where none applies."""
         if not any(name in ctx.tools for name in WRITE_TOOLS):
             self._note(
                 ctx,

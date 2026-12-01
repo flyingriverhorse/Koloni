@@ -1,11 +1,11 @@
 """After a turn that wrote documents, slides, diagrams, data, config files, shell scripts, pages, or
 code and screens a style tool covers, KOLONİ checks what it wrote with no model
 (`app.checked.proof_kinds`; the Code style and types kind runs the project's own tools, `_style`) -
-under Test and review (or a recipe's Checks step), each kind switched on (Settings › When the work
-is done › More › Check by kind of work). A sure problem goes back to the Orchestrator as a fix
-round, one count with failing tests and the Reviewer's findings (the app's Fix rounds).
-`KindsMixin._proof_kinds` is the gate's step after the tests and before the review: a turn of
-documents alone runs no test and gets these checks."""
+under Test and review (or a recipe's Checks step), each kind switched on for every project
+(Settings › When the work is done › More › Check by kind of work). A sure problem goes back to the
+Orchestrator as a fix round, one count with failing tests and the Reviewer's findings (the app's
+Fix rounds). `KindsMixin._proof_kinds` is the gate's step after the tests and before the review: a
+turn of documents alone runs no test and gets these checks."""
 
 import asyncio
 import contextlib
@@ -238,16 +238,18 @@ class KindsMixin:
         self: "AgentRunner", ctx: Ctx, ws: Workspace, paths: list[str], held: "Proof"
     ) -> list[Row]:
         """Code style and types: the project's own tools on the turn's files, where the work is
-        (`proof_style.planned`) - each run as the project's test command is (`_style_may`): unasked
-        at Full auto or where a rule of the user's covers the line (the card offers that very line
-        as its Always rule, never the bare program), at Ask and Auto-edit on a card - a yes covers
-        that exact line in that folder for the turn (`held.yes`, as the test command's), a no the
-        tool in that folder -; in a job with no card. Never a program the turn planted
-        (`proof_style.planted`); a tool the project's own check ran in this pass is not run again.
-        They run in the app-wide slot of KOLONİ's test runs; in a copy, in its one window, and what
-        one writes there (a cache) is put back. A problem on a line the turn wrote fails (a fix
-        round, its words as data); the others are said. `STYLE_SECONDS` is the time for them all,
-        the wait for the slot too. Returns the rows."""
+        (`proof_style.planned`), each run as KOLONİ's own command (`_style_may`). In a turn the user
+        watches, what asks at every level still does; else no card at Full auto, nor where an Always
+        run rule of the chat covers the line; at Ask and Auto-edit a card, whose Always run rule is
+        the line's fixed part - the program and its options up to the first file it is given -,
+        never the bare program. A yes covers that exact line in that folder for the turn
+        (`held.yes`, as the test command's); a no stands for the tool in that folder. In a job done
+        while the user is away: no card (`_style_may` says what is not run there). Never a program
+        the turn planted (`proof_style.planted`); a tool the project's own check ran in this pass is
+        not run again. They run in the app-wide slot of KOLONİ's test runs; in a copy, in its one
+        window, and what one writes there (a cache) is put back. A problem on a line the turn wrote
+        fails (a fix round, its words as data); the others are said. `STYLE_SECONDS` is the time
+        for them all, the wait for the slot too. Returns the rows."""
         runs, notes = await asyncio.to_thread(proof_style.planned, ws.root, paths)
         rows = [proof.row(proof_style.STYLE, "note", one) for one in notes]
         if not runs:
@@ -290,9 +292,10 @@ class KindsMixin:
     def _style_may(self: "AgentRunner", ctx: Ctx) -> str:
         """Its leave: "ask" - the level decides, an Always rule covers it -; in a job done while the
         user is away (`_away_now`) "run": the project's own installed tool is ordinary work, run
-        with no card while nobody is there - what would be asked at every level is not run there
-        (`_run_in_copy`: "not run unasked"), and a program the turn planted is held already
-        (`_style_how`)."""
+        with no card while nobody is there. Then a line `_run_in_copy` would ask at every level - a
+        working copy's, a branch's or a night's reason (`_night_asks`) - is not run ("not run
+        unasked"), and a program the turn planted is held already (`_style_how`); the command
+        runner asks nothing else of it."""
         return "run" if self._away_now(ctx) else "ask"
 
     async def _style_how(
@@ -523,8 +526,8 @@ class KindsMixin:
         an agent started where the work is (its copy, or the project); None: none. In a turn whose
         work is in the project, an earlier turn's agent no longer at work counts only if it was the
         Orchestrator (depth 0).
-        shortcut: a sub-agent's preview served its own copy; ask the copy's root of the command if
-        that misses one."""
+        shortcut: an earlier turn's sub-agent no longer at work is not counted, as its preview
+        served its own copy; ask the copy's root of the command if that misses one."""
         mine = self._works_in(ctx)
         with self._factory() as session:
             for url, agent_id, depth in session.execute(

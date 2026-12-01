@@ -87,12 +87,11 @@ class RoomsMixin:
 
     def _native_no_recipe(self: "AgentRunner", ctx: Ctx) -> None:
         """Tell the chat, once, that Codex as the Orchestrator in native mode often does the work
-        itself instead of running the chat's teams and recipes (`CODEX_NATIVE_NO_RECIPE`): in native
-        mode it never opened a sub-agent or a team, and wrote the code itself; in step mode it does.
-        Said as the Orchestrator's turn starts (after `_by_how_hard`, which may move it to another
-        model), at a chat whose teams are on (`_rows`): either they or a recipe need spawn_agent,
-        which it never called. Nothing for another CLI, a sub-agent, or where it was said already.
-        """
+        itself instead of running the chat's teams and recipes (`CODEX_NATIVE_NO_RECIPE`): it may
+        open the teams' roles over KOLONİ's tools, but often opens no sub-agent and writes the code
+        itself; in step mode it runs them. Said as the Orchestrator's turn starts (after
+        `_by_how_hard`, which may move it to another model), at a chat whose teams are on (`_rows`).
+        Nothing for another CLI, a sub-agent, or where it was said already."""
         if ctx.depth or not getattr(ctx.model, "native", False):
             return
         with self._factory() as session:
