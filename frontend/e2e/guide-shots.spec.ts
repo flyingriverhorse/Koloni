@@ -385,19 +385,23 @@ test('Stop on a running command’s row', async ({ page }) => {
     // (That command alone ends: its agent is told and goes on.)
     await stop.click()
     await expect(chat.getByText('killed')).toBeVisible({ timeout: 15_000 })
+    await expect(chat.getByText(/I could not finish: .*stopped by the user from its row/)).toBeVisible({
+      timeout: 15_000,
+    })
   } finally {
     // (The turn ended, so that nothing runs on into the next test.)
     const turn = chat.getByRole('button', { name: 'Stop', exact: true })
-    if (await turn.isVisible()) await turn.click()
+    await turn.click({ timeout: 2_000 }).catch(() => {}) // (ended by itself meanwhile)
     await expect(turn).toBeHidden({ timeout: 15_000 })
   }
 })
 
 test('the Project page, opened by ⚙ beside the folder button', async ({ page }) => {
   await openFreshConversation(page)
-  // (Taken alone, before any chat has a message, the chat behind it shows the first steps - with the project's folder.)
-  const first = page.getByRole('region', { name: 'First steps' })
-  if (await first.isVisible()) await first.getByRole('button', { name: 'Hide the first steps' }).click()
+  // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
+  await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
+  await page.reload()
+  await page.getByLabel('Message', { exact: true }).waitFor()
   const form = await projectPage(page)
   const shown = page.getByRole('dialog', { name: /^Project · / })
   await expect(form.getByRole('heading', { name: 'Commands', exact: true })).toBeVisible()
