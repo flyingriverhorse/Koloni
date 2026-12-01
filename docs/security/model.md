@@ -376,8 +376,16 @@ What is not framed:
   list's card: its "fine" deletes with no card. KOLONİ looks at the disk on the way to what a delete
   names first, and again before it runs (a link or a junction there keeps the card), not inside a
   folder it deletes; the line is one such harm (a `cd` elsewhere, a second command or harm, keeps the
-  card), and git's only where the project is its repository's top folder. With the judge off, no model to answer, at Ask or Auto-edit, in a To-do task's
-  turn or a job while you're away those are the list's cards as before. Its own "risky" is a card
+  card), and git's only where the project is its repository's top folder. Since 0.1.11 the same goes
+  for a sub-agent in its working copy (the copy's disk looked at; its first command, which makes the
+  copy, and a recursive delete where dependency folders are linked in keep the card), and for a job
+  while you're away at Full auto in the job's own copy: its "fine" runs, its "risky" is parked with its
+  sentence - never a push, a stop by name, a send, an install, a line handed to a wrapper, a file that
+  steers agents, or git that reaches a branch worktree's shared repository. At night the judge reads
+  the words of the chat you went away from, not the task's: a delete you never asked for in that chat
+  may still be called fine, and the morning's diff is where you see it. With the judge off, no model
+  to answer, at Ask or Auto-edit, in a To-do task's turn or a job below Full auto those are the list's
+  cards as before. Its own "risky" is a card
   (Ask me, the default since 0.1.11) or, where you chose Refuse and go on, a refusal - an error, a slow answer, an unreadable one, no model to ask or one it
   may not ask now (no room, the turn's token limit) is a card, never a run nor a refusal (it fails
   closed); a refused agent is told a general reason, never the judge's sentence (it read your messages,

@@ -420,9 +420,11 @@ _PLAIN_POWERSHELL = re.compile(r"[A-Za-z0-9_./=~;& \\-]+")
 MEASURED_FOR = {"force_push": frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})}
 
 
-def judges(command: str, shell: str | None = None) -> bool:
+def judges(command: str, shell: str | None = None, unattended: bool = False) -> bool:
     """Whether the judge decides a harmful line in place of the list's card (`commands.harms` of a
-    watched Full auto turn: no instruction file alone). The line must be plain (`_PLAIN`; `\\` too
+    watched Full auto turn: no instruction file alone; `unattended`, a job's at night as the night
+    reads harm: nothing of it a file that steers or permits an agent, `standing_asked`'s
+    `instructions`). The line must be plain (`_PLAIN`; `\\` too
     in KOLONİ's own PowerShell, `shell`), with nothing encoded in it (`_ENCODED`) and no short name
     (`ENV~1` is `.env`). Past the one `cd <a word in the folder>` run_command's folder starts it
     with (`with_cwd`), it must be one part alone (`cd; rm -rf x` and `popd; …` run elsewhere,
@@ -450,7 +452,7 @@ def judges(command: str, shell: str | None = None) -> bool:
         len(parts) == 1
         and all(map(_judged_part, parts))
         and not _SCRATCH.search(_as_read(command))  # (as the shell joins it: `t""mp`)
-        and not any(_asked_anyway(line, False, judged=True) for line in _readings(command))
+        and not any(_asked_anyway(line, unattended, judged=True) for line in _readings(command))
     )
 
 

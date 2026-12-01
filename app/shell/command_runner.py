@@ -687,6 +687,7 @@ class CommandRunner:
         env: Mapping[str, str] | None = None,
         park: Callable[[str], Awaitable[str]] | None = None,
         held_into: list[str] | None = None,
+        seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
         where the command has its leave already (a skill's script the user lets run, the user's own
@@ -705,7 +706,8 @@ class CommandRunner:
         environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
         command. `park` (☾ Away): one asked is parked, not waited on - what it returns, the model is
         told. `held_into` (☾ Away's morning): the secrets held back go into it by name, not into the
-        result."""
+        result. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
+        (None: not made yet, and a judge's "fine" on a harm opens nothing)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
@@ -724,7 +726,8 @@ class CommandRunner:
             # (Judged with its cwd, `with_cwd`: `cwd=.koloni/tmp` and `.. ` reach out of it.)
             judged = with_cwd(planned.command, planned.cwd_rel)
             # (K3's R2: a "fine" holds where what it names is where it was, a push's branch too)
-            on = judge and (where is None and risk_judge.on_disk(ws.root, judged)) and not moved
+            seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
+            on = judge and seen is not None and risk_judge.on_disk(seen, judged) and not moved
             gate = _gate_open(conversation.permission_mode, check, judgement, on, judged)
             forbidden = _refuses(judgement, gate)
             if planned.keep_running and not forbidden:

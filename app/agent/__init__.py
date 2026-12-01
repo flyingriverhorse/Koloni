@@ -5883,6 +5883,7 @@ class AgentRunner(
                     judgement=judged,
                     disposable=found,
                     park=self._parker(ctx, in_copy if owner else None),
+                    seen=made.root if made else None,  # (the copy the judge looked at, made)
                 )
             ran = True
         finally:
