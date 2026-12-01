@@ -217,9 +217,9 @@ def test_a_secret_installed_in_node_modules_or_venv_or_in_git_is_not_counted(tmp
 
 
 # A search, or a lister feeding a reader, inside a group of the line - a script block, a loop's or
-# a condition's body, `( )`, `$( )`, in a shell's quoted line too - reads no scope: it reaches every
-# secret file, run from a folder below too (1 Dec: each read the project's `.env` unasked from
-# `tests`). What the block is fed is not followed.
+# a condition's body or header, `( )`, `$( )`, a case's branch, in a shell's quoted line too - reads
+# no scope where it is fed: it reaches every secret file, run from a folder below too (1 Dec: each
+# read the project's `.env` unasked from `tests`). What the block is fed is not followed.
 IN_A_GROUP = [
     "foreach ($d in '..') { gci $d -Recurse | gc }",
     "'..' | % { gci $_ -Recurse | gc }",
@@ -237,8 +237,6 @@ IN_A_GROUP = [
     "for d in ..; do grep -r KEY $d; done",
     'echo .. | while read d; do grep -r KEY "$d"; done',
     "for f in $(ls -R ..); do cat $f; done",
-    "if true; then rg KEY; fi",
-    "if true; then rg KEY src; fi",
     "( cd ..; rg KEY )",
     "{ rg KEY; }",
     'find . -type f | while read f; do cat "$f"; done',
@@ -254,9 +252,60 @@ IN_A_GROUP = [
     "case x in *) grep -r KEY ..;; esac",
     "ls | xargs -I {} cat {}",
     "ls | xargs -I '{}' cat '{}'",
+    # (review of 1 Dec) a shell's line handed by xargs, or alone
+    "find . -type f | xargs -I{} sh -c 'cat {}'",
+    "find . -type f -print0 | xargs -0 -I{} sh -c 'cat {}'",
+    "find . -type f | xargs -I {} sh -c 'cat {}'",
+    'find . -type f | xargs -I{} sh -c "cat {}"',
+    """find . -type f | xargs -I{} bash -c 'cat "{}"'""",
+    "ls -R | xargs -I{} sh -c 'cat {}'",
+    "gci -r | xargs -I{} sh -c 'cat {}'",
+    "find src -type f | xargs -I{} sh -c 'cat {}'",
+    "xargs -a list.txt -I{} sh -c 'cat {}'",
+    "echo .. | xargs -I{} sh -c 'rg KEY {}'",
+    "echo .. | xargs -I {} sh -c 'grep -r KEY {}'",
+    "bash -c 'rg KEY ..'",
+    'bash -c "rg KEY .."',
+    "sh -c 'grep -r KEY ..'",
+    "sh -c 'rg KEY ..; true'",
+    "bash -c 'rg KEY .. | head'",
+    """find . -type f | xargs sh -c 'cat "$@"' _""",
+    # ...the words `case` and `esac` elsewhere in the line; a search in a foreach's header
+    "foreach ($l in gci .. -Recurse | Get-Content) { $l } <# case esac #>",
+    "foreach ($l in gci -Recurse | gc) { $l } # case esac",
+    "echo case esac; foreach ($f in ls -R .. | cat) { $f }",
+    "$w = 'case','esac'; foreach ($l in gci -Recurse | Get-Content) { $l }",
+    "foreach ($f in rg KEY ..) { $f }",
+    "foreach ($f in rg -l KEY ..) { $f }",
+    "foreach ($l in rg KEY .. | sort) { $l }",
+    "foreach ($f in gci .. -r | gc) { 1 }",
+    # ...a shell's here-document, a substitution in a message, a line handed to a shell
+    "bash <<'EOF'\nrg KEY ..\nEOF",
+    "bash <<'EOF'\n( rg KEY .. )\nEOF",
+    'echo "$(rg KEY ..)"',
+    'cmd /c "for /r %f in (*) do type %f"',
+    "iex \"foreach ($d in '..') { gci $d -Recurse | gc }\"",
+    "sh -c '(rg KEY ..)'",
+    "bash -c '{ rg KEY ..; }'",
+    # ...a value set, with no group too; cmd's walks
+    "$x = rg KEY ..",
+    "$x = rg KEY ..; $x",
+    "$x = gci .. -r; $x | gc",
+    "for /f %f in ('dir /s /b ..') do type %f",
+    "for /r %f in (*) do type %f",
+    'forfiles /s /c "cmd /c type @path"',
+    # ...and a loop that reads files by its variable, as a bare `gc $f` does
+    "foreach ($f in 'a.py','b.py') { gc $f }",
+    'for f in *.py; do head -1 "$f"; done',
 ]
-# ...but a group that searches nothing, and a search kept to a folder with no secret in it and in
-# no group, ask nothing (from the top: from `tests`, `src` names no folder there).
+# Read from the top only: from `tests`, these search `tests` alone, which holds no secret file.
+ASK_AT_THE_TOP = [
+    "if true; then rg KEY; fi",
+    "$x = gci -Recurse | gc; $x",
+]
+# ...but a group that searches nothing, a search kept to a folder with no secret in it - behind
+# a lead word or a value set too -, a message's brackets and a data here-document's body ask
+# nothing (from the top: from `tests`, `src` names no folder there).
 NO_SEARCH_IN_A_GROUP = [
     "gci tests -Recurse -Filter *.py | sls x",
     "gci src | % { $_.Name }",
@@ -268,6 +317,22 @@ NO_SEARCH_IN_A_GROUP = [
     "if (Test-Path src) { cat README.md }",
     'grep -n "{}" app.py',
     "grep -c 'useState({})' x.tsx",
+    "foreach ($line in gc README.md) { $line }",
+    "foreach ($f in 'a','b') { $f }",
+    "foreach ($f in Get-ChildItem src) { $f }",
+    "foreach ($d in gci .. -Directory) { $d }",
+    "git commit -m \"$(cat <<'EOF'\nFix the search.\n\nFind the files once, then read them.\nEOF\n)\"",
+    "gh pr create --title x --body \"$(cat <<'EOF'\n## Summary\nls output is now sorted by name.\nEOF\n)\"",
+    'git commit -m "$(cat <<-EOF\n\tuse (rg x) here\n\tEOF\n)"',
+    'echo "done (ls)"; cat README.md',
+    'Write-Host "Listing (gci) results:"; gc README.md',
+    'gh pr create --body "uses rg (ripgrep) for search"',
+    'gh issue comment 1 --body "ran (ls -la) and cat x"',
+    'git commit -m "fix (rg x)"',
+    "$p='src'; rg KEY $p",
+    "$x = rg KEY src",
+    "if true; then rg KEY src; fi",
+    "! rg KEY src",
 ]
 
 
@@ -277,6 +342,7 @@ def top_secret(tmp_path):
     for folder in ("tests", "src"):
         (root / folder).mkdir(parents=True)
     (root / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    (root / "README.md").write_text("# x\n", encoding="utf-8")
     return root.resolve()
 
 
@@ -286,12 +352,18 @@ def test_a_search_inside_a_group_asks_where_the_folder_holds_a_secret(top_secret
     assert "secret file" in commands.search_reason(line, top_secret, cwd)
 
 
+@pytest.mark.parametrize("line", ASK_AT_THE_TOP)
+def test_a_search_behind_a_lead_or_a_value_set_reads_its_own_scope(top_secret, line):
+    assert "secret file" in commands.search_reason(line, top_secret)
+    assert commands.search_reason(line, top_secret, "tests") == ""
+
+
 @pytest.mark.parametrize("line", NO_SEARCH_IN_A_GROUP)
 def test_a_group_that_searches_nothing_asks_nothing_beside_a_secret(top_secret, line):
     assert commands.search_reason(line, top_secret) == ""
 
 
-@pytest.mark.parametrize("line", IN_A_GROUP + NO_SEARCH_IN_A_GROUP)
+@pytest.mark.parametrize("line", IN_A_GROUP + ASK_AT_THE_TOP + NO_SEARCH_IN_A_GROUP)
 def test_where_the_folder_holds_no_secret_a_group_asks_nothing(tmp_path, line):
     (tmp_path / "tests").mkdir()
     assert commands.search_reason(line, tmp_path.resolve(), "tests") == ""
@@ -300,18 +372,20 @@ def test_where_the_folder_holds_no_secret_a_group_asks_nothing(tmp_path, line):
 
 def test_a_line_of_a_thousand_brackets_is_read_in_time():
     # (each at most ~16 KB, in a process of its own: a reading that tried brackets every way
-    # would not end)
+    # would not end; a case's branches are read twice, with their patterns and without)
     lines = ["{" * 1000 + " rg KEY " + "}" * 1000, "(" * 8000, ")" * 8000, "$(" * 1000 + "rg x"]
-    lines.append("{ gc $_ " * 1500)  # (a stretch of words in each)
+    lines += ["{ gc $_ " * 1500, "case x in " + "a) rg x;; " * 1600 + "esac"]
+    lines += ["{ " + "gci -r | gc; " * 1230 + "}", "xargs -I{} {} " * 1140]
     code = (
-        "import sys; from app.shell import commands; "
-        f"print([commands.searches_folder(line) for line in {lines!r}])"
+        "import json, sys; from app.shell import commands; "
+        "print([commands.searches_folder(line) for line in json.load(sys.stdin)])"
     )
     done = subprocess.run(
         [sys.executable, "-c", code],
+        input=json.dumps(lines),
         capture_output=True,
         text=True,
         timeout=scaled(30),
         cwd=Path(__file__).resolve().parents[1],
     )
-    assert done.stdout.strip() == "[True, False, False, True, True]", done.stderr
+    assert done.stdout.strip() == "[True, False, False, True, True, True, True, False]", done.stderr

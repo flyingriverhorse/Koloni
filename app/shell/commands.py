@@ -3537,7 +3537,7 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
         # to Git Bash; the review of K3)
         readings = [re.split(r"[\\/]", word)]
         if sh and "\\" in word:
-            readings.append(_unescaped(word).split("/"))
+            readings.append(read_edges.unescaped(word).split("/"))
         for split in readings:
             pieces = [_name(piece) for piece in split]
             if scratch:
@@ -4512,6 +4512,8 @@ _GETS = frozenset({"get-content", "gc", "cat", "type"})
 # What also passes a pipe's names on, beside `_sink`'s: Sort-Object and Where-Object by their
 # aliases (not sinks: sort.exe's `/o` writes, a `where` block may run anything).
 _SHAPERS = frozenset({"sort", "where", "where-object", "?"})
+# What a search may hide behind among a wrapper's readings (`xargs -I{} sh -c 'cat {}'`).
+_HIDES = frozenset({*_SEARCHERS, *_READERS, *_LISTERS, "find", "git"})
 # What hands a pipe text alone, never a file to open: the web's answers, git's, echo's.
 _TEXTS = frozenset(
     {
@@ -4572,9 +4574,12 @@ def searches_folder(command: str) -> bool:
     (`rg`, `grep -r`, `findstr /s`, `git grep`, Select-String not handed one file), a list of them
     all handed to a reader (`gci -Recurse | gc`, `find -exec cat`, `| xargs grep`), or a reader
     handed a wildcard (`type *`) - in a shell (`cmd /c`, `powershell -Command '...'`) too. shortcut:
-    a table of programs and flags, not a parser: an alias is not seen. shortcut: a script run
-    (`python x.py`) reading .env is not seen - carding every script would end Full auto; the
-    OS-level answer is a sandbox (for Copilot, or in Docker)."""
+    a table of programs and flags, not a parser: an alias, a .NET read (`[IO.File]::ReadAllText`)
+    and a lister behind a wrapper in a block (`% { sudo ls -R $_ } | cat`) are not seen; a search in
+    a block or a loop's body is, with no scope where it is fed (`for f in *; do cat $f; done`,
+    `foreach ($f in 'a.py') { gc $f }` ask beside a secret file, as `gc $f` does). shortcut: a
+    script run (`python x.py`) reading .env is not seen - carding every script would end Full auto;
+    the OS-level answer is a sandbox (for Copilot, or in Docker)."""
     return bool(_search_scopes(command))
 
 
@@ -5123,15 +5128,20 @@ def _scope(  # noqa: C901
     return None if None in found else ([p for p in found if p is not None], globs)
 
 
-def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> list[Scope]:  # noqa: C901
+def _search_scopes(  # noqa: C901
+    command: str, root: Path | None = None, cwd: str = ".", cased: bool = True
+) -> list[Scope]:
     """The scope of each search of the whole folder a command makes (`searches_folder`), against
     `root` where given, from `cwd` (the folder's own path to where it runs): [] for none."""
+    # (Read with a case's patterns out - `*) rg x` is rg's - and as written: `case` may be a word.)
+    if cased and (bare := _uncased(command)) != command:
+        return _search_scopes(bare, root, cwd, False) + _search_scopes(command, root, cwd, False)
     # (A variable `_known_values` reads is its path; any other a wildcard - `gc $f` may read
-    # anything - with no scope. Quotes, brackets but xargs's `{}`, and `2>&1` out: a shell's line
-    # is read as the line is; the raw line beside it, part by part, for the scope.)
-    command = _uncased(command)  # (a case's patterns out: `*) rg x` is rg's)
+    # anything - with no scope; a value set runs what follows. Quotes, brackets but xargs's `{}`,
+    # and `2>&1` out: a shell's line is read as the line is; the raw one beside it for the scope.)
     known = _known_values(command)
-    raw = _VAR_RE.sub(lambda found: known.get((found[1] or found[2]).casefold(), found[0]), command)
+    unset = read_edges.VALUE_SET.sub(" ", command)  # (`$x = rg KEY ..` is rg's)
+    raw = _VAR_RE.sub(lambda found: known.get((found[1] or found[2]).casefold(), found[0]), unset)
     raw = _QUOTED_VALUE.sub(
         lambda found: found[1] + re.sub(r"[|;&<>]", " ", found[2]), re.sub(r"\d?>&\d", " ", raw)
     )
@@ -5147,12 +5157,16 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
     )
     for part, written, before in zip(pieces[::2], raws[::2], ["", *pieces[1::2]], strict=True):
         words, fed = _words(part.strip()), False
-        given = _words(written.strip())
+        given = _led(_words(written.strip()))
         handed_list, lists = (lists if before == "|" else None), None
         handed_names, lister = (lister if before == "|" else False), False
-        # shortcut: a wrapper's unknown option taken for one of no value; judge both if one hides
-        handed = _unwrapped(_led(words))[0]  # (a body's `do x`, `then x`: wrapped, no scope)
-        wrapped = len(handed) < len(words)
+        # (Past what leads into the part - `then rg x src` is rg's, its scope read - from where a
+        # reading of its wrappers starts a search: `xargs -I{} sh -c 'cat {}'`, `sh -c 'rg x ..'`.)
+        led = _led(words)
+        readings = _unwrapped(led)
+        hides = next((one[0] for one in readings if one and _program(one[0]) in _HIDES), None)
+        handed = led[led.index(hides) :] if hides in led else readings[0]
+        wrapped = len(handed) < len(led)
         fed = any(_program(w) == "xargs" for w in words[: len(words) - len(handed)])
         words = handed
         if not words:
@@ -5242,14 +5256,19 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
         texts = (texts or before != "|") and (
             program in _TEXTS or bool(_INTERPRETER.fullmatch(program)) or program in _GETS
         )
-    # (What a group holds - `read_edges.grouped` - is read as a line: a search there, or a lister
-    # there in a line that reads, reaches every secret file - what feeds it is not followed.)
-    inner = read_edges.grouped(command).strip()
-    feeds = any(
-        _program((_led(_words(part.strip())) or [""])[0]) in _LISTERS | _SEARCHERS | {"find"}
-        for part in _PARTS.split(inner)
+    # (What a group holds - `read_edges.grouped`, a data here-document's body out - is read as a
+    # line: a search there, or a lister there in a line that reads, reaches every secret file -
+    # what feeds it is not followed -, as cmd's walk does with a reader (`for /r %f in (*) do`).)
+    data = ((start, end) for start, end, _quoted in _data_bodies(command))
+    inner = read_edges.grouped(_blanked(command, data)).strip()
+    feeds = (
+        any(
+            _program((_led(_words(part.strip())) or [""])[0]) in _LISTERS | _SEARCHERS | {"find"}
+            for part in _PARTS.split(inner)
+        )
+        or bool(read_edges.CMD_WALKS.search(command))
     ) and any(_program(w) in _READERS for w in _words(seen))
-    return [*found, None] if inner and (feeds or _search_scopes(inner)) else found
+    return [*found, None] if feeds or inner and _search_scopes(inner) else found
 
 
 # What only reads or lists what it is named (`more` and `less` wait for a key); and git's.
@@ -5404,36 +5423,11 @@ def _dequoted(word: str) -> str:
     return word.replace("'", "").replace('"', "")
 
 
-def _unescaped(word: str) -> str:
-    """A word as sh hands it on: its backslash escapes resolved - any outside quotes (`ou\\t`
-    is `out`, `.e\\nv` is `.env`), only `\\ " $ ` ` in double quotes, none in single ones -
-    and its quotes gone."""
-    out: list[str] = []
-    quote, at = "", 0
-    while at < len(word):
-        char = word[at]
-        if (
-            char == "\\"
-            and quote != "'"
-            and at + 1 < len(word)
-            and (not quote or word[at + 1] in '\\"$`')
-        ):
-            out.append(word[at + 1])
-            at += 2
-            continue
-        if char in "'\"" and quote in ("", char):
-            quote = "" if quote else char
-        else:
-            out.append(char)
-        at += 1
-    return "".join(out)
-
-
 def _read_spellings(word: str) -> list[str]:
     """A word as each shell may hand it on: with its backslashes kept (pwsh, cmd: a separator)
     and resolved as sh's escapes (Git Bash, a CLI's Bash tool) - followed both ways everywhere,
     a spelling that names no file passing."""
-    return list(dict.fromkeys((_dequoted(word), _unescaped(word))))
+    return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word))))
 
 
 def _names_in(word: str) -> list[str]:
