@@ -1,5 +1,4 @@
-"""What a command's record says of KOLONİ's judges (`Command.judged`), as the API gives it - beside
-`app.schemas`, which is at its size limit."""
+"""What a command's record says of KOLONİ's judges (`Command.judged`), as the API gives it."""
 
 from typing import Literal
 
@@ -7,18 +6,20 @@ from pydantic import BaseModel, Field
 
 
 class Judged(BaseModel):
-    """K-yargic: what the check of the user's words said of a command at Full auto: it ran with
-    no card ("run": on `quote`, a line of the user's found in `source`), it was not run and its
-    agent told that line ("refuse"), or it was asked ("ask"; `why`, the check's own sentence where
-    it said so). `model`: who was asked; `seen`: the user's OK on one that ran or was not run
-    (Decided for you). Full auto's judge's (`kind` "risk"): "fine", it ran; "risky", its card -
-    `why`, the judge's sentence, or KOLONİ's where it was not asked or gave no answer to go by
-    (`model` then "" where none was asked); "refuse", not run, its agent told the judge's sentence
-    (the project's Refuse and go on; `seen` as above). Since §8 the check of the user's words is
-    the judge's too, `kind` "words" ("" on a record from before 0.1.9). K5 (0.1.10): `kind` "said",
-    an "ask" whose card quotes the sentence of the user's own message (`quote`, `source`
-    "message") that asked for this push, pull request or merge (`judge.asked_for`) - which of
-    them, `action` (its card's verb; none on any other record)."""
+    """What KOLONİ's check of the user's words, or Full auto's judge, said of one command.
+    At Full auto the judge also checks the user's words: `kind` "words" ("" on a record from
+    before 0.1.9). Its `verdict` is "run" (the command ran with no card, on `quote`, a line of the
+    user's found in `source`), "refuse" (it was not run and its agent was told that line) or "ask"
+    (it was asked; `why` is the check's own sentence where it said so). Full auto's judge is `kind`
+    "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
+    KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
+    where none was asked) or "refuse" (not run; its agent was told the judge's sentence - the
+    app's setting Refuse and go on). `kind` "said" is a verdict "ask" - the command still got its
+    card, one click - whose card quotes the sentence of the user's own message in this turn
+    (`quote`, `source` "message") that asked for this push, pull request or merge
+    (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any other
+    record. `model` is who was asked; `seen` is the user's OK on a command that ran or was not
+    run (Decided for you)."""
 
     kind: Literal["", "risk", "words", "said"] = ""
     verdict: Literal["run", "ask", "refuse", "fine", "risky"]

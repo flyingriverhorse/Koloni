@@ -115,6 +115,104 @@ def split(at: re.Pattern, line: str, whole: Callable[[str], bool]) -> list[str]:
     ]
 
 
+# A value set, as PowerShell writes one at a command's start - a cast, `${x}`, a member or an
+# index, `+=` too: what follows runs as a line does (`$x = rg KEY ..`, `[string]$h.k += rg x`).
+# (Only at a command's start: tried from every place, a run of `[a]` took half a second.)
+VALUE_SET = re.compile(
+    r"(?:(?<=[;&|(){}\n])|^)[ \t]*(?:\[[\w.]+\][ \t]*)*"
+    r"\$\{?[\w:]+\}?(?:\.\w+|\[[^\]\n]*\])*[ \t]*[-+*/%]?=(?!=)",
+    re.M,
+)
+# cmd's walks of every folder below: `for /r`, `forfiles /s` (a reader in the line reads each file).
+CMD_WALKS = re.compile(r"(?i)(?<![\w-])for\s+/r\b|(?<![\w-])forfiles\b[^\n]*?\s[/-]s\b")
+# A shell that runs the text a pipe hands it: sh with no `-c` (or with `-s`), pwsh with
+# `-Command -` or no line, Invoke-Expression, cmd with no `/c` (`echo "rg KEY .." | sh`).
+_POSIX_SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
+
+
+def runs_its_input(program: str, rest: list[str]) -> bool:
+    """Whether `program` (a pipe's stage, its words past it) runs what the pipe hands it as a
+    line. shortcut: pwsh told an option's value (`-ExecutionPolicy Bypass`) is taken for one
+    given a script; read its options if that is met."""
+    low = [word.lower() for word in rest]
+    if program in _POSIX_SHELLS:
+        return "-s" in low or not any(re.fullmatch(r"-[a-z]*c[a-z]*", word) for word in low)
+    if program in ("pwsh", "powershell"):
+        return "-" in low or all(word.startswith("-") for word in low)
+    if program == "cmd":
+        return not any(re.match(r"/[ck]", word) for word in low)
+    return program in ("iex", "invoke-expression")
+
+
+# What only says or records a message: a quoted word handed to one runs nothing where it holds no
+# `$(` and no backtick - its brackets hold no group (`git commit -m "fix (rg x)"`). Not a shell's
+# (`bash -c '...'`, `pwsh -c "..."`, `iex "..."`): that is a line again.
+_SAYERS = frozenset({"git", "gh", "echo", "printf", "write-host", "write-output"})
+_QUOTE = re.compile(r"\"[^\"]*\"|'[^']*'")
+
+
+def _said(line: str) -> str:
+    """A line with the brackets of each quoted message handed to one of `_SAYERS` made spaces."""
+    plain = _QUOTE.sub(lambda found: "_" * len(found[0]), line)
+    out = list(line)
+    for part in re.finditer(r"[^;&|\n(){}]+", plain):  # (a part's quotes are whole in it)
+        head = part[0].split()[:1]
+        if not head or re.split(r"[\\/]", head[0])[-1].lower().removesuffix(".exe") not in _SAYERS:
+            continue
+        for found in _QUOTE.finditer(line, part.start(), part.end()):
+            if not re.search(r"\$\(|`", found[0]):
+                for at in range(found.start(), found.end()):
+                    out[at] = " " if out[at] in "(){}" else out[at]
+    return "".join(out)
+
+
+def grouped(line: str) -> str:
+    """What a line's brackets hold - `( )`, `{ }`, `$( )`, in quotes too (a shell's own line) -
+    each stretch between two brackets a line of its own, read once whatever the nesting: a
+    bracket that closes nothing is passed, one never closed holds the rest of the line. Where a
+    bracket opens inside one, a wildcard stands for what it holds (`gc (Join-Path $d '*')`); a
+    value set (`$x = rg KEY ..`) and a loop's variable (`foreach ($f in rg -l KEY ..)`) run as a
+    line does; quotes are taken out; a quoted message's brackets are none (`_said`).
+    `commands._search_scopes` reads it. shortcut: other quoted brackets are read through - a
+    pattern `rg "(ls|cat)" src` asks beside a secret file -, and a lister is seen only as a
+    part's program (not behind a wrapper, `% { sudo ls -R $_ } | cat`, nor `gi`); read more if
+    that is met."""
+    line = _said(line)
+    depth, start, held = 0, 0, []
+    for mark in re.finditer(r"[(){}]", line):
+        if depth:
+            held.append(line[start : mark.start()] + (" *" if mark[0] in "({" else ""))
+        depth, start = max(0, depth + (1 if mark[0] in "({" else -1)), mark.end()
+    text = "\n".join([*held, line[start:] if depth else ""])
+    unset = re.sub(rf"{VALUE_SET.pattern}|\$[\w:]+\s+in\b", " ", text, flags=re.M)
+    return re.sub(r"[\"']", " ", unset)
+
+
+def unescaped(word: str) -> str:
+    """A word as sh hands it on: its backslash escapes resolved - any outside quotes (`ou\\t`
+    is `out`, `.e\\nv` is `.env`), only `\\ " $ ` ` in double quotes, none in single ones -
+    and its quotes gone."""
+    out: list[str] = []
+    quote, at = "", 0
+    while at < len(word):
+        char = word[at]
+        if (
+            char == "\\"
+            and quote != "'"
+            and at + 1 < len(word)
+            and (not quote or word[at + 1] in '\\"$`')
+        ):
+            out.append(word[at + 1])
+            at += 2
+            continue
+        if char in "'\"" and quote in ("", char):
+            quote = "" if quote else char
+        else:
+            out.append(char)
+        at += 1
+    return "".join(out)
+
+
 def rejoined(words: list[str]) -> str:
     """A part's words (`split`) as a line again, a word that holds a separator or a bracket
     quoted as it was - not chained: `rg "&&" .github`."""

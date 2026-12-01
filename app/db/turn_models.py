@@ -1,5 +1,5 @@
-"""Tables of the turn while its agents work (0.1.11), and `Flag`, moved here from
-`app.db.models` to make room there (it imports this module back at its end)."""
+"""Tables of the turn while its agents work, and `Flag`. `app.db.models` imports this module
+back at its end."""
 
 from datetime import datetime
 
@@ -10,8 +10,8 @@ from app.db.models import Base, new_id, now
 
 
 class Flag(Base):
-    """A switch of the whole app that outlives a restart, or one of its
-    settings (Gemini's voice: its key, which no answer carries, model and voice; app.api.voice)."""
+    """A switch of the whole app that outlives a restart, or one of its settings (Gemini's
+    voice: its key, which no answer carries, model and voice; app.api.voice)."""
 
     __tablename__ = "flags"
     name: Mapped[str] = mapped_column(String(40), primary_key=True)
@@ -19,9 +19,9 @@ class Flag(Base):
 
 
 class NotedDecision(Base):
-    """Task 10 (0.1.11): a decision the Orchestrator noted for the user with note_decision - a row
-    of Decided for you (`app.decisions`), never a card: who and when are KOLONİ's, `what` and `why`
-    the Orchestrator's words, masked, on one line and cut. Only added by the tool, never changed by
+    """A decision the Orchestrator noted for the user with note_decision - a row of Decided for
+    you (`app.nights.decisions`), never a card: who and when are KOLONİ's, `what` and `why` the
+    Orchestrator's words, masked, on one line and cut. Only added by the tool, never changed by
     an agent; `seen_at`, the user's OK (or Change) on it from the app's own page."""
 
     __tablename__ = "noted_decisions"

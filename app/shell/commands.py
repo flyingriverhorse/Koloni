@@ -3537,7 +3537,7 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
         # to Git Bash; the review of K3)
         readings = [re.split(r"[\\/]", word)]
         if sh and "\\" in word:
-            readings.append(_unescaped(word).split("/"))
+            readings.append(read_edges.unescaped(word).split("/"))
         for split in readings:
             pieces = [_name(piece) for piece in split]
             if scratch:
@@ -4512,6 +4512,8 @@ _GETS = frozenset({"get-content", "gc", "cat", "type"})
 # What also passes a pipe's names on, beside `_sink`'s: Sort-Object and Where-Object by their
 # aliases (not sinks: sort.exe's `/o` writes, a `where` block may run anything).
 _SHAPERS = frozenset({"sort", "where", "where-object", "?"})
+# What a search may hide behind among a wrapper's readings (`xargs -I{} sh -c 'cat {}'`).
+_HIDES = frozenset({*_SEARCHERS, *_READERS, *_LISTERS, "find", "git"})
 # What hands a pipe text alone, never a file to open: the web's answers, git's, echo's.
 _TEXTS = frozenset(
     {
@@ -4572,9 +4574,12 @@ def searches_folder(command: str) -> bool:
     (`rg`, `grep -r`, `findstr /s`, `git grep`, Select-String not handed one file), a list of them
     all handed to a reader (`gci -Recurse | gc`, `find -exec cat`, `| xargs grep`), or a reader
     handed a wildcard (`type *`) - in a shell (`cmd /c`, `powershell -Command '...'`) too. shortcut:
-    a table of programs and flags, not a parser; an alias or a loop that opens each file is not
-    seen. shortcut: a script run (`python x.py`) that reads .env is not seen - carding every script
-    would end Full auto; the OS-level answer is a sandbox (for Copilot, or in Docker)."""
+    a table of programs and flags, not a parser: an alias, a .NET read (`[IO.File]::ReadAllText`)
+    and a lister behind a wrapper in a block (`% { sudo ls -R $_ } | cat`) are not seen; a search in
+    a block or a loop's body is, with no scope where it is fed (`for f in *; do cat $f; done`,
+    `foreach ($f in 'a.py') { gc $f }` ask beside a secret file, as `gc $f` does). shortcut: a
+    script run (`python x.py`) reading .env is not seen - carding every script would end Full auto;
+    the OS-level answer is a sandbox (for Copilot, or in Docker)."""
     return bool(_search_scopes(command))
 
 
@@ -5084,8 +5089,7 @@ def _scope(  # noqa: C901
     globs = [value for name, value in values if name in ("-g", "--glob", "--iglob", "--include")]
     # (`-g '!x'` passes x by: it keeps the search to nothing it did not have)
     globs = [_unquoted(g) for g in globs if not _unquoted(g).startswith("!")]
-    # (rg's globs are gitignore's - `/x` anchored at the root, `**/` no folder too - and fnmatch
-    # reads neither: one with a folder in it reads no scope; `*.py` does.)
+    # (rg's globs are gitignore's, `/x` and `**/` unread by fnmatch: one with a folder, no scope)
     if any(re.search(r"[{}$`(/\\]", g) for g in globs):
         return None
     if kind == "lister":
@@ -5124,20 +5128,24 @@ def _scope(  # noqa: C901
     return None if None in found else ([p for p in found if p is not None], globs)
 
 
-def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> list[Scope]:  # noqa: C901
-    """The scope of each search of the whole folder a command makes (`searches_folder`), read
-    against `root` where given, from `cwd` (the folder's own path to where it runs): [] for a
-    command that makes none."""
-    # (A variable `_known_values` reads is its path; any other stands for what is not known: for
-    # what a search is, a wildcard - `gc $f` may read anything -, and no scope.)
+def _search_scopes(  # noqa: C901
+    command: str, root: Path | None = None, cwd: str = ".", cased: bool = True
+) -> list[Scope]:
+    """The scope of each search of the whole folder a command makes (`searches_folder`), against
+    `root` where given, from `cwd` (the folder's own path to where it runs): [] for none."""
+    # (Read with a case's patterns out - `*) rg x` is rg's - and as written: `case` may be a word.)
+    if cased and (bare := _uncased(command)) != command:
+        return _search_scopes(bare, root, cwd, False) + _search_scopes(command, root, cwd, False)
+    # (A variable `_known_values` reads is its path; any other a wildcard - `gc $f` may read
+    # anything - with no scope; a value set runs what follows. Quotes, brackets but xargs's `{}`,
+    # and `2>&1` out: a shell's line is read as the line is; the raw one beside it for the scope.)
     known = _known_values(command)
-    raw = _VAR_RE.sub(lambda found: known.get((found[1] or found[2]).casefold(), found[0]), command)
+    unset = read_edges.VALUE_SET.sub(" ", command)  # (`$x = rg KEY ..` is rg's)
+    raw = _VAR_RE.sub(lambda found: known.get((found[1] or found[2]).casefold(), found[0]), unset)
     raw = _QUOTED_VALUE.sub(
         lambda found: found[1] + re.sub(r"[|;&<>]", " ", found[2]), re.sub(r"\d?>&\d", " ", raw)
     )
-    # (quotes and brackets out: what a shell is handed is read as the rest of the line is; and
-    # `2>&1`, whose `&` chains nothing. The raw line beside it, part by part, for the scope.)
-    seen = re.sub(r"[\"'`(){}$@]", " ", re.sub(r"\$[\w:]+", "?*", raw))
+    seen = re.sub(r"[\"'`()$@]|\{(?!\})|(?<!\{)\}", " ", re.sub(r"\$[\w:]+", "?*", raw))
     found: list[Scope] = []
     listed, texts, lists, lister = False, True, None, False
     base, lost = (root / cwd if root is not None else None), far_or_device(cwd)  # (a share)
@@ -5149,13 +5157,18 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
     )
     for part, written, before in zip(pieces[::2], raws[::2], ["", *pieces[1::2]], strict=True):
         words, fed = _words(part.strip()), False
-        given = _words(written.strip())
+        given = _led(_words(written.strip()))
         handed_list, lists = (lists if before == "|" else None), None
         handed_names, lister = (lister if before == "|" else False), False
-        # shortcut: only what it runs were its wrappers' unknown options to take no value
-        # (`_unwrapped`'s first); judge the others too if a search is met hidden so.
-        handed = _unwrapped(words)[0]
-        wrapped = len(handed) < len(words)
+        # (Past what leads into the part - `then rg x src` is rg's, its scope read - from where a
+        # reading of its wrappers starts a search: `xargs -I{} sh -c 'cat {}'`, `sh -c 'rg x ..'`.)
+        led = _led(words)
+        if before == "|" and led and read_edges.runs_its_input(_program(led[0]), led[1:]):
+            found.append(None)  # (`echo "rg KEY .." | sh`: the text it is handed runs)
+        readings = _unwrapped(led)
+        hides = next((one[0] for one in readings if one and _program(one[0]) in _HIDES), None)
+        handed = led[led.index(hides) :] if hides in led else readings[0]
+        wrapped = len(handed) < len(led)
         fed = any(_program(w) == "xargs" for w in words[: len(words) - len(handed)])
         words = handed
         if not words:
@@ -5185,9 +5198,8 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
             _program(w) in _LISTERS and _lists_all(_program(w), rest[at + 1 :])
             for at, w in enumerate(rest)
         )
-        # Only names (`rg --files`): a list, as `gci -r` is. A Select-String given no file
-        # reads what the pipe hands it: only text where all before it make text alone
-        # (`curl ... | sls`), else maybe files (`gci | sls`, `gi * | sls`).
+        # Only names (`rg --files`): a list, as `gci -r` is. A Select-String given no file reads
+        # the pipe's text where all before it make text alone (`curl ... | sls`), else files.
         names = program in _SEARCHERS and "--files" in rest
         piped = before == "|" and texts
         grep = program == "git" and _after_options(rest, _GIT_VALUE_OPTIONS)[:1] == ["grep"]
@@ -5229,11 +5241,9 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
         elif listed and any(_program(w) in _READERS for w in words):
             found.append(handed_list)
         elif handed_names and any(_program(w) in _GETS for w in words):
-            # A lister's names of one level, handed by a pipe to Get-Content (`gci | gc`, `ls |
-            # cat` in PowerShell, `gci | % { gc $_ }`): it opens each of them, a secret file
-            # too. shortcut: in a POSIX shell `ls | cat` prints the names, and is a card all the
-            # same - only where the folder holds a secret file; `gi * | gc` is not seen - add
-            # Get-Item to the listers if it is met.
+            # A lister's names of one level piped to Get-Content (`gci | gc`): it opens each.
+            # shortcut: sh's `ls | cat` only prints them, and asks all the same (beside a secret
+            # file); `gi * | gc` is not seen - add Get-Item to the listers if it is met.
             found.append(handed_list)
         if names or _lists_all(program, rest):
             listed = True  # (a lister a pipe feeds may be handed its folder, `'..' | gci`: none)
@@ -5243,13 +5253,24 @@ def _search_scopes(command: str, root: Path | None = None, cwd: str = ".") -> li
         elif handed_names and (_sink(part) or program in _SHAPERS):
             # (a stage that only shapes the names - `gci | select -first 3 | gc` - hands them on)
             lister, lists = True, handed_list
-        # (Each pipeline of a chain on its own: `cd x; git log | sls y` hands sls git's text.
-        # B-316: an interpreter's output - `python -m pytest | sls x` - and a named file's lines
-        # are text too. shortcut: another program's - `.\tool.exe | sls x` - is not.)
+        # (Each pipeline on its own: `cd x; git log | sls y` is text, and B-316 an interpreter's
+        # or a file's too. shortcut: another program's - `.\tool.exe | sls x` - is not.)
         texts = (texts or before != "|") and (
             program in _TEXTS or bool(_INTERPRETER.fullmatch(program)) or program in _GETS
         )
-    return found
+    # (What a group holds - `read_edges.grouped`, a data here-document's body out - is read as a
+    # line: a search there, or a lister there in a line that reads, reaches every secret file -
+    # what feeds it is not followed -, as cmd's walk does with a reader (`for /r %f in (*) do`).)
+    data = ((start, end) for start, end, _quoted in _data_bodies(command))
+    inner = read_edges.grouped(_blanked(command, data)).strip()
+    feeds = (
+        any(
+            _program((_led(_words(part.strip())) or [""])[0]) in _LISTERS | _SEARCHERS | {"find"}
+            for part in _PARTS.split(inner)
+        )
+        or bool(read_edges.CMD_WALKS.search(command))
+    ) and any(_program(w) in _READERS for w in _words(seen))
+    return [*found, None] if feeds or inner and _search_scopes(inner) else found
 
 
 # What only reads or lists what it is named (`more` and `less` wait for a key); and git's.
@@ -5404,36 +5425,11 @@ def _dequoted(word: str) -> str:
     return word.replace("'", "").replace('"', "")
 
 
-def _unescaped(word: str) -> str:
-    """A word as sh hands it on: its backslash escapes resolved - any outside quotes (`ou\\t`
-    is `out`, `.e\\nv` is `.env`), only `\\ " $ ` ` in double quotes, none in single ones -
-    and its quotes gone."""
-    out: list[str] = []
-    quote, at = "", 0
-    while at < len(word):
-        char = word[at]
-        if (
-            char == "\\"
-            and quote != "'"
-            and at + 1 < len(word)
-            and (not quote or word[at + 1] in '\\"$`')
-        ):
-            out.append(word[at + 1])
-            at += 2
-            continue
-        if char in "'\"" and quote in ("", char):
-            quote = "" if quote else char
-        else:
-            out.append(char)
-        at += 1
-    return "".join(out)
-
-
 def _read_spellings(word: str) -> list[str]:
     """A word as each shell may hand it on: with its backslashes kept (pwsh, cmd: a separator)
     and resolved as sh's escapes (Git Bash, a CLI's Bash tool) - followed both ways everywhere,
     a spelling that names no file passing."""
-    return list(dict.fromkeys((_dequoted(word), _unescaped(word))))
+    return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word))))
 
 
 def _names_in(word: str) -> list[str]:

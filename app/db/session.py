@@ -1,3 +1,6 @@
+"""The database engine, its sessions, its migrations, and the routine copies and tidying done at
+the start."""
+
 import json
 import logging
 import re
@@ -45,6 +48,8 @@ def json_loads(text: str) -> object:
 
 
 def make_engine(db_path: Path) -> Engine:
+    """A SQLite engine for the file at `db_path` (its folder is made): usable from any thread,
+    WAL journal, foreign keys on, JSON columns loaded through `json_loads`."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
         f"sqlite:///{db_path.as_posix()}",
@@ -63,6 +68,7 @@ def make_engine(db_path: Path) -> Engine:
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
+    """Sessions on `engine` whose objects stay loaded after a commit."""
     return sessionmaker(engine, expire_on_commit=False)
 
 
@@ -72,6 +78,8 @@ STAMP = "%Y%m%dT%H%M%S"
 
 
 def upgrade_db(db_path: Path) -> None:
+    """Bring the database at `db_path` to the newest schema (Alembic `head`); where one exists
+    already and is to be changed, `_back_up` copies it first."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     cfg = Config(str(REPO_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(REPO_ROOT / "alembic"))
@@ -101,6 +109,7 @@ def _back_up(db_path: Path, head: str | None) -> None:
 
 
 def _copy(conn: sqlite3.Connection, to: Path) -> None:
+    """Copy the database `conn` is open on to `to`, with SQLite's own online backup."""
     # SQLite's own online backup: a consistent copy, the WAL's pages included.
     with closing(sqlite3.connect(to)) as copy:
         conn.backup(copy)
@@ -157,8 +166,8 @@ VACUUM_FREE_SHARE = 0.25
 
 
 def tidy_db(db_path: Path) -> None:
-    """At the start, nothing running yet (0.1.0-hijyen): old events deleted,
-    then the file compacted where much of it is free. Two pragmas when there is nothing to do."""
+    """At the start, nothing running yet: old events deleted, then the file compacted where much
+    of it is free. Two pragmas when there is nothing to do."""
     conn = sqlite3.connect(db_path)
     try:
         with conn:
