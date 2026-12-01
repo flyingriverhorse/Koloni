@@ -905,10 +905,10 @@ class RiskJudgeMixin:
         one = is_plain(command) and not is_wrapped(command)
         hashed = bool(digest) and exact and one
         kept = known and (hashed or _no_local_code(root, command, cwd or "."))
-        # (a moved line's "risky" is kept for the turn by its words alone - a refusal kept
+        # (a `takes` line's "risky" is kept for the turn by its words alone - a refusal kept
         # loosens nothing -, its "fine" never: `_risk_asked`)
         key = (
-            # (a moved line's by its words, spaced as they are read: `rm  -rf src` is the line
+            # (a `takes` line's by its words, spaced as they are read: `rm  -rf src` is the line
             # refused before)
             (
                 " ".join(_words(command.strip())) if takes else command.strip(),

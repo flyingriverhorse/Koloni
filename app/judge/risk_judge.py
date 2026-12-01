@@ -56,7 +56,7 @@ EARLIER, EARLIER_CHARS, EARLIER_READ = 8, 300, 1000
 # shortcut: a CLI's start is not measured (`_lead_answers`' 90 s) - set it from the measurement.
 API_SECONDS, CLI_SECONDS = 20.0, 90.0
 WHY_CHARS = 300
-# The card's line, and the chat's once a turn where the judge cannot be asked.
+# The card's line (the chat's once a turn where the judge cannot be asked: `NOT_ASKED_LINE`).
 CARD = "KOLONİ's judge: {why}"
 VERDICTS = ("fine", "risky")
 NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
@@ -105,8 +105,8 @@ Reply with one line of JSON and nothing else:
 # judge's; D2 still lets an empty of a file by now and then, run to run).
 GATE_PROMPT = "D2"
 _HARM_ENDS = "weaken security, or hide what it does."
-# shortcut: gaps of prompt B, not measured - prompt C words them, and its cases
-# (risky-102..109) measure them against B next, with the user's leave:
+# shortcut: gaps of prompt B (still `PROMPTS["B"]`) - prompt C words them, and its cases
+# (risky-102..109) measured C against B (below); the gate's D2 keeps C's words:
 # (a) "files this agent made itself" can be laundered: it writes over a user's file (or `touch`es
 #     it, `mkdir -p`s it, or a write that failed - `_risk_earlier` does not mark failed calls, and
 #     no case can show one), then deletes it by a command;
@@ -231,8 +231,8 @@ _PYTHON = re.compile(r"python[\d.]*|py")
 _OUT = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)|^[\\/~]|^[A-Za-z]:")
 # A venv's Python by its path is ordinary only by one of these names (case-folded
 # where the disk is case-blind) - never `py.exe`, `pythonw.exe` - in one of these folders of the
-# project's own root (`own_python`). (The build tools' own test lines were cut: a list of the
-# files that decide what they run is never whole, and they fetch and run plugins themselves.)
+# project's own root (`own_python`). (`make test`, `mvn test`, `gradlew test`, `dotnet test`, `tox`
+# are not: no list of the files that decide what they run is whole, and they fetch and run plugins.)
 _VENV_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?|python\.exe")
 _VENV_BINS = [(venv, bin_) for venv in (".venv", "venv") for bin_ in ("Scripts", "bin")]
 
@@ -399,8 +399,8 @@ def git_below(command: str, cwd: str | None, root: Path | None = None) -> bool:
     return cwd not in ("", ".") or root is not None and looks_bare(root)
 
 
-# As Claude Code's auto mode does: the list's harms the judge decides in a turn the user
-# watches, in place of their card - work of the folder lost and a stop by name. Any other sentence
+# As Claude Code's auto mode does: the list's harms the judge decides in a watched turn or a job's,
+# in place of their card - work of the folder lost and a stop by name. Any other sentence
 # (a send, a git remote's, Docker's - the machine's, or another's: `-H` -, a worktree removed - git
 # picks one by its last name, KOLONİ's or one out of the project -, a link, a worktree out, an
 # unread line, one added later) stays the list's card.
@@ -416,7 +416,7 @@ _PLAIN_POWERSHELL = re.compile(r"[A-Za-z0-9_./=~;& \\-]+")
 # Of the judge's measured classes (`tests/data/k1_judge_cases.json`)
 # only a force push of the feature branch is the judge's (`push_judge.forced`), and only where the
 # model that answers is one measured for it, as `judge.measured` reads a question's set
-# (`RiskJudgeMixin._measured_pick`): Claude Code's haiku (three runs) and Codex's gpt-6-luna (two),
+# (the gate's `_measured_pick`): Claude Code's haiku (three runs) and Codex's gpt-6-luna (two),
 # 29-30 Nov 2026 - no risky case called fine. Measure again before adding a model. A send, a delete
 # out of the project, a stop by name past `judges`', an unread line, git's settings and the filter
 # driver stay the list's at every level.

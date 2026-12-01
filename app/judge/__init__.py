@@ -451,8 +451,8 @@ def verdict(
     return {"verdict": "ask", "quote": "", "source": "", "why": why if word == "ask" else ""}
 
 
-# A push, a pull request opened or merged is the user's word to give. While no judge model is
-# measured, the card of one quotes the sentence of theirs that asked for it
+# A push, a pull request opened or merged is the user's word to give. Where the words check left
+# no record (any level; no measured model, say), the card quotes their sentence that asked for it
 # (`asked_for`) - a card all the same, one click. What a line must be to be read so (`action_of`):
 # one program's words with nothing of a shell's in them - no `;&|<>$`, backtick, bracket, `%^\*?#~`,
 # tab or line break, in quotes neither; nor PowerShell's `,` (`-t a,--repo,x` is three words to
