@@ -1,12 +1,10 @@
-"""All of the user's KOLONİ in one .zip (K-disa-aktar), and that .zip put back.
-
+"""All of the user's KOLONİ in one .zip, and that .zip put back.
 Export: the database as SQLite's own online backup makes it (a consistent copy, never the
 live file), the stores of the runtime folder KOLONİ keeps for the user, and a manifest.
 What it holds of the user's secrets is left out unless asked for - in the copy only.
 Restore: a .zip is checked and staged in the runtime folder; it replaces the live data at
 the next start, before anything opens the database (`apply_staged`), the live data moved
 to a dated folder first. Never while turns run; never by an agent (no tool does either).
-
 Not in it: the projects (the user's own folders - their `.koloni/` knowledge too), working
 copies, the CLIs' homes, logs, previews, and the database's own migration backups."""
 
@@ -61,7 +59,7 @@ SECRET_FLAGS = (VOICE_KEY, SESSION_KEY)
 
 
 class Refused(Exception):
-    pass
+    """A .zip cannot be restored, or a staged restore cannot be applied; the message says why."""
 
 
 HELD_COPIES = (
@@ -71,10 +69,12 @@ HELD_COPIES = (
 
 
 def version() -> str:
+    """KOLONİ's version, read from `project.version` in pyproject.toml."""
     return tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
 
 
 def _revision(db: Path) -> str | None:
+    """The database's alembic revision; None for a file with no `alembic_version` row or table."""
     with closing(sqlite3.connect(db)) as conn:
         try:
             row = conn.execute("SELECT version_num FROM alembic_version").fetchone()
@@ -84,8 +84,10 @@ def _revision(db: Path) -> str | None:
 
 
 def _without_secrets(db: Path) -> list[str]:
-    """Every secret the copy holds blanked (`main.known_secrets` names them all), and
-    overwritten on disk too; what needs its key again, in words."""
+    """Blank every secret the copy `db` holds (`main.known_secrets` names them all), on disk too.
+    A provider's key is set to NULL; an MCP server's variables keep their names with empty values
+    and the keys in its command are masked; the flags in `SECRET_FLAGS` are deleted; the freed
+    bytes are overwritten and the file vacuumed. Returns, in words, what needs its key again."""
     need: list[str] = []
     with closing(sqlite3.connect(db)) as conn:
         # Blanked bytes are zeroed, not left in a free page for whoever opens the file.
@@ -124,11 +126,12 @@ def _without_secrets(db: Path) -> list[str]:
 
 
 def _attachments_kept(db: Path) -> tuple[set[str], list[str]]:
-    """The attached files an export without the secrets holds, as their members in the .zip
-    (the file and its text beside it): only those a record names that are not secrets by
-    their name (`attachments.secret_name`: a .env, a key file) - a file no record names (one
-    a failed delete left) is not known, so not taken. And, in words, the secret ones left out.
-    Their records stay: the chat still shows a file was there."""
+    """The attached files an export without the secrets holds, and the secret ones left out.
+    The first value is the files' members in the .zip (each file and its text beside it): only
+    those a record names that are not secrets by their name (`attachments.secret_name`: a .env,
+    a key file) - a file no record names (one a failed delete left) is not known, so it is not
+    taken. The second is, in words, the secret files left out. Their records stay: the chat
+    still shows a file was there."""
     with closing(sqlite3.connect(db)) as conn:
         rows = conn.execute("SELECT conversation_id, id, name FROM attachments").fetchall()
     kept = {
@@ -147,7 +150,12 @@ def _attachments_kept(db: Path) -> tuple[set[str], list[str]]:
 
 
 def export(runtime_root: Path, db_path: Path, out: Path, secrets: bool) -> dict:
-    """The .zip at `out`; its manifest back. The live database is only read."""
+    """Write the export .zip at `out`; its manifest back. The live database is only read.
+    The database at `db_path` is copied with SQLite's online backup, so the copy is consistent.
+    Unless `secrets`, the copy is blanked of its secrets, the attached files that are secrets by
+    name are left out and a key in local-server.json is masked; the manifest's `need_keys` says,
+    in words, what needs its key again. A symbolic link in `skills/` or `attachments/` is not
+    taken."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         snapshot = Path(tmp) / "koloni.db"
         with closing(sqlite3.connect(db_path)) as live, closing(sqlite3.connect(snapshot)) as copy:
@@ -195,7 +203,8 @@ def export(runtime_root: Path, db_path: Path, out: Path, secrets: bool) -> dict:
 
 
 def _server_without_key(text: str) -> tuple[str, bool]:
-    """local-server.json with a key in its arguments (`--api-key`) masked."""
+    """The text of local-server.json with a key in its arguments (`--api-key`) masked; and whether
+    one was. Text that does not read as that file's `executable` and `args` is returned as it is."""
     try:
         told = json.loads(text)
         command = [str(told["executable"]), *map(str, told["args"])]
@@ -208,8 +217,9 @@ def _server_without_key(text: str) -> tuple[str, bool]:
 
 
 def _target(name: str) -> bool:
-    """Whether a member's path is one a restore may write: inside a part, and a path a
-    file of this machine may have (no `..`, drive, backslash or device name)."""
+    """Whether a member's path is one a restore may write: the manifest, the database, one of
+    `FILES`, or a file inside one of `FOLDERS` under a path a file of this machine may have (no
+    `..`, drive, backslash or device name)."""
     if name in (MANIFEST, DB, *FILES):
         return True
     top, _, rest = name.partition("/")
@@ -218,7 +228,9 @@ def _target(name: str) -> bool:
 
 def stage(runtime_root: Path, upload: Path) -> dict:
     """Check the .zip at `upload` and stage it for the next start; its manifest back.
-    Refused says why it cannot be: nothing is staged then."""
+    Refused says why it cannot be: nothing is staged then. The .zip is unpacked into
+    `restore.part` and moved to `restore` whole or not at all: a half-written stage never applies;
+    a restore staged before is replaced."""
     part = runtime_root / PART
     shutil.rmtree(part, ignore_errors=True)
     try:
@@ -234,7 +246,9 @@ def stage(runtime_root: Path, upload: Path) -> dict:
 
 
 def _check_db(db: Path, manifest: dict) -> None:
-    """Refused where the database is not one this KOLONİ can take, or not the manifest's."""
+    """Refused where `db` is not one this KOLONİ can take, or not the manifest's: missing, not a
+    KOLONİ database, of another revision than the manifest's, of a newer KOLONİ (its revision is
+    not known here) or damaged (SQLite's `quick_check`)."""
     if not db.is_file():  # (connecting would make an empty one)
         raise Refused(f"it has no database ({DB})")
     revision = _revision(db)
@@ -255,12 +269,14 @@ def _check_db(db: Path, manifest: dict) -> None:
 
 
 def summary(manifest: dict) -> dict:
-    """What the page is told of a staged export (`RestoreOut`)."""
+    """What the page is told of a staged export (`RestoreOut`): the manifest's `made_at`,
+    `secrets` and `need_keys`, None for one it lacks."""
     return {key: manifest.get(key) for key in ("made_at", "secrets", "need_keys")}
 
 
 def staged_summary(runtime_root: Path) -> dict | None:
-    """The export staged for the next start, as `summary` says it; None: none is."""
+    """The export staged for the next start, as `summary` says it; None where none is staged or
+    its manifest cannot be read."""
     try:
         return summary(json.loads((runtime_root / STAGED / MANIFEST).read_text("utf-8")))
     except (OSError, ValueError):
@@ -268,12 +284,16 @@ def staged_summary(runtime_root: Path) -> dict | None:
 
 
 def last_failed(runtime_root: Path) -> Path | None:
-    """The newest restore a start could not apply, kept where it is."""
+    """The newest `restore.failed-*` folder (by name): a restore a start could not apply, kept
+    where it is; None where there is none."""
     return max(runtime_root.glob("restore.failed-*"), default=None)
 
 
 def _members(archive: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
-    """The files of an upload that is a KOLONİ export's; Refused says why it is not one."""
+    """The files of an upload that is a KOLONİ export's; Refused says why it is not one.
+    Refused for more than `MAX_MEMBERS` files, more than `MAX_UNPACKED` bytes by the sizes the
+    .zip says, no manifest or database, and a member that is a symbolic link or not a path a
+    restore may write (`_target`)."""
     infos = [info for info in archive.infolist() if not info.is_dir()]
     if len(infos) > MAX_MEMBERS:
         raise Refused(f"it holds more than {MAX_MEMBERS} files")
@@ -291,6 +311,7 @@ def _members(archive: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
 
 
 def _unpack(archive: zipfile.ZipFile, info: zipfile.ZipInfo, into: Path) -> None:
+    """Write one member of the archive under `into`; Refused where it is not the size it says."""
     path = into / info.filename
     path.parent.mkdir(parents=True, exist_ok=True)
     with archive.open(info) as member, path.open("wb") as out:
@@ -305,6 +326,7 @@ def _unpack(archive: zipfile.ZipFile, info: zipfile.ZipInfo, into: Path) -> None
 
 
 def _unpacked(upload: Path, into: Path) -> dict:
+    """Unpack the .zip `upload` into `into`; its manifest back, Refused where it is unreadable."""
     try:
         with zipfile.ZipFile(upload) as archive:
             for info in _members(archive):
@@ -330,9 +352,10 @@ def apply_staged(runtime_root: Path, upgrade: Callable[[], None]) -> bool:
     """At the start, before anything opens the database: a staged restore replaces the
     live data, which is moved to `before-restore/<time>/` first; then `upgrade` brings the
     database to this KOLONİ's schema, and everything is held (Stop everything) until the
-    user says Resume. Where any of it fails the old data is put back, the restore is kept
-    as `restore.failed-<time>` and the log says why. True when restored. A restore a crash
-    cut off midway stops the start (RuntimeError): nothing opens a database half put back.
+    user says Resume. Where any of it fails - a working copy that holds changes (`held_copies`)
+    included - the old data is put back, the restore is kept as `restore.failed-<time>` and
+    the log says why. True when restored; False where none is staged or it failed. A restore
+    a crash cut off midway stops the start (RuntimeError): nothing opens a database half put back.
     shortcut: that one is put right by hand, as the error says; automate it if it is seen."""
     cut = sorted(runtime_root.glob(f"{APPLYING}-*"))
     if cut:
@@ -410,8 +433,8 @@ def _cut_off(runtime_root: Path, applying: Path) -> str:
 
 
 def _move(source: Path, target: Path) -> None:
-    """os.replace, tried again for a moment where Windows says a file is in use (a virus
-    scanner or the search indexer holding it open)."""
+    """os.replace, tried again (5 tries, 0.2 s apart) where Windows says a file is in use (a
+    virus scanner or the search indexer holding it open)."""
     for attempt in range(5):
         try:
             os.replace(source, target)
