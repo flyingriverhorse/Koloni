@@ -1,6 +1,7 @@
-"""Source Control (0.1.11): what the user does to their own repository from KOLONİ's page - see what
-changed and where it stands, stage and unstage, throw a change away (KOLONİ keeps it, to bring it
-back), commit as themselves, and say who they are to git. Part of `app.git`.
+"""What the user does to their own repository from KOLONİ's page. Part of `app.git`.
+The Source Control view: see what changed and where it stands, stage and unstage, throw a
+change away (KOLONİ keeps it, to bring it back), commit as themselves (or amend the last
+commit), take the last commit back, and say who they are to git.
 
 Each is the user's own click (the routes take it from the app's own page only) or an action of the
 Orchestrator's `git` tool, held by the same gate as a command: nothing here decides who may. A path
@@ -87,11 +88,12 @@ class Discarded(TypedDict):
 
 
 def _rel(rel: str) -> str:
-    """A path of the project as git names it: relative, with `/`, no empty part, `.` or `..` in
-    it, no control character, nothing of git's own folder (`.git`, in any spelling Windows
-    opens as it) or of KOLONİ's (`_hidden`) - and on Windows nothing it would open as something
-    else (a drive, a device's name, a part that ends in a dot or a space), as `views._vetted`
-    has it. (Elsewhere a backslash is a character of a name.)"""
+    """A path of the project as git names it; Refused (`NOT_A_PATH`) where it is none.
+    It is relative, with `/`, no empty part, `.` or `..` in it, no control character, nothing of
+    git's own folder (`.git`, in any spelling Windows opens as it) or of KOLONİ's (`_hidden`) - and
+    on Windows nothing it would open as something else (a drive, a device's name, a part that ends
+    in a dot or a space), as `views._vetted` has it. (Elsewhere a backslash is a character of a
+    name.)"""
     named = rel.replace("\\", "/") if sys.platform == "win32" else rel
     parts = named.split("/")
     odd = sys.platform == "win32" and any(
@@ -117,6 +119,7 @@ def _hidden(rel: str) -> bool:
 
 
 def _under_way(folder: Path) -> str | None:
+    """What is under way in a git folder (a merge, a rebase, ...: `_UNDER_WAY`); None if nothing."""
     return next((what for name, what in core._UNDER_WAY.items() if (folder / name).exists()), None)
 
 
@@ -136,8 +139,10 @@ def identity(project: Path) -> dict | None:
 
 
 def set_identity(project: Path, name: str, email: str) -> dict:
-    """The user's name and e-mail for this repository alone (`git config --local`): one line each,
-    no `<`, `>` or control character, an `@` in the e-mail. Refused otherwise."""
+    """Set the user's name and e-mail for this repository alone (`git config --local`); return them.
+    Each is stripped, then one line of 1 to `IDENTITY_CHARS` characters with no `<`, `>` or control
+    character; the e-mail has an `@` and no space. Refused otherwise, and where git does not set
+    them."""
     name, email = name.strip(), email.strip()
     for value, what in ((name, "the name"), (email, "the e-mail")):
         if not value or len(value) > core.IDENTITY_CHARS or core._NOT_IN_A_NAME.search(value):
@@ -711,7 +716,8 @@ def put_back(project: Path, rel: str, content: bytes | None, mode: int, left: st
 
 
 def _pushed(project: Path, git: str) -> bool:
-    """Whether HEAD is on a branch of a remote as git knows here (nothing is fetched)."""
+    """Whether HEAD is on a branch of a remote as git knows here (nothing is fetched). True too
+    where git does not answer (fails closed: the amend or undo is refused)."""
     code, out, _said = core._in(
         project, git, *core.NO_GRAPH, "branch", "--remotes", "--contains", "HEAD"
     )
