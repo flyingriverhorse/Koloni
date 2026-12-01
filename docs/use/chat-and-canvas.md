@@ -110,7 +110,7 @@ unread and how many things wait for you.
   agent is told you stopped it, with what it printed, and goes on (a server's Stop ends the server; a CLI's
   own command's ends that CLI's turn). **Stop** on the turn still ends the whole turn.
 
-    ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, tick 0 to tick 3; the message box below with the command's name, Away, Local and the turn's own stop](../images/command-stop.png)
+    ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Away, Local and the turn's own stop](../images/command-stop.png)
 
 - Once the turn is over, everything before its answer folds into one line, "Completed 5 steps in 32s",
   which counts what failed or was rejected ("1 failed"); a click opens it. With a step that failed, the first
