@@ -175,8 +175,9 @@ KEEP_REFLOG = ("-c", "core.logAllRefUpdates=true")
 
 
 def _made_on(project: Path, git: str, branch: str) -> set[str]:
-    """The commits the branch's own reflog says were made on it (`_MADE_HERE`). None where it has
-    no reflog (an old one expired): nothing is taken for made there (fails closed)."""
+    """The commits the branch's own reflog says were made on it (`_MADE_HERE`). Empty where git
+    does not list its reflog (none, or an old one expired): nothing is taken for made there
+    (fails closed)."""
     code, out, _said = core._in(
         project,
         git,
