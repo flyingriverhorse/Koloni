@@ -220,7 +220,8 @@ def _merge_file(
     where that is not text. "shown": the digests of the two, of the very bytes the diff
     and the state were made from - Apply writes over nothing else. None for a file the
     copy does not change. Nothing is read through a link that leads out of the project
-    or of the copy: such a file is "refused", and says so. `base`: as `Copy.state`.
+    or of the copy: such a file is "refused", and says so; so is one holding a secret given in
+    the turn, its text not shown. `base`: as `Copy.state`.
 
     A file the project changed too is merged line by line where that can be done
     (`_both_changed`): "merged" where the two went together - its diff is then to the
@@ -1274,7 +1275,9 @@ def _git_parts(files: dict[str, bytes], root: Path) -> dict[str, str]:
 
 def _digest_now(ws: Workspace, path: str) -> str | None:
     """A digest of what a project file holds now; None for a file that is not there. A
-    file that cannot be read as text is like nothing an agent has seen."""
+    file that cannot be read as text is like nothing an agent has seen; one too large to be
+    written here is told by its size and date ("large:..."), and one that cannot be opened is
+    "unreadable"."""
     try:
         target = ws.resolve(path)
         if target.is_file() and target.stat().st_size > 4 * MAX_PLANNED_BYTES:

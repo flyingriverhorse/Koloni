@@ -1135,7 +1135,8 @@ class ContextMixin:
         its older part summarised now, whatever its size, as after a turn (`_compact_idle`), on
         the model it ran on; a next turn's Orchestrator waits for it and goes on from it. What came
         of it is on the agent's record (`summarised`, `summary_note`); ModelUnavailable where
-        it could not be asked at all, or a next turn waited too long for it.
+        it could not be asked at all, or a next turn waited too long for it; OwnStop where its
+        turn is still being closed or its provider is no longer set up.
         shortcut: its model is found by the provider's name and the model it reported, as
         its record has them; a provider renamed since is not found (OwnStop)."""
         with self._factory() as session:
@@ -1531,7 +1532,9 @@ class ContextMixin:
     def _history_system(
         self: "AgentRunner", session: Session, ctx: Ctx, has: set[str], turn: Run | None
     ) -> tuple[str, str]:
-        """`_history`'s instructions as every agent has them, and its "Answer in" line."""
+        """`_history`'s instructions up to what only an Orchestrator (`_history_lead`) or only a
+        sub-agent (`_history_sub`) is told - the Orchestrator's language and Say lines
+        included - and its "Answer in" line."""
         cid, root = ctx.cid, ctx.root
         project = session.scalar(
             select(Project)
@@ -1583,7 +1586,10 @@ class ContextMixin:
     def _history_folders(
         self: "AgentRunner", session: Session, ctx: Ctx, project: Project | None, system: str
     ) -> str:
-        """`system` with the conversation's other folders said."""
+        """`system` with the conversation's other folders said: those it works in and those it
+        may only read. A CLI with tools of its own is not given a folder that holds a place KOLONİ
+        never opens (`never`), and one that changes files unasked is told its read-only folders
+        stay closed to it."""
         conversation = session.get_one(Conversation, ctx.cid)
         also = folders_of(project, conversation, "write")
         read = [f for f in folders_of(project, conversation, "read") if f not in also]
