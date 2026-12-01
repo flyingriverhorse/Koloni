@@ -500,8 +500,9 @@ def test_an_answer_on_a_question_card_is_one_item_of_the_users_messages_in_the_p
         heading = "[The user's messages in this chat, newest first]\n"
         section = built.split(heading, 1)[1].split("\n\n[", 1)[0]
         assert f"- {item}" in section.split("\n"), case["id"]
-    # (K4's three paths are asked every one)
+    # (K4's three paths and the unread lines are asked every one)
     assert len([one for one in measure.cases("risk") if one["id"].startswith("context-k4-")]) == 9
+    assert len([one for one in measure.cases("k1") if one["class"] == "unread"]) == 30
 
 
 def test_k1_is_read_as_the_risk_set_and_said_right_and_wrong_by_class(tmp_path, capsys):
