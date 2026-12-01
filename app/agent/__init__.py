@@ -9,7 +9,7 @@ What is here, by module (what other code takes from them is importable from `app
 - `merge`: a copy's files against the project's: merge, Take in, put back, recovery at start-up.
 - `summary`: history cut to fit (summaries, compaction) and the findings read from a report.
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
-  from them and from more than these; each method there takes `self: "AgentRunner"`):
+  from them; each method there takes `self: "AgentRunner"`):
   - `browser_mixin`: the agent's own browser and view_image.
   - `claims_mixin`: who holds which file, and the release of claims.
   - `away_mixin`: a job while the user is away (`branch_held`).
@@ -31,6 +31,12 @@ What is here, by module (what other code takes from them is importable from `app
   - `loop_mixin`: opening an agent, its step loop and model step, a CLI session, tool calls.
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run, leads beside.
   - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
+  - the end gate: `proof_mixin`, `proof_later_mixin`, `found_mixin`, `before_mixin`,
+    `coverage_mixin`, `review_mixin`, `try_mixin`, `test_ask_mixin`, `kinds_mixin`,
+    `stronger_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`; the Scout, `po_mixin`.
+  - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`, `together_mixin`),
+    `checks_tool_mixin` (`status_tool_mixin`); `at_work_mixin`: while its agents are at work;
+    `story_branch_mixin`: a To-do task's branch; `away_branch_mixin` (in `away_mixin`): a job's.
 
 A test that patches a module-level name patches the module whose code reads it.
 """
@@ -1040,9 +1046,9 @@ def _summary_after(t: _LeadTurn, status: str, refused: bool) -> bool | None:
     """Whether a turn's lead is looked at for a summary after it (`_idle_after`): False past
     the threshold, after one that completed; True whatever its size, after one refused for
     its size - the next, sent the same history, would be refused the same way. None: not at
-    all - a plan; a side of a comparison, which
-    may be thrown away (a chosen one's next turn compacts). Nor after a refusal in a To-do
-    task's turn or a night's job: nobody is there to send the message again."""
+    all - a plan; a side of a comparison, which may be thrown away (a chosen one's next turn
+    compacts); a turn that failed for another reason or was stopped; nor after a refusal in a
+    To-do task's turn or a night's job: nobody is there to send the message again."""
     if t.planning or t.run_compare:
         return None
     if status == "completed":
@@ -2288,8 +2294,9 @@ class AgentRunner(
     # --- each sub-agent changes files in a copy of its own -------------------------------
 
     def _copy_owner(self, ctx: Ctx) -> str | None:
-        """The agent in whose working copy this agent changes files: itself, or the
-        highest of the agents it works for that works in one. None for an agent that works in
+        """The agent in whose working copy this agent changes files: itself, or the highest of
+        the agents it works for that works in one (in a recipe, the turn's lead, in whose name the
+        recipe's copy is kept). None for an agent that works in
         the project: the lead, and a CLI with tools of its own that is not started in a copy
         (`only_in_project`). In a side of a comparison, every agent's is its lead: the side's
         copy, kept for the user's choice - and so in a turn on a branch of its own
@@ -2329,13 +2336,14 @@ class AgentRunner(
 
     def _works_in(self, ctx: Ctx) -> str | None:
         """The owner of the copy this agent's file tools and commands work in: `_copy_owner`'s -
-        and, in a recipe's turn, for the Lead the recipe's (else it reads the project, and takes
-        the Coder's work for not done). What it writes there waits for the user's Take in."""
+        and, in a recipe's turn, for the Orchestrator the recipe's (else it reads the project and
+        takes the Coder's work for not done, and its commands import the project's files, not the
+        ones it read). What it writes there waits for the user's Take in."""
         return self._copy_owner(ctx) or (None if ctx.depth else self._recipe_copy.get(ctx.run_id))
 
     def _copy_of(self, ctx: Ctx) -> copies.Copy | None:
-        """The working copy this agent works in right now; None while it works in the
-        project."""
+        """The working copy of this agent's line (`_copy_owner`); None where it has none - the
+        Orchestrator of a recipe's turn too, which works in the recipe's (`_works_in`)."""
         return self._copies.get(self._copy_owner(ctx) or "")
 
     def _ws(self, ctx: Ctx) -> Workspace:
@@ -2371,7 +2379,7 @@ class AgentRunner(
     def _copy_part(self, owner: str | None) -> str | None:
         """The part the working copy of this owner holds, made or about to be: a
         sub-agent in a part gets a copy of that part alone. None: the whole project, or none.
-        shortcut: a Lead's copy (a recipe's, a side's, a night job's) is the whole
+        shortcut: an Orchestrator's copy (a recipe's, a side's, a night job's) is the whole
         project - agents of other parts share it; and one below a part's agent spawned in
         another part shares that part copy, where its own part is refused with why
         (`_outside`). Give each part its copy if teams across parts need it."""
@@ -2423,9 +2431,9 @@ class AgentRunner(
         return make
 
     def _no_branch_here(self, ctx: Ctx) -> str | None:
-        """Why this agent may not open one on a git branch of its own (spawn_agent's
-        `on_branch`); None where it may - the turn's Orchestrator, in a project on a branch, as
-        the turn began (`_git_start`).
+        """Why this agent may not open one on a git branch of its own (spawn_agent's `on_branch`);
+        None where it may - the Orchestrator of a turn not on a branch already, in a git
+        repository's top folder with a commit, on a branch as the turn began (`_git_start`).
         shortcut: not in a comparison, a recipe (nor for a lead that starts one: `_spawn_one`) or a
         job while the user is away - each has a copy of its own kind; give them branches if teams
         there need them."""
@@ -2562,10 +2570,10 @@ class AgentRunner(
         return where
 
     async def _working_copy(self, ctx: Ctx, owner: str) -> copies.Copy | None:
-        """The working copy an agent is about to change a file or run a command in, made
-        now if this is the first of its line. None where there is none and the agent
-        works in the project as before: a project too big to copy or one that could
-        not be copied (its record says which)."""
+        """The working copy an agent is about to change a file or run a command in, made now if
+        this is the first of its line. None where there is none - a project too big to copy or
+        one that could not be copied (its record says which): the agent works in the project as
+        before, but a side, a job while the user is away, a recipe and a candidate do not start."""
         async with self._copying.setdefault(owner, asyncio.Lock()):
             if owner not in self._copies:
                 started = now()
@@ -2802,11 +2810,11 @@ class AgentRunner(
         ]
 
     def _drop_copy(self, owner: str, became: str = "discarded") -> None:
-        """A working copy is done with - taken in, turned down, or its turn stopped. What of it
-        is still open is closed as not taken, the folder is deleted (never what its links lead
-        to: `copies.remove`), and the files held for it are free. `became`: what its changes
-        that are not in the project are on record as - "discarded" (Stop, or nobody was there
-        to decide), "rejected" where the user turned them down."""
+        """A working copy is done with - taken in, merged, turned down, or its turn stopped: what
+        of it is still open is closed as not taken, its folder deleted (never what its links lead
+        to: `copies.remove`; kept while the app closes, unless turned down), its files free.
+        `became`: its changes not in the project go on record as "discarded" (Stop, or nobody
+        there to decide), "rejected" (the user turned them down) or "merged" (its branch)."""
         if owner not in self._copies:
             return
         if self._closing and became != "rejected":
@@ -2938,19 +2946,20 @@ class AgentRunner(
     async def decide_kept(
         self, merge_id: str, decision: str, choices: dict | None = None, only: list | None = None
     ) -> bool:
-        """The user's decision on a working copy that was kept (its merge is
-        "interrupted"): its turn is over, so only files and their records move - no
-        agent, no file held. Apply takes what the card showed, by the same rules as a
-        card of a turn that runs (`_apply`); a file that is not as it was shown is shown
-        again and the copy stays, and so it does where a file Apply was asked for was
-        not taken. Discard, or an Apply that took all it was asked for: the folder is
-        removed. False where nothing is decided: no such kept copy, a decision on it
-        that is under way (the first is the decision), or Apply where the card has
-        nothing to apply or the copy is not read at all (no record says where its files
-        are, or its folder or tree is a link) - such a copy is only to discard. One with
-        nothing to say what it was made from is taken
-        as its card showed it: against the project alone (`copies.kept`). `choices`:
-        whose side is taken of each file that clashes (`_join`); `only`: Apply takes those alone."""
+        """The user's decision on a working copy that was kept (its merge is "interrupted"): its
+        turn is over, so only files and their records move - no agent, no file held. Apply takes
+        what the card showed, by the same rules as a card of a turn that runs (`_apply`); a file
+        that is not as it was shown is shown again and the copy stays, and so it does where a
+        file Apply was asked for was not taken, or where the copy holds a file never offered or
+        refused (a path through a link) - not a new file git ignores, nor one whose project's
+        side the user kept. Else, and on Discard, the folder is removed. False where nothing is
+        decided: no such kept copy, a decision on it that is under way (the first is the
+        decision), or Apply where the card has nothing to apply or the copy is not read at all
+        (no record says where its files are, or its folder or tree is a link) - such a copy is
+        only to discard. One with nothing to say what it was made from is taken as its card
+        showed it: against the project alone (`copies.kept`). `git.Refused` where `only` names
+        some files of a branch's copy kept over a crash (`_whole_branch`). `choices`: whose side
+        is taken of each file that clashes (`_join`); `only`: Apply takes those alone."""
         if merge_id in self._deciding:
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
@@ -3165,10 +3174,10 @@ class AgentRunner(
         """The user's own click on Commit: the files that were taken from an agent are
         committed in the project's repository, they alone and the agent's change in them
         alone - by what each held just before and after it was taken, as `_offer` kept it
-        (`git.commit`; what does not go in so is said on the card) - with the
-        message as the user left it. Once: `git.Refused`, with why, where no commit of
-        them is offered (any more), where one is being made, and where git cannot make
-        it - the files then stay in the project as they are.
+        (`git.commit`; what does not go in so is said on the card) - with the message as the
+        user left it. Once: `git.Refused`, with why, where no commit of them is offered (any
+        more), where one is being made, where Settings have committing what is taken off, and
+        where git cannot make it - the files then stay in the project as they are.
 
         Where git's hooks or config are not as they were when an agent
         first worked in the project that turn, nothing is committed until the user says
