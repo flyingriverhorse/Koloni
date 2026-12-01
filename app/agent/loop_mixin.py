@@ -83,7 +83,7 @@ CODEX_TOOLS_FAILED = (
 CODEX_TRIES = 3
 
 # What the agent `discuss` was refused to is told once that one may join.
-# shortcut: a CLI Lead hears it on its next run, after the report, not at once; send it by
+# shortcut: a CLI agent hears it on its next run, after the report, not at once; send it by
 # `steer` if that is seen to matter.
 DISCUSS_NOW = "{name} is {state} now: discuss can take it in, if you still need it"
 
@@ -141,7 +141,7 @@ ROLE_WINDOW_LARGER = (
     " (the context window set in its role may be larger than the model's: set it smaller "
     "on the Agents page, or empty it to use the one found)"
 )
-# After a lead's turn that was refused for its size (`AgentRunner._lead_after`), where it
+# After an Orchestrator's turn that was refused for its size (`AgentRunner._lead_after`), where it
 # could not be started again by itself (`_loop_again`).
 SUMMARISED_FOR_NEXT = (
     " KOLONİ is summarising its earlier work: send your message again to go on from the summary."
@@ -299,7 +299,7 @@ class LoopMixin:
             window = limits.context_window if limits else None
             effort = effort or (limits.effort if limits else None)
             # The MCP servers it may use: its role's, and like its tools never one the
-            # agent that opens it has not (the lead, which nobody opens, has its role's).
+            # agent that opens it has not (the Orchestrator, which nobody opens, has its role's).
             # (None at all for KOLONİ's Reviewer: an MCP server's tools may change things.)
             mcp = (
                 [
@@ -455,7 +455,7 @@ class LoopMixin:
                 waiting_to_start = agent.status == "proposed"
                 agent.status = "rejected" if waiting_to_start else status
                 agent.error = None if waiting_to_start else error
-                # (The lead's: only an agent's own model's failure is ever kept for it.)
+                # (The Orchestrator's: only an agent's own model's failure is ever kept for it.)
                 agent.failure, agent.failure_resets_at = self._why_failed(agent.id, agent.error)
                 agent.ended_at = now()
                 agent.waiting_for = None
@@ -482,7 +482,7 @@ class LoopMixin:
             return await self._loop(ctx, info)
         except ModelUnavailable as exc:
             refused = refused_for_size(exc)
-            # (The lead as it runs now: its model may have changed since - `_steps_keep_model`.)
+            # (The Orchestrator as it runs now: its model may have changed - `_steps_keep_model`.)
             if not (
                 again
                 and refused
@@ -531,10 +531,10 @@ class LoopMixin:
                 async with self.switching(ctx.root):
                     pass  # (not while the git map switches the project's branch)
             self._map_start(ctx)  # (not waited for: made while git is looked at, and after)
-            await self._git_start(ctx)  # (the Lead's, once: before any agent of the turn works)
+            await self._git_start(ctx)  # (the Orchestrator's, once: before any agent works)
             # Before its first place: the question holds one of its own, where it goes.
             ctx = await self._by_how_hard(ctx)
-            # In here: the lead may wait for room in its project, and Stop ends that too.
+            # In here: the Orchestrator may wait for room in its project, and Stop ends that too.
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)
             self._still_allowed(ctx)
@@ -555,7 +555,7 @@ class LoopMixin:
             self._native_no_recipe(ctx)
             return await self._loop_again(ctx, info, again)
         except asyncio.CancelledError:
-            # Stop reaches the lead from wherever in the tree the work was.
+            # Stop reaches the Orchestrator from wherever in the tree the work was.
             self._interrupt_open_calls(run_id, cid)
             if run_id in self._over and not self._closing:
                 return "failed", self._why_over(run_id)  # stopped for going over its budget
@@ -705,7 +705,7 @@ class LoopMixin:
             stopped = True
             raise
         except Exception:
-            if not (ctx.answering or ctx.discussion):  # (an answer it asked for, the Lead's)
+            if not (ctx.answering or ctx.discussion):  # (answers it asked for: the Orchestrator's)
                 await team_requests.woken(self, ctx, "failed")
             raise
         finally:
@@ -741,7 +741,7 @@ class LoopMixin:
                 if ctx.agent_id not in self._listening:  # (woken to answer a word)
                     self._answer_again.add(ctx.agent_id)
                 continue
-            # Nor is the Lead's answer the turn's end while any agent of it is
+            # Nor is the Orchestrator's answer the turn's end while any agent of it is
             # at work - whatever opened it, and whether anyone waits for it. (`calls` is
             # left as it was: its answer after the hold is still held to the check below.)
             if (
@@ -762,7 +762,7 @@ class LoopMixin:
                 continue
             # Nor is its stop at its step limit, which it may have spent waiting for its
             # teams (seen live): they are waited for too, and the turn ends at that limit as
-            # it was to - no step more of the Lead's.
+            # it was to - no step more of the Orchestrator's.
             # shortcut: no closing summary after them (it would be a step past its limit);
             # the agent box says why it stopped. Give it one step more if that is missed.
             if (
@@ -803,10 +803,10 @@ class LoopMixin:
         later = []
         if not (ctx.answering or ctx.discussion):
             team_requests.drop(self, ctx)
-            # Stopped, the sub-agents it did not wait for stop with it - and the Lead's
+            # Stopped, the sub-agents it did not wait for stop with it - and the Orchestrator's
             # however it ended: the turn's end comes next (its copies, its record), and
             # nobody above is left to read them. (A sub-opener that failed leaves them at
-            # work: what they report goes to the Lead - `team_requests.woken`.)
+            # work: what they report goes to the Orchestrator - `team_requests.woken`.)
             later = (
                 self._cancel_later(ctx.run_id, ctx.agent_id) if (stopped or ctx.depth == 0) else []
             )
@@ -948,7 +948,7 @@ class LoopMixin:
         if ctx.depth and ctx.root is not None and ctx.agent_id not in self._about:
             # (In a thread: it reads every page its map's knowledge kept. `_history` reads it.)
             # Only for a role with a map: a thread is a wait, and with none the step runs on
-            # as before - a CLI opener's spawn is answered with the report of a sub-agent that
+            # at once - a CLI opener's spawn is answered with the report of a sub-agent that
             # is back by then (`_run_from_cli`), not "started".
             about = (
                 await asyncio.to_thread(knows.about, ctx.folder, known, ctx.task or "")
@@ -1242,7 +1242,7 @@ class LoopMixin:
 
         self._model_step_effort(ctx, info, result, effort)
         self._said_counted(ctx, content)  # (its message, as it was kept)
-        # Token counts are kept per agent; the run carries its lead agent's.
+        # Token counts are kept per agent; the run carries its Orchestrator's.
         self._count_tokens(
             ctx,
             result.input_tokens,

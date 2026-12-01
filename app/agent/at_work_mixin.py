@@ -109,9 +109,9 @@ STOP_WAIT = KILL_SECONDS + DRAIN_GRACE_SECONDS  # (stop_command's, as for a comm
 # seconds; how often it is looked at, in seconds.
 QUIET_MOST, MINUTE, QUIET_LOOK = 1440, 60.0, 5.0
 
-# Seen live: a Copilot Lead gave its last answer while a team's "All at once" group had just
-# opened its Tester: the turn ended, the Tester was cancelled and the rule was broken. Its answer
-# is held till every agent of the turn is back, then it is told so (`_held_for_work`).
+# Seen live: a Copilot Orchestrator gave its last answer while a team's "All at once" group had
+# just opened its Tester: the turn ended, the Tester was cancelled and the rule was broken. Its
+# answer is held till every agent of the turn is back, then it is told so (`_held_for_work`).
 AT_WORK = ("proposed", "queued", "running", "waiting")
 HELD_FOR_WORK = (
     "Not the end yet: teams were still at work as you answered ({what}). KOLONİ "
@@ -904,7 +904,7 @@ class AtWorkMixin:
                     or (holder in busy and busy[holder].status != "blocked")
                 )
 
-            # (Nor one whose waits lead back to the Lead - a file it holds: that ends with it.)
+            # (Nor one whose waits lead to the Orchestrator - a file it holds: that ends with it.)
             busy = {
                 key: one
                 for key, one in busy.items()

@@ -64,8 +64,8 @@ if TYPE_CHECKING:
 # An agent that came to what its role lets one agent use: KOLONİ's own rule (OwnStop).
 ROLE_STEPS = "stopped at its role's limit of {limit} step{s}"
 ROLE_TOKENS = "stopped at its role's limit of {limit} tokens: it used {used}"
-# In a watched turn, the first time the Orchestrator's loop guard stops it, it is told
-# this and goes on (its counts start again); the next time, the user is asked on a card.
+# In a turn that is not a night's job, the first time the Orchestrator's loop guard stops it,
+# it is told this and goes on (its counts start again); the next time, the user is asked on a card.
 CIRCLING_NUDGE = (
     "KOLONİ: you seem to go round in circles: {tool} again and again, with the same "
     "result, and nothing moved in between. Try a different approach, or report what "
@@ -130,8 +130,8 @@ STOPPED_CIRCLING = (
     "{name} was stopped last time ({why}) - give it a narrower task, another role or a stronger "
     "model rather than the same task again.\n\n"
 )
-# Seen live: the Lead reopened a lead that had failed at its step limit three times, the same
-# task each time - told so with what the reopened one did (`_go_on`).
+# Seen live: the Orchestrator reopened a lead that had failed at its step limit three times, the
+# same task each time - told so with what the reopened one did (`_go_on`).
 STOPPED_BEFORE = (
     "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
     "rather than the same task again.\n\n"
@@ -153,16 +153,16 @@ LAST_STEP = (
     "KOLONİ stopped you: {why} In a few lines, write what you did and what is left. Call no tools."
 )
 LAST_STEP_SECONDS = 60.0
-# K-yavas (the user, 20 Nov 2026): in a turn the user watches, the Orchestrator's model silent this
-# long is asked about on a card (`_slow`) - measured: Codex at its 5-hour limit answered every
-# 7-10 min; a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card
-# comes first. shortcut: a constant, not a setting; make it a setting if the user asks.
+# In a turn that is not a night's job, the Orchestrator's model silent this long is asked about
+# on a card (`_slow`) - measured 20 Nov 2026: Codex at its 5-hour limit answered every 7-10 min;
+# a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card comes
+# first. shortcut: a constant, not a setting; make it a setting if the user asks.
 WATCHED_SLOW_MINUTES = 5
 SLOW_SILENT = "{who} has not answered for {minutes} min."
 SLOW_ASKED = "{said} Keep waiting, or stop this turn and pick another model?"
 SLOW_WAIT = "Keep waiting"
 SLOW_STOP = "Stop and pick another model"
-# shortcut: one wording for every lead - a plan turn's (the team's strongest model) and a
+# shortcut: one wording for every Orchestrator - a plan turn's (the team's strongest model) and a
 # comparison side's (that side's model) are picked elsewhere; word it from `would_run`'s source
 # if a user is seen sent to the wrong place.
 SLOW_STOPPED = (
@@ -1077,7 +1077,7 @@ class LimitsMixin:
             )
         )
 
-    # --- a watched turn's Orchestrator whose model is slow -------------------------
+    # --- an Orchestrator whose model is slow, in a turn that is not a night's job ----------
 
     def _slow(self: "AgentRunner", ctx: Ctx, arm: bool = False) -> None:
         """The Orchestrator of a turn that is not a night's job (`_attended`, read as its clock is
@@ -1277,7 +1277,7 @@ class LimitsMixin:
             return False
         by_user = self._who_answered(ctx, ids) == "The user"
         if word.removeprefix(ANSWER_PREFIX) != go_on:
-            if by_user:  # (the Lead's own Stop here is its decision: it knows it)
+            if by_user:  # (the Orchestrator's own Stop here is its decision: it knows it)
                 self._stopped_here.add(key)
             return False
         self._budgeted[key] = self._give_steps(
