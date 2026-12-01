@@ -798,9 +798,10 @@ class RiskJudgeMixin:
     ) -> tuple[bool, Path | None, tuple[str, str | None, int] | None, str, bool]:
         """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) or
         by a narrow rule (`ruled`), nothing it runs an agent's (`_planted`; a ruled line's program
-        not an agent's either, nor in the agents' scratch: `_agents`), and a ruled line that hands
-        its words on or builds and runs the folder's code has its file found (`_hands_on`,
-        `_builds_and_runs`); the file it runs as its program (`_named_file`, where `known`); that
+        not an agent's either, nor in the agents' scratch: `_agents`), and a ruled line whose
+        program runs what its words name (`_hands_on`: an interpreter, a package runner) or that
+        builds and runs the folder's code (`_builds_and_runs`) has its file found; the file it
+        runs as its program (`_named_file`, where `known`); that
         program as the judge is shown it where an agent wrote it (`_agents`) - its text only where
         a write of an agent's on record made it, never one in the scratch it did not (a command's
         output, a fetched page; text None) -; its digest whoever wrote it ("": no file found); and
