@@ -1,10 +1,11 @@
-"""Kanıtlı bitiş S5a: after a turn that wrote documents, diagrams, data, slides, config files or
-shell scripts (0.1.7), KOLONİ checks with no model (`app.proof_kinds`; 0.1.7's Code style and types
-runs the project's own tools, `_style`) - under Test and review, each kind switched on (Settings ›
-When the work is done › More › Check by kind of work; every project's since 0.1.11). A
-sure problem goes back to the Orchestrator as a fix round, one count with failing tests and the
-Reviewer's findings (the app's Fix rounds). `KindsMixin._proof_kinds` is the gate's step after the
-tests and before the review: a turn of documents alone runs no test and gets these checks."""
+"""After a turn that wrote documents, slides, diagrams, data, config files, shell scripts, pages, or
+code and screens a style tool covers, KOLONİ checks what it wrote with no model
+(`app.checked.proof_kinds`; the Code style and types kind runs the project's own tools, `_style`) -
+under Test and review (or a recipe's Checks step), each kind switched on for every project
+(Settings › When the work is done › More › Check by kind of work). A sure problem goes back to the
+Orchestrator as a fix round, one count with failing tests and the Reviewer's findings (the app's
+Fix rounds). `KindsMixin._proof_kinds` is the gate's step after the tests and before the review: a
+turn of documents alone runs no test and gets these checks."""
 
 import asyncio
 import contextlib
@@ -63,7 +64,9 @@ KINDS_HELD = (
 
 def kinds_held(message: Message) -> str | None:
     """A turn's Checked section that ended on a kind's problem - its closing row, or its work kept
-    out for it: its problems, noted, for the Orchestrator's later turns. None: no such end."""
+    out for it: the failed rows of the kinds (at most `MOST_TOLD`, then "+N more"), noted as data,
+    for the Orchestrator's later turns - what Fix it asks to fix. None: no such end, or no failed
+    row on record."""
     rows = proof.held_rows(message.blocks)
     if not any(
         one.get("kind") in ("rounds", "not_taken") and one.get("reason") == "kinds" for one in rows
@@ -87,9 +90,12 @@ def kinds_held(message: Message) -> str | None:
 
 
 def _written(changes: list[Change], made: Sequence[str] = ()) -> dict[str, list[str]]:
-    """The turn's files in the project of each kind checked here, in their order - and the files
-    its commands made that no change record holds (`made`: a deck or a Word file a script wrote,
-    `ShownFile`), after them."""
+    """The files the turn wrote, by the kind checked here: {kind: paths}, in the order written, then
+    the files its commands made that no change record holds (`made`: a deck or a Word file a script
+    wrote, `ShownFile`). Of the changes only files in the project that were not deleted. A config
+    file counts by its ending alone (a Makefile or a lock file is not one this reads); code and
+    screens a style tool covers are also listed under Code style and types, as the last kind; code
+    with a script's ending is read here as a script."""
     found: dict[str, list[str]] = {}
     style: list[str] = []
     for path, kind in [
@@ -120,22 +126,33 @@ def _set_up(written: dict[str, list[str]], set_up: bool) -> dict[str, list[str]]
 
 
 def _shown(kinds) -> str:
+    """The names of these kinds as the user sees them, joined by commas."""
     return ", ".join(proof_kinds.SHOWN[kind] for kind in kinds)
 
 
 def _not_run(run: "proof_style.Run", why: str) -> list[Row]:
+    """The note row of Code style and types saying a tool was not run, and why."""
     return [proof.row(proof_style.STYLE, "note", f"{run.tool}: not run - {why}")]
 
 
 class KindsMixin:
+    """The end gate's checks of what a turn wrote that need no model: documents, slides, diagrams,
+    data, config files, scripts, pages, and the project's own style and type tools."""
+
     @staticmethod
     def _kinds_failing(rows: list[Row]) -> bool:
         """Whether a kind's check of the turn's work failed (`_proof_kinds`'s rows)."""
         return any(one["kind"] in proof_kinds.WRITTEN and one["state"] == "failed" for one in rows)
 
     async def _proof_kinds(self: "AgentRunner", ctx: Ctx, held: "Proof") -> str | None:
-        """Each kind of work the turn wrote, checked where the work is (`_ws`) - its rows replace
-        the last pass's; a failed one is a fix round while Fix rounds are left."""
+        """The end gate's step for each kind of work the turn wrote, checked where the work is
+        (`_ws`) - its rows replace the last pass's. Returns what the Orchestrator is told to fix
+        where a check failed and Fix rounds are left (one count with the tests'), else None. Nothing
+        is checked where the turn wrote none of these kinds or the checks are not on (the setting is
+        not Test and review, and no recipe sets its own); a kind switched off gets a note instead.
+        Pages are looked at in KOLONİ's own browser (`_pages`), Code style and types is the
+        project's own tools (`_style`), the rest are read off the event loop (`proof_kinds.CHECKS`).
+        At most `MOST_TOLD` problems are told."""
         held.rows = [one for one in held.rows if one["kind"] not in proof_kinds.WRITTEN]
         with self._factory() as session:
             made = list(
@@ -220,16 +237,19 @@ class KindsMixin:
     async def _style(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, paths: list[str], held: "Proof"
     ) -> list[Row]:
-        """0.1.7, Code style and types: the project's own tools on the turn's files, where the work
-        is (`proof_style.planned`) - each run as the project's test command is (`_style_may`):
-        unasked at Full auto or where a rule of the user's covers the line (the card offers that
-        very line as its Always rule, never the bare program), at Ask and Auto-edit on a card - a
-        yes covers that exact line in that folder for the turn (`held.yes`, as the test command's),
-        a no the tool in that folder -; in a job with no card. Never
-        a program the turn planted (`proof_style.planted`). In the app-wide slot of KOLONİ's test
-        runs; in a copy, in its one window, what one writes there (a cache) is put back. A problem
-        on a line the turn wrote fails (a fix round, its words as data); the others are said.
-        STYLE_SECONDS for them all, its wait for the slot too."""
+        """Code style and types: the project's own tools on the turn's files, where the work is
+        (`proof_style.planned`), each run as KOLONİ's own command (`_style_may`). In a turn the user
+        watches, what asks at every level still does; else no card at Full auto, nor where an Always
+        run rule of the chat covers the line; at Ask and Auto-edit a card, whose Always run rule is
+        the line's fixed part - the program and its options up to the first file it is given -,
+        never the bare program. A yes covers that exact line in that folder for the turn
+        (`held.yes`, as the test command's); a no stands for the tool in that folder. In a job done
+        while the user is away: no card (`_style_may` says what is not run there). Never a program
+        the turn planted (`proof_style.planted`); a tool the project's own check ran in this pass is
+        not run again. They run in the app-wide slot of KOLONİ's test runs; in a copy, in its one
+        window, and what one writes there (a cache) is put back. A problem on a line the turn wrote
+        fails (a fix round, its words as data); the others are said. `STYLE_SECONDS` is the time
+        for them all, the wait for the slot too. Returns the rows."""
         runs, notes = await asyncio.to_thread(proof_style.planned, ws.root, paths)
         rows = [proof.row(proof_style.STYLE, "note", one) for one in notes]
         if not runs:
@@ -259,9 +279,10 @@ class KindsMixin:
     def _style_record(
         self: "AgentRunner", ctx: Ctx
     ) -> tuple[str | None, dict[str, tuple[str, str]]]:
-        """The Lead's last answer, which KOLONİ's runs go on (as its test runs do), and each file
-        the turn changed, its first before and last after (`proof.turn_texts`) - compared only for
-        a file a tool said a problem in (`proof_style.Changed`)."""
+        """The Orchestrator's last answer, which KOLONİ's runs are recorded under (as its test runs
+        are; None: none on record), and each file the turn changed with its first text before and
+        its last after (`proof.turn_texts`) - compared only for a file a tool said a problem in
+        (`proof_style.Changed`)."""
         with self._factory() as session:
             message_id = self._proof_message(session, ctx)
             return message_id, proof.turn_texts(
@@ -269,10 +290,12 @@ class KindsMixin:
             )
 
     def _style_may(self: "AgentRunner", ctx: Ctx) -> str:
-        """Its leave: "ask" - the level decides, an Always rule covers it -; in a job's turn
-        (`_away_now`) "run": the project's own installed tool is ordinary work, run with no card
-        while nobody is there (slice 3b) - what asks at every level still does, and a program the
-        turn planted is held already (`_style_how`)."""
+        """Its leave: "ask" - the level decides, an Always rule covers it -; in a job done while the
+        user is away (`_away_now`) "run": the project's own installed tool is ordinary work, run
+        with no card while nobody is there. Then a line `_run_in_copy` would ask at every level - a
+        working copy's, a branch's or a night's reason (`_night_asks`) - is not run ("not run
+        unasked"), and a program the turn planted is held already (`_style_how`); the command
+        runner asks nothing else of it."""
         return "run" if self._away_now(ctx) else "ask"
 
     async def _style_how(
@@ -337,9 +360,10 @@ class KindsMixin:
         until: float,
         added: "proof_style.Changed",
     ) -> list[Row]:
-        """One tool's command, on record as KOLONİ's call on the Lead's last answer (its card
-        there where one is asked): a no stands for the tool in that folder this turn; a yes is
-        that line's in that folder (`once`: the command runner adds it only on a card's yes)."""
+        """One tool's command, on record as KOLONİ's call on the Orchestrator's last answer (its
+        card there where one is asked): a no stands for the tool in that folder this turn; a yes is
+        that line's in that folder (`once`: the command runner adds it only on a card's yes).
+        Returns the rows, notes included."""
         how = await self._style_how(ctx, ws, run, held)
         if isinstance(how, list):
             return how
@@ -403,10 +427,11 @@ class KindsMixin:
         until: float,
     ) -> tuple | list[Row]:
         """`_style_run`'s run itself, in a copy's one window (what it writes there put back) and in
-        the app-wide slot of KOLONİ's test runs, taken once it may start - the machine runs one
-        such tool or test suite at a time as Settings say, never tsc beside the whole suite; the
-        wait for it is within STYLE_SECONDS. Its exit code, output, result, how it ended and what
-        could not be put back - or, not run, its row (the call on record as ended)."""
+        the app-wide slot of KOLONİ's test runs, taken once it may start - the machine runs only as
+        many such tools or test suites at once as Settings' KOLONİ's test runs at once says (one by
+        default), never tsc beside the whole suite at that default; the wait for it is within
+        STYLE_SECONDS. Its exit code, output, result, how it ended and what could not be put back -
+        or, not run, its row (the call on record as ended)."""
         with self._factory() as session:
             runs, _workers = proof.load_of(session)
         slot, taken = self._slot(runs), []
@@ -470,10 +495,10 @@ class KindsMixin:
         return code, output, result, ended, left
 
     async def _pages(self: "AgentRunner", ctx: Ctx, ws: Workspace, paths: list[str]) -> list[Row]:
-        """S5b: the turn's pages in a browser of KOLONİ's own, fenced as an agent's is (this
-        machine's previews, the project's files), its profile and the screenshots in the
-        project's scratch (`.koloni/tmp/checked/<run>/`) - never where the agents' browsers are
-        swept (`browser.sweep`)."""
+        """The turn's pages looked at in a browser of KOLONİ's own, fenced as an agent's is (this
+        machine's previews, the project's files), its profile and the screenshots in the project's
+        scratch (`.koloni/tmp/checked/<run>/`) - never where the agents' browsers are swept
+        (`browser.sweep`). Returns the rows."""
         command = browser.find_browser()
         try:
             koloni.scratch(ctx.folder)
@@ -497,11 +522,12 @@ class KindsMixin:
         )
 
     def _preview_of(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """The chat's newest preview still running that serves the turn's work: one an agent
-        started where the work is (its copy, or the project). shortcut: an earlier turn's agent
-        no longer at work counts only as its Lead (depth 0), in a turn whose work is in the
-        project - a sub-agent's preview served its own copy; ask the copy's root of the command
-        if that misses one."""
+        """The address of the chat's newest preview still running that serves the turn's work: one
+        an agent started where the work is (its copy, or the project); None: none. In a turn whose
+        work is in the project, an earlier turn's agent no longer at work counts only if it was the
+        Orchestrator (depth 0).
+        shortcut: an earlier turn's sub-agent no longer at work is not counted, as its preview
+        served its own copy; ask the copy's root of the command if that misses one."""
         mine = self._works_in(ctx)
         with self._factory() as session:
             for url, agent_id, depth in session.execute(
