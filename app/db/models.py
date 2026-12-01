@@ -1,3 +1,5 @@
+"""The database tables (SQLAlchemy models), with the helpers that make a chat and its ids."""
+
 import uuid
 from datetime import UTC, date, datetime
 

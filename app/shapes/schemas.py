@@ -1,3 +1,5 @@
+"""The API's request and response shapes (pydantic classes), one class for each shape."""
+
 import os
 import unicodedata
 from datetime import datetime
