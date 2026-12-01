@@ -11,6 +11,7 @@ import re
 import shutil
 import tempfile
 import time
+import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
@@ -652,12 +653,36 @@ def _worktree_add(project: Path, git: str, no_hooks: Path, *args: str):
         )
 
 
+def _names_said(tree: Path, git: str, *args: str, **more: str) -> list[str]:
+    """The paths a `git diff` of `args` names, as the index spells them; Refused where git does not
+    answer."""
+    code, out, said = core._in(
+        tree,
+        git,
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--no-ext-diff",
+        *args,
+        seconds=core.SHORT_SECONDS,
+        **more,
+    )
+    if code != 0:
+        raise core.Refused(f"git diff failed: {core._text(out, said)[-core.TAIL :]}")
+    return [one.decode("utf-8", "surrogateescape") for one in out.split(b"\0") if one]
+
+
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
     """Commit these files of `branch`'s worktree as they are there - made, changed or gone -
-    and nothing else, as KOLONİ, unsigned, with no hook or filter of the repository's. False
-    where that changes nothing (none, or an agent committed them itself). Refused, with why,
-    where git will not - and where the worktree is on another branch now (an agent's `git
-    switch`): never onto one of the user's."""
+    and nothing else, as KOLONİ, unsigned, with no hook or filter of the repository's: what else
+    is staged there (an agent's own `git add`) stays staged, uncommitted. One spelled otherwise
+    than the index does (another case) is not among them. While a merge is being concluded (an
+    agent putting a clash together) the commit is the merge's, whole: Refused where something
+    other than these files and the merge's own is staged. False where nothing of them changes
+    (none, or an agent committed them itself). Refused, with why, where git will not - a git
+    whose commit takes no list of files (before 2.25) too, never a bare commit - and where the
+    worktree is on another branch now (an agent's `git switch`): never onto one of the user's."""
     git = core.find()
     if git is None:
         raise core.Refused(core.NOT_FOUND)
@@ -685,7 +710,24 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         )
         if code != 0:
             raise core.Refused(f"git add failed: {core._text(out, said)[-core.TAIL :]}")
-        if core._in(tree, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] == 0:
+        staged = core._names_said(tree, git, "--cached", **off)
+        asked = {unicodedata.normalize("NFC", path) for path in paths}  # (macOS's names: NFD)
+        mine = [one for one in staged if unicodedata.normalize("NFC", one) in asked]
+        merging = core._head(tree, git, "MERGE_HEAD")
+        if merging:
+            # shortcut: a file held out of the commit (a secret) that the user's branch changed
+            # too and an agent staged is taken for the merge's own; tell them apart if seen.
+            own = core._names_said(tree, git, "HEAD", merging, **off)
+            if stray := sorted(set(staged) - set(mine) - set(own)):
+                raise core.Refused(
+                    f"{', '.join(stray[:5])} staged outside this job's files while a merge is "
+                    "being concluded"
+                )
+            only: tuple[str, ...] = ()
+        else:
+            listed.write_bytes(core._nul(mine))  # (as the index spells them)
+            only = ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
+        if not (staged if merging else mine):
             return False
         code, out, said = core._in(
             tree,
@@ -694,12 +736,15 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
             "commit",
             "-q",
             "--no-verify",
+            *only,
             "-m",
             message,
             seconds=core.COMMIT_SECONDS,
             **core.KOLONI_ID,
             **off,
         )
+    if code == 129:  # (git's answer to an option it does not know)
+        raise core.Refused("this git cannot commit a list of files alone (git 2.25 or later can)")
     if code != 0:
         raise core.Refused(f"git commit failed: {core._text(out, said)[-core.TAIL :]}")
     return True
