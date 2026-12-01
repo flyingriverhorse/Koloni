@@ -1,13 +1,13 @@
-"""Kanıtlı bitiş S5b (plan decision 14c): the live try - under Test and review, once a turn, last
-of the end check's steps. A command-line tool the turn changed that reads its arguments, under
-a plain name (`proof_try.cli_tools`), is run with `--help` alone; a big change of screens (S3's
-BIG_LINES / BIG_FILES over ui files) is tried by the **Tester** like a user would, with KOLONİ's
-browser tools, on the chat's running preview - or on one KOLONİ starts itself (package.json's
-`dev` / `start`, a free port, one of KOLONİ's own runs at once as Settings › When the work is
-done says) and stops after. The Tester is KOLONİ's own spawn, as S3's Reviewer is: its role's
-read tools and commands held as the Reviewer's are (decision 6), and its browser tools on that
-preview's own address alone; no writes. Its blocking findings, and a `--help` that fails, go back
-as a fix round. `TryMixin._proof_try`."""
+"""The live try: under Test and review, once a turn, the end check's step after the review.
+A command-line tool the turn changed that reads its arguments, under a plain name
+(`proof_try.cli_tools`), is run with `--help` alone; a big change of screens (`proof.BIG_LINES`
+/ `proof.BIG_FILES` over ui files, the Reviewer's measure) is tried by the **Tester** like a
+user would, with KOLONİ's browser tools, on the chat's running preview - or on one KOLONİ
+starts itself (package.json's `dev` / `start`, a free port, one of KOLONİ's own runs at once
+as Settings › When the work is done says) and stops after. The Tester is KOLONİ's own spawn, as
+the Reviewer is: its role's read tools and commands held as the Reviewer's are, and its
+browser tools on that preview's own address alone; no writes. Its blocking findings, and a
+`--help` that fails, go back as a fix round. `TryMixin._proof_try`."""
 
 import asyncio
 import json
@@ -75,11 +75,14 @@ NO_BROWSER_TOOLS = "the Tester has no browser tools (Agents › Tester, or the T
 
 
 def _ui(changes: list[proof.Change]) -> list[proof.Change]:
+    """The changes that are screens (ui files) in the project and were not deleted."""
     return [one for one in changes if one.in_project and one.kind == "ui" and not one.deleted]
 
 
 def _big(changes: list[proof.Change]) -> bool:
-    """S3's measure, over the screens alone."""
+    """Whether the changed screens are a big change: more than `proof.BIG_LINES` lines added
+    and removed, or more than `proof.BIG_FILES` files (the Reviewer's measure, over the screens
+    alone)."""
     ui = _ui(changes)
     return sum(one.added + one.removed for one in ui) > proof.BIG_LINES or (
         len(ui) > proof.BIG_FILES
@@ -87,14 +90,22 @@ def _big(changes: list[proof.Change]) -> bool:
 
 
 def _free_port() -> int:
+    """A port on 127.0.0.1 that is free now (the system picks it)."""
     with socket.socket() as one:
         one.bind(("127.0.0.1", 0))
         return one.getsockname()[1]
 
 
 class TryMixin:
+    """The live try of `AgentRunner`'s end gate: `--help` of a changed tool, the Tester's look."""
+
     async def _proof_try(self: "AgentRunner", ctx: Ctx, held: "Proof") -> str | None:
-        """The gate's last step: the live try, once a turn - after it, its rows stand."""
+        """The gate's step after the review: the live try, once a turn - after it, its rows stand.
+        It runs only where the turn's checks hold the review and a changed tool or a big change
+        of screens is there to try. Where the tests still fail, or the turn is an Away job's
+        (`_away_now`), a note says it was not tried. Its problems - a `--help` that failed, the
+        Tester's blocking findings - come back as the text asking for a fix round (`TRY_TO_FIX`,
+        the problems fenced as data) while a round is left; None where there is nothing to ask."""
         mine = {id(one) for one in held.tried_rows}
         # (a try run_checks made is its answer's: the end tries for itself - `ChecksToolMixin`)
         held.rows = [one for one in held.rows if one["kind"] != "try" or id(one) in mine]
@@ -148,7 +159,8 @@ class TryMixin:
         )
 
     def _try_call(self: "AgentRunner", ctx: Ctx, args: dict) -> str | None:
-        """A run_command of KOLONİ's own try, on record on the Lead's last answer; None: none."""
+        """A run_command of KOLONİ's own try, on record under the message `_proof_message` names.
+        The result is that call's id, marked running; None where there is no such message."""
         with self._factory() as session:
             message_id = self._proof_message(session, ctx)
         if message_id is None:
@@ -166,7 +178,12 @@ class TryMixin:
         self: "AgentRunner", ctx: Ctx, ws: Workspace, line: str, seconds: int, **more
     ) -> tuple[int | None, str, str | None, str | None]:
         """One line of the try, as an agent's command is judged (asked below Full auto where it
-        would be): its exit code, output, how it ended - or why it did not run."""
+        would be): its exit code, output, how it ended - or why it did not run.
+        The result is (exit code, output, how it ended, why not): the last is None where the
+        run ended in a way the try judges (`RAN_TO_AN_END`: it exited, hit its time limit, or
+        runs on as a server), "declined on its card" where the user said no, else the reason it
+        did not run. A refusal of the gate is such a reason, and the call is marked denied. A
+        Stop closes its command, marks its call interrupted and propagates."""
         call_id = self._try_call(
             ctx, {"command": line, **({"cwd": more["cwd"]} if more.get("cwd", ".") != "." else {})}
         )
@@ -207,7 +224,9 @@ class TryMixin:
     async def _try_tool(self: "AgentRunner", ctx: Ctx, ws: Workspace, base: str) -> list[Row]:
         """A command-line tool the turn changed, one that reads its arguments: `--help` alone
         (failed where it does not end well). Never a plain run - a script's work (a deploy, a
-        sync) is not KOLONİ's to start (review of S5b)."""
+        sync) is not KOLONİ's to start. The rows: a note where it did not run, passed for exit
+        0 (with how many lines it printed), failed for another exit or one that did not end in
+        `HELP_SECONDS`."""
         line = f"{base} --help"
         code, output, ended, why = await self._try_run(ctx, ws, line, HELP_SECONDS)
         if why:
@@ -228,7 +247,11 @@ class TryMixin:
         self: "AgentRunner", ctx: Ctx, ws: Workspace, held: "Proof"
     ) -> tuple[list[Row], list[str]]:
         """The Tester's try on the chat's preview, or on one KOLONİ starts: its rows, and its
-        blocking findings."""
+        blocking findings. A note says it was not tried where the work waits in a working copy
+        (a preview runs in the project itself only), the Tester has no browser tools, no preview
+        runs and the project has no dev or start script, KOLONİ's test runs are all busy, or
+        the preview printed no address. A preview KOLONİ started is stopped after, and its slot
+        released."""
         if ws.root != Path(ctx.folder).resolve():
             return [proof.row("try", "note", NOT_TRIED.format(why=COPY))], []
         if why := self._tester_cannot():
@@ -265,7 +288,7 @@ class TryMixin:
 
     def _tester_cannot(self: "AgentRunner") -> str | None:
         """Why the Tester could not try in a browser: its role has no browser tools, or they are
-        switched off for every agent."""
+        switched off for every agent. None where it can."""
         with self._factory() as session:
             tools = session.scalar(select(Role.tools).where(Role.name == TESTER)) or []
             off = tools_off(session)
@@ -316,6 +339,9 @@ class TryMixin:
         return command_id, url, None
 
     async def _try_brief(self: "AgentRunner", ctx: Ctx, held: "Proof", url: str) -> str:
+        """The Tester's brief: `TRY_ASK` for the preview at `url`, with the user's first message
+        of the turn and the screens the turn changed (cut at 1000 characters), both fenced as
+        data."""
         with self._factory() as session:
             asked = (
                 session.scalar(
@@ -335,7 +361,12 @@ class TryMixin:
 
     @staticmethod
     def _try_said(look, url: str) -> tuple[list[Row], list[str]]:
-        """The Tester's rows - its verdict, each finding - and its blocking findings."""
+        """The Tester's rows - its verdict, each finding - and its blocking findings.
+        Where the Tester did not run, a not-run row; where it gave no verdict or its `findings`
+        is None, a note and no problems. Else the verdict row is failed when any finding is
+        blocking, passed for a MERGE verdict, a note otherwise; each finding is a note marked
+        Blocking or Suggestion. The second item is the blocking findings, as "what (kind,
+        Tester)"."""
         if look.not_run is not None:
             return [proof.row("try", "not_run", NOT_TRIED.format(why=look.not_run))], []
         if look.verdict is None or look.findings is None:

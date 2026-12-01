@@ -1,6 +1,7 @@
-"""Words and limits that more than one module of `app.agent` reads.
+"""Words and limits that the modules of `app.agent` read.
 
-A constant only one module reads lives in that module; one read by several lives here, once.
+Some are read by one module only (for example `TEST_ASKED`, by `test_ask_mixin`), and `KOLONIS`
+is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
 from app.shell.command_runner import CARRY_ON

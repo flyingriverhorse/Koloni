@@ -1,5 +1,6 @@
-"""What an agent's opener is told of the changes of its working copy that did not reach the project
-(`AgentRunner._merge`, `_take_in`): moved out of `app.agent` whole, as it was."""
+"""The text an agent's opener carries about changes of its working copy that did not reach the
+project. It is built where the working copy is merged or taken in (`AgentRunner._merge`,
+`_take_in`)."""
 
 from app.agent.ctx import Ctx
 from app.agent.words import MAX_PATHS_TOLD
@@ -22,10 +23,15 @@ THEIRS_KEPT = (
 
 
 def not_applied(ctx: Ctx, files: dict, why: str | None) -> str:
-    """What an agent's opener is told of the changes that did not reach the project
-    ("" when all did). `why`: one reason for all of them, else each has its own.
-    And of a file that did, with the project's own lines where the two clashed: the
-    agent's version of those lines is not there, by the user's word."""
+    """What an agent's opener is told about the changes that did not reach the project.
+    The result is "" when every file was applied and nothing needs saying about a clash.
+    `why` is one reason given for all the files that were not applied; without it each file
+    gives its own (its `note`, else "changed in the project meanwhile"), each reason once with
+    its files. At most `MAX_PATHS_TOLD` of those files are named, the rest counted ("and N
+    more"). A file that was applied is mentioned too when the user kept the project's own lines
+    where the agent had changed the same ones (the agent's version of those lines is not there),
+    or when the project's own changes made meanwhile were kept beside the agent's (they are not
+    the agent's doing)."""
     left = [one for one in files.values() if one["state"] != "applied"]
     lines = [
         path

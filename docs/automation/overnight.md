@@ -288,6 +288,21 @@ its jobs started, with a link back to their report.
   chat you went away from, it waits for you on its card - or is refused where you chose **Refuse and go
   on**.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator named
   (since 0.1.11).
+- Since 0.1.11, in a job at **Full auto** with the judge on, a plain delete or throw-away inside the
+  job's own copy - `rm src/old.py`, `rm -rf docs`, `git checkout -- src/app.py` in its branch's
+  worktree - is no longer parked by rule: the judge decides it, as it does in a chat you watch. **fine**
+  runs it in the copy (the morning's diff shows what it deleted before you take anything in); **risky**
+  parks it with the judge's sentence under **Waiting for you**, the list's own words beside it; no
+  answer, the switch off or no judge model parks it as before. The judge reads the words of the chat you
+  went away from, not the task's. What still always waits for the morning, unasked: any push; a stop by
+  name; a send off the machine; an install, or a line handed to a shell or a wrapper (`sudo`, `bash -c`,
+  `env X=1`); a delete of a file that steers agents (`AGENTS.md`, `.claude`, `.mcp.json`,
+  `.koloni/…`), of a secret file, of `.git`, of all of the folder (`rm -rf .`, `rm -rf *`) or of a
+  place outside the copy; any recursive delete in a copy where your dependency folders
+  (`node_modules`, `.venv`) are linked in; git in a branch's worktree that reaches your repository's
+  shared state (`git reset --hard`, `git clean`, a stash dropped, a branch or tag deleted, a checkout of
+  another branch); and a line that is not plain - quoted, piped, with a wildcard, or more than one
+  command.
 
 ## Questions and approvals
 

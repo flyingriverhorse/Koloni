@@ -1,6 +1,5 @@
-"""Discussions (`app.discussion`): one opened with discuss, its rounds of speeches and the posts
-in its shared place, the user's word in it, and its end - `DiscussionsMixin`.
-"""
+"""Discussions (`app.teams.discussion`): one opened with the discuss tool, its rounds of speeches
+and the posts in its shared place, the user's word in it, and its end - `DiscussionsMixin`."""
 
 import asyncio
 import contextlib
@@ -61,6 +60,9 @@ if TYPE_CHECKING:
 
 
 class DiscussionsMixin:
+    """Discussions between agents: opening one, its rounds of speeches, the user's word in it,
+    its end."""
+
     # --- discussions ---------------------------------------------------------
 
     def _posts(self: "AgentRunner", discussion_id: str) -> tuple[Discussion, list[str], str]:
@@ -119,6 +121,8 @@ class DiscussionsMixin:
         kind: str = "said",
         passed: bool = False,
     ) -> dict:
+        """Write a post of a discussion (`kind` "said" or "left"; `passed`: the speaker passed)
+        and send it to the page; returns the post as sent."""
         with self._factory() as session:
             post = DiscussionPost(
                 discussion_id=discussion_id,
@@ -135,6 +139,7 @@ class DiscussionsMixin:
         return payload
 
     def _set_discussion(self: "AgentRunner", cid: str, discussion_id: str, **fields) -> None:
+        """Set fields on a discussion's record and send it to the page."""
         with self._factory() as session:
             talk = session.get_one(Discussion, discussion_id)
             for key, value in fields.items():
@@ -163,9 +168,19 @@ class DiscussionsMixin:
         return True
 
     async def _discuss(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
-        """Open a discussion, let its members speak in rounds, and return what was said. In a
-        recipe's step (slice 84e) the members it opens are the step's agents, as spawn_agent
-        opens them: the step goes on as the discussion ends - it writes no file."""
+        """The discuss tool: open a discussion, let its members speak in rounds, and return
+        ("succeeded", what was said). Every invitation is checked before anything is opened or
+        written down: refused where another discussion is going on in this turn, where the caller
+        invites itself, where an invited agent of the turn is still at work, where a name is
+        neither an agent of the turn nor a role that may be opened, where a new member would be
+        opened after the turn's last answer, and where a new member would break the turn's
+        limits, need the user's approval or word, or run on a provider or model that cannot have
+        it (`_discuss_joins`, `_discuss_role`, `_discuss_within`, `_discuss_unasked`,
+        `_discuss_paid`, `_discuss_on`). Members from teams other than the caller's are invited
+        only by one that leads teams. In a recipe's step the members it opens are the step's
+        agents, as spawn_agent opens them: the step goes on as the discussion ends - it writes no
+        file. The discussion ends by agreement, the round limit, the budget, too few members
+        left, or the user (`WHY`)."""
         topic, invited, rounds = plan_discussion(args)
         with self._factory() as session:
             self._start_runs(session, ctx, None)
@@ -330,7 +345,8 @@ class DiscussionsMixin:
                 self._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
 
     def _discuss_joins(self: "AgentRunner", ctx: Ctx, known: Ctx, states: dict) -> None:
-        """`_discuss`: an agent of the turn that is invited can join now, or ToolError."""
+        """`_discuss`: an invited agent of the turn can join only when it has finished, failed or
+        is waiting; else ToolError, and the caller is told once it waits (`_discuss_later`)."""
         state = self._answering.get(known.agent_id, states.get(known.agent_id))
         if state not in ("completed", "failed", "waiting"):
             # K-oda-takim: told once it waits (`_set_agent`): a coordinator at work
@@ -398,7 +414,9 @@ class DiscussionsMixin:
     def _discuss_unasked(
         self: "AgentRunner", role: Role, tools: list[str], mode: str, approval: str
     ) -> None:
-        """`_discuss`: a new member is opened with nobody asked - else it is not opened here."""
+        """`_discuss`: a new member is opened only where that needs nobody's approval: refused
+        where the app's spawn approval is "always", or is "auto" at the Ask level for a role that
+        can change things - open it with spawn_agent first, which asks, then invite it by name."""
         if approval == "always" or (
             approval == "auto" and mode == "ask" and can_change_things(tools)
         ):
@@ -419,6 +437,11 @@ class DiscussionsMixin:
     ) -> None:
         # PAID_SWITCH: a move onto a provider paid per token is the user's word - on
         # spawn_agent's card, as a member needing approval is opened (above).
+        """`_discuss`: KOLONİ's move of a new member off its role's first model onto a provider
+        paid per token that the role does not name, from one that is not (`_paid_for`), is the
+        user's word, given on spawn_agent's card as a member needing approval is opened. Refused
+        where the user declined it in this turn (`PAID_NO`), and where it has not been asked -
+        unless the app's spawn approval is "never"."""
         if paid := self._paid_for(session, ctx, role, conversation, provider, tools):
             said = self._paid_word.get((ctx.run_id, provider.id))
             if said is False:
@@ -439,7 +462,9 @@ class DiscussionsMixin:
         tools: list[str],
         recipe: bool,
     ) -> None:
-        """`_discuss`: a new member can be had on the provider and model it would run on."""
+        """`_discuss`: a new member can be had on the provider and model it would run on: refused
+        where the model is not listed, is closed to agents, or its provider is past its limit
+        (`past_its_limit`), and, in a recipe, where the client would write in the project itself."""
         provider, model_name = would.provider, would.model_id
         try:
             allowed(provider, model_name)
@@ -504,7 +529,7 @@ class DiscussionsMixin:
         left: dict[str, str],
         last_word: dict[str, str],
     ) -> str:
-        """`_discuss`'s rounds of speeches: how they ended (`WHY`)."""
+        """`_discuss`'s rounds of speeches: how they ended (a key of `WHY`)."""
         for number in range(1, rounds + 1):
             self._user_spoke[talk_id] = False
             self._set_discussion(ctx.cid, talk_id, round=number)
@@ -655,6 +680,9 @@ class DiscussionsMixin:
     async def _speech(
         self: "AgentRunner", member: Ctx, discussion_id: str, ending: asyncio.Event
     ) -> tuple[bool, str] | None:
+        """The speech itself, as `_speak` returns it (`_speak` holds the lock): (True, what it
+        said), (False, why it dropped out) or None where the user ended the discussion in
+        mid-speech."""
         with self._factory() as session:
             previous = session.get_one(Agent, member.agent_id).status
         if previous not in ("completed", "failed", "waiting"):

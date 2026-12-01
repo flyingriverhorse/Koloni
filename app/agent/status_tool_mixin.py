@@ -1,8 +1,9 @@
-"""read_status (0.1.9): the Orchestrator reads from KOLONİ's records where its project stands - what
-waits for the user, the work kept, the branches, the spend, the newest decisions taken for the user
-(`app.status_now`) - instead of guessing, a night's job too. Read only. Offered as run_checks is
-(`ChecksToolMixin`, which takes this one in): to the Orchestrator at its own work in a project, a
-CLI's over KOLONİ's bridge as any of its tools - never a sub-agent - `StatusToolMixin`."""
+"""The read_status tool: the Orchestrator reads where its project stands from KOLONİ's records.
+It reads what waits for the user, the work kept, the branches, the spend and the newest
+decisions taken for the user (`app.toolbox.status_now`) instead of guessing, in a night's job
+too. Read only. It is offered as run_checks is (`ChecksToolMixin`, which takes this one in): to the
+Orchestrator at its own work in a project, and to a CLI over KOLONİ's bridge as any of its
+tools - never to a sub-agent. `StatusToolMixin` holds the offer, the schema and the reading."""
 
 import asyncio
 from typing import TYPE_CHECKING
@@ -31,11 +32,14 @@ NOT_HERE = "read_status is the Orchestrator's, at its own work in a project"
 
 
 class StatusToolMixin:
+    """The read_status tool of `AgentRunner`: when it is offered, its schema and its answer."""
+
     def _status_offered(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether this agent is offered read_status: the Orchestrator at its own work in a
-        project, its role with the To-do list (what it reads is of that list's) - not a sub-agent,
-        an answer, a discussion, a side of a comparison (as run_checks), nor a CLI that cannot be
-        handed KOLONİ's tools. The same all through a turn (the prompt cache's prefix)."""
+        """Whether this agent is offered read_status.
+        Only the Orchestrator at its own work in a project (depth 0, a project root) whose role
+        has the To-do list (what it reads is of that list's). Not a sub-agent, an answer, a
+        discussion, a side of a comparison (as run_checks), nor a CLI that cannot be handed
+        KOLONİ's tools. The answer is the same all through a turn (the prompt cache's prefix)."""
         return bool(
             ctx.depth == 0
             and ctx.root
@@ -51,7 +55,10 @@ class StatusToolMixin:
         return [READ_STATUS_SCHEMA] if self._status_offered(ctx) else []
 
     async def _read_status(self: "AgentRunner", ctx: Ctx) -> str:
-        """read_status: its project's records, read off the event loop."""
+        """The read_status tool: text of the project's records, read off the event loop.
+        What the model gets is `status_now.answer` for the conversation's project. Raises
+        `ToolError` (read_status is the Orchestrator's, at its own work in a project) where the
+        agent is not offered the tool or the conversation has no project."""
         if not self._status_offered(ctx):
             raise ToolError(NOT_HERE)
 

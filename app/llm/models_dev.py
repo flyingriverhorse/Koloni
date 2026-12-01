@@ -102,7 +102,7 @@ def _model(told: dict) -> dict:
         said = told.get(field)
         if isinstance(said, dict):
             kept[field] = {p: said[p] for p in parts if _number(said.get(p)) is not None}
-    # What it reads and writes besides text (slice 85b): only the kinds its README names.
+    # What it reads and writes besides text: only the kinds its README names.
     said = told.get("modalities")
     if isinstance(said, dict):
         kept["modalities"] = {

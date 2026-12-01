@@ -1,6 +1,7 @@
-"""Skills (`app.skills`): which an agent is given and told of, use_skill / run_skill_script /
-add_skill, and the user's waiting word on a skill, an outside folder or a new role
-(`asks_skill`, `asks_outside`, `decide_role`) - `SkillsMixin`.
+"""Skills (`app.extensions.skills`) in `AgentRunner`: which an agent is given and told of.
+`SkillsMixin` also holds the tools use_skill, run_skill_script and add_skill, and the user's
+waiting word on a skill, an outside folder or a new role (`asks_skill`, `asks_outside`,
+`decide_role`).
 """
 
 import asyncio
@@ -56,12 +57,14 @@ def _in_full(known: list[Skill]) -> list[tuple[Skill, str]]:
 
 
 class SkillsMixin:
+    """The skills of `AgentRunner`: what an agent is given, its tools for them, the user's word."""
+
     # --- skills (`app.extensions.skills`) -----------------------------------------------
 
     def _skills(self: "AgentRunner", ctx: Ctx) -> list[Skill]:
         """The skills of the agent's role it is given, read off the record each time: one the
         user unticks, or switches off, is gone at once; one it cannot run here never comes
-        (K-skill-uyum, `skills.split`). Every way to a skill comes through here."""
+        (`skills.split`). Every way to a skill comes through here."""
         with self._factory() as session:
             return self._skill_split(
                 session, ctx.role, ctx.tools, ctx.mcp, ctx.provider_id, ctx.model_name
@@ -127,8 +130,9 @@ class SkillsMixin:
         )
 
     def _given_in_brief(self: "AgentRunner", ctx: Ctx) -> None:
-        """R190: the skills its instructions hold whole (`_skills_told` for an agent that cannot
-        call use_skill) on its record, so that they are not said to be given and never read.
+        """Mark on the agent's record the skills its instructions hold whole.
+        These are the ones `_skills_told` gives in full to an agent that cannot call use_skill
+        (not one cut short), so that they are not said to be given and never read.
         shortcut: native Claude Code's, given in its instructions where no plugin holds them
         (`run_native`), are not marked; mark them there if their rows mislead."""
         named = [
@@ -142,13 +146,19 @@ class SkillsMixin:
             self._set_agent(ctx.cid, ctx.agent_id, skills={**held, "in_brief": named})
 
     def _skill_of(self: "AgentRunner", ctx: Ctx, name: object) -> Skill:
+        """The agent's skill called `name`; ToolError where it is not one of its skills."""
         found = next((skill for skill in self._skills(ctx) if skill.name == name), None)
         if found is None:
             raise ToolError(f"{name!r} is not one of your skills")
         return found
 
     def _use_skill(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The whole of one of the agent's skills, or another of its files."""
+        """The use_skill tool: the whole of one of the agent's skills, or another of its files.
+        With no `file` (or "SKILL.md") the model gets the skill's text without its front matter
+        and, where it has others, the list of its other files. A named file must be on the
+        skill's list (no way out of its folder); it is read up to `MAX_READ_BYTES`, with a note
+        where it is longer. ToolError for a skill that is not the agent's, a file not on the
+        list, or one that cannot be read."""
         skill, file = self._skill_of(ctx, args.get("name")), args.get("file") or "SKILL.md"
         if file == "SKILL.md":
             others = [rel for rel in skill.files if rel != "SKILL.md"]
@@ -165,7 +175,13 @@ class SkillsMixin:
 
     def _skill_script(self: "AgentRunner", ctx: Ctx, args: dict) -> tuple[dict, bool]:
         """The command a skill's script runs as, and whether it has the user's leave to run
-        without asking: the skill's, for a script that is still what was copied."""
+        without asking: the skill's, for a script that is still what was copied.
+        The result is ({"command": ...}, leave). The leave holds only where the user gave it for
+        the skill's scripts, no file of the skill has changed since it was copied, and web is not
+        off for a script whose line reaches the internet; the line is judged by its path only, a
+        script that fetches is not seen. ToolError where the role has no run_command, the script
+        is not on the skill's list (a path on it only; `\\` is read as `/`), or the project runs
+        in Docker."""
         if "run_command" not in ctx.tools:
             raise ToolError(f"run_skill_script is not available to the {ctx.role} role")
         skill, script = self._skill_of(ctx, args.get("skill")), args.get("script")
@@ -195,8 +211,14 @@ class SkillsMixin:
     async def _add_skill(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict
     ) -> tuple[str, str]:
-        """Propose a skill to the user - at every level, on a card: what it holds is read
-        now and shown, and that, as it was read, is what is kept on their yes."""
+        """The add_skill tool: propose a skill to the user - at every level, on a card.
+        What it holds is read now and shown, and that, as it was read, is what is kept on their
+        yes. The model gets "denied" with `SKILL_REJECTED` where the user rejects, else
+        "succeeded" and a line naming the skill and the roles it was given to. ToolError where
+        `folder`, `github` or `roles` are not as asked, the skill cannot be read or finished,
+        one of that name already exists, or a role is unknown or a team's coordinator. The run
+        waits for approval meanwhile; the user's "ask_scripts" keeps the skill's scripts asking
+        every time, any other yes lets them run unasked."""
         folder, github, wanted = args.get("folder"), args.get("github"), args.get("roles") or []
         if not all(isinstance(where, str | None) for where in (folder, github)) or not (
             isinstance(wanted, list) and all(isinstance(name, str) for name in wanted)
@@ -265,7 +287,8 @@ class SkillsMixin:
         return "succeeded", f'added the skill "{found.name}"{given}.'
 
     def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
-        """`_add_skill`'s roles as they are named on record: each there is, and no team's lead."""
+        """`_add_skill`'s roles as they are named on record: each there is, and no team's lead.
+        ToolError for a role that is not there or is a team's coordinator."""
         roles = []
         with self._factory() as session:
             for name in wanted:
@@ -289,8 +312,8 @@ class SkillsMixin:
         return call_id in self._outside_asks
 
     def role_waits(self: "AgentRunner", call_id: str) -> bool:
-        """Whether a role an agent asked to create, or a path outside the project, still
-        waits for the user's word."""
+        """Whether a role an agent asked to create, a path outside the project or a skill an
+        agent asked to add still waits for the user's word."""
         return (
             call_id in self._role_requests
             or call_id in self._outside_asks
@@ -300,7 +323,9 @@ class SkillsMixin:
     def decide_role(self: "AgentRunner", call_id: str, decision: str) -> bool:
         """Deliver the user's word on a role an agent asked to create ("reject", or
         anything else for yes), or on a path outside the project: "reject", "folder", or
-        "once" (a plain "approve" too)."""
+        "once" (a plain "approve" too). A skill an agent asked to add is answered the same way
+        as a role ("reject", "ask_scripts", or anything else for yes). False where nothing waits
+        on `call_id` or it is already answered."""
         request = self._role_requests.get(call_id) or self._skill_requests.get(call_id)
         if request is not None:
             future: asyncio.Future[str] | None = request[2]

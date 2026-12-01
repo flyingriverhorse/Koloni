@@ -50,7 +50,7 @@ REFUSED_KEY = (
     "Anthropic refused this key ({status}). It may be a Claude subscription token, which the "
     "API does not take; use the Claude Code provider for a subscription."
 )
-# How a model is asked to think (K-dusunme-blok), by the first start of its id it has: "on",
+# How a model is asked to think, by the first start of its id it has: "on",
 # it thinks unasked (asked, its summary is shown); "adaptive", only asked, as hard as its
 # level says; "summarised", the same, and its summary is shown unasked (Opus 4.6, Sonnet
 # 4.6: `display` is not sent); "budget", a number of tokens - the only way on these.
@@ -236,7 +236,7 @@ def to_anthropic(messages: list[dict]) -> tuple[str, list[dict]]:
             if blocks:  # the API refuses an empty message
                 out.append({"role": "assistant", "content": blocks})
         elif "files" in message:
-            # The files sent as they are (slice 85b): images as base64 blocks after the text.
+            # The files sent as they are: images as base64 blocks after the text.
             # (The API takes no video: KOLONİ never says one of its models does.)
             out.append(
                 {
@@ -311,7 +311,7 @@ class AnthropicClient:
         self._first_token_seconds = first_token_seconds
         # What the Models API said of each model asked about, and the most it may write.
         self._known: dict[str, tuple[ModelInfo, int | None]] = {}
-        # Told the headers of each answer to a step, which say its rate limits (slice 73).
+        # Told the headers of each answer to a step, which say its rate limits.
         self.on_limits = None
 
     def _headers(self) -> dict[str, str]:

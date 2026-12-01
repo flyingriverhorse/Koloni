@@ -207,8 +207,8 @@ test('with the panel open, the nodes at work stay on the canvas, clear of it and
       .toBe(true)
   } finally {
     // (Stopped, so that nothing runs on into the next test.)
-    if (await chat.getByRole('button', { name: 'Stop' }).isVisible())
-      await chat.getByRole('button', { name: 'Stop' }).click()
+    if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
+      await chat.getByRole('button', { name: 'Stop', exact: true }).click()
     await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
   }
 })

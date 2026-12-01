@@ -4,7 +4,7 @@ Full auto's judge decides in a turn the user watches with its switch on: "fine" 
 refused (Refuse and go on) or its card. A line asked of at every level stays the list's card (out
 of the folder, all of it, a send, a git remote's branches, `.koloni`, a secret, KOLONİ itself, an
 unread line), and so does every line at Ask and Auto-edit, with the switch off, with no judge model
-to answer, in a To-do task's turn and in a job while the user is away."""
+to answer, in a To-do task's turn and in a job while the user is away below Full auto."""
 
 import asyncio
 import functools
@@ -585,8 +585,12 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, project_dir)
     assert executor.started == []
 
 
-@pytest.mark.parametrize("line", ["rm -rf src", "git push --force origin main"])
-def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, line):
+# (0.1.11, slice 4-D: a Full auto job's plain delete in its copy is the judge's -
+# test_full_auto_judge_night; a job below Full auto, and any push, keep the list's)
+@pytest.mark.parametrize(
+    "line, mode", [("rm -rf src", "auto_edit"), ("git push --force origin main", "full_auto")]
+)
+def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, line, mode):
     from app.db.away_models import Parked
     from tests.test_away_scenarios import ended, proposed_in, to_do
 
@@ -595,7 +599,7 @@ def test_a_job_while_away_parks_the_lists_card(judging, wait_run, project_dir, l
         [said("fine")] * 3,
         [],
     )
-    pid, cid, run_id = go(client, project_dir, "do one while I sleep")
+    pid, cid, run_id = go(client, project_dir, "do one while I sleep", mode=mode)
     wait_run(client, cid, run_id)
     gone = client.post(
         f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
