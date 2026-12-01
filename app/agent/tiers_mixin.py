@@ -1,7 +1,7 @@
-"""Providers, tiers and tokens: how hard a message is (`_by_how_hard`), the tokens and model a
-step reports (`_count_tokens`, `_ran_on`), whether a provider may still run an agent, why a
-model failed as its opener is told, and the advice of one tier up - `TiersMixin`.
-"""
+"""Providers, tiers and tokens: how hard a message is (`_by_how_hard`), the tokens and model a step
+reports (`_count_tokens`, `_ran_on`), whether a provider may still run an agent, why a model failed
+as its opener is told, the advice of one tier up, and the desktop notices of the monthly budget and
+of a card that waits - `TiersMixin`."""
 
 import asyncio
 import contextlib
@@ -92,24 +92,29 @@ MAP_FOR_FACTS = 5.0
 
 
 def _unpicked(note: str | None) -> str | None:
-    """An agent's note without the reason Copilot gave for its model (`AUTO_PICKED_SAID`): for a
-    model it was not given for."""
+    """An agent's note without the reason Copilot gave for its model (`AUTO_PICKED_SAID`), for a
+    model it was not given for; None where nothing is left."""
     return AUTO_PICKED_SAID.sub("", note or "").strip() or None
 
 
 class TiersMixin:
-    async def _by_how_hard(self: "AgentRunner", ctx: Ctx) -> Ctx:
-        """Where the conversation has its lead's model follow the message: the first fast
-        model of the team guide is asked once, with no tools, how hard the message is,
-        and the lead of this turn runs on the first model of the tier that stands for
-        (easy: fast, normal: balanced, hard: strongest) - with what that model said on
-        its record, as that model's guess. Returns the lead as it runs from here.
+    """The part of the agent runner for providers, tiers and tokens: the "how hard" question, a
+    step's usage and model, whether a provider may still run an agent, and the advice when a model
+    failed."""
 
-        Nothing is moved, and nothing claimed, where no fast model can be asked, the
-        request fails, its answer cannot be read, or no model has the tier: the lead
-        runs where it would have. The request holds a place like any model step, on the
-        provider it goes to; what it spent is on a record of its own, under the model
-        that was asked (`_asked`); Stop ends it."""
+    async def _by_how_hard(self: "AgentRunner", ctx: Ctx) -> Ctx:
+        """Where the conversation has its Orchestrator's model follow the message: the first fast
+        model of the team guide is asked once, with no tools, how hard the message is, and the
+        Orchestrator of this turn runs on the first model of the tier that stands for (easy: fast,
+        normal: balanced, hard: strongest) - with what that model said on its record, as that
+        model's guess. Returns the Orchestrator as it runs from here.
+        Nothing is moved, and nothing claimed, where the chat's Orchestrator does not follow the
+        message, the turn is a plan turn or a side of a comparison, no fast model can be asked, the
+        request fails, its answer cannot be read, or no model has the tier: the Orchestrator runs
+        where it would have. The request holds a place like any model step, on the provider it goes
+        to; what it spent is on a record of its own, under the model that was asked (`_asked`); Stop
+        ends it. It is sent the project's facts (`earlier.how_hard_facts`) too, where the project's
+        map is ready within `MAP_FOR_FACTS` seconds."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             # (A plan turn's model is the strongest one, chosen as it opened; a side of a
@@ -223,8 +228,8 @@ class TiersMixin:
         ), mode_of(provider)
 
     def _asked(self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, answer) -> None:
-        """The question a lead was opened with goes on record (`_own_request`), and on
-        the lead, who was asked."""
+        """The "how hard" question an Orchestrator was opened with goes on record (`_own_request`),
+        and on the Orchestrator, which model was asked."""
         self._own_request(ctx, asking, mode, answer)
         self._set_agent(
             ctx.cid,
@@ -233,11 +238,11 @@ class TiersMixin:
         )
 
     def _own_request(self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, answer) -> None:
-        """A request KOLONİ made of a model itself goes on record: on a record of its
-        own, under the provider and model it went to - not on the lead's, which may run
-        somewhere else. `answer`: what came back, with what it spent; None where it was
-        sent and not heard out (Stop, a failure), which is recorded as a model step that
-        ends that way is: what it spent is not known."""
+        """A request KOLONİ made of a model itself goes on record: on a record of its own, under the
+        provider and model it went to - not on the Orchestrator's, which may run somewhere else.
+        `answer`: what came back, with what it spent; None where it was sent and not heard out
+        (Stop, a failure), which is recorded as a model step that ends that way is: what it spent is
+        not known."""
         with self._factory() as session:
             # Under the provider's name now: one renamed while this run went on keeps its record
             # (the record goes by the name, which a rename takes along).
@@ -275,12 +280,12 @@ class TiersMixin:
             await web.show("KOLONİ", f"KOLONİ has used {least}{used}% of its monthly budget")
 
     def _tell_waits(self: "AgentRunner", ctx: Ctx, asked: asyncio.Future) -> None:
-        """K-bekleyen: a card or a question that starts to wait for the user (`_users_word`)
-        shows one desktop notice where they are on in Settings (`notify_desktop`) - those that
-        start within `WAITS_SECONDS` of the first as one, none for what was answered meanwhile
-        (by the user, or by the Lead for them). Never fails the turn.
-        shortcut: it says who waits, not on what - a command or a question is an agent's words
-        and may hold a secret; add each card's own KOLONİ-written title if users ask for it."""
+        """A card or a question that starts to wait for the user (`_users_word`) shows one desktop
+        notice where they are on in Settings (`notify_desktop`) - those that start within
+        `WAITS_SECONDS` of the first as one, none for what was answered meanwhile (by the user, or
+        by the Orchestrator for them). Never fails the turn.
+        shortcut: it says who waits, not on what - a command or a question is an agent's words and
+        may hold a secret; add each card's own KOLONİ-written title if users ask for it."""
         with contextlib.suppress(Exception):
             waiting = self._users_awaited.get(ctx.cid)
             if waiting is None:
@@ -299,6 +304,11 @@ class TiersMixin:
             waiting.append((who, question, asked))
 
     def _show_waits(self: "AgentRunner", cid: str, title: str) -> None:
+        """Show the one desktop notice for the cards and questions of chat `cid` that still wait
+        once `WAITS_SECONDS` are over: nothing where all were answered (or taken by the
+        Orchestrator), where someone is looking at the chat, or where the six notices a minute of
+        the chat are spent (`_toasts`). It says that N cards wait, or who asks a question or waits.
+        """
         still = [
             (who, question)
             for who, question, asked in self._users_awaited.pop(cid, [])
@@ -333,10 +343,12 @@ class TiersMixin:
         nano_aiu: int | None = None,
         premium: float | None = None,
     ) -> None:
-        """Add a model's reported usage to the agent, and to the run for its lead. Not a
-        `step` of the agent's own (a web search the API made for it): what that sent is
-        spent, but it is not the size of the agent's conversation. `read`, `written`:
-        what of `sent` the provider says came from its cache and went into it."""
+        """Add a model's reported usage to the agent, and to the run for the Orchestrator. Not a
+        `step` of the agent's own (a web search the API made for it): what that sent is spent, but
+        it is not the size of the agent's conversation. `read`, `written`: what of `sent` the
+        provider says came from its cache and went into it. `nano_aiu`, `premium`: Copilot's own
+        units, added to the agent's. A speech in a discussion counts against that discussion's
+        budget too."""
         if ctx.discussion in self._spent_in:
             # A speech: what it reports is held against the discussion's budget too.
             self._spent_in[ctx.discussion] += (sent or 0) + (made or 0)
@@ -369,11 +381,12 @@ class TiersMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "run.updated", run_payload)
 
     def _ran_on(self: "AgentRunner", ctx: Ctx, model: str | None, why: str | None = None) -> None:
-        """Put the model a CLI says it used on record: that, not the name it was asked
-        for or the one in its settings, is what ran - in a turn taken on a message too.
-        One Copilot's auto or fusion picked is marked so (`model_from` "auto" or "fusion", the
-        model its client was asked for: an agent going on from it asks for that again,
-        `_ran_on_before`, `_ctx_after`), with `why` it picked it."""
+        """Put the model a CLI says it used on record: that, not the name it was asked for or the
+        one in its settings, is what ran - in a turn taken on a message too. A model Copilot's auto
+        or fusion picked is marked so (`model_from` "auto" or "fusion", the model its client was
+        asked for: an agent going on from it asks for that again, `_ran_on_before`, `_ctx_after`),
+        with `why` it picked it. Nothing where `model` is empty; nothing new is told where it is on
+        record already."""
         if not model:
             return
         # (Copilot's level_named: its client was built for auto or fusion, `level_in_name`.)
@@ -406,9 +419,10 @@ class TiersMixin:
             self._update_run(ctx.run_id, ctx.cid, model_id=model)
 
     def _still_allowed(self: "AgentRunner", ctx: Ctx) -> None:
-        """Before an agent takes a turn - its first, or one on a message: its provider
-        may have been told since to run only the models listed for it. In a side of a
-        comparison, one that could change the project from outside its copy does not run."""
+        """Before an agent takes a turn - its first, or one on a message - refuse what it may not
+        do: its provider may have been told since to run only the models listed for it (NotListed).
+        In a side of a comparison, and in a job done while the user is away, one that could change
+        the project from outside its copy does not run (OwnStop)."""
         if ctx.run_id in self._sides and outside_a_copy(ctx.model):
             raise OwnStop(OUTSIDE_A_COPY.format(provider=shown_name(ctx.provider or "")))
         # shortcut: a night lets a CLI lead that works in its copy (Claude Code, Codex), each tool
@@ -427,17 +441,18 @@ class TiersMixin:
 
     @staticmethod
     def _model_of(ctx: Ctx) -> ModelClient:
+        """The model client of `ctx`; OwnStop where no model provider is set up."""
         if ctx.model is None:
             raise OwnStop("no model provider is set up")
         return ctx.model
 
     def _why(self: "AgentRunner", ctx: Ctx, exc: ModelUnavailable) -> str:
-        """What a model's failure says, with its class kept for the agent's record: only
-        from what the provider's side said. (A stop that is KOLONİ's own - a rule of
-        its own, a setting of the user's, a CLI that cannot be started as this machine is
-        set up - is not the provider's failure: no class, and so no advice.)
-        B-396: a model the CLI refused as not on the account is switched off (`_refused`), and
-        the agent may move to its tier's next (`_moved_on`), as on any failure of the provider."""
+        """What a model's failure says, with its class kept for the agent's record: only from what
+        the provider's side said. (A stop that is KOLONİ's own - a rule of its own, a setting of the
+        user's, a CLI that cannot be started as this machine is set up - is not the provider's
+        failure: no class, and so no advice.) A model the CLI refused as not on the account is
+        switched off (`_refused`), and the agent may move to its tier's next (`_moved_on`), as on
+        any failure of the provider."""
         if self._refused(ctx, exc) or not isinstance(exc, OwnStop):
             with self._factory() as session:
                 provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
@@ -447,16 +462,16 @@ class TiersMixin:
         return f"{title_of(ctx.role)}: {exc}" if isinstance(exc, NotListed) else str(exc)
 
     def _refused(self: "AgentRunner", ctx: Ctx, exc: ModelUnavailable) -> bool:
-        """B-396 (live): Copilot CLI refuses a model of its card the account does not have
-        ('Model "gpt-6.1-sol" from --model flag is not available.'; at session.create
-        `CopilotNativeClient` says it as an OwnStop). Its row on the provider's list is switched
-        off as the Models page's On does (`enabled`), with why (`off_why`): no tier offers it
-        again, and the user may switch it back on - told so where it was the last one on
-        (`REFUSED_LAST`). Only Copilot's words, in its own phrasing: whether the failure was
-        such a refusal. R194: the model is the one the words name, wherever in them (a step's
-        failure may say it after its CLI's name) - the agent's own, or its provider's default
-        where the agent was given none by name. After it, or a routing its plan lacks (whose row
-        stays on), its account is asked again at once what it offers (`Limits.refresh`)."""
+        """Whether the failure is Copilot CLI refusing the agent's model as not on the account
+        (`Error: Model "x" from --model flag is not available`, or `Copilot can't use x on your
+        account`, in its own phrasing only; `CopilotNativeClient` says the first at session.create
+        as an OwnStop). The model is the one the words name, wherever in them (a step's failure may
+        say it after its CLI's name): the agent's own, or its provider's default where the agent was
+        given none by name. Its row on the provider's list is then switched off as the Models page's
+        On does (`enabled`), with why (`off_why`): no tier offers it again, and the user may switch
+        it back on - told so where it was the last one on (`REFUSED_LAST`). After any such words, or
+        `Copilot refused x at` (a routing its plan lacks, whose row stays on), the provider's
+        account is asked again at once what it offers (`Limits.refresh`)."""
         said = re.search(
             r'Error: Model "([^"]+)" from --model flag is not available'
             r"|Copilot can't use (\S+) on your account"
@@ -525,12 +540,11 @@ class TiersMixin:
             )
 
     def _one_tier_up(self: "AgentRunner", child: Ctx, after_check: bool = False) -> str:
-        """What the opener of a sub-agent that could not finish is told after that: the
-        first model of the tier above the one it ran on, where its role's rule lets the
-        opener give that tier and one may be picked for it now. Advice: nothing is
-        switched.
-        `after_check` (K-model-puan 3): after a check failed for the last time that goes
-        to the Lead, how to open one there - and, at the top tier, that there is none."""
+        """What the opener of a sub-agent that could not finish is told after that: the first model
+        of the tier above the one it ran on, where its role's rule lets the opener give that tier
+        and one may be picked for it now. Advice: nothing is switched. `after_check`: after a check
+        failed for the last time that goes to the Orchestrator, how to open one there - and, at the
+        top tier, that there is none."""
         if child.provider_id is None:
             return ""
         with self._factory() as session:
