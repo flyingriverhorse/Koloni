@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 # How long the answer waits for a whole suite where no related tests ran first: one over by then
-# is said and sent back as S1's; one still running goes on after the answer. (After related
+# is said and sent back; one still running goes on after the answer. (After related
 # tests, none: they were the answer's check.)
 DETACH_SECONDS = 60
 YOU_STOPPED = "you stopped the check"
@@ -109,7 +109,7 @@ class Check:
     later: bool = False
     why: str | None = None
     on_card: asyncio.Future = field(default_factory=lambda: _future())
-    # CL-336 L: rows of its own said under its row once it ends (a file it changed).
+    # Rows of its own said under its row once it ends (a file it changed).
     after: list = field(default_factory=list)
 
 
@@ -192,7 +192,7 @@ class ProofLaterMixin:
         the whole suite is held; else the whole suite runs, and it stops holding the answer at
         once after related tests that passed, else after DETACH_SECONDS. Where the user stopped
         the check, each run is a row of "not run"."""
-        # (J: a hand-off waits for its verdict; run_checks, for its answer)
+        # (a hand-off waits for its verdict; run_checks, for its answer)
         later = self._may_go_on(ctx) and not (held.judging or held.asked_call)
         project_id, mine = self._project_id(ctx), {(run.command, run.cwd) for run in runs}
         if later:  # (the same suite gone on over an earlier state of the project: void, as CI's)
@@ -212,7 +212,7 @@ class ProofLaterMixin:
                 self._unrun(run)
                 if held.stopped
                 else await self._covered_tests(ctx, run, held, until)
-            )  # (S9: coverage on the whole suite only)
+            )  # (coverage on the whole suite only)
             held.rows.append(made)
             held.rows += self._coverage_rows(held, run)
             if made["state"] == "failed":
@@ -441,7 +441,7 @@ class ProofLaterMixin:
                     },
                 )
 
-        def on_card(_at: asyncio.Future) -> None:  # (CL-316: no clock while it waits on you)
+        def on_card(_at: asyncio.Future) -> None:  # (no clock while it waits on you)
             self._checked_update(
                 check,
                 made,
@@ -503,7 +503,7 @@ class ProofLaterMixin:
             except Exception as exc:  # (a row of KOLONİ's fails nothing)
                 log.warning("run %s: the tests gone on after it not said: %r", check.run_id, exc)
 
-        # (S9: its coverage report, read as it ends - off the loop, said with it)
+        # (its coverage report, read as it ends - off the loop, said with it)
         try:
             reading = self._coverage_later(ctx, held, run, said, ended)
         except Exception as exc:  # (its look at the folder failed: the run's own row is said)
@@ -551,9 +551,9 @@ class ProofLaterMixin:
                 if check.call_id
                 else None
             )
-            # (From its start - its row's clock may be gone: it waited on your answer, CL-316.)
+            # (From its start - its row's clock may be gone: it waited on your answer.)
             changed = proof.changed_since(session, check.project_id, check.going.result(), ran)
-        # (Review Focus 2: a pass on what is no longer the work is no pass.)
+        # (A pass on what is no longer the work is no pass.)
         return (
             {
                 **row,
@@ -610,7 +610,7 @@ class ProofLaterMixin:
         held = self._together_held.get(run_id) or self._proofs.get(run_id)
         if stopped and held is not None:
             held.stopped = True
-        return self._stop_looks(run_id) or stopped  # (S3: KOLONİ's looks that run now too)
+        return self._stop_looks(run_id) or stopped  # (KOLONİ's looks that run now too)
 
     def stop_later(self: "AgentRunner", cid: str | None = None) -> None:
         """Stop the suites gone on after their turns: those of chat `cid`, or every one (None):

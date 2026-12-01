@@ -65,16 +65,16 @@ log = logging.getLogger(__name__)
 # that answer's signed thinking. The Lead hears the result in the nudge; a later turn, from the
 # record (`ledger.of_turn`'s "last tests": the Command is the Lead's).
 PROOF_CALL = proof.PROOF_CALL
-# S1, until a run can go on in the background (S6): a turn the user watches waits at most this
+# A turn the user watches waits at most this
 # long for the tests at its end - all its test commands, and another turn's run before them; past
 # it they are stopped and said not waited for. An Away job's and a To-do task's turn
 # wait to the commands' own limit (the app's longest command), each command.
 END_WAIT_SECONDS = 120
-# CL-329: how long Put back's kept folder of a run stays, unclicked (or its chat deleted).
+# How long Put back's kept folder of a run stays, unclicked (or its chat deleted).
 KEPT_DAYS = 3
 SLOT_BUSY = "another of KOLONİ's test runs held the machine past the wait"
 # A test run's record that never ran: its card turned down; Full auto's judge refused it, or its
-# card was parked for the morning (slice 3a, `_tests_judged`).
+# card was parked for the morning (`_tests_judged`).
 NOT_RAN = ("rejected", "refused", "parked")
 # A pass that saw no change of the turn on record (Fix it's kept work is the held turn's): any
 # made after it is later - never "no pass made" (None).
@@ -110,45 +110,45 @@ class Proof:
     rounds: int = 0
     # The passes, as they happened (`proof.new_pass`), written with the Checked section (`passes`).
     passes: list[dict] = field(default_factory=list)
-    # S3 (decisions 14a, 19): the app's Fix rounds, read once a turn - tests and the
+    # The app's Fix rounds, read once a turn - tests and the
     # Reviewer's findings, one count; and why each round went back ("tests fail", "2 blocking
     # findings").
     most: int = MAX_SENT_BACK
     sent: list[str] = field(default_factory=list)
-    # k-canli-016: Until it passes - `most` is then its ceiling (`proof.UNTIL_CEILING`); each
+    # Until it passes - `most` is then its ceiling (`proof.UNTIL_CEILING`); each
     # kind's failing set at its last round (no progress: the same again); why the rounds stopped
     # short of a pass (said under the answer; then no round more); the first round's count of
     # what failed, and the newest set.
     until_passes: bool = False
     last_failing: dict[str, set[frozenset[str]]] = field(default_factory=dict)  # (every one)
     halted: str | None = None
-    # (CL-342: the Orchestrator answered a round with no change - its turn ended there: said as a
+    # (The Orchestrator answered a round with no change - its turn ended there: said as a
     # spent round is, `_checked_rows`)
     unchanged: bool = False
     first_failing: int | None = None
     failing_now: frozenset[str] = frozenset()
     # ...and the stronger models' rounds: one ceiling for the turn's rounds in all.
     stronger_rounds: int = 0
-    # S7 (`BeforeMixin`): where a run of KOLONİ's goes instead of the Lead's work (the old code's
+    # `BeforeMixin`: where a run of KOLONİ's goes instead of the Lead's work (the old code's
     # throwaway copy; None: the work); and the failing tests that were failing before the turn.
     place: Workspace | None = None
     before_ids: list[str] = field(default_factory=list)
     # The commands said yes to on a card, by the folder they ran in: a yes covers that text in
     # that folder only - never another part's command of the same text.
     yes: dict[str, set[str]] = field(default_factory=dict)
-    # 0.1.7's Code style and types: each tool a card said no to this turn, (tool, folder) - its
+    # Code style and types: each tool a card said no to this turn, (tool, folder) - its
     # yes is the line's in `yes`, as a test command's; and whether a tool of it is set up for the
     # turn's code (`KindsMixin._style_seen`, read once a pass off the event loop).
     style: set[tuple[str, str]] = field(default_factory=set)
     style_set_up: bool = False
-    # Plan decision 13: a recipe of the turn ran its own fix loop to its end - rounds never stack.
+    # A recipe of the turn ran its own fix loop to its end - rounds never stack.
     recipe_spent: bool = False
-    # CL-321 Bulgu D: the turn's first command that may have changed files off the record, and
-    # how many more (`proof.unrecorded`, shortened); None: none. CL-329 G: the test files they
+    # The turn's first command that may have changed files off the record, and
+    # how many more (`proof.unrecorded`, shortened); None: none. And the test files they
     # deleted (git's word): "Test removed" each.
     unrecorded: str | None = None
     gone_tests: list[str] = field(default_factory=list)
-    # S5c: what this pass checks (`proof.checks_of`: the project's, or its recipe's Checks step).
+    # What this pass checks (`proof.checks_of`: the project's, or its recipe's Checks step).
     checks: proof.Checks = proof.Checks(frozenset(proof.PARTS), MAX_SENT_BACK, "check", False)
     changes: list[Change] = field(default_factory=list)
     # When the newest change its last pass saw was made: one made later was not tested.
@@ -156,12 +156,12 @@ class Proof:
     # In a turn the user watches: when its pass stops waiting for tests (monotonic); None: no
     # such limit but each command's own.
     until: float | None = None
-    # S6: the user stopped a check of the turn - no more of its runs start.
+    # The user stopped a check of the turn - no more of its runs start.
     stopped: bool = False
     asked_test: bool = False
-    # S5a: the newest change the kinds' last look saw (None: none made).
+    # The newest change the kinds' last look saw (None: none made).
     kinds_seen: datetime | None = None
-    # S9 (`CoverageMixin`): the line a run really runs where report flags were added, by its
+    # `CoverageMixin`: the line a run really runs where report flags were added, by its
     # (command, folder); its coverage rows to say after it; a run gone on after the answer whose
     # report is read as it ends; and the new lines no test ran, by file (for the Reviewer).
     lines: dict[tuple[str, str], str] = field(default_factory=dict)
@@ -172,30 +172,30 @@ class Proof:
     # reuses the run on the same work says it again.
     measured: dict[tuple[str, str], tuple] = field(default_factory=dict)
     reviewed: bool = False
-    # S3 (`ReviewMixin`): the last look's verdict ("MERGE", "HOLD"; None: none yet), its rows, the
+    # `ReviewMixin`: the last look's verdict ("MERGE", "HOLD"; None: none yet), its rows, the
     # change it saw (`proof.last_change`), the reviewers it took, and the rounds it sent back.
     verdict: str | None = None
     looked: list[Row] = field(default_factory=list)
     looked_at: datetime | None = None
     lookers: tuple[str, ...] = ()
     review_rounds: int = 0
-    # k-canli-016: the last round's look that could not be had (its role, why): a hold that
+    # The last round's look that could not be had (its role, why): a hold that
     # stands says so, not "not settled by the last look".
     unlooked: tuple[str, str] | None = None
-    # S5b: the turn's documents were read once against the request (no code review was asked).
+    # The turn's documents were read once against the request (no code review was asked).
     docs_read: bool = False
-    # S5b (`TryMixin`): the live try was made (once a turn), and its rows.
+    # `TryMixin`: the live try was made (once a turn), and its rows.
     tried: bool = False
     tried_rows: list[Row] = field(default_factory=list)
-    # Option A: the (command, folder)s whose own card the user answered Always in this turn.
+    # The (command, folder)s whose own card the user answered Always in this turn.
     always: set[tuple[str, str]] = field(default_factory=set)
-    # Slice 3a: the end's question for a test command "asked" (after the chat's row kept), its
+    # The end's question for a test command "asked" (after the chat's row kept), its
     # answer "read"; "none": the Orchestrator said there are no tests.
     named_asked: str | None = None
     named_after: int | None = None
-    # Slice 3b: the map parts none of the pass's runs is for (`FoundMixin._proof_parts`).
+    # The map parts none of the pass's runs is for (`FoundMixin._proof_parts`).
     named_parts: list[str] = field(default_factory=list)
-    # S11 (`StrongerMixin`): the last pass's own failures (S7's flaky and failing-before out),
+    # `StrongerMixin`: the last pass's own failures (flaky and failing-before out),
     # each failing pass's output for the stronger model, and what it did: the tiers tried, the
     # models handed to after the first one's rounds, its diagnosis and question.
     left_failing: list[tuple[TestRun, str]] = field(default_factory=list)
@@ -208,21 +208,21 @@ class Proof:
     question: str = ""
     passed_by_stronger: bool = False
     # ...no tier more (a round that touched a test without leave, a held test change, no verdict),
-    # and S3's look asked for whatever the change's size (a stronger model's test change).
+    # and the Reviewer's look asked for whatever the change's size (a stronger model's test change).
     no_more: bool = False
     review_forced: bool = False
-    # k-onceki-1 (J): a stronger model's round is being judged - its tests run to their own end
+    # A stronger model's round is being judged - its tests run to their own end
     # now (no answer's wait cuts them, none goes on after it): the hand-off needs their verdict.
     # And the tests it changed without leave: no "New tests" of the turn.
     judging: bool = False
     loosened: list[str] = field(default_factory=list)
-    # k-sira-016: what Ready for you's pass (first, on the recipe's copy) checked - the Lead's
+    # What Ready for you's pass (first, on the recipe's copy) checked - the Lead's
     # calls then, the change records then, and whose work it was (the Lead's and its recipe's
     # agents'): the end gate looks again after a call since or a change of anyone else's.
     ready_calls: int | None = None
     ready_seen: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     ready_by: frozenset[str] = frozenset()
-    # CL-336 L: the project's tracked files as the pass's first run of KOLONİ's there started,
+    # The project's tracked files as the pass's first run of KOLONİ's there started,
     # and when - every run of the pass (the related tests, the whole suite, in the turn or gone on
     # after it) is compared with that one look; and the turn's one "Changed while" row: its
     # files and the runs that changed them.
@@ -239,8 +239,8 @@ class Proof:
 
 
 class ProofMixin:
-    # The gate's steps, run in order: the first nudge ends the pass (later slices append theirs).
-    # (CL-329 I: the live try before the ask for a test - an answer to that ask with a reason
+    # The gate's steps, run in order: the first nudge ends the pass.
+    # (The live try before the ask for a test - an answer to that ask with a reason
     # and no call ends the turn, and the try was never made.)
     PROOF_STEPS: tuple[str, ...] = (
         "_proof_tests",
@@ -262,11 +262,11 @@ class ProofMixin:
         held, said = await self._proof_pass(ctx)
         if held is None or said is not None:
             return said
-        try:  # (S11: the rounds spent, a stronger model next - nothing sent to the Orchestrator)
+        try:  # (the rounds spent, a stronger model next - nothing sent to the Orchestrator)
             await self._stronger(ctx, held)
         except Exception as exc:  # (a hand-off that broke fails nothing of the turn)
             log.warning("run %s: the stronger model's hand-off failed: %r", ctx.run_id, exc)
-        await self._on_hold(ctx, held)  # (P: a hold that stands keeps the work out)
+        await self._on_hold(ctx, held)  # (a hold that stands keeps the work out)
         return None
 
     async def _proof_pass(
@@ -300,10 +300,10 @@ class ProofMixin:
                 checks = proof.with_held(
                     checks, proof.checks_of(session, conversation, session.get(Run, was))
                 )
-            if project is None or not checks.on:  # (S5c: a recipe's Checks step may turn all off)
+            if project is None or not checks.on:  # (a recipe's Checks step may turn all off)
                 return None, None
             found = proof.changes(session, ctx.run_id, ctx.agent_id, self._sharing(ctx))
-            # (CL-321 Bulgu D: a change a command made is on no record - the gate opens for it.)
+            # (A change a command made is on no record - the gate opens for it.)
             ran = proof.unrecorded(
                 session, ctx.run_id, {ctx.agent_id, *self._sharing(ctx)}, ctx.root
             )
@@ -316,7 +316,7 @@ class ProofMixin:
             ]
         if not any(one.in_project for one in found) and unrecorded is None:
             return None, None
-        until = checks.rounds is None  # (k-canli-016: until it passes, to its ceiling)
+        until = checks.rounds is None  # (until it passes, to its ceiling)
         most = proof.UNTIL_CEILING if checks.rounds is None else checks.rounds
         held = self._proofs.setdefault(ctx.run_id, Proof(most=most))
         held.changes, held.checks, held.most, held.until_passes = found, checks, most, until
@@ -624,7 +624,7 @@ class ProofMixin:
         (`StrongerMixin._not_yet_ready`, `recipe_run.back_to`), so the test loop would not go round
         again. A review's loop or a candidates' `again` that ran out leaves the end check's own
         rounds."""
-        from app.agent import TEST_STEPS  # (where S4 keeps them; this module is imported first)
+        from app.agent import TEST_STEPS  # (kept in `app.agent`; this module is imported first)
 
         with self._factory() as session:
             states = [
@@ -667,9 +667,9 @@ class ProofMixin:
         """The project's tests on the work as it stands: a fresh run on record stands for it, else
         each is run; a failure goes back to the Orchestrator while rounds are left."""
         held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage")]
-        held.look = None  # (CL-336 L: this pass's own look, taken as its first run starts)
-        held.uncovered.clear()  # (S9: this pass's word on the new lines, not an earlier one's)
-        if "tests" not in held.checks.on:  # (S5c: off in the recipe's Checks step)
+        held.look = None  # (this pass's own look, taken as its first run starts)
+        held.uncovered.clear()  # (this pass's word on the new lines, not an earlier one's)
+        if "tests" not in held.checks.on:  # (off in the recipe's Checks step)
             held.rows.append(proof.row("tests", "note", proof.TESTS_OFF))
             return None
         # (A command's change is on no record: what it changed is not known - tested.)
@@ -689,17 +689,17 @@ class ProofMixin:
         )
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (the CI's, the user's, the named)
-        if not runs:  # (slice 3a: and where the Orchestrator is asked now, the question)
+        if not runs:  # (and where the Orchestrator is asked now, the question)
             held.rows += self._no_runs_row(held)
             asked = held.named_asked == "asked" and not held.asked_call
             return self._named_question(ctx) if asked else None
-        failing = await self._all_tests(ctx, held, runs)  # (S6: related first, the rest later)
-        failed = await self._proof_before(ctx, held, failing) if failing else failing  # (S7)
+        failing = await self._all_tests(ctx, held, runs)  # (related first, the rest later)
+        failed = await self._proof_before(ctx, held, failing) if failing else failing
         excused = {run.command for run, _output in failing} - {run.command for run, _o in failed}
-        for one in held.rows:  # (N: failing before this turn - said, not sent back)
+        for one in held.rows:  # (failing before this turn - said, not sent back)
             if one["kind"] == "tests" and one["state"] == "failed" and one["command"] in excused:
                 one["before"] = True
-        held.left_failing = list(failed)  # (S11: the pass's own failures)
+        held.left_failing = list(failed)  # (the pass's own failures)
         if failed:
             held.attempts.append(
                 "\n".join("\n".join(output.rstrip().splitlines()[-12:]) for _run, output in failed)[
@@ -707,7 +707,7 @@ class ProofMixin:
                 ]
             )
         if not failed:
-            return await self._after_pass(ctx, held, runs)  # (S7: green state, a bug fix)
+            return await self._after_pass(ctx, held, runs)  # (green state, a bug fix)
         if not self._round_left(
             ctx, held, "tests", self._failing_tests(held, failed), "tests fail"
         ):
@@ -957,7 +957,7 @@ class ProofMixin:
         check: Check,
         load: tuple[Slots, int],
     ) -> tuple[Row, str]:
-        # (S9: with coverage's report flags where they were added - the run's name stays its own)
+        # (with coverage's report flags where they were added - the run's name stays its own)
         line = held.lines.get((run.command, run.cwd), run.command)
         # (and on its call the command it was built from: `proof._known_as`)
         args = {
@@ -973,7 +973,7 @@ class ProofMixin:
         ((call_id, _payload),) = self._record_calls(ctx, message_id, [request])
         check.call_id = call_id
         self._set_call(ctx.cid, call_id, status="running", started_at=now())
-        # (S7: on the old code's throwaway copy where it is that run)
+        # (on the old code's throwaway copy where it is that run)
         ws, taken, given, (slot, workers) = (
             held.place or self._ws(ctx),
             [],
@@ -985,7 +985,7 @@ class ProofMixin:
             return None if check.until is None else math.ceil(check.until - time.monotonic())
 
         async def in_slot(args: dict) -> Workspace:
-            # One of KOLONİ's runs at a time app-wide (S6: or as Settings › When the work is done) -
+            # One of KOLONİ's runs at a time app-wide (or as Settings › When the work is done say) -
             # taken once it may start, never while its card waits; a turn the user watches waits
             # for it within its pass's wait, and the run is given what is left of that wait once
             # it has the slot. (One that goes on after the answer: no wait but its own limit.)
@@ -1012,10 +1012,10 @@ class ProofMixin:
             return ws
 
         copy = self._copies.get(self._works_in(ctx) or "")
-        look: dict = {}  # (CL-329: the project as the run starts - taken once it has its slot)
+        look: dict = {}  # (the project as the run starts - taken once it has its slot)
         try:
-            judged = await self._tests_judged(ctx, run, line, ws.root)  # (slice 3a: as an agent's)
-            await self._may_use(ctx, run, line, call_id)  # (slice 3b: its card asks "Use it?")
+            judged = await self._tests_judged(ctx, run, line, ws.root)  # (as an agent's)
+            await self._may_use(ctx, run, line, call_id)  # (its card asks "Use it?")
             code, output, said, ended = await self._run_in_copy(
                 ctx,
                 ws,
@@ -1058,7 +1058,7 @@ class ProofMixin:
             ended_at=now(),
         )
         turned = self._used(ctx, held, run, call_id)  # (Always / Use it, Not this: its own card)
-        run = run._replace(yours=run.yours or (run.command, run.cwd) in held.always)  # (slice 1)
+        run = run._replace(yours=run.yours or (run.command, run.cwd) in held.always)
         if ended in NOT_RAN or False in taken:  # (refused, parked: what its agent is told)
             why = said if ended in NOT_RAN[1:] else turned or "declined on its card"
             why = SLOT_BUSY if False in taken else why
@@ -1164,7 +1164,7 @@ class ProofMixin:
                 and before.files.get(rel) is not None
                 and hashlib.sha256(before.files[rel] or b"").hexdigest() == was["after"]
             ):
-                was["after"] = after  # (CL-336: as an earlier pass's run left it: put back to
+                was["after"] = after  # (as an earlier pass's run left it: put back to
                 continue  # before that run, not to what it made)
             kept, secret = None, is_secret(rel) or secret_in_project(rel)
             if before.files.get(rel) is not None and not secret:
@@ -1320,7 +1320,7 @@ class ProofMixin:
         if project is None or not (
             any(one.in_project for one in found) or (held is not None and held.unrecorded)
         ):
-            # (N1: a turn that changed nothing at all - what still failed, said again)
+            # (a turn that changed nothing at all - what still failed, said again)
             return self._still_failing(session, run_id) if lead and project and not found else []
         waiting = self._waiting_rows(session, found)
         # (What the gate used where it ran: the recipe's row may have run again since.)
@@ -1360,17 +1360,17 @@ class ProofMixin:
             ]
         rounds = self._rounds_said(held)
         failing = any(one["state"] == "failed" for one in held.rows if one["kind"] == "tests")
-        # (k-a11y-2: a kind's problem the rounds left ends as failing tests do - its code "kinds"
+        # (a kind's problem the rounds left ends as failing tests do - its code "kinds"
         # for Fix it, `kinds_held`)
         kinds = not failing and self._kinds_failing(held.rows)
-        if held.handed and held.left_failing:  # (S11: still held - a pass that was none too)
-            rounds += self._stronger_left(held)  # (S11: after the stronger models' rounds too)
+        if held.handed and held.left_failing:  # (still held - a pass that was none too)
+            rounds += self._stronger_left(held)  # (after the stronger models' rounds too)
         elif held.until_passes and not held.recipe_spent:
             rounds += self._halt_row(held, kinds)
         elif (failing or kinds) and (
             held.rounds >= held.most or held.recipe_spent or held.unchanged
         ):
-            # (R: where only the count fell - fewer tests, more skipped - that is what is said)
+            # (where only the count fell - fewer tests, more skipped - that is what is said)
             still = proof.STILL_FEWER if proof.counts_only(held.rows) else proof.STILL_FAILING
             rounds.append(
                 proof.row(
@@ -1385,7 +1385,7 @@ class ProofMixin:
                 )
             )
         later = proof.last_change(session, run_id)
-        rounds += self._hold_left(held)  # (S3: a hold nothing settled)
+        rounds += self._hold_left(held)  # (a hold nothing settled)
         if held.seen is not None and later is not None and later > held.seen:
             rounds.append(
                 proof.row(
@@ -1398,9 +1398,9 @@ class ProofMixin:
             *self._test_rows(session, run_id, lead.agent_id if lead else None, found, held),
             *self._kinds_left(session, run_id, cid, found, held),
             *self._take_in_rows(session, run_id),
-        ]  # (S5a)
-        rounds += self._not_taken_row(session, run_id, held)  # (S11: held back, in its copy)
-        # (CL-321 Bulgu D: said where the command is why it was tested - no recorded change, or
+        ]
+        rounds += self._not_taken_row(session, run_id, held)  # (held back, in its copy)
+        # (Said where the command is why it was tested - no recorded change, or
         # only documents: a change of code on record is tested anyway, and says nothing more.)
         unrecorded = (
             [proof.row("unrecorded", "note", proof.UNRECORDED.format(command=held.unrecorded))]
@@ -1408,7 +1408,7 @@ class ProofMixin:
             and not proof.needs_tests(one.path for one in found if one.in_project)
             else []
         )
-        return [*unrecorded, *held.rows, *tested, *rounds, *waiting]  # (S2's rows: `TestAskMixin`)
+        return [*unrecorded, *held.rows, *tested, *rounds, *waiting]  # (test rows: `TestAskMixin`)
 
     @staticmethod
     def _take_in_rows(session, run_id: str) -> list[Row]:
@@ -1431,7 +1431,7 @@ class ProofMixin:
     @staticmethod
     def _waiting_rows(session, found: list[Change]) -> list[Row]:
         """One row for each agent whose work waits in Ready for you: it was not checked."""
-        # (k-onceki-1: and one whose newer change of a path the project holds waits in a copy)
+        # (and one whose newer change of a path the project holds waits in a copy)
         waiting = list(
             dict.fromkeys(
                 filter(None, (one.waiting if one.in_project else one.agent_id for one in found))

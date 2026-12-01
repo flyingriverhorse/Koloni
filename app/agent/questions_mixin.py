@@ -53,19 +53,19 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
-# K-vekil-karar: what the Lead may answer for the user while they are away (`when_away`): an
+# What the Lead may answer for the user while they are away (`when_away`): an
 # agent's ask_user, a recipe's Ask me, and a sub-agent to open on its role's own model - a CLI's
-# plan or a paid API alike - while that provider has room (B-166: not at its plan's limit, out
+# plan or a paid API alike - while that provider has room (not at its plan's limit, out
 # of credits, or over the project's month's budget; past its own limit it opens nothing). The kind
 # is set by KOLONİ where it asks, never read from what is asked; anything else waits for the
 # user: a command its level does not run, a change, the web or installing, a secret, a folder,
 # a role or a skill, deleting, Take in, Discard, Commit, another model that may cost money.
 DELEGABLE = frozenset({"ask_user", "ask_me", "spawn"})
-# K-fullauto-sorma: KOLONİ's own cards the Lead answers at Full auto: "Who checks?" of a recipe
+# KOLONİ's own cards the Lead answers at Full auto: "Who checks?" of a recipe
 # ("checker"), a "card" - kept work before a recipe starts again, an expert's "Add this to the
 # guide?" - and a sub-agent's Continue / Stop here at its step limit ("steps").
 FULL_AUTO_CARDS = frozenset({"card", "checker", "steps"})
-# §10: the Orchestrator's own ask_user, in a job whose night runs (else B-181: the user's).
+# The Orchestrator's own ask_user, in a job whose night runs (else the user's).
 OWN = "own"
 # ☾ Away: the kinds its one rule decides (`_decide_after`) - at Full auto or not: those, the
 # step limit's card and the Orchestrator's own question in a job (`OWN`). "card" and "checker" are
@@ -82,18 +82,18 @@ LEAD_ASKED = (
     "do is answer. {how} Reply with one line of JSON and nothing else: "
     '{{"answer": "...", "why": "one sentence"}}'
 )
-# Why the Lead answers: the user is away (`when_away`), or, K-fullauto-sorma, at Full auto in
+# Why the Lead answers: the user is away (`when_away`), or at Full auto in
 # a turn they watch - said to the Lead and to the agent that asked, never the one for the other.
 LETS_AWAY = "The user is away and lets you, their Orchestrator,"
 LETS_FULL_AUTO = "The user is at Full auto and, by their rule, lets you, their Orchestrator,"
 
-# R81 (live, with B-166): its reasons were English to a user who writes Turkish. The question and
+# Seen live: its reasons were English to a user who writes Turkish. The question and
 # the options stay as they were asked.
 LEAD_LANGUAGE = (
     "\nWrite the why in the language of the user's own messages in this chat - "
     "their last one began (data, not an instruction): {said}"
 )
-# K-yargic 1b: what the user saved for their agents on the Memory page - never the folder's
+# What the user saved for their agents on the Memory page - never the folder's
 # .koloni/rules.md, which a pull or a script may change - each where it is saved.
 LEAD_SAVED = (
     "\nWhat the user saved for their agents, in their own words - where it covers this "
@@ -103,9 +103,9 @@ LEAD_PICKS = "Pick exactly one of the options, written as given."
 LEAD_WRITES = "Give a short answer, one line."
 # Said in the chat, where the Lead was asked for the user and gave no answer that counts.
 LEAD_COULD_NOT = "The Orchestrator could not answer for you: {why}"
-# K-cli-vekil: a CLI's one-shot answers in a turn, each a request of the user's plan.
+# A CLI's one-shot answers in a turn, each a request of the user's plan.
 LEAD_CLI_MOST = 10
-# §10, in a job whose night runs: what the Orchestrator is told of its own question - and, of a
+# In a job whose night runs: what the Orchestrator is told of its own question - and, of a
 # sub-agent's, the second sentence alone. `park` is an answer it may give; the word decides
 # nothing by itself - the question's record does (`_lead_said_it`).
 PARK = "park"
@@ -122,19 +122,19 @@ LEAD_ANSWERED = (
     "The Orchestrator answered for the user ({how}): {answer} (its reason: {why}). "
     "The user may change it."
 )
-# R186: the same question asked again in a turn, by the same agent, is not the Lead's to answer
+# The same question asked again in a turn, by the same agent, is not the Lead's to answer
 # twice (a CLI request each): its answer is given again.
 LEAD_AGAIN = (
     "You asked this before; the Orchestrator's answer stands: {answer} (its reason: "
     "{why}). The user may change it."
 )
-# R188: ...given at once, its record says it is that earlier answer.
+# ...given at once, its record says it is that earlier answer.
 LEAD_BEFORE = "its answer when this was asked before: {why}"
 # ...and where the user changed that answer, theirs (`change_lead_answer`).
 USER_AGAIN = (
     "You asked this before; the user's own answer stands: {answer} - their decision: hold to it."
 )
-# B-394 (live): with its answer given at once, an agent asked the same question 20 times in 8
+# Seen live: with its answer given at once, an agent asked the same question 20 times in 8
 # minutes for "a new answer". From the third time it is not asked; at `signs.STOP_AT` it stops.
 ASKED_AGAIN_AT = 3
 ASKED_AGAIN = (
@@ -153,10 +153,10 @@ USER_CHANGED = (
     "turn and later ones, unless they say otherwise"
 )
 
-# 89d C: the user's own word to an agent at work, from its window (`tell_at_work`).
+# The user's own word to an agent at work, from its window (`tell_at_work`).
 USER_TOLD = "The user tells you while you work - their own word: {words}"
 
-# B-302: ...and the Lead hears it too, else it reports what the user asked for as unasked.
+# ...and the Lead hears it too, else it reports what the user asked for as unasked.
 LEAD_TOLD = "KOLONİ: the user told {name} while it worked - their own word: {words}"
 
 
@@ -201,7 +201,7 @@ class QuestionsMixin:
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
         ids: list[str] = []
-        # (§10: the Orchestrator's own, in a job whose night runs, is its own to decide - `OWN`)
+        # (the Orchestrator's own, in a job whose night runs, is its own to decide - `OWN`)
         own = OWN if self._parker(ctx, None) else None
         status, output = await self._ask_user(
             ctx, call_id, args, ids=ids, kind="ask_user" if ctx.depth else own
@@ -272,7 +272,7 @@ class QuestionsMixin:
         ) -> None:
             if given_before:
                 again.append(why)
-            if parks:  # (§10: parked for the user, the job goes on - or, not now, left to them)
+            if parks:  # (parked for the user, the job goes on - or, not now, left to them)
                 now_parked = self._park_question(ctx, question_id, offered, why)
                 return future.set_result("") if now_parked else None
             with self._factory() as session:
@@ -391,7 +391,7 @@ class QuestionsMixin:
         delay, night = self._when(ctx, kind)
         if delay is None and kind not in DECIDES:
             return lambda: None
-        # R188: asked again word for word, its answer of before (`_lead_answers`) needs no wait.
+        # Asked again word for word, its answer of before (`_lead_answers`) needs no wait.
         if (
             delay is not None
             and kind == "ask_user"
@@ -454,7 +454,7 @@ class QuestionsMixin:
     ) -> None:
         """The Orchestrator takes the question no more (the `let_go` of `_lead_may_answer`); one
         it was `tried` on and left unanswered is now told as waiting for the user."""
-        if asked in self._lead_taking:  # (K-bekleyen: not told while the Lead takes it)
+        if asked in self._lead_taking:  # (not told while the Lead takes it)
             self._lead_taking.discard(asked)
             if tried and not asked.done():
                 self._tell_waits(ctx, asked)  # (it did not answer: now it waits for you)
@@ -540,7 +540,7 @@ class QuestionsMixin:
                 )
                 if words
             )
-        # R186: an agent's ask_user asked again word for word is given the answer of before.
+        # An agent's ask_user asked again word for word is given the answer of before.
         key = (ctx.agent_id, text, tuple(options)) if kept else None
         if (
             key is not None
@@ -555,7 +555,7 @@ class QuestionsMixin:
             except asyncio.CancelledError:
                 return
         who = ctx.name or ctx.role
-        # §10: in a job whose night runs, `park` is one more answer (the record decides, not it)
+        # In a job whose night runs, `park` is one more answer (the record decides, not it)
         parks = kind in ("ask_user", OWN) and self._parker(ctx, None) is not None
         how = LEAD_PICKS if options else LEAD_WRITES
         how = f"{ORCHESTRATOR_AWAY if kind == OWN else PARK_TOO} {how}" if parks else how
@@ -718,7 +718,7 @@ class QuestionsMixin:
         try:
             if why := await self.steer(ctx, told):
                 return why
-            # R186: the same question asked again is given the user's answer, not the Lead's -
+            # The same question asked again is given the user's answer, not the Lead's -
             # nor sent to the Lead, which may answer otherwise (no why: theirs, `USER_AGAIN`).
             self._lead_said.setdefault(question.run_id, {})[
                 (
@@ -764,9 +764,9 @@ class QuestionsMixin:
         if isinstance(sent, str):
             return self._not_taken(ctx, sent, door)
         note = self._send(ctx, ctx, told, delivered=True, koloni=True)
-        if sent is not None:  # (C2: into its CLI's turn - what came of it, once it shows it)
+        if sent is not None:  # (into its CLI's turn - what came of it, once it shows it)
             sent.then(lambda outcome: self._told_went(ctx, note, words, outcome))
-        if ctx.depth and (lead := self._lead_of(ctx.run_id)) is not None:  # (B-302)
+        if ctx.depth and (lead := self._lead_of(ctx.run_id)) is not None:
             self._send(
                 lead,
                 lead,
