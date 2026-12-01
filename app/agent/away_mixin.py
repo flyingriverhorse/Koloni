@@ -579,7 +579,7 @@ class AwayMixin(AwayBranchMixin):
             return harms(command, not self._full_auto(ctx))
         copy = self._copies.get(self._away_jobs[ctx.run_id])
         # shortcut: a job's agent runs its tests with its own line, judged as any command (a
-        # pipe into a filter no longer asks) - KOLONİ's own run of the project's test command
+        # pipe into a filter does not ask) - KOLONİ's own run of the project's test command
         # goes with no card of the level's while the night runs (`_runs_unasked`); point
         # the agent at run_checks if its own test line is still seen to make a night's job wait.
         return (
@@ -645,7 +645,7 @@ class AwayMixin(AwayBranchMixin):
             return None
         copy = self._copies.get(self._away_jobs[ctx.run_id])
         if command and copy is not None and copy.branch and away_branch.pushes(command):
-            return away_branch.PUSH_REFUSED  # (KOLONİ pushes it once the user says Run)
+            return away_branch.PUSH_REFUSED  # (KOLONİ pushes it on the user's Run or words)
         roots = (ctx.folder, *([str(copy.workspace().root)] if copy is not None else []))
         with self._factory() as session:
             task = away.job_of(session, ctx.cid)
