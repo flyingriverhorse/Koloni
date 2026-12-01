@@ -614,9 +614,11 @@ class BeforeMixin:
             held.rows.append(row)
 
     def _may_rerun(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun) -> bool:
-        """Whether `run` may be run again - alone, or on the old code - with no card: it goes
-        unasked (the user's own command, Full auto, while the user is away: `_runs_unasked`). A
-        named line whose card was said yes to is not: no second card is raised for it."""
+        """Whether `run` may be run again - alone, or on the old code - with no card: at Full
+        auto in a turn the user watches, or where it goes unasked (`_runs_unasked`: the user's
+        own command; while the user is away, any but a line the Orchestrator named that is no
+        ordinary work). A named line whose card was said yes to is not: no second card is raised
+        for it."""
         how = self._may_run_tests(ctx, run)
         return (
             how == "run" or how == "ask" and (self._full_auto(ctx) or self._runs_unasked(ctx, run))

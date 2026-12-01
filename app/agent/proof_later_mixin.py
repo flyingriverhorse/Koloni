@@ -1,17 +1,16 @@
-"""The end check's test runs that do not hold the chat on the whole suite - `ProofLaterMixin`.
-At the end of a watched turn the tests related to the changed files run first (`proof_related`):
-the answer waits for those, and a failure goes back to the agent like any failed check. Then the
+"""The end check's test runs that do not hold the chat on the whole suite - `ProofLaterMixin`. At
+the end of a watched turn the tests related to the changed files run first (`proof_related`): the
+answer waits for those, and a failure goes back to the agent like any failed check. Then the
 whole suite starts, and where it is not over soon it goes on after the answer, as a pull
 request's CI does: its row under the report (Checked) says "Full tests running" and is written
 again when it ends (`_checked_update`). A failure then offers Fix it; nothing starts by itself. A
 turn nobody waits on (an Away job's, a To-do task's) and work in a copy (a branch turn's: taken
-in or set aside under the run) wait for the whole suite as before.
-Every one of KOLONİ's test runs at a turn's end is a task of its own (`Check`): the user may stop
-it ("Stop this check", `stop_check`), a newer run in the project takes the place of one going on
-after its turn, and Stop everything, putting the chat away and KOLONİ closing end it. Settings ›
-When the work is done says how many go at once and how many test processes each may start
-(`proof.load_of`). `_still_failing` says what a turn that changed nothing tells of the failing
-checks before it."""
+in or set aside under the run) wait for the whole suite to end. Every one of KOLONİ's test runs
+at a turn's end is a task of its own (`Check`): the user may stop it ("Stop this check",
+`stop_check`), a newer run in the project takes the place of one going on after its turn, and
+Stop everything, putting the chat away and KOLONİ closing end it. Settings › When the work is
+done says how many go at once and how many test processes each may start (`proof.load_of`).
+`_still_failing` says what a turn that changed nothing tells of the failing checks before it."""
 
 import asyncio
 import logging
@@ -88,11 +87,14 @@ class Slots:
 class Check:
     """One of KOLONİ's test runs at a turn's end, while it runs: whose (`run_id`, `cid`,
     `project_id`), what it is called in its row (`what`), the command and folder it runs, `until`
-    (when its turn's pass stops waiting for it, a `time.monotonic()` value; None: no wait of its
-    own, the run keeps to the app's Longest command where one is set), `started` (set once it is
-    past its card), `going` (set once it has the machine, with when), its call (`call_id`),
-    whether it went on after the answer (`later`), why it was stopped (`why`), and `on_card` (set
-    once its run ended and waits on the user's answer on a file it wrote)."""
+    (the deadline of its turn's pass, a `time.monotonic()` value: it waits for the machine no
+    longer than that, and its command is given only what is left of it, held to the app's Longest
+    command where that is shorter; None: no deadline of its own - it waits for the machine as
+    long as that takes, and its command has no limit unless the app's Longest command is set),
+    `started` (set once it is past its card), `going` (set once it has the machine, with when),
+    its call (`call_id`), whether it went on after the answer (`later`), why it was stopped
+    (`why`), and `on_card` (set once its run ended and waits on the user's answer on a file it
+    wrote)."""
 
     run_id: str
     cid: str
@@ -181,14 +183,15 @@ class ProofLaterMixin:
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
     ) -> list[tuple[TestRun, str]]:
         """Run the end check's test commands: each one's row goes into `held.rows`, and the
-        failed runs come back with their output. Where the suite may go on after the answer
+        failed runs come back with their output. Where the suite may not go on after the answer,
+        the turn waits for it to its end (within its pass's wait, where it has one). Where it may
         (`_may_go_on`, and nothing in the turn waits for the check's own result: a hand-off waits
         for its verdict, run_checks for its answer), an earlier run of the same command in the
         project that went on over an older state of the project is ended first, and the related
         tests run first (`_related_first`): where one fails, only those come back and a row says
-        the whole suite is held. Otherwise the whole suite runs, and it stops holding the answer
-        at once after related tests that passed, else after DETACH_SECONDS. Where the user
-        stopped the check, each run is a row of "not run"."""
+        the whole suite is held; else the whole suite runs, and it stops holding the answer at
+        once after related tests that passed, else after DETACH_SECONDS. Where the user stopped
+        the check, each run is a row of "not run"."""
         # (J: a hand-off waits for its verdict; run_checks, for its answer)
         later = self._may_go_on(ctx) and not (held.judging or held.asked_call)
         project_id, mine = self._project_id(ctx), {(run.command, run.cwd) for run in runs}
@@ -252,9 +255,10 @@ class ProofLaterMixin:
     async def _go_on_tests(
         self: "AgentRunner", ctx: Ctx, run: TestRun, held: "Proof", until: float
     ) -> tuple[Row, str]:
-        """A whole suite that may go on after the answer: it is never left unrun for being slow,
-        as a run the turn waits on is. `until` is when the answer stops waiting for it
-        (`time.monotonic()`); a suite that was too slow before (`proof.too_slow`) goes on at
+        """A whole suite that may go on after the answer: it is never cut when the answer stops
+        waiting - it has no limit unless the app's Longest command is set - nor left unrun for
+        being slow, as a run the turn waits on is. `until` is when the answer stops waiting for
+        it (`time.monotonic()`); a suite that was too slow before (`proof.too_slow`) goes on at
         once. Where the run may not happen (`_may_run_tests`) the row says why."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -410,8 +414,11 @@ class ProofLaterMixin:
     ) -> Row:
         """The row of a whole suite that goes on after the answer: waiting for the machine, then
         running (its clock from when it started), then as it ended, each written where the row is
-        (`_checked_update`). Kept in `_telling`: KOLONİ closing ends it. What it writes of
-        standing files is taken back as it ends with no card, its turn untouched."""
+        (`_checked_update`). Kept in `_telling`: KOLONİ closing ends it. From here on its turn is
+        over for it (`check.later`, read by `_run_in_copy`'s `over`): what it changes of the
+        project's standing files (those that tell later turns what they may do, as AGENTS.md
+        does, or that run by themselves, as git's hooks do) is put back when it ends, with no
+        card and nothing waited for - the turn that ended is not set waiting again."""
         check.later = True  # (from here on its look at standing files asks nothing: `over`)
         self._telling.add(task)
         task.add_done_callback(self._telling.discard)

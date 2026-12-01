@@ -423,10 +423,10 @@ class AttachmentsMixin:
         """The output of an earlier call, by its id, from line `start` a page at a time: a
         command's as it was kept (hidden again: `OutputMask`), any other call's result as it was
         shown. Only of what this agent's history could hold: this conversation, its topic, no
-        side of a comparison that is not its own (`topics.in_history`) - and, below the lead, its
-        own (its chain's) calls and its leads'. The id is the model's word; the rest is the
-        run's. Not what `recallable` keeps back. Outside text that read like orders keeps its
-        note on every page."""
+        side of a comparison that is not its own (`topics.in_history`) - and, for a sub-agent,
+        only its own calls (with its chain's, where it goes on from an earlier agent) and the
+        Orchestrator's. The id is the model's word; the rest is the run's. Not what `recallable`
+        keeps back. Outside text that read like orders keeps its note on every page."""
         wanted, start = args.get("id"), args.get("start", 1)
         if not isinstance(wanted, str) or not wanted.strip():
             raise ToolError("missing required argument: id")
@@ -454,8 +454,9 @@ class AttachmentsMixin:
         self: "AgentRunner", ctx: Ctx, wanted: str
     ) -> tuple[ToolCall, Command | None]:
         """`_recall_output`'s call by its id, and its command: held to what this agent's history
-        could hold and to what `recallable` gives again - command_output's too, by its command's
-        call. A ToolError where it is not to be given."""
+        could hold and to what `recallable` gives again. command_output is held to it too, by the
+        id of the run_command call that started the command it reads (`_serving_call`). A
+        ToolError where it is not to be given."""
         # (One answer for an id that is not there and one that is not its own: nothing to tell.)
         unknown = ToolError("no earlier output of this conversation has that id")
         if not re.fullmatch(r"[0-9a-f]{32}", wanted):

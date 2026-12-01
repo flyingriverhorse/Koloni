@@ -268,9 +268,11 @@ class MemoryMixin:
         the lines; who, when, in which turn and the digest are KOLONİ's. A note that rests on
         lines of a project file must rest on lines the agent read with read_file in this turn
         (not asked of a model that reads with its own tools); one put forward for the core
-        (`propose`) must rest on lines of a file that no agent changed in this turn. ToolError
-        where refused, also in a turn taken on a message or in a discussion. Nothing here waits
-        (no await): the note is checked and written in one go."""
+        (`propose`) must rest on lines of a file that did not change in this turn - no change to
+        it on the turn's record, the file not newer than the turn's start, and one that cannot be
+        looked at counts as changed (`kept.changed_in_turn`). ToolError where refused, also in a
+        turn taken on a message or in a discussion. Nothing here waits (no await): the note is
+        checked and written in one go."""
         if ctx.answering or ctx.in_turn:  # not offered there, and not taken either
             raise ToolError(
                 "nothing is written into the memory in a turn taken on a message or in a discussion"

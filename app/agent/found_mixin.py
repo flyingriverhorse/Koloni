@@ -332,9 +332,9 @@ class FoundMixin:
         self: "AgentRunner", ctx: Ctx, run: TestRun, line: str, call_id: str
     ) -> None:
         """Make the card of `run` - the line the Orchestrator named, as this pass runs it
-        (`line`) - ask "Use it?" in place of Run once · Always run · Reject (`cards.USE_IT`,
-        where nothing but no rule asks it: `CommandRunner.run`). Only below Full auto, and not in
-        an Away job's turn, parked or not (`_away_now`), for the very line named (none of the
+        (`line`) - ask "Use it?" in place of Run once · Always run · Reject (`USE_IT`, where
+        nothing but no rule asks it: `CommandRunner.run`). Only below Full auto, and not in an
+        Away job's turn, parked or not (`_away_now`), for the very line named (none of the
         coverage flags), one an Always run rule could cover (`suggest_prefix`), in a folder the
         map has a part for (the root is one). Else its card is the usual one.
         shortcut: a line run with the coverage flags (pytest-cov or Vitest's coverage named in
@@ -359,7 +359,7 @@ class FoundMixin:
         level's card from then on (what asks at every level still asks, and below Full auto so
         does a line whose program an agent wrote: `ProofMixin._runs_unasked`). A wider rule of a
         chat's (`python -m pytest`) lets it run without a card in that chat alone, and keeps
-        nothing. On its "Use it?" card (`cards.USE_IT`) Use it is that Always, with no rule (none
+        nothing. On its "Use it?" card (`USE_IT`) Use it is that Always, with no rule (none
         offered); Not this - the user's own click alone: `decided_at`, set only by the app's own
         page's answer, never where KOLONİ closed the card - marks the entry "refused", while it
         still names that very line: no reader runs it. Read after a Stop too. Returns the row's
@@ -455,13 +455,14 @@ class FoundMixin:
         return rows
 
     def _name_one(self: "AgentRunner", ctx: Ctx, command: str, folder: str) -> list[Row]:
-        """Keep one named command for its folder ("": no tests there) in place of what KOLONİ
-        kept there, its Always too - but never over the user's own command on the map (said; the
-        very line that is theirs there says nothing), and nothing where it is kept already. The
-        old command's last green run (`_green_of`) goes with the change, marked carried
-        (`BeforeMixin._green`: a drop against it is the turn's), in the same write. A line the
-        user turned down on its card stays turned down (said), and "no tests" never replaces a
-        kept command (said). Returns its row ([] for "no tests": the tests' own row says it)."""
+        """Keep one named command for its folder ("": no tests there), replacing the whole entry
+        KOLONİ kept there (a turned-down mark of an older line goes with it) - but never over the
+        user's own command on the map (said; the very line that is theirs there says nothing),
+        and nothing where it is kept already. The old command's last green run (`_green_of`) goes
+        with the change, marked carried (`BeforeMixin._green`: a drop against it is the turn's),
+        in the same write. A line the user turned down on its card stays turned down (said), and
+        "no tests" never replaces a kept command (said). Returns its row ([] for "no tests": the
+        tests' own row says it)."""
         key = test_found.folder_key(folder)
         where = "" if key == "." else f" in {folder}/"
         entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}

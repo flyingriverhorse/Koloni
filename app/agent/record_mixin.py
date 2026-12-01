@@ -212,8 +212,8 @@ class RecordMixin:
         # And a discussion that was going on: the whole run's, the one this agent opened, or one
         # of these calls - cut off ("cancelled"), or broken by an error ("failed": `_discuss_cut`).
         """Close the discussions that were going on: the whole run's, the one this agent opened,
-        or those of the calls `calls` - cut off ("cancelled"), or with `status` broken by an
-        error ("failed": `_discuss_cut`)."""
+        or those of the calls `calls`, with `status`: "cancelled" (cut off, the default) or
+        "failed" (broken by an error: `_discuss_cut`)."""
         with self._factory() as session:
             talks = session.scalars(
                 select(Discussion)
@@ -275,11 +275,12 @@ class RecordMixin:
         line of KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
         is not told of a check that was not made. Role names as whole words, whatever their case;
         not the Orchestrator's own role. A bare mention, a list of roles, a could / would / can /
-        will, or a line ending with "?" is no claim - nor what stands in a table row, a quote
-        (">") or code (fenced, or inline), which is not the Orchestrator's own word.
+        will / may / might / should, or a line ending with "?" is no claim - nor what stands in a
+        table row, a quote (">") or code (fenced, or inline), which is not the Orchestrator's own
+        word.
         shortcut: English only - the name then a past-tense verb in the same sentence, or "I
-        asked / had / opened / let / got" before it; a claim worded otherwise is missed (better
-        than noise) - add its words where a line is seen to mislead."""
+        asked / had / opened / let / got / told / sent / made" before it; a claim worded
+        otherwise is missed (better than noise) - add its words where a line is seen to mislead."""
         did = (
             r"\b(?:confirmed|checked|reviewed|tested|verified|found|reported|approved|agreed"
             r"|said|wrote|fixed|ran|looked|finished|done|(?:has|have|had) \w+e[dn])\b"
