@@ -2505,12 +2505,12 @@ class SpawnMixin:
             # What was no choice has no reason, whatever was said. A tier the opener gave
             # the job is its choice within the user's rule (`tiered`): kept, not asked about.
             # PAID_SWITCH's words first, so MAX_WHY never cuts them. (KOLONİ's third opening's
-            # before all: `_third_opening`.)
-            chosen_why=third
-            or (
+            # before all: `_third_why`.)
+            chosen_why=self._third_why(
+                third,
                 _then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
                 if paid and said is None and approval != "never"
-                else (why if (chosen or tiered) and earlier is None else None)
+                else (why if (chosen or tiered) and earlier is None else None),
             ),
             effort=effort,
         )

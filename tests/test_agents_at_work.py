@@ -146,24 +146,30 @@ def test_a_line_with_neither_is_as_before(quiet):  # noqa: F811
     client.post(f"/api/runs/{run_id}/cancel")
 
 
-def test_an_agent_that_repeats_says_its_sign(quiet):  # noqa: F811
+def test_an_agent_that_repeats_says_its_sign_while_it_stands(quiet):  # noqa: F811
     client, _cli, cid, run_id, coder = quiet()
-    sign = signs.sign("same_failure", "read_file", 3)
+    runner = client.app.state.runner
+    counts = signs.Counts()
+    for _ in range(signs.SIGN_AT):  # (its counts, as `_counted` keeps them)
+        sign = counts.failed("read_file", '{"path": "gone.py"}', "error: 'gone.py' does not exist")
+    runner._counts[coder] = counts
     recorded(client, coder, sign=sign)
     line = coder_line(client, run_id)
-    assert line == todays_line(client, coder, run_id) + (f"; repeating: {sign['text'].rstrip('.')}")
-    # (one that stood before something moved is not repeating now)
-    recorded(client, coder, sign={**sign, "text": signs.EARLIER + sign["text"]})
+    assert line == todays_line(client, coder, run_id) + f"; repeating: {sign['text'].rstrip('.')}"
+    counts.changed()  # (something moved: its record still has the sign, it repeats no more)
+    assert coder_line(client, run_id) == todays_line(client, coder, run_id)
+    runner._counts.pop(coder)  # (the loop guard's word starts its counts again: nor then)
     assert coder_line(client, run_id) == todays_line(client, coder, run_id)
     client.post(f"/api/runs/{run_id}/cancel")
 
 
-def test_an_agent_whose_work_moved_nothing_for_minutes_says_so_unless_busy(quiet):  # noqa: F811
+def test_an_agent_whose_work_moved_nothing_for_minutes_says_so_unless_it_waits(quiet):  # noqa: F811
     client, _cli, cid, run_id, coder = quiet()
     runner = client.app.state.runner
     assert coder_line(client, run_id) == todays_line(client, coder, run_id)  # (under a minute)
     runner._agent_stamps[coder] = models.now() - timedelta(minutes=12, seconds=5)
-    recorded(client, coder, last_event_at=models.now() - timedelta(minutes=13))
+    # (heard from a moment ago - a call again, with nothing moving - is still said)
+    recorded(client, coder, last_event_at=models.now())
     assert coder_line(client, run_id).endswith("; nothing moved for 12 min")
     with runner._factory() as session:  # (busy: a command of its runs)
         session.add(
@@ -179,3 +185,25 @@ def test_an_agent_whose_work_moved_nothing_for_minutes_says_so_unless_busy(quiet
         session.commit()
     assert coder_line(client, run_id) == todays_line(client, coder, run_id)
     client.post(f"/api/runs/{run_id}/cancel")
+
+
+def test_an_agent_whose_model_writes_with_nothing_moving_is_said_so_too(
+    make_client, wait_run, project_dir
+):
+    held = Gate()
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "look"}, "s1")), text("x")],
+            "Coder": [held.step(text("done"))],
+        },
+    )
+    held.wait_partial()  # (its model step streams)
+    runner = client.app.state.runner
+    coder = next(c for c in runner._ctxs.values() if c.run_id == run_id and c.depth).agent_id
+    runner._agent_stamps[coder] = models.now() - timedelta(minutes=7, seconds=5)
+    lines = runner._agents_at_work(SimpleNamespace(run_id=run_id)).splitlines()
+    assert lines[1].endswith("; nothing moved for 7 min"), lines
+    held.release()
+    wait_run(client, cid, run_id)

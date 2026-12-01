@@ -73,7 +73,7 @@ from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_A
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
 from app.teams.team import quoted
-from app.toolbox import signs, web
+from app.toolbox import web
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
     AGENTS_AT_WORK_SCHEMA,
@@ -1390,11 +1390,14 @@ class AtWorkMixin:
 
     def _at_work_marks(self: "AgentRunner", session, one: Agent) -> str:
         """agents_at_work (0.1.11): after an agent's line, only where true - the sign of what it
-        repeats, as its record reads it (`Agent.sign`; not one that stood before something moved,
-        `signs.EARLIER`), and the minutes nothing of its work moved by its own clock
-        (`_idle_for`)."""
-        said = (one.sign or {}).get("text", "").rstrip(".")
-        marks = "" if not said or said.startswith(signs.EARLIER) else f"; repeating: {said}"
+        repeats, as its record has it (`Agent.sign`) but only while that stands in its counts
+        (`signs.Counts`: none once something moved, nor once the loop guard's word started them
+        again), and the minutes nothing of its work moved by its own clock (`_idle_for`)."""
+        stand = [
+            getattr(of.get(one.id), "_standing", None) for of in (self._counts, self._own_counts)
+        ]
+        said = next((sign["text"].rstrip(".") for sign in stand if sign), "")
+        marks = f"; repeating: {said}" if said else ""
         if minutes := self._idle_for(session, one.id):
             marks += f"; nothing moved for {minutes} min"
         return marks

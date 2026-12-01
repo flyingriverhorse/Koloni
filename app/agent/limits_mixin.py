@@ -21,6 +21,7 @@ from app.agent.words import (
     CONTINUE_WORDS,
     GIVEN_UNDONE,
     LEFT_UNDONE,
+    MAX_WHY,
     MINUTE,
     STEPS_ASKED,
     STEPS_CONTINUE,
@@ -604,6 +605,12 @@ class LimitsMixin:
             raise ToolError(THIRD_REFUSED.format(role=role))
         return THIRD_ASKED.format(role=role)
 
+    @staticmethod
+    def _third_why(third: str, why: str | None) -> str | None:
+        """`_propose`'s reason on the card: THIRD_ASKED first, then the reason it has besides
+        (PAID_SWITCH's words, the opener's own why), cut at MAX_WHY - the yes answers both."""
+        return f"{third} {why}"[:MAX_WHY] if third and why else third or why
+
     def _third_heard(self: "AgentRunner", child: Ctx, yes: bool) -> None:
         """`_spawn_word`: the user's yes to opening a role KOLONİ stopped twice - its count in the
         turn starts again."""
@@ -639,7 +646,10 @@ class LimitsMixin:
         step with no tools offered, told LAST_STEP, held to LAST_STEP_SECONDS: what it writes is
         its last message, what its opener reads as "What it said last". Not one of its steps (no
         limit counts it); its tokens are its role's, as any step's. A call it asks for is not run;
-        a failure, the time running out or an empty answer leave its end as it was."""
+        a failure, the time running out or an empty answer leave its end as it was.
+        shortcut: its history keeps its calls and their results while no tools are offered - a
+        provider that refuses that (Anthropic's API may) fails the step, unmeasured; offer its
+        tools and run none of its calls if a last step is seen refused."""
         if self._last_step_due(ctx, end):
             self._nudge(ctx, LAST_STEP.format(why=end[1]))
             with contextlib.suppress(Exception):  # (not a Stop: that ends it, as ever)
@@ -913,14 +923,16 @@ class LimitsMixin:
 
     def _idle_for(self: "AgentRunner", session, agent_id: str) -> int | None:
         """agents_at_work: the whole minutes, 1 or more, since nothing of an agent's work moved by
-        its own clock (`_agent_moved`) - None for an agent with none, one under way
-        (`_agent_busy`, as its clock reads it) or ended. A note of KOLONİ's that wakes the
+        its own clock (`_agent_moved`) - None for an agent with none, one ended, or one that waits
+        on what has a time of its own or on someone else (`_agent_busy`: a command of it, a card,
+        an agent it opened). Its model at work is no such wait: an agent that writes, or calls
+        again and again, with nothing moving is said so. A note of KOLONİ's that wakes the
         Orchestrator (a background command's silence) moves no agent's clock."""
         stamp = self._agent_stamps.get(agent_id)
         if stamp is None or (minutes := int((now() - stamp).total_seconds() // 60)) < 1:
             return None
-        heard = getattr(getattr(self._ctxs.get(agent_id), "model", None), "session", False)
-        return None if self._agent_busy(session, agent_id, stamp, heard) is not False else minutes
+        busy = self._agent_busy(session, agent_id, stamp, model=False)
+        return None if busy is not False else minutes
 
     def _agent_due(self: "AgentRunner", ctx: Ctx, told: bool = False) -> None:
         """`_agent_moved`'s minutes are up. An agent whose work ended: nothing. One busy
@@ -959,7 +971,9 @@ class LimitsMixin:
         stopping.add_done_callback(self._telling.discard)
 
     @staticmethod
-    def _agent_busy(session, agent_id: str, since, heard: bool = False) -> bool | None:
+    def _agent_busy(
+        session, agent_id: str, since, heard: bool = False, model: bool = True
+    ) -> bool | None:
         """`_agent_due`: None where an agent's work ended; else whether something of it is under
         way, which has a time limit of its own or waits for someone else: it waits itself (for
         its place, a file another holds, an agent it opened), a call of it is open (a card, a
@@ -970,7 +984,8 @@ class LimitsMixin:
         (`last_event_at`) - it is under way where it was heard from a minute past `since`: the
         stamp of the call that set its clock comes a moment after it (`_counted`), and is no sign.
         shortcut: its thinking, and a word of its own retry, write no record: a session that
-        thinks for the minutes without a word or a call is taken for idle; stamp them if seen."""
+        thinks for the minutes without a word or a call is taken for idle; stamp them if seen.
+        `model` False (`_idle_for`): its model at work - a message it writes - is not under way."""
         agent = session.get(Agent, agent_id)
         if agent is None or agent.status in AGENT_TERMINAL:
             return None
@@ -990,7 +1005,8 @@ class LimitsMixin:
                     Command.keep_running.is_(False),
                 ),
                 select(Message.id).where(
-                    Message.agent_id == agent_id, Message.status == "streaming"
+                    Message.agent_id == agent_id,
+                    (Message.status == "streaming") if model else false(),
                 ),
                 select(Question.id).where(
                     Question.agent_id == agent_id, Question.status == "pending"

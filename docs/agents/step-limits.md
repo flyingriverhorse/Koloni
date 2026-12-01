@@ -170,10 +170,12 @@ The steps of a team's recipe are not counted, and the count ends with the turn.
 #### What the Orchestrator sees before that
 
 The Orchestrator's `agents_at_work` adds to an agent's line, only where it holds, what KOLONİ counted
-it repeating ("; repeating: read_file failed 3 times with the same arguments and the same error, …")
-and how long nothing of its work moved by its own clock, below ("; nothing moved for 6 min" - not
-while a command of it runs, a card of it waits or an agent it opened is at work). So it may step in
-with `message_agent` or `stop_agent` before KOLONİ stops it. A line with neither reads as before.
+it repeating ("; repeating: read_file failed 3 times with the same arguments and the same error, …",
+until something of its work moves or the loop guard's word starts its counts again) and how long
+nothing of its work moved by its own clock, below ("; nothing moved for 6 min" - also while its
+model writes or it calls again, not while a command of it runs, a card of it waits or an agent it
+opened is at work). So it may step in with `message_agent` or `stop_agent` before KOLONİ stops it. A
+line with neither reads as before.
 
 #### When the Orchestrator goes round in circles
 

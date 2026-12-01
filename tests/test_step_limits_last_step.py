@@ -174,6 +174,13 @@ def test_who_takes_one(client):
     assert not runner._last_step_due(ctx("a4"), ("failed", why))  # (not KOLONİ's stop)
     assert not runner._last_step_due(ctx("a1"), ("failed", "asked the same 5 times"))
     assert not runner._last_step_due(ctx("a1"), ("completed", None))
+    # (the message's token limit: none where the turn has spent it already)
+    client.headers.update(OWN)
+    assert client.patch("/api/settings", json={"turn_token_limit": 100}).status_code == 200
+    runner._turn_spent = lambda session, run_id: (99, False)
+    assert runner._last_step_due(ctx("a1"), ("failed", why))
+    runner._turn_spent = lambda session, run_id: (100, False)
+    assert not runner._last_step_due(ctx("a1"), ("failed", why))
     runner._koloni_stopped.clear()
 
 

@@ -77,6 +77,31 @@ def test_the_third_opening_is_asked_on_its_card_and_a_yes_starts_the_count_again
     assert spawned(snap, "s5")["status"] == "succeeded"
 
 
+def test_its_card_keeps_the_reason_it_has_besides(make_client, wait_run, project_dir):
+    paid = "X is paid per token, Y is not: the user says whether it is used"
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder", id="s1"), spawn("Coder", id="s2"), spawn("Coder", id="s3")]
+            + [text("done")],
+            "Coder": circling(),
+            "Coder 2": circling(),
+            "Coder 3": [text("three")],
+        }
+    )
+    runner = client.app.state.runner
+
+    def paid_for(session, ctx, *_rest):  # (KOLONİ's move onto a paid provider: the third's)
+        return paid if runner._stopped_roles.get(ctx.run_id, Counter())["coder"] >= 2 else None
+
+    runner._paid_for = paid_for
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="auto")
+    snap = until(client, cid, proposed, timeout=30)
+    (card,) = proposed(snap)
+    assert card["chosen_why"] == f"{THIRD_ASKED.format(role='Coder')} {paid}"
+    assert client.post(f"/api/agents/{card['id']}/approve", headers=OWN).status_code == 200
+    assert agent(wait_run(client, cid, run_id, timeout=30), "Coder 3")["status"] == "completed"
+
+
 def test_a_role_stopped_twice_is_not_opened_a_third_time_where_nobody_is_there(
     make_client, wait_run, project_dir
 ):
@@ -123,7 +148,10 @@ def test_the_count_is_the_turns_alone(make_client, wait_run, project_dir):
     runner = client.app.state.runner
     cid, first = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     wait_run(client, cid, first, timeout=30)
-    until_true(lambda: not (runner._stopped_roles or runner._koloni_stopped))  # (gone with it)
+    # (gone with it - and every agent's stamp of its own clock)
+    until_true(
+        lambda: not (runner._stopped_roles or runner._koloni_stopped or runner._agent_stamps)
+    )
     second = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN
     )
