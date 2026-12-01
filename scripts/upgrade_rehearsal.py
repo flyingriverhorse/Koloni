@@ -119,6 +119,7 @@ def setting_found(key: str, app_settings: dict | None, project: dict) -> tuple[s
 
 
 def messages_of(snapshot: dict) -> list[list]:
+    """A snapshot's messages as [id, role, content] each, in order."""
     return [[one["id"], one["role"], one["content"]] for one in snapshot["messages"]]
 
 
@@ -126,6 +127,7 @@ def messages_of(snapshot: dict) -> list[list]:
 
 
 def port_free(port: int) -> bool:
+    """Whether port `port` can be bound on 127.0.0.1 now."""
     with socket.socket() as probe:
         if sys.platform != "win32":  # (a closed connection's TIME_WAIT is no process)
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -138,7 +140,7 @@ def port_free(port: int) -> bool:
 
 def free_port() -> int:
     """A free port of a range above every port this machine's other KOLONİs and e2e runs use
-    (AGENTS.md), below Windows' range for outgoing connections.
+    (20000-48999), below Windows' range for outgoing connections.
     shortcut: free when asked, not held - a process that takes it first wins, and the app's log
     says "address already in use"; run again."""
     while not port_free(port := random.randint(20000, 48999)):
@@ -216,6 +218,7 @@ def answered(url: str, proc: subprocess.Popen, seconds: float, what: str) -> htt
 
 
 def git(*args: str) -> str:
+    """The stripped output of a git command in this checkout; CalledProcessError where it fails."""
     return subprocess.run(
         ["git", *args], cwd=REPO, capture_output=True, text=True, check=True
     ).stdout.strip()
@@ -258,6 +261,9 @@ def probe(tree: Path, label: str) -> str:
 
 @dataclass
 class App:
+    """One running KOLONİ: its process, port, page key and log, and a client for its API (`call`).
+    `seconds` is how long it took to start."""
+
     label: str
     proc: subprocess.Popen
     port: int
@@ -439,6 +445,9 @@ def story_and_task(app: App, pid: str, notes: list[str]) -> dict:
 
 
 def chat_opens(app: App, data: dict) -> tuple[str, str]:
+    """C1: the old chat opens as it was recorded.
+    PASS where it has the same messages in the same order, its runs have the same statuses, and
+    its project still lists it; else FAIL, saying what differs."""
     snapshot = app.call("GET", f"/api/conversations/{data['cid']}", expect=(200,))
     if why := compare_chat(data["messages"], messages_of(snapshot)):
         return "FAIL", why
@@ -452,6 +461,9 @@ def chat_opens(app: App, data: dict) -> tuple[str, str]:
 
 
 def task_names_story(app: App, data: dict) -> tuple[str, str]:
+    """C2: the task still names its story.
+    PASS where the task keeps its title and story and the story is listed; SKIP where the old
+    version made no story; else FAIL."""
     if data["tid"] is None:
         return "SKIP", "the old version made no story"
     tasks = {one["id"]: one for one in app.call("GET", f"/api/projects/{data['pid']}/backlog")}
@@ -470,6 +482,9 @@ def task_names_story(app: App, data: dict) -> tuple[str, str]:
 
 
 def decision_taken(app: App, data: dict, seconds: float) -> tuple[str, str]:
+    """C3: a new decision is taken in the same chat.
+    A new turn (`DECIDE`) must complete, leave the old messages as they were, add 2 or more, and
+    leave a "noted" decision with `DECIDED` for that chat in the project's decisions; else FAIL."""
     snapshot, run = turn(app, data["cid"], DECIDE, seconds)
     if run.get("status") != "completed":
         return "FAIL", f"the turn ended {run.get('status')}: {run.get('error')}"
@@ -491,6 +506,8 @@ def decision_taken(app: App, data: dict, seconds: float) -> tuple[str, str]:
 
 
 def settings_kept(app: App, data: dict, app_settings: dict | None) -> tuple[str, str]:
+    """C4: each setting the old version took is still there (`setting_found`), with its value.
+    SKIP where the old version took none."""
     if not data["settings"]:
         return "SKIP", "the old version took none"
     project = app.call("GET", f"/api/projects/{data['pid']}")
@@ -567,6 +584,7 @@ def db_checks(root: Path, old: str, head: str) -> tuple[str, str, str]:
 
 
 def problems(text: str) -> list[str]:
+    """The lines of a log that match `PROBLEM`: a Traceback, ImportError or ModuleNotFoundError."""
     return [line for line in text.splitlines() if PROBLEM.search(line)]
 
 
@@ -580,6 +598,7 @@ def log_check(text: str) -> tuple[str, str, str]:
 
 
 def tail(path: Path, lines: int = 25) -> str:
+    """The last `lines` lines of a file; a note where it cannot be read."""
     with contextlib.suppress(OSError):
         return "\n".join(path.read_text("utf-8", "replace").splitlines()[-lines:])
     return f"({path} cannot be read)"
@@ -589,6 +608,7 @@ def tail(path: Path, lines: int = 25) -> str:
 
 
 def say(line: str) -> None:
+    """Print a line at once (flushed)."""
     print(line, flush=True)
 
 
@@ -658,6 +678,9 @@ def run_new(here: str, head: str, root: Path, data: dict, model: int, args, runn
 
 
 def rehearse(args, root: Path, running: list) -> list:
+    """Run the rehearsal and return its results, each (status, check name, detail).
+    It unpacks the previous revision, runs the old app on the stand-in model, seeds it and stops
+    it, then checks this checkout on the same data. Stop where the setup fails."""
     rev = previous(args.source)
     git("rev-parse", "--verify", f"{rev}^{{commit}}")
     here = git("rev-parse", "--short", "HEAD")
@@ -677,6 +700,7 @@ def rehearse(args, root: Path, running: list) -> list:
 
 
 def _interrupted(_signum, _frame) -> None:
+    """Signal handler: a SIGTERM or SIGBREAK becomes a KeyboardInterrupt, so `finally` stops all."""
     raise KeyboardInterrupt
 
 
@@ -714,6 +738,7 @@ def attempt(args, root: Path, running: list) -> list:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the rehearsal; 0 where no check failed (a SKIP is none), else 1."""
     parser = argparse.ArgumentParser(description="Rehearse the upgrade from the last release.")
     parser.add_argument("--from", dest="source", help="tag or commit (default: the last release)")
     parser.add_argument("--keep", action="store_true", help="keep the logs, seed.json and the data")

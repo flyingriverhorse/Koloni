@@ -30,6 +30,9 @@ HEADING = re.compile(
 
 
 def main() -> None:
+    """Rewrite the status table and the headings' marks, then print the scenario count and tally.
+    The mark of a scenario is its last result in "Sonuç kaydı"; one with no result is not run yet,
+    and one whose feature is not on main yet (`UNBUILT`) is not built."""
     text = FILE.read_text(encoding="utf-8")
     last: dict[str, tuple[str, str, str]] = {}
     for row in text[text.index("## Sonuç kaydı") :].splitlines():

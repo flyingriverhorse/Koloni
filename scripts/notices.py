@@ -1,4 +1,4 @@
-"""THIRD-PARTY-NOTICES.md from what KOLONİ ships or runs, read from the installed packages.
+"""Write THIRD-PARTY-NOTICES.md from what KOLONİ ships or runs, read from the installed packages.
 
     .venv\\Scripts\\python.exe scripts\\notices.py [--out PATH]
 
@@ -92,10 +92,15 @@ LOCKED_ON = {**ENV, "sys_platform": "win32", "platform_system": "Windows", "os_n
 
 
 def version(text: str) -> tuple[int, ...]:
+    """The numbers of a version text, as a tuple to compare."""
     return tuple(int(x) for x in re.findall(r"\d+", text))
 
 
 def marker_true(marker: str, extras: set[str], env: dict = ENV) -> bool:
+    """Whether an environment marker (`python_version >= '3.12'`, `extra == 'x'`) is true.
+    `extras`: the extras asked for; `env`: the environment it is read in (`ENV`); a version compares
+    as numbers."""
+
     # shortcut: only `variable op 'value'` forms, which is all the installed packages use;
     # a value-first marker raises NameError here. Use packaging.markers if one ever appears.
     def one(m: re.Match) -> str:
@@ -148,6 +153,10 @@ def python_packages() -> tuple[list[dict], list[str]]:
 
 
 def python_entry(dist) -> dict:
+    """A Python package's entry: its name, version, declared licence and where that was read from.
+    The licence is the metadata's `License-Expression`, else its one-line `License`, else its
+    classifiers. Also its licence files (those in its `.dist-info`: label and text) and, for a wheel
+    that carries Rust crates, the crates of each CycloneDX SBOM (name, version, licence)."""
     meta = dist.metadata
     licence, source = meta.get("License-Expression"), "METADATA License-Expression"
     if not licence and meta.get("License") and "\n" not in meta["License"].strip():
@@ -200,6 +209,10 @@ def python_entry(dist) -> dict:
 
 
 def frontend_packages() -> list[dict]:
+    """The entries of the shipped frontend packages, from the lock and the installed folders.
+    Sorted by name and version. Left out: the root, dev packages (but `BUNDLED_DEV`), `@types/*` and
+    `NOT_SHIPPED`. One in the lock but not installed is skipped, with a message on stderr. A
+    licence file is cut at the marker `TRIM` names for its package, where it holds it."""
     lock = json.loads((FRONT / "package-lock.json").read_text("utf-8"))["packages"]
     out = []
     for path, info in lock.items():
@@ -243,16 +256,21 @@ def frontend_packages() -> list[dict]:
 
 
 def fence(text: str) -> str:
+    """A fence of backticks longer than any run of them in `text` (three at least)."""
     longest = max((len(r) for r in re.findall(r"`+", text)), default=0)
     return "`" * max(3, longest + 1)
 
 
 def block(text: str) -> list[str]:
+    """`text` as a fenced block of Markdown lines, ending in a blank line."""
     f = fence(text)
     return [f"{f}text", text, f, ""]
 
 
 def section(title: str, items: list[dict], intro: str = "") -> list[str]:
+    """The Markdown lines of a section: its heading, an `intro` if any, and each package.
+    A package shows its licence and where it was read from, its notes, a reference for each licence
+    file with its copyright lines, and the Rust crates of its SBOM."""
     lines = [f"## {title}", ""] + ([intro, ""] if intro else [])
     for p in items:
         lines += [f"### {p['name']} {p['version']}".rstrip(), ""]
@@ -289,6 +307,7 @@ def section(title: str, items: list[dict], intro: str = "") -> list[str]:
 
 
 def check_line(where: str, name: str, lic: str | None) -> str | None:
+    """The Check list's line for a package; None where its licence is declared and not copyleft."""
     if lic and not COPYLEFT.search(lic):
         return None
     either = lic and " OR " in lic and not all(COPYLEFT.search(x) for x in lic.split(" OR "))
@@ -297,6 +316,9 @@ def check_line(where: str, name: str, lic: str | None) -> str | None:
 
 
 def render(today: datetime.date, out: Path) -> None:
+    """Write the notices to `out` as of `today`, and print the counts.
+    It lists the frontend, font, Python and asset entries, prints each licence text once and ends
+    with the Check facts. A note for a package that is not listed is said on stderr."""
     (py, skipped), js = python_packages(), frontend_packages()
     fonts = [p for p in js if p["name"].startswith("@fontsource/")]
     js = [p for p in js if p not in fonts]

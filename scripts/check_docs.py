@@ -70,6 +70,7 @@ NOT_SETTINGS = {
 
 
 def norm(text: str) -> str:
+    """A label as it is compared: lower-cased, white space collapsed, a curly apostrophe plain."""
     return " ".join(text.replace("’", "'").split()).casefold()
 
 
@@ -77,12 +78,15 @@ def norm(text: str) -> str:
 
 
 class _Page(HTMLParser):
+    """One HTML page's ids and links: `a` and `link` hrefs, and `img` srcs."""
+
     def __init__(self) -> None:
         super().__init__()
         self.ids: set[str] = set()
         self.links: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Record an element's id (or an `a` name) and its link, if it has one."""
         for name, value in attrs:
             if value is None:
                 continue
@@ -100,6 +104,8 @@ def parse_page(text: str) -> tuple[set[str], list[str]]:
 
 
 def _target(site: Path, page: Path, path: str) -> Path:
+    """The file in the built site a link's path leads to (a folder's `index.html`).
+    With no path, the `page` itself."""
     target = (page.parent / unquote(path)).resolve() if path else page
     if path.endswith("/") or target.is_dir():
         target = target / "index.html"
@@ -107,6 +113,8 @@ def _target(site: Path, page: Path, path: str) -> Path:
 
 
 def broken_links(site: Path) -> list[str]:
+    """Each link in the built site to a page or #anchor that is not there, as a problem line.
+    A link with a scheme, or starting with `//`, is not checked; nor is the site's own 404.html."""
     pages = {p.resolve(): parse_page(p.read_text(encoding="utf-8")) for p in site.rglob("*.html")}
     problems = []
     for page, (_, links) in pages.items():
@@ -157,6 +165,9 @@ _LOCAL_LINK = re.compile(
 
 
 def _linked(found: re.Match) -> str:
+    """A link of CHANGELOG.md as the guide's page has it (`_LOCAL_LINK`): code is left as it is.
+    A link to a docs/ file is made one of the guide's own pages; any other file's is made the
+    repository's on GitHub (`REPOSITORY`)."""
     if found[1]:
         return found[0]
     path = found[2]
@@ -184,6 +195,7 @@ def stale_changelog(root: Path) -> list[str]:
 
 
 def missing_files(root: Path, names: tuple[str, ...]) -> list[str]:
+    """The local links in these Markdown files (`names`, under `root`) that lead to no file."""
     problems = []
     for name in names:
         doc = root / name
@@ -213,6 +225,8 @@ def diagram_sources(text: str) -> list[str]:
 
 
 def stale_diagrams(root: Path) -> tuple[list[str], int]:
+    """The diagrams (docs/diagrams/*.drawio) that have no "From:" line or name a file that is gone.
+    Returns those as problem lines, and how many diagrams there are."""
     problems = []
     drawings = sorted((root / "docs" / "diagrams").glob("*.drawio"))
     for drawing in drawings:
@@ -241,6 +255,7 @@ _APP_LABELS = (
 
 
 def app_labels(source: str) -> set[str]:
+    """The labels the app's source text writes on its pages (`_APP_LABELS`)."""
     return {m.strip() for rx in _APP_LABELS for m in rx.findall(source) if m.strip()}
 
 
@@ -266,6 +281,9 @@ def guide_labels(markdown: str) -> list[str]:
 
 
 def label_problems(root: Path) -> tuple[list[str], list[str]]:
+    """Compare the guide's settings names with the app's labels: (problems, warnings).
+    The problems are the guide's names (but those in `NOT_SETTINGS`) that the app shows nowhere. The
+    warnings are the app's labels the guide never names, sorted."""
     app = {
         norm(label): label
         for name in APP_SETTINGS
@@ -285,12 +303,14 @@ def label_problems(root: Path) -> tuple[list[str], list[str]]:
 
 
 def build() -> None:
+    """Build the site with `zensical build`, from this Python's own Zensical."""
     # This Python's own Zensical first: verify.ps1 runs without the venv on PATH.
     zensical = shutil.which("zensical", path=str(Path(sys.executable).parent)) or "zensical"
     subprocess.run([zensical, "build"], cwd=ROOT, check=True)
 
 
 def main() -> int:
+    """Check the guide, one line for each check; 1 if any fails or no site is built, else 0."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--no-build", action="store_true", help="check runtime/site as it is")
     args = parser.parse_args()
