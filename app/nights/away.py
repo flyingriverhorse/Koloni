@@ -258,8 +258,9 @@ def go(
     `away_branch.mode_of`: in a copy, on a branch, and pushed in the morning), and why not on a
     branch; on a branch, what each job's push is compared with (`base`: the repository as it is
     now). An offer still planned is dismissed. The chat's turn finishes first (`go_on`); the
-    cards waiting are decided now (`AgentRunner.away_now`). `Refused` for a chat with no folder
-    or no turn yet, a project away already, everything held, or the To-do list at work (`busy`)."""
+    cards waiting are decided now (`AgentRunner.away_now`). Committed. `Refused` for a chat with
+    no folder or no turn yet, a project away already, everything held, the To-do list at work
+    (`busy`), or tasks, places or limits it does not take (`_picked`, `_kept_out`, `_limits`)."""
     project_id = conversation.project_id
     if project_id is None:
         raise Refused("a chat with no folder has nothing to work on while you're away")

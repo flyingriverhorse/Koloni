@@ -7,10 +7,10 @@ Where the job's Orchestrator asked for it with the git tool, KOLONİ's judge fin
 words ask for it and its checks are green, KOLONİ pushes it the same way as the job's turn ends.
 Nothing goes into the project without the user's Take in (or their own `git merge`).
 
-What is here only reads and words: which way a job works (`mode_of`), whether a line pushes
-(`pushes`), the repository's refs before and after a job (`refs`, `moved`), what origin holds
-(`origin_checked`), the morning's row of it (`row`), the night's question of the user's words
-(`night_prompt`, `night_says`) and what a push's commit and pull request say (`titled`,
+What is here only reads, or puts into words: which way a job works (`mode_of`), whether a line
+pushes (`pushes`), the repository's refs before and after a job (`refs`, `moved`), what origin
+holds (`origin_checked`), the morning's row of it (`row`), the night's question of the user's
+words (`night_prompt`, `night_says`) and what a push's commit and pull request say (`titled`,
 `team_pr_body`). Every word here is KOLONİ's."""
 
 import contextlib
