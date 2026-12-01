@@ -170,7 +170,7 @@ class NoFrame:
     A page of another origin could otherwise lay the app under its own and have the user click
     in it. Said in both of the ways browsers read (`HEADERS`: `frame-ancestors 'none'` and
     `X-Frame-Options: DENY`), on every answer the app gives - but one whose own policy says who
-    may frame it: a view's file (`app.views`), framed by the app alone."""
+    may frame it: a view's file (`app.workspace.views`), framed by the app alone."""
 
     HEADERS = (
         (b"content-security-policy", b"frame-ancestors 'none'"),
@@ -322,7 +322,7 @@ def show_link(port: int, key: str, opening: Callable[[], str] | None = None) -> 
 
 
 def known_secrets(factory, settings: Settings) -> list[str | None]:
-    """Every secret KOLONİ knows, to be kept out of what an agent's CLI wrote (`app.raw`).
+    """Every secret KOLONİ knows, to be kept out of what an agent's CLI wrote (`app.llm.raw`).
     They are the providers' keys, the values of the MCP servers' variables and the keys in their
     arguments, the key of the model server it was started with, Gemini's voice key and Claude
     Code's status line key. A key that is not set is None."""

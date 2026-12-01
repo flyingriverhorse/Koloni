@@ -178,7 +178,9 @@ class ProcessCommand:
         return await self._process.wait()
 
     async def kill(self) -> None:
-        """End the process and everything it started, even if the shell already exited."""
+        """End the process and everything it started, even if the shell already exited - but
+        where Windows refused a job, `taskkill /T` reaches the children only while the shell
+        lives."""
         if self._killed:
             return
         self._killed = True
