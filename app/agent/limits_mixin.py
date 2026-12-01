@@ -5,6 +5,7 @@ is to a limit and how it is wrapped up - `LimitsMixin`.
 import asyncio
 import contextlib
 import time
+from collections import Counter
 from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
@@ -49,6 +50,7 @@ from app.shapes.serialize import question_out
 from app.teams import recipe_run
 from app.teams.roles import find_role, shown_name
 from app.toolbox import signs
+from app.toolbox.tools import ToolError
 from app.workspace import standing_asks
 
 if TYPE_CHECKING:
@@ -128,6 +130,17 @@ STOPPED_CIRCLING = (
 STOPPED_BEFORE = (
     "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
     "rather than the same task again.\n\n"
+)
+# A role whose agents KOLONİ stopped this often in a turn, going round or moving nothing, is opened
+# again only on the user's word (`_third_opening`): asked on the spawn's card, or refused.
+STOPPED_TWICE = 2
+THIRD_ASKED = (
+    "{role} was stopped twice this turn for going round in circles or moving nothing. Open it "
+    "again?"
+)
+THIRD_REFUSED = (
+    "{role} was stopped twice this turn; it is not opened a third time while nobody is here. Do "
+    "the rest yourself, or end and say what is not done and why."
 )
 # K-yavas (the user, 20 Nov 2026): in a turn the user watches, the Orchestrator's model silent this
 # long is asked about on a card (`_slow`) - measured: Codex at its 5-hour limit answered every
@@ -517,9 +530,14 @@ class LimitsMixin:
     def _koloni_stop(self: "AgentRunner", cid: str, agent_id: str, why: str) -> None:
         """A sub-agent stopped by KOLONİ's loop guard (`_sub_circled`) or its idle clock
         (`stop_agent`'s `failed`): on record as KOLONİ's own stop, and marked with why - its
-        opener is told to try another way (`_try_another_way`)."""
+        opener is told to try another way (`_try_another_way`) - and counted against its role in
+        the turn (`_third_opening`). Not a step of a team's recipe: what it opens is the
+        recipe's."""
         self._set_agent(cid, agent_id, stopped_by_koloni=True)
         self._koloni_stopped[agent_id] = why
+        ctx = self._ctxs.get(agent_id)
+        if ctx is not None and agent_id not in self._in_recipe:
+            self._stopped_roles.setdefault(ctx.run_id, Counter())[ctx.role.casefold()] += 1
 
     def _try_another_way(self: "AgentRunner", child: Ctx) -> str:
         """`_see_through_failed`'s last words of an agent KOLONİ stopped (`_koloni_stop`): the
@@ -541,6 +559,33 @@ class LimitsMixin:
         if past.stopped_by_koloni and error.startswith((signs.CIRCLING, idle)):
             return STOPPED_CIRCLING.format(name=name, why=error)
         return ""
+
+    def _third_opening(self: "AgentRunner", ctx: Ctx, call_id: str, role: str, recipe: bool) -> str:
+        """`_propose`, before an agent of `role` is opened (spawn_agent, a go on): where KOLONİ
+        stopped STOPPED_TWICE of the role's agents in this turn (`_koloni_stop`), it is opened only
+        on the user's word - in a turn they can be asked in (`_attended`), on the spawn's own card
+        whatever "Ask before opening" says, THIRD_ASKED its reason (`chosen_why`, which no Lead
+        answers for them: `_spawn_word`); elsewhere not at all (THIRD_REFUSED). "": no such
+        opening - fewer stops, a step of a team's recipe (`recipe`), KOLONİ's own call."""
+        if (
+            recipe
+            or self._stopped_roles.get(ctx.run_id, Counter())[role.casefold()] < STOPPED_TWICE
+        ):
+            return ""
+        with self._factory() as session:
+            call = session.get(ToolCall, call_id)
+            if call is not None and call.provider_call_id.startswith("koloni_"):
+                return ""
+        if not self._attended(ctx):
+            raise ToolError(THIRD_REFUSED.format(role=role))
+        return THIRD_ASKED.format(role=role)
+
+    def _third_heard(self: "AgentRunner", child: Ctx, yes: bool) -> None:
+        """`_spawn_word`: the user's yes to opening a role KOLONİ stopped twice - its count in the
+        turn starts again."""
+        counted = self._stopped_roles.get(child.run_id, Counter())
+        if yes and counted[child.role.casefold()] >= STOPPED_TWICE:
+            del counted[child.role.casefold()]
 
     async def _circling_goes_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, why: str

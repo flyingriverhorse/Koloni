@@ -1,0 +1,151 @@
+"""Step limits, slice 2, Task 3 (0.1.11): a role whose agents KOLONİ stopped twice in a turn -
+going round in circles or moving nothing - is opened a third time only on the user's word: on the
+spawn's own card, which the Lead never answers for them; where nobody can be asked, not at all."""
+
+import asyncio
+from collections import Counter
+from types import SimpleNamespace
+
+import pytest
+
+from app.agent.limits_mixin import THIRD_ASKED, THIRD_REFUSED
+from app.toolbox import signs
+from app.toolbox.tools import ToolError
+from tests.conftest import Gate
+from tests.test_b413 import fails
+from tests.test_backlog_auto import until as until_true
+from tests.test_chat_flow import text
+from tests.test_lead_decides import held, lead_timers
+from tests.test_parallel import until
+from tests.test_spawn import begin, spawn
+from tests.test_team_requests_scenarios import agent
+
+OWN = {"Origin": "http://127.0.0.1:8790"}
+
+
+def circling():  # (stopped by the loop guard, then its last step)
+    return [*fails(2 * signs.STOP_AT), text("read_file kept failing on gone.py")]
+
+
+def spawned(snap, call_id):
+    (found,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == call_id]
+    return found
+
+
+def proposed(snap):
+    return [a for a in snap["agents"] if a["status"] == "proposed"]
+
+
+def test_the_third_opening_is_asked_on_its_card_and_a_yes_starts_the_count_again(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", id="s1"),  # (stopped)
+                spawn("Coder", id="s2"),  # (one stop so far: opened, no card - stopped)
+                spawn("Reviewer", id="s3"),  # (another role: no card)
+                spawn("Coder", id="s4"),  # (the third: asked)
+                spawn("Coder", id="s5"),  # (after the yes, its count starts again: no card)
+                text("done"),
+            ],
+            "Coder": circling(),
+            "Coder 2": circling(),
+            "Reviewer": [text("looked: fine")],
+            "Coder 3": [text("three")],
+            "Coder 4": [text("four")],
+        }
+    )
+    clock = held(client)  # (the Lead's timers for a card, held: none may be armed for this one)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="auto_edit",
+        spawn_approval="never",
+        when_away="lead",
+        away_minutes=10,
+    )
+    snap = until(client, cid, lambda s: s["runs"][-1]["status"] == "waiting_approval", timeout=30)
+    client.portal.call(asyncio.sleep, 0)  # (the card's own step is over: a Lead's timer is set)
+    assert lead_timers(clock, 600.0) == []  # (the Lead never answers it for the user)
+    (card,) = proposed(snap)
+    assert card["name"] == "Coder 3" and card["chosen_why"] == THIRD_ASKED.format(role="Coder")
+    assert agent(snap, "Reviewer")["status"] == "completed"
+    assert client.post(f"/api/agents/{card['id']}/approve", headers=OWN).status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert [agent(snap, name)["status"] for name in ("Coder 3", "Coder 4")] == ["completed"] * 2
+    assert spawned(snap, "s5")["status"] == "succeeded"
+
+
+def test_a_role_stopped_twice_is_not_opened_a_third_time_where_nobody_is_there(
+    make_client, wait_run, project_dir
+):
+    third, last = Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", id="s1"),
+                spawn("Coder", id="s2"),
+                third.step(spawn("Coder", id="s3")),
+                last.step(text("did the rest myself")),
+            ],
+            "Coder": circling(),
+            "Coder 2": circling(),
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    third.wait_partial()
+    runner = client.app.state.runner
+    lead = next(c for c in runner._ctxs.values() if c.run_id == run_id and not c.depth)
+    # (a job nobody watches - a night's - for this one opening; its end is a turn's as any)
+    runner._away_jobs[run_id] = lead.agent_id
+    third.release()
+    last.wait_partial()
+    runner._away_jobs.pop(run_id)
+    last.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    third = spawned(snap, "s3")
+    refused = f"error: {THIRD_REFUSED.format(role='Coder')}"
+    assert (third["status"], third["result"]) == ("failed", refused)
+    assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder", "Coder 2"]  # (none parked)
+    assert snap["questions"] == []
+
+
+def test_the_count_is_the_turns_alone(make_client, wait_run, project_dir):
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder", id="s1"), spawn("Coder", id="s2"), text("one")]
+            + [spawn("Coder", id="s3"), text("two")],
+            "Coder": [*circling(), text("a new turn's Coder")],  # (its name again, a new turn)
+            "Coder 2": circling(),
+        }
+    )
+    runner = client.app.state.runner
+    cid, first = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    wait_run(client, cid, first, timeout=30)
+    until_true(lambda: not (runner._stopped_roles or runner._koloni_stopped))  # (gone with it)
+    second = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN
+    )
+    snap = wait_run(client, cid, second.json()["run"]["id"], timeout=30)
+    third = spawned(snap, "s3")
+    assert third["status"] == "succeeded" and not proposed(snap), (
+        third["result"],
+        [(a["name"], a["status"], a["error"]) for a in snap["agents"]],
+    )
+
+
+def test_who_is_asked_where(client):
+    runner = client.app.state.runner
+    lead = SimpleNamespace(run_id="r1", agent_id="a1")
+    runner._stopped_roles["r1"] = Counter({"coder": 2, "tester": 1})
+    assert runner._third_opening(lead, "c1", "Coder", recipe=False) == THIRD_ASKED.format(
+        role="Coder"
+    )
+    assert runner._third_opening(lead, "c1", "Tester", recipe=False) == ""  # (once)
+    assert runner._third_opening(lead, "c1", "Coder", recipe=True) == ""  # (a recipe's step)
+    runner._away_jobs["r1"] = "a1"
+    with pytest.raises(ToolError, match="not opened a third time while nobody is here"):
+        runner._third_opening(lead, "c1", "Coder", recipe=False)
+    runner._away_jobs.pop("r1")
+    runner._stopped_roles.pop("r1")

@@ -132,6 +132,23 @@ step limit - is reported as before, with no such line. Gone on with in a later t
 is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
 a stronger model rather than the same task again."
 
+#### A role stopped twice in a turn
+
+Where KOLONİ stopped two agents of one role in a turn - going round in circles or moving nothing -
+the third time the Orchestrator opens that role (`spawn_agent`, or going on with one) the card that
+opens an agent asks you, whatever Settings' **Opening a sub-agent** says, with the reason "Coder was
+stopped twice this turn for going round in circles or moving nothing. Open it again?".
+
+- **Open agent** opens it, and the count of that role starts again.
+- **Reject** turns it down, as any agent you turn down: the Orchestrator is told.
+- The Orchestrator never answers this card for you - at **Full auto**, and while you're away from the
+  chat, too.
+- In a job while you're away it is not opened: the Orchestrator is told "Coder was stopped twice this
+  turn; it is not opened a third time while nobody is here. Do the rest yourself, or end and say what
+  is not done and why."
+
+The steps of a team's recipe are not counted, and the count ends with the turn.
+
 #### What the Orchestrator sees before that
 
 The Orchestrator's `agents_at_work` adds to an agent's line, only where it holds, what KOLONİ counted
@@ -187,7 +204,8 @@ that failed - with the same advice as after a loop, a tier up where one may be p
 No card asks you, and the chat gets no line of KOLONİ's. Where it moves between the two, it is told
 again at its next quiet spell, not stopped. This word is the clock's own: one the loop guard told is
 still told here before it is stopped, and the other way round. Its Orchestrator is told the rule
-after its report, as after a loop guard's stop (see [What its Orchestrator is told](#what-its-orchestrator-is-told)).
+after its report, and the stop counts to its role's two in the turn, as a loop guard's stop does
+(see [What its Orchestrator is told](#what-its-orchestrator-is-told)).
 
 What moves its work: a file it changes itself, a failing command of its that passes, an agent it
 opens, and a call that brings something new - other arguments, or a result it had not had. A call

@@ -155,10 +155,11 @@ class AtWorkMixin:
         self._word_spoken: dict[str, dict | None] = {}
         # C1: by turn, the messages left (`message_modes`) no turn of their receiver's took up yet.
         self._left: dict[str, set[str]] = {}
-        # 0.1.11 (`LimitsMixin`): the agents KOLONİ's loop guard or idle clock stopped, with why
-        # (`_koloni_stop`); and since when nothing of each agent's work moved by its own clock
-        # (`_agent_moved`).
+        # 0.1.11 (`LimitsMixin`): the agents KOLONİ's loop guard or idle clock stopped, with why;
+        # by turn, how many of each role it so stopped (`_koloni_stop`); and since when nothing of
+        # each agent's work moved by its own clock (`_agent_moved`).
         self._koloni_stopped: dict[str, str] = {}
+        self._stopped_roles: dict[str, Counter[str]] = {}
         self._agent_stamps: dict[str, datetime] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
 
@@ -455,7 +456,7 @@ class AtWorkMixin:
         if work is None:
             return STOP_ASKED.format(name=agent.name)
         why = self._stopped_one[agent_id] = failed or (LEADS_STOP if by is not None else USERS_STOP)
-        if failed is not None:  # (on record as KOLONİ's own stop, marked)
+        if failed is not None:  # (on record as KOLONİ's own stop, marked and counted)
             self._koloni_stop(cid, agent_id, failed)
         else:
             self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
@@ -813,6 +814,7 @@ class AtWorkMixin:
             self._word.pop(run_id, None)
             mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
             self._listening -= mine
+            self._stopped_roles.pop(run_id, None)
             for agent_id in mine:
                 for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
                     kept.pop(agent_id, None)

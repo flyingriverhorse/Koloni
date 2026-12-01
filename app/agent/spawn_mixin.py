@@ -2482,7 +2482,7 @@ class SpawnMixin:
                 raise ToolError(WHY_NEEDED.format(role=role.name))
             if len(why) > MAX_WHY:
                 raise ToolError(f"why has at most {MAX_WHY} characters: one sentence")
-
+        third = self._third_opening(ctx, call_id, role.name, step is not None)  # (0.1.11)
         child = self._open_agent(
             ctx.run_id,
             ctx.cid,
@@ -2504,10 +2504,14 @@ class SpawnMixin:
             continues=(earlier.agent_id, earlier.name) if earlier else None,
             # What was no choice has no reason, whatever was said. A tier the opener gave
             # the job is its choice within the user's rule (`tiered`): kept, not asked about.
-            # PAID_SWITCH's words first, so MAX_WHY never cuts them.
-            chosen_why=_then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
-            if paid and said is None and approval != "never"
-            else (why if (chosen or tiered) and earlier is None else None),
+            # PAID_SWITCH's words first, so MAX_WHY never cuts them. (KOLONİ's third opening's
+            # before all: `_third_opening`.)
+            chosen_why=third
+            or (
+                _then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
+                if paid and said is None and approval != "never"
+                else (why if (chosen or tiered) and earlier is None else None)
+            ),
             effort=effort,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
@@ -2524,7 +2528,7 @@ class SpawnMixin:
         other = _asked_about(approval, mode, () if call_id in self._read_only_calls else tools) or (
             chosen and not users and approval != "never"
         )
-        asks = not yes and (other or said is None and approval != "never")
+        asks = bool(third) or not yes and (other or said is None and approval != "never")
         if asks and said is None:
             # (Its word is kept for the turn - a no only where nothing else asked the card.)
             self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not other)
@@ -2883,6 +2887,7 @@ class SpawnMixin:
             # opener answered already goes on meanwhile: it waits for nothing here.)
             decision = await (future if went_on else self._users_word(ctx, future, back=False))
             self._paid_heard(child.agent_id, decision == "approve")
+            self._third_heard(child, decision == "approve")
         finally:
             stand_down()
             self._spawn_decisions.pop(child.agent_id, None)
