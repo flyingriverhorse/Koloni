@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.judge.risk_judge import judges
+from app.judge.risk_judge import _judged_part, judges
 from app.shell.command_runner import CommandRunner, _same_tree
 from app.shell.commands import POWERSHELL
 from app.toolbox.tools import ToolError
@@ -76,11 +76,13 @@ def test_a_cd_chained_or_a_plain_delete_is_the_judges_as_before(line):
     assert judges(line) and judges(line, unattended=True)
 
 
-def test_a_delete_after_a_lone_ampersand_is_parked_at_night_unjudged(
-    judging, wait_run, project_dir, tmp_path
+@pytest.mark.parametrize("line", ["cd src & rm -rf build/", "python -m pytest --basetemp=build"])
+def test_a_delete_reaching_a_junction_at_the_copys_top_is_parked_at_night_unjudged(
+    judging, wait_run, project_dir, tmp_path, line
 ):
-    # (`build` at the copy's top made a junction while the judge looked at an earlier line: the
-    # lone `&` line never reaches it - parked, as the list parks it)
+    # (`build` at the copy's top made a junction while the judge looked at an earlier line: a lone
+    # `&` never reaches the judge; pytest's `--basetemp=build` does, and `on_disk` sees the link -
+    # parked, as the list parks it, either way)
     (project_dir / "src").mkdir()
     looked, release = threading.Event(), threading.Event()
     outside = tmp_path / "outside"
@@ -92,12 +94,7 @@ def test_a_delete_after_a_lone_ampersand_is_parked_at_night_unjudged(
         return said("fine", "Old docs.")
 
     client, _lead, judge, executor = judging(
-        [
-            to_do(ONE),
-            text("on your To-do"),
-            *lines("rm -rf docs", "cd src & rm -rf build/"),
-            text("one done"),
-        ],
+        [to_do(ONE), text("on your To-do"), *lines("rm -rf docs", line), text("one done")],
         [held, *[said("fine")] * 6],
         [Script([])],
     )
@@ -115,14 +112,46 @@ def test_a_delete_after_a_lone_ampersand_is_parked_at_night_unjudged(
         release.set()
         (job,) = ended(client, pid)["jobs"]
         (row,) = parked_rows(client)
-        assert row.what == "cd src & rm -rf build/" and row.data["judge"] is None
-        assert [line for line, _cwd in executor.started] == ["rm -rf docs"]
+        assert row.what == line and row.data["judge"] is None
+        assert [one for one, _cwd in executor.started] == ["rm -rf docs"]
         assert len(asked_of(judge)) == 1 and (outside / "keep").exists()
         assert job["why"] == "1 parked"
     finally:
         release.set()
         if made is not None and os.path.lexists(made):
             unlink(made)
+
+
+PYTEST_BASETEMP = [
+    "python -m pytest --basetemp=out",
+    "py -m pytest --basetemp=build",
+    "pytest --basetemp=out",
+]
+
+
+@pytest.mark.parametrize("line", PYTEST_BASETEMP)
+def test_pytest_by_python_m_empties_its_basetemp_under_the_judge_again(line):
+    assert judges(line) and judges(line, POWERSHELL) and judges(line, unattended=True)
+
+
+@pytest.mark.parametrize(
+    "line", ["python -m pip install x", "python -c \"import shutil; shutil.rmtree('src')\""]
+)
+def test_no_other_python_line_is_the_judges_through_that_arm(line):
+    # (as before: no harm the list reads - Full auto's judge looks at them as at any other line)
+    assert not _judged_part(line) and not judges(line) and not judges(line, POWERSHELL)
+
+
+@pytest.mark.parametrize(
+    "line", ["./rm build/keep", r".\rm.ps1 src/a", r".\rm src/a", "bin/rm x", "/bin/rm x"]
+)
+def test_a_script_named_like_a_delete_program_is_not_that_program(line):
+    assert not judges(line) and not judges(line, POWERSHELL) and not _judged_part(line)
+
+
+@pytest.mark.parametrize("line", ["rm.exe x", "git.exe checkout -- x"])
+def test_the_program_by_its_own_name_with_exe_is_judged_as_before(line):
+    assert judges(line) and judges(line, POWERSHELL)
 
 
 @pytest.mark.parametrize("line", ["uvx rm hello.py", "uv run rm hello.py"])

@@ -424,6 +424,9 @@ MEASURED_FOR = {"force_push": frozenset({("claude_cli", "haiku"), ("codex_cli", 
 # git's throw-away, pytest's `--basetemp`; a package runner before it (`uvx rm x`, `npx rm x`,
 # `uv run rm x`, `poetry run …`, `npm exec …`) fetches, syncs or picks what it runs: the list's.
 _HARMS_ITSELF = _DELETERS | _STOP_PROGRAMS | {"git", "clear-content", "clc", "find", "pytest"}
+# ...by its bare name (`rm`, `rm.exe`): a path (`./rm`, `bin/rm`) or a script's ending (`rm.ps1`)
+# names a file of the folder's that only shares the name.
+_SCRIPT_ENDS = (".ps1", ".cmd", ".bat", ".sh", ".py")
 # ...and a lone `&` (not `&&`) runs what is before it in the background - `cd src & rm -rf build/`
 # deletes at the top, not in src/ (sh, pwsh 7): never the judge's.
 _LONE_AMP = re.compile(r"(?<!&)&(?!&)")
@@ -482,9 +485,16 @@ def in_folder_cd(part: str) -> bool:
 
 def _judged_part(part: str) -> bool:
     """A part of a line the judge decides: a harm of `_JUDGES`' itself, done by its own program
-    (`_HARMS_ITSELF`), git's with nothing before its sub-command."""
+    (`_HARMS_ITSELF`, by its bare name; `python -m pytest` is pytest), git's with nothing before
+    its sub-command."""
     words = _words(part)
-    if not words or _program(words[0]) not in _HARMS_ITSELF:
+    first = words[0] if words else "/"
+    pytest = bool(_PYTHON.fullmatch(_program(first))) and words[1:3] == ["-m", "pytest"]
+    if (
+        re.search(r"[\\/]", first)
+        or first.lower().endswith(_SCRIPT_ENDS)
+        or ("pytest" if pytest else _program(first)) not in _HARMS_ITSELF
+    ):
         return False
     sub, rest = _git_sub(words)
     if sub and len(words) - len(rest) > 2:  # (an option before it: `git -C x`, `--work-tree=..`)
