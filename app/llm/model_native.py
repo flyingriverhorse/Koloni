@@ -158,11 +158,10 @@ def _pointed_to_card() -> dict:
 WRITE_REFUSED = re.compile(r"Access to the path .{1,500}? is denied")
 WRITE_BLOCKED = "blocked: its read-only sandbox refused a write"
 # B-357: one let run never seen at work (no start, no output, no end) after CALL_SECONDS never
-# started, and ends its turn, failed; so does a command of its own at work past `command_most`
-# (the Longest command and a minute; none where none is set, 0.1.11), a patch past CALL_SECONDS.
-# (Not sooner: a command may print nothing for minutes, and whether Codex sends its output as it
-# comes - `item/commandExecution/outputDelta` - is not measured.) shortcut: one past the bound
-# ends Codex's whole turn; interrupt it and go on in its thread once that is measured live.
+# started, and ends its turn, failed; so does a command of its own past `command_most` (the Longest
+# command and a minute; none where none is set, 0.1.11), a patch past CALL_SECONDS. Not sooner: a
+# command may print nothing for minutes (its `outputDelta` is not measured). shortcut: one past the
+# bound ends Codex's whole turn; interrupt it and go on in its thread once measured live.
 CALL_SECONDS = 660.0
 NEVER_STARTED = "never started: nothing came of it {seconds:g} seconds after it was allowed"
 RAN_TOO_LONG = "ended by KOLONİ: still at work after {seconds:g} seconds"
@@ -517,6 +516,7 @@ def _overdue(
     busy: set[str], asking: set[str], since: dict, allowed: dict, at: float, most, commands: set
 ) -> tuple[str | None, str | None, str]:
     # B-357: one let run that never started, the first of its own at work too long (`_converse`).
+    # (With no limit set Codex's heredoc patch has no bound either: it is a shell command.)
     at_work = [key for key in busy - asking if not key.startswith("asked ")]
     for key in at_work:
         since.setdefault(key, at)

@@ -7,7 +7,8 @@ and goes on. `Foreground`, held by `CommandRunner` - and how a command ended, fo
 (`told`)."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 from app.db.models import Command
 from app.shell.commands import for_model
@@ -16,7 +17,8 @@ from app.shell.commands import for_model
 Ended = tuple[str, int | None, str, str | None]
 # How one its row's Stop ended is said (`told`), and what is added to its record's output.
 BY_USER = "stopped_by_user"
-STOPPED = "stopped by the user from its row - it did not end by itself"
+# (Its first words are `told`'s for any stopped command's: "the command was stopped".)
+STOPPED = "the command was stopped by the user from its row - it did not end by itself"
 STOPPED_NOTE = "\n[stopped by the user]"
 
 
@@ -26,11 +28,14 @@ class Foreground:
         self._at: dict[str, asyncio.Task] = {}  # command id -> its watch, while it runs
         self._stopped: set[str] = set()
 
-    async def through(self, cid: str, command_id: str, work: Awaitable[Ended]) -> Ended:
+    async def through(self, cid: str, command_id: str, work: Coroutine[Any, Any, Ended]) -> Ended:
         """`work` (its watch to its end, `CommandRunner._through`: how it ended) in a task its
-        row's Stop can cancel alone - then (BY_USER, None, its output, None), its record's output
-        marked. The turn's Stop goes through as ever."""
-        task = asyncio.ensure_future(work)
+        row's Stop can cancel alone. Started at once (eagerly): a Stop never finds it not yet
+        begun, which would end it before its own end - its kill and its record - ran. Where that
+        Stop ended it ("killed" on record): (BY_USER, None, its output, None), its record's output
+        marked; where it had ended by itself meanwhile, how it did, as on its record. The turn's
+        Stop goes through as ever."""
+        task = asyncio.Task(work, loop=asyncio.get_running_loop(), eager_start=True)
         self._at[command_id] = task
         try:
             return await task
@@ -41,18 +46,23 @@ class Foreground:
         finally:
             self._at.pop(command_id, None)
             self._stopped.discard(command_id)
-        with self._factory() as session:  # (ended "killed" on record by now)
-            output = session.get_one(Command, command_id).output or ""
+        with self._factory() as session:  # (how it ended is on record by now)
+            ended = session.get_one(Command, command_id)
+            status, code, output = ended.status, ended.exit_code, ended.output or ""
+        if status != "killed":  # (it ended by itself as the Stop came: said as it ended)
+            return status, code, output, None
         self._set(cid, command_id, output=output + STOPPED_NOTE)
         return BY_USER, None, output, None
 
     def stop(self, command_id: str) -> bool:
-        """Its row's Stop: the command ends alone; False where none such runs."""
+        """Its row's Stop: the command ends alone; False where none such runs. A Stop again while
+        one is under way is that one: never a second cancel, which would cut its kill's wait."""
         task = self._at.get(command_id)
         if task is None or task.done():
             return False
-        self._stopped.add(command_id)
-        task.cancel()
+        if command_id not in self._stopped:
+            self._stopped.add(command_id)
+            task.cancel()
         return True
 
 

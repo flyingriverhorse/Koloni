@@ -321,3 +321,24 @@ def test_a_failure_inside_the_watch_does_not_end_the_turn(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert notes(client, run_id) == []
     assert said_in(model.calls_of["Lead"][-1], "ended (succeeded)") == 1
+
+
+def test_a_watch_is_not_armed_again_once_its_turns_door_is_shut(make_client, wait_run, project_dir):
+    """Its turn ending (`_shut_door`) as a note is sent: no watch more, whatever comes."""
+    more, end = Gate(), Gate()
+    executor = ScriptedExecutor([Script(["a\n"], later=[(more, "b\n")], hold=end)])
+    words = [text(f"heard {n}") for n in range(4)]
+    client, model = make_client({"Lead": [quiet("make build"), *words]}, executor=executor)
+    runner = client.app.state.runner
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
+    runner._door_shut.add(run_id)  # (as its turn's end would)
+    wait_for(lambda: notes(client, run_id))
+    wait_for(lambda: not runner._quiet)  # (its spell over, and none armed after it)
+    more.release()
+    silent_for(client, 3)
+    assert not runner._quiet and len(notes(client, run_id)) == 1
+    runner._door_shut.discard(run_id)
+    end.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

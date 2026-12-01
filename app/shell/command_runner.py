@@ -935,8 +935,11 @@ class CommandRunner:
             status = "exited"
             # The process is done. Whatever it left running may still hold the output
             # open, so the rest of the output gets a moment, not forever.
-            with contextlib.suppress(TimeoutError, Exception):
-                await asyncio.wait_for(asyncio.shield(drain), DRAIN_GRACE_SECONDS)
+            try:
+                with contextlib.suppress(TimeoutError, Exception):
+                    await asyncio.wait_for(asyncio.shield(drain), DRAIN_GRACE_SECONDS)
+            except asyncio.CancelledError:  # (a Stop now: it ended by itself - its leftovers go)
+                cancelled = True
         except TimeoutError:
             status = "timed_out"
         except asyncio.CancelledError:
@@ -946,7 +949,7 @@ class CommandRunner:
             status = "killed"
         # From here to the record below nothing may be skipped, whatever arrives:
         # a second Stop must not leave the command "running".
-        cancelled = await self._end(running, status != "exited", root) or cancelled
+        cancelled = await self._end(running, status != "exited" or cancelled, root) or cancelled
         drain.cancel()
         # What was held back - half a line, with no end after it - comes out hidden now.
         mask = self._masks.pop(command_id, None)

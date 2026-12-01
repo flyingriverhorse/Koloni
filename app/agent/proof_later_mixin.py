@@ -454,7 +454,12 @@ class ProofLaterMixin:
             log.warning("run %s: the suite gone on not held to green: %r", check.run_id, exc)
             green = []
 
+        told: list[bool] = []  # (said once, whatever fails after: `_coverage_later` below)
+
         def said(more: list[Row]) -> None:
+            if told:
+                return
+            told.append(True)
             more = [*green, *more, *check.after]
             try:
                 held.rows.extend(more)  # (its Checked section not yet written: there)
@@ -471,7 +476,7 @@ class ProofLaterMixin:
             )
             reading = False
         if not reading:
-            said([])
+            said([])  # (where it was said already, nothing again)
 
     def _green_later(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ended: Row

@@ -374,8 +374,8 @@ Since 0.1.11 a command has no time limit unless you set one (Settings › When y
 command**) or the agent's own call gives one. KOLONİ does not stop a command that waits for input, or never ends,
 for being slow or silent - a command at work counts as work going on:
 
-- **In a chat you watch**, it runs until you stop it. In a chat you watch, press **Stop** on the command's row: the
-  command ends and its agent goes on; **Stop** on the turn ends the whole turn. No card asks whether the model is
+- **In a chat you watch**, it runs until you stop it: press **Stop** on the command's row - the command ends and
+  its agent goes on - or **Stop** on the turn, which ends the whole turn. No card asks whether the model is
   slow while a command of the Orchestrator's runs, and a sub-agent whose command runs is not taken for idle.
 - **In a To-do task's turn**, **Stuck after this many minutes with no progress** does not end the turn while a
   command runs; **An unattended turn runs at most (hours)** (8 by default, in Settings › Limits and money › More
