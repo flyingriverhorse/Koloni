@@ -263,7 +263,7 @@ CANDIDATE_TASK = (
 # A candidate's model as its step's Models say (`_candidate_model`).
 OTHER_CANDIDATE_MODEL = (
     "KOLONİ's own candidate, on the next model of the role's tier: its opener chose a "
-    "provider or tier for the step's other candidates"
+    "provider or tier for one of the step's candidates it opened"
 )
 RECIPE_CANDIDATE_MODEL = "the recipe's model for candidate {n}"
 CANDIDATE_MODEL_OFF = (

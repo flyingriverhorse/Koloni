@@ -8726,7 +8726,7 @@ class AgentRunner(
         nothing if that is seen."""
         async with self._turn_of(child.agent_id):
             try:
-                steps = self._give_steps(child, "your Continue")
+                steps = self._give_steps(child, "the user's Continue")
                 _status, said = await self._reply_turn(
                     lead, child, "continue", CONTINUE_WORDS.format(steps=steps), koloni=True
                 )
