@@ -851,11 +851,16 @@ class AwayMixin(AwayBranchMixin):
             if command is None or command.tool_call_id is None:
                 return parked.GONE, "not_run"
             run_id, agent_id, call_id = command.run_id, command.agent_id, command.tool_call_id
-        seconds = row.data.get("timeout")
+        seconds, cap = row.data.get("timeout"), self.commands.longest(cid)
         args = {
             "command": row.what,
             "cwd": cwd,
-            **({"timeout_seconds": seconds} if isinstance(seconds, int) and seconds > 0 else {}),
+            # (held to today's longest, where there is one: a row parked under a longer one runs)
+            **(
+                {"timeout_seconds": min(seconds, cap or seconds)}
+                if isinstance(seconds, int) and seconds > 0
+                else {}
+            ),
         }
         try:
             # (a Python of the morning reads and writes no `__pycache__` of the copy's: one an agent
