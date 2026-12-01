@@ -7,7 +7,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-# B-316: what a pipe may hand a read's text to that only picks, sorts, counts or lays it out,
+# What a pipe may hand a read's text to that only picks, sorts, counts or lays it out,
 # writing nothing (not `sort`: sort.exe's `/o` and `sort -o` write a file).
 SINKS = frozenset(
     {"select-object", "select", "select-string", "sls", "sort-object", "measure-object"}
@@ -29,7 +29,7 @@ NET_PATH = re.compile(
 # What sh expands in a word: a wildcard, and a brace (`{a,-}*`).
 _EXPANDS = frozenset("*?[{")
 # git's own commands that rewrite `.git/config` in their ordinary work: a remote, a branch's
-# upstream, a new repository (K-yazma-denetimi lets that stand: `git_writes`).
+# upstream, a new repository (the project's watch lets that stand: `git_writes`).
 _CONFIG_WRITERS = frozenset({"init", "remote", "branch", "checkout", "switch"})
 # `git submodule`'s verbs that rewrite `.git/config` as they work (`update` with `--init`), and
 # of them those that write `.gitmodules` too. Never `foreach` (it runs any command), `status`,

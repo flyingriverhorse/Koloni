@@ -66,7 +66,7 @@ DRAIN_GRACE_SECONDS = 2.0
 # How long killing a command may take before we stop waiting for it.
 KILL_SECONDS = 20.0
 TRUNCATED_NOTE = "\n[output truncated: more than 1 MiB]"
-# command_output (0.1.8): at most this much of a command that keeps running at a time - as much
+# command_output: at most this much of a command that keeps running at a time - as much
 # as of a command's output the model is shown (`for_model`).
 OUTPUT_AT_MOST = MODEL_HEAD + MODEL_TAIL
 # stop_command: the one way round the command gate is to stop a command the agent started itself.
@@ -74,8 +74,8 @@ NOT_YOURS = (
     "command {id} was not started by you, and you stop only one you started: another agent's "
     "or an earlier turn's is the user's to stop, under Preview"
 )
-# B-321: a refusal ends that one action, not the task - told "do not try another way" and
-# "stop and ask", Codex gave up the whole task over one part of one command.
+# A refusal ends that one action, not the task - told "do not try another way" and
+# "stop and ask", Codex once gave up the whole task over one part of one command.
 CARRY_ON = (
     "Carry on with the rest of the task without it, and say in your report what you could not do."
 )
@@ -83,9 +83,9 @@ REJECTED = (
     "rejected: the user declined to run this command. This is their decision, not a tool "
     "error: do not run it again, or anything that does the same. " + CARRY_ON
 )
-# K-yargic: a command a sentence of the user's forbids at Full auto (`judge.verdict` "refuse"),
+# A command a sentence of the user's forbids at Full auto (`judge.verdict` "refuse"),
 # told as a declined one is: not "another way" - one no pattern of KOLONİ's sees (`python -c`,
-# `find -exec rm`) would go around the rule (the security review of slice 2).
+# `find -exec rm`) would go around the rule.
 REFUSED = (
     'KOLONİ did not run this: your user\'s rule says "{quote}". Do not run it again, or '
     "anything that does the same; do what the rule allows, or ask them. " + CARRY_ON
@@ -95,7 +95,7 @@ REFUSED_BY_A_MESSAGE = (
     "it. Do not run it again, or anything that does the same; do what it "
     "allows, or ask them. " + CARRY_ON
 )
-# B-389 (R187, live): a patch sent as a command, refused, and the agent gave up its change. Not
+# Seen live: a patch sent as a command, refused, and the agent gave up its change. Not
 # the change was refused - the command: it is made with the file tools, as a card of its own.
 FILE_TOOLS = (
     "If the change is still needed, make it with edit_file / write_file (or your own "
@@ -106,7 +106,7 @@ PATCH_REJECTED = (
     "rejected: the user declined to run this patch as a command. Do not run it again, or "
     "anything else that applies a patch, as a command. " + FILE_TOOLS + CARRY_ON
 )
-# B-393 (R188, live): refused a patch, Copilot's Coder wrote the file with PowerShell instead.
+# Seen live: refused a patch, Copilot's Coder wrote the file with PowerShell instead.
 WRITE_REJECTED = (
     "rejected: the user declined to run this command, which writes a file. Do not run it "
     "again, or anything else that writes a file, as a command. " + FILE_TOOLS + CARRY_ON
@@ -215,7 +215,7 @@ def _noted(disposable: dict | None, unasked: bool) -> dict | None:
 PLANTED_REFUSED = "KOLONİ did not run this: {why}, and nobody is here to ask. " + CARRY_ON
 
 
-# W6: a package runner finds the program it runs by itself - npx, npm exec, yarn, pnpm and bun
+# A package runner finds the program it runs by itself - npx, npm exec, yarn, pnpm and bun
 # (`corepack` before one: the same) in the node_modules of the folder it runs in or of one above
 # it, beside the files that make it run code of their own there: `.npmrc` (`node-options`,
 # `script-shell`), yarn's (`yarnPath` names the JS it runs, `.yarn/releases`, Plug'n'Play's
@@ -243,10 +243,10 @@ _NODE_SETTINGS = {
     "bun": ("bunfig.toml", *_BUN_ENV),
     "bunx": ("bunfig.toml", *_BUN_ENV),
 }
-# W7: npx and `npm exec` run a name the local package's `bin` gives first (measured, npm 11.9:
+# npx and `npm exec` run a name the local package's `bin` gives first (measured, npm 11.9:
 # installed into its cache and run from there, never node_modules/.bin), yarn and pnpm a script of
-# its own, `npm install` every workspace's lifecycle scripts (W7d), and npm reads any `*.npmrc` it
-# is pointed at (W7c) - so an agent's write of any package.json or runner setting in the project
+# its own, `npm install` every workspace's lifecycle scripts, and npm reads any `*.npmrc` it
+# is pointed at - so an agent's write of any package.json or runner setting in the project
 # (`_NODE_EVERYWHERE`, a package's in a node_modules too) stops the rule: an install follows a
 # lock's `resolved` address and runs node-gyp on a `binding.gyp`. A line of npm's or pnpm's that
 # runs a script by its name (`npm run x`, `npm test`) runs the project's code by design and is not
@@ -277,7 +277,7 @@ _PY_RUNNER_MODULES = _PY_RUNNERS | {"build"}
 # ...and uv, poetry, pipenv, pdm, hatch resolve `[project.scripts]` and build the project to run
 # in it, pip and build the one they install: an agent's `pyproject.toml` (or `setup.py`) there
 # stops theirs - but a test run's. So
-# does one anywhere in the project (F395, as W7d: a workspace member's or a path dependency's,
+# does one anywhere in the project (a workspace member's or a path dependency's,
 # built with it), and any of their settings, locks and requirements (`_python_setting`).
 _PY_MANIFESTS = ("pyproject.toml", "setup.py")
 _PY_EVERYWHERE = frozenset(
@@ -539,8 +539,8 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
     return next((one for one in said if one.startswith(PLANTED_SAYS[0])), next(iter(said), None))
 
 
-# Y1: cmd.exe's word for a bare name it did not find - under KOLONİ only on PATH (W1, as under
-# git), so a batch file of the user's that calls its neighbour so no longer finds it.
+# cmd.exe's word for a bare name it did not find - under KOLONİ only on PATH (as under
+# git), so a batch file of the user's that calls its neighbour so does not find it.
 NOT_RECOGNIZED = "' is not recognized as an internal or external command"
 BARE_NAME = (
     "\n(KOLONİ's commands find a program named bare on PATH only, never in the folder they run "
@@ -581,7 +581,7 @@ def _held_note(names: list[str], into: list[str] | None) -> str:
     return f"\n{HELD_BACK.format(names=', '.join(names))}" if names and into is None else ""
 
 
-# A command that keeps running (a dev server, slice 42b): the tool answers once it printed
+# A command that keeps running (a dev server): the tool answers once it printed
 # its address, or its output went quiet for SERVE_QUIET after it began, or SERVE_AT_MOST is up.
 SERVE_QUIET = 1.0
 SERVE_AT_MOST = 10.0
@@ -638,9 +638,9 @@ class CommandRunner:
         self.use_it: dict[str, bool] = {}  # (calls whose card may ask "Use it?": `FoundMixin`)
         # command id -> (conversation id, output so far) while the command runs
         self._live: dict[str, tuple[str, str]] = {}
-        # command id -> what hides the secrets in its output, while it runs (slice 90)
+        # command id -> what hides the secrets in its output, while it runs
         self._masks: dict[str, OutputMask] = {}
-        # command id -> when it last printed or started, while it runs (0.1.11: `heard_at`); one
+        # command id -> when it last printed or started, while it runs (`heard_at`); one
         # that runs to its end, stopped alone from its row (`Foreground`)
         self._heard: dict[str, float] = {}
         self.foreground = Foreground(session_factory, self._set)
@@ -656,7 +656,7 @@ class CommandRunner:
         ) = None
         # The ports a served address may not have: KOLONİ's own, the model servers'.
         self.closed_ports: Callable[[], set[int]] = set
-        # A turn's secrets the user gave on a card (slice 91), by run id: name -> value.
+        # A turn's secrets the user gave on a card, by run id: name -> value.
         self.secrets: Callable[[str], dict[str, str]] = lambda _run_id: {}
         # command id -> (conversation id, its task) while a command that keeps running runs
         self._serving: dict[str, tuple[str, asyncio.Task]] = {}
@@ -740,7 +740,7 @@ class CommandRunner:
             check, judge = apps.full_auto_judge and apps.judge_words, apps.full_auto_judge
             # (Judged with its cwd, `with_cwd`: `cwd=.koloni/tmp` and `.. ` reach out of it.)
             judged = with_cwd(planned.command, planned.cwd_rel)
-            # (K3's R2: a "fine" holds where what it names is where it was, a push's branch too)
+            # (a "fine" holds where what it names is where it was, a push's branch too)
             seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
             on = judge and seen is not None and risk_judge.on_disk(seen, judged) and not moved
             gate = _gate_open(conversation.permission_mode, check, judgement, on, judged)
@@ -769,15 +769,15 @@ class CommandRunner:
             # start is waited for it is not shown as waiting for the user, and a turn
             # that ends before it starts does not leave it "rejected". A server is asked
             # for every time but in Full auto: no rule covers one. One that names a secret
-            # file is asked for at every level (slice 90), and so is one that searches the
-            # whole folder while it holds one, or names `.koloni` (86c) or another file that
-            # steers later turns (`names_standing`, B-79), or has a reason in a working copy
+            # file is asked for at every level, and so is one that searches the
+            # whole folder while it holds one, or names `.koloni` or another file that
+            # steers later turns (`names_standing`), or has a reason in a working copy
             # (`copy_reason`, which its card shows from its call's record). One that only reads
-            # is not (K-ask-okuma), nor the user's own test command run in its part's folder
+            # is not, nor the user's own test command run in its part's folder
             # (`project_map.own_test`). Nor is one the check of the user's words let run - while
             # that holds (`_gate_open`).
             own = project_map.own_test(project.test_commands, planned.command, planned.cwd_rel)
-            # (K-fullauto-sorma: at Full auto an instruction file alone is not asked.)
+            # (At Full auto an instruction file alone is not asked.)
             free = _free(ask, disposable, conversation.permission_mode, apps.disposable_deletes)
             covered = (
                 is_allowed(planned.command, prefixes)
@@ -786,7 +786,7 @@ class CommandRunner:
                 or free
                 or planned.command in (once or ())
             )
-            # W2: never a program an agent wrote by a rule or a yes given before - on its card -,
+            # Never a program an agent wrote by a rule or a yes given before - on its card -,
             # nor by a trigger's leave where nobody can be asked: refused. (Full auto, watched:
             # it runs, as any command does.)
             by_leave = conversation.permission_mode != "full_auto" and covered
@@ -851,9 +851,9 @@ class CommandRunner:
             payload = command_out(command, held=bool(searched))
             rule = payload["suggested_prefix"]
         self.bus.emit(cid, run_id, "command.created", payload)
-        if forbidden and judgement:  # K-yargic: a sentence of the user's forbids it - not run
+        if forbidden and judgement:  # a sentence of the user's forbids it - not run
             return "denied", refused_by_rule(judgement)
-        if refused or asks and park is not None:  # (☾ Away, §10: a card parked, not waited on)
+        if refused or asks and park is not None:  # (☾ Away: a card parked, not waited on)
             by = None if refused else park
             return "denied", await by(command_id) if by else PLANTED_REFUSED.format(why=planted)
 
@@ -878,7 +878,7 @@ class CommandRunner:
             return "failed", f"error: {exc}"
         try:
             in_copy = ws.root != Path(project.root_path).resolve()
-            # shortcut: a command that keeps running (42b) keeps what it was given after the
+            # shortcut: a command that keeps running keeps what it was given after the
             # turn; stop such a one at the turn's end if a secret is ever given to a server.
             given = self.secrets(run_id)
             running = await self._executors(location, project, apps.hide_secrets).start(
@@ -904,7 +904,7 @@ class CommandRunner:
         # the user did not pass aside: what of it is a secret is hidden in what it prints. In
         # Docker it gets none; hiding is harmless.)
         self._masks[command_id] = OutputMask([*secret_values(os.environ), *given.values()])
-        # Which were held back (slice 103), by name: the model is told, and that the user can
+        # Which were held back, by name: the model is told, and that the user can
         # pass one. (Not one the user gave this turn on a card: it has that.)
         held = (
             [name for name in held_back(os.environ, project.pass_env) if name.upper() not in given]
@@ -1226,7 +1226,7 @@ class CommandRunner:
             ).scalar_one()
             apps = app_settings(session)
             judge, words, allows = apps.full_auto_judge, apps.judge_words, apps.disposable_deletes
-            # (judged in its folder, as `run`'s: `> settings.json` in `.claude` - denetim-010 #18)
+            # (judged in its folder, as `run`'s: `> settings.json` in `.claude`)
             judged = with_cwd(command, cwd)
             gate = _gate_open(mode, judge and words, judgement, judge and not moved, judged)
             forbidden = _refuses(judgement, gate)
@@ -1454,7 +1454,7 @@ class CommandRunner:
     def _look_for_address(self, cid: str, command_id: str, output: str, heard: dict) -> None:
         # (From a little before where the last look ended: an address cut by a chunk is whole.)
         # shortcut: the address is only what the output says - a server that prints none stays
-        # "starting"; find the loopback port its process tree listens on if one is seen (B-351).
+        # "starting"; find the loopback port its process tree listens on if one is seen.
         url = preview_url(output[max(0, heard["scanned"] - 512) :], heard["closed"])
         heard["scanned"] = len(output)
         if url:
