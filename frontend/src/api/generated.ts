@@ -2559,7 +2559,8 @@ export interface paths {
         /**
          * Open Page
          * @description The page key, for the code the opened browser's address carries (`open_code`): once,
-         *     in time, from the app's own page. Anything else is told as a request without the key is.
+         *     in time, from the app's own page. A request from another origin is refused (403); a wrong,
+         *     used or expired code is told as a request without the key is (401).
          */
         post: operations["open_page_api_open_post"];
         delete?: never;
@@ -10229,12 +10230,18 @@ export interface components {
             /** Why */
             why?: string | null;
         };
-        /** OpenIn */
+        /**
+         * OpenIn
+         * @description The one-time code the opened browser's address carries.
+         */
         OpenIn: {
             /** Code */
             code: string;
         };
-        /** OpenOut */
+        /**
+         * OpenOut
+         * @description The page key.
+         */
         OpenOut: {
             /** Key */
             key: string;

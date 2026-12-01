@@ -1,3 +1,6 @@
+"""KOLONİ's server: the app (`create_app`), what guards it (the page key, the host names, no
+framing) and how it is started (`run`)."""
+
 import asyncio
 import contextlib
 import copy
@@ -118,16 +121,19 @@ from app.workspace.views import VIEWER_HEADERS
 
 
 class NoPageKeys(logging.Filter):
-    """The server writes the address of every request into its access log: there, and in
-    anything else the server logs, the page's key, where an address carries it (`?key=`,
-    slice 94), is replaced by "[key]" before the line is written anywhere."""
+    """A log filter that hides the page's key where an address carries it.
+    The server writes the address of every request into its access log: there, and in anything
+    else the server logs, the page's key, where an address carries it (`?key=`), is replaced by
+    "[key]" before the line is written anywhere."""
 
     _address = re.compile(r"([?&]key=)[^/?#&\s\"']+", re.IGNORECASE)
 
     def _without(self, value: object) -> object:
+        """`value` with the key of an address (`?key=` or `&key=`) hidden; not text: as it is."""
         return self._address.sub(r"\1[key]", value) if isinstance(value, str) else value
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Hide the key in the record's message and arguments; the record is always kept."""
         record.msg = self._without(record.msg)
         if isinstance(record.args, dict):
             record.args = {name: self._without(value) for name, value in record.args.items()}
@@ -137,13 +143,16 @@ class NoPageKeys(logging.Filter):
 
 
 class NoRawStreamReads(logging.Filter):
-    """An open raw stream view asks for its agent's new lines every second. Those
-    requests, when they were answered, are left out of the access log: one line a second
-    for every open view would bury the rest. One that failed is logged like any other."""
+    """A log filter that leaves the raw stream views' asking out of the access log.
+    An open raw stream view asks for its agent's new lines every second. Those requests, when
+    they were answered (200), are left out of the access log: one line a second for every open
+    view would bury the rest. One that failed is logged like any other."""
 
     _address = re.compile(r"/api/agents/[^/?#]+/raw(\?|$)")
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """False for a `GET /api/agents/<id>/raw` request that was answered 200; True for all
+        else."""
         # (client, method, address, HTTP version, status): what the server logs of a request.
         told = record.args
         return not (
@@ -157,10 +166,11 @@ class NoRawStreamReads(logging.Filter):
 
 
 class NoFrame:
-    """No answer may be shown in another page's frame: a page of another origin could
-    otherwise lay the app under its own and have the user click in it. Said in both of
-    the ways browsers read, on every answer the app gives - but one whose own policy says
-    who may frame it: a view's file (`app.views`), framed by the app alone."""
+    """Middleware: no answer may be shown in another page's frame.
+    A page of another origin could otherwise lay the app under its own and have the user click
+    in it. Said in both of the ways browsers read (`HEADERS`: `frame-ancestors 'none'` and
+    `X-Frame-Options: DENY`), on every answer the app gives - but one whose own policy says who
+    may frame it: a view's file (`app.workspace.views`), framed by the app alone."""
 
     HEADERS = (
         (b"content-security-policy", b"frame-ancestors 'none'"),
@@ -183,12 +193,13 @@ class NoFrame:
 
 
 class PageKey:
-    """Every request to the API carries the key this start made (slice 94): in the
-    `X-KOLONI-Key` header, or `?key=` where a header cannot go (an event stream, an
-    image's source; a download is fetched with the header, its address kept in the
-    browser's list of downloads). One without it is answered before anything else is looked at: an
-    agent's command can say any origin, but it does not know the key. What has a door of
-    its own needs none: health, the status line, and what a frame loads."""
+    """Middleware: every request to the API must carry the key this start made.
+    The key goes in the `X-KOLONI-Key` header, or in `?key=` where a header cannot go (an event
+    stream, an image's source; a download is fetched with the header, its address kept in the
+    browser's list of downloads). A request without it is answered 401 before anything else is
+    looked at: an agent's command can say any origin, but it does not know the key. What has a
+    door of its own needs none (`OWN_DOORS`): health, the status line, opening the page with a
+    code, and what a frame loads (a view's files and a project's `raw` files)."""
 
     OWN_DOORS = re.compile(
         r"GET /api/health|POST /api/limits/claude-session|POST /api/open"
@@ -213,6 +224,7 @@ class PageKey:
 
     @staticmethod
     def _carries(scope) -> bool:
+        """Whether the request carries the page key (`deps.carries_key`)."""
         return carries_key(scope)
 
 
@@ -222,9 +234,10 @@ OPEN_SECONDS = 120
 
 
 def hide_page_keys() -> None:
-    """Put the filter on the server's loggers, once. A filter on a logger sees only what
-    is logged to that very logger, so each of them gets it. (And the access log gets the
-    one that spares it the raw stream views' asking.)"""
+    """Put the key filter (`NoPageKeys`) on each of the server's loggers, once.
+    A filter on a logger sees only what is logged to that very logger, so each of them gets it.
+    The access log gets `NoRawStreamReads` too. Called again, it adds nothing to a logger that has
+    the filter."""
     for name in SERVER_LOGS:
         logger = logging.getLogger(name)
         kinds = (NoPageKeys, NoRawStreamReads) if name.endswith("access") else (NoPageKeys,)
@@ -234,8 +247,8 @@ def hide_page_keys() -> None:
 
 
 def opens_browser() -> bool:
-    """A start from a terminal opens the page; a start without one (tests, e2e, REA's copy)
-    or with `KOLONI_OPEN_BROWSER=0` does not."""
+    """Whether this start opens the page in a browser: a start from a terminal does; a start
+    without one (tests, e2e) or with `KOLONI_OPEN_BROWSER=0` does not."""
     return (
         sys.stdout is not None
         and sys.stdout.isatty()
@@ -244,9 +257,10 @@ def opens_browser() -> bool:
 
 
 def open_code(state) -> str:
-    """A code for the browser this start opens, good once and for `OPEN_SECONDS`: a browser
-    it starts keeps the address on its command line, where an agent's command can read it -
-    so the address carries this, which the page exchanges for the key (`POST /api/open`)."""
+    """A code for the browser this start opens, good once and for `OPEN_SECONDS`.
+    A browser it starts keeps the address on its command line, where an agent's command can read
+    it - so the address carries this code, which the page exchanges for the key
+    (`POST /api/open`). It is kept in `state.open_code`."""
     code = secrets.token_urlsafe(32)
     state.open_code = (code, time.monotonic() + OPEN_SECONDS)
     return code
@@ -256,17 +270,22 @@ opening = APIRouter(prefix="/api", tags=["open"])
 
 
 class OpenIn(BaseModel):
+    """The one-time code the opened browser's address carries."""
+
     code: str = Field(max_length=100)
 
 
 class OpenOut(BaseModel):
+    """The page key."""
+
     key: str
 
 
 @opening.post("/open", response_model=OpenOut, dependencies=[Depends(require_own_origin)])
 async def open_page(body: OpenIn, request: Request):
     """The page key, for the code the opened browser's address carries (`open_code`): once,
-    in time, from the app's own page. Anything else is told as a request without the key is."""
+    in time, from the app's own page. A request from another origin is refused (403); a wrong,
+    used or expired code is told as a request without the key is (401)."""
     state = request.app.state
     code, until = getattr(state, "open_code", None) or ("", 0.0)
     # (As bytes: a str holding other than ASCII cannot be compared in constant time.)
@@ -284,8 +303,8 @@ def show_link(port: int, key: str, opening: Callable[[], str] | None = None) -> 
     """In the window, in place of uvicorn's "running on" line: the link that opens the page
     with its key - after "#", which a browser never sends. Printed, never logged: a log is
     kept, and read by more than the user. With `opening`, the page is opened once in a new
-    tab of the default browser too, now that the server listens - with a one-time code of
-    `opening`'s, never the key. Gives back what takes it away again."""
+    tab of the default browser too, now that the server listens - with a one-time code from
+    `opening`, never the key. Returns what takes the filter away again."""
     # (uvicorn says "running on" at INFO: at a quieter level there is no line to replace.)
     logger = logging.getLogger("uvicorn.error")
 
@@ -303,10 +322,10 @@ def show_link(port: int, key: str, opening: Callable[[], str] | None = None) -> 
 
 
 def known_secrets(factory, settings: Settings) -> list[str | None]:
-    """Every secret KOLONİ knows, to be kept out of what an agent's CLI wrote (`app.raw`):
-    the providers' keys, the values of the MCP
-    servers' variables and the keys in their arguments, the key of the model server it was
-    started with, Gemini's voice key and Claude Code's status line key."""
+    """Every secret KOLONİ knows, to be kept out of what an agent's CLI wrote (`app.llm.raw`).
+    They are the providers' keys, the values of the MCP servers' variables and the keys in their
+    arguments, the key of the model server it was started with, Gemini's voice key and Claude
+    Code's status line key. A key that is not set is None."""
     with factory() as session:
         servers = session.scalars(select(McpServer)).all()
         return [
@@ -321,10 +340,10 @@ def known_secrets(factory, settings: Settings) -> list[str | None]:
 
 
 def loose_values(factory) -> list[str]:
-    """HIGH-1: what KOLONİ keeps that is masked where text is shown, but no secret a branch's look
-    stops on, nor one a kept reason is masked of (`raw.known`): an MCP server's value neither a
-    secret's name nor a secret's shape holds (`secret_set.values`: `NODE_ENV=production`, `HOME`, a
-    credentials file's path - not `GH=ghp_…`) - and a saved value that reads as a word
+    """What KOLONİ keeps that is masked where text is shown, but no secret a branch's look stops
+    on, nor one a kept reason is masked of (`raw.known`). They are each MCP server's value that
+    neither a secret's name nor a secret's shape holds (`secret_set.values`: `NODE_ENV=production`,
+    `HOME`, a credentials file's path - not `GH=ghp_…`) - and a saved value that reads as a word
     (`raw.WORDISH`: a provider's key or `OPENAI_API_KEY` of `not-needed`)."""
     with factory() as session:
         envs = [server.env for server in session.scalars(select(McpServer))]
@@ -344,7 +363,17 @@ def create_app(
     which=shutil.which,
 ) -> FastAPI:
     """Build the app. `model` stands in for every provider and `clients` for the
-    providers they name (tests); `which` finds installed CLIs on the first start."""
+    providers they name (tests); `which` finds installed CLIs on the first start; `executors`
+    goes to the agent runner.
+    Before the app is made, a restore the user staged is applied (`backup.apply_staged`), the
+    database is migrated and tidied, turns the last process left unfinished are recovered, a
+    working copy still there is deleted - unless it holds changes that never reached the project -
+    and the built-in roles and the providers are seeded. No docs or schema are served: they are
+    outside /api, where no key is asked. The page key is `settings.page_key`, or a new one made
+    for this start. Three middlewares wrap the routes: `PageKey` (innermost), then one that lets
+    only the host names 127.0.0.1 and localhost through - a page on another origin cannot reach
+    the API by pointing its own host name at 127.0.0.1 (DNS rebinding) - and `NoFrame` around
+    both, so that the answer to a host that is not allowed has its headers too."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -598,7 +627,10 @@ GUIDE_HEADERS = (
 
 def _serve_guide(app: FastAPI, site: Path) -> None:
     """The user guide `zensical build` made, at /guide/, without the page key: like the page, it
-    is public, read-only and no API. Looked for at each request, so a build needs no restart."""
+    is public, read-only and no API. Looked for at each request, so a build needs no restart;
+    where there is none, a 404 page says how to build it. A path with a backslash or a colon is
+    refused as text (404) before the file system is touched, and every answer under /guide/ carries
+    `GUIDE_HEADERS`."""
     files = StaticFiles(directory=site, html=True, check_dir=False)
     online = None
     with contextlib.suppress(OSError, tomllib.TOMLDecodeError, KeyError):
@@ -648,7 +680,10 @@ def _serve_guide(app: FastAPI, site: Path) -> None:
 
 
 def _serve_frontend(app: FastAPI, dist: Path) -> None:
-    """Serve the built single-page app, if there is a build, from the same origin."""
+    """Serve the built single-page app, if there is a build, from the same origin.
+    A path names the built file (`asset_path`), or else index.html; a path under /api is a 404
+    here. A file under drawio/ (the diagram viewer's page, framed by the app) is served with
+    `VIEWER_HEADERS`, a policy of its own."""
     index = dist / "index.html"
     if not index.is_file():
         return
@@ -668,12 +703,10 @@ def _serve_frontend(app: FastAPI, dist: Path) -> None:
 
 def asset_path(root: Path, requested: str) -> Path | None:
     """The built file a URL path names, or None.
-
     The path is vetted as text before the file system is touched: on Windows a
     UNC or drive path would otherwise be opened (and a UNC path dialled out to) - and a part
     ending in a dot or a space is opened without it, so `drawio./viewer.html` would be the
-    viewer's page served without its policy (K-belge-ciktilari review).
-    """
+    viewer's page served without its policy. None too for a path that names no file."""
     parts = requested.split("/")
     if not requested or any(
         not part or part in (".", "..") or "\\" in part or ":" in part or part != part.rstrip(". ")
@@ -689,7 +722,8 @@ def not_dumpable() -> None:
     of the user's - its children, an agent's commands, too (PR_SET_DUMPABLE 0): the kernel
     keeps the environment KOLONİ started with, KOLONI_PAGE_KEY with it though `load_settings`
     took it out, and `cat /proc/$PPID/environ` would print it. Called before any child is
-    started; where it fails, the log says so and KOLONİ starts all the same.
+    started; where it fails, the log says so and KOLONİ starts all the same. Does nothing off
+    Linux.
     shortcut: a CLI given a provider's key in its own environment (`model_cli`) can still be
     read through its own /proc/<pid>/environ by the commands it runs; and macOS has no such
     call (`ps -E` shows a process's environment to its user) - hold those when it is met."""
@@ -710,9 +744,12 @@ LOG_FILES = 5
 
 
 def log_config(runtime_root: Path) -> dict:
-    """uvicorn's logging, and a file that rotates by size, `runtime/logs/koloni.log`, under
-    the server's loggers (which reach no other) and every other's. Its keys are hidden as in
-    the window: the filters sit on the loggers, before any handler."""
+    """uvicorn's logging configuration, with a file that rotates by size added to it.
+    The file is `runtime/logs/koloni.log` (in `runtime_root`; the folder is made if need be): at
+    most `LOG_BYTES` bytes, with `LOG_FILES` older ones kept beside it. It is under the server's
+    loggers (which reach no other) and every other's. uvicorn's loggers stay at INFO and
+    KOLONİ's own `app` loggers are at INFO; every other logger is at the root's WARNING.
+    Its keys are hidden as in the window: the filters sit on the loggers, before any handler."""
     import uvicorn.config
 
     (runtime_root / "logs").mkdir(parents=True, exist_ok=True)
@@ -740,24 +777,26 @@ LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 
 def bind_allowed(host: str, environ: Mapping[str, str] = os.environ) -> bool:
-    """Whether KOLONİ may listen on `host`: this machine only, unless it runs in its image
-    (KOLONI_IN_CONTAINER, set by the Dockerfile), whose port is published as 127.0.0.1:N:N."""
+    """Whether KOLONİ may listen on `host`: this machine only (`LOOPBACK`), unless it runs in
+    its image (KOLONI_IN_CONTAINER is `1` in `environ`, set by the Dockerfile), whose port is
+    published as 127.0.0.1:N:N."""
     return host in LOOPBACK or environ.get("KOLONI_IN_CONTAINER") == "1"
 
 
 def serve(app: FastAPI, **options) -> None:
-    """uvicorn's run of `app`, by a server whose exit signal also ends the page's open streams
-    (`closing_server`)."""
+    """Run `app` with uvicorn (`options` are its `Config`'s), until the server exits.
+    The server is one whose exit signal also ends the page's open streams (`closing_server`)."""
     import uvicorn
 
     closing_server(uvicorn.Config(app, **options)).run()
 
 
 def closing_server(config):
-    """A uvicorn server whose exit signal (Ctrl+C, the stop of a service) also sets the app's
-    `closing`, where the page's /events stream ends (`app.api.events`): uvicorn waits for the
-    open connections before the lifespan's shutdown, and that stream never ended by itself -
-    every close took its whole graceful time, 5 s, and said "Cancel N running task(s)" (CL-311)."""
+    """A uvicorn server for `config`, not yet run, whose exit signal (Ctrl+C, the stop of a
+    service) also sets the app's `closing`, where the page's /events stream ends
+    (`app.api.events`): uvicorn waits for the open connections before the lifespan's shutdown,
+    and that stream never ended by itself - every close took its whole graceful time, 5 s, and
+    said "Cancel N running task(s)"."""
     import uvicorn
 
     class ClosingServer(uvicorn.Server):
@@ -774,6 +813,14 @@ def closing_server(config):
 
 
 def run() -> None:
+    """Start the server: the entry point.
+    It first closes /proc to the app's children (`not_dumpable`: before any child is started)
+    and loads the settings. It refuses to start (exits with a message) where `KOLONI_HOST` is not
+    this machine and the app does not run in its image (`bind_allowed`): KOLONİ serves the user's
+    keys and files with no TLS. Otherwise it sets the logging up, builds the app, makes the day's
+    copy of the database (only a start that serves does), prints the link that opens the page
+    with its key (and opens the page, where `opens_browser` says so) and serves until the exit
+    signal. Open streams end on it; a connection that does not end is given 5 s."""
     not_dumpable()  # (first: before any child is started)
     settings = load_settings()
     if not bind_allowed(settings.host):
