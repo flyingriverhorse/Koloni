@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Category, Flag, Role, RoleTeam, Team
 
-# 28e: view_image reads a file too, so whoever reads files is given it.
+# view_image reads a file too, so whoever reads files is given it.
 READ = ("list_dir", "read_file", "search", "view_image")
 WRITE = ("write_file", "edit_file")
 # What alters files or runs commands.
@@ -18,7 +18,7 @@ CHANGES = (*WRITE, "run_command")
 # What reaches outside this machine: a search and a request, which can be asked about, and
 # a notification, which goes only where the user said (`app.toolbox.web`).
 WEB = ("web_search", "http_request")
-# Slice 51: a headless browser of the agent's own, on this machine's previews alone; it runs
+# A headless browser of the agent's own, on this machine's previews alone; it runs
 # unasked (it cannot reach out), so a role is given it or not (the Tools tab).
 BROWSER = (
     "browser_open",
@@ -30,16 +30,16 @@ BROWSER = (
     "browser_read",
     "browser_console",
 )
-# K-drawio: a draw.io diagram drawn as a picture beside it - a file written, unasked, as the
+# A draw.io diagram drawn as a picture beside it - a file written, unasked, as the
 # user decided: given by role, to those who write documents, designs and code (not the
 # Architect, told not to change files: the user may give it on the Tools tab).
 DIAGRAM = ("diagram_image",)
-# shortcut: `show` is offered to every agent at its own work whatever its role (slice 39), so
+# shortcut: `show` is offered to every agent at its own work whatever its role, so
 # a role's `show` only says what the role is for; make it a real grant when a role must be
 # kept from showing files.
-# add_skill only proposes: a skill is added on the user's card (slice 45); so does ask_folder
-# a folder outside the project (slice 75). So do add_task and change_task: a task, or a
-# change to one, waits on the user's card (slice 52).
+# add_skill only proposes: a skill is added on the user's card; so does ask_folder
+# a folder outside the project. So do add_task and change_task: a task, or a
+# change to one, waits on the user's card.
 # shortcut: the Lead holds every tool, so the backlog's four schemas (some 500 tokens) ride on
 # each of its steps - it must have them to hand them on (`effective_tools`). Tell "may hand
 # on" apart from "offered to itself" if small local models suffer for it.
@@ -68,14 +68,14 @@ ALL_TOOLS = (
     "remember",
     "recall",
 )
-# Slice 61: KOLONİ's own tools the user may switch off on the Tools page - then no agent is
-# offered one, whatever its role lists (`app.agent`, `_offered`). 28c's git and test tools
+# KOLONİ's own tools the user may switch off on the Tools page - then no agent is
+# offered one, whatever its role lists (`app.agent`, `_offered`). The git and test tools
 # join here.
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
 # Code's WebSearch / WebFetch, Codex's search; Copilot is given neither in any case.
 # shortcut: agy's own web tools are not known by name - they are asked about as any tool of its
 # KOLONİ does not know; and a CLI session is offered KOLONİ's once as it starts (one switched
-# off later is refused when called). Name agy's when measured (K-cli-surface).
+# off later is refused when called). Name agy's when measured.
 SWITCHABLE = ("web_search", "http_request", "read_attachment", "recall_output", *DIAGRAM)
 # A Flag's name, before the tool's: there while the tool is off, so a missing row is on.
 OFF = "tool_off:"
@@ -100,15 +100,15 @@ NOTEBOOK = ("post_note", "read_notes")
 # The project's memory: a note in its journal changes nothing in the project either.
 MEMORY = ("remember", "recall")
 LEAD = "Lead"
-# K-uzman: an expert advises and reads only (`expert_tools`); `learn` is offered to it on top of its
+# An expert advises and reads only (`expert_tools`); `learn` is offered to it on top of its
 # role's tools, as `show` is to every agent (`app.agent`), not one a role lists. What it may hold:
 # reading, and talking with the team - no web of its own, no agent or role it opens.
 LEARN = "learn"
-# K-bilgi part 3: offered so too, to any role that uses a knowledge (`knows`) - it reads only
+# Offered so too, to any role that uses a knowledge (`knows`) - it reads only
 # that knowledge's pages. Not in `EXPERT_MAY`, as no role lists it.
 LOOKUP = "lookup"
 EXPERT_MAY = (*READ, "ask_user", "message_agent", "discuss", *NOTEBOOK, *MEMORY)
-# K-rol-adlari (the user, 23 Nov: the old title was company jargon): the To-do list's two roles,
+# The To-do list's two roles (their old titles were company jargon),
 # named for KOLONİ's hive - by these constants, never by words written out, so a later rename
 # reaches every place. A role of the user's own that had one of these names keeps it; the built-in
 # then bears BUILT_IN after its name (migration 0174) - `builtin_name` reads it back.
@@ -119,7 +119,7 @@ _BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where 
 # What the two were named before 0.1.7 (case and spaces evened out): an agent reading older turns
 # may ask for one.
 WAS_NAMED = {"product owner": HIVE_KEEPER, "assistant product owner": SCOUT}
-# K-kanit: a checking role's "verified" stands on a run of its own (migration 0131 for installs).
+# A checking role's "verified" stands on a run of its own (migration 0131 for installs).
 RAN = (
     'Say "verified" or "works" only of what you ran yourself in this turn, and list each '
     'test or command under "ran:" in your report; say "not run" of anything else.'
@@ -134,13 +134,13 @@ class RoleSpec:
     instructions: str
     tools: tuple[str, ...]
     # The group the Agents page draws it in (`Role.kind`). No tier: the Lead picks one for
-    # each job (slice 79).
+    # each job.
     kind: str
 
 
-# The roles that are always there: no team holds them back, and they are never off (slice 62).
+# The roles that are always there: no team holds them back, and they are never off.
 ALWAYS = frozenset({LEAD, "Planner"})
-# Karar 5 (kanıtlı bitiş, the user's: some roles must always be there): the built-in roles that do
+# Some roles must always be there: the built-in roles that do
 # KOLONİ's checks and recipes' work are never off, and keep the tools their job needs - a team's
 # door still holds them back, as any role's (not `ALWAYS`). Migration 0161 for installs.
 CORE: dict[str, tuple[str, ...]] = {
@@ -157,8 +157,8 @@ def locked_tools(role: Role) -> tuple[str, ...]:
     return CORE.get(role.name, ()) if role.builtin else ()
 
 
-# KOLONİ's ready teams (slice 62), made once by migration 0065; a built-in role added later
-# joins those of them that are still there. Three since 0.1.10 (the user, 26 Nov: the eleven
+# KOLONİ's ready teams, made once by migration 0065; a built-in role added later
+# joins those of them that are still there. Three (the eleven
 # were more than a chat picks from): migration 0194 takes the others away where the user left
 # them as they came - their roles stay, and so does a team the user changed or picked.
 READY_TEAMS = {
@@ -169,7 +169,7 @@ READY_TEAMS = {
         "Reviewer",
         "Debugger",
         "Refactorer",
-        # K-site-roller: no migration - `seed_builtin_roles` adds them on installs too.
+        # No migration - `seed_builtin_roles` adds them on installs too.
         "SEO specialist",
         "Copywriter",
         "Accessibility reviewer",
@@ -177,14 +177,14 @@ READY_TEAMS = {
     "Docs": ("Docs writer", "Spec writer", "Translator", "Summarizer"),
     "Quality": ("Tester", "Reviewer", "Security reviewer", "Debugger"),
 }
-# A team's stages to begin with (slice 63a): today's kinds of work, a role in the one of its
+# A team's stages to begin with: today's kinds of work, a role in the one of its
 # kind (`place_in_stages`).
 STAGES = (("plan", "Plan"), ("build", "Build"), ("check", "Check"), ("write", "Write & keep up"))
-# K-takim-duzen: the Data, ML and Ops categories (0103) are no stage of a team's - their roles
+# The Data, ML and Ops categories (0103) are no stage of a team's - their roles
 # work in Build; the Data scientist, who plans the experiment, in Plan.
 STAGE_OF = {"data": "build", "ml": "build", "ops": "build"}
 DATA_SCIENTIST = "Data scientist"
-# Where a role made with no category (slice 63b) lands: the built-in "build", while it is there.
+# Where a role made with no category lands: the built-in "build", while it is there.
 LANDING_KIND = "build"
 
 
@@ -196,13 +196,13 @@ def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
     return session.scalar(select(Category.key).order_by(Category.position)) or kind
 
 
-# A team's lead (slice 63a): a role its team names (`is_team_lead`), in no list of roles and
-# opening no agent until teams run beside each other (84b). Its kind is drawn as "lead".
+# A team's lead: a role its team names (`is_team_lead`), in no list of roles and
+# opening no agent until teams run beside each other. Its kind is drawn as "lead".
 LEAD_KIND = "lead"
 LEADS = select(Team.lead_role_id).where(Team.lead_role_id.is_not(None))
 LEAD_DESCRIPTION = "Runs its team's stages when the team works beside another team."
-# K-rol-cogul: a lead may open several agents of one role for a big job - and is not pushed to
-# (B-192). Role instructions are the user's, in the record: migration 0105 adds it where they
+# A lead may open several agents of one role for a big job - and is not pushed to
+# do so. Role instructions are the user's, in the record: migration 0105 adds it where they
 # are still KOLONİ's words; a recipe's step says it too (`AgentRunner._where`).
 SPLITS = (
     "When a job is big and splits into independent parts (separate files or modules), "
@@ -210,7 +210,7 @@ SPLITS = (
     "file to two; a small job {small}."
 )
 WHO_SPLITS = SPLITS.format(within="", small="stays with you")
-# B-202 (live): a team's lead has no tool that writes - told a small job stayed with it, one set
+# Seen live: a team's lead has no tool that writes - told a small job stayed with it, one set
 # out to write a page itself. Migration 0153 says it where its words are still KOLONİ's.
 TEAM_SPLITS = SPLITS.format(within=", within what your step draws", small="goes to one agent")
 LEAD_INSTRUCTIONS = (
@@ -218,7 +218,7 @@ LEAD_INSTRUCTIONS = (
     "do the work: hand every file job and every finding to the right role - you "
     f"write no file yourself; report to the Orchestrator. {TEAM_SPLITS}"
 )
-# (discuss: a team's lead talks with its step's roles too, slice 84e.)
+# (discuss: a team's lead talks with its step's roles too.)
 LEAD_TOOLS = (
     *READ,
     "spawn_agent",
@@ -395,7 +395,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "request leaves open. Write requirements that can be checked and scenarios a test "
         "can follow. Write only the document you are asked for (docs/..., say); never code. "
         "You may have a Researcher find things out with spawn_agent.",
-        # (B-190: the spec file asked for is written by it - migration 0108 for installs.)
+        # (The spec file asked for is written by it - migration 0108 for installs.)
         (*READ, *WRITE, "spawn_agent", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "write",
     ),
@@ -473,7 +473,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         (*READ, "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
         "plan",
     ),
-    # K-takim-duzen: machine learning and data work, each with an existing role's tools.
+    # Machine learning and data work, each with an existing role's tools.
     "Data engineer": RoleSpec(  # (the Coder's tools)
         "Builds and changes data pipelines: ingestion, ETL and the schemas they write.",
         "Read the pipeline and the data it touches before you change it. Keep each change small, "
@@ -546,7 +546,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         ),
         "ops",
     ),
-    # K-belge-ciktilari: what it makes is an output on the canvas (the UI designer's tools: a
+    # What it makes is an output on the canvas (the UI designer's tools: a
     # role of its own, as the UI designer's words are the user's on every install).
     "Designer": RoleSpec(
         "Makes standalone designs - page mockups, one-pagers and slide decks - as HTML files, "
@@ -569,7 +569,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         ),
         "build",
     ),
-    # K-site-roller: a site that is found, read and used - each looks at the built page. The two
+    # A site that is found, read and used - each looks at the built page. The two
     # who write are in Build, not Check or Write & keep up: the checks after them see their edits.
     "SEO specialist": RoleSpec(
         "Makes a site easy to find: titles, meta, sitemap, structured data.",
@@ -630,7 +630,7 @@ def shown_name(name: str) -> str:
     return " ".join("".join(ch if ch.isprintable() else " " for ch in name).split())
 
 
-# K-isimler: what people and agents read for the chat's top agent, and for a team's lead.
+# What people and agents read for the chat's top agent, and for a team's lead.
 ORCHESTRATOR = "Orchestrator"
 COORDINATOR = "coordinator"
 
@@ -774,7 +774,7 @@ class Door(NamedTuple):
 
     teams: list[Team]
     lead: bool = False
-    # Slice 84b-2: while a row's recipe runs, the roles (casefolded) its opener may open now in
+    # While a row's recipe runs, the roles (casefolded) its opener may open now in
     # place of the teams', and where the recipe is, as its opener is told.
     step: tuple[frozenset[str], str] | None = None
 
@@ -849,7 +849,7 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     its own that never pass here: the chat's teams do not hold them; keep such a CLI from them
     while a chat has teams if that is met."""
     if door.step is not None and role.builtin and role.name == LEAD:
-        # B-110 (live): refused the Coder at the spec step, the Lead opened a "Lead 2" to write it.
+        # Seen live: refused the Coder at the spec step, the Lead opened a "Lead 2" to write it.
         return f"{door.step[1]}: no Lead is opened under the Orchestrator while a recipe runs"
     if role.builtin and role.name in ALWAYS or role.name.casefold() in named:
         return None
@@ -860,7 +860,7 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
         )
     if door.step is not None:
         allowed, where = door.step
-        # (B-191, live: refused the Coder, the Lead asked the user which role to open.)
+        # (Seen live: refused the Coder, the Lead asked the user which role to open.)
         return (
             None
             if role.name.casefold() in allowed

@@ -42,7 +42,7 @@ START = "start"
 START_NAME = "Your message"
 END_NAMES = {"in": "Ask me, then in", "report": "Tell me what was found"}
 NO_NAME = "A step with no name"
-# B-388: a candidate's model the spawn would refuse (`team.ONLY_IN_THE_PROJECT`), said to the user.
+# A candidate's model the spawn would refuse (`team.ONLY_IN_THE_PROJECT`), said to the user.
 NOT_IN_A_COPY = (
     "{provider} works with tools of its own in the project itself, so it can't run in "
     "a recipe's copy"
@@ -159,7 +159,7 @@ def _arrows(
 ) -> dict[str, list[str]]:
     """Check the arrows and return what each part goes on to (a part of `problems`)."""
     # Arrows join the start, steps outside a group, groups and ends.
-    # K-tarif-kol: and, inside a group, its own steps into branches - each one line of steps.
+    # And, inside a group, its own steps into branches - each one line of steps.
     nexts: dict[str, list[str]] = {}
     inner: dict[str, str] = {}
     for arrow in graph.arrows:
@@ -322,7 +322,7 @@ def _loops(
         elif at in looped:
             say(at, f"{names[at]} has two loops back; keep one")
         elif loop.to == at and not (at in steps and isinstance(steps[at].who, WhoCandidates)):
-            # (K-evrim: a step of candidates goes round again - its winner's copy the next start.)
+            # (A step of candidates goes round again - its winner's copy the next start.)
             say(at, f"{names[at]}: its loop goes back to itself")
         elif loop.to == at and steps[at].group is not None:
             # (A loop from a group's step goes round the whole group: `recipe_run.advance`.)
@@ -342,10 +342,10 @@ def _whos(session: Session, graph: RecipeGraph, providers: Providers, say: Say) 
     for step in graph.steps:
         role = getattr(step.who, "role", None) or getattr(step.who, "candidates", None)
         team = getattr(step.who, "team", None)
-        # K-evrim: one best of them goes on - picked from them alone, of work each made.
+        # One best of them goes on - picked from them alone, of work each made.
         if getattr(step.who, "candidates", None) is not None and step.done_when != "done":
             say(step.id, f"{step.name}: candidates do the work; a review is a step of its own")
-        # K-evrim-model: the user's model for each.
+        # The user's model for each.
         picks = getattr(step.who, "models", None)
         guided = guide(list_providers(session)) if isinstance(picks, list) else []
         # shortcut: the role's own tools, not a turn's (`effective_tools` with its caps) - save and
@@ -386,7 +386,7 @@ def _ways(
     `problems`)."""
     from app.teams.recipe_run import ways  # (it reads this module's START)
 
-    # B-375: the ways from a part with more than one arrow run at once, each one group or
+    # The ways from a part with more than one arrow run at once, each one group or
     # steps one after another, and meet again at one part that waits for all of them.
     # shortcut: a way that forks again, ways to ends of their own, and an arrow straight to
     # where they meet are refused (a run is at one part); run them if a recipe needs them.
