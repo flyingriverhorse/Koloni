@@ -329,10 +329,10 @@ class HostExecutor:
 
 
 def _job_for(process: asyncio.subprocess.Process) -> Job | None:
-    """Its job, None where there is none; one started SUSPENDED runs from here on, inside it -
-    so whoever starts one so calls this at once, with no await between. Where the process's
-    handle cannot be read the process is killed: it was started suspended, and nothing here
-    could let it run."""
+    """Its job, None where there is none (off Windows, or where Windows refused one). A process
+    started SUSPENDED is let run from here on - inside its job where it has one - so whoever
+    starts one so calls this at once, with no await between. Where its handle cannot be read, or
+    Windows will not let it run, the process is killed: it is never left suspended."""
     if sys.platform != "win32":
         return None
     try:
