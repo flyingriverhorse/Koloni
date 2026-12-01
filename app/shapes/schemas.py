@@ -270,7 +270,7 @@ class ProjectPatch(BaseModel):
     # Left out: kept as it is. "pull_request" is the user's consent to push the project's
     # finished branches: refused where gh cannot open one.
     finish_way: FinishWay | None = None
-    # 22c. Left out: kept as it is. The whole list of project ids, as it is to be.
+    # Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
     # Left out: kept as it is. The whole list, as it is to be.
     also_in: list[FolderPath] | None = Field(default=None, max_length=50)
@@ -2697,13 +2697,13 @@ class TeamOut(BaseModel):
     # Its roles, by name, in the Agents page's order.
     roles: list[str]
     # Its stages in order, its lead (a role of kind "lead", in no list of roles), the
-    # lead on or off, and whether the Lead may pick the team itself. The last two act from 84b.
+    # lead on or off, and whether the Lead may pick the team itself. The last two act
+    # when teams run beside each other.
     stages: list[StageOut]
     lead: RoleOut
     lead_on: bool
     lead_may_pick: bool
-    # The recipe it runs by where a chat picks none (one of KOLONİ's); kept, used
-    # from 84b.
+    # The recipe it runs by where a chat picks none (one of KOLONİ's).
     default_recipe_id: str | None
 
 

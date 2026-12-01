@@ -217,7 +217,7 @@ async def try_again(
     ):
         raise HTTPException(409, "a turn of its chat is at work: try again once it is over")
     runner = request.app.state.runner
-    parked.close_rows(session, task)  # (§10: what it parked is not decided now)
+    parked.close_rows(session, task)  # (what it parked is not decided now)
     task.status, task.away_state, task.away_why = "doing", None, None
     backlog.say(
         session,

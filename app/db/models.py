@@ -1124,7 +1124,7 @@ class Question(Base):
     # KOLONİ's own question, not the agent's: may this tool run? Its options are all there
     # is to say - any answer but the yes among them is a no.
     leave: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # "pending" | "answered" | "cancelled" | "interrupted" | "superseded" (G5.4: answered, but
+    # "pending" | "answered" | "cancelled" | "interrupted" | "superseded" (answered, but
     # the work it asked about changed since: asked again)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     answer: Mapped[str | None] = mapped_column(Text, default=None)
@@ -1393,7 +1393,7 @@ class ConversationTeam(Base):
     team_id: Mapped[str] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
     # None: the team's default recipe.
     # shortcut: one of KOLONİ's only - a folder's own (.koloni/recipes) are files, not rows; let
-    # a row name one when 84b-2 runs recipes and a folder's are wanted in a chat.
+    # a row name one when a folder's recipes are wanted in a chat.
     recipe_id: Mapped[str | None] = mapped_column(
         ForeignKey("recipes.id", ondelete="SET NULL"), default=None
     )

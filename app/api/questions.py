@@ -60,7 +60,7 @@ async def answer(
         session.refresh(question)
         if question.status != "pending" or asyncio.get_running_loop().time() > deadline:
             break
-    # (Superseded: heard, and its card asked again at once - G5.4.)
+    # (Superseded: heard, and its card asked again at once.)
     if question.status not in ("answered", "superseded"):
         # Stop got there first: the agent never saw the answer.
         raise HTTPException(409, "this question is no longer waiting for an answer")

@@ -230,7 +230,7 @@ def tier_of(provider: Provider, model: str | None) -> str | None:
     return next((m.get("tier") for m in provider.models or [] if m["name"] == model), None)
 
 
-# A role's tier rule that is no tier: it runs on the conversation's model, as before 81b.
+# A role's tier rule that is no tier: it runs on the conversation's model, as before tiers.
 CONVERSATION = "conversation"
 
 

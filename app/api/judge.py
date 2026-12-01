@@ -28,7 +28,7 @@ class JudgeModel(BaseModel):
     model_id: str
     # Whether it is a CLI: its one-shot start makes each judged command wait for it.
     cli: bool
-    # §8: whether it runs as its measurement of Check what I said first passed (`judge.measured`) -
+    # Whether it runs as its measurement of Check what I said first passed (`judge.measured`) -
     # the judge's box for the user's words works on it; never for `now` asked in the chosen one's
     # place (the gate's `fallback`).
     measured: bool

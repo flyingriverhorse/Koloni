@@ -753,7 +753,7 @@ CAN = {
     "answer": "it answers from what it knows and can read files; it changes nothing",
     "note": "it is at work; your message is left for it and handed to it at its next step, "
     "if it takes one, and you get no reply unless it messages you",
-    # 89d B: a CLI at work whose turn KOLONİ can write into.
+    # A CLI at work whose turn KOLONİ can write into.
     "steer": "it is at work in its CLI; your message is written into its current turn, and you "
     "get no reply unless it messages you",
 }
@@ -1333,7 +1333,7 @@ class AlreadyApplied(ToolError):
     """An edit already made: its new text is in the file and its old text is not; no failure."""
 
 
-# Either kind of quote mark, for a loose match (G4.3).
+# Either kind of quote mark, for a loose match.
 _QUOTES = {c: "['‘’‚‛]" for c in "'‘’‚‛"} | {c: '["“”„‟]' for c in '"“”„‟'}
 # shortcut: no NFKC (full-width letters, ligatures) in a loose match; add it if models need it.
 
@@ -1471,7 +1471,7 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         note = ""
         if name == "write_file":
             after = _text(args, "content")
-            # A file written whole keeps the line ending most of it had, and its BOM (G4.1).
+            # A file written whole keeps the line ending most of it had, and its BOM.
             if before is not None and _ending(before) == "\r\n" and "\r" not in after:
                 after = after.replace("\n", "\r\n")
             if before is not None and before.startswith("﻿") and not after.startswith("﻿"):

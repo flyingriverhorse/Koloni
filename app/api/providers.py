@@ -773,7 +773,7 @@ async def _fill(provider: Provider, request: Request) -> tuple[list[dict], int]:
     return catalog.fill(key, saved, listed or [], copy, provider.name)
 
 
-# Paid by the plan, not the token: ticked for agents when the tiers are filled (design §3b),
+# Paid by the plan, not the token: ticked for agents when the tiers are filled,
 # where its command is on this machine (looked for on PATH) and it does not say it is signed
 # out (its own status command, which calls no model; one with none is taken as signed in).
 SUBSCRIPTIONS = ("claude_cli", "codex_cli", "agy_cli")

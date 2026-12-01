@@ -1018,7 +1018,7 @@ class Workspace:
             raise WorkspaceError(f"could not write {rel}: {exc.strerror or exc}") from None
         try:
             self._write_bytes(target, data)
-            # Read back (G4.1): what is said to be written is what the file holds.
+            # Read back: what is said to be written is what the file holds.
             if target.read_bytes() == data:
                 return
             why = f"{rel} was written but does not read back as written"

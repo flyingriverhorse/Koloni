@@ -783,7 +783,7 @@ def _change_teams(
 ) -> None:
     """Apply the teams a patch picks (the user's, from the app's own page)."""
     if body.teams_mode is not None or body.teams is not None:
-        # Which roles its agents may open: the user's to say, from the app's own page (62, 84b).
+        # Which roles its agents may open: the user's to say, from the app's own page.
         require_own_origin(request)
         mode = body.teams_mode or conversation.teams_mode
         rows = chat_rows(session, mode, body.teams)

@@ -237,7 +237,7 @@ def ran_some(counts: dict | None) -> bool:
     return counts is not None and counts["passed"] + counts["failed"] > 0
 
 
-# Spec §4.6: an uncounted pass is green only for the user's own command - said where it is not.
+# An uncounted pass is green only for the user's own command - said where it is not.
 NO_COUNT = (
     " - KOLONİ read no count from this runner, so the checks are not complete: make the command "
     "yours on the project map and its exit code is enough"

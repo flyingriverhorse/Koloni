@@ -35,7 +35,7 @@ SAME = "returned the same result {count} times with the same arguments"
 SAID = "wrote the same message {count} times with nothing new between"
 # What a sign that stood before something moved is said with, from then on.
 EARLIER = "Earlier in its work: "
-# G4.2: edit_file failed this often on one file in the turn, whatever it was given.
+# edit_file failed this often on one file in the turn, whatever it was given.
 EDIT_MISSES = (
     "\n\n[KOLONİ: edit_file failed {count} times on {path} in this turn. Read the "
     "file again with read_file and copy its lines exactly, or write it whole with "

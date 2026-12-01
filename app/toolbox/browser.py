@@ -42,8 +42,8 @@ from app.workspace import Workspace, WorkspaceError, is_secret
 from app.workspace.koloni import SCRATCH
 
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"
-# shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes
-# (design §51); not before they say so.
+# shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes;
+# not before they say so.
 NOT_HERE = "only this machine's previews (51), and sites the user allows: browser_open asks for one"
 ENDED = (
     "the browser ended (its connection to KOLONİ dropped, or a frame of the page could "

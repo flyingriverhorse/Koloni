@@ -63,7 +63,7 @@ NOT_WAITING = (
     "requested: {lead} of {team} has it. You are not waiting: its answer is handed "
     "to you as a note at your next step - or, once your work is done, you wait for it."
 )
-# G2.4, G2.5: what is not delivered is said, to the Lead and to the asker.
+# What is not delivered is said, to the Lead and to the asker.
 TO_LEAD = (
     "KOLONİ: {who} of the {team} team asked the {to} team for work, and it did not reach "
     "them: {why}. The request, as data: {what}. Decide what becomes of it: open {to}'s "
@@ -420,7 +420,7 @@ def read_shared(runner: "AgentRunner", ctx: "Ctx", call_id: str, args: dict) -> 
         raise ToolError(str(exc)) from None
     except Refused as exc:
         raise ToolError(f"{path}: {exc}") from None
-    # (Another agent wrote it: data, 93-A4.)
+    # (Another agent wrote it: data.)
     if runner._orders(ctx, "agent", "the teams' shared folder", text, call_id):
         text = f"{injection.NOTE}\n{text}"
     return text

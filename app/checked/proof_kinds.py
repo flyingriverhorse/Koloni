@@ -1517,7 +1517,7 @@ WIDE = "{path}: wider than the screen at {widths} px"
 # text below WCAG 2's contrast for it: 4.5:1, 3:1 for large text (LARGE_PX, or LARGE_BOLD_PX at
 # BOLD) - its colour over the backgrounds under it up to the first opaque one (none: the white
 # of the page's canvas). Failed, as a console error is - but contrast: a warning, its ratio said,
-# never a fix round (the main session's decision: a colour is the page's design, its reading is
+# never a fix round (a colour is the page's design, its reading is
 # not sure enough to send work back for); text over an image or a gradient is not checked, and
 # said. Its words, an image's file name, a control's tag and id are the page's own: each cut to
 # MOST_SNIPPET, and sent back as data (`KINDS_TO_FIX`).

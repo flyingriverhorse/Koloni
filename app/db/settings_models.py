@@ -23,7 +23,7 @@ class AppSettings(Base):
     )
     suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
-    # When you're asked: Full auto's judge, its box for your words (§8) and its "risky"; the old
+    # When you're asked: Full auto's judge, its box for your words and its "risky"; the old
     # choice "ask" / "judge", a carrier only (`judge.words_on`): nothing writes it.
     full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
     full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
