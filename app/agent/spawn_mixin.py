@@ -561,13 +561,6 @@ def _agents_pick(
 # once more on the next model of its tier - said to its opener, and kept on its record.
 MOVED_ON = "{name} moved from {old} to {new}, {where}: {why}."
 
-# R148 (live): the Lead reopened a lead that had failed at its step limit three times, the same
-# task each time - told so with what the reopened one did (`_go_on`).
-STOPPED_BEFORE = (
-    "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
-    "rather than the same task again.\n\n"
-)
-
 FOLDER_SKIPPED = (
     "\n\nThe task names the part {part}: pass it as folder next time, so the "
     "agent works in that part alone."
@@ -2288,18 +2281,9 @@ class SpawnMixin:
             # The level it had, as its role lets it be given now.
             past = session.get_one(Agent, earlier.agent_id)
             had = past.effort
-            # R148: reopened after a stop at its step limit, the Lead is told so with its result.
-            limited = past.status == "failed" and _at_a_step_limit(past.error)
-            stopped = (
-                STOPPED_BEFORE.format(
-                    name=earlier.name,
-                    why=(
-                        f"{self._app_steps()} steps" if past.error == "step_limit" else past.error
-                    ),
-                )
-                if limited
-                else ""
-            )
+            # R148: reopened after a stop at its step limit - or KOLONİ's, going round or moving
+            # nothing (0.1.11) - the Lead is told so with its result.
+            stopped = self._stopped_before(earlier.name, past)
             # B-327: its steps in the turns before count against its role's limit here as in
             # a turn (B-325, `_role_before`); with none left, more are the user's alone (B-401,
             # `_go_on_gate`).
@@ -2498,7 +2482,7 @@ class SpawnMixin:
                 raise ToolError(WHY_NEEDED.format(role=role.name))
             if len(why) > MAX_WHY:
                 raise ToolError(f"why has at most {MAX_WHY} characters: one sentence")
-
+        third = self._third_opening(ctx, call_id, role.name, step is not None)  # (0.1.11)
         child = self._open_agent(
             ctx.run_id,
             ctx.cid,
@@ -2520,10 +2504,14 @@ class SpawnMixin:
             continues=(earlier.agent_id, earlier.name) if earlier else None,
             # What was no choice has no reason, whatever was said. A tier the opener gave
             # the job is its choice within the user's rule (`tiered`): kept, not asked about.
-            # PAID_SWITCH's words first, so MAX_WHY never cuts them.
-            chosen_why=_then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
-            if paid and said is None and approval != "never"
-            else (why if (chosen or tiered) and earlier is None else None),
+            # PAID_SWITCH's words first, so MAX_WHY never cuts them. (KOLONİ's third opening's
+            # before all: `_third_why`.)
+            chosen_why=self._third_why(
+                third,
+                _then(paid, why if (chosen or tiered) and earlier is None else "")[:MAX_WHY]
+                if paid and said is None and approval != "never"
+                else (why if (chosen or tiered) and earlier is None else None),
+            ),
             effort=effort,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
@@ -2540,10 +2528,11 @@ class SpawnMixin:
         other = _asked_about(approval, mode, () if call_id in self._read_only_calls else tools) or (
             chosen and not users and approval != "never"
         )
-        asks = not yes and (other or said is None and approval != "never")
+        asks = bool(third) or not yes and (other or said is None and approval != "never")
         if asks and said is None:
-            # (Its word is kept for the turn - a no only where nothing else asked the card.)
-            self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not other)
+            # (Its word is kept for the turn - a no only where nothing else asked the card: a
+            # third opening, `_third_opening`, is something else.)
+            self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not (other or third))
         return child, asks
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
@@ -2818,6 +2807,7 @@ class SpawnMixin:
         if left_out:
             result += f"\n\n{left_out}"
         result += ("" if halted else self._room(child) + self._one_tier_up(child)) + looked
+        result += self._try_another_way(child, error)  # (0.1.11: KOLONİ's stop - the rule, last)
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
         return "failed", result
 
@@ -2863,7 +2853,7 @@ class SpawnMixin:
                 )
                 else "spawn"
             )
-            call_id = opened.tool_call_id
+            call_id, reason = opened.tool_call_id, opened.chosen_why
         asked = f"Open {child.name or child.role} for this task? {(child.task or '')[:600]}"
         lead_why: list[str] = []
 
@@ -2898,6 +2888,7 @@ class SpawnMixin:
             # opener answered already goes on meanwhile: it waits for nothing here.)
             decision = await (future if went_on else self._users_word(ctx, future, back=False))
             self._paid_heard(child.agent_id, decision == "approve")
+            self._third_heard(child, decision == "approve", reason)
         finally:
             stand_down()
             self._spawn_decisions.pop(child.agent_id, None)

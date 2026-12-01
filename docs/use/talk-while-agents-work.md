@@ -200,6 +200,10 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   "pytest -q", running since 14:03; last said: "Reading the tests…"". An agent's last words are cut at
   300 characters and marked where they read like orders; one that waits for your yes "waits for the
   user's yes", one that waits for a place "waits for a place". A CLI Orchestrator has it too.
+  Only where it holds (0.1.11), a line ends with what the loop guard counts the agent repeating
+  ("; repeating: …", until its work changes something) and how long nothing of its work moved
+  ("; nothing moved for 6 min"): see
+  [What the Orchestrator sees before that](../agents/step-limits.md#what-the-orchestrator-sees-before-that).
   **What it waits for** comes from KOLONİ's records alone, never guessed: a card for you (its command
   or its change, named), an answer to its question or on one of KOLONİ's cards, its command running and
   since when, another agent (the one that holds a file it wants, or its own agents at work), a place

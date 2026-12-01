@@ -329,7 +329,8 @@ def test_one_that_waits_on_its_own_command_is_not_stopped_for_polling_it(quiet, 
     until_true(lambda: len(cli.results) == 25 or coder_now()["status"] == "failed")
     if how == "fails":  # (the same failure five times is not an honest wait: told, then stopped)
         assert AGENT_NUDGE.format(tool="read_file") in cli.results[4]
-        assert len(cli.results) == 9 and coder_now()["error"].startswith(
+        # (its 10th result carries its last step's word, 0.1.11; its 11th call ends it, not run)
+        assert len(cli.results) == 10 and coder_now()["error"].startswith(
             "stopped going round in circles: read_file failed 5 times"
         ), cli.results
         wait_run(client, cid, run_id, timeout=30)

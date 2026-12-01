@@ -117,6 +117,80 @@ opened still at work - and asks after it again and again (the same output each t
 not stopped for that: its counts start again and it goes on. The same call failing the same way 5
 times stops it all the same.
 
+#### What its Orchestrator is told
+
+Where KOLONİ stopped a sub-agent - going round in circles, or moving nothing (see
+[When an agent moves nothing](#when-an-agent-moves-nothing)) - its Orchestrator reads what it reads of
+any agent that failed: why it stopped, what it said last, KOLONİ's record of what it did, and a tier
+up where one may be picked. Last comes the rule:
+
+> Do not open the same job the same way again: give a narrower job, give it to another role or to a
+> stronger model (tier), or do it yourself.
+
+An agent that failed any other way - its provider, your **Stop** (also during its last step, below),
+the Orchestrator's `stop_agent`, a Stop of its team, a step limit - is reported as before, with no
+such line. Gone on with in a later turn, the Orchestrator
+is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
+a stronger model rather than the same task again."
+
+#### Its last step
+
+Before it ends, a sub-agent the loop guard stopped takes one last step: its model is asked once more,
+with no tools, "KOLONİ stopped you: stopped going round in circles: … In a few lines, write what you
+did and what is left. Call no tools." What it writes is the last thing it said, which its
+Orchestrator reads with the report. A CLI run as one session per agent is told so with the result of
+the call that stopped it; a call it makes after that ends it, and is not run.
+
+- The step has 60 seconds. One that fails, runs out of time or says nothing leaves the report as it
+  was; a call it asks for is not run.
+- It is not counted as a step, and neither the step limit nor its role's limits hold it: stopped at
+  its last step, the agent still takes it, and no card offers it more steps. Its tokens count to its
+  role's like any step's, and it is not taken where its role's token limit or the message's is
+  already reached. The message's token limit, and a night's time and money, hold it as any step.
+- Whatever happens to the agent in it - its word, its time running out, its provider failing - it
+  ends failed, with the loop guard's reason: never finished, never at a step limit. A Stop of the
+  turn, or the turn's own limit met in it, ends the turn as they always do.
+- There is none after a **Stop** - of the agent (yours or the Orchestrator's `stop_agent`), of its
+  team, or of the turn -, a token or money limit, its provider failing, the clock below (it ends the
+  agent's work from outside), for a CLI working with its own tools (nothing reaches it between its
+  steps), or for the Orchestrator itself (its end is the turn's). A Stop during its last step ends it
+  as a Stop: its Orchestrator hears of your Stop, with no rule.
+
+#### A role stopped twice in a turn
+
+Where KOLONİ stopped two agents of one role in a turn - going round in circles or moving nothing -
+the third time the Orchestrator opens that role (`spawn_agent`, or going on with one) the card that
+opens an agent asks you, whatever Settings' **Opening a sub-agent** says, with the reason "Coder was
+stopped twice this turn for going round in circles or moving nothing. Open it again?".
+
+- **Open agent** opens it, and the count of that role starts again - only a yes on this card does.
+- **Reject** turns it down, as any agent you turn down: the Orchestrator is told. Where the card also
+  names a provider paid per token, this no is not taken as your no to that provider.
+- The Orchestrator never answers this card for you - at **Full auto**, and while you're away from the
+  chat, too.
+- In a job while you're away it is not opened: the Orchestrator is told "Coder was stopped twice this
+  turn; it is not opened a third time while nobody is here. Do the rest yourself, or end and say what
+  is not done and why."
+
+Each stop counts once. The steps of a team's recipe and KOLONİ's own looks (a review, a try) are not
+counted, and the count ends with the turn.
+
+#### What the Orchestrator sees before that
+
+The Orchestrator's `agents_at_work` adds to an agent's line, only where it holds:
+
+- what the loop guard counts it repeating, "; repeating: read_file failed 3 times with the same
+  arguments and the same error, …". It stands from the third repeat until the agent's work changes
+  something - a file of its own, a command that passes, a write, an agent it opens, a message it
+  sends - or the guard's word starts its counts again; more reads alone, new ones too, do not clear
+  it. Read it as "the guard is counting this";
+- how long nothing of its work moved by its own clock (below), "; nothing moved for 6 min" - also
+  while its model writes or it calls again, not while a command of it runs, a card of it waits or an
+  agent it opened is at work. This says whether it is stuck now.
+
+So it may step in with `message_agent` or `stop_agent` before KOLONİ stops it. A line with neither
+reads as before.
+
 #### When the Orchestrator goes round in circles
 
 In a turn you started, the first time it is told, in its next step, to try a different approach or
@@ -163,7 +237,10 @@ Its clock starts again. If nothing moves for the minutes once more, KOLONİ stop
 that failed - with the same advice as after a loop, a tier up where one may be picked - and goes on.
 No card asks you, and the chat gets no line of KOLONİ's. Where it moves between the two, it is told
 again at its next quiet spell, not stopped. This word is the clock's own: one the loop guard told is
-still told here before it is stopped, and the other way round.
+still told here before it is stopped, and the other way round. Its Orchestrator is told the rule
+after its report, and the stop counts to its role's two in the turn, as a loop guard's stop does
+(see [What its Orchestrator is told](#what-its-orchestrator-is-told)); but it takes no last step:
+the clock ends its work from outside, where nothing more reaches it.
 
 What moves its work: a file it changes itself, a failing command of its that passes, an agent it
 opens, and a call that brings something new - other arguments, or a result it had not had. A call

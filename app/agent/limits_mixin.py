@@ -5,20 +5,23 @@ is to a limit and how it is wrapped up - `LimitsMixin`.
 import asyncio
 import contextlib
 import time
-from dataclasses import replace
+from collections import Counter
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import false, func, select
 
-from app.agent.cards import _goes_on, _steps_of_chain
-from app.agent.ctx import Ctx, _NobodyToAsk, _Slow
+from app.agent.cards import _at_a_step_limit, _goes_on, _steps_of_chain
+from app.agent.ctx import Ctx, _NobodyToAsk, _Slow, _Transcript
 from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
     CONTINUE_WORDS,
     GIVEN_UNDONE,
     LEFT_UNDONE,
+    MAX_WHY,
     MINUTE,
     STEPS_ASKED,
     STEPS_CONTINUE,
@@ -42,13 +45,15 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.llm.model_client import ModelClient, OwnStop
+from app.llm.model_client import ModelClient, ModelInfo, ModelUnavailable, OwnStop
+from app.llm.model_session import SessionStop
 from app.llm.providers import works_with_own_tools
 from app.nights import away
 from app.shapes.serialize import question_out
 from app.teams import recipe_run
 from app.teams.roles import find_role, shown_name
 from app.toolbox import signs
+from app.toolbox.tools import ToolError
 from app.workspace import standing_asks
 
 if TYPE_CHECKING:
@@ -112,6 +117,40 @@ AGENT_IDLE_NUDGE = (
     "your report and end."
 )
 AGENT_IDLE = "stopped: nothing of its work moved for {minutes} minutes"
+# 0.1.11 (step limits, slice 2): what the opener of an agent KOLONİ's loop guard or its idle clock
+# stopped is told last (`_see_through_failed`); and, gone on with in a later turn, what it is told
+# with its result (`_stopped_before`), as STOPPED_BEFORE is of a step limit.
+TRY_ANOTHER_WAY = (
+    "Do not open the same job the same way again: give a narrower job, give it to another role "
+    "or to a stronger model (tier), or do it yourself."
+)
+STOPPED_CIRCLING = (
+    "{name} was stopped last time ({why}) - give it a narrower task, another role or a stronger "
+    "model rather than the same task again.\n\n"
+)
+# R148 (live): the Lead reopened a lead that had failed at its step limit three times, the same
+# task each time - told so with what the reopened one did (`_go_on`).
+STOPPED_BEFORE = (
+    "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
+    "rather than the same task again.\n\n"
+)
+# A role whose agents KOLONİ stopped this often in a turn, going round or moving nothing, is opened
+# again only on the user's word (`_third_opening`): asked on the spawn's card, or refused.
+STOPPED_TWICE = 2
+THIRD_ASKED = (
+    "{role} was stopped twice this turn for going round in circles or moving nothing. Open it "
+    "again?"
+)
+THIRD_REFUSED = (
+    "{role} was stopped twice this turn; it is not opened a third time while nobody is here. Do "
+    "the rest yourself, or end and say what is not done and why."
+)
+# The last step of an agent the loop guard stopped (`_last_step`, `_last_word`): told this, with no
+# tools, for this many seconds at most.
+LAST_STEP = (
+    "KOLONİ stopped you: {why} In a few lines, write what you did and what is left. Call no tools."
+)
+LAST_STEP_SECONDS = 60.0
 # K-yavas (the user, 20 Nov 2026): in a turn the user watches, the Orchestrator's model silent this
 # long is asked about on a card (`_slow`) - measured: Codex at its 5-hour limit answered every
 # 7-10 min; a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card
@@ -184,6 +223,24 @@ def app_steps(session, default: int) -> int:
         return min(high, max(low, int(row.value))) if row else default
     except ValueError:
         return default
+
+
+@dataclass
+class _LastWord:
+    """A CLI session's last step after the loop guard stopped it (`_last_word_bound`): what it
+    writes (its message there is no step), the time it is held to, and the stop it ends with once
+    it is given (None: not given)."""
+
+    transcript: _Transcript
+    bound: asyncio.Timeout
+    end: tuple[str, str | None] | None = None
+
+
+def _session_stop(end: tuple[str, str | None]) -> SessionStop:
+    """A CLI session's end as `_circled` said it."""
+    stop = SessionStop(end[1] or "")
+    stop.ended = end[0]
+    return stop
 
 
 class LimitsMixin:
@@ -265,7 +322,10 @@ class LimitsMixin:
         is the step KOLONİ counts of it; one at work with its own tools takes none
         (`taken` is None). Either reports what it spent when it ends: by tokens it is
         held before it starts, a first or a later time. An agent of a team the user stopped
-        stops here too (slice 84b-2: `stop_team`)."""
+        stops here too (slice 84b-2: `stop_team`). 0.1.11: an agent KOLONİ stopped that takes a
+        step again - a reply turn on a message - is no longer marked: a stop of it after this is
+        a new one, counted (`_koloni_stop`); its last step is no such step."""
+        self._koloni_stopped.pop(ctx.agent_id, None)
         if ctx.agent_id in self._halted:
             self._stopped_by_koloni(ctx)
             raise OwnStop(self._halt_why.get(ctx.agent_id, TEAM_STOPPED))
@@ -446,7 +506,7 @@ class LimitsMixin:
             if not (counts and counts.same_failure()) and self._waits_on_its_own(ctx.agent_id):
                 self._counts.pop(ctx.agent_id, None)
                 return None
-            self._stopped_by_koloni(ctx)
+            self._koloni_stop(ctx.cid, ctx.agent_id, why)
             return "failed", why
         with self._factory() as session:
             tool = session.get_one(ToolCall, call_id).name
@@ -494,6 +554,159 @@ class LimitsMixin:
         self._nudge(ctx, words)
         if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
             self._heard_later.setdefault(ctx.agent_id, []).append(words)
+
+    # --- an agent KOLONİ stopped: what is told of it, and its last step (0.1.11) ------------------
+
+    def _koloni_stop(self: "AgentRunner", cid: str, agent_id: str, why: str) -> None:
+        """A sub-agent stopped by KOLONİ's loop guard (`_sub_circled`) or its idle clock
+        (`stop_agent`'s `failed`): on record as KOLONİ's own stop, and marked with why - its
+        opener is told to try another way (`_try_another_way`), the loop guard's takes its last
+        step (`_last_step_due`) - and counted against its role in the turn (`_third_opening`),
+        once a stop (a call beside the one that stopped it may stop it again). Not a step of a
+        team's recipe, nor KOLONİ's own look (a `koloni_` call): what they open is theirs."""
+        self._set_agent(cid, agent_id, stopped_by_koloni=True)
+        counts = agent_id not in self._koloni_stopped and agent_id not in self._in_recipe
+        self._koloni_stopped[agent_id] = why
+        ctx = self._ctxs.get(agent_id)
+        with self._factory() as session:
+            call = session.get(ToolCall, session.get_one(Agent, agent_id).tool_call_id or "")
+            counts = counts and not (call and call.provider_call_id.startswith("koloni_"))
+        if ctx is not None and counts:
+            self._stopped_roles.setdefault(ctx.run_id, Counter())[ctx.role.casefold()] += 1
+
+    def _try_another_way(self: "AgentRunner", child: Ctx, error: str | None) -> str:
+        """`_see_through_failed`'s last words of an agent KOLONİ stopped (`_koloni_stop`) whose
+        end on record is that stop itself: the rule; "" for any other end - its result as before
+        - and for an agent whose team was stopped (B-373: no try-again advice after a halt)."""
+        if child.agent_id in self._halted or self._koloni_stopped.get(child.agent_id) != error:
+            return ""
+        return f"\n\n{TRY_ANOTHER_WAY}"
+
+    def _stopped_before(self: "AgentRunner", name: str, past: Agent) -> str:
+        """`_go_on`'s word of an agent of an earlier turn that failed at a step limit
+        (STOPPED_BEFORE, R148) or that KOLONİ stopped going round or moving nothing
+        (STOPPED_CIRCLING); "" for any other end. Read from its record - the turn that marked it
+        is over: KOLONİ's own stop (`stopped_by_koloni`) with its loop guard's or clock's why."""
+        error = past.error or ""
+        if past.status != "failed":
+            return ""
+        if _at_a_step_limit(error):
+            why = f"{self._app_steps()} steps" if error == "step_limit" else error
+            return STOPPED_BEFORE.format(name=name, why=why)
+        idle = AGENT_IDLE.split("{", 1)[0]
+        if past.stopped_by_koloni and error.startswith((signs.CIRCLING, idle)):
+            return STOPPED_CIRCLING.format(name=name, why=error)
+        return ""
+
+    def _third_opening(self: "AgentRunner", ctx: Ctx, call_id: str, role: str, recipe: bool) -> str:
+        """`_propose`, before an agent of `role` is opened (spawn_agent, a go on): where KOLONİ
+        stopped STOPPED_TWICE of the role's agents in this turn (`_koloni_stop`), it is opened only
+        on the user's word - in a turn they can be asked in (`_attended`), on the spawn's own card
+        whatever "Ask before opening" says, THIRD_ASKED its reason (`chosen_why`, which no Lead
+        answers for them: `_spawn_word`); elsewhere not at all (THIRD_REFUSED). "": no such
+        opening - fewer stops, a step of a team's recipe (`recipe`), KOLONİ's own call."""
+        if (
+            recipe
+            or self._stopped_roles.get(ctx.run_id, Counter())[role.casefold()] < STOPPED_TWICE
+        ):
+            return ""
+        with self._factory() as session:
+            call = session.get(ToolCall, call_id)
+            if call is not None and call.provider_call_id.startswith("koloni_"):
+                return ""
+        if not self._attended(ctx):
+            raise ToolError(THIRD_REFUSED.format(role=role))
+        return THIRD_ASKED.format(role=role)
+
+    @staticmethod
+    def _third_why(third: str, why: str | None) -> str | None:
+        """`_propose`'s reason on the card: THIRD_ASKED first, then the reason it has besides
+        (PAID_SWITCH's words, the opener's own why), cut at MAX_WHY - the yes answers both."""
+        return f"{third} {why}"[:MAX_WHY] if third and why else third or why
+
+    def _third_heard(self: "AgentRunner", child: Ctx, yes: bool, why: str | None) -> None:
+        """`_spawn_word`: the user's yes on the card of a third opening (its reason `why` starts
+        with THIRD_ASKED) - its role's count in the turn starts again. Not a yes to any other card
+        of the role, which asked nothing of its stops."""
+        counted = self._stopped_roles.get(child.run_id, Counter())
+        if yes and (why or "").startswith(THIRD_ASKED.format(role=child.role)):
+            counted.pop(child.role.casefold(), None)
+
+    def _last_step_due(self: "AgentRunner", ctx: Ctx, end: tuple[str, str | None]) -> bool:
+        """Whether an agent `_circled` ended takes its last step: a sub-agent its loop guard has
+        just stopped (`_koloni_stop`'s mark, with this why), working in KOLONİ's loop or a CLI
+        session - not where its role's tokens or the turn's are spent already (the step would go
+        past them). Never after the user's Stop or the Orchestrator's, a limit, its provider's
+        failure (none of them comes here), a Stop of its team (`_halt`: it stops at its next
+        step), nor for the Orchestrator (its end is the turn's)."""
+        if not (
+            ctx.depth
+            and end[0] == "failed"
+            and end[1]
+            and self._koloni_stopped.get(ctx.agent_id) == end[1]
+            and ctx.agent_id not in self._halted
+            and not getattr(ctx.model, "native", False)
+        ):
+            return False
+        with self._factory() as session:
+            limit = app_settings(session).turn_token_limit
+            if limit and self._turn_spent(session, ctx.run_id)[0] >= limit:
+                return False
+            used = session.scalar(select(SPENT).where(Agent.id == ctx.agent_id)) or 0
+        return ctx.role_tokens is None or used < ctx.role_tokens
+
+    async def _last_step(
+        self: "AgentRunner", ctx: Ctx, info: ModelInfo, end: tuple[str, str | None]
+    ) -> tuple[str, str | None]:
+        """`_steps`: `_circled`'s end, after - where it is due (`_last_step_due`) - one more model
+        step with no tools offered, told LAST_STEP, held to LAST_STEP_SECONDS: what it writes is
+        its last message, what its opener reads as "What it said last". Not one of its steps (no
+        limit counts it); its tokens are its role's, as any step's. A call it asks for is not run;
+        a failure, the time running out or an empty answer leave its end as it was.
+        shortcut: its history keeps its calls and their results while no tools are offered - a
+        provider that refuses that (Anthropic's API may) fails the step, unmeasured; offer its
+        tools and run none of its calls if a last step is seen refused."""
+        if self._last_step_due(ctx, end):
+            self._nudge(ctx, LAST_STEP.format(why=end[1]))
+            with contextlib.suppress(Exception):  # (not a Stop: that ends it, as ever)
+                async with asyncio.timeout(LAST_STEP_SECONDS):
+                    await self._model_step(ctx, replace(info, tools_supported=False))
+        return end
+
+    def _last_word(
+        self: "AgentRunner", ctx: Ctx, end: tuple[str, str | None], last: _LastWord
+    ) -> str:
+        """`_session_loop`'s call after which `_circled` ended a CLI session: where its last step is
+        due (`_last_step_due`), LAST_STEP with the call's result, and LAST_STEP_SECONDS from now
+        for its last message, which is no step (`_Transcript.last_word`: neither counted nor held
+        to a limit); else its end, as before (a SessionStop)."""
+        if not self._last_step_due(ctx, end):
+            raise _session_stop(end)
+        last.end, last.transcript.last_word = end, True
+        last.bound.reschedule(asyncio.get_running_loop().time() + LAST_STEP_SECONDS)
+        return f"\n\n{LAST_STEP.format(why=end[1])}"
+
+    @staticmethod
+    def _last_word_over(last: _LastWord) -> None:
+        """`_session_loop`: a call after its last step was given ends the session - not run."""
+        if last.end is not None:
+            raise _session_stop(last.end)
+
+    @staticmethod
+    @contextlib.asynccontextmanager
+    async def _last_word_bound(transcript: _Transcript) -> AsyncGenerator[_LastWord]:
+        """`_session_loop`'s session, held to its last step's seconds once one is given
+        (`_last_word`): however it ends then - their end, its provider failing, a stop of any
+        kind but Stop (a cancel), or its own end after its last message (`last.end`) - it ends
+        with the loop guard's stop: failed, with its why, never a limit's (no card for more)."""
+        last = _LastWord(transcript, asyncio.timeout(None))
+        try:
+            async with last.bound:
+                yield last
+        except (TimeoutError, ModelUnavailable, SessionStop) as exc:
+            if last.end is None:
+                raise
+            raise _session_stop(last.end) from exc
 
     async def _circling_goes_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, why: str
@@ -703,6 +916,8 @@ class LimitsMixin:
             return
         if not arm:
             self._worked_below[ctx.run_id] = now()  # (B-413: alive for `_progress_due`)
+            if ctx.agent_id in self._agent_stamps:  # (since when: `_idle_for` - its clock or not)
+                self._agent_stamps[ctx.agent_id] = now()
         if (timer := self._agent_clocks.pop(ctx.agent_id, None)) is not None:
             timer.cancel()
         elif not arm or ctx.discussion or getattr(ctx.model, "native", False):
@@ -710,6 +925,7 @@ class LimitsMixin:
         later = self.call_later or asyncio.get_running_loop().call_later
         minutes = self._agent_minutes(ctx)
         self._agent_clocks[ctx.agent_id] = later(minutes * 60.0, self._agent_due, ctx, told)
+        self._agent_stamps.setdefault(ctx.agent_id, now())  # (its clock's first start)
 
     def _agent_minutes(self: "AgentRunner", ctx: Ctx) -> int:
         """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for a night's job."""
@@ -720,8 +936,22 @@ class LimitsMixin:
 
     def _agent_clock_off(self: "AgentRunner", agent_id: str) -> None:
         """`_forget_turn`: an agent's own clock goes with its turn."""
+        self._agent_stamps.pop(agent_id, None)
         if (timer := self._agent_clocks.pop(agent_id, None)) is not None:
             timer.cancel()
+
+    def _idle_for(self: "AgentRunner", session, agent_id: str) -> int | None:
+        """agents_at_work: the whole minutes, 1 or more, since nothing of an agent's work moved by
+        its own clock (`_agent_moved`) - None for an agent with none, one ended, or one that waits
+        on what has a time of its own or on someone else (`_agent_busy`: a command of it, a card,
+        an agent it opened). Its model at work is no such wait: an agent that writes, or calls
+        again and again, with nothing moving is said so. A note of KOLONİ's that wakes the
+        Orchestrator (a background command's silence) moves no agent's clock."""
+        stamp = self._agent_stamps.get(agent_id)
+        if stamp is None or (minutes := int((now() - stamp).total_seconds() // 60)) < 1:
+            return None
+        busy = self._agent_busy(session, agent_id, stamp, model=False)
+        return None if busy is not False else minutes
 
     def _agent_due(self: "AgentRunner", ctx: Ctx, told: bool = False) -> None:
         """`_agent_moved`'s minutes are up. An agent whose work ended: nothing. One busy
@@ -733,7 +963,9 @@ class LimitsMixin:
         which is all that shows of its model's time.
         shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
         spawn_agent, a turn on a message - is told, then left to its step limit and the turn's
-        clocks; its clock ends here. Stop those too if one is seen idle."""
+        clocks; its clock ends here. Stop those too if one is seen idle.
+        shortcut: no last step after the idle clock's stop: it cancels the agent's task; end it at
+        its next call instead if its reports are missed."""
         self._agent_clocks.pop(ctx.agent_id, None)
         ctx = self._ctxs.get(ctx.agent_id, ctx)  # (as it runs now: its model may have changed)
         if getattr(ctx.model, "native", False):  # (none for it: `_agent_moved`)
@@ -758,7 +990,9 @@ class LimitsMixin:
         stopping.add_done_callback(self._telling.discard)
 
     @staticmethod
-    def _agent_busy(session, agent_id: str, since, heard: bool = False) -> bool | None:
+    def _agent_busy(
+        session, agent_id: str, since, heard: bool = False, model: bool = True
+    ) -> bool | None:
         """`_agent_due`: None where an agent's work ended; else whether something of it is under
         way, which has a time limit of its own or waits for someone else: it waits itself (for
         its place, a file another holds, an agent it opened), a call of it is open (a card, a
@@ -769,7 +1003,8 @@ class LimitsMixin:
         (`last_event_at`) - it is under way where it was heard from a minute past `since`: the
         stamp of the call that set its clock comes a moment after it (`_counted`), and is no sign.
         shortcut: its thinking, and a word of its own retry, write no record: a session that
-        thinks for the minutes without a word or a call is taken for idle; stamp them if seen."""
+        thinks for the minutes without a word or a call is taken for idle; stamp them if seen.
+        `model` False (`_idle_for`): its model at work - a message it writes - is not under way."""
         agent = session.get(Agent, agent_id)
         if agent is None or agent.status in AGENT_TERMINAL:
             return None
@@ -789,7 +1024,8 @@ class LimitsMixin:
                     Command.keep_running.is_(False),
                 ),
                 select(Message.id).where(
-                    Message.agent_id == agent_id, Message.status == "streaming"
+                    Message.agent_id == agent_id,
+                    (Message.status == "streaming") if model else false(),
                 ),
                 select(Question.id).where(
                     Question.agent_id == agent_id, Question.status == "pending"
