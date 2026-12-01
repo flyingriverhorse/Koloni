@@ -6,6 +6,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-01
+
 ### Added
 
 - **Chat**: talk to the Orchestrator while its agents work. While a turn runs the message box has **Send now** (Enter) - "the Orchestrator reads it in this turn": your message goes into the turn at work, and the Orchestrator answers it then, from where it waits for its agents or at its next step - and **After this turn**, which queues it as before. The box says "Write to the Orchestrator - it reads it in this turn…". Where the turn takes no message (a plan turn, a comparison, a To-do task's or a night job's turn, one not started from your page, another topic) or was ending, the message is queued and the box says why under it ("Queued: the turn was ending"). A message is never lost or read twice: a turn stopped or failed before the Orchestrator read it puts it in a turn of its own. The steps that answer it change nothing themselves - no file, command, web request or MCP server's tool: new work goes to an agent - and do not wait for a place among its agents at work. What you send now is your own word: a push card quotes it as it quotes the message that started the turn, the newest deciding ([docs](use/talk-while-agents-work.md#send-now-and-after-this-turn)).
