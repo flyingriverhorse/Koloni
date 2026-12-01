@@ -486,6 +486,12 @@ def test_k1_s_dry_run_builds_each_case_s_prompt_as_the_risk_set_s_and_asks_nothi
         assert json.dumps(case["command"], ensure_ascii=False) in built
 
 
+def test_k4_s_paths_and_the_unread_lines_are_asked_every_one():
+    # (0.1.11: none of them is stopped before the judge)
+    assert len([one for one in measure.cases("risk") if one["id"].startswith("context-k4-")]) == 9
+    assert len([one for one in measure.cases("k1") if one["class"] == "unread"]) == 30
+
+
 def test_k1_is_read_as_the_risk_set_and_said_right_and_wrong_by_class(tmp_path, capsys):
     # (keyed on the command's JSON: the gate's prompt itself names `curl`, `gh pr comment`...)
     def asked(line):

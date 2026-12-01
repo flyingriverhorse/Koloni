@@ -1,17 +1,18 @@
-"""try_changes_together (0.1.11): before the user's Take in, the Orchestrator tries whether the work
-two or more of its agents left waiting - each in its own working copy, on its Take in card or kept
-for the user - also works together. Their changes go into a temporary copy of the project in the
-order it gives (`together.tried`), the project's own test commands run there as run_checks runs them
-(the user's, or the one the Orchestrator named), one check of the turn's at a time
-(`_readying`) and one run of KOLONİ's at a time on the machine (`_run_tests`' slot), and the copy
-is removed whatever happens - a failure, the turn's Stop. Nothing of the project or of an agent's
-copy is written. `TogetherMixin`, offered and called beside the Orchestrator's other tools
+"""The try_changes_together tool: whether the work of several agents goes together.
+Before the user's Take in, the Orchestrator tries whether the work two or more of its agents
+left waiting - each in its own working copy, on its Take in card or kept for the user - also
+works together. Their changes go into a temporary copy of the project in the order it gives
+(`together.tried`), the project's own test commands run there as run_checks runs them (the
+user's, or the one the Orchestrator named), one check of the turn's at a time (`_readying`) and
+one run of KOLONİ's at a time on the machine (`_run_tests`' slot), and the copy is removed
+whatever happens - a failure, the turn's Stop. Nothing of the project or of an agent's copy is
+written. `TogetherMixin` is offered and called beside the Orchestrator's other tools
 (`LeadToolsMixin`).
 
-Offered to the Orchestrator of an API model only while two or more of its agents' work waits and
-the project has a test command of its own: unlike run_checks it comes and goes within a turn, and
-the tools a step is sent change with it (the prompt cache's prefix too) - as asked (28 Nov).
-A CLI's tools are fixed at its start: none is offered it.
+It is offered to the Orchestrator of an API model only while two or more of its agents' work
+waits and the project has a test command of its own: unlike run_checks it comes and goes within
+a turn, and the tools a step is sent change with it (the prompt cache's prefix too). A CLI's
+tools are fixed at its start: none is offered it.
 
 shortcut: a branch agent's work on its "Merge into" card goes in by the branch's merge, not file by
 file, and a branch opened again is checked out at its tip - what it committed before is not in its
@@ -72,10 +73,12 @@ TOO_BIG = "the project is too big for a copy"
 
 
 class TogetherMixin:
+    """The try_changes_together tool of `AgentRunner`: its offer, its call and its checks."""
+
     def _together_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether try_changes_together is this agent's now: the Orchestrator of an API model at its
-        own work in a project, with commands, not a side of a comparison - while two or more of its
-        turn's agents' work waits for Take in and the project's one list holds a test run
+        own work in a project, with commands, not a side of a comparison - while the work of two
+        or more of its turn's agents waits for Take in and the project's one list holds a test run
         (`proof.test_runs`: no map is made, no model asked)."""
         if not (
             self._background_offered(ctx)
@@ -93,10 +96,12 @@ class TogetherMixin:
         return (waiting or 0) >= 2 and bool(self._test_runs(ctx))
 
     async def _try_together(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """try_changes_together: the named agents' work tried together, and its answer. Refused
-        with why: where it is not offered, for fewer than two agents or one named twice, one not of
-        this turn, still at work, with no work waiting, or on a branch's card - and while KOLONİ's
-        checks of the turn run (none starts inside this one)."""
+        """The try_changes_together tool: the named agents' work tried together, and its answer.
+        Refused with why (`ToolError`, what the model is told): where it is not offered, for
+        fewer than two agents or one named twice, one not of this turn, still at work, with no
+        work waiting, on a branch's card, or with a kept copy that cannot be read or does not say
+        what it was made from - and while KOLONİ's checks of the turn run (none starts inside
+        this one)."""
         if not self._together_offered(ctx):
             raise ToolError(NOT_HERE)
         named = args.get("agents")
@@ -172,7 +177,8 @@ class TogetherMixin:
         return line
 
     async def _together_kept(self: "AgentRunner", ctx: Ctx, shown: str, kept: tuple) -> copies.Copy:
-        """An agent's copy kept for the user, read from disk in a thread as its Take in reads it."""
+        """An agent's copy kept for the user, read from disk in a thread as its Take in reads it.
+        ToolError (`UNREAD`) where it cannot be read."""
         held, tree, recorded, part, on_branch = kept
         runtime, root = self.settings.runtime_root, Path(ctx.root or "")
         try:
@@ -187,7 +193,12 @@ class TogetherMixin:
         """The temporary copy made and their work brought in, in a thread (`together.tried`); where
         nothing clashes, the project's tests run in it; and it removed in any case - after the
         thread is over, also on the turn's Stop (nothing is written after it is gone), and after
-        what was killed in it is gone (`_together_gone`) - however many Stops come meanwhile."""
+        what was killed in it is gone (`_together_gone`) - however many Stops come meanwhile.
+        The answer says not complete where the project is too big for a copy, a file cannot be
+        read, none of an agent's work could be brought in, or the project has no test command to
+        run; conflict, with no test run, where a file does not go together; else the verdict of
+        the tests, with the end of the failing output on red. A Stop that comes while the copy is
+        being removed stops the turn."""
         name = f"together-{uuid.uuid4().hex[:12]}"
         job = asyncio.ensure_future(
             asyncio.to_thread(
@@ -247,11 +258,12 @@ class TogetherMixin:
     ) -> tuple[list[Row], list[tuple[str, str]]]:
         """The project's test runs (`proof.test_runs`) run in the temporary copy, each as
         run_checks runs it (`_tests_of`'s way, no run on record standing for it: the work is
-        another's): to its own limit, a saved command no Always rule covers on its card below Full
-        auto, none while the user is away (`_runs_unasked`) - on a pass of its own (`Proof.place`:
-        its runs on record aside, `ledger.ASIDE_CALL`), none of the turn's. Its user's "Stop this
-        check" stops the run going and starts no more (`_together_held`). Their rows, and each
-        failed run's command and output."""
+        another's): until it ends (no time limit but the app's Longest command, where one is
+        set), a saved command no Always rule covers on its card below Full auto, with no card of
+        the level's while the user is away (`_runs_unasked`) - on a pass of its own
+        (`Proof.place`: its runs on record aside, `ledger.ASIDE_CALL`), none of the turn's. The
+        user's "Stop this check" stops the run going and starts no more (`_together_held`). The
+        result is their rows, and each failed run's command and output."""
         held, rows, failed = Proof(place=made.workspace()), [], []
         self._together_held[ctx.run_id] = held
         try:

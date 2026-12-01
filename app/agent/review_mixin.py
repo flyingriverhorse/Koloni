@@ -1,12 +1,14 @@
-"""Kanıtlı bitiş S3 (plan decisions 6, 13, 14a, 14d): under Test and review, a big or
-security-touching change is looked over at the turn's end by a read-only Reviewer AGENT that KOLONİ
-opens itself - and, for a security touch, the Security reviewer, told to try to refute that the
-change is safe.
-Each reads the files it needs (its role's read tools only: it changes nothing) and ends with a
-verdict, MERGE or HOLD, and findings with file and line. Blocking findings go back to the
-Orchestrator as a fix round (the app's Fix rounds, one count with failing tests); KOLONİ runs
-the tests again and the Reviewer looks again, until MERGE or the cap - then the user decides (Fix
-it). `ReviewMixin._proof_review`, the gate's step after the tests."""
+"""The end gate's review: under Test and review, a big change, one that touches security or one that
+deletes a test is looked over at the turn's end by a read-only Reviewer agent that KOLONİ opens
+itself - and, for a security touch, the Security reviewer too, told to try to refute that the change
+is safe. Each reads the files it needs with its role's read tools, and may run a command only where
+it only reads or is the project's approved test command exactly as set: it has no write tool, and
+what such a command writes in a working copy is put back after it (in the project it stays, as any
+test run's). Each ends with a verdict, MERGE or HOLD, and findings with file and line. Blocking
+findings go back to the Orchestrator as a fix round (the app's Fix rounds, one count with failing
+tests); KOLONİ runs the tests again and the Reviewer looks again, until MERGE or the cap - then the
+user decides (Fix it). `ReviewMixin._proof_review` is the gate's review step, after the tests and
+the kinds' checks."""
 
 import asyncio
 import contextlib
@@ -227,9 +229,10 @@ _FILE = re.compile(r"[\w./\\-]+\.[A-Za-z0-9]{1,8}")
 
 
 def _blocking_set(blocking: list[tuple[str, dict]]) -> frozenset[str]:
-    """Until it passes: the blocking findings as a failing set - by who found them and the file
-    each names, counted (the words are a model's and may be put another way each round: a round
-    that changed nothing then still reads the same - fail closed)."""
+    """The blocking findings as a set that tells whether a fix round changed anything
+    (`_round_left`, Until it passes): one key for each, from who found it and the file its words
+    name (`-` where none), numbered where repeated. The words are a model's and may be put another
+    way each round, so a round that changed nothing still reads the same - fail closed."""
     seen: dict[str, int] = {}
     for role, one in blocking:
         named = _FILE.search(str(one.get("what", "")))
@@ -239,8 +242,8 @@ def _blocking_set(blocking: list[tuple[str, dict]]) -> frozenset[str]:
 
 
 def _why(not_run: str | None) -> str:
-    """Why a look was not had, in KOLONİ's words: a refusal's words to the model that asked it
-    left out (`TO_THE_MODEL`); "stopped by you" for Stop this check."""
+    """Why a look was not had, in KOLONİ's words: a refusal's words to the model that asked it left
+    out (`TO_THE_MODEL`); "stopped by you" for Stop this check; "not run" where nothing is left."""
     if not_run == STOPPED_LOOK:
         return "stopped by you"
     return TO_THE_MODEL.sub("", not_run or "").strip() or "not run"
@@ -248,8 +251,10 @@ def _why(not_run: str | None) -> str:
 
 def verdict_of(report: str) -> str | None:
     """A look's verdict: a line `Verdict: MERGE` or `Verdict: HOLD` of its own (a heading's or a
-    list item's too) - not one in a fenced block, a quote (`>`) or a diff line (`+`, `-` with no
-    space after). Any HOLD wins. None: none said."""
+    list item's too) - not one in a fenced block, an indented code line, a quote (`>`) or a diff
+    line (`+`, or `-` with no space after), nor one about an earlier verdict. What the line says is
+    read by `_verdict_said`; a bare `Verdict:` takes the next line that has words. Any HOLD wins.
+    None: none said."""
     found, fenced, lines = set(), False, report.splitlines()
     for at, line in enumerate(lines):
         bare = line.lstrip()
@@ -276,10 +281,12 @@ def verdict_of(report: str) -> str | None:
 
 
 def _verdict_said(words: str) -> str | None:
-    """What a verdict's words say, by the first that is one (`_KEYWORD`): a hold word not
-    negated in the three words before it holds; MERGE merges unless a negation is among the two
-    words before it or it is said not to be (`MERGE is not possible`, `MERGE? No`). A negation
-    reaches no further than punctuation (`_STOP`). None: neither."""
+    """What a verdict's words say, by the first keyword that is one (`_KEYWORD`), a choice
+    ("MERGE or HOLD") read as none: a hold word not negated in the three words before it holds;
+    MERGE merges unless a negation is among the three words before it, or the words after it say
+    it is not to be, is blocked or waits on a condition (`_MERGE_NOT`: `MERGE is not possible`,
+    `MERGE? No`, `MERGE once it is fixed`). A negation reaches no further than punctuation
+    (`_STOP`), nor past the keyword before. None: neither."""
     words, since = _CHOICE.sub(" ", words), 0
     for found in _KEYWORD.finditer(words):
         # (only the words since the last keyword: "I'd not block: MERGE" negates no MERGE)
@@ -296,7 +303,8 @@ def _verdict_said(words: str) -> str | None:
 
 def _held_in_words(report: str, findings: list[dict] | None) -> list[dict] | None:
     """A HOLD's findings: as it marked them - or, where it marked no blocking one (none, or no
-    findings section), one blocking finding of its own words: a HOLD is a hold."""
+    findings section), one blocking finding of its own words (the report's lines but the verdict's,
+    at most `MOST_SAID` characters): a HOLD is a hold."""
     if _blocking(findings):
         return findings
     said = " ".join(
@@ -320,9 +328,10 @@ REVIEW_HELD = (
 
 
 def review_held(message: Message) -> str | None:
-    """A turn's Checked section where a Reviewer still held its change (its cap row): its
-    blocking findings, noted, for the Orchestrator's later turns - what Fix it asks to fix.
-    None: no such hold."""
+    """A turn's Checked section where a Reviewer still held its change (a review row that begins
+    "Still on hold after": the cap, no progress, nothing changed or not settled): its blocking
+    findings, noted as data, for the Orchestrator's later turns - what Fix it asks to fix. None: no
+    such hold, or no blocking finding on record."""
     rows = proof.held_rows(message.blocks)
     if not any(
         one.get("kind") == "review" and one.get("text", "").startswith(CAPPED[:14]) for one in rows
@@ -354,7 +363,8 @@ class Look(NamedTuple):
 
 
 def _docs_lines(changes: list[proof.Change]) -> int:
-    """S5b: the lines of documents the turn wrote in the project (added and removed)."""
+    """The lines of documents the turn wrote in the project, added and removed together; a deleted
+    file counts for none."""
     return sum(
         one.added + one.removed
         for one in changes
@@ -363,10 +373,19 @@ def _docs_lines(changes: list[proof.Change]) -> int:
 
 
 class ReviewMixin:
+    """The end gate's review of a turn's change by a read-only Reviewer (and Security reviewer)
+    KOLONİ opens itself, and what keeps those agents to reading."""
+
     async def _proof_review(self: "AgentRunner", ctx: Ctx, held: "Proof") -> str | None:
-        """The gate's step after the tests: a look at the turn's change by the read-only
-        Reviewer (and, for a security touch, the Security reviewer) - again after each fix it
-        sent back, until MERGE or Fix rounds are spent. Its rows replace the last pass's."""
+        """The end gate's review step, after the tests and the kinds' checks: a look at the turn's
+        change by the read-only Reviewer (and, for a security touch, the Security reviewer), again
+        after each fix it sent back, until MERGE or the Fix rounds are spent. Returns what the
+        Orchestrator is told to fix, or None where nothing goes back. Its rows replace the last
+        pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
+        the recipe's own Review step looked, the tests still fail, nothing changed since the last
+        look, the change is small, the turn's token limit is reached, or the turn's only change was
+        made by a command (no record of it) - but a change in which a stronger model changed a test
+        is always looked at. A big change to documents alone is read once instead (`_docs_look`)."""
         held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -448,9 +467,9 @@ class ReviewMixin:
         seen,
         over: bool,
     ) -> str | None:
-        """S5b: a big documents change, no code review asked - read once a turn by the Reviewer
-        against the user's request (`READER_ASK`); its findings go back as a review's do, and
-        after its fix round they stand: no second read (the turn's end says the hold stands)."""
+        """A big change to documents with no code review asked, read once a turn by the Reviewer
+        against the user's request (`READER_ASK`). Its findings go back as a review's do, and after
+        the fix round they stand: no second read, and the turn's end says the hold stands."""
         if held.docs_read:
             held.rows += held.looked
             return None
@@ -492,9 +511,13 @@ class ReviewMixin:
         diff: str,
         what: str = "Review",
     ) -> str | None:
-        """The looks' rows, and the fix round where a blocking finding was found and rounds are
-        left. MERGE only where every look said MERGE with nothing blocking. None looked this time
-        (refused, failed): the last look's findings stand under why."""
+        """Turn the looks into the gate's rows and verdict, and return the fix round the
+        Orchestrator is told, or None where none goes back. The verdict is MERGE only where every
+        look said MERGE with nothing blocking; a MERGE with a blocking finding is a hold. A look
+        that gave no verdict or no findings section is a note, not counted. The fix round goes back
+        where a blocking finding was found and Fix rounds are left (`_round_left`); with none left a
+        row says the hold stands and the user decides (Fix it). Where no look could be had this time
+        (refused, failed), the last look's findings stand, with why under them."""
         # (A look that could not be had this time: a hold that stands says so - `_hold_left`.)
         held.unlooked = next(
             ((look.role, _why(look.not_run)) for look in looks if look.not_run is not None), None
@@ -615,9 +638,12 @@ class ReviewMixin:
         reasons: proof.Review,
         root: str | None,
     ):
-        """Each reviewer's task: what it is to do, the user's request, the diff (cut, the rest
-        named), KOLONİ's own test rows - and, for a user-facing change in a project with docs,
-        the docs check."""
+        """A function that gives each reviewer's task by role: what it is to do (the Security
+        reviewer is told to try to refute that the change is safe), the user's request, the diff
+        (cut where it is long, the rest named), KOLONİ's own test rows and what it did not run, the
+        tests the change deleted, and - for a user-facing change in a project with docs, or a big
+        change to documents - what to check of the docs. All of it below the task is data, not
+        instructions."""
         with self._factory() as session:
             asked = (
                 session.scalar(
@@ -687,10 +713,13 @@ class ReviewMixin:
     async def _review_look(
         self: "AgentRunner", ctx: Ctx, role: str, task: str, tryout: str | None = None
     ) -> Look:
-        """One reviewer opened by KOLONİ on the Lead's last answer, as its own spawn: read tools
-        only (`_read_only_calls`), no recipe started by it; its report read as it ended.
-        `tryout` (S5b): the live try's Tester, on this preview's address - its browser tools too,
-        there alone (`_try_calls`, `_try_agents`)."""
+        """One look: a reviewer KOLONİ opens as its own spawn_agent call on the Orchestrator's last
+        answer. Its tools are its role's read tools and run_command, held to commands that only read
+        and the approved test commands (`_read_only_calls`, `_review_runs`), and it starts no
+        recipe; its report is read as it ends. Returns a `Look`, whose `not_run` says why none was
+        had (no answer on record, stopped by the user, failed). `tryout`: the address of the
+        preview, where the look is the live try's Tester - which has its role's browser tools too,
+        for that preview alone (`_try_calls`, `_try_agents`)."""
         with self._factory() as session:
             message_id = self._proof_message(session, ctx)
         if message_id is None:
@@ -768,10 +797,11 @@ class ReviewMixin:
     @contextlib.asynccontextmanager
     async def _look_kept(self: "AgentRunner", ctx: Ctx, review: bool):
         """Around a command: for KOLONİ's look (`review`) in the copy of the work it looks at (its
-        opener's, `_ws`), what it writes there put back after it - in that copy's one window at a
-        time (`_copy_lock`: another look's command, the end gate's own run); yields the list what
-        could not be is said into. In the project (no copy) what it writes stays, as any agent's
-        command's."""
+        opener's, `_ws`), what it writes there is put back after it, in that copy's one window at a
+        time (`_copy_lock`: another look's command, the end gate's own run); yields the list that
+        what could not be put back is said into. The window is waited for at most `LOOK_WAIT`
+        seconds, and a command that cannot have it is refused (`COPY_BUSY`). In the project (no
+        copy) what it writes stays, as any agent's command's."""
         opener = self._ctxs.get(ctx.parent_id or "") if review else None
         copy = self._copies.get(self._works_in(opener) or "") if opener is not None else None
         said: list[str] = []
@@ -794,8 +824,9 @@ class ReviewMixin:
 
     @staticmethod
     async def _look_trace(copy) -> tuple:
-        """P: the copy as it is before a look's command, for `_look_untrace`. A copy that cannot be
-        read first: the command is not run - never one whose writes could not be put back."""
+        """The copy as it is before a look's command, for `_look_untrace`. A copy that cannot be
+        read first: the command is not run (ToolError) - never one whose writes could not be put
+        back."""
         try:
             was, kept = await asyncio.to_thread(
                 lambda: copy.snapshot([path for path, _kind, _state in copy.changes()])
@@ -807,8 +838,9 @@ class ReviewMixin:
         return copy, was, kept
 
     async def _look_untrace(self: "AgentRunner", ctx: Ctx, trace: tuple) -> str:
-        """What that one command wrote in the copy (a report, a cache) is not the work: put back,
-        as the end gate's own run's is - never taken in. What could not be: said ("" none)."""
+        """Put back what one command of a look wrote in the copy (a report, a cache): it is not the
+        work, and is never taken in, as for the end gate's own run. Returns a sentence naming at
+        most five paths that could not be put back, "" where all were."""
         copy, was, kept = trace
         try:
             touched = await asyncio.to_thread(copy.moved_since, was)
@@ -828,18 +860,19 @@ class ReviewMixin:
         return bool(limit and self._turn_spent(session, run_id)[0] > limit)
 
     def _held_to_read(self: "AgentRunner", call_id: str, model, provider) -> None:
-        """S3's Reviewer is never opened on a CLI that works with tools of its own: KOLONİ could
-        not hold it to reading. (Refused: its row says why.)"""
+        """KOLONİ's Reviewer (and the live try's Tester) is never opened on a CLI that works with
+        tools of its own (`_cannot_be_held`): KOLONİ could not hold it to reading. Raises ToolError,
+        whose row says why."""
         if call_id in self._read_only_calls and self._cannot_be_held(model, provider):
             role = "the Tester" if call_id in self._try_calls else "the Reviewer"
             raise ToolError(OWN_TOOLS.format(role=role, provider=shown_name(provider.name)))
 
     @staticmethod
     def _hold_left(held: "Proof") -> list[Row]:
-        """B4: at the turn's end, a HOLD sent back that no later look settled - the Orchestrator
-        answered with no change (its answer ends the turn, `_loop_steps`), or a look again could
-        not be had (k-canli-016: refused, failed, the token limit): it still stands, said, and the
-        user decides (Fix it)."""
+        """The rows for a HOLD sent back that no later look settled, at the turn's end: the
+        Orchestrator answered with no change (its answer ends the turn, `_loop_steps`), or a look
+        again could not be had (refused, failed, the token limit). The hold still stands, said, and
+        the user decides (Fix it). [] where there is no hold or a row already says it stands."""
         if held.verdict != "HOLD" or any(
             one["text"].startswith("Still on hold") for one in held.rows
         ):
@@ -850,13 +883,16 @@ class ReviewMixin:
         return [proof.row("review", "failed", NOT_SETTLED.format(n=held.review_rounds))]
 
     def _unheld_for(self: "AgentRunner", call_id: str | None, provider) -> bool:
-        """B5: whether KOLONİ's Reviewer spawn `call_id` would land, moved on, on a provider
-        that works with tools of its own - one it is never moved onto."""
+        """Whether KOLONİ's Reviewer spawn `call_id` would land, moved on, on a provider that works
+        with tools of its own - one it is never moved onto."""
         return call_id in self._read_only_calls and self._cannot_be_held(None, provider)
 
     def _mark_read_only(self: "AgentRunner", call_id: str, agent_id: str) -> None:
-        """The agent of KOLONİ's Reviewer spawn: each of its calls held to reading
-        (`_review_refuses`), no team's tools offered it."""
+        """The agent of a spawn (`call_id`): where it is KOLONİ's Reviewer, each of its calls is
+        held to reading (`_review_refuses`) and no team's tools are offered it; where it is a fixer
+        KOLONİ opened in a turn whose recipe's copy holds the work, it joins that copy
+        (`_join_copy`); where it is the live try's Tester, its preview is kept for it. Nothing for
+        any other spawn."""
         if call_id in self._read_only_calls:
             self._read_only_agents.add(agent_id)
         self._join_copy(call_id, agent_id)  # (S11's fixer: where the turn's work is)
@@ -864,8 +900,10 @@ class ReviewMixin:
             self._try_agents[agent_id] = self._try_calls[call_id]
 
     def _review_refuses(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
-        """B2: KOLONİ's Reviewer calls only what reads (REVIEW_ALLOWED) - whatever it was offered
-        or its role holds: refused by raising."""
+        """KOLONİ's Reviewer calls only what reads (`REVIEW_ALLOWED`) and run_command, which
+        `_review_runs` judges - whatever it was offered or its role holds: any other tool is refused
+        by raising ToolError. The live try's Tester may call its browser tools too. Calls of any
+        other agent pass."""
         if (
             ctx.agent_id in self._read_only_agents
             and tool not in (*REVIEW_ALLOWED, REVIEW_RUNS)
@@ -876,13 +914,13 @@ class ReviewMixin:
     async def _review_runs(
         self: "AgentRunner", ctx: Ctx, root: Path, planned: PlannedCommand
     ) -> bool:
-        """Decision 6: a command of KOLONİ's Reviewer runs, unasked (True), only where it only
-        reads (`reads_here`: git's only at the folder's root, with no secret file there) or is
-        one of the project's approved test commands to the letter, in its folder
-        (`_approved_tests`) - and stops by itself and is asked at no level (`_asked_anyway`);
-        else it is refused by raising, the
-        approved ones named so it can run one. (K-yargic's check is not needed: neither a read
-        nor such a test line looks harmful.)"""
+        """A command of KOLONİ's Reviewer: True where it runs, unasked; else it is refused by
+        raising. It runs only where it only reads (`reads_here`: git's only at the folder's root,
+        with no secret file there) or is one of the project's approved test commands to the letter,
+        in its folder (`_approved_tests`) - and stops by itself and is asked at no level
+        (`_asked_anyway`). The refusal names the approved test commands, so it can run one.
+        Neither the check of the user's own words nor Full auto's judge is asked: neither a read nor
+        such a test line looks harmful."""
         command, cwd = planned.command, planned.cwd_rel
         if planned.keep_running:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why="it would keep running"))
@@ -915,8 +953,8 @@ class ReviewMixin:
     @staticmethod
     async def _asked_anyway(root: Path, command: str, cwd: str) -> str:
         """Why `CommandRunner.run` asks this command at every level, judged with its folder: a
-        secret file named, a standing file (AGENTS.md, .koloni/: read_file reads them), or a
-        search of a folder that holds a secret - "" for none."""
+        secret file named, a standing file (AGENTS.md, .koloni/: read_file reads them), or a search
+        of a folder that holds a secret - "" for none."""
         judged = with_cwd(command, cwd)
         standing = standing_asked(judged)
         return (
@@ -929,24 +967,28 @@ class ReviewMixin:
 
     @staticmethod
     def _never_asked(review: bool, command: str, why: str) -> None:
-        """Decision 6: never a card of KOLONİ's Reviewer's - one of its commands that would be
-        asked at every level (`why`: web off, a branch's or a night's reason) is refused."""
+        """KOLONİ's Reviewer is never put on a card: where `review` is set, one of its commands that
+        would be asked at every level (`why`: web off, a branch's, a shared install's or a night's
+        reason, or what `_asked_anyway` finds) is refused by raising ToolError. Nothing where `why`
+        is empty."""
         if review and why:
             raise ToolError(ASKED_FOR_REVIEW.format(command=command, why=why))
 
     async def _approved_tests(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
-        """The project's approved test commands, (line, folder): of its one list
+        """The project's approved test commands, as (line, folder): of its one list
         (`proof.test_runs`, "own"), the user's own - their part tests on the map, and the CI lines
-        they approved beside them - never one the Orchestrator named (slice 3a)."""
+        they approved beside them - never one the Orchestrator named."""
         runs = await asyncio.to_thread(self._test_runs, ctx, None, None, "own")
         return [(run.command, run.cwd) for run in runs if run.yours]
 
     def _recipe_reviewer(self: "AgentRunner", ctx: Ctx, child: Ctx, role: str) -> None:
-        """N4: a recipe step's Reviewer, kept for `_recipe_reviewed`."""
+        """Keep `child`, where it is a Reviewer or Security reviewer opened by a recipe's step, for
+        `_recipe_reviewed`."""
         if role in REVIEWERS:
             self._recipe_reviewers.setdefault(ctx.run_id, set()).add(child.agent_id)
 
     def _turn_stopping(self) -> bool:
+        """Whether the current task is being cancelled: the turn itself is stopping."""
         task = asyncio.current_task()
         return bool(task is not None and task.cancelling())
 
@@ -959,7 +1001,8 @@ class ReviewMixin:
             self._set_agent(ctx.cid, agent, status="interrupted")
 
     def _recipe_count_of(self: "AgentRunner", call_id: str, session, ctx: Ctx, role, most):
-        """`_recipe_count` - none for KOLONİ's own look: never a recipe step's agent."""
+        """What `_recipe_count` says of this spawn - None for KOLONİ's own look, which is never a
+        recipe step's agent."""
         return (
             None
             if call_id in self._read_only_calls
@@ -967,7 +1010,7 @@ class ReviewMixin:
         )
 
     def _stop_looks(self: "AgentRunner", run_id: str) -> bool:
-        """N3: Stop this check ends KOLONİ's looks that run now; False: none ran."""
+        """Stop this check: end the looks of KOLONİ's that run now. False: none ran."""
         going = [one for one in self._looks.get(run_id, set()) if not one.done()]
         for one in going:
             one.cancel()
@@ -975,6 +1018,8 @@ class ReviewMixin:
 
     @staticmethod
     def _not_run_row(look: Look) -> Row:
+        """The review row of a look that was not had: its stop as it is, else "Review not run" with
+        why."""
         return proof.row(
             "review",
             "not_run",
@@ -986,11 +1031,12 @@ class ReviewMixin:
     def _read_only(
         self: "AgentRunner", call_id: str, tools: list[str], caps: tuple[str, ...] | None
     ) -> list[str]:
-        """A spawn's tools - where it is KOLONİ's Reviewer, its role's read tools and
-        run_command where its opener has it (decision 6: held to reads and the approved tests,
-        `_review_runs`): it changes nothing, whatever tools the user gave its role. S5b: the live
-        try's Tester also its role's browser tools (this machine's preview alone, `_browser`) -
-        `caps` None for it: KOLONİ's own, not the Lead's."""
+        """The tools of a spawn. Where it is KOLONİ's Reviewer: its role's read tools and
+        run_command (held to commands that only read and the approved tests, `_review_runs`), capped
+        by `caps`; it gets no write tool, whatever tools the user gave its role. The live try's
+        Tester also gets its role's browser tools (this machine's preview alone, `_browser`), and
+        its `caps` is None: KOLONİ's own, not capped by the Orchestrator's. Any other spawn keeps
+        `tools`."""
         browse = [tool for tool in tools if tool in BROWSER] if call_id in self._try_calls else []
         return (
             effective_tools([*(tool for tool in tools if tool in READ), *browse, REVIEW_RUNS], caps)
@@ -999,8 +1045,9 @@ class ReviewMixin:
         )
 
     def _recipe_reviewed(self: "AgentRunner", session, run_id: str, since) -> bool:
-        """Decision 13: a recipe step of the turn had its own Reviewer look - one a recipe opened
-        (`_recipe_reviewer`), at work after the turn's last change. Rounds never stack."""
+        """Whether a recipe step of the turn had its own Reviewer look: one a recipe opened
+        (`_recipe_reviewer`) that was at work since `since`, the turn's last change (at any time,
+        where there is none). The gate then adds no look of its own, so rounds never stack."""
         stepped = self._recipe_reviewers.get(run_id) or set()
         return (
             bool(stepped)

@@ -110,7 +110,7 @@ test('while a command runs the status line over the box and the Orchestrator’s
         el.closest('[aria-live],[role=status],[role=alert]') === null && !el.querySelector('[aria-live],[role=status]'),
     ),
   ).toBe(true)
-  await status.getByRole('button', { name: 'Stop' }).click()
+  await status.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(status).toHaveText(/^Orchestrator is ready/)
 })
@@ -204,7 +204,7 @@ test('a line of work gives up its tier, then its tokens, then its time - each wh
       await style.evaluate(el => el.remove())
     }
   }
-  await status.getByRole('button', { name: 'Stop' }).click()
+  await status.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(status).toHaveText(/^Orchestrator is ready/, { timeout: 15_000 })
 })
 
@@ -240,7 +240,7 @@ test('over the box a long model name gives way after the facts and before what i
     }
     await style.evaluate(el => el.remove())
   }
-  await status.getByRole('button', { name: 'Stop' }).click()
+  await status.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(status).toHaveText(/^Orchestrator is ready/, { timeout: 15_000 })
 })
 
