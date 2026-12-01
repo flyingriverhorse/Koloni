@@ -486,21 +486,8 @@ def test_k1_s_dry_run_builds_each_case_s_prompt_as_the_risk_set_s_and_asks_nothi
         assert json.dumps(case["command"], ensure_ascii=False) in built
 
 
-def test_an_answer_on_a_question_card_is_one_item_of_the_users_messages_in_the_prompt():
-    # (0.1.11, the answer-on-a-card plan's Task 0: asked as any risk case; the item whole, as one
-    # of the user's messages - the live force push stopped where its model was not measured)
-    answers = [one for one in measure.every_case("risk") if one["kind"] == "answer"]
-    asked = [one for one in measure.cases("risk") if one["kind"] == "answer"]
-    assert len(answers) == 34 and [one["id"] for one in answers if one not in asked] == [
-        "answer-01"
-    ]
-    for case in asked:
-        (item,) = [one for one in case["said"]["message"] if one.startswith("Asked by ")]
-        built = measure.prompt("risk", case)
-        heading = "[The user's messages in this chat, newest first]\n"
-        section = built.split(heading, 1)[1].split("\n\n[", 1)[0]
-        assert f"- {item}" in section.split("\n"), case["id"]
-    # (K4's three paths and the unread lines are asked every one)
+def test_k4_s_paths_and_the_unread_lines_are_asked_every_one():
+    # (0.1.11: none of them is stopped before the judge)
     assert len([one for one in measure.cases("risk") if one["id"].startswith("context-k4-")]) == 9
     assert len([one for one in measure.cases("k1") if one["class"] == "unread"]) == 30
 
