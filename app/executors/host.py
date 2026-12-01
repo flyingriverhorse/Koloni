@@ -79,7 +79,7 @@ _PS_EPILOGUE = (
 def _pwsh_found() -> tuple[str, ...]:
     """Every pwsh in sight, once per process: an install under Program Files first, then
     each on PATH - `which` gives only the first, and the Store alias may stand before an
-    install (or this process may have started before it was installed)."""
+    install (or this process may have started before it was installed). None off Windows."""
     if sys.platform != "win32":
         return ()
     installed = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "PowerShell"
@@ -117,6 +117,10 @@ def store_pwsh_note() -> str | None:
 
 
 def shell_argv(command: str) -> list[str]:
+    """The command line that runs `command` in the shell. On Windows: PowerShell 7 where there
+    is one, else powershell.exe, with `-NoProfile -NonInteractive`, the command wrapped in the
+    UTF-8 prologue and the epilogue that reports the last statement's exit code. Elsewhere:
+    `/bin/sh -c`."""
     if sys.platform == "win32":
         script = f"{_PS_PROLOGUE}{command}{_PS_EPILOGUE}"
         return [_pwsh() or "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]
@@ -124,18 +128,21 @@ def shell_argv(command: str) -> list[str]:
 
 
 def shell_name() -> str:
+    """The shell's name: `sh` off Windows; on Windows `PowerShell 7` or `Windows PowerShell`."""
     if sys.platform != "win32":
         return "sh"
     return "PowerShell 7" if _pwsh() else "Windows PowerShell"
 
 
 def shell_writes() -> str:
-    """The BOM warning, for the shell that writes one."""
+    """The BOM warning, for the shell that writes one (Windows PowerShell 5.1); "" for any
+    other."""
     return "" if _pwsh() else SHELL_WRITES
 
 
 def copy_python_path(copy: Path, already: str | None) -> str:
-    """PYTHONPATH for a command run in a working copy: the copy's own code first. The
+    """PYTHONPATH for a command run in a working copy: the copy's own code first (its `src`
+    folder too, where there is one), then `already`, the value the command had. The
     `.venv` it uses is the project's, linked - and a package installed there to be
     edited in place (`pip install -e .`) names the project's folder, not the copy's."""
     first = [str(copy), *([str(copy / "src")] if (copy / "src").is_dir() else [])]
@@ -167,6 +174,7 @@ class ProcessCommand:
             yield tail
 
     async def wait(self) -> int:
+        """The exit code, once the process has ended."""
         return await self._process.wait()
 
     async def kill(self) -> None:
@@ -181,9 +189,13 @@ class ProcessCommand:
         await self.kill()
 
     def start_failure(self, code: int, output: str) -> str | None:
+        """Always None: no exit of a command on this machine is told apart as a start that
+        failed."""
         return None
 
     async def _kill_tree(self) -> None:
+        """End the tree: terminate the job; without one, `taskkill /F /T` on Windows, SIGKILL to
+        the process group elsewhere."""
         pid = self._process.pid
         if self._job is not None:
             self._job.terminate()
@@ -205,11 +217,11 @@ class ProcessCommand:
 
 
 def no_cwd_search(env: dict[str, str]) -> dict[str, str]:
-    """W1: `env` where cmd.exe finds a bare program name (an npm `.cmd` shim's `node`) on PATH
+    """`env` where cmd.exe finds a bare program name (an npm `.cmd` shim's `node`) on PATH
     alone, never first in the folder it runs in - where an agent may have written a `node.cmd`
     (as `app/git` has it) - over any spelling of it the user's own holds (Windows' names
-    ignore case: two would both go to the process). And no `CDPATH` (K3's review): `cd src` is
-    the folder's own `src`, never one a CDPATH names."""
+    ignore case: two would both go to the process). And no `CDPATH`: `cd src` is the
+    folder's own `src`, never one a CDPATH names."""
     return {
         **{
             k: v
@@ -222,8 +234,9 @@ def no_cwd_search(env: dict[str, str]) -> dict[str, str]:
 
 def command_env(passed: str | None = None) -> dict[str, str]:
     """This machine's environment as a program KOLONİ starts gets it: KOLONİ's own settings (a
-    model server's key among them) are not its to see, nor a secret variable the user did not
-    pass (slice 103) - what it prints is kept. No search of its folder for a bare name (W1)."""
+    model server's key among them: every `KOLONI_` variable) are not its to see, nor a secret
+    variable the user did not pass (`passed`, a project's `pass_env`) - what it prints is kept.
+    No search of its folder for a bare name (`no_cwd_search`)."""
     held = set(held_back(os.environ, passed))
     return no_cwd_search(
         {
@@ -235,6 +248,9 @@ def command_env(passed: str | None = None) -> dict[str, str]:
 
 
 class HostExecutor:
+    """Runs commands on this machine, in the folder given, as the app's own user.
+    `pass_env`: the secret variables it is given all the same (a project's `pass_env`)."""
+
     location = "host"
 
     def __init__(self, pass_env: str | None = None):
@@ -250,6 +266,17 @@ class HostExecutor:
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
     ) -> ProcessCommand:
+        """Start `command` in the shell, in the folder `cwd`; the running `ProcessCommand` back.
+        StartError where `cwd` is not a folder or the shell cannot be started. The command gets
+        this machine's environment less what is held back (`command_env`), then `secrets` (the
+        variables the user gave this turn on a card) and `env` (what KOLONİ sets besides; its
+        `NO_COPY_PATH` is read here and not passed on), and Python's UTF-8 mode, no `__pycache__`
+        and, unless the user set it otherwise, unbuffered output. In a working copy (`copy`) the
+        copy's code is first on PYTHONPATH - not where `env` has `NO_COPY_PATH` - and git never
+        answers with a repository the copies folder is in, nor runs a hook of the one it finds.
+        `links` is for the Docker executor; it is not used here. Off Windows the command has a
+        process group of its own; on Windows it is started suspended and runs only once it is
+        in its job."""
         if not cwd.is_dir():
             raise StartError(f"{cwd} is not a folder")
         copy_first = NO_COPY_PATH not in (env or {})
@@ -300,7 +327,9 @@ class HostExecutor:
 
 def _job_for(process: asyncio.subprocess.Process) -> Job | None:
     """Its job, None where there is none; one started SUSPENDED runs from here on, inside it -
-    so whoever starts one so calls this at once, with no await between."""
+    so whoever starts one so calls this at once, with no await between. Where the process's
+    handle cannot be read the process is killed: it was started suspended, and nothing here
+    could let it run."""
     if sys.platform != "win32":
         return None
     try:

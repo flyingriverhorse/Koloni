@@ -19,12 +19,16 @@ STATUS_TTL_SECONDS = 10.0
 
 @dataclass(frozen=True)
 class DockerStatus:
+    """Whether a Docker daemon answers (`available`) and, where not, why (`error`)."""
+
     available: bool
     error: str | None
 
 
 async def _exec(argv: list[str], timeout: float) -> tuple[int, str]:
-    """Run a short docker CLI call; returns (exit code, combined output)."""
+    """Run a short docker CLI call; returns (exit code, combined output).
+    After `timeout` seconds the call is killed and TimeoutError raised; OSError where it cannot
+    be started."""
     process = await asyncio.create_subprocess_exec(
         *argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
     )
@@ -40,12 +44,15 @@ _cached: tuple[float, DockerStatus] | None = None
 
 
 def forget_status() -> None:
+    """Drop the cached Docker status, so the next `docker_status` asks again."""
     global _cached
     _cached = None
 
 
 async def docker_status() -> DockerStatus:
-    """Whether a Docker daemon answers; cached briefly because the UI polls it."""
+    """Whether a Docker daemon answers; cached briefly (`STATUS_TTL_SECONDS`) because the UI
+    polls it. Where it does not, the status says why: the docker command was not found, it did
+    not answer in 5 s, it could not be run, or Docker is not running."""
     global _cached
     if _cached and time.monotonic() - _cached[0] < STATUS_TTL_SECONDS:
         return _cached[1]
@@ -69,6 +76,7 @@ async def docker_status() -> DockerStatus:
 
 
 def container_name(command_id: str) -> str:
+    """The name of the container of the command `command_id`: `CONTAINER_PREFIX` and its id."""
     return f"{CONTAINER_PREFIX}{command_id}"
 
 
@@ -85,15 +93,19 @@ def docker_argv(
     named: tuple[str, ...] = (),
     env: Mapping[str, str] | None = None,
 ) -> list[str]:
-    """`root`: what the container gets as its /workspace - the project folder, or an
+    """The `docker run` command line for one command, as a list.
+    `root`: what the container gets as its /workspace - the project folder, or an
     agent's working copy instead of it. `links`: the copy's linked dependency folders,
     each mounted from where it really is (a junction leads nowhere in the container);
     nothing else of the project is mounted then. `cwd` in one of those is where that is
     mounted; StartError for a folder that is not in the container at all. `hidden`: the
     secret files and folders in those, each with `empty`'s empty one of its kind mounted
-    over it, read-only (slice 104). `named`: the variables it gets from the client's own
-    environment, by name only (slice 91); `env`: what KOLONİ sets besides, no secret, with its
-    value (S6: its test runs' processes)."""
+    over it, read-only; one that is in no mounted folder, or with no `empty`, is not covered.
+    `named`: the variables it gets from the client's own environment, by name only; `env`:
+    what KOLONİ sets besides, no secret, with its value (its test runs' processes). The
+    container is removed when it ends (`--rm`) and has no network unless `network` (then
+    `bridge`). Where the system has user ids, it runs as the user that runs KOLONİ, with
+    `/tmp` as its home."""
     places = {"": root, **{f"/{at}": target for at, target in (links or {}).items()}}
 
     def inside(path: Path) -> str | None:
@@ -165,6 +177,8 @@ class DockerCommand(ProcessCommand):
         self._name = name
 
     async def _kill_tree(self) -> None:
+        """Kill the container by name (`docker rm -f` where that fails), then the client if it
+        still runs."""
         # Ending the client alone would leave the container running: stop the container.
         try:
             code, _ = await _exec(["docker", "kill", self._name], 15.0)
@@ -184,6 +198,8 @@ class DockerCommand(ProcessCommand):
             await self.kill()
 
     def start_failure(self, code: int, output: str) -> str | None:
+        """Why Docker could not start the container, from the last line of its `output`, if the
+        exit `code` is 125; else None: the command ran and failed."""
         # docker run exits 125 when Docker itself failed (mount refused, daemon error),
         # as opposed to the command running and failing.
         if code != 125:
@@ -194,6 +210,9 @@ class DockerCommand(ProcessCommand):
 
 
 class DockerExecutor:
+    """Runs each command in a fresh container (`docker run --rm`) of `image`, with the project
+    folder `root` at /workspace and a network only if `network`."""
+
     location = "docker"
 
     def __init__(self, root: Path, image: str, network: bool, empty: Path | None = None):
@@ -211,6 +230,15 @@ class DockerExecutor:
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
     ) -> DockerCommand:
+        """Start the command in a container; the running `DockerCommand` back.
+        Nothing here falls back to the host: if Docker cannot run it, nothing runs, and
+        StartError says why - Docker is not available, the image is not on this machine (the
+        message names `docker pull`), or `docker run` could not be started. The container gets
+        `copy` in place of the project folder where there is one, with `links` mounted from where
+        they really are. Where `empty` is set, each secret file and folder of that folder is
+        covered by an empty one, read-only. The variables of `secrets` reach `docker` in its
+        environment and its command line names them without their value; `env` is set in the
+        container with its values, but for `NO_COPY_PATH`, which only the host executor reads."""
         # Nothing here falls back to the host: if Docker cannot run it, nothing runs.
         status = await docker_status()
         if not status.available:
@@ -267,7 +295,8 @@ class DockerExecutor:
 
 
 async def kill_containers(command_ids: list[str]) -> None:
-    """Stop containers left running by commands a previous process did not finish."""
+    """Stop containers left running by commands a previous process did not finish.
+    It gives up at the first failure to run `docker` (a timeout too): the rest are not tried."""
     for command_id in command_ids:
         try:
             await _exec(["docker", "kill", container_name(command_id)], 15.0)
