@@ -209,10 +209,9 @@ def _taken_in_unpushed(
 ) -> list[str]:
     """Of the commits on the branch since it was made (`start..source`) that no branch of origin's
     holds (`origin`: as origin itself says, `_origin_holds`), those not made on it (`_made_on`; the
-    snapshot it began from,
-    KOLONİ's, aside): what came in from elsewhere - the user's branch or another merged in (by D2
-    or by its agent's own merge: a parent of it), fast-forwarded to, rebased onto, cherry-picked.
-    Their ids; Refused where git does not say (fails closed).
+    snapshot it began from, KOLONİ's, aside): what came in from elsewhere - the user's branch or
+    another merged in (by `merge_in` or by its agent's own merge: a parent of it), fast-forwarded
+    to, rebased onto, cherry-picked. Their ids; Refused where git does not say (fails closed).
     What an agent copies of such a commit into a commit of its own (an amend after a fast-forward,
     `reset --soft` and `commit -C`, `merge --squash`, `cherry-pick -n`) is made there to git, and
     some of those run unasked at Full auto: `_users_content` reads the pushed files themselves,
@@ -304,6 +303,7 @@ def unpushed_places(
 
 
 def _verified(project: Path, git: str, ref: str) -> bool:
+    """Whether git can resolve `ref` to an object (`rev-parse --verify`)."""
     return core._in(project, git, "rev-parse", "-q", "--verify", ref)[0] == 0
 
 
@@ -593,11 +593,11 @@ def push_one(
     remote-tracking ref of the repository's is read, `_origin_holds`): the user's own
     commits not pushed yet do not go up under it - nor, `start`, the commit the branch was made
     from (a local branch of theirs it left since) - nor what the branch took in that origin does not
-    hold (`_taken_in_unpushed`, of `source`: the branch's own tip, where `tip` is its share - W-1,
+    hold (`_taken_in_unpushed`, of `source`: the branch's own tip, where `tip` is its share;
     `snapshot` the commit it began from):
     once the user rewrote or dropped such a commit, where the branch left theirs is its start, and
-    the commit's content would go up under it. Never where origin has a branch of that name (D1:
-    not on top of it either). No hook, tag, push option or signing; git's own receive-pack; to the
+    the commit's content would go up under it. Never where origin has a branch of that name (nor on
+    top of it either). No hook, tag, push option or signing; git's own receive-pack; to the
     one address origin was asked at (`push_address`), never rewritten. `under`: KOLONİ's copies
     folders, not the user's (`_users_unpushed`). Returns the commit pushed. Refused, with why."""
     if not branch.startswith(core.BRANCH_PREFIX):

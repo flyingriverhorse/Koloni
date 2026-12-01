@@ -1,5 +1,5 @@
-"""Source Control (0.1.11): the user's own fetch, pull and push of the project's repository, from
-KOLONİ's page. Part of `app.git`.
+"""The user's own fetch, pull and push of the project's repository, from KOLONİ's page.
+Part of `app.git`.
 
 Each is what the user would type in a terminal - `git fetch`, `git pull --ff-only`, `git push` - run
 as they would run it: their remote, their credentials, their hooks. Not an agent's push: that one is
@@ -44,6 +44,7 @@ def _head_branch(project: Path, git: str) -> str:
 
 
 def _setting(project: Path, git: str, key: str) -> str:
+    """The value of a git setting (`config --get`); "" where it is not set."""
     code, out, _said = core._in(project, git, "config", "--get", key)
     return out.decode("utf-8", "replace").strip() if code == 0 else ""
 

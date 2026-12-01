@@ -1,6 +1,8 @@
-"""Take in: what an agent's branch holds beside the user's, the squash merge into the user's
-branch, the user's branch merged into the agent's (D2) and its undo, and `git merge-file` for a
-file's three sides. Part of `app.git`."""
+"""Take in: an agent's branch merged into the user's, and the git work around that merge.
+That is what an agent's branch holds beside the user's, the squash merge into the user's
+branch, the user's branch merged into the agent's and its undo, and `git merge-file` for a
+file's three sides. Part of `app.git`.
+"""
 
 import contextlib
 import os
@@ -75,9 +77,10 @@ HALF_SQUASH = (
 def _touched(
     project: Path, git: str, ref: str, since: str = "HEAD..."
 ) -> dict[str, tuple[str, str]]:
-    """What `ref` changed since it left the project's branch - or, `since` "<snapshot>..", since
-    the snapshot it began from (W-1): by path, git's letter and the new entry's mode (`diff
-    --raw`; "000000" for one deleted). Read only, as `look`."""
+    """What `ref` changed since it left the project's branch, by path: git's letter and new mode.
+    The mode is the new entry's (`diff --raw`; "000000" for one deleted). With `since`
+    "<snapshot>..", it is what changed since the snapshot the branch began from. Read only, as
+    `look`."""
     code, out, said = core._in(
         project,
         git,
@@ -150,14 +153,14 @@ SHARE_MESSAGE = "KOLONİ: what the agents changed on {branch}"
 def agents_share(
     project: Path, snapshot: str, tip: str, onto: str = "HEAD", branch: str = ""
 ) -> tuple[str | None, list[str]]:
-    """W-1: what a branch that began from a snapshot of the user's folder (`_snapshot`) changed
-    since - its agents' work alone, never the user's uncommitted work the snapshot held - put
-    onto `onto` (the project's commit now; a pull request's: the commit it was made from): one
-    commit by KOLONİ on `onto`, on no ref. Returns it, and the paths that clash - (None, paths)
-    where the work does not go onto `onto` as it is. Where the branch took the user's branch in
-    since (D2's resolve), it is measured from the snapshot carried onto where the two met: what
-    came in from the user's is no work of the agents'. Read only but for git's objects; Refused
-    as `repository`, and where git fails."""
+    """What a branch that began from a snapshot of the user's folder changed since, on `onto`.
+    The snapshot is `_snapshot`'s. What the branch changed since is its agents' work alone, never
+    the user's uncommitted work the snapshot held, put onto `onto` (the project's commit now; a pull
+    request's: the commit it was made from): one commit by KOLONİ on `onto`, on no ref. Returns it,
+    and the paths that clash - (None, paths) where the work does not go onto `onto` as it is. Where
+    the branch took the user's branch in since (`merge_in`), it is measured from the snapshot
+    carried onto where the two met: what came in from the user's is no work of the agents'. Read
+    only but for git's objects; Refused as `repository`, and where git fails."""
     git, folder = core.repository(project)
     return core._share(project, git, folder, snapshot, tip, onto, branch)[:2]
 
@@ -283,6 +286,7 @@ def merge_base(project: Path, one: str, other: str) -> str:
 
 
 def _commit_of(project: Path, git: str, ref: str) -> str:
+    """The id of the commit `ref` names; Refused where git knows no such commit."""
     code, out, _said = core._in(project, git, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
     if code != 0:
         raise core.Refused(f"{ref} is no commit git knows")
@@ -323,10 +327,10 @@ def _share(
 def _carried(
     project: Path, git: str, folder: Path, start: str, met: str, snapshot: str, branch: str
 ) -> str:
-    """The snapshot carried onto `met` - where the branch took the user's branch in (D2): what the
-    user had not committed when it began, on what they committed since; where the two clash, what
-    they committed stands (their later word): line by line in a text file, whole otherwise. One
-    commit by KOLONİ on `met`, on no ref. Refused where git fails."""
+    """The snapshot carried onto `met`, where the branch took the user's branch in (`merge_in`).
+    That is what the user had not committed when it began, on what they committed since; where the
+    two clash, what they committed stands (their later word): line by line in a text file, whole
+    otherwise. One commit by KOLONİ on `met`, on no ref. Refused where git fails."""
     code, out, said = core._in(
         project,
         git,
@@ -579,8 +583,8 @@ def _from_snapshot(
     branch: str,
     uncommitted: set[str],
 ) -> tuple[list[str], dict, dict]:
-    """For `branch_look` of a branch that began from a snapshot (W-1): what clashes, what it
-    changed since the snapshot, and {"share": its work alone on HEAD (`agents_share`), "yours":
+    """For `branch_look` of a branch that began from a snapshot: what clashes, what it changed
+    since the snapshot, and {"share": its work alone on HEAD (`agents_share`), "yours":
     of what clashes, what the user had not committed when it began and still has not
     (`uncommitted`) - theirs to commit first, not a conflict an agent resolves, "since": what the
     work is measured from (`_share`), "over": what the share changes of what the user had not
@@ -645,7 +649,7 @@ def branch_look(
     - why nothing is merged, None otherwise, "tip": the branch's commit all this is of (what is
     then scanned and merged: `holding`, `merge_branch`)}. Read only, as `look`. Refused as
     `_on_a_branch`.
-    W-1, `snapshot`: the branch began from that commit of the user's folder (`_snapshot`) - "files"
+    `snapshot`: the branch began from that commit of the user's folder (`_snapshot`) - "files"
     are what changed since it ("since": it, or - after the branch took the user's in - it carried
     onto that), "share" what the agents changed alone, on HEAD (`agents_share`):
     what is then scanned and merged, never "tip", which holds the user's uncommitted work too -
@@ -710,11 +714,11 @@ def branch_look(
 def branch_diffs(
     project: Path, branch: str, paths: list[str], at: str | None = None
 ) -> dict[str, str]:
-    """Each of these files' diff from where the project's branch and `branch` parted - or, `at`,
-    from that commit (W-1: the snapshot it began from, so the user's own uncommitted work is not
-    the branch's) - as a look takes one (`diff_at`): no filter, textconv or external diff - and
-    none of a secret by its name (`is_secret`). `paths`: files, as `branch_look` lists them.
-    Refused as `repository`."""
+    """Each of these files' diff from where the project's branch and `branch` parted.
+    Or, `at`, from that commit (the snapshot it began from, so the user's own uncommitted work is
+    not the branch's). Each is taken as a look takes one (`diff_at`): no filter, textconv or
+    external diff - and none of a secret by its name (`is_secret`). `paths`: files, as
+    `branch_look` lists them. Refused as `repository`."""
     git, _folder = core.repository(project)
     off = core._no_filters(project, git, core.SHORT_SECONDS)
     found = {}
@@ -743,11 +747,12 @@ def branch_diffs(
 
 
 def blob_at(project: Path, commit: str, path: str, most: int) -> bytes | None:
-    """W-1: a file as `commit` holds it, as git would check it out - its line ends as the
-    repository's settings and attributes turn them (`cat-file --filters`), no filter driver of
-    the repository's run (`_no_filters`): what a branch copy's file was made of, for a merge line
-    by line (`copies.Copy.started_from`). None where it is not there, is over `most` bytes
-    (asked before it is read), or git does not say. Refused as `repository`."""
+    """A file as `commit` holds it, as git would check it out.
+    Its line ends are as the repository's settings and attributes turn them (`cat-file
+    --filters`), no filter driver of the repository's run (`_no_filters`): what a branch copy's
+    file was made of, for a merge line by line (`copies.Copy.started_from`). None where it is not
+    there, is over `most` bytes (asked before it is read), or git does not say. Refused as
+    `repository`."""
     git, _folder = core.repository(project)
     code, out, _said = core._in(
         project,
@@ -927,11 +932,13 @@ def _on(tree: Path, branch: str) -> str:
 
 
 def _head(tree: Path, git: str, ref: str = "HEAD") -> str | None:
+    """The id of the commit `ref` names in a worktree; None where there is none."""
     code, out, _said = core._in(tree, git, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
     return out.decode("ascii", "replace").strip() if code == 0 else None
 
 
 def _unmerged(tree: Path, git: str) -> list[str]:
+    """The files a worktree has left unmerged (in conflict), sorted."""
     out = core._in(
         tree,
         git,

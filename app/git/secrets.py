@@ -8,11 +8,11 @@ from app import git as core
 
 
 def holding(project: Path, tip: str, paths: Iterable[str], needles: Sequence[bytes]) -> list[str]:
-    """Of these files at the commit `tip` (`branch_look`'s), those whose content there - what a
-    merge of it brings in - or whose path holds any of `needles` (bytes; MEDIUM-3): read from git's
-    objects, as stored, no filter. Fails closed: a file that cannot be read counts as holding one -
-    but a submodule, which has no content here. `paths`: files the branch did not delete. Refused
-    as `repository`."""
+    """Of these files at commit `tip` (`branch_look`'s), those that hold any of `needles` (bytes).
+    A file holds one if its content there - what a merge of the commit brings in - or its path
+    does: read from git's objects, as stored, no filter. Fails closed: a file that cannot be read
+    counts as holding one - but a submodule, which has no content here, does not. `paths`: files
+    the branch did not delete. Refused as `repository`."""
     git, _folder = core.repository(project)
     found = []
     for path in paths if needles else ():
@@ -47,9 +47,10 @@ def holding(project: Path, tip: str, paths: Iterable[str], needles: Sequence[byt
 def held_since(
     project: Path, start: str, tip: str, needles: Sequence[bytes], branch: str | None = None
 ) -> bool:
-    """D2: whether a commit from `start` to `tip` (the agents' steps a squashed branch keeps; a root
-    commit's files too) holds one of `needles` (bytes) in its message or a file it wrote (`holding`)
-    - with `branch`, one its reflog names (amended away). Fails closed: unlisted, it holds one."""
+    """Whether a commit from `start` to `tip` holds one of `needles` (bytes) in a message or file.
+    The commits are the agents' steps a squashed branch keeps; a root commit's files count too. A
+    file is checked as `holding` checks it. With `branch`, a commit its reflog names (one amended
+    away) counts too. Fails closed: where git cannot list or read the commits, it holds one."""
     if not needles:
         return False
     git, _folder = core.repository(project)
