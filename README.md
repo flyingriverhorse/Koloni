@@ -76,7 +76,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   agent stops it alone, its work kept for Take in. A line over the chat says who is at work, the
   Orchestrator's step, what waits and what the turn cost; the Orchestrator can ask a second model for
   advice, note a decision for you and read a pull request's reviews. **Stop** on a running command's row
-  ends that command alone, and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
+  ends that command alone (a CLI's own: that CLI's turn), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
   recorded. Undo a turn; Stop or Stop everything keeps half-done work behind a card.
   [Chat and canvas](docs/use/chat-and-canvas.md) · [Working copies](docs/use/workspace.md)
@@ -117,7 +117,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   topic of its own, on a git branch of its own that is checked, then merged or sent as a pull request
   when you close the story), with suggested tasks, and
   **☾ Away**: your To-do tasks worked through one at a time, each in its own copy - in a git repository
-  on a branch of its own, its push waiting for your Run - until you are back, then one summary of what
+  on a branch of its own, its push waiting for your Run, or made by KOLONİ as the job ends where the job
+  asked for it and its judge finds your own words do too - until you are back, then one summary of what
   is done, decided and waiting.
   [To-do](docs/automation/todo.md) · [☾ Away](docs/automation/overnight.md)
 - **Git and GitHub**: a branch per team, started from your folder as it is (uncommitted work too), its

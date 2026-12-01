@@ -21,8 +21,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Away (☾)**
 : On a chat's status line: that chat finishes its turn, then the To-do tasks you tick are worked
-  through, each in its own copy (in a git repository, on a branch of its own), until you press **I'm back** or write again. The Orchestrator decides
-  for you what it safely can meanwhile. See [Work while you're away](../automation/overnight.md).
+  through, each in its own copy (where the project is the top folder of a git repository, on a branch of
+  its own), until you press **I'm back** or write again. The Orchestrator decides for you what it safely
+  can meanwhile. See [Work while you're away](../automation/overnight.md).
 
 **Always run**
 : A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
@@ -103,7 +104,8 @@ KOLONİ's own words, as they appear on screen.
 : KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
   call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
   with nothing moving between. The first time, the agent is told; the second time a sub-agent is
-  stopped and its Orchestrator told, and in a turn you started a card asks you about the Orchestrator.
+  stopped and its Orchestrator told, and in a turn you started or a To-do task's, a card asks you about the
+  Orchestrator; in a job while you're away it fails.
   See [Step limits](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **MCP server**

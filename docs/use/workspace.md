@@ -140,10 +140,11 @@ agent finished, nothing clashes and the tests it wrote passed. See [Permission l
   taken, whichever step took it - even across a restart of KOLONİ. A branch's work goes in whole: naming
   some of its files is refused, also on the card of a branch copy kept after KOLONİ stopped.
 - **Held back for a secret**: a file of the copy that holds a secret you gave on a card in that turn - in its
-  content (UTF-8 or UTF-16) or its name - or that could not be read to look for one, is not taken in, nor
-  committed; the card says it "holds a secret KOLONİ knows, or could not be read to look for one: written in the
-  copy only, not committed", and shows none of it. It stays in the copy, with no **Take in anyway**. See [A secret
-  you give on a card](../security/model.md#a-secret-you-give-on-a-card).
+  content (UTF-8 or UTF-16 little-endian) or its name - or that could not be read to look for one, is not taken
+  in, nor committed; on an agent's branch, KOLONİ's commit also leaves out a file with any other secret KOLONİ
+  knows ([Branches](#branches)). The card says it "holds a secret KOLONİ knows, or could not be read to look for
+  one: written in the copy only, not committed", and shows none of it. It stays in the copy, with no **Take in
+  anyway**. See [A secret you give on a card](../security/model.md#a-secret-you-give-on-a-card).
 
 A team's recipe keeps its work in one copy until you press **Take in** on the **Teams' work is ready** card. See
 [Ready and approval cards](ready.md).

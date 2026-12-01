@@ -108,7 +108,8 @@ unread and how many things wait for you.
   by itself while its output comes or when it failed, its output 6 lines tall, then scrolling.
   A command that is running has **Stop** on its row: it ends that command alone, with what it started - its
   agent is told you stopped it, with what it printed, and goes on (a server's Stop ends the server; a CLI's
-  own command's ends that CLI's turn). **Stop** on the turn still ends the whole turn.
+  own command's ends that CLI's turn; one of KOLONİ's own test runs is "Tests not finished: stopped" under
+  Checked). **Stop** on the turn still ends the whole turn.
 
     ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Away, Local and the turn's own stop](../images/command-stop.png)
 

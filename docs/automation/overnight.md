@@ -6,7 +6,7 @@ line, or tell the Orchestrator you are going. The chat finishes its turn, then t
 project: your project does not change while you are gone. When you are back you decide what comes
 in.
 
-[![Work while you're away: the Away panel with your word for tonight, the To-do tasks Away works through one at a time in their own copies, the push KOLONİ makes as a job ends where your own words ask for it, and the report](../diagrams/night.svg)](../diagrams/night.svg)
+[![Work while you're away: the Away panel with your word for tonight, the To-do tasks Away works through one at a time in their own copies, the push KOLONİ makes as a job ends where the job asked for it and your own words do too, and the report](../diagrams/night.svg)](../diagrams/night.svg)
 
 *Work while you're away: work that runs while nobody watches.*
 

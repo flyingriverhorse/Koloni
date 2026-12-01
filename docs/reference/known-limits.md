@@ -372,8 +372,9 @@ messages.
 ### A command that hangs { #a-command-that-hangs }
 
 Since 0.1.11 a command has no time limit unless you set one (Settings › When you're asked › More › **Longest
-command**) or the agent's own call gives one. KOLONİ does not stop a command that waits for input, or never ends,
-for being slow or silent - a command at work counts as work going on:
+command**) or the agent's own call gives one. A command gets no input - what it reads from its input ends at once,
+so most that ask for some stop there -, and KOLONİ does not stop one that waits all the same (for a window it
+opened, or the network), or never ends, for being slow or silent - a command at work counts as work going on:
 
 - **In a chat you watch**, it runs until you stop it: press **Stop** on the command's row - the command ends and
   its agent goes on - or **Stop** on the turn, which ends the whole turn. No card asks whether the model is
