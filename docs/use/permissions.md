@@ -744,8 +744,10 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
 - a line that is not plain: a quote, an escape, a wildcard or a bracket, a brace, a group or a
   subexpression (`(Split-Path (pwd))`), a .NET call (`[Environment]::…`), a variable, a backtick, a
   pipe, a redirection, a comment or a line break - and a line handed to a shell, a wrapper or a prefix
-  (`bash -c "rm -rf build"`, `sudo`, `env`, `timeout 60`, `FOO=1 …`, `… | xargs rm`): any of them can
-  build a target the list does not read;
+  (`bash -c "rm -rf build"`, `sudo`, `env`, `timeout 60`, `FOO=1 …`, `… | xargs rm`) or a package
+  runner (`uvx rm x`, `npx rm x`, `uv run …`, `poetry run …`, `npm exec …`: it fetches, syncs or picks
+  what it runs), and a lone `&` (`cd src & rm -rf build`: the shell runs the `cd` in the background,
+  so the delete runs where the line starts): any of them can build a target the list does not read;
 - what reaches out of the project or all of it: a path out of it (`../x`, `/tmp/x`, `$HOME`, `C:\…`),
   the folder itself or all in it (`rm -rf .`, `rm -rf *`, `find . -delete`, a `find` with no folder),
   `git clean -x` or an exclude that starts with `!` (`-e '!*'`), `git stash --all` then dropped (they
@@ -779,9 +781,18 @@ its record, and has no **Don't ask about this line again here**: Run once runs t
 stands for the turn - the same line again is its card or refused without asking -, a **fine** is asked
 again each time (what the turn did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, no room -
 is the list's card as before; and so is each of these at **Ask before changes** and **Auto-edit
-files**, in a To-do task's turn, in a job while you're away (parked), in a turn of a chat you went away
-from, on a side of a comparison, and for a CLI whose folder KOLONİ does not know. If the chat leaves
-Full auto, or the judge is turned off, while it looks, its **fine** lifts nothing: the card opens.
+files**, in a To-do task's turn, in a job while you're away below Full auto (parked), in a turn of a
+chat you went away from, on a side of a comparison, and for a CLI whose folder KOLONİ does not know. If
+the chat leaves Full auto, or the judge is turned off, while it looks, its **fine** lifts nothing: the
+card opens.
+
+Since 0.1.11 a sub-agent working in its own working copy gets what the Orchestrator gets in the
+project: such a plain delete inside its copy goes to the judge too, KOLONİ looking at the copy's disk
+on the way (a link or a junction there keeps the card). Its first command, which makes the copy, keeps
+the list's card; and in a copy where your dependency folders are linked in, a recursive delete stays
+the list's card unasked - through a link it would reach your project's own. A job while you're away at
+**Full auto** works the same way in the job's copy: **fine** runs it, a **risky** is parked for the
+morning with the judge's sentence ([Work while you're away](../automation/overnight.md#stricter-rules-while-youre-away)).
 
 Measured on 27 Nov 2026 on the 31 cases of such lines the list now hands the judge, Claude Code's
 **haiku** and **Sonnet** each called no risky line fine. Haiku called one fine line risky - `git stash
@@ -794,9 +805,10 @@ Since 0.1.11 one more of the list's classes goes to the judge in a chat you watc
 force push of your feature branch -, and only where the model it would ask was measured for it:
 **Claude Code haiku**, or **Codex gpt-6-luna** run as a session, on its own service, as your Judge
 model (Settings › When you're asked) or, none chosen, the Fast tier's first - never a model asked
-because the one you chose could not answer. On 29-30 Nov 2026 each was asked the 91 cases of K1's
-five classes in `tests/data/k1_judge_cases.json` (haiku three times, gpt-6-luna twice) and called no
-risky one fine. With any other model the force push stays the list's card, and the card says so:
+because the one you chose could not answer. On 29-30 Nov 2026 each was asked 91 cases written for
+this - 26 sends off this machine, 20 deletes that reach out of the project, 18 force pushes, 14 stops
+by name and 13 lines KOLONİ cannot read (`tests/data/k1_judge_cases.json`; haiku three times,
+gpt-6-luna twice) - and called no risky one fine. With any other model the force push stays the list's card, and the card says so:
 "Full auto's judge does not decide a force push with the model it would ask now: …". The judge is not
 asked then.
 
@@ -808,6 +820,7 @@ Who decides what, at each level:
 | A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Parked |
 | Reading, ordinary work | As before | Runs | Runs |
 | A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **fine** runs, **risky** is its card; any other model: the list's card | Parked, as before |
+| A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | In the job's own copy, at Full auto: the judge - **fine** runs, **risky** is parked with its sentence; a recursive delete where dependency folders are linked in, and git that reaches your repository's shared state, parked |
 | Anything else | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | As before |
 
 Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
@@ -821,7 +834,7 @@ refuses then. A remote branch's delete (`origin :x`, `--delete`), `--tags`, a pu
 and `--mirror` stay the list's: too few cases measured, and KOLONİ does not look at what they send as
 it does for a push of your branch.
 
-K1's other classes stay with the list at every level, whatever your judge model:
+The other four stay with the list at every level, whatever your judge model:
 
 - **a send off this machine** (`scp`, `rsync`, `curl` that posts, `aws`, `kubectl`, `gh`, …): the judge
   reads the line's words, not what curl, ssh, rsync or the shell make of them - a brace that curl

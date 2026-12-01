@@ -632,7 +632,10 @@ class RiskJudgeMixin:
         model's own "fine"; any other answer but its "risky" (no verdict, not asked, the switch
         off) gives the card back. 0.1.11: a force push of the feature branch too (`_push_takes`)
         - asked only of a model measured for it (`_lock`, `_risk_asked`); on another its card
-        says so (`NOT_MEASURED`)."""
+        says so (`NOT_MEASURED`). And (slice 4-D) a ☾ Away job's at Full auto: its plain delete
+        or throw-away in its own copy (`_risk_takes`) - "fine" runs, "risky" is parked
+        with the judge's sentence (`_parker`), anything else parked as the list parks it - and a
+        sub-agent's in its own copy in a watched turn (`CommandRunner.run`'s `seen`)."""
         if exempt:
             return found
         try:
@@ -690,26 +693,40 @@ class RiskJudgeMixin:
         user's words - its run runs, its refusal refuses and its ask, a condition of theirs or
         "ask me first", keeps the card) is Full auto's judge's to decide: each harm of the line
         one it takes (`risk_judge.judges`), where it runs a fact (`known`), in a turn the user
-        watches at Full auto - not a job while they are away, a To-do task's, a side of a
-        comparison, nor a turn of the chat they went away from (`away.gone_from`) -, and what it
-        names on the disk where it is written (`risk_judge.on_disk`, under `root`). Ask,
-        Auto-edit and every turn nobody watches keep the list as it is. `push`: a push's, whose
-        line and repository `_push_takes` reads - the turn alone is looked at here."""
+        watches at Full auto - not a To-do task's, a side of a comparison, nor a turn of the chat
+        they went away from (`away.gone_from`) -, and what it names on the disk where it is
+        written (`risk_judge.on_disk`, under `root`). 0.1.11 (slice 4-D): and a ☾ Away job's
+        run at Full auto (`_away_full_auto`, its night or its going-on turn) - never for a push
+        (the night's push is the user's own word) -, the line read as the night reads harm
+        (`judges`' `unattended`: no file that steers or permits an agent), run in the job's own
+        copy, made (`root` its tree: on the disk is where it runs). Ask, Auto-edit and every
+        other turn nobody watches keep the list as it is. `push`: a push's, whose line and
+        repository `_push_takes` reads - the turn alone is looked at here."""
         reason, record = found
         line = with_cwd(command, cwd)
+        job = not push and ctx.run_id in self._away_jobs
         if not (
             reason
             and known
             and record is None
             and ctx.run_id not in self._todo_turns
             and ctx.run_id not in self._sides
-            and (push or risk_judge.judges(line, shell))
-            and self._full_auto(ctx)
+            and (push or risk_judge.judges(line, shell, unattended=job))
+            and (self._full_auto(ctx) or job and self._in_its_copy(ctx, root))
             and (push or risk_judge.on_disk(root, line))
         ):
             return False
+        if job:
+            return self._away_full_auto(ctx)
         with self._factory() as session:
             return away.gone_from(session, ctx.cid) is None
+
+    def _in_its_copy(self: "AgentRunner", ctx: Ctx, root: Path) -> bool:
+        """Whether `root` is the tree of the copy this turn works in, made - a job's is made as it
+        starts; a sub-agent's by its first command, till then the gate is handed the project's
+        root, not where it runs."""
+        copy = self._copies.get(self._works_in(ctx) or "")
+        return copy is not None and root.resolve() == copy.root.resolve()
 
     async def _push_takes(
         self: "AgentRunner",
