@@ -320,8 +320,9 @@ SUMMARY_MOST = 8192
 
 def _koloni_compacts(model: object) -> bool:
     """Whether KOLONİ summarises what this model is sent across turns: any but a CLI run step
-    by step. A native or session CLI starts each turn anew - but one whose Orchestrator keeps a
-    session to go on in, which its record says (`Agent.compacts_itself`)."""
+    by step (the model's own `compacts_itself`). A native or session CLI is summarised too, but
+    `_idle_after` leaves out one whose Orchestrator keeps a session to go on in
+    (`Agent.compacts_itself`, from its record)."""
     return not getattr(model, "compacts_itself", False) or any(
         getattr(model, flag, False) for flag in ("native", "session")
     )
@@ -1299,7 +1300,8 @@ class ContextMixin:
     ) -> list[dict]:
         """What this agent has seen, as chat-completions messages trimmed to the budget.
 
-        The Orchestrator sees the whole conversation between the user and Orchestrators; a
+        The Orchestrator sees the conversation of its own topic between the user and
+        Orchestrators (of the conversation's other topics, only their names: `_history_lead`); a
         sub-agent sees only its own work. `offered` are the tool schemas that go out
         with this request (none for a model that takes no tools): the memory and the
         list of providers are spoken of only to an agent that has the tool for them.
