@@ -293,7 +293,7 @@ def repository(project: Path, seconds: float = SHORT_SECONDS) -> tuple[str, Path
     return git, Path(lines[1])
 
 
-# --- a look at the project's git, read only (slice 70) -------------------------------------
+# --- a look at the project's git, read only ------------------------------------------------
 # The top bar, the map and a turn's start and end look by themselves: a repository that does
 # not answer within this, all its commands together, shows no git.
 LOOK_SECONDS = 5.0
@@ -308,7 +308,7 @@ FILTER_KEYS = ("clean", "smudge", "process")
 # core.worktree -, and one on a network path makes it reach that host; no setting turns that
 # off. Writing such a file takes writing .git/, which agents are kept from
 # (NOT_WRITTEN_UNATTENDED, `copies.NOT_COPIED`) - by name; written unnamed, .git/config and
-# .git/hooks are put back after the command (K-yazma-denetimi), but objects/info/alternates is
+# .git/hooks are put back after the command, but objects/info/alternates is
 # not looked at; look at those files first if that changes.
 UNASKED = ("-c", "protocol.allow=never")
 # What the push's ancestry is read without: a commit-graph file anything in the repository may write

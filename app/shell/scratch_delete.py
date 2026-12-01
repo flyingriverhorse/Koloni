@@ -8,7 +8,7 @@ import re
 
 from app.shell.commands import _CLIMBS, _IN_SCRATCH, _as_read, _holds_link, names_secret
 
-# B-336: the one card-free delete - a deleter alone on its line, by its bare name; plain forcing
+# The one card-free delete - a deleter alone on its line, by its bare name; plain forcing
 # and recursion (`_RECURSES`: a folder of the scratch, no link anywhere below it) its only
 # flags; its paths each spelt plainly under `.koloni/tmp/` (no part starting with ".", no
 # wildcard); and nothing in the line that joins, wraps, quotes, expands or redirects (`_NOT_PLAIN`:

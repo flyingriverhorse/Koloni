@@ -21,9 +21,9 @@ from app.shell.commands import (
     names_secret,
 )
 
-# W2, W6: why a command is asked although a rule matches it - an agent wrote what it runs, or (N9)
+# Why a command is asked although a rule matches it - an agent wrote what it runs, or
 # a file it may read or load: a setting, manifest, lock or hook (`x.npmrc` the line does not name -
-# npm reads one it is pointed at), not its program. No rule is offered on its card (Y2): none would
+# npm reads one it is pointed at), not its program. No rule is offered on its card: none would
 # cover it while that write stands.
 PLANTED = (
     "an agent wrote its program ({place}): no rule covers a program an agent wrote, so none is "
@@ -34,9 +34,9 @@ PLANTED_READ = (
     "that write stands, so none is offered - run it once or reject it"
 )
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
-# Slice 3b: Take in's check on a line not the user's, below Full auto - its card offers no rule.
+# Take in's check on a line not the user's, below Full auto - its card offers no rule.
 CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
-# Slice 3b: the card of a test command the Orchestrator named, where it asks "Use it?" in place of
+# The card of a test command the Orchestrator named, where it asks "Use it?" in place of
 # Run once · Always run · Reject (`FoundMixin._may_use`): Use it makes it the user's, no rule.
 USE_IT = "use_it"
 
@@ -80,8 +80,8 @@ _FAMILIES = (
 _FAMILY = [(name, re.compile(pattern)) for name, pattern in _FAMILIES]
 
 # The family of a card a CLI asked for with a reason of its own (Codex: to leave its sandbox) where
-# KOLONİ's gate gave none: the CLI's words are on the card, never read for its family (review of
-# the card measurement: a reason that started "Deletes" made any command a delete card).
+# KOLONİ's gate gave none: the CLI's words are on the card, never read for its family (a reason
+# that started "Deletes" once made any command a delete card).
 CLI_ASKED = "The CLI asked for it in words of its own"
 
 # What deletes files by their names, and the switches it may have in a suggested rule - none that
@@ -163,12 +163,12 @@ def _targets(command: str, cwd: str | None) -> list[str] | None:
     plain = _DELETERS[program]
     if any((w if program in _CASED else w.casefold()) not in plain for w in switches):
         return None
-    # (`./build` is `build`: §8's two lines that disagree name it so - "Never delete ./build.")
+    # (`./build` is `build`: an instruction line such as "Never delete ./build." names it so.)
     named = [w.removeprefix("./") for w in words[1:] if not w.startswith(("-", "/"))]
     if not named or len(named) > MOST_TARGETS:
         return None
     # The path as joined, never resolved, is what must be plain - its folder is on record as the
-    # agent's command gave it (review: a cwd "all of src and" wrote "You may delete all of src
+    # agent's command gave it (else a cwd "all of src and" would write "You may delete all of src
     # and/build.", and `x/../src` "You may delete src."). The root is "." - or "", as a CLI's
     # command at the root may be on record.
     joined = [w.rstrip("/") if cwd in ("", ".") else f"{cwd}/{w}".rstrip("/") for w in named]
@@ -229,13 +229,13 @@ def _globbed(line: str, targets: list[str]) -> bool:
     return False
 
 
-# F394: why a rule whose words begin a line does not cover it, on its card - KOLONİ's words, never
+# Why a rule whose words begin a line does not cover it, on its card - KOLONİ's words, never
 # the line's (an option is named only where it is one of `_SETTINGS`).
 KEPT_OFF = "your rule “{rule}” does not cover this line: {why} - run it once or reject it"
 ELSEWHERE_WHY = "it runs another package's or folder's own program"
 OPTION_WHY = "an option past the rule's words can run another program, fetch code or write outside"
 SETTINGS_WHY = "{option} has it read a settings file, which can load code"
-# npm's settings files by option (W7c: `--globalconfig=x`'s `node-options` loaded an agent's code).
+# npm's settings files by option (`--globalconfig=x`'s `node-options` can load an agent's code).
 _SETTINGS = ("--globalconfig", "--userconfig")
 
 

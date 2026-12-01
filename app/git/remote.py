@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app import git as core
 
-# --- "How finished work reaches main": a pull request (the user's decision of 3 Nov) ---------
+# --- how finished work reaches main: a pull request ------------------------------------------
 # KOLONİ pushes ONE commit - the branch's tip tree on where it left the user's branch: what the
 # squash would bring in, not the agents' own steps - and runs `gh pr create`; it never merges the
 # pull request. Both run in KOLONİ's process, never as an agent's command. Measured on gh 2.91.0

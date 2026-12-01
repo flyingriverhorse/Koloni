@@ -30,7 +30,7 @@ from app.shell.commands import (
 from app.workspace import Workspace, _held
 from app.workspace.copies import LINKED
 
-# Coordination §4: the deletes KOLONİ can check by itself, where the user allowed them in every
+# The deletes KOLONİ can check by itself, where the user allowed them in every
 # project (`AppSettings.disposable_deletes`) - a build or cache folder, a worktree, a branch. Read
 # from a line this plain only: words of ASCII letters, digits and `_ . / -`, one space between
 # them - no quote, backslash, drive, comment, splat, variable, wildcard or other space a shell
