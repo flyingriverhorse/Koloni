@@ -4,8 +4,10 @@ result, a webhook's body, a skill's SKILL.md, a project's file as read_file or s
 what a command that keeps running printed as command_output returns it, another agent's report,
 post, note or message - it is scanned for a short list of phrases; on a hit the agent is told to
 treat it as data and the user is warned, with the rule's name and where it came from - never the
-text that matched. The user's own words and KOLONİ's are never scanned, nor what the agent a
-reader works for tells it. CLI agents' own tools bypass this.
+text that matched. KOLONİ's own words are not scanned as a source, nor the user's as they reach
+the agent they wrote to; a brief that quotes their request to another agent only notes it, as an
+agent's text (`noted`, `AGENT_RULES` alone: nobody is warned). Nor is what the agent a reader
+works for tells it. CLI agents' own tools bypass this.
 
 shortcut: not scanned - a CLI agent's own WebFetch, WebSearch, MCP tools, Read, Grep and
 Bash; what an agent reads with run_command; knowledge pages; read_notes; a discussion's posts

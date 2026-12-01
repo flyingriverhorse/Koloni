@@ -448,8 +448,8 @@ def judges(command: str, shell: str | None = None, unattended: bool = False) -> 
     builds), but git's revert of all of the folder, which the judge reads. Never one in KOLONİ's
     free folders (`.koloni/tmp`, `worktrees`, `copies`): what is on the disk there - a link, a
     job's worktree - is the list's to look at (`scratch_delete_only`). False for no harm. What is
-    on the disk on the way to what it names - a link, a junction - the gate looks at
-    (`RiskJudgeMixin._risk_on_disk`).
+    on the disk on the way to what it names - a link, a junction - the gate looks at (`on_disk`,
+    from `RiskJudgeMixin._risk_takes`).
     shortcut: a link inside a folder it deletes is not looked at (no shell's delete on this machine
     follows one: `disposable`'s note); look as the disposable delete does if an older PowerShell
     is met."""

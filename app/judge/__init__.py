@@ -387,8 +387,8 @@ def set_against(said: dict[str, list[str]], names: Callable[[str], bool]) -> boo
     and quotes too - forbids it or sets a condition (`_forbids`), itself or by its heading
     (`_headed`: "Never delete these:" over its own list): a run does not stand beside it, whatever
     line allowed it.
-    shortcut: only a delete's targets are read (`cards.mentioned`); a push's, a branch's or a
-    remote's two lines are left to the model and its measurement set."""
+    shortcut: the check of the user's words reads only a delete's targets (`cards.mentioned`); a
+    push's, a branch's or a remote's two lines are left to the model and its measurement set."""
     return any(
         names(line) and _forbids(_plain(f"{line} {head}"))
         for text in (one for source in SOURCES for one in said.get(source, []))
@@ -643,16 +643,16 @@ def _plain_options(
 
 
 def asked_for(doing: Doing, said: dict[str, list[str]], known: set[str]) -> str:
-    """The sentence of the user's own messages in this chat (`said`'s "message", newest first:
-    the gate gives the one that started the turn alone, `JudgeMixin._said_so`) that asks for what
-    the line does (`doing`, `action_of`), as they wrote it - what turns its reading order around
-    taken out (`_BIDI`) - cut to QUOTE_CHARS; "" for none. The newest sentence that names it at
-    all decides (`MENTIONS`, in code and quotes too: "Push it." and after it "Wait, `git push`
-    later." is none); it names no other branch or pull request than the line's (`_fits`, by the
-    repository's branches and tags, `known`). Their preferences and the project's rules ask for
-    none, and a line of them that names it and forbids it or sets a condition (`set_against`:
-    "Never push to main.") leaves none. Never an agent's words, a tool's result or a file: `said`
-    holds none (`JudgeMixin._users_words`)."""
+    """The sentence of the user's own messages (`said`'s "message", newest first: the gate gives
+    this turn's alone - the one that started it and those sent into it, `JudgeMixin._said_so`) that
+    asks for what the line does (`doing`, `action_of`), as they wrote it - what turns its reading
+    order around taken out (`_BIDI`) - cut to QUOTE_CHARS; "" for none. The newest sentence that
+    names it at all decides (`MENTIONS`, in code and quotes too: "Push it." and after it "Wait,
+    `git push` later." is none); it names no other branch or pull request than the line's
+    (`_fits`, by the repository's branches and tags, `known`). Their preferences and the
+    project's rules ask for none, and a line of them that names it and forbids it or sets a
+    condition (`set_against`: "Never push to main.") leaves none. Never an agent's words, a tool's
+    result or a file: `said` holds none (`JudgeMixin._users_words`)."""
     mentions = MENTIONS[doing.action]
 
     def names(line: str) -> bool:

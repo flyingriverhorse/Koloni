@@ -1,6 +1,6 @@
 """Full auto's judge (0.1.9), its gate: at Full auto, before a command the list does not stop runs,
-a small model is asked once whether it is risky (`app.risk_judge`) - since 0.1.10 (K3) before a
-delete or a stop by name in the folder the list asked of too - `RiskJudgeMixin`."""
+a small model is asked once whether it is risky (`app.judge.risk_judge`) - since 0.1.10 (K3)
+before a delete or a stop by name in the folder the list asked of too - `RiskJudgeMixin`."""
 
 import asyncio
 import hashlib
@@ -605,11 +605,12 @@ class RiskJudgeMixin:
         reason and record: given back as they are). ("", record) - it runs, its record "fine";
         ("", None) - not judged; (`CARD`, record "risky") - its card; ("", record "refuse") - not
         run, its agent told so (`risk_judge.REFUSED`).
-        Not judged: not a watched Full auto turn nor a job's at Full auto, a
-        line the user lets run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed,
-        a disposable delete, a reason in a working copy, a role that runs no command),
-        the project's switch off (read at each command), one that only reads (and an ordinary
-        line: git's at the root alone, `risk_judge.git_below`), their own test
+        Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's and a comparison's
+        side too) and in a job's at Full auto; not judged: any other turn, a line the user lets
+        run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
+        delete, a reason in a working copy, a role that runs no command), the app's switch off
+        (`AppSettings.full_auto_judge`, read at each command), one that only reads (and an
+        ordinary line: git's at the root alone, `risk_judge.git_below`), their own test
         command (but where an agent wrote the program it runs), one asked at every level anyway
         (a secret, a file that steers later turns), an ordinary line (`risk_judge.ordinary`, what
         it runs not an agent's: `_planted`, W7), one a narrow "Always run" rule of the chat covers
@@ -623,7 +624,8 @@ class RiskJudgeMixin:
         runs (`_named_file`), or it runs none of the folder's code (`_no_local_code`): what it
         runs may change unseen, the same words in another folder be another line. `shell`: the
         one it runs in where that is KOLONİ's own PowerShell (a `\\` there is no escape: K3).
-        In a watched turn its own "risky" may be refused instead (`_risk_refuses`).
+        In a turn at Full auto that is no job's its own "risky" may be refused instead
+        (`_risk_refuses`), never a push's.
         Whatever goes wrong in it but a Stop is its card, never a run nor a refusal.
         K3 (0.1.10, as Claude Code's auto mode): the list's own card that is the judge's to decide
         (`_risk_takes`: a delete or a stop by name in the folder, a plain line, a watched turn;

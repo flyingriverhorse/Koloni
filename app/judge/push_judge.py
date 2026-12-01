@@ -165,8 +165,8 @@ def refused(
 def moved(judgement: dict | None, line: str) -> bool:
     """Whether a push the judge called fine would send another branch or commit now than the one
     looked at (its record's "push": `refused`'s `seen`) - HEAD switched or the branch moved while
-    a card of another kind waited, say: its card. A "fine" on a plain push's `line` with no such
-    record is its card too (fails closed); False for any other record. Blocking.
+    a card of another kind waited, say: its card. A "fine" on a plain or force push's `line` with
+    no such record is its card too (fails closed); False for any other record. Blocking.
     shortcut: a bare push (and `origin HEAD`) still reads HEAD as it runs - looked at here, just
     before; a switch by the user's own hand in the moment between is not seen."""
     record = judgement or {}
