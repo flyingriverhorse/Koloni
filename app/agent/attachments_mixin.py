@@ -76,7 +76,7 @@ class AttachmentsMixin:
     """The files the user attached, recall's output and the shared notebook, as the runner uses
     them."""
 
-    # --- files the user attached (slice 85b) ---------------------------------
+    # --- files the user attached ---------------------------------
 
     async def _sent_with_files(
         self: "AgentRunner",
@@ -603,8 +603,8 @@ class AttachmentsMixin:
                     select(Agent.id, Agent.name).where(Agent.run_id == ctx.run_id)
                 ).all()
             )
-            # (The Lead's, of every team: the whole turn's, then a team's together, in the chat's
-            # order of its teams.)
+            # (The Orchestrator's, of every team: the whole turn's, then a team's together, in the
+            # chat's order of its teams.)
             order = (
                 {team.id: at for at, (_row, team, _lead) in enumerate(self._rows(session, ctx.cid))}
                 if ctx.depth == 0
@@ -638,7 +638,7 @@ class AttachmentsMixin:
                 if book is not None
                 else ""
             )
-            # The Lead was given a short block of the turn before (`board.pushed`): here is all.
+            # The Orchestrator got a short block of the turn before (`board.pushed`): here is all.
             before = self._notes_before(session, ctx) if ctx.depth == 0 and book is None else []
             if before:
                 names |= dict(
@@ -710,7 +710,7 @@ class AttachmentsMixin:
             for post in reversed(before)
             if (post.agent_id in by_lead and (post.everyone or post.team_id == team_id))
             or (post.koloni and post.content.startswith("The room between "))
-            or (post.koloni and post.content.startswith(evolve.ROUND_RESULT))  # (K-evrim)
+            or (post.koloni and post.content.startswith(evolve.ROUND_RESULT))  # (a round's note)
         ][: board.FOR_TEAM_MOST]
         if not posts:
             return ""

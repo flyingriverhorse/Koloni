@@ -73,11 +73,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
 
     def _lead_tools_init(self: "AgentRunner") -> None:
         """`_at_work_init`'s part for the Orchestrator's own tools."""
-        # Task 5: the Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
+        # The Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
         self._planned: dict[str, Ctx] = {}
-        # Task 9: how many times the advisor was asked, by the turn (`advisor.ASKS_MOST`).
+        # How many times the advisor was asked, by the turn (`advisor.ASKS_MOST`).
         self._advised: dict[str, int] = {}
-        # Task 11: whether gh is installed and the project's origin is on GitHub, by the turn.
+        # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
         # try_changes_together's pass while it runs, by the turn: "Stop this check" stops it too.
         self._together_held: dict[str, Proof] = {}
@@ -106,7 +106,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             schemas.append(UPDATE_PLAN_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
-        schemas.append(SUGGEST_PREFERENCE_SCHEMA)  # (the user, 28 Nov)
+        schemas.append(SUGGEST_PREFERENCE_SCHEMA)
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             schemas.append(GIT_SCHEMA)
         if self._together_offered(ctx):
@@ -158,7 +158,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         done = sum(one["status"] == "completed" for one in plan["plan"])
         return PLAN_SHOWN.format(k=min(done + 1, len(plan["plan"])), m=len(plan["plan"]))
 
-    # --- Task 11: the turn's git, and the git tool's pr_comments --------------------------
+    # --- the turn's git, and the git tool's pr_comments --------------------------
 
     async def _git_start(self: "AgentRunner", ctx: Ctx) -> None:
         """The project's git as the turn begins: what a CLI of it is told, and what its end is
@@ -178,7 +178,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         self._git_at[ctx.run_id] = None  # (None: no git, or not read - nothing to compare)
         if os.path.lexists(Path(ctx.root) / ".git"):
             self._git_at[ctx.run_id] = await asyncio.to_thread(git.where, Path(ctx.root))
-        if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (Task 11, `_pr_offered`)
+        if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (`_pr_offered`)
             self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         # shortcut: at Full auto alone (a few git calls a turn); a turn moved to Full auto later
         # has none, and its pushes are cards - read it at every level if that is met often.
@@ -257,7 +257,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         self._orders(ctx, "web", "a pull request's checks", said, call_id)
         return text
 
-    # --- Task 9: ask_advisor ---------------------------------------------------------------
+    # --- ask_advisor ---------------------------------------------------------------
 
     async def _ask_advisor(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The ask_advisor tool: a second model's advice, at most `advisor.ASKS_MOST` times a turn
@@ -366,7 +366,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             return None
         return _answer(said)
 
-    # --- Task 10: note_decision --------------------------------------------------------------
+    # --- note_decision --------------------------------------------------------------
 
     def _note_decision(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The note_decision tool: a row of Decided for you (`app.nights.decisions`) - who and when
@@ -401,7 +401,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             session.commit()
             return NOTED.format(id=row.id, what=quoted(row.what))
 
-    # --- suggest_preference (the user, 28 Nov) -------------------------------------------------
+    # --- suggest_preference -------------------------------------------------
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The suggest_preference tool: a line for the user's preferences from their own words.

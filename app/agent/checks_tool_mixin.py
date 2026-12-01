@@ -59,7 +59,7 @@ READYING = (
     "KOLONİ's checks of Ready for you run in this turn now, or its card waits: call run_checks "
     "again once they end"
 )
-# What an asked pass leaves as it found it (security review, H2): what the end's own pass does
+# What an asked pass leaves as it found it: what the end's own pass does
 # once a turn, or pins at its first look - the Reviewer's verdict and look, the reviewers taken,
 # the documents read, the live try - and its rounds. The end looks afresh at its own work.
 KEPT = (

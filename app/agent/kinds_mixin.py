@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 NOT_REACHED = "Not checked: {kinds} - the turn ended before KOLONİ's check"
 NOT_AGAIN = "Not checked on the last change: {kinds}"
 MOST_TOLD = 20  # problems told the Orchestrator in one nudge, then "+N more"
-# A kind's problem its Fix rounds left (k-a11y-2: ended as the tests' are, CL-342) - its closing
+# A kind's problem its Fix rounds left (ended as the tests' are) - its closing
 # row's code "kinds": the Orchestrator's later turns are told those problems, as data - what Fix
 # it asks to fix (as `review_mixin.review_held` does a Reviewer's hold).
 KINDS_HELD = (
@@ -105,10 +105,10 @@ def _written(changes: list[Change], made: Sequence[str] = ()) -> dict[str, list[
         # (Config's by the file's ending alone: a Makefile or a lock file is no file it reads.)
         if kind == "config" and not path.casefold().endswith(proof_kinds.CONFIG_FILES):
             continue
-        # (0.1.7's Code style and types: code and screens by their ending - each its own kind too)
+        # (Code style and types: code and screens by their ending - each its own kind too)
         if kind in ("code", "ui") and path.casefold().endswith(proof_style.STYLE_FILES):
             style += [path] if path not in style else []
-        # (0.1.7's scripts: code still - its tests and review stand - read here by their ending.)
+        # (scripts: code still - its tests and review stand - read here by their ending.)
         if kind == "code" and path.casefold().endswith(proof_kinds.SCRIPT_FILES):
             kind = "scripts"
         if kind in proof_kinds.WRITTEN and path not in found.get(kind, []):
@@ -193,10 +193,10 @@ class KindsMixin:
                     )
                 )
                 continue
-            if kind == proof_kinds.UI:  # (S5b: in KOLONİ's own browser)
+            if kind == proof_kinds.UI:  # (in KOLONİ's own browser)
                 rows += await self._pages(ctx, ws, paths)
                 continue
-            if kind == proof_style.STYLE:  # (0.1.7: the project's own tools, as its tests go)
+            if kind == proof_style.STYLE:  # (the project's own tools, as its tests go)
                 rows += await self._style(ctx, ws, paths, held)
                 continue
             more = {"asked": asked} if kind == "docs" else {}
@@ -264,7 +264,7 @@ class KindsMixin:
         if message_id is None:
             return [*rows, proof.row(proof_style.STYLE, "note", proof_style.NO_ANSWER)]
         until = time.monotonic() + proof_style.STYLE_SECONDS
-        added = proof_style.Changed(texts, until)  # (W4: a file's lines once a tool says of it)
+        added = proof_style.Changed(texts, until)  # (a file's lines once a tool says of it)
         for run in runs:
             if any(proof_style.runs_tool(line, run.tool) for line in theirs):
                 rows.append(
@@ -393,7 +393,7 @@ class KindsMixin:
             return _not_run(run, result.removeprefix("error: "))
         rows = await asyncio.to_thread(proof_style.rows_of, run, code, output, ws.root, added)
         gone = [one.path for one in held.changes if one.deleted]
-        settings = proof_style.settings_changed(run, added.texts, gone)  # (W5)
+        settings = proof_style.settings_changed(run, added.texts, gone)  # (settings-changed note)
         return rows + [
             proof.row(proof_style.STYLE, "note", one) for one in (*left, settings) if one
         ]

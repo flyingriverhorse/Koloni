@@ -54,14 +54,14 @@ log = logging.getLogger(__name__)
 CARRIED = ("tree", "parts", "branch", "on_branch", "start", "snapshot", "from_head", "not_taken")
 # Under the job's turn where its branch could not be kept as one at its end.
 NOT_ON_BRANCH_END = "KOLONİ: the job's work is kept as a copy, not on its branch: {why}."
-# The morning's push (H3): why it pushed nothing - the row stays, to try again.
+# The morning's push: why it pushed nothing - the row stays, to try again.
 GONE = "{name} is gone: nothing was pushed"
 MOVED_SINCE = "{name} moved since the job ended ({old} → {new}): nothing was pushed"
 NOT_NOW = "{why}: nothing was pushed"
 TAKEN = "its work was taken in or discarded: nothing to push"
 UNDER_WAY = "its push or its Take in is under way"
 PUSH_SECRET = "{files} on the branch holds a secret KOLONİ knows - take it off the branch first"
-# A file of a job's branch KOLONİ's commit left out (HIGH-1; W-1: one named as a secret too): it
+# A file of a job's branch KOLONİ's commit left out (one named as a secret too): it
 # stays in the job's worktree.
 LEFT_OUT = (
     "KOLONİ: {files} left out of the branch's commit - it holds a secret KOLONİ knows, could not "
@@ -70,7 +70,7 @@ LEFT_OUT = (
 )
 # Why one named as a secret is not committed (`_named_out`).
 NAMED_IN_COPY = "named as a secret: written in the job's worktree only, not committed"
-# (D1: a branch of that name made on origin between its look and the push - git's own words name
+# (a branch of that name made on origin between its look and the push - git's own words name
 # this machine's folders)
 ON_ORIGIN = "origin already has a branch named {name}: nothing was pushed"
 # ...and what it asks a second Run for.
@@ -79,7 +79,7 @@ PUSH_CONFIG = (
     "credential helper, an ssh command): look at it, then Run again"
 )
 PUSH_KEPT_OUT = "It changed {files}, where you said nothing may change while you were away"
-# W-1: ...and one named as a secret that its agent committed on the branch itself.
+# ...and one named as a secret that its agent committed on the branch itself.
 PUSH_NAMED = (
     "{files} on the branch is named as a secret (its agent committed it): Run anyway pushes it"
 )
@@ -89,7 +89,7 @@ PUSH_ELSEWHERE = (
     "it there"
 )
 REFS_UNKNOWN = "git did not say what the repository's refs are now: what moved is not known"
-# ...and why nothing is pushed where the project moved off the branch its push goes into (L5).
+# ...and why nothing is pushed where the project moved off the branch its push goes into.
 INTO_MOVED = (
     "the project is on {now} now, not on {into} as when the job ended: switch back to {into}, "
     "then Run again - nothing was pushed"
@@ -102,7 +102,7 @@ PUSH_BODY = (
     "### {name}'s notes\n{notes}\n"
 )
 _fenced = away_branch.fenced
-# 0.1.11: what the git tool's push / pull_request is answered in a job on its branch (`_job_asks`)
+# What the git tool's push / pull_request is answered in a job on its branch (`_job_asks`)
 # - nothing is done then, and nothing promised: the turn's end decides (`_push_as_asked`).
 ASKED = (
     "Noted: nothing is pushed now. KOLONİ pushes {branch} to origin itself as this turn ends - as "
@@ -168,10 +168,10 @@ NOT_JUDGED = (
     "KOLONİ's judge read your words, but gave no yes for a {what} that KOLONİ could read and find "
     "in them"
 )
-# ...and where its yes was to words that changed while it read them (nod a: a task edited, a rule
+# ...and where its yes was to words that changed while it read them (a task edited, a rule
 # saved then - a message of the user's ends the night first: NIGHT_OVER)...
 WORDS_MOVED = "your words changed while KOLONİ's judge was reading them"
-# ...and where it rested only on words of a turn that was stopped or failed (nod b: no leave).
+# ...and where it rested only on words of a turn that was stopped or failed (no leave).
 STOPPED_TURN = "the words that ask for it were said in a turn that was stopped or failed"
 # ...and the sentence it rested a push on.
 JUDGE_READ = ' - KOLONİ\'s judge read your words: "{quote}"'
@@ -302,8 +302,8 @@ class AwayBranchMixin:
         with self._factory() as session:
             record = session.get_one(Agent, ctx.agent_id).copy or {}
         was = record.get("away") or {}
-        # (M-B: the night's, taken at Go away - what an earlier job planted is seen by this one's
-        # push too; a card from before that: as this job first began)
+        # (the night's, taken at Go away - what an earlier job planted is seen by this one's
+        # push too; a card without it: as this job first began)
         base = job.get("base") or {key: was[key] for key in BASE if key in was}
         base = base or await asyncio.to_thread(night_base, Path(t.root))
         now_away = {**was, "mode": job["mode"], **base}
@@ -369,7 +369,7 @@ class AwayBranchMixin:
         found = _kept_branch(session, merge.agent_id, copy.root.parent)
         if found is None or "away" not in record:
             return copy
-        copies.no_push(copy.root)  # (H1 in any turn there - a Fix it's too, after a restart)
+        copies.no_push(copy.root)  # (in any turn there - a Fix it's too, after a restart)
         if not away.job_turn(session, session.get_one(Run, ctx.run_id)):
             return copy
         copy = _as_branch(copy, found)
@@ -424,7 +424,7 @@ class AwayBranchMixin:
             self._koloni_line(ctx.cid, ctx.run_id, gone)
             return
         secret = [path for path, why in left.items() if why == SECRET_IN_COPY]
-        # (W-1: one named as a secret its agent committed itself is on the branch - its push asks)
+        # (one named as a secret its agent committed itself is on the branch - its push asks)
         by_name = [path for path, why in left.items() if why == NAMED_IN_COPY]
         secret += [path for path in by_name if look["files"].get(path, "D") == "D"]
         # (one its agent committed itself is on the branch with it: the push's refusal alone names
@@ -433,7 +433,7 @@ class AwayBranchMixin:
             mine = await asyncio.to_thread(
                 git.holding, copy.project, look["tip"], mine, _secret_forms(copy)
             )
-        # (HIGH-1: kept out of git - its name masked too, MEDIUM-3 -, said; the rest goes on. Each
+        # (kept out of git - its name masked too -, said; the rest goes on. Each
         # turn's own: a later turn of the job carries the earlier one's record)
         named = [raw.hide(path, copy.every_secret()) for path in secret if path not in mine]
         held = {**held, "left_out": named}
@@ -566,7 +566,7 @@ class AwayBranchMixin:
             if task is None or gathered is None:
                 return None, NOT_YOUR_WORDS.format(what=what)
             project = session.get_one(Project, task.project_id)
-            # (0.1.11: the night's own question - no box of the project's; its model measured for
+            # (the night's own question - no box of the project's; its model measured for
             # it, `_judge_model`'s `night`)
             on = app_settings(session).full_auto_judge
             conversation = session.get_one(Conversation, ctx.cid)
@@ -722,7 +722,7 @@ class AwayBranchMixin:
         said = done["why"] if refused else parked.pushed_said(name, done)
         if not refused and way == "push":  # (said plainly: the row's line names one by the project)
             said += NO_REQUEST + (NO_REQUEST_ASKED if asked == "pull_request" else "")
-        if not refused:  # (and the sentence of theirs it was let go on, cut as K5's quote is -
+        if not refused:  # (and the sentence of theirs it rested on, cut as the judge's quote is -
             # what nobody sees taken out first: bidi, zero-width and control characters)
             quote = masked(word, copy.every_secret())  # (one pass: overlaps leave nothing)
             cut = quote if len(quote) <= judge.QUOTE_CHARS else quote[: judge.QUOTE_CHARS - 1] + "…"
@@ -850,7 +850,7 @@ class AwayBranchMixin:
         state = await asyncio.to_thread(git_state, copy.project)
         if (there := _elsewhere(held, state)) and there[0] not in seen:
             return {"state": "asks", "notes": there}  # (named before origin is asked there)
-        try:  # (HIGH-1: origin's branches here are origin's, before what is unpushed is counted)
+        try:  # (origin's branches here are origin's, before what is unpushed is counted)
             await asyncio.to_thread(away_branch.origin_checked, copy.project)
         except git.Refused as exc:
             return {"state": "refused", "why": _nothing(exc)}
@@ -906,7 +906,7 @@ class AwayBranchMixin:
             checks=held.get("checks") or checks_now.NOT_COMPLETE,
             notes=_fenced(what["notes"][:4000] or "(none)"),
         )
-        body = raw.hide(body, copy.every_secret())  # (MEDIUM-3: a file's name holding one, too)
+        body = raw.hide(body, copy.every_secret())  # (a file's name holding one, too)
         try:
             if repo is None:
                 raise git.Refused(off or "no repository on GitHub")

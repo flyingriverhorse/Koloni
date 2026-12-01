@@ -29,13 +29,13 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# S8: the project's CI lines, found and offered once; a workflow changed in this turn.
+# The project's CI lines, found and offered once; a workflow changed in this turn.
 CI_OFFERED = (
     "CI commands found: {lines} - not run until you approve them once (Run these); "
     "a change to a workflow asks again"
 )
 CI_CHANGED = "CI commands not used: a workflow changed in this turn"
-# Slice 3a (spec §4.5): the test command the Orchestrator names - kept with the project, said.
+# The test command the Orchestrator names - kept with the project, said.
 NAMED = "Test command named by the Orchestrator: {command}{where}"
 NAMED_CHANGED = "Test command changed by the Orchestrator: {old} → {new}{where}"
 NAMED_NONE = (
@@ -54,7 +54,7 @@ NAME_TESTS = (
 HOW_TOOL = 'call run_checks with "tests": [{"command": "...", "folder": "."}]'
 HOW_JSON = 'answer with one JSON object: {"tests": [{"command": "...", "folder": "."}]}'
 NAMED_NOTHING = f"No test command: nothing was run - the Orchestrator named none ({proof.SET_ONE})"
-# Slice 3b: a part of the map none of the pass's runs is for, where others run (its guess is gone).
+# A part of the map none of the pass's runs is for, where others run (its guess is gone).
 NO_PART_COMMAND = (
     "No test command for {part}: none of its own is run - the Orchestrator can name one "
     "(run_checks), or write it on the project map"
@@ -66,7 +66,7 @@ NAME_PARTS = (
     "with an empty command."
 )
 NOT_A_PART = "an empty command only for a part of the project map"
-# Slice 3b: a named line the user turned down on its "Use it?" card (Not this) - run by no reader,
+# A named line the user turned down on its "Use it?" card (Not this) - run by no reader,
 # asked about no more, until the Orchestrator names another for its folder.
 TURNED_DOWN = (
     "you turned down {command}{where} on its card - the Orchestrator may name another; or set "
@@ -103,7 +103,7 @@ class FoundMixin:
             turned = test_found.saved(project.tests_found, off, found, refused=True)
         paths = [one.path for one in held.changes]
         runs = await asyncio.to_thread(self._test_runs, ctx, found, paths, "empty")
-        await self._ci_runs(ctx, held, root)  # (S8: what of the project's CI is said)
+        await self._ci_runs(ctx, held, root)  # (what of the project's CI is said)
         if any(run.ci for run in runs):
             return runs
         ran = {test_found.folder_key(run.cwd) for run in runs}  # (a part's "no tests" too)
@@ -488,7 +488,7 @@ class FoundMixin:
                 test_found.folder_key(at): one for at, one in (project.tests_found or {}).items()
             }
             old = (was.get(key) or {}).get("command")
-            if old == command:  # (slice 3b: one the user turned down on its card stays so - said)
+            if old == command:  # (one the user turned down on its card stays so - said)
                 said = NAMED_LEFT_OUT.format(
                     what=test_found.what_of(command), why=NAMED_TURNED_DOWN
                 )

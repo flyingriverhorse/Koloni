@@ -66,13 +66,13 @@ from app.workspace.project_view import standing as standing_files
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# B-357: how long past the app's Longest command a command of a CLI's own may be at work before
+# How long past the app's Longest command a command of a CLI's own may be at work before
 # KOLONİ ends its turn (`CliStepClient.command_most`), in seconds.
 OVER_LONGEST = 60.0
 # What a CLI working with its own tools still needs KOLONİ for.
-# shortcut: not add_skill - a native CLI's Lead proposes no skill; add it here (and to its
+# shortcut: not add_skill - a native CLI Orchestrator proposes no skill; add it here (and to its
 # rules' words) when one should.
-# notify (0.1.8) as an API model's Lead has it, over the same call (`_run_call`): only where the
+# notify as an API model's Orchestrator has it, over the same call (`_run_call`): only where the
 # project has somewhere to send it (`_lead_tools`), at its limits.
 COLLABORATION_TOOLS = (
     "spawn_agent",
@@ -109,7 +109,7 @@ NO_LINKED_COPY = (
     "only on the Models page."
 )
 
-# 89p: the same report as Claude Code hands it back (`--json-schema`): only what a report is
+# The same report as Claude Code hands it back (`--json-schema`): only what a report is
 # read for, read as it is (`_handed_findings`); its `report` is the words shown.
 _TEXT = {"type": "string"}
 REPORT_SCHEMA = {
@@ -137,7 +137,7 @@ REPORT_SCHEMA = {
     },
 }
 
-# B-413: how a native Orchestrator ends where its loop guard stopped it after its work landed.
+# How a native Orchestrator ends where its loop guard stopped it after its work landed.
 LANDED_NATIVE = "stopped going round in circles after this turn's work was in the project"
 
 
@@ -196,7 +196,7 @@ class NativeMixin:
             return NATIVE_NEEDS_A_FOLDER.format(provider=who)
         # Natively such a CLI writes files and runs commands whatever it is offered (or,
         # asking first, can look at nothing without running them): only an agent that is
-        # allowed both may work that way - or one it is started read-only for (B-301).
+        # allowed both may work that way - or one it is started read-only for.
         if _needs_its_tools(ctx.model, ctx.tools) and not all(
             tool in ctx.tools for tool in NATIVE_NEEDS_TOOLS
         ):
@@ -280,9 +280,9 @@ class NativeMixin:
                     tools, held = copilot_tools(capped, withheld)
                 else:
                     tools = held = claude_tools(capped, withheld)
-                # (No tools at all would be every tool to its CLI: such a role is not offered.
-                # Nor, under a Lead that hands code on, one that would change things: its Bash
-                # would write in the Lead's folder, past any diff - it is opened as KOLONİ's.)
+                # (No tools would be every tool to its CLI: such a role is not offered. Nor, under
+                # an Orchestrator that hands code on, one that would change things: its Bash would
+                # write in the Orchestrator's folder, past any diff - it is opened as KOLONİ's.)
                 if (
                     not role.inside_cli
                     or not tools
@@ -291,7 +291,7 @@ class NativeMixin:
                     or ("write" in withheld and can_change_things(capped))
                 ):
                     continue
-                # shortcut: a model on another provider than its Lead's is not given; the Lead's is.
+                # shortcut: a model on a provider not its opener's is not given; its opener's is.
                 # (Nor any on Copilot: `OwnAgents`.)
                 model = (
                     role.model_id
@@ -304,7 +304,7 @@ class NativeMixin:
                     else None
                 )
                 if model is None and closed_here:
-                    continue  # (B-385: it would run on its Lead's model, closed to agents)
+                    continue  # (it would run on its opener's model, closed to agents)
                 given[name] = {
                     "description": role.description or shown_name(role.name),
                     "prompt": role.instructions or role.description or role.name,
@@ -351,12 +351,12 @@ class NativeMixin:
         # A CLI that itself refuses whatever would change something has nothing to be
         # asked about: it runs at every permission level and for every role.
         reads = bool(getattr(ctx.model, "reads", False))
-        ro = reads_only(ctx.model, ctx.tools)  # (B-301)
+        ro = reads_only(ctx.model, ctx.tools)  # (started read-only)
         with self._factory() as session:
             level = session.get_one(Conversation, ctx.cid).permission_mode
             project = self._project(session, ctx.cid)
             pass_env = project.pass_env if project else None
-            # (A chat with no folder hides them always, as before 0.1.11: Off is for a folder.)
+            # (A chat with no folder hides them always: Off is for a folder.)
             hide = app_settings(session).hide_secrets if project else True
             findings = self._tells_findings(session, ctx)
         # A CLI that cannot be handed KOLONİ's tools is offered none, and what it is
@@ -369,7 +369,7 @@ class NativeMixin:
                 ctx, tools=tuple(tool for tool in ctx.tools if tool not in COLLABORATION_TOOLS)
             )
         )
-        # Read-only (B-301) it reads and writes with KOLONİ's file tools too, over the bridge:
+        # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
         # held to KOLONİ's rules where they run (`_ws`: its line's copy, a recipe's).
         bridged = COLLABORATION_TOOLS + tuple(
             READ_TOOLS | WRITE_TOOLS if ro and collaborates else ()
@@ -382,10 +382,10 @@ class NativeMixin:
         withheld = tuple(
             what
             for what, has in (
-                # A Lead that hands code on is started without its own writes (Claude Code).
+                # An Orchestrator that hands code on starts without its own writes (Claude Code).
                 # Copilot ignores what is withheld, and Codex keeps its sandbox: what they
                 # ask leave to write is refused in `_approve`; what a command of theirs
-                # wrote is kept, on record as its own command's, and it is told (K-48).
+                # wrote is kept, on record as its own command's, and it is told.
                 # shortcut: Codex is not started read-only for it - measured (codex 0.164.0,
                 # Windows) to block the write, but it would also refuse its tests' caches;
                 # start it so if such writes are seen often.
@@ -394,12 +394,12 @@ class NativeMixin:
                     any(tool in ctx.tools for tool in WRITE_TOOLS) and not self._hands_code(told),
                 ),
                 ("run", "run_command" in ctx.tools),
-                # Slice 61: its own web tools, where KOLONİ's are switched off on the Tools page.
+                # Its own web tools, where KOLONİ's are switched off on the Tools page.
                 ("search", "web_search" not in off),
                 ("fetch", "http_request" not in off),
-                # B-301: started read-only (Codex in its read-only sandbox, Copilot with view only).
+                # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
-                # B-385 (review): nor its own sub-agents (Claude Code's Agent), which would run on
+                # Nor its own sub-agents (Claude Code's Agent), which would run on
                 # its model, where that is closed to agents. (agy's are refused anyway: AGY_NOT_YET)
                 ("agents", not self._closed_here(ctx)),
             )
@@ -417,7 +417,7 @@ class NativeMixin:
             # linked in: what it writes there would go into the project's own, unasked.
             return "failed", NO_LINKED_COPY.format(provider=who)
         assert ctx.root is not None  # (`_native_refused` turned away one with no folder)
-        # K-buyuk-proje: a CLI in a part (`ctx.part`) starts at the root all the same, told in
+        # A CLI in a part (`ctx.part`) starts at the root all the same, told in
         # its instructions to work in the part (`project_map.told`); KOLONİ's run_command over
         # its bridge runs there. `root` is where each also judges and allows paths, not only its
         # cwd: none is measured with a part's folder as its cwd.
@@ -454,32 +454,32 @@ class NativeMixin:
         effort = self._effort_sent(ctx, info)  # as a session's (`_session_loop`)
         self._set_agent(ctx.cid, ctx.agent_id, effort=effort)
         ended, before = False, transcript.opened
-        kept: dict | None = None  # (27: the session it was handed, and the one it leaves)
+        kept: dict | None = None  # (the session it was handed, and the one it leaves)
         left: dict | None = None  # (the one its run returned, kept or not)
         stored: dict | None = None
         try:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
             model = cast(CodexNativeClient, self._model_of(ctx))
-            # B-151: Claude Code's skills go in its instructions as `run_native` gives them.
+            # Claude Code's skills go in its instructions as `run_native` gives them.
             claude = isinstance(model, ClaudeNativeClient) and model.command == "claude"
-            # 89g: roles as sub-agents of its own - Claude Code's, and Copilot's (0.1.11).
+            # Roles as sub-agents of its own - Claude Code's, and Copilot's.
             copilot = isinstance(model, CopilotNativeClient)
             inside = (
                 self._inside_roles(ctx, offered, withheld, watch, copilot)
                 if claude or copilot
                 else {}
             )
-            # 27 / 93-C3: the session it may go on in, and keeps the one it leaves (not in a
+            # The session it may go on in, and keeps the one it leaves (not in a
             # discussion, whose history is the shared place's).
             keeps = getattr(model, "resumes", False) and not ctx.discussion
             history = self._history(told, offered, skills=not claude)
-            self._steered_marks(ctx, history)  # (D2: not sent again to a session it goes on in)
+            self._steered_marks(ctx, history)  # (not sent again to a session it goes on in)
             kept = self._cli_session(ctx) if keeps else None  # (after it: notes handed now)
-            self._slow(ctx, arm=True)  # (K-yavas: its model is asked until its run ends)
+            self._slow(ctx, arm=True)  # (its model is asked until its run ends)
             # shortcut: only Codex's loop (`_overdue`) ends a command of its own past this; Claude
             # Code's, Copilot's and agy's are not (not measured how each reports one at work).
-            most = self.commands.longest(ctx.cid)  # (B-357: a command of its own, at work longest)
+            most = self.commands.longest(ctx.cid)  # (a command of its own, at work longest)
             model.command_most = None if most is None else most + OVER_LONGEST
             usage = await model.run_native(
                 info.model_id,
@@ -512,7 +512,7 @@ class NativeMixin:
                 skills_told=self._skills_told(told, False) if claude else "",
                 on_live=partial(self._native_work_door, ctx, transcript),
                 on_end=lambda end: setattr(watch, "end", end),
-                # 89p: its findings come back in their schema, not to be read out of its words.
+                # Its findings come back in their schema, not to be read out of its words.
                 **({"report_schema": REPORT_SCHEMA} if _hands_back(ctx) and findings else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"effort": effort} if effort else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"inside": inside} if inside else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
@@ -521,7 +521,7 @@ class NativeMixin:
                 level=level,
             )
             usage = with_own_calls(usage)  # (Copilot's own sub-agents' spend, its turn's)
-            self._heard(ctx)  # (D2)
+            self._heard(ctx)  # (the words sent to it are heard)
             self._slow_off(ctx)  # (what follows may wait for the user)
             left = usage.session
             self._window_said(ctx, model, usage.context_window)
@@ -702,7 +702,7 @@ class NativeMixin:
             off = self._servers_off()
             servers = [name for name in servers if name not in off]
         if servers:
-            # K-native-tools: a server's tools reach a CLI only as KOLONİ's own (`_mcp`).
+            # A server's tools reach a CLI only as KOLONİ's own (`_mcp`).
             # (Said once a run, as a skill not given is: `_observe`.)
             # shortcut: on a message of its own before agy speaks, and said also where `_mcp`
             # would give none anyway (Docker, nobody watching); fold it in if that confuses.
@@ -717,7 +717,7 @@ class NativeMixin:
                 "KOLONİ's tools, and a server's tools reach a CLI only through them",
             )
         if not collaborates:
-            # B-310: an agy older than the one measured with KOLONİ's tools (`cli_surface`).
+            # An agy older than the one measured with KOLONİ's tools (`cli_surface`).
             # shortcut: its version is known only once it runs, so it can still be picked - a
             # reading Spec writer's step among them, whose document then is only its report.
             self._note(
@@ -738,7 +738,7 @@ class NativeMixin:
         (`koloni.scratch`); in a copy the folder alone, as an ignore file there would be one more of
         its files to take in."""
         if getattr(ctx.model, "command", "") == "codex" and not ro:
-            # B-358: where its commands keep their temporary files (`run_native`) - KOLONİ's
+            # Where its commands keep their temporary files (`run_native`) - KOLONİ's
             # own making, before the folder is looked at. In a copy the folder alone: an ignore
             # file there would be one more of its files to take in.
             if copy is None:
@@ -770,10 +770,10 @@ class NativeMixin:
         self._git_at_start.setdefault(ctx.run_id, _git_parts(watch.standing, Path(ctx.folder)))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
-            # (B4-04: a hand change beside a CLI that keeps to its copy was on none). Looked
+            # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
             # at while it works - after each command, one look over the project - for one whose
             # commands can write there too: native agy, Claude Code, whose commands no sandbox
-            # holds (C2; a file tool of its own is refused a write outside - `_approve`), and
+            # holds (a file tool of its own is refused a write outside - `_approve`), and
             # Copilot until its session says it has a sandbox (`_Watch.unheld`).
             watch.project = await asyncio.to_thread(ProjectView, ctx.root)
             watch.unboxed = not _sandboxed(ctx.model)
@@ -798,7 +798,7 @@ class NativeMixin:
         with tools of its own may work. Only with such a result do KOLONİ's notes for the agent
         reach the CLI while it works (`_deliver`); the user's words may also be steered into its
         turn (`_native_work_door`). Raises OwnStop where KOLONİ's own guard stops the agent."""
-        if name == PATCH_MAY_RUN:  # (nor this: Codex's patch run as a command, R175)
+        if name == PATCH_MAY_RUN:  # (nor this: Codex's patch run as a command)
             return True, json.dumps(await self._runs_as_patch(ctx, watch, arguments))
         if name == USED_INSIDE:  # (nor this: which sub-agent of its own calls KOLONİ next)
             said = json.loads(arguments)

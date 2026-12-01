@@ -204,7 +204,7 @@ class DiscussionsMixin:
             recipe = self._in_a_recipe(ctx)
             named = self._names_past(session, ctx)
             teams = self._door(session, ctx)
-            # (Those it may invite now: as spawn_agent's list, slice 62.)
+            # (Those it may invite now: as spawn_agent's list.)
             role_names = ", ".join(
                 shown_name(r.name) for r in list_roles(session) if not closed(r, teams, named)
             )
@@ -224,7 +224,7 @@ class DiscussionsMixin:
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
                 tools = effective_tools(role.tools, self._caps(ctx))
                 self._discuss_unasked(role, tools, mode, approval)
-                # shortcut: no `step` here (B-301's next provider): a recipe's discussion member
+                # shortcut: no `step` here (no pass-over as a step): a recipe's discussion member
                 # on a provider it cannot be a step on is refused below; pass it if that is seen.
                 would = would_run(session, role, conversation, tools=tools)
                 provider, model_name = would.provider, would.model_id
@@ -349,7 +349,7 @@ class DiscussionsMixin:
         is waiting; else ToolError, and the caller is told once it waits (`_discuss_later`)."""
         state = self._answering.get(known.agent_id, states.get(known.agent_id))
         if state not in ("completed", "failed", "waiting"):
-            # K-oda-takim: told once it waits (`_set_agent`): a coordinator at work
+            # The caller is told once it waits (`_set_agent`): a coordinator at work
             # waits for its team's agents before long.
             self._discuss_later.setdefault(known.agent_id, set()).add(ctx.agent_id)
             raise ToolError(
@@ -377,9 +377,9 @@ class DiscussionsMixin:
                 f"{name} is neither an agent of this turn nor a role. "
                 f"Agents: {agents or 'none yet'}. Roles: {role_names}."
             )
-        if ctx.run_id in self._answered:  # (B-376: none opened after the last answer)
+        if ctx.run_id in self._answered:  # (none opened after the last answer)
             raise ToolError(TURN_ANSWERED)
-        # The same door as spawn_agent's (slice 62).
+        # The same door as spawn_agent's.
         shut = closed(role, teams, named)
         if shut:
             raise ToolError(f"{shut}. Roles: {role_names}.")
@@ -401,7 +401,7 @@ class DiscussionsMixin:
                 f"depth limit reached: no {role.name} can be opened below you. "
                 "Invite agents that already exist."
             )
-        # (In a recipe, what its step draws: slice 84e.)
+        # (In a recipe, what its step draws.)
         step = self._recipe_count(session, ctx, role, max_agents)
         if step is not None and step[0] + new >= step[1]:
             raise ToolError(step[2])
@@ -470,9 +470,9 @@ class DiscussionsMixin:
             allowed(provider, model_name)
         except NotListed as exc:
             raise ToolError(f"no {role.name} can be opened: {exc.to_agent}") from None
-        if would.refused is not None:  # (B-385: a model closed to agents)
+        if would.refused is not None:  # (a model closed to agents)
             raise ToolError(would.refused.to_agent)
-        if over := past_its_limit(session, provider):  # (81c, as for any sub-agent)
+        if over := past_its_limit(session, provider):  # (past its limit, as for any sub-agent)
             raise ToolError(over)
         if recipe and only_in_project(self.providers.client(provider, model_name), tools):
             # (As `_propose`: gone on with later, it would write in the project itself.)
