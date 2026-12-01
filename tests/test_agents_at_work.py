@@ -2,14 +2,21 @@
 whether in the background, and what each last said: masked, cut, quoted, marked where it reads
 like orders. Only this turn's agents at work; only the Orchestrator's."""
 
+from datetime import UTC, timedelta
+from types import SimpleNamespace
+
+from app.db import models
 from app.judge import injection
-from app.toolbox.tools_at_work import AT_WORK_NONE
+from app.toolbox import signs
+from app.toolbox.tools_at_work import AT_WORK_LINE, AT_WORK_NONE
+from app.toolbox.waits import waits_for
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, tool_result
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
 from tests.test_parallel import statuses, until
 from tests.test_spawn import call, step
+from tests.test_stuck import quiet  # noqa: F401  (a fixture)
 
 SECRET = "sk-ant-api03-" + "x" * 40
 LONG = "word " * 100
@@ -92,3 +99,83 @@ def test_a_sub_agent_that_calls_it_is_refused(make_client, wait_run, project_dir
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     refused = tool_result(model.calls_of["Coder"][1], "w1")
     assert "only the Orchestrator at its own work" in refused
+
+
+# --- who repeats, who moves nothing (0.1.11, step limits slice 2) -------------------------------
+
+
+def coder_line(client, run_id):
+    runner = client.app.state.runner
+    _head, line = runner._agents_at_work(SimpleNamespace(run_id=run_id)).splitlines()
+    return line
+
+
+def recorded(client, coder, **fields):
+    runner = client.app.state.runner
+    with runner._factory() as session:
+        found = session.get_one(models.Agent, coder)
+        for name, value in fields.items():
+            setattr(found, name, value)
+        session.commit()
+
+
+def todays_line(client, coder, run_id):
+    """Its line as agents_at_work wrote it before 0.1.11, from its record (a Quiet Coder says
+    nothing, has just started, and its CLI opener went on without it)."""
+    runner = client.app.state.runner
+    assert coder in {one[1] for one in runner._later_work.get(run_id, ())}
+    with runner._factory() as session:
+        one = session.get_one(models.Agent, coder)
+        since = one.started_at or one.created_at
+        waits = waits_for(session, one)
+    return AT_WORK_LINE.format(
+        name="Coder",
+        role="Coder",
+        status="running",
+        at=since.replace(tzinfo=UTC).astimezone().strftime("%H:%M"),
+        minutes=max(0, int((models.now() - since).total_seconds() // 60)),
+        later=", in the background",
+        waits=waits or "unknown",
+        said="nothing yet",
+    )
+
+
+def test_a_line_with_neither_is_as_before(quiet):  # noqa: F811
+    client, _cli, cid, run_id, coder = quiet()
+    assert coder_line(client, run_id) == todays_line(client, coder, run_id)
+    client.post(f"/api/runs/{run_id}/cancel")
+
+
+def test_an_agent_that_repeats_says_its_sign(quiet):  # noqa: F811
+    client, _cli, cid, run_id, coder = quiet()
+    sign = signs.sign("same_failure", "read_file", 3)
+    recorded(client, coder, sign=sign)
+    line = coder_line(client, run_id)
+    assert line == todays_line(client, coder, run_id) + (f"; repeating: {sign['text'].rstrip('.')}")
+    # (one that stood before something moved is not repeating now)
+    recorded(client, coder, sign={**sign, "text": signs.EARLIER + sign["text"]})
+    assert coder_line(client, run_id) == todays_line(client, coder, run_id)
+    client.post(f"/api/runs/{run_id}/cancel")
+
+
+def test_an_agent_whose_work_moved_nothing_for_minutes_says_so_unless_busy(quiet):  # noqa: F811
+    client, _cli, cid, run_id, coder = quiet()
+    runner = client.app.state.runner
+    assert coder_line(client, run_id) == todays_line(client, coder, run_id)  # (under a minute)
+    runner._agent_stamps[coder] = models.now() - timedelta(minutes=12, seconds=5)
+    recorded(client, coder, last_event_at=models.now() - timedelta(minutes=13))
+    assert coder_line(client, run_id).endswith("; nothing moved for 12 min")
+    with runner._factory() as session:  # (busy: a command of its runs)
+        session.add(
+            models.Command(
+                run_id=run_id,
+                agent_id=coder,
+                command="train --long",
+                location="host",
+                timeout_seconds=7200,
+                status="running",
+            )
+        )
+        session.commit()
+    assert coder_line(client, run_id) == todays_line(client, coder, run_id)
+    client.post(f"/api/runs/{run_id}/cancel")

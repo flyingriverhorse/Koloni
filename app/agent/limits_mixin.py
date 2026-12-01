@@ -757,6 +757,8 @@ class LimitsMixin:
         later = self.call_later or asyncio.get_running_loop().call_later
         minutes = self._agent_minutes(ctx)
         self._agent_clocks[ctx.agent_id] = later(minutes * 60.0, self._agent_due, ctx, told)
+        if not arm or ctx.agent_id not in self._agent_stamps:  # (since when: `_idle_for`)
+            self._agent_stamps[ctx.agent_id] = now()
 
     def _agent_minutes(self: "AgentRunner", ctx: Ctx) -> int:
         """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for a night's job."""
@@ -767,8 +769,20 @@ class LimitsMixin:
 
     def _agent_clock_off(self: "AgentRunner", agent_id: str) -> None:
         """`_forget_turn`: an agent's own clock goes with its turn."""
+        self._agent_stamps.pop(agent_id, None)
         if (timer := self._agent_clocks.pop(agent_id, None)) is not None:
             timer.cancel()
+
+    def _idle_for(self: "AgentRunner", session, agent_id: str) -> int | None:
+        """agents_at_work: the whole minutes, 1 or more, since nothing of an agent's work moved by
+        its own clock (`_agent_moved`) - None for an agent with none, one under way
+        (`_agent_busy`, as its clock reads it) or ended. A note of KOLONİ's that wakes the
+        Orchestrator (a background command's silence) moves no agent's clock."""
+        stamp = self._agent_stamps.get(agent_id)
+        if stamp is None or (minutes := int((now() - stamp).total_seconds() // 60)) < 1:
+            return None
+        heard = getattr(getattr(self._ctxs.get(agent_id), "model", None), "session", False)
+        return None if self._agent_busy(session, agent_id, stamp, heard) is not False else minutes
 
     def _agent_due(self: "AgentRunner", ctx: Ctx, told: bool = False) -> None:
         """`_agent_moved`'s minutes are up. An agent whose work ended: nothing. One busy

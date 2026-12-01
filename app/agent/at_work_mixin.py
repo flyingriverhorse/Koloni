@@ -11,7 +11,7 @@ import logging
 import time
 from collections import Counter
 from dataclasses import replace
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
@@ -73,7 +73,7 @@ from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_A
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
 from app.teams.team import quoted
-from app.toolbox import web
+from app.toolbox import signs, web
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
     AGENTS_AT_WORK_SCHEMA,
@@ -156,8 +156,10 @@ class AtWorkMixin:
         # C1: by turn, the messages left (`message_modes`) no turn of their receiver's took up yet.
         self._left: dict[str, set[str]] = {}
         # 0.1.11 (`LimitsMixin`): the agents KOLONİ's loop guard or idle clock stopped, with why
-        # (`_koloni_stop`).
+        # (`_koloni_stop`); and since when nothing of each agent's work moved by its own clock
+        # (`_agent_moved`).
         self._koloni_stopped: dict[str, str] = {}
+        self._agent_stamps: dict[str, datetime] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
 
     def _at_work_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
@@ -1361,6 +1363,7 @@ class AtWorkMixin:
             }
             # (explain_wait: what each waits for, from KOLONİ's records - never guessed)
             waits = {one.id: waits_for(session, one) for one in rows}
+            marks = {one.id: self._at_work_marks(session, one) for one in rows}
         if not rows:
             return AT_WORK_NONE
         later = {one[1] for one in self._later_work.get(ctx.run_id, ())}
@@ -1379,8 +1382,20 @@ class AtWorkMixin:
                     waits=waits[one.id] or "unknown",
                     said=_last_said(last.get(one.id)),
                 )
+                + marks[one.id]
             )
         return "\n".join(lines)
+
+    def _at_work_marks(self: "AgentRunner", session, one: Agent) -> str:
+        """agents_at_work (0.1.11): after an agent's line, only where true - the sign of what it
+        repeats, as its record reads it (`Agent.sign`; not one that stood before something moved,
+        `signs.EARLIER`), and the minutes nothing of its work moved by its own clock
+        (`_idle_for`)."""
+        said = (one.sign or {}).get("text", "").rstrip(".")
+        marks = "" if not said or said.startswith(signs.EARLIER) else f"; repeating: {said}"
+        if minutes := self._idle_for(session, one.id):
+            marks += f"; nothing moved for {minutes} min"
+        return marks
 
 
 def _last_said(words: str | None) -> str:
