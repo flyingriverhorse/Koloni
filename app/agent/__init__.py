@@ -2947,7 +2947,8 @@ class AgentRunner(
         removed. False where nothing is decided: no such kept copy, a decision on it
         that is under way (the first is the decision), or Apply where the card has
         nothing to apply or the copy is not read at all (no record says where its files
-        are, or its folder or tree is a link) - such a copy is only to discard. One with nothing to say what it was made from is taken
+        are, or its folder or tree is a link) - such a copy is only to discard. One with
+        nothing to say what it was made from is taken
         as its card showed it: against the project alone (`copies.kept`). `choices`:
         whose side is taken of each file that clashes (`_join`); `only`: Apply takes those alone."""
         if merge_id in self._deciding:
