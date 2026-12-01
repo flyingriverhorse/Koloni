@@ -32,7 +32,7 @@ from app.workspace.views import Refused
 
 WHERE = f"{knowledge.FOLDER}/code"  # in `.koloni/`: `knowledge.folder_of` a code knowledge
 GRAPH = "graph.json"
-# graph.json's shape: a scan of another reads every file again (2: methods, B-371).
+# graph.json's shape: a scan of another reads every file again (2: methods).
 VERSION = 2
 WHAT = "scan of the project's code"
 SCANNED = "a scan of the code, no model"

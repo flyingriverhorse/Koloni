@@ -64,12 +64,12 @@ HEAD = (
     "is now. Look in the project itself before you rely on it."
 )
 NOTHING = "Nothing that was said in earlier turns of this project speaks to that."
-# K-basarisiz-yontem: a report of work that did not work stands above an ordinary one of
+# A report of work that did not work stands above an ordinary one of
 # about the same rank, and says so. shortcut: the weight is set by eye; measure it if a
 # weaker match is seen to push a better one down.
 TRIED_WEIGHT = 1.5
 TRIED = "this work was tried and did not work"
-# K-zor-ipucu (`how_hard_facts`): the similar finished jobs whose steps are told, and the files
+# For `how_hard_facts`: the similar finished jobs whose steps are told, and the files
 # named. shortcut: set by eye.
 SIMILAR_JOBS = 3
 MOST_NAMED = 5
@@ -104,9 +104,9 @@ class Said:
     at: datetime | None  # None: a task closed before there was an index (not on record)
     excerpt: str
     trigger: bool = False  # said in a turn nobody watched: a trigger's
-    # 22c: the name of the linked project it was said in; None for this project's own.
+    # The name of the linked project it was said in; None for this project's own.
     project: str | None = None
-    tried: bool = False  # a sub-agent's report of work that did not work (K-basarisiz-yontem)
+    tried: bool = False  # a sub-agent's report of work that did not work
 
     @property
     def who(self) -> str:
@@ -130,7 +130,7 @@ def said_in(session: Session, run_id: str) -> list[tuple[str | None, datetime, s
     user's message. Also what a fast model is given of a turn
     (`AgentRunner._note_what_it_found`)."""
     said: list[tuple[str | None, datetime, str]] = [
-        # (0.1.10: a To-do task's message carries its job's notebook - KOLONİ's record of what
+        # (a To-do task's message carries its job's notebook - KOLONİ's record of what
         # agents and the user noted, never the user's words: left out)
         (None, at, stories.without_notebook(words))
         for at, words in session.execute(
@@ -480,7 +480,7 @@ def told(session: Session, project_id: str, query: str, also: "kept.Also | None"
     return "\n".join([HEAD, *lines]) if lines else NOTHING
 
 
-# --- K-zor-ipucu: what KOLONİ knows beside the lead's "how hard" question ------------------
+# --- what KOLONİ knows beside the lead's "how hard" question ------------------
 
 
 def how_hard_facts(
