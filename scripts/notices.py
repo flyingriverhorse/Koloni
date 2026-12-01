@@ -155,8 +155,9 @@ def python_packages() -> tuple[list[dict], list[str]]:
 def python_entry(dist) -> dict:
     """A Python package's entry: its name, version, declared licence and where that was read from.
     The licence is the metadata's `License-Expression`, else its one-line `License`, else its
-    classifiers. Also its licence files (those in its `.dist-info`: label and text) and, for a wheel
-    that carries Rust crates, the crates of each CycloneDX SBOM (name, version, licence)."""
+    classifiers. Also its licence files (those in its `.dist-info`: label and text) and the
+    components of each CycloneDX SBOM in its `.dist-info/sboms/` (name, version, licence: the Rust
+    crates of a wheel that carries them)."""
     meta = dist.metadata
     licence, source = meta.get("License-Expression"), "METADATA License-Expression"
     if not licence and meta.get("License") and "\n" not in meta["License"].strip():

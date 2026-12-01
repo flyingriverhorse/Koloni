@@ -902,8 +902,10 @@ def switch(project: Path, name: str, new: bool, no_hooks: Path) -> None:
     made into one: --no-guess), and where git will not - a file in the way, the branch open
     in another worktree.
     shortcut (security): a filter driver `.git/config` names still runs as files are written
-    (smudge); agents are kept from `.git/config`. Turn filters off here, as `_no_filters` does
-    for a look, if that changes."""
+    (smudge); agents are kept from `.git/config`: a write or a command that names it waits for
+    the user's word, and one that writes it unnamed has it put back after the command (the write
+    audit, `project_view.standing`). Turn filters off here, as `_no_filters` does for a look, if
+    that changes."""
     git, _folder = core.repository(project)
     # (Before git sees it: a leading "-" would be an option, and `check-ref-format` takes no "--".)
     if (

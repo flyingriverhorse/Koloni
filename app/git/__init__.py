@@ -1,12 +1,14 @@
-"""Run git for the two things KOLONİ uses it for, and hold what the package's modules share.
-KOLONİ uses git to merge one file's text line by line (`git merge-file`, on three files of
-KOLONİ's own - no repository is touched), and to make the commit the user asked for with their
-own click, in their project.
+"""Run git for KOLONİ, and hold what the package's modules share.
+KOLONİ runs git to merge one file's text line by line (`git merge-file`, on three files of
+KOLONİ's own - no repository is touched), and in the user's project: to look at it; to make,
+commit and merge the agents' branches, each in a worktree of its own, and push one for a pull
+request; and to do what the user asks from KOLONİ's page (a commit, a stash, a switch, a fetch,
+a pull, a push).
 
 git is looked up anew at each use and started by its full path, never through a shell,
-with nothing to read from, a time limit, and an environment that says neither where
-KOLONİ keeps its settings nor which repository git is to work on: that is the folder it
-is started in, whatever KOLONİ itself was started with.
+with nothing to read from unless the call feeds it, a time limit, and an environment that
+says neither where KOLONİ keeps its settings nor which repository git is to work on: that is
+the folder it is started in, whatever KOLONİ itself was started with.
 
 This module runs git (finds it, starts it, reads what it says, refuses with why) and holds
 what the package's other modules share; `control`, `copies`, `history`, `merge`, `remote`,

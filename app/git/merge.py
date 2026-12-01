@@ -158,9 +158,9 @@ def agents_share(
     the user's uncommitted work the snapshot held, put onto `onto` (the project's commit now; a pull
     request's: the commit it was made from): one commit by KOLONİ on `onto`, on no ref. Returns it,
     and the paths that clash - (None, paths) where the work does not go onto `onto` as it is. Where
-    the branch took the user's branch in since (`merge_in`), it is measured from the snapshot
-    carried onto where the two met: what came in from the user's is no work of the agents'. Read
-    only but for git's objects; Refused as `repository`, and where git fails."""
+    the branch took the user's branch in since (`merge_in`, or an agent's own merge), it is measured
+    from the snapshot carried onto where the two met: what came in from the user's is no work of the
+    agents'. Read only but for git's objects; Refused as `repository`, and where git fails."""
     git, folder = core.repository(project)
     return core._share(project, git, folder, snapshot, tip, onto, branch)[:2]
 
@@ -327,10 +327,11 @@ def _share(
 def _carried(
     project: Path, git: str, folder: Path, start: str, met: str, snapshot: str, branch: str
 ) -> str:
-    """The snapshot carried onto `met`, where the branch took the user's branch in (`merge_in`).
-    That is what the user had not committed when it began, on what they committed since; where the
-    two clash, what they committed stands (their later word): line by line in a text file, whole
-    otherwise. One commit by KOLONİ on `met`, on no ref. Refused where git fails."""
+    """The snapshot carried onto `met`, where the branch took the user's branch in.
+    That is `merge_in`, or an agent's own merge. It is what the user had not committed when it
+    began, on what they committed since; where the two clash, what they committed stands (their
+    later word): line by line in a text file, whole otherwise. One commit by KOLONİ on `met`, on no
+    ref. Refused where git fails."""
     code, out, said = core._in(
         project,
         git,
@@ -963,8 +964,9 @@ def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, s
     KOLONİ: no hook, filter, signing, link or autostash of the repository's. Returns the
     worktree's commit before it (what `undo_merge_in` goes back to), the user's commit merged,
     and the files left conflicting there - none where git merged cleanly and committed.
-    Refused, with nothing left half way, where the worktree is not on `branch` or git would
-    not merge."""
+    Refused, with nothing left half way, where the worktree is not on `branch`, there is no branch
+    `into` any more, the worktree holds changes not committed (a file held back), git would not
+    merge, or a clash has no text lines git marks (deleted on one side, or not text)."""
     git = core._on(tree, branch)
     sha, before = core._head(tree, git, f"refs/heads/{into}"), core._head(tree, git)
     if sha is None or before is None:

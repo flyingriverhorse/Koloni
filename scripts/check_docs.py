@@ -303,14 +303,16 @@ def label_problems(root: Path) -> tuple[list[str], list[str]]:
 
 
 def build() -> None:
-    """Build the site with `zensical build`, from this Python's own Zensical."""
+    """Build the site with `zensical build`: this Python's own Zensical, else the one on PATH.
+    CalledProcessError where the build fails."""
     # This Python's own Zensical first: verify.ps1 runs without the venv on PATH.
     zensical = shutil.which("zensical", path=str(Path(sys.executable).parent)) or "zensical"
     subprocess.run([zensical, "build"], cwd=ROOT, check=True)
 
 
 def main() -> int:
-    """Check the guide, one line for each check; 1 if any fails or no site is built, else 0."""
+    """Check the guide, one line for each check; 1 if any fails or no site is built, else 0.
+    A failed build is not caught: `build` raises."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--no-build", action="store_true", help="check runtime/site as it is")
     args = parser.parse_args()

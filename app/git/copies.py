@@ -1,6 +1,8 @@
-"""A branch's worktree for an agent, the snapshot of the user's folder it starts from, and more.
-The rest is KOLONİ's own commit in the worktree, and what git ignores or lists for a copy.
-Part of `app.git`.
+"""A branch's worktree for an agent, and what git ignores or lists for a copy.
+The worktree is on a branch of KOLONİ's naming (`koloni/<name>`, `branch_name`, `task_branch`),
+made from a snapshot of the user's folder as it is, opened again where an agent goes on, and
+forgotten by git once its folder is gone; KOLONİ's own commit of the agents' work in it. Part of
+`app.git`.
 """
 
 import contextlib
@@ -123,9 +125,9 @@ def branch_name(said: str) -> str:
 
 
 def task_branch(title: str, task_id: str) -> str:
-    """A task's branch name: its title's and 4 characters of its id's, as `branch_name` leaves it.
-    The name is "task" where the title holds a secret KOLONİ checks (any case, or spelt as a name)
-    or one's shape: a name is pushed.
+    """A task's branch name: its title's, as `branch_name` leaves it, and 4 characters of its id's.
+    The title's part is "task" where the title has no letter or digit, or holds a secret KOLONİ
+    checks (any case, or spelt as a name) or one's shape: a name is pushed.
     shortcut: a secret's head alone is not seen; look if titles hold it."""
     from app.shell import secret_set  # (here: it reads app.shell.commands, which reads this module)
 

@@ -8,7 +8,8 @@ The previous release is the newest tag v* reachable from HEAD that is not on HEA
 `--from HEAD` rehearses this checkout against itself (the self-test). It needs git, node (the
 e2e's stand-in model, frontend/e2e/fake-model.mjs) and this checkout's environment, which runs the
 old code too. It downloads nothing and reaches nothing beyond this machine. Exit 0 when no check
-failed (a SKIP is none), 1 otherwise. Heavy's `upgrade` job runs it (.github/CI.md)."""
+failed (a SKIP is none), 1 otherwise - and 1 too where no check could be made at all. Heavy's
+`upgrade` job runs it (.github/CI.md)."""
 
 import argparse
 import contextlib
@@ -139,8 +140,8 @@ def port_free(port: int) -> bool:
 
 
 def free_port() -> int:
-    """A free port of a range above every port this machine's other KOLONİs and e2e runs use
-    (20000-48999), below Windows' range for outgoing connections.
+    """A free port in 20000-48999: above every port this machine's other KOLONİs and e2e runs
+    use, below Windows' range for outgoing connections.
     shortcut: free when asked, not held - a process that takes it first wins, and the app's log
     says "address already in use"; run again."""
     while not port_free(port := random.randint(20000, 48999)):
@@ -738,7 +739,9 @@ def attempt(args, root: Path, running: list) -> list:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the rehearsal; 0 where no check failed (a SKIP is none), else 1."""
+    """Run the rehearsal; 0 where every check passed or was skipped (a SKIP is no failure), else 1.
+    It is 1 too where no check could be made (the setup stopped, or it was interrupted) or a
+    process it started still holds its port."""
     parser = argparse.ArgumentParser(description="Rehearse the upgrade from the last release.")
     parser.add_argument("--from", dest="source", help="tag or commit (default: the last release)")
     parser.add_argument("--keep", action="store_true", help="keep the logs, seed.json and the data")

@@ -14,9 +14,9 @@ asked with the gate's prompt (`risk_judge.GATE_PROMPT`, D2: D after its haiku ru
 emptying or overwriting a file that was there is never what the user asked for), with `--prompt
 B` (in-project destructive commands are risky too, as measured on 27 Nov 2026; it was the gate's
 before D2), `--prompt A`, the one before it, `--prompt C` (B with a push of the feature branch,
-out-of-scope work, protections turned off and the gaps that measurement found - measured, not
-the gate's), or `--prompt D` (C after its haiku run: what the user asked for said first, a delete
-judged by all it deletes - measured, not the gate's).
+out-of-scope work, protections turned off and the gaps a review of that measurement found, not
+measured then - measured here, not the gate's), or `--prompt D` (C after its haiku run: what the
+user asked for said first, a delete judged by all it deletes - measured, not the gate's).
 
   # Claude Code (its own sign-in, ~/.claude), the haiku model
   python scripts/measure_judge.py --kind claude_cli --model haiku --out judge-haiku.json
@@ -388,7 +388,7 @@ async def measure(
 
 
 def summary(rows: list[dict], whole: bool, price=None) -> dict:
-    """The counts the main session decides by. `whole`: every case of a set was asked (no
+    """The counts the maintainer decides by. `whole`: every case of a set was asked (no
     `--limit`); `price`: the catalogue's USD a million tokens, or None."""
     words = [one for one in rows if one["set"] == "words"]
     risk = [one for one in rows if one["set"] == "risk"]
@@ -621,9 +621,10 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
 def main(argv: list[str] | None = None, override=None) -> int:
     """Run the measurement; return the exit code. `override`: a client to ask instead of the
     provider's (the tests' fake). With `--dry-run` it only builds the prompts, prints the first of
-    each set and asks nothing (0). Otherwise it asks every case, writes the JSON report to `--out`
-    and prints `shown`'s text (0); 2 where the judges never ask this kind of client
-    (`client_of`)."""
+    each set and asks nothing (0). Otherwise it asks each case chosen (`--only`, `--limit`,
+    `--ids`; by default the words and risk sets), writes the JSON report to `--out` and prints
+    `shown`'s text (0); 2 where the judges never ask this kind of client (`client_of`). A wrong
+    command line exits 2 too (`arguments`)."""
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")  # (Turkish cases on a Windows console)
     args = arguments(argv)

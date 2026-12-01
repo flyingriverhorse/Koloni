@@ -114,7 +114,8 @@ def _gh_env(project: Path, empty: str) -> dict[str, str]:
 
 def gh_repo(project: Path) -> tuple[str | None, str | None]:
     """The GitHub repository ("owner/name") gh takes the project for, and None - or None and
-    why there is none: gh is not installed, not logged in, or no remote is GitHub's."""
+    why there is none: gh is not installed, not logged in, did not answer (or the project is no
+    git repository's top folder), or no remote is GitHub's."""
     command = core.gh()
     if command is None:
         return None, core.NO_GH
@@ -435,11 +436,14 @@ def _users_unpushed(
     aside - and the HEADs of their other worktrees: `_users_worktrees`, KOLONİ's aside)
     and what their branches', the stash's and those HEADs' reflogs do (an amended one, a stash below
     the top, a commit on a detached HEAD, on a branch deleted since) - with the commits stashes keep
-    (index, untracked files) as their parents. But, `branch` given, the commits its reflog says
+    (index, untracked files) as their parents. But, `branch` given, not the commits its reflog says
     were made on it (`_made_on`): a HEAD of the user's on KOLONİ's branch - their look at the
-    agent's work - holds the agent's commits, not theirs; one their own reflogs say they made
-    (`_MADE_HERE`: an a2's very commit made again) stays theirs. One per line. Refused where git
-    does not say; an object gone from a reflog is no commit (`--ignore-missing`)."""
+    agent's work - holds the agent's commits, not theirs. Such a commit stays theirs where their
+    own reflogs say they made it too (`_MADE_HERE`): an agent that takes their fast-forward back
+    and commits it again in the same second (`reset --soft`, then `commit -C ORIG_HEAD`, say)
+    makes their very commit again, with the same id. It stays theirs, too, where a branch, a tag
+    or a remote other than origin of theirs holds it. One per line. Refused where git does not
+    say; an object gone from a reflog is no commit (`--ignore-missing`)."""
     heads = core._users_heads(project, git)
     others = core._users_worktrees(project, git, under)
     entries = [
@@ -596,10 +600,11 @@ def push_one(
     hold (`_taken_in_unpushed`, of `source`: the branch's own tip, where `tip` is its share;
     `snapshot` the commit it began from):
     once the user rewrote or dropped such a commit, where the branch left theirs is its start, and
-    the commit's content would go up under it. Never where origin has a branch of that name (nor on
-    top of it either). No hook, tag, push option or signing; git's own receive-pack; to the
-    one address origin was asked at (`push_address`), never rewritten. `under`: KOLONİ's copies
-    folders, not the user's (`_users_unpushed`). Returns the commit pushed. Refused, with why."""
+    the commit's content would go up under it. Never where origin already has a branch of that
+    name, not even as a commit on top of it. No hook, tag, push option or signing; git's own
+    receive-pack; to the one address origin was asked at (`push_address`), never rewritten. `under`:
+    KOLONİ's copies folders, not the user's (`_users_unpushed`). Returns the commit pushed. Refused,
+    with why."""
     if not branch.startswith(core.BRANCH_PREFIX):
         raise core.Refused(f"{branch} is not a branch KOLONİ made")
     git, _folder = core.repository(project)
