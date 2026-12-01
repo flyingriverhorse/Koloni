@@ -29,9 +29,10 @@ message, folded to one line - KOLONİ says what that agent did, counted from its
 agent's words: under a small "What it did · from
 KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
 tests failed · exit 1"), then, under "files it wrote", the files it wrote and the test command it last ran. A
-long path is cut in its middle; point at it for the whole of it. **✓ tests passed** is only said of a test run
-that picked none of its tests; one that picked some - by `-k`, a test's name or a path - says **picked tests
-passed** ("on the tests it picked" beside its command), with no tick. A command that only names a test tool
+long path is cut in its middle; point at it for the whole of it. A run that picked particular tests - by name,
+by file, with `-k` - is said to have passed on the tests it picked (**picked tests passed**, with no tick, "on
+the tests it picked" beside its command); only a run of the whole suite says **✓ tests passed** - a tests
+folder given to the runner (`pytest tests`, `unittest discover -s tests`) counts as the whole suite. A command that only names a test tool
 (`echo pytest`) is no test run there; a comment at the end of the command and a key in it are not shown. It is
 KOLONİ's own count, kept with the message apart from the report's words, and shown only where KOLONİ made one: a
 line in a report that only reads like it is the agent's words, shown as the rest of its report. In the same way a

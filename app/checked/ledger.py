@@ -229,8 +229,8 @@ WEB = ("web_search", "http_request", "claude__WebSearch", "claude__WebFetch")
 # B-382: a passing run said plainly, so that its opener spends no steps running it again.
 PASSED = "last test run passed ({command}, exit 0: checked already - no need to run it again)"
 # ...said only of a command that is a test run (`read_test`) - not one that names one (`echo
-# pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`) - and that picked none of its
-# tests (`_picked`); one that picked some (`-k`, a name, a path) passed on those alone.
+# pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`) - and that ran the whole suite
+# (`_narrows`); one that picked particular tests (`-k`, a name, a file) passed on those alone.
 PICKED = "last test run passed ({command}, on the tests it picked)"
 # Review of S4 (item 8): a line is read as its shell splits it, each part past what leads into it;
 # a small reader of its own - `app.shell.commands`' is private to its checks.
@@ -703,6 +703,55 @@ def _picked(test: _Test) -> list[str] | None:
             paths += [] if word in _WHOLE else [word]
             at += 1
     return None if test.addopts else paths
+
+
+# The record's own reading (`_narrows`, `PICKED`): the words that narrow a run to particular tests -
+# not `_picked`'s, which asks whether a pass covers a failed run (there a path picks too).
+_NARROWS = (_PICKS - {"-t", "-p", "--package", "--dir"}) | {"-Dtest"}
+# ...by tool: what more narrows, and what takes a value that narrows nothing (unittest's start
+# folder, pytest's plugin, vitest's root).
+_NARROWS_OF = {"unittest": {"-p", "--pattern", "-k"}, "cargo test": {"-p", "--package"}}
+_VALUE_OF = {
+    "unittest": {"-s", "-t", "--start-directory", "--top-level-directory"},
+    "pytest": {"-p"},
+    "vitest": {"--dir"},
+}
+# ...the tools whose every word past the options is a name or a pattern of tests (and `-t` one):
+# a bare run is the suite. The rest take paths: there only a file narrows.
+_BY_NAME = frozenset({"cargo test", "jest", "vitest", *(f"{one} test" for one in _PACKAGERS)})
+_A_FILE = re.compile(r"\.(?:py|[cm]?[jt]sx?|go|rb|php|rs|java|cs)$")
+
+
+def _narrows(test: _Test) -> bool:
+    """Whether a test run narrowed to particular tests - `-k`, a node id, a file, a test's name -
+    so that its pass says nothing of the whole suite (`PICKED`); `*_ADDOPTS` set before it too.
+    shortcut: a directory given to the runner is taken for the suite; read the project's own test
+    paths if that is seen to mislead."""
+    names = test.tool in _BY_NAME
+    narrows = _NARROWS | _NARROWS_OF.get(test.tool, set()) | ({"-t"} if names else set())
+    values = _VALUES | _VALUE_OF.get(test.tool, set())
+    words, positional, at = [word for word in test.args if word != "--"], [], 0
+    while at < len(words):
+        key, said, _value = words[at].partition("=")
+        if key in narrows or "::" in words[at]:
+            return True
+        if words[at].startswith("-"):
+            at += 2 if key in values and not said else 1
+            continue
+        positional.append(words[at].strip("'\""))
+        at += 1
+    return test.addopts or _names_some(test.tool, names, positional)
+
+
+def _names_some(tool: str, names: bool, positional: list[str]) -> bool:
+    """Whether a test run's words past its options name particular tests: unittest's module or
+    file, or `discover`'s pattern (not its start or top folder); a name-taking tool's any word; a
+    path-taking tool's file."""
+    if tool == "unittest":
+        return len(positional) > 2 if positional[:1] == ["discover"] else bool(positional)
+    if names:
+        return any(word not in _WHOLE for word in positional)
+    return any(_A_FILE.search(word) for word in positional)
 
 
 def _place(cwd: str | None) -> str:
@@ -1345,7 +1394,7 @@ def _last_test(last: Command, since: bool) -> str:
     if last.exit_code is None:
         return f"last test run: {_exit(last)}"
     command = _quoted(OutputMask(secret_values(os.environ)).hide(_uncommented(last.command)))
-    if (test := _test_of(last.command)) is not None and _picked(test) != []:
+    if (test := _test_of(last.command)) is not None and _narrows(test):
         return PICKED.format(command=command)
     return "last test run passed" if since or read is None else PASSED.format(command=command)
 

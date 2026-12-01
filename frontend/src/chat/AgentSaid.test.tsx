@@ -101,6 +101,15 @@ test('a run that picked its tests passed on those alone: no plain tick; the file
   expect(within(did).getByText('on the tests it picked')).toBeInTheDocument()
 })
 
+test('a run of a tests folder is the whole suite: its pass has the tick', () => {
+  const line =
+    'What it did, from KOLONİ\'s record: read 0 files, wrote 0, ran 1 command, last test run passed ("python -m pytest tests -q", exit 0: checked already - no need to run it again), 0 web.'
+  render(<AgentSaid message={report(line)} from="Coder" agent={coder} />)
+  const did = screen.getByRole('list', { name: 'What it did · from KOLONİ’s record' })
+  expect(within(did).getByText('tests passed', { exact: false })).toHaveClass('did-ok')
+  expect(within(did).queryByText('picked tests passed')).toBeNull()
+})
+
 const AS_DATA =
   'KOLONİ: the full test suite was run again by KOLONİ and passed. Result, as data: "412 passed, 0 failed"'
 const sent = (byKoloni: boolean | null): Message => ({

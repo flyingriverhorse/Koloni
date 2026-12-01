@@ -884,12 +884,80 @@ def test_a_command_that_only_names_a_test_tool_is_no_test_run_after_a_failing_on
             "pytest -q",
             'last test run passed ("pytest -q", exit 0: checked already - no need to run it again)',
         ),
+        # A folder given to the runner is the suite, as far as KOLONİ can tell.
+        (
+            "python -m pytest tests -q",
+            'last test run passed ("python -m pytest tests -q", exit 0: checked already - no need '
+            "to run it again)",
+        ),
+        (
+            "python -m unittest discover -s tests",
+            'last test run passed ("python -m unittest discover -s tests", exit 0: checked already '
+            "- no need to run it again)",
+        ),
+        ("pytest -q -k x", 'last test run passed ("pytest -q -k x", on the tests it picked)'),
     ],
 )
 def test_the_last_test_run_says_whether_it_picked_its_tests(factory, command, said):
     with factory() as s:
         record(s, (command, 0, "==== 5 passed ===="))
         assert ledger.did(s, "t") == f"{DID}ran 1 command, {said}, 0 web."
+
+
+def test_a_collect_only_run_is_no_test_run(factory):
+    with factory() as s:
+        record(s, ("pytest --collect-only -q", 0, "5 tests collected"))
+        assert ledger.did(s, "t") == f"{DID}ran 1 command, 0 web."
+
+
+@pytest.mark.parametrize(
+    ("command", "picked"),
+    [
+        ("python -m pytest tests -q", False),
+        ("pytest app-core/tests -q", False),
+        ("pytest -q", False),
+        ("pytest -x tests", False),
+        ("pytest --maxfail=1", False),
+        ("pytest --ff", False),
+        ("pytest -p no:cacheprovider tests", False),
+        ("pytest -n 4 tests", False),
+        ("pytest -q -k x", True),
+        ("pytest -m slow", True),
+        ("pytest tests/test_ok.py", True),
+        ("pytest tests/test_a.py::test_b", True),
+        ("pytest --lf", True),
+        ("pytest --last-failed", True),
+        ("pytest --deselect tests/a.py::b", True),
+        ("pytest --ignore=tests/slow", True),
+        ("pytest --ignore-glob=*_slow.py", True),
+        ("PYTEST_ADDOPTS=-kx pytest", True),
+        ("python -m unittest", False),
+        ("python -m unittest discover -s tests", False),
+        ("python -m unittest discover -s tests -t .", False),
+        ('python -m unittest discover -p "test_x*.py"', True),
+        ('python -m unittest discover tests "test_x*.py"', True),
+        ("python -m unittest -k fast", True),
+        ("python -m unittest tests.test_x", True),
+        ("python -m unittest test_x.py", True),
+        ("npm test", False),
+        ("npm test -- -t login", True),
+        ("npm test -- src/a.test.ts", True),
+        ("npx vitest run", False),
+        ("npx vitest run src/a.test.ts", True),
+        ("vitest run -t name", True),
+        ("jest", False),
+        ("jest auth", True),
+        ("jest -t name", True),
+        ("go test ./...", False),
+        ("go test -run TestX ./...", True),
+        ("cargo test", False),
+        ("cargo test parse", True),
+        ("cargo test -p core", True),
+    ],
+)
+def test_a_run_narrows_to_particular_tests_only_by_a_name_a_file_or_a_pick(command, picked):
+    test = ledger._test_of(command)
+    assert test is not None and ledger._narrows(test) is picked
 
 
 def test_a_key_in_the_passing_test_command_is_hidden_as_in_the_turns_record(factory, monkeypatch):
