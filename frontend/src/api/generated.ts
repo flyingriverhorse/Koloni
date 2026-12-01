@@ -6372,7 +6372,7 @@ export interface components {
         };
         /**
          * AwayOut
-         * @description ☾ Away (`app.away`): the Orchestrator's offer ("planned"), or the user's Go away and
+         * @description ☾ Away (`app.nights.away`): the Orchestrator's offer ("planned"), or the user's Go away and
          *     what came of it.
          */
         AwayOut: {
@@ -6564,7 +6564,7 @@ export interface components {
         };
         /**
          * BacklogTaskOut
-         * @description A task of a project's backlog (`app.backlog`).
+         * @description A task of a project's backlog (`app.todo.backlog`).
          */
         BacklogTaskOut: {
             /**
@@ -7119,7 +7119,7 @@ export interface components {
         };
         /**
          * CheckedPass
-         * @description One pass of KOLONİ's checks of a turn (`app.proof.new_pass`), as it happened:
+         * @description One pass of KOLONİ's checks of a turn (`app.checked.proof.new_pass`), as it happened:
          *     the canvas draws its loop from these, never from the order agents were opened in.
          */
         CheckedPass: {
@@ -7147,7 +7147,7 @@ export interface components {
         };
         /**
          * CheckedRow
-         * @description One line of a turn's Checked section (`app.proof.Row`).
+         * @description One line of a turn's Checked section (`app.checked.proof.Row`).
          */
         CheckedRow: {
             /** Command */
@@ -9062,7 +9062,7 @@ export interface components {
          * Knowledge
          * @description What an expert knows - each source an http(s) address, a path in the project
          *     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-         *     `app.knowledge.checked`; or only "code:", the project's code, scanned.
+         *     `app.memory.knowledge.checked`; or only "code:", the project's code, scanned.
          */
         Knowledge: {
             learn_with?: components["schemas"]["LearnWith"] | null;
@@ -11236,7 +11236,7 @@ export interface components {
         };
         /**
          * RawOut
-         * @description What an agent's CLI wrote itself, as it is kept in memory (`app.raw`).
+         * @description What an agent's CLI wrote itself, as it is kept in memory (`app.llm.raw`).
          */
         RawOut: {
             /** Available */
@@ -11609,7 +11609,7 @@ export interface components {
         };
         /**
          * RecordRow
-         * @description What was measured of the agents of one role on one provider and model (`app.record`):
+         * @description What was measured of the agents of one role on one provider and model (`app.teams.record`):
          *     counts, and the middle one of their steps, seconds and tokens - None unless every agent
          *     of the row has it on record. No score.
          */
@@ -11831,7 +11831,7 @@ export interface components {
             knows: components["schemas"]["KnowsOut"][];
             /**
              * Locked Tools
-             * @description The tools it keeps whatever the user takes away, as `app.roles.locked_tools`
+             * @description The tools it keeps whatever the user takes away, as `app.teams.roles.locked_tools`
              *     gives them (a core role's: never off either); [] for any other.
              */
             readonly locked_tools: string[];
@@ -12253,7 +12253,7 @@ export interface components {
             license: string | null;
             /** Name */
             name: string;
-            /** @description What its `allowed-tools` asks of a role (`app.skills.needs`). */
+            /** @description What its `allowed-tools` asks of a role (`app.extensions.skills.needs`). */
             readonly needs: components["schemas"]["SkillNeeds"];
             /** Scripts */
             scripts: string[];
@@ -12344,7 +12344,7 @@ export interface components {
         };
         /**
          * SkillRecordRow
-         * @description A row of the agents given one skill (`app.record.rows` by_skill), and how many of them
+         * @description A row of the agents given one skill (`app.teams.record.rows` by_skill), and how many of them
          *     read it whole, and how many were given it whole in their brief; the rest only had it.
          */
         SkillRecordRow: {
@@ -13042,8 +13042,9 @@ export interface components {
         };
         /**
          * UsageOut
-         * @description The Usage page: the same numbers by model, chat, starter and day. Each list has what was
-         *     spent most first.
+         * @description The Usage page: the same numbers by model, chat, starter and day. `by_model`,
+         *     `by_conversation` and `by_start` have what was spent most first; `by_day` has the oldest
+         *     day first.
          */
         UsageOut: {
             /** By Conversation */
@@ -13070,7 +13071,7 @@ export interface components {
         };
         /**
          * ViewOut
-         * @description A file of the conversation to be seen beside the chat (`app.views`): one
+         * @description A file of the conversation to be seen beside the chat (`app.workspace.views`): one
          *     an agent wrote, or one it put before the user with `show`.
          */
         ViewOut: {
@@ -13178,7 +13179,7 @@ export interface components {
         };
         /**
          * WarningOut
-         * @description Text from outside that read like orders to an agent (`app.injection`): the rule and
+         * @description Text from outside that read like orders to an agent (`app.judge.injection`): the rule and
          *     where it came from, never the text.
          */
         WarningOut: {

@@ -778,7 +778,7 @@ class CheckedCounts(BaseModel):
 
 
 class CheckedRow(BaseModel):
-    """One line of a turn's Checked section (`app.proof.Row`)."""
+    """One line of a turn's Checked section (`app.checked.proof.Row`)."""
 
     # S1: "tests", "rounds", "waiting", "not_checked"; later slices add theirs.
     kind: str
@@ -818,7 +818,7 @@ class CheckedLook(BaseModel):
 
 
 class CheckedPass(BaseModel):
-    """One pass of KOLONİ's checks of a turn (`app.proof.new_pass`), as it happened:
+    """One pass of KOLONİ's checks of a turn (`app.checked.proof.new_pass`), as it happened:
     the canvas draws its loop from these, never from the order agents were opened in."""
 
     n: int
@@ -1861,7 +1861,7 @@ class RawLine(BaseModel):
 
 
 class RawOut(BaseModel):
-    """What an agent's CLI wrote itself, as it is kept in memory (`app.raw`)."""
+    """What an agent's CLI wrote itself, as it is kept in memory (`app.llm.raw`)."""
 
     # False for an agent whose model is not a CLI: it has no raw stream.
     available: bool
@@ -1978,7 +1978,7 @@ class LearnWith(BaseModel):
 class Knowledge(BaseModel):
     """What an expert knows - each source an http(s) address, a path in the project
     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-    `app.knowledge.checked`; or only "code:", the project's code, scanned."""
+    `app.memory.knowledge.checked`; or only "code:", the project's code, scanned."""
 
     model_config = ConfigDict(extra="forbid")
     # Its folder's name: `.koloni/knowledge/<topic>/`. One line: it goes into agents' prompts.
@@ -2115,7 +2115,7 @@ class SkillOut(SkillFound):
     @computed_field
     @property
     def needs(self) -> SkillNeeds:
-        """What its `allowed-tools` asks of a role (`app.skills.needs`)."""
+        """What its `allowed-tools` asks of a role (`app.extensions.skills.needs`)."""
         found = skill_needs(self.text)
         return SkillNeeds.model_validate(
             {**found, "tools": {group: list(SKILL_GROUPS[group]) for group in found["groups"]}}
@@ -2220,7 +2220,7 @@ class DiscussionPostIn(BaseModel):
 
 
 class ViewOut(BaseModel):
-    """A file of the conversation to be seen beside the chat (`app.views`): one
+    """A file of the conversation to be seen beside the chat (`app.workspace.views`): one
     an agent wrote, or one it put before the user with `show`."""
 
     id: str
@@ -2292,7 +2292,7 @@ class AnswerIn(BaseModel):
 
 
 class WarningOut(BaseModel):
-    """Text from outside that read like orders to an agent (`app.injection`): the rule and
+    """Text from outside that read like orders to an agent (`app.judge.injection`): the rule and
     where it came from, never the text."""
 
     id: int
@@ -2630,7 +2630,7 @@ class RoleOut(Out):
     @computed_field
     @property
     def locked_tools(self) -> list[str]:
-        """The tools it keeps whatever the user takes away, as `app.roles.locked_tools`
+        """The tools it keeps whatever the user takes away, as `app.teams.roles.locked_tools`
         gives them (a core role's: never off either); [] for any other."""
         return list(CORE.get(self.name, ())) if self.builtin else []
 
@@ -4223,7 +4223,7 @@ class RecordRediscovery(BaseModel):
 
 
 class RecordRow(BaseModel):
-    """What was measured of the agents of one role on one provider and model (`app.record`):
+    """What was measured of the agents of one role on one provider and model (`app.teams.record`):
     counts, and the middle one of their steps, seconds and tokens - None unless every agent
     of the row has it on record. No score."""
 
@@ -4250,7 +4250,7 @@ class RecordRow(BaseModel):
 
 
 class SkillRecordRow(RecordRow):
-    """A row of the agents given one skill (`app.record.rows` by_skill), and how many of them
+    """A row of the agents given one skill (`app.teams.record.rows` by_skill), and how many of them
     read it whole, and how many were given it whole in their brief; the rest only had it."""
 
     skill: str
@@ -4317,7 +4317,7 @@ TaskKind = Literal["task", "bug"]
 
 
 class BacklogTaskOut(Out):
-    """A task of a project's backlog (`app.backlog`)."""
+    """A task of a project's backlog (`app.todo.backlog`)."""
 
     id: str
     title: str
@@ -4557,7 +4557,7 @@ class TodoTreeOut(BaseModel):
 
 
 class AwayOut(BaseModel):
-    """☾ Away (`app.away`): the Orchestrator's offer ("planned"), or the user's Go away and
+    """☾ Away (`app.nights.away`): the Orchestrator's offer ("planned"), or the user's Go away and
     what came of it."""
 
     id: str

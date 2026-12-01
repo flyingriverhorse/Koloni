@@ -10,7 +10,7 @@ from app.db.models import Base, new_id, now
 
 
 class Parked(Base):
-    """What a job parked for the user while they were away (`app.parked`): a command's card,
+    """What a job parked for the user while they were away (`app.nights.parked`): a command's card,
     an Orchestrator's question it could not answer - not run, not answered; the agent was told so
     and went on. The user decides it under Waiting for you: "run", "reject", "answer" - or "stop"
     (Stop this task, Try again). Once a task's rows are all decided, KOLONİ runs what was Run in

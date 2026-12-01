@@ -19,9 +19,9 @@ class Flag(Base):
 
 
 class NotedDecision(Base):
-    """A decision the Orchestrator noted for the user with note_decision - a row
-    of Decided for you (`app.decisions`), never a card: who and when are KOLONİ's, `what` and `why`
-    the Orchestrator's words, masked, on one line and cut. Only added by the tool, never changed by
+    """A decision the Orchestrator noted for the user with note_decision - a row of Decided for
+    you (`app.nights.decisions`), never a card: who and when are KOLONİ's, `what` and `why` the
+    Orchestrator's words, masked, on one line and cut. Only added by the tool, never changed by
     an agent; `seen_at`, the user's OK (or Change) on it from the app's own page."""
 
     __tablename__ = "noted_decisions"

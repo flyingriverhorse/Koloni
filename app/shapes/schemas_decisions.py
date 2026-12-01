@@ -1,4 +1,4 @@
-"""The decision log (`app.decisions`) as the API gives it. A night's job carries its rows
+"""The decision log (`app.nights.decisions`) as the API gives it. A night's job carries its rows
 (`AwayJobOut.decisions`). Read only: nothing here adds, changes or deletes a row of it (the
 Orchestrator's note_decision only adds one of its own; the user's OK and Change are
 `api.decisions`')."""

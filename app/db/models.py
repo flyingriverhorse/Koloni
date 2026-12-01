@@ -53,7 +53,7 @@ class Base(DeclarativeBase):
 def in_the_models(name: str | None, type_: str, _parents: dict) -> bool:
     """For Alembic, where it compares a database with these models (`include_name`): the
     full-text index of what was said in earlier turns (`said_in_turns`, migration 0040,
-    `app.earlier`) is a virtual table with tables of SQLite's own behind it. No model
+    `app.memory.earlier`) is a virtual table with tables of SQLite's own behind it. No model
     describes them, and no comparison is to take them for something to remove."""
     return type_ != "table" or not (name or "").startswith("said_in_turns")
 
@@ -364,7 +364,7 @@ class Message(Base):
 
     @property
     def checked(self) -> list | None:
-        """A "checked" message's rows (`app.proof.Row`); None for every other message."""
+        """A "checked" message's rows (`app.checked.proof.Row`); None for every other message."""
         return (self.blocks or {}).get("rows") if self.role == "checked" else None
 
     @property
@@ -760,7 +760,7 @@ class OwnRequest(Base):
     record apart from the agent it was made for, under the provider and model that were
     asked: what it spent is counted and priced there (`app.api.usage`), wherever the
     agent then ran. Its conversation is its run's, as an agent's is. One made with no turn
-    (the day's words, a recipe's draft, a role's guide: `app.providers.ask_own`) has no run
+    (the day's words, a recipe's draft, a role's guide: `app.llm.providers.ask_own`) has no run
     and no agent: Usage's "KOLONİ itself"."""
 
     __tablename__ = "own_requests"
@@ -1014,7 +1014,7 @@ class BoardPost(Base):
 
 
 class ShownFile(Base):
-    """A file of the project an agent put before the user with `show` (`app.views`)."""
+    """A file of the project an agent put before the user with `show` (`app.workspace.views`)."""
 
     __tablename__ = "shown_files"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1287,7 +1287,7 @@ class Role(Base):
 
 class ProjectKnowledge(Base):
     """What the agents of a project can look things up in - a topic, its sources and how it is
-    learned (`app.knowledge`); roles use it by `Role.knows`. Its guide is in the project's
+    learned (`app.memory.knowledge`); roles use it by `Role.knows`. Its guide is in the project's
     `.koloni/knowledge/<topic>/`. No project: in every project - an expert's knowledge from before
     the Knowledge page (roles have no project), or one an agent made in a chat with no folder."""
 
@@ -1312,7 +1312,7 @@ class ProjectKnowledge(Base):
 
 
 class NotesOffer(Base):
-    """What turns found for a project's Project notes (`app.project_notes`), waiting for
+    """What turns found for a project's Project notes (`app.memory.project_notes`), waiting for
     the user's word on a card under the last watched turn that added to it - never holding a turn.
     One waits at a time in a project: a turn nobody watches adds its items to it."""
 
@@ -1367,7 +1367,7 @@ class Team(Base):
 
 class Recipe(Base):
     """The steps of a piece of work: who does each, what runs at once, where it
-    loops back and how it ends, as `app.recipes` checks them. A ready one is copied, never
+    loops back and how it ends, as `app.teams.recipes` checks them. A ready one is copied, never
     changed. A folder's own are files of its `.koloni/recipes/`, not rows."""
 
     __tablename__ = "recipes"
@@ -1381,7 +1381,7 @@ class Recipe(Base):
 
 class ConversationTeam(Base):
     """A team a chat works with, and its recipe: the user's in Manual, the Lead's
-    where it decides: whose roles its agents may open (`app.roles.closed`)."""
+    where it decides: whose roles its agents may open (`app.teams.roles.closed`)."""
 
     __tablename__ = "conversation_teams"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1439,7 +1439,7 @@ class RoleTeam(Base):
 
 class Skill(Base):
     """A skill in the shape Claude Code reads (a SKILL.md and files beside it), copied
-    into KOLONİ's own store (`app.skills`): what its source becomes later is not it."""
+    into KOLONİ's own store (`app.extensions.skills`): what its source becomes later is not it."""
 
     __tablename__ = "skills"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1469,7 +1469,7 @@ class Skill(Base):
 
 class McpServer(Base):
     """A program on this machine that speaks MCP over stdio, added by the user: its tools
-    are offered to the agents of the roles that name it (`app.mcp_client`)."""
+    are offered to the agents of the roles that name it (`app.extensions.mcp_client`)."""
 
     __tablename__ = "mcp_servers"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1537,7 +1537,7 @@ class Price(Base):
 
 
 class LimitReading(Base):
-    """What an account last said of its plan (`app.limits`): Claude Code's from its runs,
+    """What an account last said of its plan (`app.llm.limits`): Claude Code's from its runs,
     Codex's from "Check now". Kept so that a restart does not forget it."""
 
     __tablename__ = "limit_readings"
@@ -1641,7 +1641,7 @@ class Goal(Base):
 
 class Story(Base):
     """To-do tasks and bugs that go on together - their state comes from them
-    (`app.stories.story_state`); done only by the user's Close the story (`closed_at`)."""
+    (`app.todo.stories.story_state`); done only by the user's Close the story (`closed_at`)."""
 
     __tablename__ = "stories"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)

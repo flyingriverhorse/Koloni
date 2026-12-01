@@ -70,8 +70,9 @@ class StartUsage(UsageRow):
 
 
 class UsageOut(BaseModel):
-    """The Usage page: the same numbers by model, chat, starter and day. Each list has what was
-    spent most first."""
+    """The Usage page: the same numbers by model, chat, starter and day. `by_model`,
+    `by_conversation` and `by_start` have what was spent most first; `by_day` has the oldest
+    day first."""
 
     by_model: list[ModelUsage]
     by_conversation: list[ConversationUsage]
