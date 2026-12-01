@@ -16,7 +16,7 @@ class AppSettings(Base):
 
     __tablename__ = "app_settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # How agents work: who changes the files (slice 48, K-devret) - "delegates", "decides",
+    # How agents work: who changes the files - "delegates", "decides",
     # "itself" - and the Scout's follow-up tasks after a turn, from which tier.
     lead_work: Mapped[str] = mapped_column(
         String(9), default="delegates", server_default="delegates"
@@ -29,38 +29,38 @@ class AppSettings(Base):
     full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     judge_risky: Mapped[str] = mapped_column(String(6), default="ask", server_default="ask")
-    # K-cli-vekil: who answers while the user is away ("lead", "waits"), after how many minutes;
+    # Who answers while the user is away ("lead", "waits"), after how many minutes;
     # and when opening a sub-agent asks ("auto", "always", "never").
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
     away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
-    # Coordination §4: a delete KOLONİ checked is disposable goes without a card (Auto-edit,
+    # A delete KOLONİ checked is disposable goes without a card (Auto-edit,
     # Full auto, a watched turn). Off until the user allows it.
     disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The longest a command (KOLONİ's own test runs too) may take, 1 to 1440 minutes; 0 (0.1.11,
-    # the default): no limit.
+    # The longest a command (KOLONİ's own test runs too) may take, 1 to 1440 minutes; 0 (the
+    # default): no limit.
     longest_command: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Commands see secret files as denied or empty (slices 104, 105); a planted test key (101).
+    # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # When the work is done (Kanıtlı bitiş): after a turn that changed code, "check" (Test and
+    # When the work is done: after a turn that changed code, "check" (Test and
     # review: the tests, and a look at a big or security-touching change), "tests" (Tests only) or
     # "nothing" (`proof`); a chat may say its own (`Conversation.after_change`).
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
-    # S3: how often the end check sends work back - failing tests and a Reviewer's blocking
+    # How often the end check sends work back - failing tests and a Reviewer's blocking
     # findings, one count a turn - 1 to 10; None (the default): until it passes, while each round
     # makes progress (`proof.UNTIL_CEILING`).
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
-    # S11: Then a stronger model - the fix rounds spent with a test still failing, the next
+    # Then a stronger model - the fix rounds spent with a test still failing, the next
     # stronger tier tries; off: the work waits after the first model's rounds.
     stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Whether what was taken from a sub-agent is offered to the user for a commit of those files,
     # where the project folder is the top of a git repository.
     git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # S5a: which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
+    # Which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
     # is on, but `proof.OFF_UNLESS_TICKED` ("ui", "test"), off.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # 89m's "Finish only when the tests pass" as it was last set (0162's carrier; None: never
+    # "Finish only when the tests pass" as it was last set (0162's carrier; None: never
     # said), read only for `after_change_from_off`.
     finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # Limits and money: what this calendar month's turns may cost at the user's prices, in their
@@ -94,7 +94,7 @@ class AppSettings(Base):
     # project's day summary is sent at (`Clock.day_notes`; the day it went is the project's).
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
-    # A new chat starts with (slice 4, `app.db.models.new_chat`): its permission level ("ask",
+    # A new chat starts with (`app.db.models.new_chat`): its permission level ("ask",
     # "auto_edit", "full_auto" - only where the user opened it from the app's own page), Plan
     # first (a plain chat plans once moved into a folder), its model (None: the Models page's
     # first; one that cannot be used now is none) and "Orchestrator model: automatic". A chat then
