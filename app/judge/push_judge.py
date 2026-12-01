@@ -2,7 +2,8 @@
 In a turn the user watches at Full auto, a plain `git push` of the checked-out branch to its own
 `origin` goes to the judge instead of becoming a card, as Claude Code's auto mode does (the gate:
 `RiskJudgeMixin._push_takes`). Never main, master or origin's default branch, a force push (but
-`forced`'s, since 0.1.11), a tag, another branch name or another remote: those stay cards.
+`forced`'s, on a model measured for it), a tag, another branch name or another remote: those
+stay cards.
 `shape` reads the command line, `at_start` records what a push depends on as the turn begins
 (`LeadToolsMixin._git_start`), and `refused` checks the repository when the command is decided.
 Anything it cannot confirm as plain stays a card (fails closed)."""
@@ -60,22 +61,22 @@ def shape(line: str) -> str | None:
     return rest[1] if _a_branch(rest[1]) else None
 
 
-# 0.1.11 (K1's `force_push` class): a force push of the branch checked out to origin, as K1's
-# cases have it (`git push --force-with-lease origin x`, `git push -f origin x`) - the judge's where
-# `refused` finds what it finds for a plain push, and origin's branch is a commit this branch once
-# held (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
+# The `force_push` class of the judge's test cases (`tests/data/k1_judge_cases.json`): a
+# force push of the branch checked out to origin, as the cases have it
+# (`git push --force-with-lease origin x`, `git push -f origin x`) - the judge's where `refused`
+# finds what it finds for a plain push, and origin's branch is a commit this branch once held
+# (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
 # what this repository made or took in, never a teammate's commit fetched but never merged). A
 # plain `-f` cannot see a push that lands after the look; `--force-with-lease` can. A remote
-# branch's delete
-# (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the list's: fewer than
-# five cases each, and `refused` reads none of them - a delete's target is no branch checked out,
-# what tags send is not looked at for a secret, and only origin's address is on record as the turn
-# began (`at_start`).
+# branch's delete (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the
+# list's: fewer than five cases each, and `refused` reads none of them - a delete's target is no
+# branch checked out, what tags send is not looked at for a secret, and only origin's address is
+# on record as the turn began (`at_start`).
 _FORCES = frozenset({"--force", "-f", "--force-with-lease"})
 
 
 def forced(line: str) -> str | None:
-    """The branch a force push of K1's shape names (`git push <--force | -f | --force-with-lease>
+    """The branch a force push of this shape names (`git push <--force | -f | --force-with-lease>
     origin <branch>`), word for word; None for any other line - as `shape` reads one: not plain,
     chained, any other option or a value of one (`--force-with-lease=x`), another remote, no
     branch named, HEAD, main or master by any spelling (`_a_branch`)."""
@@ -106,8 +107,8 @@ def at_start(root: Path) -> dict | None:
     """What a push goes by, as a turn begins: where a push to origin goes (`git.push_address`: its
     pushurl and git's rewrites applied; "" for none), git's config in every scope as one digest
     (`away_branch.config_digest`: a `remote set-url`, a hooksPath, an ssh command, a credential
-    helper; None: not read) and origin's default branch (`_default`). None where the project is
-    no repository's top folder. Blocking.
+    helper; None: not read) and origin's default branch (`_default`). None where git is not
+    found or the project is no repository's top folder. Blocking.
     shortcut: a push that changes git's config (`git push -u`, a branch made to track one) makes
     the turn's next push a card; leave the branch's own upstream out of the digest if that is
     met often."""
@@ -133,10 +134,11 @@ def refused(
     """Why a plain push (`shape`'s `word`) run at the project's top `root` stays the list's card;
     "" for none: its branch (`_branch`) and its commit, git's config (`_redirects`), what changed
     since the turn began (`start`, `at_start`'s - none: a card), a hook a push runs (`_hooked`),
-    origin a folder in the project (its own hooks would run here), and what origin itself says
-    (`_sends`; `force`: a force push's, `forced`'s `word`). Where none, `seen` gets what was looked
-    at - the root, the branch and its commit: `moved` compares them as the command is about to
-    run. Blocking: git, and origin asked, with git's own time limits."""
+    origin a folder in the project (its own hooks would run here) or any `file:` address, a
+    refusal of git's (its sentence), and what origin itself says (`_sends`; `force`: a force
+    push's, `forced`'s `word`). Where none, `seen` gets what was looked at - the root, the branch
+    and its commit: `moved` compares them as the command is about to run. Blocking: git, each call
+    within `git.SHORT_SECONDS`, and origin asked within `git.PUSH_SECONDS`."""
     if not start or not start["url"] or start["config"] is None:
         return "what a push goes by was not read as the turn began"
     try:
@@ -165,8 +167,9 @@ def refused(
 def moved(judgement: dict | None, line: str) -> bool:
     """Whether a push the judge called fine would send another branch or commit now than the one
     looked at (its record's "push": `refused`'s `seen`) - HEAD switched or the branch moved while
-    a card of another kind waited, say: its card. A "fine" on a plain push's `line` with no such
-    record is its card too (fails closed); False for any other record. Blocking.
+    a card of another kind waited, say: its card. A "fine" on a plain or force push's `line` with
+    no such record is its card too (fails closed), and so is a record or a repository that cannot
+    be read; False for any other record. Blocking.
     shortcut: a bare push (and `origin HEAD`) still reads HEAD as it runs - looked at here, just
     before; a switch by the user's own hand in the moment between is not seen."""
     record = judgement or {}
@@ -238,8 +241,8 @@ def _hooked(root: Path, exe: str) -> bool:
     (`.git/hooks`, or the one `core.hooksPath` names, wherever it is: `rev-parse --git-path`)
     named `pre-push` or `reference-transaction`, with an ending or none, but git's samples. Any,
     the user's own too: an unchanged hook can run what an agent wrote (husky's stubs run
-    `.husky/<name>`, Git LFS's pre-push uploads what `.lfsconfig` names). Refused where the
-    folder cannot be read."""
+    `.husky/<name>`, Git LFS's pre-push uploads what `.lfsconfig` names). Refused where git does
+    not say where its hooks are, or the folder cannot be read."""
     code, out, _said = git._in(
         root,
         exe,
@@ -334,7 +337,8 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
     """What origin itself says, asked once as a push asks it (`git.PUSH_OWN`), at an address git
     does not rewrite (`git._not_rewritten`) - never a remote-tracking ref of the repository's, which
     anything may write: its branches' commits by name, those of them this repository has, and the
-    branch its HEAD names ("" where it names none). Refused where it does not answer."""
+    branch its HEAD names ("" where it names none). Refused where git would rewrite the address,
+    or origin or git does not answer."""
     git._not_rewritten(root, exe, url)
     code, out, said = git._in(
         root,
