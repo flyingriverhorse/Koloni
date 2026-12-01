@@ -3522,10 +3522,11 @@ class AgentRunner(
     ) -> str:
         """A line's work on a git branch of its own goes into the project's branch: committed on
         it (`_commit_line`; refused: kept as a kept copy, taken in file by file), the copy's own
-        tests run in its worktree by each line's rule (`_check`), and the branch squash-merged
-        (`git.merge_branch`). Returns what the opener is told: "" where all is merged. Nothing to
-        merge: the branch goes. Not finished, or the Orchestrator's branch of a story's task that
-        does not close it: left committed on the branch (`_branch_kept`; deleted where it holds a
+        tests run in its worktree by each line's rule (`_check`) - at Close the story, those its
+        tasks wrote on the branch, on the user's word - and the branch squash-merged
+        (`git.merge_branch`). What the opener is told: "" where all is merged. Nothing to merge:
+        the branch goes. Not finished, or the Orchestrator's branch of a story's task that does
+        not close it: left committed on the branch (`_branch_kept`; deleted where it holds a
         secret given this turn). Merged by itself only at Full auto where the check lets it
         (`_check_lets`), or at Close the story where its check ran and passed - and only where
         nothing clashes, nothing of the user's is in the way, nothing blocks (`git.branch_look`'s
@@ -3534,11 +3535,11 @@ class AgentRunner(
         finished branch with a GitHub remote, at every level), the project moved off what the
         branch was made from, a file git reads as its own or that is no file, a change over what
         the user had not committed when it began, a file that waits as at Take in. Else a "Merge
-        into" card, where Merge does nothing while anything clashes, is in the way or blocks.
-        At Close the story a check that does not let it, a secret or a turned-down card keeps the
+        into" card, where Merge does nothing while anything clashes, is in the way or blocks. At
+        Close the story a check that does not let it, a secret or a turned-down card keeps the
         branch. Where a sub-agent's branch clashes, an agent of the line may put the files
-        together (`_resolve`): on the card's button, and once by itself at Full auto; what it
-        made comes back on the card. Where finished work goes as a pull request (`finish_way`),
+        together (`_resolve`): on the card's button, once by itself at Full auto; what it made
+        comes back on the card. Where finished work goes as a pull request (`finish_way`),
         one is opened instead (`_pull_request`), never merged here: held where it cannot be
         opened or holds a secret KOLONİ knows; on a click where a file is named as a secret,
         where `_pr_asks` says, or git's config changed in the turn. The worktree goes afterwards,
@@ -3850,11 +3851,12 @@ class AgentRunner(
                 decision = ""
 
     async def _commit_line(self, ctx: Ctx, copy: copies.Copy, first: str) -> dict[str, str]:
-        """Commit on a branch copy's branch, as KOLONİ, the files its agents changed or committed
-        since it began, as the worktree has them now: its tip is what they left, which the squash
-        brings in (`git.merge_branch`). Left out, and returned by path with why: a file holding a
-        secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`), in a job
-        a file named as a secret (`_named_out`). `git.Refused` as `git.commit_branch`."""
+        """Commit on a branch copy's branch, as KOLONİ, the files its agents changed (not one the
+        copy leaves out or refuses) or committed since it began (not under `copies.LINKED` or
+        `NOT_COPIED`), as the worktree has them now: its tip is what they left, which the squash
+        brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
+        holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`),
+        in a job a file named as a secret (`_named_out`). `git.Refused` as `git.commit_branch`."""
         found = await asyncio.to_thread(copy.changes)
         # (Since the snapshot it began from, W-1: the user's own uncommitted work is not theirs.)
         own = (
@@ -4661,8 +4663,9 @@ class AgentRunner(
         sides changed (`_join`), and the project's files that changed meanwhile and that the copy
         left alone (`Copy.behind`). The project is not touched - but for its dependency folders,
         which the copy has as links (`copies.LINKED`): what the command writes there is written
-        in the project's own. Each run is a command like any other - on record, in the place the
-        project's commands run, with their time limit - asked about or held by its rule.
+        in the project's own. Each run is a command like any other - on record, where the
+        project's commands run, timed only where the app's Longest command is set - asked about or
+        held by its rule.
 
         `check` is brought up to date: "passed" only where every run ended with exit code 0 and
         some test ran; "not_run", with why, where no test ran or none is left to run; "failed"
@@ -4670,16 +4673,15 @@ class AgentRunner(
         why where it never ran to an end. `merge_id`: the card that asks, which says "running"
         meanwhile. What the command did to a plain copy's own files is undone afterwards
         (`Copy.put_back`): the card goes on asking about what the agent changed, as it was checked.
-        shortcut: run outside the count of agents at work - its agent's work is over
-        and holds no place; give the check one if KOLONİ's limit is to hold it.
+        shortcut: run outside the count of agents at work - its agent's work is over and holds no
+        place; give the check one if KOLONİ's limit is to hold it.
         shortcut: in a copy of one part (`Copy.part`) it runs without the other parts: where a
         root file changed - which every part reads - its passing does not take the copy in
         unasked, and the card says so (`_root_changed`); a project-wide check may also fail
         there. Run each part's own test command (`project_map`) if that is seen.
         `leave`: the user's word to run it - Close the story's, its one caller: a command the
-        gates ask about runs on it (`_run_in_copy`); the judge's card holds. Without
-        it each line goes by its rule (`_own_tests_run`). Not run so: "not_run", with why - never
-        "failed"."""
+        gates ask about runs on it (`_run_in_copy`); the judge's card holds. Without it each line
+        goes by its rule (`_own_tests_run`). Not run so: "not_run", with why - never "failed"."""
         with self._factory() as session:
             call_id = session.get_one(Agent, ctx.agent_id).tool_call_id
         untold = list(check.get("said") or [])
@@ -4794,26 +4796,24 @@ class AgentRunner(
         whoever calls this has the leave; `ask`: asked about as an agent's command is (a
         candidate's measure, the end gate's tests). It passes what an agent's own `run_command`
         passes: what the user kept out of a night's job is refused (`_keeps_out`); one asked at
-        every level - what may
-        empty the project's linked dependency folders, names the project, moves its branch, or
-        harms (`copy_reason`, `_branch_asks`, `_night_asks`) - is asked where `ask`; else by
-        `gated`: "run" (the user's click is its leave), "ask" (on a card of its own, the reason on
-        it - KOLONİ's check), "refuse" (not run). Not run, or declined on that card:
-        `_GateRefused`. And what it writes of the project's standing files unnamed is put back
-        (`_own_command_looked`).
+        every level - what may empty the project's linked dependency folders, names the project,
+        moves its branch, or harms (`copy_reason`, `_branch_asks`, `_night_asks`) - is asked where
+        `ask`; else by `gated`: "run" (the user's click is its leave), "ask" (on a card of its
+        own, the reason on it - KOLONİ's check), "refuse" (not run). Not run, or declined on that
+        card: `_GateRefused`. And what it writes of the project's standing files unnamed is put
+        back (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
         app's Longest command (None: that setting alone - no limit unless it is set); `where`: as
         `commands.run`'s, given the run's arguments, which it may change (its time limit) -
         awaited once it may start; `env`: what its environment gets besides (KOLONİ's test runs:
-        their processes). `over` (KOLONİ's test runs):
-        whether its turn is over for it by its end (it went on after the answer) - what it wrote
-        of standing files is then taken back with no card, the finished turn untouched; and,
-        given at all, what recorded changes wrote there since it started stands
-        (`_written_since`): never theirs to take back. `judged`: `_tests_judged`'s reason (a
-        card at every level), record and park. Its exit code (None but where it ran to its end),
-        what it wrote, what the run said of it, and how its record ended (None: no record - it
-        never started). A ToolError, or Stop, reaches the caller."""
+        their processes). `over` (KOLONİ's test runs): whether its turn is over for it by its end
+        (it went on after the answer) - what it wrote of standing files is then taken back with
+        no card, the finished turn untouched; and, given at all, what recorded changes wrote
+        there since it started stands (`_written_since`): never theirs to take back. `judged`:
+        `_tests_judged`'s reason (a card at every level), record and park. Its exit code (None but
+        where it ran to its end), what it wrote, what the run said of it, and how its record ended
+        (None: no record - it never started). A ToolError, or Stop, reaches the caller."""
         if kept := self._keeps_out(ctx, command=command, what=f"run {command}"):
             raise _GateRefused(kept)
         in_copy = ws.root != Path(ctx.folder).resolve()
@@ -5154,14 +5154,13 @@ class AgentRunner(
         "shown": the two digests its diff was made from) - a conflict too. Not taken,
         and marked so: a file that is not as it was shown, or was not shown at all; one
         whose path leads out of the project through a link; and a lockfile at the project root
-        or a file that tells later turns what they may do (`stands_over_later_turns`) - refused
-        where `unattended`, as no trigger allows it, else left for the card until the user is
-        `asked` (an instruction file alone at Full auto goes in like any file). A file the copy
-        no longer changes leaves the list: nothing of it was taken. A file that could not be
-        written - one holding a secret too (`_apply_file`) - stays to be taken, with why.
-        The files that were taken
-        are then brought up to date in the other working copies of the project. Nothing
-        here waits. Returns the paths written.
+        (`_root_lock`) or a file that tells later turns what they may do
+        (`stands_over_later_turns`) - refused where `unattended`, each with its reason, else left
+        for the card until the user is `asked` (an instruction file alone at Full auto goes in
+        like any file). A file the copy no longer changes leaves the list: nothing of it was
+        taken. A file that could not be written - one holding a secret too (`_apply_file`) -
+        stays to be taken, with why. The files that were taken are then brought up to date in
+        the other working copies of the project. Nothing here waits. Returns the paths written.
 
         A file both sides changed is taken as the copy holds it once the two were
         written together there (`_join`: "merged"). One whose sides clash is taken
@@ -6170,6 +6169,7 @@ class AgentRunner(
     def _warn(
         self, ctx: Ctx, rules: list[str], source: str, where: str, call_id: str | None = None
     ) -> None:
+        """Warn the user of text from outside that reads like orders (`rules`), if any."""
         if rules:
             # (A warning that cannot be written stops nothing either.)
             with contextlib.suppress(Exception):
