@@ -30,7 +30,7 @@ from app.llm.providers import (
 )
 
 _CATALOGUE = json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))
-# The user's own catalogue, read after this one (design 60 §3; catalog.local.example.json):
+# The user's own catalogue, read after this one (catalog.local.example.json):
 # by a fill, the offered names, the Lead's notes and a model's facts (its tier and levels).
 LOCAL = REPO_ROOT / "catalog.local.json"
 # What each tier is for, in KOLONİ's words: the note a fill copies for a model of that tier.

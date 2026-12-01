@@ -81,7 +81,7 @@ async def checked(client):
         return client
     whose = (command, client._executable or "")
     version = await client._version()
-    if command == "agy":  # (no protocol, but KOLONİ's tools only from BRIDGE_FROM on, B-310)
+    if command == "agy":  # (no protocol, but KOLONİ's tools only from BRIDGE_FROM on)
         found = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
         if not found or tuple(map(int, found.groups())) >= BRIDGE_FROM:
             _said.pop(whose, None)
