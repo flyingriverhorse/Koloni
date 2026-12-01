@@ -722,10 +722,9 @@ class SpawnMixin:
 
     @staticmethod
     def _named(session, run_id: str) -> frozenset[str]:
-        """The roles the user's own message of a turn names, which are opened though they
-        are off or out of the chat's teams: only where that message came from the app's
-        own page (`Run.by_user`) - not a plan's or a task's, nor one an agent
-        posted with a command."""
+        """The roles the user's own message of a turn names, which are opened though they are off or
+        out of the chat's teams: only where that message came from the app's own page
+        (`Run.by_user`) - not a plan's or a task's, nor one an agent posted with a command."""
         if not session.get_one(Run, run_id).by_user:
             return frozenset()
         said = session.scalar(
@@ -858,16 +857,16 @@ class SpawnMixin:
             self._set_agent(ctx.cid, ctx.agent_id, status="running")
 
     async def _stopped_in_copy(self: "AgentRunner", child: Ctx) -> None:
-        """Stop - the turn's, Stop everything's, its budget's - while an agent works on a branch
-        of its own: what it changed is committed there and the branch kept, as where it stops
-        unfinished by itself (`_merge_branch`), for a go-on to open again (`_branch_again`) - in
-        a night's job kept as the turn ends instead (`_into_project`); said in the chat, since
-        its opener is stopped too. In a plain copy of its own: its half work is kept behind a
-        kept card, as where it stops unfinished by itself (`_keep_stopped`) - nothing of it
-        reaches the project unasked; a copy that changed nothing goes with the turn. Not a
-        candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as
-        the app closes: its copy is kept on disk then (`_drop_copy`). The turn's end waits for
-        it before its copies go (`_saved`), however many Stops come meanwhile."""
+        """Stop - the turn's, Stop everything's, its budget's - while an agent works on a branch of
+        its own: what it changed is committed there and the branch kept for a go-on to open again
+        (`_branch_again`), as where it stops unfinished by itself (`_merge_branch`; one holding a
+        secret given in the turn is deleted instead, but at Close the story: `_branch_kept`); said
+        in the chat, since its opener is stopped too. In a plain copy of its own: its half work is
+        kept behind a kept card, as where it stops unfinished by itself (`_keep_stopped`) - nothing
+        of it reaches the project unasked; a copy that changed nothing goes with the turn. Not a
+        candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
+        app closes: its copy is kept on disk then (`_drop_copy`). The turn's end waits for it before
+        its copies go (`_saved`), however many Stops come meanwhile."""
         copy = self._copies.get(child.agent_id)
         if copy is None or self._closing:
             return
@@ -1037,13 +1036,14 @@ class SpawnMixin:
         return status, f"{result}\n\n{head}\n\n{told}"
 
     async def _kept_first(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> None:
-        """Before the Orchestrator's first opening of the turn one card asks, of every row with
+        """Before the Orchestrator's first spawn_agent of the turn one card asks, of every row with
         work an earlier turn of the topic kept (one copy a turn is shared), so that a recipe does
         not begin again in an empty copy with that work left in the old one: Take it in and go on
         (its kept copies go into the project, and the recipe starts from there), Start again, or
         Stop - the user's; at Full auto the Orchestrator may answer, but not Stop (`_lead_answers`).
-        A row stopped - or whose work could not all be taken in - is refused (ToolError) to an
-        opening of its lead, or to any where its team has none (`_kept_held`)."""
+        A row stopped - or whose work could not all be taken in - is refused (ToolError) to a
+        spawn_agent of its lead, or to any where its team has none (`_kept_held`) - not to a go-on
+        (`_go_on`)."""
         if ctx.depth:
             return
         asked = self._kept_word.get(ctx.run_id)
@@ -2150,11 +2150,11 @@ class SpawnMixin:
         return unmoved
 
     def _offer_notes(self: "AgentRunner", ctx: Ctx) -> None:
-        """As a turn ends, what it fixed and changed in docs/ joins the project's waiting "Add to
-        Project notes?" offer (`project_notes.offer`), on a card under this turn (not a night's
+        """As a turn completes, what it fixed and changed in docs/ joins the project's waiting "Add
+        to Project notes?" offer (`project_notes.offer`), on a card under this turn (not a night's
         job's, a plan's or a comparison's) - answered whenever the user likes, on the app's own
-        page: it never holds the turn, at any level (it adds to the project's knowledge: the
-        user's call, never the Orchestrator's)."""
+        page: it never holds the turn, at any level (it adds to the project's knowledge: the user's
+        call, never the Orchestrator's)."""
         made = project_id = None
         for last in (False, True):  # (once more where another turn made the waiting one first)
             with self._factory() as session:
@@ -2178,8 +2178,9 @@ class SpawnMixin:
         self: "AgentRunner", ctx: Ctx, expert: Ctx, call_id: str, said: str
     ) -> None:
         """An expert that may search while answering ends with "Add this to the guide?", not its
-        opener's to answer: a card under the call asks the user - at Full auto the Orchestrator may
-        answer (`_lead_answers`); the word, and who gave it, goes to the opener (`_users_card`)."""
+        caller's to answer (who opened or messaged it): a card under the call asks the user - at
+        Full auto the Orchestrator may answer (`_lead_answers`); the word, and who gave it, goes to
+        that caller, and to the Orchestrator too where the caller is a sub-agent (`_users_card`)."""
         if knowledge.ADD not in said:
             return
         with self._factory() as session:
@@ -2244,16 +2245,16 @@ class SpawnMixin:
     async def _go_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, earlier: topics.Earlier, body: str
     ) -> tuple[str, str]:
-        """Go on with an agent that ended in an earlier turn of the topic: open a new agent of
-        that name in this turn, which starts with what the earlier one did and said, give it the
-        message, and return its report - after the words that it was stopped last time (at a
-        step limit, or by KOLONİ: `_stopped_before`), where it was and has now run. This is
-        opening an agent, and goes the way `_spawn` goes from here (`_propose`, `_see_through`):
-        the same limits, the same card, the same gate where nobody is watching. What it may do
-        is what its role may do now, never more than the agent opening it; where it runs is
-        where the earlier one ran only if this agent could give it that model today, and
-        otherwise where its role runs now. ToolError, among them: its role is gone, or shut to
-        this turn, or has no steps left (`NO_STEPS_LEFT`) - a stop last time is no refusal."""
+        """Go on with an agent that ended in an earlier turn of the topic: open a new agent of that
+        name in this turn, which starts with what the earlier one did and said, give it the message,
+        and return its report - after the words that it was stopped last time (at a step limit, or
+        by KOLONİ for going round or moving nothing: `_stopped_before`), where it was and has now
+        run. This is opening an agent, and goes the way `_spawn` goes from here (`_propose`,
+        `_see_through`): the same limits, the same card, the same gate where nobody is watching.
+        What it may do is what its role may do now, never more than the agent opening it; where it
+        runs is where the earlier one ran only if this agent could give it that model today, and
+        otherwise where its role runs now. ToolError, among them: its role is gone, or shut to this
+        turn, or has no steps left (`NO_STEPS_LEFT`) - a stop last time is no refusal."""
         with self._factory() as session:
             role = find_role(session, earlier.role)
             if role is None:
@@ -2427,20 +2428,20 @@ class SpawnMixin:
     ) -> tuple[Ctx, bool]:
         """The last checks between an agent and a sub-agent it asks for, then the sub-agent on
         record as proposed: returns it, and whether its card asks - by the app's `spawn_approval`
-        and the chat's level (`_asked_about`); for a pick, or a move onto a provider paid per
-        token not answered in this turn, at every level unless that is "never"; and always for a
-        third opening of a role KOLONİ stopped twice in the turn (`_third_opening`). `earlier`:
-        it goes on from that agent of an earlier turn, and passes every check here like any
-        other. `why`: the opener's reason for a model of its own choosing, which it has to give
-        (a go-on needs none). `yes`: the agent and its model are the user's own choice (a recipe
-        step's Run there): asked again only as a third opening. `tier`: the one its opener gave
-        the job (PAID_SWITCH's first model is that tier's). `users`, where `chosen` is a
-        candidate's model from its recipe: True, a recipe the user chose - asked as the level
-        says, paid per token or not; False, one the Orchestrator picked - asked as a pick is,
-        and as a move onto a provider paid per token. None: no such. ToolError, among them: the
-        turn answered already, the user's no to that paid provider in this turn, a limit, a
-        third opening in a night's job (`THIRD_REFUSED`). Nothing here waits (no await): two
-        asked for at once cannot both be the last a limit allows."""
+        and the chat's level (`_asked_about`); for a pick, or a move onto a provider paid per token
+        not answered in this turn, at every level unless that is "never"; and always for a third
+        opening of a role KOLONİ stopped twice in the turn, but not at a recipe's step nor on a call
+        of KOLONİ's own (`_third_opening`). `earlier`: it goes on from that agent of an earlier
+        turn, and passes every check here like any other. `why`: the opener's reason for a model of
+        its own choosing, which it has to give (a go-on needs none). `yes`: the agent and its model
+        are the user's own choice (a recipe step's Run there): asked again only as a third opening.
+        `tier`: the one its opener gave the job (PAID_SWITCH's first model is that tier's). `users`,
+        where `chosen` is a candidate's model from its recipe: True, a recipe the user chose - asked
+        as the level says, paid per token or not; False, one the Orchestrator picked - asked as a
+        pick is, and as a move onto a provider paid per token. None: no such. ToolError, among them:
+        the turn answered already, the user's no to that paid provider in this turn, a limit, a
+        third opening in a night's job (`THIRD_REFUSED`). Nothing here waits (no await): two asked
+        for at once cannot both be the last a limit allows."""
         if ctx.run_id in self._answered:  # (once: Reviewer 4 opened after the last answer)
             raise ToolError(TURN_ANSWERED)
         with self._factory() as session:
@@ -2825,13 +2826,12 @@ class SpawnMixin:
     async def _spawn_word(
         self: "AgentRunner", ctx: Ctx, child: Ctx, went_on: bool
     ) -> tuple[str, list[str]]:
-        """The word on a proposed sub-agent's card - approve or reject - and, where the
-        Orchestrator answered for the user, its why. It may only for an agent on its role's own
-        model with no reason on record (no pick, tier, paid move or third opening), whose
-        provider has room, the project within its month's budget - under Away, or after the app's
-        away minutes where `when_away` is "lead"; never for Full auto alone (`_decide_after`).
-        `went_on`: its opener, a CLI answered at once, goes on meanwhile and waits for nothing
-        here."""
+        """The word on a proposed sub-agent's card - approve or reject - and, where the Orchestrator
+        answered for the user, its why. It may answer only for an agent on its role's own model with
+        no reason on record (no pick, tier, move or third opening), whose provider has room, the
+        project within its month's budget - under Away, or after the app's away minutes where
+        `when_away` is "lead"; never for Full auto alone (`_decide_after`). `went_on`: its opener, a
+        CLI answered at once, goes on meanwhile and waits for nothing here."""
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._spawn_decisions[child.agent_id] = future
         self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
