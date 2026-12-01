@@ -235,7 +235,8 @@ every job:
   one)"), and the rest of the work goes on. It stays out where an agent staged it itself (`git add`)
   too: KOLONİ's commit holds only the files it records for the job, and whatever else is staged in
   the worktree stays staged there, uncommitted - while a clash with your branch is being put
-  together there, such a file refuses the commit instead. A file an agent committed on the branch itself is on the
+  together there, KOLONİ takes such a file out of the index instead, leaves it in the folder as it
+  is, and commits the merge without it. A file an agent committed on the branch itself is on the
   branch, not left out: the chat and the row do not call it left out, and **Run** refuses the push
   ("prov.txt on the branch holds a secret KOLONİ knows - take it off the branch first") - or, for one
   only named as a secret, asks first ("credentials.yaml on the branch is named as a secret (its agent

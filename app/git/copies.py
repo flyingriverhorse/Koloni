@@ -9,10 +9,12 @@ import contextlib
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
+from functools import partial
 from pathlib import Path
 
 from app import git as core
@@ -673,16 +675,48 @@ def _names_said(tree: Path, git: str, *args: str, **more: str) -> list[str]:
     return [one.decode("utf-8", "surrogateescape") for one in out.split(b"\0") if one]
 
 
+def _merge_without(
+    tree: Path, git: str, staged: list[str], mine: set[str], how: Sequence[str], listed: Path
+) -> list[str]:
+    """While a merge is being concluded in a worktree: what is staged there besides `mine` and
+    what the user's branch brought (merge base to MERGE_HEAD) is taken out of the index, its
+    file left in the folder as it is; returns what stays staged. `how`: git's settings for it.
+    Refused where the merge names no commit, or git will not."""
+    merging = core._head(tree, git, "MERGE_HEAD")
+    if merging is None:
+        raise core.Refused("the merge under way in its worktree names no commit")
+    # shortcut: a file held out (a secret) that the user's branch changed too and an agent
+    # staged is taken for the merge's own; tell the two apart if that is seen.
+    theirs = set(core._names_said(tree, git, f"HEAD...{merging}"))
+    stray = [one for one in staged if one not in mine and one not in theirs]
+    if stray:
+        listed.write_bytes(core._nul(stray))
+        code, out, said = core._in(
+            tree,
+            git,
+            *how,
+            "reset",
+            "-q",
+            f"--pathspec-from-file={listed}",
+            "--pathspec-file-nul",
+            seconds=core.COMMIT_SECONDS,
+        )
+        if code != 0:
+            raise core.Refused(f"git reset failed: {core._text(out, said)[-core.TAIL :]}")
+    return [one for one in staged if one not in stray]
+
+
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
     """Commit these files of `branch`'s worktree as they are there - made, changed or gone -
     and nothing else, as KOLONİ, unsigned, with no hook or filter of the repository's: what else
     is staged there (an agent's own `git add`) stays staged, uncommitted. One spelled otherwise
-    than the index does (another case) is not among them. While a merge is being concluded (an
-    agent putting a clash together) the commit is the merge's, whole: Refused where something
-    other than these files and the merge's own is staged. False where nothing of them changes
-    (none, or an agent committed them itself). Refused, with why, where git will not - a git
-    whose commit takes no list of files (before 2.25) too, never a bare commit - and where the
-    worktree is on another branch now (an agent's `git switch`): never onto one of the user's."""
+    than the index does (another case; on macOS, NFD for NFC) is not among them. While a merge
+    is being concluded (an agent putting a clash together) the commit is the merge's, whole, of
+    these files and what the user's branch brought: anything else staged is taken out of the
+    index first and stays in the folder, uncommitted (`_merge_without`). False where nothing
+    of them changes (none, or an agent committed them itself). Refused, with why, where git
+    will not - a cherry-pick or revert under way too - and where the worktree is on another
+    branch now (an agent's `git switch`): never onto one of the user's."""
     git = core.find()
     if git is None:
         raise core.Refused(core.NOT_FOUND)
@@ -711,23 +745,16 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
         if code != 0:
             raise core.Refused(f"git add failed: {core._text(out, said)[-core.TAIL :]}")
         staged = core._names_said(tree, git, "--cached", **off)
-        asked = {unicodedata.normalize("NFC", path) for path in paths}  # (macOS's names: NFD)
-        mine = [one for one in staged if unicodedata.normalize("NFC", one) in asked]
-        merging = core._head(tree, git, "MERGE_HEAD")
-        if merging:
-            # shortcut: a file held out of the commit (a secret) that the user's branch changed
-            # too and an agent staged is taken for the merge's own; tell them apart if seen.
-            own = core._names_said(tree, git, "HEAD", merging, **off)
-            if stray := sorted(set(staged) - set(mine) - set(own)):
-                raise core.Refused(
-                    f"{', '.join(stray[:5])} staged outside this job's files while a merge is "
-                    "being concluded"
-                )
-            only: tuple[str, ...] = ()
+        # (Only macOS's file system takes an NFD name for its NFC twin: elsewhere they are two.)
+        fold = partial(unicodedata.normalize, "NFC") if sys.platform == "darwin" else lambda x: x
+        asked = {fold(path) for path in paths}
+        mine = [one for one in staged if fold(one) in asked]
+        going, only = mine, ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
+        if core._under_way(core.repository(tree)[1]) == "a merge":
+            going, only = core._merge_without(tree, git, staged, set(mine), hooks, listed), ()
         else:
             listed.write_bytes(core._nul(mine))  # (as the index spells them)
-            only = ("--only", f"--pathspec-from-file={listed}", "--pathspec-file-nul")
-        if not (staged if merging else mine):
+        if not going:
             return False
         code, out, said = core._in(
             tree,
@@ -743,8 +770,6 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
             **core.KOLONI_ID,
             **off,
         )
-    if code == 129:  # (git's answer to an option it does not know)
-        raise core.Refused("this git cannot commit a list of files alone (git 2.25 or later can)")
     if code != 0:
         raise core.Refused(f"git commit failed: {core._text(out, said)[-core.TAIL :]}")
     return True

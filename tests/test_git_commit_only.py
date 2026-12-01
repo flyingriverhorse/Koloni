@@ -45,10 +45,15 @@ def said(copy, *args):
     return done.stdout.decode("utf-8")
 
 
+def spelled(name):
+    """A name as the file system keeps it apart: macOS's takes an NFD name for its NFC twin."""
+    return unicodedata.normalize("NFC", name) if sys.platform == "darwin" else name
+
+
 def names(copy, *args):
-    """The paths git names, as it spells them (NUL-ended: no quoting), NFC: macOS's are NFD."""
+    """The paths git names, as it spells them (NUL-ended: no quoting)."""
     listed = said(copy, *args, "-z").split("\0")
-    return {unicodedata.normalize("NFC", one) for one in listed if one}
+    return {spelled(one) for one in listed if one}
 
 
 def in_head(copy):
@@ -126,32 +131,98 @@ def merging(copy):
     run(project, "add", "-A")
     run(project, "commit", "-qm", "user")
     (copy.root / "a.txt").write_text("one\nAGENT\n")
+    (copy.root / "gone.txt").write_text("going\nJOB\n")  # (the job's side alone changed it)
     run(copy.root, "commit", "-qam", "agent")
     done = subprocess.run(["git", "merge", "-q", "main"], cwd=copy.root, capture_output=True)
     assert done.returncode == 1, done.stderr
     (copy.root / "a.txt").write_text("one\nUSER and AGENT\n")
+    return run(copy.root, "rev-parse", "HEAD")
 
 
-def test_a_merge_being_concluded_is_committed_whole_with_its_two_parents(copy, no_hooks):
-    merging(copy)
-    tip = run(copy.root, "rev-parse", "HEAD")
-    assert git.commit_branch(copy.root, copy.branch, ["a.txt"], "Coder: put together", no_hooks)
+def concluded(copy, tip):
+    """The merge is committed, on the job's tip and the user's branch, holding what it brought."""
     assert run(copy.root, "log", "-1", "--format=%P").split() == [
         tip,
         run(copy.project, "rev-parse", "main"),
     ]
-    assert (copy.root / "other.txt").read_text() == "the user's\n" and staged(copy) == set()
-    assert run(copy.root, "status", "--porcelain") == ""
+    # (lines: a text file written on Windows ends them with CRLF)
+    assert said(copy, "show", "HEAD:other.txt").splitlines() == ["the user's"]
+    assert said(copy, "show", "HEAD:a.txt").splitlines() == ["one", "USER and AGENT"]
+    assert not (copy.root / run(copy.root, "rev-parse", "--git-path", "MERGE_HEAD")).exists()
 
 
-def test_a_file_an_agent_staged_while_a_merge_is_concluded_refuses_the_commit(copy, no_hooks):
-    merging(copy)
+def test_a_merge_being_concluded_is_committed_whole_with_its_two_parents(copy, no_hooks):
+    tip = merging(copy)
+    assert git.commit_branch(copy.root, copy.branch, ["a.txt"], "Coder: put together", no_hooks)
+    concluded(copy, tip)
+    assert staged(copy) == set() and run(copy.root, "status", "--porcelain") == ""
+
+
+def test_a_new_file_an_agent_staged_while_a_merge_is_concluded_stays_in_the_folder_only(
+    copy, no_hooks
+):
+    tip = merging(copy)
+    (copy.root / ".env").write_text("TOKEN=made-up\n")  # (held out of the job's commit)
+    run(copy.root, "add", "-A")  # (an agent marks its clash put together)
+    assert git.commit_branch(copy.root, copy.branch, ["a.txt"], "Coder: put together", no_hooks)
+    concluded(copy, tip)
+    assert ".env" not in names(copy, "ls-tree", "-r", "--name-only", "HEAD")
+    assert (copy.root / ".env").read_text() == "TOKEN=made-up\n" and staged(copy) == set()
+
+
+def test_a_held_file_of_the_job_s_own_side_an_agent_staged_in_a_merge_stays_out_of_it(
+    copy, no_hooks
+):
+    tip = merging(copy)
+    (copy.root / "gone.txt").write_text("going\nJOB\nTOKEN='made-up'\n")
+    run(copy.root, "add", "--", "gone.txt")
+    assert git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
+    concluded(copy, tip)
+    assert said(copy, "show", "HEAD:gone.txt").splitlines() == ["going", "JOB"]
+    assert (copy.root / "gone.txt").read_text() == "going\nJOB\nTOKEN='made-up'\n"
+    assert staged(copy) == set()
+
+
+def test_a_tag_named_merge_head_is_no_merge_under_way(copy, no_hooks):
+    (copy.root / "secret.txt").write_text("anything\n")
+    run(copy.root, "add", "secret.txt")
+    holding = run(copy.root, "commit-tree", run(copy.root, "write-tree"), "-p", "HEAD", "-m", "x")
+    run(copy.root, "tag", "MERGE_HEAD", holding)
+    (copy.root / "secret.txt").write_text("TOKEN=made-up\n")
+    run(copy.root, "add", "secret.txt")
+    (copy.root / "a.txt").write_text("one\nTWO\n")
+    assert git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
+    assert in_head(copy) == {"a.txt"} and staged(copy) == {"secret.txt"}
+
+
+def test_a_cherry_pick_under_way_is_refused_and_nothing_of_it_is_committed(copy, no_hooks):
+    project = copy.project
+    (project / "a.txt").write_text("one\nUSER\n")
+    (project / "gone.txt").write_text("going\nUSER\n")
+    run(project, "commit", "-qam", "user")
+    (copy.root / "a.txt").write_text("one\nAGENT\n")
+    run(copy.root, "commit", "-qam", "agent")
+    done = subprocess.run(["git", "cherry-pick", "main"], cwd=copy.root, capture_output=True)
+    assert done.returncode != 0, done.stdout  # (a.txt clashes; gone.txt is picked, staged)
+    (copy.root / "a.txt").write_text("one\nBOTH\n")
+    run(copy.root, "add", "a.txt")
+    (copy.root / "b.txt").write_text("the job's\n")
     tip = run(copy.root, "rev-parse", "HEAD")
-    agent_stages_a_stranger(copy)
-    with pytest.raises(git.Refused, match="stranger.txt staged outside this job's files"):
-        git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
+    with pytest.raises(git.Refused, match="cherry-pick"):
+        git.commit_branch(copy.root, copy.branch, ["b.txt"], "m", no_hooks)
     assert run(copy.root, "rev-parse", "HEAD") == tip
-    assert {"stranger.txt", "other.txt", "a.txt"} <= staged(copy)
+    assert {"a.txt", "gone.txt", "b.txt"} <= staged(copy)
+
+
+def test_an_nfd_twin_an_agent_staged_is_not_the_job_s_nfc_file(copy, no_hooks):
+    nfc, nfd = "é.txt", "é.txt"
+    (copy.root / nfc).write_text("the job's\n")
+    (copy.root / nfd).write_text("TOKEN=made-up\n")
+    if (copy.root / nfc).read_text() != "the job's\n":
+        pytest.skip("this file system takes the NFD name for the NFC one")
+    run(copy.root, "add", "--", nfd)
+    assert git.commit_branch(copy.root, copy.branch, [nfc], "m", no_hooks)
+    assert in_head(copy) == {nfc} and staged(copy) == {nfd}
 
 
 def test_a_file_the_agent_committed_itself_is_no_commit_of_koloni_s(copy, no_hooks):
@@ -171,23 +242,3 @@ def test_a_file_the_agent_committed_itself_is_no_commit_of_koloni_s(copy, no_hoo
     assert not git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
     assert run(copy.root, "rev-parse", "HEAD") == own
     assert staged(copy) == {"stranger.txt"}
-
-
-def test_a_git_whose_commit_cannot_take_a_list_of_files_is_refused_never_a_bare_commit(
-    copy, no_hooks, monkeypatch
-):
-    (copy.root / "a.txt").write_text("one\nTWO\n")
-    agent_stages_a_stranger(copy)
-    before = run(copy.root, "rev-parse", "HEAD")
-    real = git._in
-
-    def old_git(tree, program, *args, **more):
-        if "commit" in args and any(one.startswith("--pathspec-from-file") for one in args):
-            return 129, b"", b"error: unknown option `pathspec-from-file=paths'\nusage: git commit"
-        return real(tree, program, *args, **more)
-
-    monkeypatch.setattr(git, "_in", old_git)
-    with pytest.raises(git.Refused, match="cannot commit a list of files"):
-        git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
-    assert run(copy.root, "rev-parse", "HEAD") == before
-    assert staged(copy) == {"a.txt", "stranger.txt"}

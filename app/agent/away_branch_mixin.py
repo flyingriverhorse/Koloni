@@ -411,7 +411,7 @@ class AwayBranchMixin:
         first = away_branch.titled(first, copy.every_secret())[:72]
         try:
             left = await self._commit_line(ctx, copy, first)
-        except git.Refused as exc:  # (its worktree on another branch now: a plain copy)
+        except git.Refused as exc:  # (off its branch, a pick under way, ...: a plain copy)
             copy.branch = None
             self._set_agent(
                 ctx.cid, ctx.agent_id, copy={**record, "away": {**held, "why": str(exc)}}
