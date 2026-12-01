@@ -3313,11 +3313,11 @@ class AgentRunner(
         finish (a candidate's too) is kept for the user's Take in unless it changed nothing
         (`_keep_stopped`); so is a job's copy while the user is away (`_into_project`). Else a
         branch copy goes by `_merge_branch`, a plain one by `_merge`. The copy is gone afterwards,
-        and its files free, when everything it changed is in the project, when the user turned
-        it down, when nobody was there to ask, and where it changed nothing. It stays, as a kept
-        copy, after an error, where it cannot be read, and while it holds a file that was refused
-        (a path through a link, a secret given in the turn) or left out (not offered, outside its
-        part) - not one git ignores, nor one whose project's side the user kept (`_merge_over`)."""
+        and its files free, when everything it changed is in the project, when the user turned it
+        down, and where it changed nothing. It stays, as a kept copy, after an error, where it
+        cannot be read, and while it holds a file that was refused (a path through a link, a secret)
+        or left out (not offered, outside its part) - not one git ignores, nor one whose project's
+        side the user kept (`_merge_over`)."""
         owner = self._ctxs.get(self._copy_owner(ctx) or "")
         copy = self._copies.get(owner.agent_id) if owner is not None else None
         if owner is not None and copy is not None and owner.agent_id != ctx.agent_id:
@@ -3525,25 +3525,26 @@ class AgentRunner(
         tests run in its worktree by each line's rule (`_check`) - at Close the story, those its
         tasks wrote on the branch, on the user's word - and the branch squash-merged
         (`git.merge_branch`). What the opener is told: "" where all is merged. Nothing to merge:
-        the branch goes. Not finished, or the Orchestrator's branch of a story's task that does
-        not close it: left committed on the branch (`_branch_kept`; deleted where it holds a
-        secret given this turn). Merged by itself only at Full auto where the check lets it
-        (`_check_lets`), or at Close the story where its check ran and passed - and only where
-        nothing clashes, nothing of the user's is in the way, nothing blocks (`git.branch_look`'s
+        the branch goes. Not finished, or the Orchestrator's branch of a story's task that does not
+        close it: left committed on the branch (`_branch_kept`; deleted, but at Close the story,
+        where it holds a secret given this turn). Merged by itself only at Full auto where the check
+        lets it (`_check_lets`), or at Close the story where its check ran and passed - and only
+        where nothing clashes, nothing of the user's is in the way, nothing blocks (`_branch_look`'s
         note, a squash left half way, a secret KOLONİ knows in what it would bring: never merged)
         and nothing asks: which way finished work goes is not chosen yet (the project's first
-        finished branch with a GitHub remote, at every level), the project moved off what the
-        branch was made from, a file git reads as its own or that is no file, a change over what
-        the user had not committed when it began, a file that waits as at Take in. Else a "Merge
-        into" card, where Merge does nothing while anything clashes, is in the way or blocks. At
-        Close the story a check that does not let it, a secret or a turned-down card keeps the
-        branch. Where a sub-agent's branch that goes by merge clashes, an agent of the line may put
-        the files together (`_resolve`): on the card's "Let an agent resolve the conflicts", once
-        by itself at Full auto; what it made comes back on the card. Where finished work goes as a
-        pull request (`finish_way`), one is opened instead (`_pull_request`), never merged here:
-        held where it cannot be opened or holds a secret KOLONİ knows; on a click where a file is
-        named as a secret, where `_pr_asks` says, or git's config changed in the turn. The worktree
-        goes afterwards, and the branch where merged or turned down - unless the user kept it."""
+        finished branch with a GitHub remote, at every level), the project moved off what the branch
+        was made from, a file git reads as its own or that is no file, a change over what the user
+        had not committed when it began, a file that waits as at Take in. Else a "Merge into" card,
+        where Merge does nothing while anything clashes, is in the way or blocks. At Close the story
+        a check that does not let it, a secret or a turned-down card keeps the branch. Where a
+        sub-agent's branch that goes by merge clashes, an agent of the line may put the files
+        together (`_resolve`): on the card's "Let an agent resolve the conflicts", once by itself at
+        Full auto where the check lets it and nothing blocks or asks; what it made comes back on the
+        card. Where finished work goes as a pull request (`finish_way`), one is opened instead
+        (`_pull_request`), never merged here: held where git could not look, it cannot be opened or
+        holds a secret KOLONİ knows; on a click where a merge would ask, a file is named as a
+        secret, `_pr_asks` says, or git's config moved this turn. The worktree goes after, and the
+        branch where merged, sent as a pull request or turned down - unless the user kept it."""
         runtime, branch = self.settings.runtime_root, copy.branch or ""
         task = ctx.task
         if task is None:  # (a Lead's whole turn on a branch: what the user asked of it)
@@ -3958,13 +3959,13 @@ class AgentRunner(
         """The files a branch clashes on with the user's, put together by the agent that owns
         its copy (the line's own, a Coder or a team's lead), in the branch's worktree. KOLONİ
         merges the user's branch into the koloni branch there (`git.merge_in`: its own git call,
-        no hook; the user's branch is never touched); where files are left marked, the agent -
-        told which - takes a turn of its own on them (its git on the allow-list as ever, `commit`
-        among it). KOLONİ then commits what it left (`_commit_line`). Put together only
-        where the merge is committed and no file that clashed still holds a mark
-        (`git.resolved`); otherwise all of it is undone in the worktree (`git.undo_merge_in`)
-        and the card stays. Returns why not - None where it is - and, put together, what was
-        not committed (`_commit_line`)."""
+        no hook; the user's branch is never touched); where files are left marked, the agent - told
+        which - takes a turn of its own on them (its git as ever: what is not on the list of an
+        agent's own git in a branch's worktree asks at every level; `commit` is on it). KOLONİ then
+        commits what it left (`_commit_line`). Put together only where the merge is committed and no
+        file that clashed still holds a mark (`git.resolved`); otherwise all of it is undone in the
+        worktree (`git.undo_merge_in`) and the card stays. Returns why not - None where it is - and,
+        put together, what was not committed (`_commit_line`)."""
         branch, no_hooks = copy.branch or "", self.settings.runtime_root / "no-hooks"
         try:
             before, sha, left = await asyncio.to_thread(
@@ -4140,8 +4141,8 @@ class AgentRunner(
     async def _sent(self, copy: copies.Copy, look: dict) -> str:
         """What a branch's pull request pushes (`git.push_one`): its tip - or, of a branch that
         began from the user's folder, its agents' work alone (`git.agents_share`) on where it left
-        the user's branch, never their uncommitted work: `git.Refused` where that clashes with
-        it (`BRANCH_ON_YOURS`) or holds a secret KOLONİ knows (`BRANCH_SECRET`)."""
+        the user's branch, never their uncommitted work: `git.Refused` where that clashes with it
+        (`BRANCH_ON_YOURS`), holds a secret KOLONİ knows (`BRANCH_SECRET`) or git fails."""
         if not copy.snapshot_sha or copy.start is None:
             return look["tip"]
         # Onto where the branch left the user's branch, as a branch's push always went - not the
@@ -4274,9 +4275,9 @@ class AgentRunner(
         taken (`_own_check`, `_check`), by itself at every level, each line by its rule, unless
         files clash: nothing is taken unasked unless it lets the work go in (`_check_lets`), nor
         where a copy of one part changes a root file. The card shows what it said, and Take in on
-        a result of an earlier state runs it again first. One that does not pass leaves the
-        decision to the user - but at Full auto a sub-agent's work goes back to its opener first,
-        its copy kept for it to go on (`_checked_first`, `MAX_SENT_BACK` times a turn)."""
+        a result of an earlier state runs it again first. One that does not pass leaves the decision
+        to the user - but at Full auto a sub-agent's failed check sends its work back to its opener
+        first, its copy kept for it to go on (`_checked_first`, `MAX_SENT_BACK` times a turn)."""
         with self._factory() as session:
             mode = session.get_one(Conversation, ctx.cid).permission_mode
         # (`asked`: the user said yes already, on a recipe's "Ready for you".)
@@ -4406,9 +4407,8 @@ class AgentRunner(
     ) -> tuple[list[proof_related.Own], dict | None]:
         """`_own_runs` (in a thread, the copy looked at once) and the check as its card first has
         it: each line one part's narrowed run, and what is said of the rest (a part that cannot be
-        narrowed, and why) - None only where the agent wrote no test at all. A
-        copy that cannot be read: not run, and why - never an error out of Take in, which keeps
-        such a copy for the user (`_merge`)."""
+        narrowed, and why) - None only where the agent wrote no test at all. A copy that cannot be
+        read: not run, and why - never an error out of Take in, which keeps it (`_merge`)."""
         base, names = dict(copy.base), dict(copy.names)
         try:
             owns, said = await asyncio.to_thread(self._own_runs, ctx, copy, base, names, listed)
@@ -4614,13 +4614,14 @@ class AgentRunner(
         """`_check`'s runs, each part's own tests in turn in its folder - the first that fails
         ends them: its exit code (None: no end), all they printed, what the last said, and the
         parts where nothing ran (pytest's exit 5, "No test files found": a note, never a pass nor
-        a failure). Code 0 where every run passed or ran nothing. Each by the one rule a test
-        line runs by, judged by its part's line (`one.part`, as the project has it): the user's
-        and CI lines, and a line not theirs where `_runs_unasked` says (the chat they went away
-        from: ordinary work), run; at Full auto the judge's card or "refuse" holds one; below it a
-        line not theirs asks on its card (`CHECK_ON_CARD`); what asks at every level asks on a
-        card at any level (`_run_in_copy`). Held so: `_GateRefused` ("not_run", why). No job's
-        Take in runs while its night does (`_into_project`)."""
+        a failure). Code 0 where every run passed or ran nothing. Each by the one rule a test line
+        runs by, judged by its part's line (`one.part`, as the project has it): the user's and CI
+        lines, and a line not theirs where `_runs_unasked` says (the chat they went away from:
+        ordinary work), run; at Full auto the judge's card or "refuse" holds one; below it a line
+        not theirs asks on its card (`CHECK_ON_CARD`); what asks at every level asks on a card
+        (`_run_in_copy`), but with `leave` (Close the story) only the judge's card holds one. Held
+        so: `_GateRefused` ("not_run", why). No job's Take in runs while its night does
+        (`_into_project`)."""
         code, output, said, empty = 0, "", "", []
         with self._factory() as session:
             full = session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
@@ -4795,7 +4796,7 @@ class AgentRunner(
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, without the level's card -
         whoever calls this has the leave; `ask`: asked about as an agent's command is (a
-        candidate's measure, the end gate's tests). It passes what an agent's own `run_command`
+        candidate's measure, the end gate's runs). It passes what an agent's own `run_command`
         passes: what the user kept out of a night's job is refused (`_keeps_out`); one asked at
         every level - what may empty the project's linked dependency folders, names the project,
         moves its branch, or harms (`copy_reason`, `_branch_asks`, `_night_asks`) - is asked where
@@ -5453,14 +5454,12 @@ class AgentRunner(
         is free for another until the file is its own - which it then is, in the order
         the waiters came. Stop, or a budget that runs out, ends the wait at once.
 
-        Returns None when nothing was waited for, else the name of the agent that was
-        (of each, where the file passed from one to the next). ToolError when waiting
-        would never end: the holder waits, by whatever way round, for this agent - or is a
-        sub-agent below it (a CLI that went on beside it). A job while the user is away, and a
-        candidate, hold files in their own copy, apart from the project's.
-        `hold`: the place of a CLI working with its own tools, given up for the wait.
-        `began`: called once, when the wait begins.
-        """
+        Returns None when nothing was waited for, else the name of the agent that was (of each,
+        where the file passed from one to the next). ToolError when waiting would never end: the
+        holder waits, by whatever way round, for this agent - or is a sub-agent below it (a CLI that
+        went on beside it). A job while the user is away, and a candidate, hold files in their own
+        copy, apart from the project's. `hold`: the place of a CLI working with its own tools, given
+        up for the wait. `began`: called once, when the wait begins."""
         line = self._line(ctx)
         # A job while the user is away holds its files in its own copy: a job that waits
         # overnight holds up no other (each is taken in on its own, line by line).
@@ -6188,8 +6187,8 @@ class AgentRunner(
 
     def _touch(self, ctx: Ctx) -> None:
         """A CLI said something or did something with its own tools: its time goes on
-        record, at most every half a minute - so its node's "last step N s ago" may be that
-        much behind; its quiet past 5 or 20 minutes is said in minutes."""
+        record, at most every half a minute - so its node's "last step N s ago" may be that much
+        behind; quiet past 5 minutes (past 20 inside a tool), the node counts in minutes."""
         self._slow(ctx)  # (at every word, not every half a minute)
         at = time.monotonic()
         if at - self._touched.get(ctx.agent_id, float("-inf")) >= 30:
