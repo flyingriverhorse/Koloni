@@ -3492,8 +3492,8 @@ class AgentRunner(
             # Stop while its card waits (or its check, or a resolve) - a plain copy kept
             # for the user's Take in as half work is (`_stopped_in_copy`); a branch holding a
             # secret given this turn never kept, also as the app closes (`_secret_branch_gone`).
-            # Waited for to its end whatever Stops come: a Lead's own Take in comes after its
-            # turn's `_saved`, and a second Stop let the turn's end drop the copy under it.
+            # Waited for to its end whatever Stops come: the Orchestrator's own Take in comes
+            # after its turn's `_saved`, and a second Stop would let the turn's end drop its copy.
             await _through_stops(
                 asyncio.ensure_future(
                     self._said_gone(owner, copy) if copy.branch else self._stopped_in_copy(owner)
@@ -3547,7 +3547,7 @@ class AgentRunner(
         branch where merged, sent as a pull request or turned down - unless the user kept it."""
         runtime, branch = self.settings.runtime_root, copy.branch or ""
         task = ctx.task
-        if task is None:  # (a Lead's whole turn on a branch: what the user asked of it)
+        if task is None:  # (the Orchestrator's whole turn on a branch: what the user asked of it)
             with self._factory() as session:
                 task = session.scalar(
                     select(Message.content)
@@ -4145,7 +4145,7 @@ class AgentRunner(
         (`BRANCH_ON_YOURS`), holds a secret KOLONİ knows (`BRANCH_SECRET`) or git fails."""
         if not copy.snapshot_sha or copy.start is None:
             return look["tip"]
-        # Onto where the branch left the user's branch, as a branch's push always went - not the
+        # Onto where the branch left the user's branch, as `git.push_one` puts any push - not the
         # commit it was made from: where the branch took theirs in since (a resolve, or its agent's
         # own merge), their commits not pushed yet are below it, and `git.push_one` says so.
         onto = await asyncio.to_thread(
@@ -5738,7 +5738,7 @@ class AgentRunner(
                 keep=seen.get("branch") or None,
                 shell=self._own_shell(ctx) if shell == OWN_SHELL else shell,
             )
-        except Exception:  # (a look that fails is no disposable delete: its card, as before)
+        except Exception:  # (a look that fails is no disposable delete: it goes as any command)
             log.warning("run %s: the look at a disposable delete failed", ctx.run_id, exc_info=True)
             return None
         if what is None:
@@ -5850,7 +5850,7 @@ class AgentRunner(
                 ctx, planned.command, planned.cwd_rel, None if owner else ctx.root
             )
         )
-        # Judged (not a skill's script the user lets run unasked: nobody is asked of it)
+        # The user's words checked (not a skill's script they let run unasked: nobody is asked)
         night, judged = (
             (night, None)
             if unasked
@@ -5984,13 +5984,13 @@ class AgentRunner(
             # (Denied, not failed: asked again once it has read them, it is no failure.)
             status, output = "denied", USER_WROTE.format(words="\n".join(map(quoted, unread)))
         elif request.name == "ask_user" and not ctx.depth and self._card_decides(ctx, args):
-            # (Only the Lead's question is the user's card: a sub-agent's is the Lead's.)
+            # (Only the Orchestrator's own question is the user's card, not a sub-agent's.)
             status, output = "denied", CARD_DECIDES
         elif request.name == "ask_user" and (refused := self._lead_asks_not(ctx)):
             status, output = "denied", refused
         elif request.name == "ask_user":
-            # The Lead's own question waits for the user (not in a job whose night runs); the
-            # Lead answers only its sub-agents' (a team lead's too).
+            # The Orchestrator's own question waits for the user (not in a job whose night runs);
+            # the Orchestrator answers only its sub-agents' (a team lead's too).
             status, output = await self._agents_question(ctx, call_id, args)
         elif request.name == "message_agent":
             status, output = await self._message(ctx, call_id, args)
