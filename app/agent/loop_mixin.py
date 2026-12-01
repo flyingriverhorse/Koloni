@@ -1,6 +1,6 @@
 """An agent's loop - `LoopMixin`: opening an agent and its record, the Orchestrator's attempt,
 the step loop for a model asked step by step (`_loop`, `_steps`, `_model_step`) and for a CLI
-session (`_session_loop`), its tool calls (`_run_tools`), and the project map at a turn's start."""
+session (`_session_loop`), its tool calls (`_run_tools`), and the map and git at a turn's start."""
 
 import asyncio
 import base64
@@ -1325,9 +1325,9 @@ class LoopMixin:
             )
 
     def _effort_sent(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> str | None:
-        """`sent_effort`, and where that is not its own level, what was really sent said on its
-        record. Not where its model's levels are not known at all - nothing is sent then, as
-        said with its result."""
+        """`sent_effort`; where that is not the level asked, what goes is said on its record - a
+        model whose name fixes its level, Auto's own level, the nearest lower one. Where its
+        model's levels are not known at all, none goes (None) and only the first two are said."""
         effort = sent_effort(ctx, info)
         if ctx.effort is not None and getattr(ctx.model, "level_named", False):
             self._auto_effort.discard(ctx.agent_id)  # (Auto's or the role's: none goes)
@@ -1396,9 +1396,9 @@ class LoopMixin:
     def _whole(self: "AgentRunner", kept: dict) -> bool:
         """Whether a kept session saw all its turn's history holds - `_history` places before
         its last answer, where a resumed one is sent nothing (`since_its_last_word`): nothing put
-        on its agent's record after its run returned (a write taken back, a keep card), no note
-        of before handed over since, and for the Orchestrator no question of its turn answered by
-        another, for the user, or a card of KOLONİ's own. Else it starts anew, sent everything."""
+        on its agent's record after its run returned (a write taken back, a keep card), no note of
+        before handed over since, for the Orchestrator no answered question of another agent's or
+        answered for the user, no card of KOLONİ's own. Else it starts anew, sent everything."""
         try:
             at, agent_id, calls = (
                 datetime.fromisoformat(kept["at"]),

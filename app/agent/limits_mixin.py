@@ -309,7 +309,8 @@ class LimitsMixin:
         limited - and a CLI that keeps its own loop reports when it ends, so what it
         spends itself holds nothing back until then: it is checked before it starts and
         at each message of it, against what the turn's others have reported. A job while
-        the user is away is held to its night's time and money too (`_hold_to_away`)."""
+        the user is away is held to its night's time and money, and to the job's ceiling of
+        hours, too (`_hold_to_away`)."""
         self._hold_to_away(ctx)
         with self._factory() as session:
             limit = app_settings(session).turn_token_limit
@@ -460,7 +461,9 @@ class LimitsMixin:
         `_circled`), a limit the user set - its role's own (the Orchestrator role's
         `max_steps`) - the turn's tokens, a night's limits (`_hold_to_away`), the clock of no
         progress in a To-do task's turn or a night's job (`_progress`), and Stop. KOLONİ's
-        monthly budget does not stop it: a new turn waits there (`app.api.usage.over_budget`)."""
+        monthly budget stops it only in a night's job while its night runs - the night's money was
+        held, as it began, to what the budget had left (`app.nights.away.most_money`); elsewhere a
+        new turn waits there (`app.api.usage.over_budget`)."""
         if (given := self._given_steps.get(ctx.agent_id)) is not None:
             return given
         if not ctx.depth:
@@ -477,9 +480,10 @@ class LimitsMixin:
         ends. In a night's job it ends failed with why on record, and the night goes on with the
         next. A To-do task's turn that fails so gets its fix round, then is blocked, and its
         chat's queue goes on (`backlog.turn_ended`). In a turn that is not a night's job, where
-        work of it is in the project (a change applied), the value is "completed", with why as
-        KOLONİ's line: a guard does not make red a turn whose work landed. The Orchestrator's end
-        is the turn's: nothing more is waited for or told (`_guard_ended`, `_loop_steps`)."""
+        work of it is in the project (a change applied), the value is "completed", with KOLONİ's
+        line (CIRCLING_REPORT where nobody answered the card, else why in CIRCLING_LANDED): a
+        guard does not make red a turn whose work landed. The Orchestrator's end is the turn's:
+        nothing more is waited for or told (`_guard_ended`, `_loop_steps`)."""
         why = self._stuck.pop(ctx.agent_id)
         call_id = self._circling.pop(ctx.agent_id, None)
         if call_id is None:
@@ -681,9 +685,10 @@ class LimitsMixin:
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, end: tuple[str, str | None]
     ) -> tuple[str, str | None]:
         """`_steps`: `_circled`'s end, after - where it is due (`_last_step_due`) - one more model
-        step with no tools offered, told LAST_STEP, held to LAST_STEP_SECONDS: what it writes is
-        its last message, what its opener reads as "What it said last". Not one of its steps (no
-        limit counts it); its tokens are its role's, as any step's. A call it asks for is not run;
+        step with no tools offered, told LAST_STEP, held to LAST_STEP_SECONDS and to the turn's own
+        limits, as any step (`_hold_to_limit`): what it writes is its last message, what its opener
+        reads as "What it said last". Not one of its steps (no limit counts it); its tokens are its
+        role's, as any step's. A call it asks for is not run;
         a failure, the time running out or an empty answer leave its end as it was.
         shortcut: its history keeps its calls and their results while no tools are offered - a
         provider that refuses that (Anthropic's API may) fails the step, unmeasured; offer its
@@ -700,8 +705,9 @@ class LimitsMixin:
     ) -> str:
         """`_session_loop`'s call after which `_circled` ended a CLI session: where its last step is
         due (`_last_step_due`), LAST_STEP to go with the call's result, and LAST_STEP_SECONDS from
-        now for its last message, which is no step (`_Transcript.last_word`: neither counted nor
-        held to a limit). Where none is due it raises the SessionStop of its end."""
+        now for its last message, which is no step (`_Transcript.last_word`: not counted, nor held
+        to a step limit or its role's - only to the turn's own limits, as any step). Where none is
+        due it raises the SessionStop of its end."""
         if not self._last_step_due(ctx, end):
             raise _session_stop(end)
         last.end, last.transcript.last_word = end, True
@@ -878,14 +884,14 @@ class LimitsMixin:
         why (NO_PROGRESS) - unless it is not idle, and its clock starts again: it waits for the
         user (`_waits_for_user`), a command of it runs that does not keep running (a server's
         does not count) or a model step is under way (a command has no time limit unless the
-        app's Longest command is set - the turn's ceiling of hours, where one is set, ends one
-        that hangs), a test run of its end check is at work or waits for the machine or for a
-        copy another of KOLONİ's runs holds (`checking`), an agent below the Orchestrator moved
-        within those minutes - a call of its work brought something new, or its work moved
-        (`_worked_below`, `_agent_moved`; not an answer to a message: an exchange of messages
-        alone does not keep it going) - or within those minutes a file
-        of it changed (a native CLI's own edits too, on record as they are seen) or an agent of
-        it finished. Nothing for a turn no longer on record."""
+        app's Longest command is set - the turn's ceiling of hours, where one is set, or its
+        night's stop time ends one that hangs), a test run of its end check is at work or waits
+        for the machine or for a copy another of KOLONİ's runs holds (`checking`), an agent below
+        the Orchestrator moved within those minutes - a call of its work brought something new,
+        or its work moved (`_worked_below`, `_agent_moved`; not an answer to a message: an
+        exchange of messages alone does not keep it going) - or within those minutes a file of it
+        changed (a native CLI's own edits too, on record as they are seen) or an agent of it
+        finished. Nothing for a turn no longer on record."""
         with self._factory() as session:
             minutes = away.unattended(session)[0]
             if session.get(Run, run_id) is None:
@@ -1229,17 +1235,19 @@ class LimitsMixin:
         user on a card under the call that opened it: Continue gives it the project's
         `continue_steps` (the app's step limit in a chat with no project) on top of the steps its
         job took (`_give_steps`), and it goes on where it is (True); Stop here ends it (False),
-        and where the user chose it the agent is not to go on in this turn (`_stopped_here`). At
-        Full auto the Orchestrator answers the card for the user, either way, once for each agent
-        in a turn (`_budgeted`): past that it ends. No card where nobody would be there to answer
-        - a night's job (a To-do task's turn gets one) - nor for a job with a limit of its own (a
-        speech), an answer, or a turn on another's message (its sender waits for the reply), nor
-        for an agent `_halt` marked or one no call opened. Nor where its work is kept on a card
-        of its own with Continue on it (`_kept_card_comes`: that ends at once and holds nobody
-        up). Its role's step limit still holds: Continue gives at most what the role has left,
-        and none is asked where it has none left. A go on by message (`_go_on_gate`) counts as
-        its once too. Over KOLONİ's month budget the Orchestrator does not answer
-        (`_lead_answers`)."""
+        and where the user chose it the agent is not to go on in this turn (`_stopped_here`). The
+        Orchestrator may answer the card for the user, either way (`_decide_after`): at once at
+        Full auto or while the chat is under Away, and after the app's minutes where the user lets
+        it - not where it is a CLI at Full auto alone, past the turn's tokens, or over KOLONİ's
+        month budget or its provider's limits (`_lead_answers`). At Full auto the card comes once
+        for each agent in a turn (`_budgeted`; a go on by message, `_go_on_gate`, counts as its
+        once too): past that it ends. No card where nobody would be there to answer - a night's
+        job (a To-do task's turn gets one) - nor for a job with a limit of its own (a speech), an
+        answer, or a turn on another's message (its sender waits for the reply), nor for an agent
+        `_halt` marked or one no call opened. Nor where its work is kept on a card of its own with
+        Continue on it (`_kept_card_comes`: that ends at once and holds nobody up). Its role's
+        step limit still holds: Continue gives at most what the role has left, and none is asked
+        where it has none left."""
         if not await self._steps_card_offered(ctx):
             return False
         key = (ctx.run_id, ctx.name.casefold())
@@ -1329,7 +1337,8 @@ class LimitsMixin:
         """Whether the turn runs at Full auto: its chat's level is Full auto and the turn is not a
         night's job (`_away_jobs`; a To-do task's turn counts). What that changes is decided where
         it is read: a command's checks, and which of KOLONİ's cards the Orchestrator answers for
-        the user (`_decide_after`: never a sub-agent to open).
+        the user (`_decide_after`): Full auto alone never lets it answer a sub-agent's opening -
+        the chat under Away, or the app's away setting after its minutes, does.
         shortcut: a session per call, at every command look too; cache it per run once a
         turn is seen to feel it (the level may change mid-turn: read it then)."""
         if ctx.run_id in self._away_jobs:

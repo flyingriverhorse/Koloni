@@ -193,8 +193,8 @@ class AtWorkMixin:
         """Whether this run_command runs in the background (`_command_later`): asked with
         `background` and without `keep_running`, by the Orchestrator of an API model at its own
         work (`_background_offered`), where command_output and stop_command are its
-        (`_serving_not`: not in a night's job, not in an answer). Else it runs as any
-        command does, whatever it asked."""
+        (`_serving_not`: its role has run_command and is not read-only, not in a night's job, not
+        in an answer). Else it runs as any command does, whatever it asked."""
         return (
             request.name == "run_command"
             and args.get("background") is True
@@ -432,15 +432,18 @@ class AtWorkMixin:
     ) -> str | None:
         """Stop one agent of the turn - by the user from its box (`by` None), or by the
         Orchestrator that opened it with spawn_agent (`by`). Its own work ends at once (its task:
-        `_see_through_run`), the helpers it opened with it (`_halt`): its cards close, what it
-        changed is kept for the user's Take in as where it stops unfinished by itself (`_take_in`)
-        and nothing of it reaches the project; its opener hears it ended, the rest of the turn
-        goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is theirs.
-        Returns None once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS (not
-        one `by` opened with spawn_agent in this turn), STOP_FINISHED (it ended, or a stop of it
-        is under way: the first stop stands - the user's Stop and KOLONİ's at one moment),
-        STOP_NOT_SPAWNED (the user's stop of one a check or a recipe step opened), or STOP_ASKED
-        (its card waits for the user). `failed` (`_agent_due`): KOLONİ's own stop - it
+        `_see_through_run`), the helpers it opened with it (`_halt`): its cards close; what it
+        changed in a copy of its own is not taken in - kept for the user's Take in, as where it
+        stops unfinished by itself, or left unmerged on its branch (`_take_in`) - while what it
+        wrote with no copy of its own stays where it wrote it; its opener hears it ended, the rest
+        of the turn goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is
+        theirs. Returns None once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS
+        (not one `by` opened with spawn_agent in this turn), STOP_FINISHED (it ended, or a stop of
+        it is under way: the first stop stands - the user's Stop and KOLONİ's at one moment),
+        STOP_NOT_SPAWNED (with no `by`: one KOLONİ's look or a recipe step opened, or one not
+        opened with spawn_agent - gone on with by message), or STOP_ASKED (no work of its own under
+        way, `_own_work`: its card waits for the user, or it works on a message).
+        `failed` (`_agent_due`): KOLONİ's own stop - it
         ends failed with that why, which only its opener hears (its report), not cancelled; of an
         idle agent (no helper at work, no card: `_agent_busy`), so not halted - its report keeps
         the advice, as a loop guard's stop does."""
@@ -972,7 +975,7 @@ class AtWorkMixin:
         agents start on once all are (`_run_tools`); None where it is asked for alone, or
         has arrived.
         shortcut: a CLI's spawn_agent calls come over MCP one at a time, not held so; hold them
-        if a CLI Lead is seen ending a recipe step before its other agents opened."""
+        if a CLI opener is seen ending a recipe step before its other agents opened."""
         held = self._at_once.pop(call_id, None)
         if held is None:
             return None
@@ -1360,8 +1363,9 @@ class AtWorkMixin:
         """agents_at_work: the agents of this turn at work now, below its Orchestrator - each
         one's name and role, how it stands and since when (this machine's clock), whether its
         opener went on without it, what it waits for (`waits.waits_for`: "unknown" where the
-        records say nothing), and its last words: masked, cut, quoted, after KOLONİ's note where
-        they read like orders. Read from this turn's record only."""
+        records say nothing), its last words: masked, cut, quoted, after KOLONİ's note where they
+        read like orders, and its marks, only where true (`_at_work_marks`). Read from this turn's
+        record and from KOLONİ's own counts and clocks of its agents."""
         with self._factory() as session:
             rows = session.scalars(
                 select(Agent)
