@@ -477,6 +477,8 @@ class NativeMixin:
             self._steered_marks(ctx, history)  # (D2: not sent again to a session it goes on in)
             kept = self._cli_session(ctx) if keeps else None  # (after it: notes handed now)
             self._slow(ctx, arm=True)  # (K-yavas: its model is asked until its run ends)
+            # shortcut: only Codex's loop (`_overdue`) ends a command of its own past this; Claude
+            # Code's, Copilot's and agy's are not (not measured how each reports one at work).
             most = self.commands.longest(ctx.cid)  # (B-357: a command of its own, at work longest)
             model.command_most = None if most is None else most + OVER_LONGEST
             usage = await model.run_native(

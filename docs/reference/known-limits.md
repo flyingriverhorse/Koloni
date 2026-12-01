@@ -101,7 +101,8 @@ messages.
 - With Codex run **Native**, a command of Codex's own still at work a minute past the **Longest command**
   you set is ended as failed, and so is Codex's turn - with none set (the default since 0.1.11), never for
   that: one that hangs holds the turn until you press **Stop**. One you allowed that Codex never says it
-  started is ended as "never started" after 11 minutes.
+  started is ended as "never started" after 11 minutes. The **Longest command** does not end a command of
+  Claude Code's, Copilot's or agy's own: where one hangs, press **Stop** on the turn.
 - Codex opens no sub-agents of its own: KOLONİ switches its `multi_agent` feature off and sets
   `agents.enabled=false`. Codex 0.172.0 still opened one with the first alone; with both it had no such
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
@@ -400,7 +401,8 @@ The Orchestrator of an API model is told to start a long command (a whole test s
 and watch it: there KOLONİ tells it when the command prints nothing for the minutes it asks (`quiet_minutes`), and
 it can stop the command. A command it runs in the foreground, a sub-agent's, a CLI Orchestrator's and a job's while
 you're away are not watched that way, nor a background command that asked for no such note. Where a hang would
-cost you, set a Longest command.
+cost you, set a Longest command - it ends a command KOLONİ runs and a native Codex command of its own, not one of
+a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
 
 ## Work while you're away
 
