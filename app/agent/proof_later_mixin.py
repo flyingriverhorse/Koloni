@@ -463,7 +463,14 @@ class ProofLaterMixin:
                 log.warning("run %s: the tests gone on after it not said: %r", check.run_id, exc)
 
         # (S9: its coverage report, read as it ends - off the loop, said with it)
-        if not self._coverage_later(ctx, held, run, said, ended):
+        try:
+            reading = self._coverage_later(ctx, held, run, said, ended)
+        except Exception as exc:  # (its look at the folder failed: the run's own row is said)
+            log.warning(
+                "run %s: the suite gone on had its coverage not read: %r", check.run_id, exc
+            )
+            reading = False
+        if not reading:
             said([])
 
     def _green_later(

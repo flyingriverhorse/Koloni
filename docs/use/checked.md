@@ -883,7 +883,7 @@ slowed it: KOLONİ runs it once again without them, with the same limit, and say
 (the run with its report did not finish in the time a command may take)" (0.1.11; before, the tests
 were said to have timed out). A suite cut so after the answer is not run again then: its row stays timed
 out, and the coverage line adds "its next run goes without the report". Either way it does not try them on
-that command again - "not measured (the flags failed before …)" -
+that command again - "not measured (the flags failed or were too slow before …)" -
 until the folder's coverage settings change (`pyproject.toml`, `setup.cfg`, `.coveragerc`,
 `package.json`, the Vitest config, ...) or KOLONİ starts again. A
 run that stood from earlier is not measured again; where it was KOLONİ's own measured run on the

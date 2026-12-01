@@ -351,6 +351,34 @@ def test_one_gone_on_after_the_answer_and_cut_at_the_limit_is_remembered_not_run
     assert executor.started[1][0] == PYTEST  # (remembered: no flags)
 
 
+def test_a_failed_look_after_the_answer_still_says_the_suites_row(
+    make_client, wait_run, project_dir, gate, monkeypatch
+):
+    """Its coverage settings unreadable as it ends after the answer: the row is said, not left
+    "running" (the look runs in the run's done-callback)."""
+    from app.agent import proof_later_mixin
+    from app.checked import coverage
+    from app.shell import command_runner
+    from tests.test_proof_background_scenarios import rows_of, until
+
+    monkeypatch.setattr(proof_later_mixin, "DETACH_SECONDS", 1)
+    monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 2)
+    with_cov(project_dir)
+    executor = ScriptedExecutor([Script(["....\n"], hold=gate)])
+    client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    wait_run(client, cid, run_id)
+
+    def broken(_folder):
+        raise OSError("the folder went away")
+
+    monkeypatch.setattr(coverage, "config_mark", broken)
+    (row,) = until(
+        lambda: [one for one in rows_of(client, cid, run_id) if one["state"] != "running"]
+    )
+    assert row["state"] == "timed_out", row
+
+
 def test_only_a_run_cut_at_the_limit_is_the_flags_not_one_not_waited_for():
     from app.checked import proof
 

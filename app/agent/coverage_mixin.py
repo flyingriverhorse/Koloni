@@ -31,7 +31,9 @@ FLAGS_FAILED = "the flags failed"
 FLAGS_SLOW = "the run with its report did not finish in the time a command may take"
 # ...where that run went on after the answer: not run again then - the next goes without them.
 SLOW_LATER = f"{FLAGS_SLOW}; its next run goes without the report"
-FAILED_BEFORE = "the flags failed before; tried again once the coverage settings change"
+FAILED_BEFORE = (
+    "the flags failed or were too slow before; tried again once the coverage settings change"
+)
 NO_REPORT = "no report"
 BAD_REPORT = "its report could not be read"
 
