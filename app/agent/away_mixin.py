@@ -134,8 +134,9 @@ def _tells_own_sub_agents(ctx: Ctx) -> bool:
     """Whether KOLONİ can tell the Orchestrator's own calls of its tools from those of a
     sub-agent of its CLI's own, so that `away.offer` can name the To-do tasks the Orchestrator
     added itself in this turn. True for a model KOLONİ steps (it has no sub-agents of its own);
-    for Claude Code run natively, whose hook names them (`USED_INSIDE`); for Copilot run
-    natively, whose sub-agents' events and requests carry their agentId and which may use none
+    for Claude Code run natively as `claude`, whose hook names them (`USED_INSIDE`); for
+    Copilot run natively as `copilot`, whose sub-agents' events and requests carry their agentId
+    and which may use none
     of KOLONİ's tools (`copilot_own_agents`); and for Claude Code and Copilot run as a session,
     whose own tools are all switched off (`ClaudeSessionClient`, `CopilotSessionClient`): they
     have no sub-agents of their own. False for any other CLI.
@@ -245,7 +246,8 @@ class AwayMixin(AwayBranchMixin):
         the Orchestrator named gets one too (`_tests_judged`: not the user's own line nor an
         approved CI line). Callers also take a parker as "this job's night runs".
         Parking makes the job's copy first where `make` is given (the command's own `where`; a
-        CLI's command and a test line give none), which is kept for the morning (`_set_aside`),
+        CLI's command, the git tool's and a test line give none), which is kept for the morning
+        (`_set_aside`),
         writes the record (`parked.park`) and returns what the agent is told (`parked.said`)."""
         if ctx.run_id not in self._away_jobs:
             return None
@@ -378,7 +380,9 @@ class AwayMixin(AwayBranchMixin):
     ) -> str | None:
         """Why a parked line may not run now in `root`, just before it runs, or None: it may.
         Anything of the job's copy that changed since the line was parked - by an agent, a
-        command, a line of this morning - closes it (`WROTE_SINCE`; `_work_moved`). A line
+        command, a line of this morning - closes it (`WROTE_SINCE`), and so, where some of the
+        copy was taken in, does a change of the project's files at those paths (`TAKEN_IN`;
+        `_work_moved`). A line
         recorded as running none of the project's code (`no_code`, as Full auto's judge reads
         it) is read again here - curl's file to send, say, may name the folder now - and where
         it still runs none, it may run."""
@@ -539,24 +543,29 @@ class AwayMixin(AwayBranchMixin):
         self: "AgentRunner", ctx: Ctx, plain: str, cwd: object = None, scratch_of: str | None = None
     ) -> str:
         """Why a command waits for the user at every level; "" for none. In a turn that is no
-        job's (one the user watches, a To-do task's - by the level of its chat): it deletes or
-        overwrites, or sends something off this machine (`harms`) - at Full auto too, by the
-        user's rule that nothing else asks there; and a delete only in the project's scratch
-        folder is none (`scratch_delete_only`). In a job while the user is away, those and, as
-        nothing of a turn nobody watches goes unasked that cannot be taken back, one that runs
-        what is not seen through a shell or a wrapper (`runs_another`), or - in a copy with the
-        project's dependency folders linked in - installs into the project's own (`installs`).
-        In a side of a comparison, harm alone (a side is thrown away, a push is not) and such
-        an install: it stays in the project whichever side is chosen.
+        job's (one the user watches, a To-do task's - by the level of its chat): its harm
+        (`harms`: it deletes or overwrites, opens a secret file, names `.koloni` or another file
+        that steers later turns, or sends something off this machine) - at Full auto too, by the
+        user's rule that nothing else asks there, though there an instruction file alone is no
+        harm; and a delete only in the project's scratch folder is none (`scratch_delete_only`).
+        In a job while the user is away, that harm and, as nothing of a turn nobody watches goes
+        unasked that cannot be taken back, one that runs what is not seen through a shell or a
+        wrapper (`runs_another`), or - in a copy with the project's dependency folders linked
+        in - one that installs into the project's own or downloads a package to run it
+        (`installs`). In a side of a comparison, harm alone (a side is thrown away, a push is
+        not) and such an install: it stays in the project whichever side is chosen.
         `plain` runs in `cwd` (run_command's), as `with_cwd` judges it. `scratch_of`: the
         folder the command runs in, where a delete only in its scratch is no harm to ask about
         in a turn the user watches; None, not a copy's nor a CLI's own.
-        A job at Full auto does not always park what this says: where the line is a plain
-        single line that Full auto's judge takes (`RiskJudgeMixin._risk_takes`,
-        `risk_judge.judges`) and runs in the job's own copy, it is put to that judge after -
-        "fine" runs; "risky", no answer, or the judge off parks it. Any other reason
-        (`runs_another`, `installs`, whatever the judge does not take) and a copy's reasons are
-        always parked."""
+        In a job at Full auto not all of this waits. A delete in the folder may first be let
+        run, or refused, by the check of the user's words (`JudgeMixin._judged`, `_away_holds`).
+        Else, where the line is a plain single line that Full auto's judge takes
+        (`RiskJudgeMixin._risk_takes`, `risk_judge.judges`) and runs in the job's own copy, it
+        is put to that judge: "fine" runs where what it names is still where it was on the
+        disk; "risky", no answer, or the judge off keeps its card. Any other reason
+        (`runs_another`, `installs`, whatever neither takes) and a copy's reasons keep their
+        card. A job's card is parked for the morning while its night runs (`_parker`); in its
+        going-on turn it is the user's card."""
         command = with_cwd(plain, cwd)
         if ctx.run_id in self._sides:
             # shortcut: not an install in a shell or a wrapper (`cmd /c npm i`), which
@@ -628,8 +637,10 @@ class AwayMixin(AwayBranchMixin):
         `away.KEPT_OUT`'s sentence with that place; each try is put on record for the morning
         (`away.tried`, worded with `what`). None elsewhere: for a turn that is no job's, and for
         what touches no kept-out place. And, in a job on its branch, an agent's own `git push`
-        (`away_branch.pushes`) is refused with `away_branch.PUSH_REFUSED`, no card: the
-        morning asks it once - and is not put on record."""
+        (`away_branch.pushes`) is refused with `away_branch.PUSH_REFUSED`, no card, and is not
+        put on record: the branch's push waits for the morning's Run (`_push_row`), or KOLONİ
+        pushes the branch itself as the turn ends where the Orchestrator asked for it and the
+        user's own words ask for it (`_push_as_asked`)."""
         if ctx.run_id not in self._away_jobs:
             return None
         copy = self._copies.get(self._away_jobs[ctx.run_id])
@@ -799,10 +810,9 @@ class AwayMixin(AwayBranchMixin):
         card (`ask=False`: the user's Run is the leave; but a program an agent wrote is still
         refused, and a place kept out still is). The copies are held off Take in and Discard
         meanwhile (`_deciding`), and the links of the copies it opened are taken off again at
-        the end (the folders stay, kept). Each row
-        records its result and how it ended (`_run_parked`); the secrets held back from the
-        results are said once. Returns the id of the kept copy the going-on turn goes on in -
-        untouched - or None: a fresh one."""
+        the end (the folders stay, kept). Each row records its result and how it ended
+        (`_run_parked`); the secrets held back from the results are said once. Returns the id
+        of the kept copy the going-on turn goes on in - untouched - or None: a fresh one."""
         with self._factory() as session:
             task = session.get_one(BacklogTask, task_id)
             night = session.get(AwayRun, task.away_run_id or "")
@@ -880,7 +890,8 @@ class AwayMixin(AwayBranchMixin):
         """One Run of the morning: (what it said, how it ended). The end is "ran"; "timed_out"
         or "stopped" where the command was cut; or "not_run": its Run is closed now, or where
         it would run moved since (its copy gone, taken in or not openable), a place kept out,
-        the file it runs changed since it was parked (`_file_moved`), the command's record is
+        the job's work changed since it was parked (`_file_moved`: a file of its copy, or,
+        where some of it was taken in, the project's file at that path), the command's record is
         gone, or the command was refused (a program an agent wrote) or failed to start. It runs
         in its kept copy where one is left, else in the project, with its recorded time limit
         held to the app's Longest command as it is now, where one is set. The secrets held back

@@ -1,12 +1,15 @@
-"""The check of the user's own words: at Full auto, a harmful-looking command that would wait for
-the user on a card is first checked against what they wrote - their preferences, the project's
-rules and their messages in the chat. A sentence of theirs that names it lets it run with no
-card, one that forbids it refuses it, and otherwise it keeps its card - `JudgeMixin`. It works
-in a turn the user watches and in a night's job at Full auto (`_away_full_auto`), where it reads
-the chat the user went away from, and there, as in that chat, only a delete in the project's
-folder may run on their words (`_away_holds`). It is live only where the app's settings
-`full_auto_judge` and `judge_words` are on and its judge model is measured (`_judging`,
-`judge.words_on`)."""
+"""The check of the user's own words: at Full auto, a command that would wait for the user on a
+card for a harm the check may let go (`harm_class` "soft": a delete, a throw-away, a stop by
+name or a send off this machine, none of it asked at every level) is first checked against what
+they wrote - their preferences, the project's rules and their messages in the chat. A sentence
+of theirs that names it lets it run with no card, one that forbids it refuses it, and otherwise
+it keeps its card - `JudgeMixin`. It works in a turn of a Full auto chat that is no job's (one
+the user watches, a To-do task's; never a side of a comparison) and in a job's turn at Full
+auto (`_away_full_auto`), which reads the chat the user went away from while its night runs.
+In a job, and in the chat gone from, only a delete in the project's folder may run on their
+words (`_away_holds`). It is live only where the app's settings `full_auto_judge` and
+`judge_words` are on and its judge model is measured, or the older choice "judge" of
+`full_auto_check` is made (`_judging`, `judge.words_on`)."""
 
 import asyncio
 import hashlib
@@ -82,7 +85,8 @@ def _given_leave(
 def words_of_the_turn(session, run_id: str) -> list[str]:
     """The user's own messages of a turn - the one that started it and the words they sent into
     it (Send now) - newest first, as `judge.asked_for` reads them (`_said_so`); never an agent's
-    line nor KOLONİ's note (only messages of role "user" with no agent id). Whether the turn
+    line (only messages of role "user" with no agent id: KOLONİ's note that starts a going-on
+    turn is one, in a turn that is no `Run.by_user`). Whether the turn
     is the user's own (`Run.by_user`) its caller asks. Also read for suggest_preference
     (`LeadToolsMixin`): its quote must be of these. Read by the turn that runs, of its own
     words, so no status is looked at (`NO_LEAVE`): a Stop cancels it at its next await and a
@@ -176,8 +180,9 @@ class JudgeMixin:
         record; (reason, record) - the check found none, and its card says so, or (record
         "refuse") a sentence of theirs forbids it, and it is neither asked nor run;
         (reason, None) - not checked: no reason, one asked at every level (`asked_anyway`,
-        `harm_class` other than "soft"), a side of a comparison, a turn that is neither a
-        watched Full auto turn nor a job's at Full auto (`_away_full_auto`), the app's judge or
+        `harm_class` other than "soft"), a side of a comparison, a turn whose chat is not at
+        Full auto (`_full_auto`, a To-do task's turn too; a job's: `_away_full_auto`), the app's
+        judge or
         words check off, or its judge model not measured and the older choice "judge" not
         made (`judge.words_on`), the check stood aside for the turn (`_stood_aside`), no
         project, a line that keeps its card in a job or the chat gone from (`_away_holds`), the
@@ -208,7 +213,8 @@ class JudgeMixin:
         of this turn that asked for it: `kind` "said", an ask - a card all the same, one click,
         with its `action`. Only in a turn the user started from the app's own page
         (`Run.by_user`: not a trigger's, a plan's nor a task's), not a job's while they are away
-        and not a side of a comparison, for a line no measured judge model let run. The words
+        and not a side of a comparison, for a line no measured judge model let run whose harm
+        is one the check may let go (`harm_class` "soft"). The words
         are the user's own messages of this turn - the one that started it and the words they
         sent into it (Send now, from the app's own page), the newest deciding - an earlier
         turn's never: a later push is not its (`judge.asked_for`; over `judge.MOST_CHARS`
@@ -253,7 +259,8 @@ class JudgeMixin:
         again: bool = False,
     ) -> tuple[str, dict | None]:
         """`_judged`'s work, which may raise. A job's turn is checked too, its chat at Full auto
-        (`_away_full_auto`) - its check reads the chat the user went away from - but a job (and
+        (`_away_full_auto`) - while its night runs, its check reads the chat the user went
+        away from - but a job (and
         the chat gone from) keeps its card, whatever the words say, for anything but a delete in
         the folder (`_away_holds`). A "run" is acted on only where the user's words, gathered
         again once the judge answered, are those it was shown (`_words_still`): it is otherwise
@@ -411,7 +418,8 @@ class JudgeMixin:
     def _words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
         """Whether the user's words of `ctx`'s turn, gathered again once a judge answered - the
         project's rules read anew -, are still those `digest` was taken of (a "Don't." sent in
-        the 20-90 s it read is never passed over). False where they cannot be gathered (no
+        the up to 20 s, or 90 s for a CLI, the judge may take is never passed over:
+        `risk_judge.API_SECONDS`, `CLI_SECONDS`). False where they cannot be gathered (no
         project)."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
