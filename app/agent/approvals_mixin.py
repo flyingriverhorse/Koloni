@@ -241,7 +241,7 @@ class ApprovalsMixin:
             return {"behavior": "deny", "message": why, **({"koloni": True} if fixed else {})}
 
         # A role run inside the CLI has its role's tools only - none of KOLONİ's, which would be
-        # its Orchestrator's; one not offered by KOLONİ (a project's own) has none. On record
+        # its opener's; one not offered by KOLONİ (a project's own) has none. On record
         # by its CLI's name: Claude Code's (claude__), or Copilot's (copilot__, `OwnAgents`).
         kind, cli = asked.get("agent_type"), getattr(ctx.model, "command", "claude")
         if (
@@ -534,10 +534,10 @@ class ApprovalsMixin:
         # One that names a folder to read in only by its full path is asked about, as
         # KOLONİ's own commands are.
         always = self._read_named(ctx, command) is not None or where is None
-        # As KOLONİ's own command's - only where its folder is known, and not
-        # by its model's word; never GitHub Copilot CLI's, which may report a folder for a shell
-        # it keeps, with no sandbox: a link a script makes after this look is followed (as a
-        # delete in the scratch from its new shell is not let go: `scratch_of`).
+        # What of a delete is disposable, as for KOLONİ's own commands - only where its folder is
+        # known, and not by its model's word; never GitHub Copilot CLI's, which may report a
+        # folder for a shell it keeps, with no sandbox: a link a script makes after this look is
+        # followed (as a delete in the scratch from its new shell is not let go: `scratch_of`).
         cli = getattr(ctx.model, "command", "")
         found = await self._disposable(
             ctx,

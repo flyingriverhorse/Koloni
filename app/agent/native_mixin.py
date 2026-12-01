@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 # KOLONİ ends its turn (`CliStepClient.command_most`), in seconds.
 OVER_LONGEST = 60.0
 # What a CLI working with its own tools still needs KOLONİ for.
-# shortcut: not add_skill - a native CLI's Lead proposes no skill; add it here (and to its
+# shortcut: not add_skill - a native CLI Orchestrator proposes no skill; add it here (and to its
 # rules' words) when one should.
 # notify as an API model's Orchestrator has it, over the same call (`_run_call`): only where the
 # project has somewhere to send it (`_lead_tools`), at its limits.
@@ -291,7 +291,7 @@ class NativeMixin:
                     or ("write" in withheld and can_change_things(capped))
                 ):
                     continue
-                # shortcut: a model on another provider than its Lead's is not given; the Lead's is.
+                # shortcut: a model on a provider not its opener's is not given; its opener's is.
                 # (Nor any on Copilot: `OwnAgents`.)
                 model = (
                     role.model_id
@@ -770,7 +770,7 @@ class NativeMixin:
         self._git_at_start.setdefault(ctx.run_id, _git_parts(watch.standing, Path(ctx.folder)))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
-            # (a hand change beside a CLI that keeps to its copy would be on none). Looked
+            # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
             # at while it works - after each command, one look over the project - for one whose
             # commands can write there too: native agy, Claude Code, whose commands no sandbox
             # holds (a file tool of its own is refused a write outside - `_approve`), and

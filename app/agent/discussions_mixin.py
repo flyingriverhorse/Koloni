@@ -224,7 +224,7 @@ class DiscussionsMixin:
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
                 tools = effective_tools(role.tools, self._caps(ctx))
                 self._discuss_unasked(role, tools, mode, approval)
-                # shortcut: no `step` here (no provider passed over): a recipe's discussion member
+                # shortcut: no `step` here (no pass-over as a step): a recipe's discussion member
                 # on a provider it cannot be a step on is refused below; pass it if that is seen.
                 would = would_run(session, role, conversation, tools=tools)
                 provider, model_name = would.provider, would.model_id

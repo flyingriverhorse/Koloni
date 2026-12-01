@@ -64,7 +64,7 @@ NEVER_ENDED = "the CLI started this and never said how it ended: not known wheth
 
 # A native CLI's own tools its model looks at an image with (KOLONİ's view_image
 # is never bridged to one), and the arguments that name the file (`AgentRunner._own_look`).
-# Measured: Codex's imageView, Copilot's view, agy's file reading (its stream names it
+# Measured (3 Nov): Codex's imageView, Copilot's view, agy's file reading (its stream names it
 # view_file, AbsolutePath; a live tester's note read_file). shortcut: Claude Code's Read
 # of an image is not measured; take it off if a look is seen named otherwise.
 IMAGE_LOOKS = frozenset(
@@ -1377,7 +1377,7 @@ class ObserveMixin:
         self._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, ctx.calls_from, ctx.own_calls)
         if ctx.answering:
             return  # its sub-agents are at work for its own, unfinished call
-        # Not those an opener did not wait for (`_run_from_cli`, those going on beside them
+        # Not those an opener did not wait for (`_run_from_cli`, the leads opened beside them
         # too), nor theirs: they work on, and what they report goes to the opener.
         going = self._went_on
         with self._factory() as session:

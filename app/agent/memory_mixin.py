@@ -149,8 +149,8 @@ class MemoryMixin:
                 # shortcut: a CLI that reads the file itself is given it twice; leave it out
                 # for that CLI if the doubled size is met.
                 # shortcut: a part's test command is the map's only once the turn's map is made
-                # (a Lead's first step does not wait for it), else "none known"; wait for it
-                # if Leads in a part miss it.
+                # (an Orchestrator's first step does not wait for it), else "none known"; wait for
+                # it if Orchestrators in a part miss it.
                 # The Orchestrator is told which documents there are, to read on need;
                 # a sub-agent has its task's context. (Their headings are the repository's.)
                 docs = (
