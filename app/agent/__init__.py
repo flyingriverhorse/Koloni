@@ -7002,8 +7002,7 @@ class AgentRunner(
     def _to_start(
         self, session, ctx: Ctx, role: Role | None
     ) -> list[tuple[ConversationTeam, Team]]:
-        """The rows an opening of `role` by this agent starts (`_start_runs`): those it runs, and
-        the row of a lead it opens."""
+        """The rows this agent's opening of `role` starts: those it runs, and that lead's row."""
         return self._runs(session, ctx) + [
             (row, team)
             for row, team, lead in self._rows(session, ctx.cid)
@@ -7013,9 +7012,8 @@ class AgentRunner(
     def _start_runs(self, session, ctx: Ctx, role: Role | None) -> None:
         """Before this agent opens one: each row it runs, and the row of a lead it opens, starts
         its recipe in this turn - checked again first (`problems`: a role or team renamed or
-        deleted since it was saved; a step no role that is on can do; a step of candidates in a
-        night's job, a turn on a branch or a comparison's side), and refused with why where it
-        cannot run."""
+        deleted since saved; a step no role that is on can do; a step of candidates in a night's
+        job, a turn on a branch or a comparison's side) and refused with why where it cannot run."""
         started = False
         for row, team in self._to_start(session, ctx, role):
             found = self._recipe_of(session, row, team)
@@ -7323,13 +7321,12 @@ class AgentRunner(
         ]
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:
-        """A test run of its own that failed (and no later pass of that line or whole run of
-        its tool cleared: `ledger.failed_tests`) is a blocking finding - unless every test it
-        names as failing is one the report says was failing before (`ledger.covered`) - and none
-        the run's reproduce step showed failing (`_reproduced`: that is the bug). Not before a
-        step that fixes, where every failing run is handed on already; nor in the step that
-        reproduces the bug, where the failing test is the work - said so, as no blocking
-        finding."""
+        """A test run of its own that failed (and no later pass of that line or whole run of its
+        tool cleared: `ledger.failed_tests`) is a blocking finding - unless every test it names as
+        failing is one the report says was failing before (`ledger.covered`) - and none the run's
+        reproduce step showed failing (`_reproduced`: that is the bug). Not before a step that
+        fixes, where every failing run is handed on already; nor in the step that reproduces the
+        bug, where the failing test is the work - said so, as no blocking finding."""
         ran = (
             None
             if child.agent_id in self._before_fix
@@ -9035,9 +9032,9 @@ class AgentRunner(
         return " ".join(said)
 
     def _end_runs(self, ctx: Ctx, status: str) -> None:
-        """The turn is over: a row of it still at work is stopped, and saying where; what its
-        agents changed is kept for the user, as a kept copy - after Stop too: kept is not
-        taken, Take in or Discard on Ready for you is the user's."""
+        """The turn is over: a row of it still at work is stopped, saying where (interrupted, as
+        KOLONİ closes); what its agents changed is kept for the user, as a kept copy - after Stop
+        too: kept is not taken, Take in or Discard on Ready for you is the user's."""
 
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
             return (
@@ -9296,11 +9293,12 @@ class AgentRunner(
         return said
 
     async def _ask_folder(self, ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
-        """An agent asks, with why, for a folder outside the project to read in or to read
-        and write in: the user decides on the card - "Add to this chat" puts it on the
-        conversation's list with that access, "This time" lends it to this agent alone. A
-        folder KOLONİ never opens is refused, nobody asked; the agent itself never puts one on
-        any list."""
+        """An agent asks, with why, for a folder outside the project to read in or to read and
+        write in: the user decides on the card - "Add to this chat" puts it on the conversation's
+        list with that access, "This time" lends it to this agent alone; the agent itself never
+        puts one on any list. Refused, nobody asked: a folder KOLONİ never opens, one in the
+        project, one too wide (that holds the project, or right under the home folder, its parent
+        or a drive's root), and any for a CLI in a working copy. One open already: said, unasked."""
         path, access, why = args.get("path"), args.get("access"), args.get("why")
         if not isinstance(path, str) or not path.strip():
             raise ToolError("path: give the folder's full path")
@@ -9390,9 +9388,11 @@ class AgentRunner(
 
     async def _ask_secret(self, ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
         """An agent asks, with why, for a secret by its variable's name: the user types it on a
-        card, and it is kept here, in memory, for this turn and forgotten when it ends
-        (`_forget_turn`) - for the environment of the turn's commands only
-        (`CommandRunner.secrets`). Neither the record nor a model is ever given the value."""
+        card, kept in memory for this turn and forgotten when it ends (`_forget_turn`) - for
+        the environment of the turn's commands only (`CommandRunner.secrets`). Neither the record
+        nor a model is ever given the value. Refused for an agent without run_command or a CLI on
+        its own tools, a why missing or too long, and a name not in capitals, digits and _,
+        KOLONİ's own (KOLONI_*) or one that changes what runs (`RUNS_BY`); a no: `_NobodyToAsk`."""
         name, why = args.get("name"), args.get("why")
         # shortcut: not for a CLI working with its own tools - its shell's environment is set
         # when it starts; hand the value on there if a native agent ever needs one.
