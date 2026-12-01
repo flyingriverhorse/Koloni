@@ -164,7 +164,7 @@ class _Files(NamedTuple):
     found is all the line runs *by name* (`exact`: no option that loads more, no shell's code
     around it, no settings of the folder's its runner loads first). What that program imports in
     turn - even a file of the folder's beside it shadowing a standard module (`json.py` beside
-    `x.py`) - is not hashed: the design's known limit "a program that imports another file"."""
+    `x.py`) - is not hashed (a known limit of the judge's: `planted_program`'s shortcut)."""
 
     names: list[str]
     exact: bool
@@ -253,7 +253,7 @@ def _plain_tool(words: list[str]) -> _Files:
     other option or form - another folder or project (`-C`, `--prefix`, `-w`, another context),
     `npx`, `npm exec`, `yarn node` - is _NONE: its file is not the one it runs.
     shortcut: what a makefile's recipe, a package script or a Dockerfile runs besides is not
-    hashed (the judge's known limit "a program that imports another file")."""
+    hashed, as what a program imports is not (`planted_program`'s shortcut)."""
     program, rest = _program(words[0]), words[1:]
     if program == "make":
         named = rest[1:2] if rest[:1] == ["-f"] else []
@@ -610,12 +610,14 @@ class RiskJudgeMixin:
         ("", None) - not judged; (`CARD`, record "risky") - its card; ("", record "refuse") - not
         run, its agent told so (`risk_judge.REFUSED`).
         Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's and a comparison's
-        side too) and in a job's at Full auto; not judged: any other turn, a line the user lets
+        side too) and in a job's at Full auto while its night runs or in its going-on turn
+        (`_away_full_auto`); not judged: any other turn, a line the user lets
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
         (`AppSettings.full_auto_judge`, read at each command), one that only reads (and an
         ordinary line: git's at the root alone, `risk_judge.git_below`), their own test
-        command (but where an agent wrote the program it runs), one asked at every level anyway
+        command (but where the program it runs is an agent's or in the agents' scratch), one asked
+        at every level anyway
         (a secret, a file that steers later turns), an ordinary line (`risk_judge.ordinary`, what
         it runs not an agent's: `_planted`), one a narrow "Always run" rule of the chat covers at
         the project's root in a turn that is no job's nor a To-do task's (`_risk_line`: never a
@@ -640,10 +642,11 @@ class RiskJudgeMixin:
         any other answer but its "risky" (no verdict, not asked, the switch off) gives the card
         back. So is a force push of the feature branch (`_push_takes`) - asked only of a model
         measured for it (`_lock`, `_risk_asked`); on another its card says so (`NOT_MEASURED`).
-        And a ☾ Away job's at Full auto: its plain delete or throw-away in its own copy
-        (`_risk_takes`) - "fine" runs, "risky" is parked with the judge's sentence (`_parker`),
-        anything else parked as the list parks it - and a sub-agent's in its own copy in a
-        watched turn (`CommandRunner.run`'s `seen`)."""
+        And a ☾ Away job's at Full auto: its plain delete, emptying or throw-away in its own copy
+        (`_risk_takes`; a stop by name in a copy is asked at every level: `copy_reason`) - "fine"
+        runs, "risky" is parked with the judge's sentence (`_parker`), anything else as the list
+        parks it. A sub-agent's "fine" in a watched turn holds only in its copy, made before the
+        judge looked (`CommandRunner.run`'s `seen`; none made yet: its card)."""
         if exempt:
             return found
         try:

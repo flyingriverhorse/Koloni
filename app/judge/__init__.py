@@ -652,7 +652,7 @@ def asked_for(doing: Doing, said: dict[str, list[str]], known: set[str]) -> str:
     (`_fits`, by the repository's branches and tags, `known`). Their preferences and the
     project's rules ask for none, and a line of them that names it and forbids it or sets a
     condition (`set_against`: "Never push to main.") leaves none. Never an agent's words, a tool's
-    result or a file: `said` holds none (`JudgeMixin._users_words`)."""
+    result or a file: `said` holds none (`JudgeMixin._users_words`, `words_of_the_turn`)."""
     mentions = MENTIONS[doing.action]
 
     def names(line: str) -> bool:

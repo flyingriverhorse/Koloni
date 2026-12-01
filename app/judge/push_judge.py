@@ -137,8 +137,8 @@ def refused(
     origin a folder in the project (its own hooks would run here) or any `file:` address, a
     refusal of git's (its sentence), and what origin itself says (`_sends`; `force`: a force
     push's, `forced`'s `word`). Where none, `seen` gets what was looked at - the root, the branch
-    and its commit: `moved` compares them as the command is about to run. Blocking: git, and
-    origin asked, with git's own time limits."""
+    and its commit: `moved` compares them as the command is about to run. Blocking: git, each call
+    within `git.SHORT_SECONDS`, and origin asked within `git.PUSH_SECONDS`."""
     if not start or not start["url"] or start["config"] is None:
         return "what a push goes by was not read as the turn began"
     try:

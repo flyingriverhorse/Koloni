@@ -326,8 +326,8 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
     (`own_python`). Blocking with `here`: a look at the disk.
     shortcut: test runners and build tools load the project's test and settings code by design -
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
-    git hook - and run it with no judge where an agent wrote it (the design's known limit "a
-    program that imports another file"); look at those writes too if one is seen used so."""
+    git hook - and run it with no judge where an agent wrote it (what a program imports is never
+    looked at: `risk_judge_mixin.planted_program`); look at those too if one is seen used so."""
     if (
         len(command) > MOST_COMMAND_CHARS
         or not is_plain(command)
@@ -385,8 +385,9 @@ def own_python(word: str, here: tuple[Path, Path] | None) -> bool:
 
 
 def git_below(command: str, cwd: str | None, root: Path | None = None) -> bool:
-    """Whether a line runs git where a repository not the project's may stand: in a folder below
-    the project's root (its `cwd`, as `cd x && git status` does), in one not known (None: Claude
+    """Whether a line that starts with git runs it where a repository not the project's may stand:
+    in a folder below the project's root (its `cwd`; a `cd` the line holds itself is not read here:
+    such a chain is no plain read nor ordinary work anyway), in one not known (None: Claude
     Code's PowerShell keeps a `Set-Location`), or at a `root` with no `.git` shaped as a bare
     repository (`looks_bare`). One shaped there - a bare one's `config` and `hooks`, with no
     `.git` name to ask of - sets programs git runs (Claude Code asks of `cd` + git: "bare
