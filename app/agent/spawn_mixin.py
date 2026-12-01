@@ -478,9 +478,9 @@ def capped_effort(asked: str | None, role: Role) -> str | None:
 
 
 def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any]:
-    """spawn_agent's provider, model, why, findings_from, tier and effort, "" read as left out.
-    ToolError: one blank or not a string, a model without provider, tier with provider, an
-    unknown tier or effort."""
+    """spawn_agent's provider, model, why, findings_from, tier and effort, "" (and a blank why)
+    read as left out. ToolError: one not a string or blank, a model without provider, tier with
+    provider, an unknown tier or effort."""
     # Empty counts as left out: models often send "" for what they do not use.
     picked, picked_model = args.get("provider") or None, args.get("model") or None
     why = args.get("why") or None
@@ -1041,9 +1041,9 @@ class SpawnMixin:
         work an earlier turn of the topic kept (one copy a turn is shared), so that a recipe does
         not begin again in an empty copy with that work left in the old one: Take it in and go on
         (its kept copies go into the project, and the recipe starts from there), Start again, or
-        Stop - the user's word, or at Full auto the Orchestrator's (`FULL_AUTO_CARDS`). A row
-        stopped - or whose work could not all be taken in - is refused (ToolError) to an opening
-        of its lead, or to any where its team has none (`_kept_held`)."""
+        Stop - the user's; at Full auto the Orchestrator may answer, but not Stop (`_lead_answers`).
+        A row stopped - or whose work could not all be taken in - is refused (ToolError) to an
+        opening of its lead, or to any where its team has none (`_kept_held`)."""
         if ctx.depth:
             return
         asked = self._kept_word.get(ctx.run_id)
@@ -1177,7 +1177,7 @@ class SpawnMixin:
     def _leads_beside(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> list[dict]:
         """The Orchestrator opens a team's lead: the spawn_agent arguments of the chat's other
         teams' leads not opened nor asked for in this turn yet - each given the user's message -
-        of those that have to work on it (`_teams_for`: in Manual none, but in a night's job),
+        of those that have to work on it (`_teams_for`: in Manual none, except in a night's job),
         opened at once beside it. [] where it opens no lead. ToolError: a lead at work is not
         opened again, nor one KOLONİ opened beside another while it is being opened or once its
         work is done (a recipe's that did not get to its end may be)."""
@@ -2178,8 +2178,8 @@ class SpawnMixin:
         self: "AgentRunner", ctx: Ctx, expert: Ctx, call_id: str, said: str
     ) -> None:
         """An expert that may search while answering ends with "Add this to the guide?", not its
-        opener's to answer: a card under the call asks the user, or at Full auto the Orchestrator
-        (`FULL_AUTO_CARDS`); the word, and who gave it, reaches the opener (`_users_card`)."""
+        opener's to answer: a card under the call asks the user - at Full auto the Orchestrator may
+        answer (`_lead_answers`); the word, and who gave it, goes to the opener (`_users_card`)."""
         if knowledge.ADD not in said:
             return
         with self._factory() as session:
@@ -2612,7 +2612,7 @@ class SpawnMixin:
         """A proposed sub-agent's way from there: the word on its card where one is asked
         (`declined`: what its opener is told of the user's no), its work, and its
         report as the result of the call that opened it. `started`: called once it may
-        start - after the yes where one is asked (a budget is given then, not before).
+        start - after the yes where one is asked (a go-on keeps its branch only then).
         A CLI's call over MCP (`_run_from_cli`) is answered before that - "proposed" as its
         card waits, "started" once it may start - and its opener goes on: it keeps its place
         and is not `waiting`. Not where both are CLIs working with tools of their own in one
@@ -2966,9 +2966,9 @@ class SpawnMixin:
         (`chosen_why`). Returns its context on the new model and those words; None, among them,
         where it stays as it failed (told which providers have room, `_room`): an opener's pick,
         a role with a model of its own and no list, a model outside its list and tier, nobody
-        after it, the user's no to that paid provider in this turn, a no on its card or a Stop
-        while that waits. The move may cost: its card asks as for a pick (`_propose`) unless
-        `spawn_approval` is "never" or the user said yes to that paid provider in this turn."""
+        after it, the user's no to that paid provider in this turn, a no on its card (a Stop there
+        puts its record back too, and is raised). The move may cost: its card asks as for a pick
+        unless `spawn_approval` is "never" or the user said yes to that paid provider this turn."""
         if child.agent_id not in self._failed or (
             self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
         ):
