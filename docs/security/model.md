@@ -276,10 +276,12 @@ secret to its commands?** card. You type the value in a hidden field.
   it was given. Where a command prints it as it is, it shows as `***`.
 - Only agents that run commands with KOLONİ's own tool can ask. A CLI working with its own tools
   cannot.
-- It never comes into your project from an agent's working copy. **Take in** refuses a file of the
-  copy that holds it, whatever the file's encoding or size, or whose name - or a folder's name on its
-  path - holds it; the card names the file and shows none of its content. A file of the copy that
-  cannot be read while the turn has such a value is refused too. A refused file stays in the copy and
+- It does not come into your project from an agent's working copy. **Take in** refuses a file of the
+  copy that holds it as UTF-8 or UTF-16 (little-endian, as Windows writes it), whatever the file's
+  size or other bytes, or whose name - or a folder's name on its path - holds it; the card names the
+  file and shows none of its content. A file of the copy that cannot be read while the turn has such
+  a value is refused too. The value written another way - UTF-16 big-endian, UTF-32, base64 - is not
+  found. A refused file stays in the copy and
   has no **Take in anyway**: make the file in your project yourself, or ask the agent to read the key
   from its variable rather than write it into a file.
 - It never leaves on an agent's branch. If a file on the branch holds it, the branch is not merged and

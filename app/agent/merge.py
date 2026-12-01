@@ -221,8 +221,8 @@ def _merge_file(
     writes over nothing else. None for a file the copy does not change. Nothing is read through a
     link that leads out of the project or of the copy: such a file is "refused", and says so; so is
     one that held a secret given in the turn when its copy was kept (`Copy.secret_held`), or that
-    holds one now - in its bytes, whatever their encoding or size, or in its name (`_secret_in`);
-    its diff is not made. `base`: as `Copy.state`.
+    holds one now - as UTF-8 or UTF-16 bytes, in a file of any text or size, or in its name
+    (`_secret_in`); its diff is not made. `base`: as `Copy.state`.
 
     A file the project changed too is merged line by line where that can be done
     (`_both_changed`): "merged" where the two went together - its diff is then to the
