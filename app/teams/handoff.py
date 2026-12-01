@@ -76,7 +76,7 @@ _STATUS = {
     "conflict": "not taken in (conflict)",
     "failed": "not taken in (write failed)",
 }
-# Else the next agent read "discarded" as the user's no and asked them again; it is told
+# The next agent once read "discarded" as the user's no and asked them again; it is told
 # whose no it was, and nothing of the user where a change was never made or left with its copy.
 _TOLD = {
     **_STATUS,

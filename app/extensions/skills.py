@@ -78,7 +78,7 @@ RUNNERS = {
     ".sh": "bash",
     ".ps1": "powershell -NoProfile -File",
 }
-# What the card lists: files that run as programs though KOLONİ does not run them as a skill's
+# What a skill's card lists: files that run as programs though KOLONİ does not run them as its
 # scripts (by their ending, a #! line, or a Windows or ELF program's header), so an agent's
 # command would. shortcut: package.json scripts, a Makefile and an archive's insides are not
 # looked into; name them on the card when a skill is seen to bring one.

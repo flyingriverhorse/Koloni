@@ -984,7 +984,7 @@ def advance(state: dict) -> str:
     passed, to = _ahead(graph, state["slots"], at, found)
     end = next((e for e in graph.ends if e.id == to), None)
     # Findings left, and the next part is one that runs on them: it does - but not once its own
-    # loop's rounds are spent, so that what it fixed last is checked (the end below).
+    # loop's rounds are spent, so that what it fixed last is checked ("No round left", below).
     spent = (
         next(
             (

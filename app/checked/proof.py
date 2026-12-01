@@ -932,7 +932,7 @@ def after_change_of(session: Session, conversation: Conversation, run: Run | Non
 # the config files, shell scripts and code style and types, "config", "scripts" and
 # "style").
 PARTS = ("tests", "review", "docs", "diagram", "data", "slides", "ui", "config", "scripts", "style")
-# (On in a recipe's Checks step unless unticked: a row's graph from before has no such key.)
+# (On in a recipe's Checks step unless unticked: a row's graph from before 0.1.7 has no such key.)
 ON_UNLESS_UNTICKED = ("config", "scripts", "style")
 # In a project's Check by kind of work, off unless ticked - Pages
 # (KOLONİ's browser at three widths) and A test for the change (`TestAskMixin`). A project that
@@ -1120,7 +1120,7 @@ NOT_RUN = "Tests not run: {why}"
 NOT_AGAIN = "Tests not run on the last change: {why}"
 NOT_STARTED = "Tests could not start: {first}"
 STOPPED = "Tests not finished: stopped"
-# Where the user sets a test command (no longer in Checks or git settings): the
+# Where the user sets a test command: the
 # project map, its whole project's row ("./") or a part's - as the guide says it.
 SET_ONE = "set one on the project map, on the Project page: the whole project's row or a part's"
 NO_COMMAND = f"No test command: nothing was run ({SET_ONE})"
@@ -1425,8 +1425,8 @@ def changed_since(
         return False
     # (Not KOLONİ's own test runs - another suite of the same turn, say: they change nothing the
     # tests read, and a standing file they write is put back as they end. Nor its read-only looks
-    # - the Reviewer's (a read, or the approved test command) and the diagnosis.
-    # The diagnosis's fixer, though KOLONİ opened it, writes: its commands count.)
+    # - the Reviewer's (a read, or the approved test command) and a stronger model's diagnosis.
+    # Its fixer, though KOLONİ opened it, writes: its commands count.)
     proofs = ledger.calls_named(PROOF_CALL)
     reads = select(ToolCall.id).where(
         or_(

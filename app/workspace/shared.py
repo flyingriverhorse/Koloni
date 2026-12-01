@@ -121,7 +121,7 @@ def may(
         return "only an agent of a team writes in the shared folder"
     if folder == CONTRACTS:
         # Seen live: the Docs writer was refused, and its coordinator - looking for a role to
-        # hand it to - never wrote it.
+        # hand it to - never wrote it: the same finding three rounds.
         return (
             None
             if lead

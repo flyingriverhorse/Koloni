@@ -160,9 +160,9 @@ CLI_HOME_CARD = (
 CLI_PLACE = "it is {cli}'s settings for this whole computer: a file there is opened on a card"
 CLI_PLACES = {CLI_PLACE.format(cli=cli): name for name, cli in CLI_HOMES.items()}
 # Never opened in them, not even on a card: logins and past conversations - by any part of the
-# path below the folder, as `_name` gives it. Names only, no real home folder was looked into.
-# shortcut: the other names are from memory of each CLI's layout, not checked against its
-# docs here; check them (and new ones a CLI adds) against each CLI's documentation.
+# path below the folder, as `_name` gives it. Names only, no real home folder was looked into:
+# a note says what a run of the CLI showed. shortcut: the rest are from memory of each CLI's
+# layout, not checked against its docs here; check them (and new ones) against each CLI's docs.
 CLI_NEVER = {
     ".claude": {
         ".credentials.json",

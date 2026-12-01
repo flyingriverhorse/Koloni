@@ -509,8 +509,8 @@ def _is_test(csproj: Path) -> bool:
     return "Microsoft.NET.Test.Sdk" in text or "<IsTestProject>true" in text
 
 
-# --- Take in's check: only the tests it created, not everything (that would choke it): the
-# test files a sub-agent wrote, each part's runner narrowed to
+# --- Take in's check, by itself: only the test files a sub-agent wrote (all would choke the
+# machine), each part's runner narrowed to
 # them. The end gate still runs every test once, at the turn's end.
 
 NO_OWN_TESTS = "no tests of its own to run"

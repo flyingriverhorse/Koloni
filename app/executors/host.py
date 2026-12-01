@@ -43,7 +43,7 @@ _PS_PROLOGUE = (
     "$PSDefaultParameterValues = @{'Get-Content:Encoding' = 'UTF8'; "
     "'Set-Content:Encoding' = 'UTF8'; 'Add-Content:Encoding' = 'UTF8'; "
     "'Out-File:Encoding' = 'UTF8'}\n"
-    # Else `gci | select name` printed only "\n". The whole -Command script is
+    # `gci | select name` once printed only "\n". The whole -Command script is
     # one pipeline into one Out-Default, whose table formatter holds objects with no
     # predefined view until that pipeline ends - and the epilogue's `exit` ends it before
     # then (measured 5.1 and 7.6.9: nothing even after a Start-Sleep; `gci` alone, with a
@@ -296,7 +296,7 @@ class HostExecutor:
         # (utf-8:surrogateescape, say).
         if not env.get("PYTHONIOENCODING", "").lower().startswith(("utf-8", "utf8")):
             env["PYTHONIOENCODING"] = "utf-8"
-        # Python buffers what it prints to a pipe: else a server's "Serving on ..." never came
+        # Python buffers what it prints to a pipe: once a server's "Serving on ..." never came
         # and its preview waited for an address. A user's own setting is kept.
         env.setdefault("PYTHONUNBUFFERED", "1")
         if copy is not None and copy_first:

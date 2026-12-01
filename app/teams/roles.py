@@ -18,8 +18,8 @@ CHANGES = (*WRITE, "run_command")
 # What reaches outside this machine: a search and a request, which can be asked about, and
 # a notification, which goes only where the user said (`app.toolbox.web`).
 WEB = ("web_search", "http_request")
-# A headless browser of the agent's own, on this machine's previews alone; it runs
-# unasked (it cannot reach out), so a role is given it or not (the Tools tab).
+# A headless browser of the agent's own: this machine's previews, and sites the user allows; it
+# runs unasked on a preview (a site is asked for), so a role is given it or not (the Tools tab).
 BROWSER = (
     "browser_open",
     "browser_screenshot",
@@ -30,8 +30,8 @@ BROWSER = (
     "browser_read",
     "browser_console",
 )
-# A draw.io diagram drawn as a picture beside it - a file written, unasked, as the
-# user decided: given by role, to those who write documents, designs and code (not the
+# A draw.io diagram drawn as a picture beside it - a file written, unasked. It is
+# given by role, to those who write documents, designs and code (not the
 # Architect, told not to change files: the user may give it on the Tools tab).
 DIAGRAM = ("diagram_image",)
 # shortcut: `show` is offered to every agent at its own work whatever its role, so
@@ -69,8 +69,7 @@ ALL_TOOLS = (
     "recall",
 )
 # KOLONİ's own tools the user may switch off on the Tools page - then no agent is
-# offered one, whatever its role lists (`app.agent`, `_offered`). The git and test tools
-# join here.
+# offered one, whatever its role lists (`app.agent`, `_offered`).
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
 # Code's WebSearch / WebFetch, Codex's search; Copilot is given neither in any case.
 # shortcut: agy's own web tools are not known by name - they are asked about as any tool of its
@@ -158,7 +157,7 @@ def locked_tools(role: Role) -> tuple[str, ...]:
 
 
 # KOLONİ's ready teams, made once by migration 0065; a built-in role added later
-# joins those of them that are still there. Three (the eleven
+# joins those of them that are still there. Three since 0.1.10 (the eleven before
 # were more than a chat picks from): migration 0194 takes the others away where the user left
 # them as they came - their roles stay, and so does a team the user changed or picked.
 READY_TEAMS = {

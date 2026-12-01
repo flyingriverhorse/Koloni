@@ -820,7 +820,7 @@ def check_slides(
 
 # --- config: JSON, YAML and TOML parse; a few well-known files keep their shape ---------
 
-# The files Config reads, by their ending (the user's rule: a kind by its file's ending) - other
+# The files Config reads, by their ending (a kind goes by its file's ending) - other
 # files `proof.kind_of` calls config (a Makefile, a lock file) are not its (`kinds_mixin._written`).
 CONFIG_FILES = (".json", ".yaml", ".yml", ".toml")
 # How deep a config file nests, at most, to be read - a parser recurses: a deeper one is no

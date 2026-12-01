@@ -230,7 +230,7 @@ def tier_of(provider: Provider, model: str | None) -> str | None:
     return next((m.get("tier") for m in provider.models or [] if m["name"] == model), None)
 
 
-# A role's tier rule that is no tier: it runs on the conversation's model, as before tiers.
+# A role's tier rule that is no tier: it runs on the conversation's model.
 CONVERSATION = "conversation"
 
 
@@ -479,7 +479,7 @@ def reads_only(model: object, tools: Iterable[str]) -> bool:
     had so only where they run in a read-only sandbox (`read_only_commands`: Codex's); elsewhere
     they could write."""
     has = set(tools)
-    # (Nor a role that writes on one no bridge reaches - an agy older than B-310's: its document
+    # (Nor a role that writes on one no bridge reaches - an agy older than BRIDGE_FROM: its document
     # would never be written, and it would say it was done.)
     return (
         bool(getattr(model, "native", False) and getattr(model, "starts_read_only", False))
