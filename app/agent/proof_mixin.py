@@ -1,9 +1,10 @@
 """The end gate (`ProofMixin`): a turn that changed the project does not end on the model's word.
-Where the Orchestrator's answer would end the turn (`LoopMixin._loop_steps`, beside
-`_left_to_do`), KOLONİ runs the project's tests once on the work as it then stands, sends a
-failure back to the Orchestrator at most the app's Fix rounds (a Reviewer's findings count too,
+Where the Orchestrator's answer would end the turn (`LoopMixin._loop_steps`, beside `_left_to_do`),
+KOLONİ runs the project's tests once on the work as it then stands, sends a failure back to the
+Orchestrator for the turn's Fix rounds (Settings', or its recipe's Checks step's; until it passes:
+while each round makes progress, at most `proof.UNTIL_CEILING`; a Reviewer's findings count too,
 `ReviewMixin`), and writes under the answer what was checked and what was not - a message of role
-"checked" (`_say_checked`). It works for every provider and CLI."""
+"checked" (`_say_checked`), for every provider and CLI."""
 
 import asyncio
 import contextlib
@@ -256,7 +257,7 @@ class ProofMixin:
 
     async def _proof_left(self: "AgentRunner", ctx: Ctx) -> str | None:
         """What the end gate tells the Orchestrator: the nudge of its own pass (`_proof_pass`),
-        which runs whatever run_checks answered; None: none. Where that pass sends nothing back,
+        which runs whatever run_checks answered; None: none. Where a pass ran and sent nothing back,
         the stronger models' rounds and a hold that stands follow."""
         held, said = await self._proof_pass(ctx)
         if held is None or said is not None:
@@ -272,11 +273,13 @@ class ProofMixin:
         self: "AgentRunner", ctx: Ctx, asked: bool = False
     ) -> tuple[Proof | None, str | None]:
         """One pass of the gate's steps, and what its first nudge says (None: none): only for an
-        Orchestrator's own work in a project (not an answer, a discussion, a side of a
-        comparison), with After a change not Nothing - nor off for this chat
-        (`proof.after_change_of`) -, after a turn whose changes are where the tests run;
-        (None, None) where no pass is due. `asked` (run_checks): a pass of its own kind, with no
-        ask for a test - its nudge is the answer's, never sent."""
+        Orchestrator's own work in a project (not an answer, a discussion, a side of a comparison)
+        with something to check (`proof.checks_of`: After a change not Nothing nor off for this
+        chat, or a recipe's Checks step; Fix it on held work checks at least the tests and the
+        review, `proof.with_held`), after a turn whose changes are where the tests run, or a
+        command's change on no record; (None, None) where no pass is due, or where Ready for you's
+        pass checked the work as it is (`_checked_at_ready`). `asked` (run_checks): a pass of its
+        own kind, with no ask for a test - its nudge is the answer's, never sent."""
         if (
             ctx.depth
             or ctx.answering
@@ -380,7 +383,8 @@ class ProofMixin:
     @staticmethod
     def _pass_ended(held: "Proof", rounds: int, opened: list[str] | None) -> None:
         """A pass's end: its tests, and - sent back (`opened`: the Orchestrator's agents then) -
-        how: a fix round counted (`_round_left`), or the ask for a test, which spends none."""
+        how: a fix round counted (`_round_left`), or a question that spends none (a test, or test
+        commands, asked for)."""
         one = held.passes[-1]
         one["tests"] = proof.tests_state(held.rows)
         if opened is not None:
@@ -489,9 +493,9 @@ class ProofMixin:
     def _checked_at_ready(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the work is as Ready for you's pass checked it, on the recipe's copy: the
         Orchestrator has made no call since, and every change since is that work's own Take in (by
-        the Orchestrator or its recipe's agents, `Proof.ready_by`). Then what the gate last saw
-        moves to the newest change. An agent beside the recipe whose work came in after (its own
-        copy, ended later): the gate runs for it."""
+        the Orchestrator or its recipe's agents, `Proof.ready_by`). Then what the gate last saw,
+        where it saw anything, moves to the newest change. An agent beside the recipe whose work
+        came in after (its own copy, ended later): the gate runs for it."""
         was = self._proofs.get(ctx.run_id)
         if was is None or was.ready_calls != self._calls_of(ctx):
             return False
@@ -613,12 +617,13 @@ class ProofMixin:
         ]
 
     def _recipe_spent(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a recipe of this turn ran a test-to-fix loop of its own to its last round
-        (Bugfix: its checking step runs the tests - a test step, or the Tester - or, as Quality
-        check's and Upkeep's, its fixer loops back to one): its fix rounds were the turn's, and the
-        end check sends nothing back on top of them - a fix round, which keeps the rounds spent,
-        would only run the test step again. A review's loop or a candidates' `again` that ran out
-        leaves the end check's own rounds."""
+        """Whether a recipe of this turn ran a test-to-fix loop of its own to its last round (a loop
+        to or from a step that runs the tests: its id "test" or "tests", or the Tester's): its fix
+        rounds were the turn's, and the end check sends nothing back on top of them - its own fix
+        round would send the recipe back with its loops' rounds still spent
+        (`StrongerMixin._not_yet_ready`, `recipe_run.back_to`), so the test loop would not go round
+        again. A review's loop or a candidates' `again` that ran out leaves the end check's own
+        rounds."""
         from app.agent import TEST_STEPS  # (where S4 keeps them; this module is imported first)
 
         with self._factory() as session:
@@ -720,12 +725,13 @@ class ProofMixin:
     def _round_left(
         self: "AgentRunner", ctx: Ctx, held: "Proof", kind: str, failing: frozenset[str], why: str
     ) -> bool:
-        """Whether the work goes back once more for `why` - counted - under the turn's Fix
-        rounds: up to their number; or, until it passes, while each round makes progress - not
-        a failing set of its `kind` it was sent back for before (A, B, A stops) -, within the
-        turn's token limit and KOLONİ's budget, and at most `most` (the ceiling). Once the rounds
-        stop short of a pass they stay stopped: `held.halted`, said under the answer.
-        run_checks' pass (`asked_call`) says what would go back, and counts nothing."""
+        """Whether the work goes back once more for `why` - counted - under the turn's Fix rounds:
+        up to their number; or, until it passes, while each round makes progress - not a failing set
+        of its `kind` it was sent back for before (A, B, A stops) -, within the turn's token limit
+        and KOLONİ's budget, and at most `most` (the ceiling). Never once a recipe of the turn ran
+        its own fix loop to its end (`_recipe_spent`). Once the rounds stop short of a pass they
+        stay stopped: `held.halted`, said under the answer. run_checks' pass (`asked_call`) says
+        what would go back, and counts nothing."""
         if held.asked_call:
             return True
         held.failing_now = failing
@@ -877,13 +883,14 @@ class ProofMixin:
 
     def _runs_unasked(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
         """Whether KOLONİ's own run of `run` gets no card of the level's (`held.yes`): the user's
-        own command - or any while they are away (`away.gone_from`: the chat they went away from,
-        or a job's while its night runs): nobody is there to answer one, so it runs as at Full
-        auto. Not `_away_now`: a job still at work after the user is back, and its going-on turn
-        after the morning's decisions, are the user's again. What asks at every level still asks
-        - and, below Full auto, a line whose program an agent wrote (`commands.run`'s `planted`),
-        as for the user's own command. Not a line the Orchestrator named that is no ordinary
-        work (`_named_unplain`): asked as its own is."""
+        own command - or any while they are away (`away.gone_from`: the chat they went away from, or
+        a job's while its night runs): nobody is there to answer one. At Full auto a line not the
+        user's or CI's is judged as an agent's own command is (`_tests_judged`). Not `_away_now`: a
+        job still at work after the user is back, and its going-on turn after the morning's
+        decisions, are the user's again. What asks at every level still asks - and, below Full auto,
+        a line whose program an agent wrote (`commands.run`'s `planted`), as for the user's own
+        command. Not a line the Orchestrator named that is no ordinary work (`_named_unplain`):
+        asked as its own is."""
         if run.yours:
             return True
         with self._factory() as session:
@@ -891,10 +898,10 @@ class ProofMixin:
         return gone and not self._named_unplain(ctx, run)
 
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
-        """As the Orchestrator's own run_command would be: "ask" - the user's own command, an
-        Always run rule, the part's own test and Full auto pass unasked, a command the
-        Orchestrator named at Ask or Auto-edit gets one card a turn in a turn the user watches
-        (`_runs_unasked`); else why not."""
+        """As the Orchestrator's own run_command would be: "ask" - the user's own command, an Always
+        run rule, the part's own test and Full auto pass the level's card (what asks at every level,
+        and Full auto's judge, still ask), a command the Orchestrator named at Ask or Auto-edit gets
+        one card a turn in a turn the user watches (`_runs_unasked`); else why not."""
         if off := web_off_reason(run.command, self._off()):
             return off
         return "ask"
@@ -1171,8 +1178,8 @@ class ProofMixin:
         (place / "state.json").write_text(json.dumps(state), encoding="utf-8")
 
     def _prune_changed(self: "AgentRunner") -> None:
-        """Put back's kept folders of runs older than KEPT_DAYS: gone (a chat deleted, or a row
-        nobody clicked)."""
+        """Put back's kept folders not written to for KEPT_DAYS: gone - a row nobody clicked, or one
+        whose chat was deleted (deleting a chat leaves its folder)."""
         edge = time.time() - KEPT_DAYS * 86400
         for one in (self.settings.runtime_root / "changed-during").glob("*"):
             with contextlib.suppress(OSError):

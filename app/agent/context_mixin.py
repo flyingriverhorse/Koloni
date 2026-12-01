@@ -674,8 +674,9 @@ class ContextMixin:
         nothing made up. It never fails the turn.
         shortcut: with no fast model to ask (no model has the fast tier, ticked for
         agents) no view is ever written and the page does not say why; fall back to the
-        Orchestrator's model, as the day's words do, if users miss it. Who wrote a view is not
-        kept either: the card says "an agent's view" for this one and assess_task's.
+        Orchestrator's own model, as the day's words do (`app.api.day.day_words`), if users miss
+        it. Who wrote a view is not kept either: the card says "an agent's view" for this one and
+        assess_task's.
         shortcut: this view replaces one an agent wrote with assess_task in the turn; keep
         both if users want the agent's own word too."""
         try:
@@ -1301,8 +1302,8 @@ class ContextMixin:
     ) -> list[dict]:
         """What this agent has seen, as chat-completions messages trimmed to the budget.
 
-        The Orchestrator sees the conversation of its own topic between the user and
-        Orchestrators (of the conversation's other topics, only their names: `_history_lead`); a
+        The Orchestrator sees the conversation of its own topic between the user and Orchestrators
+        (of the conversation's other topics, their names and how each stands: `stories.for_lead`); a
         sub-agent sees only its own work. `offered` are the tool schemas that go out
         with this request (none for a model that takes no tools): the memory and the
         list of providers are spoken of only to an agent that has the tool for them.

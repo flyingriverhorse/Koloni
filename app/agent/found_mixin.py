@@ -213,13 +213,15 @@ class FoundMixin:
             raise asyncio.CancelledError  # (here, as `_refuse_call` does: not at a later wait)
 
     def _named_unplain(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
-        """Whether `run` is the very line the Orchestrator named for its folder (the project's
-        kept entry, `from` "orchestrator") and no ordinary work (`risk_judge.ordinary`, as
-        `_risk_line` reads it). The user's absence gives such a line no leave
-        (`ProofMixin._runs_unasked`): it is asked as an agent's own command is - parked in a
-        job, on a card below Full auto, and at Full auto judged as any command of an agent's,
-        so it runs with no card where neither the list nor the judge finds harm. The user's,
-        CI's, one an earlier KOLONİ kept itself: no."""
+        """Whether `run` is the very line the Orchestrator named for its folder (the project's kept
+        entry, `from` "orchestrator") and no ordinary work (`risk_judge.ordinary` with `npm_run`, as
+        `_risk_line` reads it, but not given `here`: a venv's Python by its path is not ordinary to
+        it). The user's absence gives such a line no leave (`ProofMixin._runs_unasked`): it is asked
+        as an agent's own command is. Below Full auto it gets a card unless a rule of the chat or a
+        yes this turn covers it (never where it runs a program an agent wrote); at Full auto it is
+        judged as any command of an agent's, and runs with no card where neither the list nor the
+        judge finds harm. A card while a job's night runs is parked. The user's, CI's, one an
+        earlier KOLONİ kept itself: no."""
         if run.yours or run.ci or risk_judge.ordinary(run.command, npm_run=True):
             return False
         with self._factory() as session:

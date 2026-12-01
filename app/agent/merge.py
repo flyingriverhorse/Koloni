@@ -215,13 +215,14 @@ def _merge_file(
     base: dict[str, str] | None = None,
     recorded: dict[str, datetime] | None = None,
 ) -> dict | None:
-    """One file a working copy changes, as its card shows it: how it stands against the
-    project, and the diff from what the project holds now to what the copy holds - None
-    where that is not text. "shown": the digests of the two, of the very bytes the diff
-    and the state were made from - Apply writes over nothing else. None for a file the
-    copy does not change. Nothing is read through a link that leads out of the project
-    or of the copy: such a file is "refused", and says so; so is one holding a secret given in
-    the turn, its text not shown. `base`: as `Copy.state`.
+    """One file a working copy changes, as its card shows it: how it stands against the project, and
+    the diff from what the project holds now to what the copy holds - None where that is not text.
+    "shown": the digests of the two, of the very bytes the diff and the state were made from - Apply
+    writes over nothing else. None for a file the copy does not change. Nothing is read through a
+    link that leads out of the project or of the copy: such a file is "refused", and says so; so is
+    one that held a secret given in the turn when its copy was kept (`Copy.secret_held`), or whose
+    text holds one - UTF-8 text a change record can hold (at most MAX_WRITE_BYTES); its text is not
+    shown. `base`: as `Copy.state`.
 
     A file the project changed too is merged line by line where that can be done
     (`_both_changed`): "merged" where the two went together - its diff is then to the
@@ -513,8 +514,9 @@ def _secret_forms(copy: copies.Copy, every: bool = True) -> list[bytes]:
 
 def _secret_in(copy: copies.Copy, path: str, every: bool = False) -> bool:
     """Whether a file of a copy holds a secret given in its turn (`Copy.secrets`; `every`: all
-    KOLONİ checks - a branch's own commit) as UTF-8 or UTF-16 bytes, in a file of any text or
-    none, or in its name: it is not committed - git would keep it."""
+    KOLONİ checks - a branch's own commit) as UTF-8 or UTF-16 bytes, in a file of any text or none,
+    or in its name: it is not committed - git would keep it. False where the file cannot be read:
+    its name is then not looked at either."""
     place, forms = copy.here(path), _secret_forms(copy, every)
     try:
         data = place.read_bytes() if forms and place and place.is_file() else b""
@@ -1020,15 +1022,15 @@ _KEPT_LOCK = threading.Lock()  # (it is counted in the threads `_put_back` runs 
 def _command_names(
     command: str, approved: bool, full_auto: bool
 ) -> tuple[set[str], frozenset[str]]:
-    """What a command lets stand at the one look just after it, as paths
-    and names for `_put_back`, where the user `approved` it: the standing name its card showed
-    (`names_standing`) - of git's folder its config alone, never its hooks; `.git/config` where
-    it is git's own that rewrites it as it works (`writes_git_config`), with `.gitmodules` for a
-    `git submodule` verb that writes it; and, at `full_auto`, the `.pth`
-    files a Python install alone adds - whether it ran was its approval's, and taken back they
-    would leave it half undone (npm's runs its packages' own scripts; below Full auto those are
-    a card that says the install made them). What any other git command changes there - a
-    checkout, a pull - is a card like any write (one that brings in other standing files: each)."""
+    """What a command lets stand at the one look just after it, as paths and names for `_put_back`,
+    where the user `approved` it: the standing name its card showed (`names_standing`) - of git's
+    folder its config alone, never its hooks; `.git/config` where it is git's own that rewrites it
+    as it works (`writes_git_config`), with `.gitmodules` for a `git submodule` verb that writes it;
+    and, at `full_auto`, the `.pth` files a Python install alone adds - whether it ran was its
+    approval's, and taken back they would leave it half undone. Never npm's install, which runs its
+    packages' own scripts. A `.pth` file not let stand is taken back on a card that names the
+    install (`ObserveMixin._keep_or_not`). What any other git command changes there - a checkout, a
+    pull - is a card like any write (one that brings in other standing files: each)."""
     if not approved:
         return set(), frozenset()
     key = names_standing(command)
@@ -1049,19 +1051,18 @@ def _put_back(
     keep_in: Path | None = None,
     stand: "Mapping[str, Written] | None" = None,
 ) -> tuple[list[Taken], set[str]]:
-    """The project's standing files (`standing_files`) that differ from
-    `before` are put back as they were - deleted, where there was none; and where there was a
-    link, what is there instead is taken away, as KOLONİ makes no link - but for what the
-    user's yes named: `paths` (casefolded), and for this one look `names` (of
-    `NOT_WRITTEN_UNATTENDED`, anywhere in a path; "*.pth": an install's), and what KOLONİ itself
-    wrote in `.koloni/` since `since`; and a path of `stand` (casefolded) while it holds what
-    others' recorded writes left there - by the bytes, never the path alone (a test run
-    outliving its turn) - and, written over, put back to what the last of those left where that
-    is known (else to before the run, as any other). What an agent - or the user, by hand -
-    wrote there is kept in `keep_in` first, where it can be (`_keep_aside`). Returns what was
-    put back - its
-    path, what it held (None: it was deleted), why it could not be (then it stands as it is),
-    what is said of it - and the paths let stand; `before` is what is on disk now."""
+    """The project's standing files (`standing_files`) that differ from `before` are put back as
+    they were - deleted, where there was none; and where there was a link, what is there instead is
+    taken away, as KOLONİ makes no link - but for what the user's yes named: `paths` (casefolded),
+    and for this one look `names` (of `NOT_WRITTEN_UNATTENDED`, anywhere in a path; "*.pth": an
+    install's), and what KOLONİ itself wrote in `.koloni/` since `since`; and a path of `stand`
+    (casefolded) while it holds what others' recorded writes left there - by the bytes, never the
+    path alone (a test run outliving its turn) - and, written over, put back to what the last of
+    those left where that is known (else to before the run, as any other). What an agent - or the
+    user, by hand - wrote there is kept in `keep_in` first, where it can be (`_keep_aside`). Returns
+    what was put back - its path, what it held (None: it was deleted), why it could not be (then it
+    stands as it is), what is said of it - and the paths let stand; `before` is what is on disk
+    now."""
     # K-koloni-klasor: git ignores an agent's scratch now - KOLONİ's own write, which this look lets
     # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)
