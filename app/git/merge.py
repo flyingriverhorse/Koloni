@@ -145,7 +145,7 @@ def _in_the_way(project: Path, git: str, touched: Iterable[str]) -> set[str]:
     return found
 
 
-# W-1: the commit of a branch's work alone (`agents_share`) - on no ref, never seen by itself: what
+# The commit of a branch's work alone (`agents_share`) - on no ref, never seen by itself: what
 # its squash or its pull request's push carries.
 SHARE_MESSAGE = "KOLONİ: what the agents changed on {branch}"
 
@@ -910,7 +910,7 @@ def drop_branch(
         raise core.Refused(f"git branch failed: {core._text(out, said)[-core.TAIL :]}")
 
 
-# --- D2: an agent puts a conflict together in the branch's worktree -------------------------
+# --- an agent puts a conflict together in the branch's worktree ------------------------------
 # The user's branch is merged INTO the koloni branch, in its worktree - the user's own tree and
 # branch are not touched - an agent resolves what clashed there, and the branch then merges as
 # ever (`branch_look`, `merge_branch`). Nothing of it is left half way: what is not put together

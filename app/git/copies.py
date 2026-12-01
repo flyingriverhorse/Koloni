@@ -91,13 +91,13 @@ def listed(project: Path) -> list[str] | None:
         return None
 
 
-# --- a team's own branch (K-dal-takim) -------------------------------------------------------
+# --- a team's own branch ---------------------------------------------------------------------
 # A worktree on `koloni/<name>`, in the copies folder (`copies.make_branch`); KOLONİ's commit of
 # its agents' work there; the merge into the user's branch. No hook of the repository's runs: an
 # empty hooks folder, as `switch` makes one - the code is an agent's, not yet the user's.
 # shortcut (security): a worktree shares the user's .git - a command of an agent in it can
 # `git update-ref` their branches or write .git/config, as a command in the project can; the
-# project's watch (K-yazma-denetimi) is what sees .git/config and hooks. Look closer if agents
+# project's watch is what sees .git/config and hooks. Look closer if agents
 # are ever seen to.
 BRANCH_PREFIX = "koloni/"
 BRANCH_CHARS = 40
@@ -163,7 +163,7 @@ def _on_a_branch(project: Path) -> tuple[str, Path, str]:
     return git, folder, out.decode("utf-8", "replace").strip()
 
 
-# W-1: a branch starts from the user's folder as it is - a commit of it, the branch's first, made
+# A branch starts from the user's folder as it is - a commit of it, the branch's first, made
 # from an index of KOLONİ's own (`_snapshot`): what they changed, staged and made new is in it, what
 # git ignores is not. What its commit says, as `git log koloni/<name>` shows it.
 SNAPSHOT_MESSAGE = "KOLONİ: your folder as {branch} began"

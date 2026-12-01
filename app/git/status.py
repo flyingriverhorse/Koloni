@@ -414,7 +414,7 @@ MOST_BRANCHES = 10
 # shortcut: the map lists this many branches, local and remote-tracking, the latest first; add
 # a "more" row if a repository with more is met.
 MOST_LISTED = 50
-# K-dallar: each branch, local and remote-tracking (as last fetched - KOLONİ fetches nothing),
+# Each branch, local and remote-tracking (as last fetched - KOLONİ fetches nothing),
 # the latest commit first: its full name, whether it only points at another (origin/HEAD), its
 # last commit's short id and time, and its subject - last, so a tab in it stays in it.
 REFS = (
@@ -486,7 +486,7 @@ def where(project: Path) -> dict | None:
         return None
 
 
-RECENT = 5  # commits a new conversation's lead is told of (K-devir-3)
+RECENT = 5  # commits a new conversation's opener is told of
 
 
 def recent(project: Path) -> list[tuple[str, str, str]] | None:
@@ -710,7 +710,7 @@ def diff(project: Path, rel: str, side: str = "head") -> str | None:
     )
 
 
-# --- a branch, read without switching to it (K-dallar) ---------------------------------------
+# --- a branch, read without switching to it ---------------------------------------------------
 # Looks as `look` takes them: read only, in one look's time, no program of the repository's run
 # (no filter, textconv or external diff, no fetch). Nothing is checked out, nothing written.
 
