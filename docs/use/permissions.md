@@ -444,8 +444,8 @@ remove, a path above the folder or with a link in it, a line the shell continues
 whose folder KOLONİ does not know or that its model names, and any of GitHub Copilot CLI's own
 commands (it has no sandbox) asks as before. A delete whose folder changed
 between KOLONİ's look and its run - a card of the turn was answered meanwhile - asks too. At
-**Ask before changes**, in a side of a comparison and a job while you are away, every delete asks or waits
-as before. No **Always run** rule covers a delete either way.
+**Ask before changes**, in a side of a comparison and a job while you are away, no delete runs as disposable: each asks or waits
+as before (in a job's own copy at Full auto, a plain delete goes to [the judge](#what-the-judge-decides-in-place-of-the-list)). No **Always run** rule covers a delete either way.
 
 ## Sub-agents
 
@@ -733,8 +733,8 @@ card. So does a Windows short name (`ENV~1` is `.env`; git's `HEAD~3` is not one
 another tree (`git -C x`, `--work-tree=…`), and git's work where the project is not its repository's
 top folder (a reset there throws away work outside it). Before the judge is asked KOLONİ looks at the
 disk, and again once it said fine and as the command is about to run: a path through a link or a
-junction (`rm -rf data/`, where `data` leads elsewhere) is the list's card too. A sub-agent's delete in
-its working copy stays its card. No command or CLI KOLONİ starts is given a `CDPATH`: `cd src` is
+junction (`rm -rf data/`, where `data` leads elsewhere) is the list's card too. A sub-agent's such delete in
+its own working copy goes to the judge as well (since 0.1.11; [below](#what-the-judge-decides-in-place-of-the-list)). No command or CLI KOLONİ starts is given a `CDPATH`: `cd src` is
 the project's own `src`.
 
 The list still asks at every level - its card, never the judge's word - about the following (but,
@@ -1191,7 +1191,7 @@ Anything else of git (switching branches, reset, stash, fetch, config) is parked
 KOLONİ's own check of [code style and types](checked.md#documents-diagrams-data-and-slides) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Ask and Auto-edit it asks
 on a card - a yes is that line in that folder for the turn, and **Always** keeps that line, never
-the bare program; while you are away it is not run, and says so. A program an agent wrote - this turn, or an earlier turn in an
+the bare program; in a ☾ Away job it is ordinary work and runs with no card (since 0.1.11). A program an agent wrote - this turn, or an earlier turn in an
 install folder, while the file still holds it - is never run.
 
 ## Choosing a level

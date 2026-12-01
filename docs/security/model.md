@@ -392,8 +392,8 @@ What is not framed:
 
 - [Check what I said first](../use/permissions.md#check-what-i-said-first), when you turn it on, lets a
   model decide whether a harmful-looking command at Full auto runs: it reads only your own words, never
-  an agent's, and asks on a card when anything is unclear, but a model can misread a line. Leave it on
-  **Ask me** where a wrong delete would cost you.
+  an agent's, and asks on a card when anything is unclear, but a model can misread a line. Leave its
+  box unticked where a wrong delete would cost you.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) never lets a command run that asks at
   every level - out of the project or all of it, a send, a git remote's branches, a secret, `.koloni`, a
   file that steers agents, what may stop KOLONİ, an unread line. Since 0.1.10, in a chat you watch at

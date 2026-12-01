@@ -535,8 +535,9 @@ a native Claude Code's, Copilot's or agy's own (press **Stop** on the turn).
   proposed is never read, though you ticked it for the night.
 - "Green" is the job's own checks, run on the job's own files: an agent that rewrites the script
   your test command runs can make them green. Your own words, as the judge reads them, are what
-  holds a push, not the checks. "Green" also needs a test command of yours that passed: a job that changed only documents
-  waits.
+  holds a push, not the checks. "Green" also needs a test run that passed - your own command or an approved CI line by its exit code,
+  or a line the Orchestrator named with a count of tests KOLONİ read from its output: a job that changed only
+  documents waits, and so does one whose named line passed by its exit code alone.
 - The look for secrets in what goes up knows only the secrets KOLONİ knows (its keys, the
   environment's secret variables, the values you pass): a value of the project's own `.env` that an
   agent copies into a file on its branch is not known to it.
