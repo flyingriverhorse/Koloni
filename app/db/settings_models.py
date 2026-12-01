@@ -1,8 +1,7 @@
-"""The settings every project and chat shares (Settings in one place, slices 2, 3 and 4): one row,
-id 1, beside `app.db.models` (that file is at its size limit; `app.db` imports this one, as
-`JudgeAllowed`). Migrations 0200 and 0202 made the row from the projects' own values: where they
-differed, `merged` says what was kept and each project's value before. 0203 added what a new chat
-starts with, at today's behaviour; 0204 made a risky command's default "ask"."""
+"""The settings every project and chat share (Settings in one place): one row, id 1. Where the
+projects' own values differed when the row was made from them, `merged` says what was kept and
+each project's value before. `app.db` imports this module, as it does `JudgeAllowed`, so
+`Base.metadata` has the table."""
 
 from sqlalchemy import JSON, Boolean, Float, Integer, String, Text, false, true
 from sqlalchemy.orm import Mapped, mapped_column
@@ -11,6 +10,10 @@ from app.db.models import Base
 
 
 class AppSettings(Base):
+    """The app's settings: one row, id 1 (`app_settings` reads it), the same in every project and
+    chat. The comments beside the columns say what each setting is; `merged` records where
+    projects' own values differed when the row was made."""
+
     __tablename__ = "app_settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # How agents work: who changes the files (slice 48, K-devret) - "delegates", "decides",
@@ -110,8 +113,8 @@ class AppSettings(Base):
 
     @property
     def after_change_from_off(self) -> bool:
-        """0162: Nothing because the user had turned "Finish only when the tests pass" off -
-        said in Settings, never silently."""
+        """Whether `after_change` is "nothing" only because the user had turned "Finish only when
+        the tests pass" off - said in Settings, never silently."""
         return self.finish_tests is False and self.after_change == "nothing"
 
 

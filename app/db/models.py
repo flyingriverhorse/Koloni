@@ -1,3 +1,5 @@
+"""The database tables (SQLAlchemy models), with the helpers that make a chat and its ids."""
+
 import uuid
 from datetime import UTC, date, datetime
 
@@ -23,10 +25,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, object_sessio
 
 
 def new_id() -> str:
+    """A new random id: 32 hex characters."""
     return uuid.uuid4().hex
 
 
 def now() -> datetime:
+    """The current time, in UTC."""
     return datetime.now(UTC)
 
 
@@ -41,18 +45,22 @@ class UtcDateTime(TypeDecorator):
 
 
 class Base(DeclarativeBase):
+    """The base of every table: a `datetime` column is a `UtcDateTime`."""
+
     type_annotation_map = {datetime: UtcDateTime}
 
 
 def in_the_models(name: str | None, type_: str, _parents: dict) -> bool:
     """For Alembic, where it compares a database with these models (`include_name`): the
     full-text index of what was said in earlier turns (`said_in_turns`, migration 0040,
-    `app.earlier`) is a virtual table with tables of SQLite's own behind it. No model
+    `app.memory.earlier`) is a virtual table with tables of SQLite's own behind it. No model
     describes them, and no comparison is to take them for something to remove."""
     return type_ != "table" or not (name or "").startswith("said_in_turns")
 
 
 class Project(Base):
+    """A folder the user opened as a project, with the settings its agents work by there."""
+
     __tablename__ = "projects"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(200))
@@ -124,6 +132,8 @@ class Project(Base):
 
 
 class Conversation(Base):
+    """A chat, in a project's folder (`project_id`) or plain (None); its team rows go with it."""
+
     __tablename__ = "conversations"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     # The folder its agents work in; None: a plain chat, with no file or command tool
@@ -178,16 +188,14 @@ def project_of(session, conversation: Conversation) -> Project | None:
 
 
 def new_chat(session, project: Project | None, by_user: bool = False) -> Conversation:
-    """A new chat, added: it starts with its folder's other folders (slice 86b) and teams
-    (84b) - less a team gone since; a recipe gone since is the team's default - and with what
-    Settings › How agents work › A new chat starts with says (slice 4, `AppSettings.new_chat_*`):
-    Plan first (a plain chat plans once it is moved into a folder); the model where its provider
-    runs with it now (`allowed`), else none - the Models page's first; Orchestrator model:
-    automatic; its
-    permission level only where the user opened it from the app's own page (`by_user`) - one
-    KOLONİ opens itself (To-do's Do in chat, a night's job) or one asked for by a request that
-    says nothing of where it is from starts at Ask before changes (design §7 Q6). From here they
-    are its own."""
+    """A new chat, added: it starts with its folder's other folders and teams - less a team gone
+    since; a recipe gone since is the team's default - and with what Settings › How agents work
+    › A new chat starts with says (`AppSettings.new_chat_*`): Plan first (a plain chat plans once
+    it is moved into a folder); the model where its provider runs with it now (`allowed`), else
+    none - the Models page's first; Orchestrator model: automatic; its permission level only
+    where the user opened it from the app's own page (`by_user`) - one KOLONİ opens itself
+    (To-do's Do in chat, a night's job) or one asked for by a request that says nothing of where
+    it is from starts at Ask before changes. From here they are its own."""
     from app.db.settings_models import app_settings  # (it imports this module)
     from app.llm.providers import NotListed, allowed, stand_in  # (they import this module)
 
@@ -229,6 +237,8 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
 
 
 class Run(Base):
+    """One turn of a conversation: everything that happens for one message; `status` says where."""
+
     __tablename__ = "runs"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
@@ -275,7 +285,7 @@ class Run(Base):
 
 
 class Compare(Base):
-    """One message sent to two models side by side (slice 54), each a turn of its own in a
+    """One message sent to two models side by side, each a turn of its own in a
     working copy of its own: nothing of either reaches the project before the user picks one.
     "open" until then; "chosen" (its turn is the conversation's from then on) or "discarded"."""
 
@@ -307,6 +317,8 @@ class Topic(Base):
 
 
 class Message(Base):
+    """One message of a turn: the user's, an agent's or one of KOLONİ's own lines (`role`)."""
+
     __tablename__ = "messages"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
@@ -352,7 +364,7 @@ class Message(Base):
 
     @property
     def checked(self) -> list | None:
-        """A "checked" message's rows (`app.proof.Row`); None for every other message."""
+        """A "checked" message's rows (`app.checked.proof.Row`); None for every other message."""
         return (self.blocks or {}).get("rows") if self.role == "checked" else None
 
     @property
@@ -363,7 +375,7 @@ class Message(Base):
 
 
 class Attachment(Base):
-    """A file the user added to a message (slice 85b): kept as
+    """A file the user added to a message: kept as
     `runtime/attachments/<conversation>/<id>` (its text beside it, `<id>.txt`), never under
     the name it came with. Gone with its conversation."""
 
@@ -395,6 +407,8 @@ class Attachment(Base):
 
 
 class ToolCall(Base):
+    """One tool call of an agent in a turn: its arguments, its result and where it stands."""
+
     __tablename__ = "tool_calls"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
@@ -424,6 +438,8 @@ class ToolCall(Base):
 
 
 class FileChange(Base):
+    """One change of a file by an agent in a turn: its before and after text, and its decision."""
+
     __tablename__ = "file_changes"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
@@ -450,6 +466,8 @@ class FileChange(Base):
 
 
 class Command(Base):
+    """One command an agent ran or asked to run in a turn: its output, and its card's decision."""
+
     __tablename__ = "commands"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
@@ -496,6 +514,9 @@ class Command(Base):
 
 
 class AllowedCommand(Base):
+    """An "Always run" rule: a command prefix a chat runs unasked in one folder (`project_id`); one
+    per chat, folder and prefix."""
+
     __tablename__ = "allowed_commands"
     __table_args__ = (
         UniqueConstraint(
@@ -535,10 +556,10 @@ class WebRequest(Base):
 class AllowedWeb(Base):
     """What a conversation's turns do on the web without asking: search ("search", no
     host), or GET from one host ("host"). Kept apart from the allowed commands, so that
-    no host can ever be read as a command. K-tarayici-disari: "page" - a site the agent's
-    browser opens (a bare host name); kept on the project (`project_id`, no chat: A3), it
-    holds in all its chats (`commands.web_rules_here`) - on the chat in a chat of no
-    project - and `ask_first` has it asked every time all the same."""
+    no host can ever be read as a command. "page" is a site the agent's browser opens (a bare
+    host name); it is kept on the project (`project_id`, no chat), holds in all its chats
+    (`commands.web_rules_here`) - on the chat in a chat of no project - and `ask_first` has it
+    asked every time all the same."""
 
     __tablename__ = "allowed_web"
     __table_args__ = (
@@ -740,8 +761,8 @@ class OwnRequest(Base):
     record apart from the agent it was made for, under the provider and model that were
     asked: what it spent is counted and priced there (`app.api.usage`), wherever the
     agent then ran. Its conversation is its run's, as an agent's is. One made with no turn
-    (the day's words, a recipe's draft, a role's guide: `app.providers.ask_own`) has no run
-    and no agent: Usage's "KOLONİ itself" (K-56)."""
+    (the day's words, a recipe's draft, a role's guide: `app.llm.providers.ask_own`) has no run
+    and no agent: Usage's "KOLONİ itself"."""
 
     __tablename__ = "own_requests"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -835,6 +856,8 @@ class Discussion(Base):
 
 
 class DiscussionMember(Base):
+    """One agent's place in a discussion: the order it speaks in, and whether it is still in."""
+
     __tablename__ = "discussion_members"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     discussion_id: Mapped[str] = mapped_column(ForeignKey("discussions.id"))
@@ -862,7 +885,7 @@ class Room(Base):
     """Two to six agents working on one goal at the same time, in one working copy. The user opens
     it, and it is the whole of its turn until it is over: then the turn's lead, who took no part, is
     given `told` and answers the user. Or an agent opens it, waits for it, and is given its record
-    as its call's answer. Rooms are gone since 0.1.10 (a discussion lets agents talk; sub-agents
+    as its call's answer. Rooms are no longer made (a discussion lets agents talk; sub-agents
     work at once, each in its own copy): this table and its members', items' and posts' are kept as
     they were - what was said there is the user's - and nothing writes them. An old chat's Lead
     still reads `told` (`_history`); migration 0193 ended any left running."""
@@ -910,6 +933,8 @@ class Room(Base):
 
 
 class RoomMember(Base):
+    """One agent of a room (no longer made; kept as it was), in the order the user named them."""
+
     __tablename__ = "room_members"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id"), index=True)
@@ -990,7 +1015,7 @@ class BoardPost(Base):
 
 
 class ShownFile(Base):
-    """A file of the project an agent put before the user with `show` (`app.views`)."""
+    """A file of the project an agent put before the user with `show` (`app.workspace.views`)."""
 
     __tablename__ = "shown_files"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1007,11 +1032,9 @@ class ShownFile(Base):
 class Memory(Base):
     """Something kept for later turns of a project: a note in the journal (searched, never
     handed out unasked) or a fact in the core (given to every agent that starts work).
-
     The model says only the text, the subject and the file lines it rests on; every other
     field here is written by KOLONİ. Nothing is deleted: a record is superseded or
-    rejected, and who decided that and when stays on it.
-    """
+    rejected, and who decided that and when stays on it."""
 
     __tablename__ = "memories"
     __table_args__ = (
@@ -1073,8 +1096,9 @@ class Memory(Base):
 
 
 class UserPreferences(Base):
-    """The user's own preferences (22b): one text, written by the user, given to every agent
-    in every project before the project's rules. One row, id 1; made when first saved."""
+    """The user's own preferences: one text, written by the user, given to every agent in every
+    project before the project's rules; and the Judge model KOLONİ's judges ask. One row, id 1;
+    made when first saved."""
 
     __tablename__ = "user_preferences"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1162,7 +1186,7 @@ class Provider(Base):
 
 
 class Category(Base):
-    """A label the Agents page finds roles by (slice 63b): a role's `kind` is its key. It
+    """A label the Agents page finds roles by: a role's `kind` is its key. It
     changes no team's stages; it goes only while no role is in it."""
 
     __tablename__ = "categories"
@@ -1174,6 +1198,9 @@ class Category(Base):
 
 
 class Role(Base):
+    """An agent role: its tools, model and limits. An agent opened in it copies the tools and MCP
+    servers when it starts; its step and token limits it reads from the role as they stand now."""
+
     __tablename__ = "roles"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(60), unique=True)
@@ -1261,10 +1288,10 @@ class Role(Base):
 
 
 class ProjectKnowledge(Base):
-    """K-bilgi: what the agents of a project can look things up in - a topic, its sources and how
-    it is learned (`app.knowledge`); roles use it by `Role.knows`. Its guide is in the project's
+    """What the agents of a project can look things up in - a topic, its sources and how it is
+    learned (`app.memory.knowledge`); roles use it by `Role.knows`. Its guide is in the project's
     `.koloni/knowledge/<topic>/`. No project: in every project - an expert's knowledge from before
-    K-bilgi (roles have no project), or one an agent made in a chat with no folder."""
+    the Knowledge page (roles have no project), or one an agent made in a chat with no folder."""
 
     __tablename__ = "knowledge"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1287,7 +1314,7 @@ class ProjectKnowledge(Base):
 
 
 class NotesOffer(Base):
-    """K-bilgi 6: what turns found for a project's Project notes (`app.project_notes`), waiting for
+    """What turns found for a project's Project notes (`app.memory.project_notes`), waiting for
     the user's word on a card under the last watched turn that added to it - never holding a turn.
     One waits at a time in a project: a turn nobody watches adds its items to it."""
 
@@ -1317,7 +1344,7 @@ class NotesOffer(Base):
 
 
 class Team(Base):
-    """A group of roles a conversation can work with (slice 62): a role may be in many."""
+    """A group of roles a conversation can work with: a role may be in many."""
 
     __tablename__ = "teams"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1341,8 +1368,8 @@ class Team(Base):
 
 
 class Recipe(Base):
-    """The steps of a piece of work (slice 84a): who does each, what runs at once, where it
-    loops back and how it ends, as `app.recipes` checks them. A ready one is copied, never
+    """The steps of a piece of work: who does each, what runs at once, where it
+    loops back and how it ends, as `app.teams.recipes` checks them. A ready one is copied, never
     changed. A folder's own are files of its `.koloni/recipes/`, not rows."""
 
     __tablename__ = "recipes"
@@ -1355,8 +1382,8 @@ class Recipe(Base):
 
 
 class ConversationTeam(Base):
-    """A team a chat works with, and its recipe (slice 84b): the user's in Manual, the Lead's
-    where it decides: whose roles its agents may open (`app.roles.closed`)."""
+    """A team a chat works with, and its recipe: the user's in Manual, the Lead's
+    where it decides: whose roles its agents may open (`app.teams.roles.closed`)."""
 
     __tablename__ = "conversation_teams"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1385,7 +1412,7 @@ class ConversationTeam(Base):
 
 
 class TeamStage(Base):
-    """One of a team's stages, in its order (slice 63a): a role of the team sits in one."""
+    """One of a team's stages, in its order: a role of the team sits in one."""
 
     __tablename__ = "team_stages"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1397,6 +1424,8 @@ class TeamStage(Base):
 
 
 class RoleTeam(Base):
+    """A role's place in a team, and the stage (`stage_id`) it sits in there."""
+
     __tablename__ = "role_teams"
     role_id: Mapped[str] = mapped_column(
         ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True
@@ -1412,7 +1441,7 @@ class RoleTeam(Base):
 
 class Skill(Base):
     """A skill in the shape Claude Code reads (a SKILL.md and files beside it), copied
-    into KOLONİ's own store (`app.skills`): what its source becomes later is not it."""
+    into KOLONİ's own store (`app.extensions.skills`): what its source becomes later is not it."""
 
     __tablename__ = "skills"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1442,7 +1471,7 @@ class Skill(Base):
 
 class McpServer(Base):
     """A program on this machine that speaks MCP over stdio, added by the user: its tools
-    are offered to the agents of the roles that name it (`app.mcp_client`)."""
+    are offered to the agents of the roles that name it (`app.extensions.mcp_client`)."""
 
     __tablename__ = "mcp_servers"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1472,11 +1501,12 @@ class McpServer(Base):
 
     @property
     def env_names(self) -> list[str]:
+        """The names of its variables, sorted - the only part of `env` a client is given."""
         return sorted(self.env or {})
 
 
 class OwnCommand(Base):
-    """A slash command the user saved (slice 53): `/name args` puts its template in the
+    """A slash command the user saved: `/name args` puts its template in the
     message box, `{args}` replaced; with a role, as that role's task."""
 
     __tablename__ = "own_commands"
@@ -1509,7 +1539,7 @@ class Price(Base):
 
 
 class LimitReading(Base):
-    """What an account last said of its plan (`app.limits`): Claude Code's from its runs,
+    """What an account last said of its plan (`app.llm.limits`): Claude Code's from its runs,
     Codex's from "Check now". Kept so that a restart does not forget it."""
 
     __tablename__ = "limit_readings"
@@ -1521,6 +1551,8 @@ class LimitReading(Base):
 
 
 class Event(Base):
+    """One event of a conversation: its `type` and `payload`."""
+
     __tablename__ = "events"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
@@ -1531,7 +1563,7 @@ class Event(Base):
 
 
 class BacklogTask(Base):
-    """One task of a project's backlog (slice 52). What an agent adds is "proposed", and
+    """One task of a project's backlog. What an agent adds is "proposed", and
     what it would change waits in `pending`: both wait for the user's word. Its
     `assessment` is an agent's opinion, written at once; "done" is only ever the user's."""
 
@@ -1586,15 +1618,17 @@ class BacklogTask(Base):
 
     @property
     def after(self) -> list[str]:
+        """The ids of the tasks it waits for (`flow["after"]`); [] for none."""
         return (self.flow or {}).get("after") or []
 
     @property
     def stuck(self) -> str | None:
+        """Why it is blocked (`flow["stuck"]`); None: it is not."""
         return (self.flow or {}).get("stuck")
 
 
 class Goal(Base):
-    """0.1.8: what a few stories of a project's To-do are for together - shown with how many
+    """What a few stories of a project's To-do are for together - shown with how many
     of them are done; nothing runs by it."""
 
     __tablename__ = "goals"
@@ -1608,8 +1642,8 @@ class Goal(Base):
 
 
 class Story(Base):
-    """0.1.8: To-do tasks and bugs that go on together - their state comes from them
-    (`app.stories.story_state`); done only by the user's Close the story (`closed_at`)."""
+    """To-do tasks and bugs that go on together - their state comes from them
+    (`app.todo.stories.story_state`); done only by the user's Close the story (`closed_at`)."""
 
     __tablename__ = "stories"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1627,7 +1661,7 @@ class Story(Base):
 
 
 class AwayRun(Base):
-    """While the user is away (slice 106): the jobs the Lead put on its card, the places kept
+    """While the user is away: the jobs the Lead put on its card, the places kept
     out and the limits - "planned" until the user's Start, "running" through the night, then
     "ended" (`why`: what stopped it, None when every job was looked at) - or "dismissed"."""
 

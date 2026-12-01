@@ -1,6 +1,6 @@
-"""The app's settings (Settings in one place, slices 2, 3 and 4): How agents work - what a new chat
-starts with too -, When you're asked, When the work is done, Limits and money, Memory and web and
-Notifications - the same in every project and chat (`app.db.settings_models.AppSettings`)."""
+"""The app's settings (Settings in one place): How agents work - what a new chat starts with too -,
+When you're asked, When the work is done, Limits and money, Memory and web and Notifications -
+the same in every project and chat (`app.db.settings_models.AppSettings`)."""
 
 from typing import Annotated, Literal
 
@@ -41,6 +41,10 @@ NULL_CLEARS = frozenset(
 
 
 class AppSettingsOut(Out):
+    """The app's settings as GET gives them, the same in every project and chat. A setting that
+    may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
+    starts with."""
+
     # How agents work: who changes the files; the Scout's follow-up tasks after a turn, its tier.
     lead_work: LeadWork
     suggest_tasks: bool
@@ -119,6 +123,7 @@ class AppSettingsPatch(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def null_only_where_none_is_a_value(cls, data):
+        """Refuse a null for any setting that has no none (422 naming them)."""
         if isinstance(data, dict) and (
             sent := sorted(
                 name

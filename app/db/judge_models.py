@@ -1,5 +1,5 @@
-"""Full auto's judge's table beside `app.db.models` (that file is at its size limit; `app.db`
-imports this one, so `Base.metadata` - Alembic, the deletes that walk it - has it)."""
+"""Full auto's judge's table. `app.db` imports this module, so `Base.metadata` - Alembic, the
+deletes that walk it - has it."""
 
 from datetime import datetime
 
@@ -11,7 +11,8 @@ from app.db.models import Base, new_id, now
 
 class JudgeAllowed(Base):
     """A line the user said on a card of Full auto's judge not to ask about again in a project:
-    the command as it ran, its folder, and the digest of the agent's program it ran ("": none)."""
+    the command as it ran, its folder, and the digest of the agent's program it ran ("": none).
+    One row per project, command, folder and digest."""
 
     __tablename__ = "judge_allowed"
     __table_args__ = (UniqueConstraint("project_id", "command", "cwd", "program_sha"),)

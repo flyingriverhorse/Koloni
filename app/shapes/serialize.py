@@ -1,4 +1,4 @@
-"""ORM row → JSON dict. API responses and event payloads share these shapes."""
+"""A database row as a JSON-ready dict: API responses and event payloads share these shapes."""
 
 from pathlib import PurePath
 
@@ -48,26 +48,32 @@ from app.workspace import unified_diff
 
 
 def conversation_out(conversation: Conversation) -> dict:
+    """A conversation row as the API gives it: a JSON-ready dict."""
     return ConversationOut.model_validate(conversation).model_dump(mode="json")
 
 
 def run_out(run: Run) -> dict:
+    """A turn (run) row as the API gives it: a JSON-ready dict."""
     return RunOut.model_validate(run).model_dump(mode="json")
 
 
 def topic_out(topic: Topic) -> dict:
+    """A topic row as the API gives it: a JSON-ready dict."""
     return TopicOut.model_validate(topic).model_dump(mode="json")
 
 
 def message_out(message: Message) -> dict:
+    """A message row as the API gives it: a JSON-ready dict."""
     return MessageOut.model_validate(message).model_dump(mode="json")
 
 
 def attachment_out(attachment: Attachment) -> dict:
+    """An attachment row as the API gives it: a JSON-ready dict."""
     return AttachmentOut.model_validate(attachment).model_dump(mode="json")
 
 
 def tool_call_out(call: ToolCall) -> dict:
+    """A tool call row as the API gives it: a JSON-ready dict."""
     return ToolCallOut.model_validate(call).model_dump(mode="json")
 
 
@@ -99,9 +105,10 @@ def file_change_out(change: FileChange) -> dict:
 
 
 def command_out(command: Command, live_output: str | None = None, held: bool = False) -> dict:
-    """A command record; `live_output` replaces the stored output while it is running.
-    `held`: its search reaches a secret file of its folder (`search_reason`), as the caller found
-    (B-44, B-316) - not said unlooked."""
+    """A command record as a JSON-ready dict; `live_output` replaces the stored output while it
+    is running. `held`: the caller looked and found its search reaches a secret file of its folder
+    (`search_reason`); a proposed command's `danger` then says so. It never looks itself: a caller
+    that did not look passes False and the card says nothing of it."""
     return CommandOut.model_validate(
         {
             "id": command.id,
@@ -161,6 +168,7 @@ def _why_asked(command: Command) -> str:
 
 
 def allowed_command_out(rule: AllowedCommand) -> dict:
+    """An "Always run" rule as the API gives it, with its prefix's `danger`; not its folder."""
     return AllowedCommandOut.model_validate(
         {
             "id": rule.id,
@@ -173,16 +181,17 @@ def allowed_command_out(rule: AllowedCommand) -> dict:
 
 
 def web_request_out(asked: WebRequest) -> dict:
+    """A web request row as the API gives it: a JSON-ready dict."""
     return WebRequestOut.model_validate(asked).model_dump(mode="json")
 
 
 def allowed_web_out(rule: AllowedWeb) -> dict:
+    """A web rule row as the API gives it: a JSON-ready dict."""
     return AllowedWebOut.model_validate(rule).model_dump(mode="json")
 
 
 def command_event(command: Command) -> dict:
     """A command for an event payload: everything but output that was streamed.
-
     The output streams as command.output chunks and is stored once on the record;
     repeating up to 1 MiB of it in every stored event would double it.
     """
@@ -195,28 +204,32 @@ def command_event(command: Command) -> dict:
 
 
 def agent_out(agent: Agent) -> dict:
+    """An agent row as the API gives it (by alias): a JSON-ready dict."""
     return AgentOut.model_validate(agent).model_dump(mode="json", by_alias=True)
 
 
 def merge_out(merge: Merge) -> dict:
+    """A merge row as the API gives it: a JSON-ready dict."""
     return MergeOut.model_validate(merge).model_dump(mode="json")
 
 
 def channel_message_out(message: ChannelMessage) -> dict:
+    """A channel message row as the API gives it: a JSON-ready dict."""
     return ChannelMessageOut.model_validate(message).model_dump(mode="json")
 
 
 def role_out(role: Role) -> dict:
+    """A role row as the API gives it: a JSON-ready dict."""
     return RoleOut.model_validate(role).model_dump(mode="json")
 
 
 def question_out(question: Question) -> dict:
+    """A question row as the API gives it: a JSON-ready dict."""
     return QuestionOut.model_validate(question).model_dump(mode="json")
 
 
 def discussion_out(session, discussion) -> dict:
     """A discussion with its members, in the order they speak."""
-
     from app.db.models import DiscussionMember
     from app.shapes.schemas import DiscussionOut
 
@@ -240,6 +253,7 @@ def discussion_out(session, discussion) -> dict:
 
 
 def discussion_post_out(post) -> dict:
+    """A discussion post as the API gives it: a JSON-ready dict."""
     from app.shapes.schemas import DiscussionPostOut
 
     return DiscussionPostOut.model_validate(post).model_dump(mode="json")

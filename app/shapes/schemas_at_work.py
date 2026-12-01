@@ -1,6 +1,5 @@
 """What the user says to a turn and its agents while they work: a message (`MessageIn`, with
-what is asked of its spoken answer) and a word to one agent (`TellIn`) - moved here from
-`app.schemas` to make room there."""
+what is asked of its spoken answer) and a word to one agent (`TellIn`)."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -8,7 +7,9 @@ from app.shapes.schemas import MessageOut, PermissionMode, RunOut
 
 
 class SpokenIn(BaseModel):
-    """What a message asks of the lead's answer when the user listens to it (slice 32a)."""
+    """What a message asks of the Orchestrator's answer when the user listens to it: the
+    `language` to speak it in (a browser voice's language tag) and optionally the `style`.
+    Unknown fields are refused."""
 
     model_config = ConfigDict(extra="forbid")
     # A language tag as the browser's voices give it: "en-US", "tr-TR", "en-GB-x-rp".
@@ -19,6 +20,10 @@ class SpokenIn(BaseModel):
 
 
 class MessageIn(BaseModel):
+    """A message the user sends to a chat: its `content` (empty only with attachments) and,
+    optionally, a spoken answer, the topic it goes on in, attachments, and whether to send it
+    into the turn at work (`now`)."""
+
     content: str
     # Asked for: the lead ends its answer with a line to say aloud, taken off into `spoken`.
     spoken: SpokenIn | None = None
@@ -40,6 +45,9 @@ class MessageIn(BaseModel):
 
 
 class PostMessageOut(BaseModel):
+    """What posting a message gives back: the stored `message` and the `run` it started or joined,
+    and `queued_why`, the reason a message sent now was queued instead (None if it was not)."""
+
     message: MessageOut
     run: RunOut
     # D2: why a message sent now waits in the queue instead (`AtWorkMixin.takes_word`).
@@ -47,7 +55,8 @@ class PostMessageOut(BaseModel):
 
 
 class TellIn(BaseModel):
-    """The user's own word to an agent while it works (89d C)."""
+    """The user's own word to an agent while it works: `words`, or with `to_lead` to the
+    Orchestrator about that agent. Unknown fields are refused."""
 
     model_config = ConfigDict(extra="forbid")
     words: str = Field(min_length=1, max_length=4000)
@@ -57,9 +66,9 @@ class TellIn(BaseModel):
 
 
 class RunSpentOut(BaseModel):
-    """Task 6: what a turn cost so far at the user's prices - its agents and KOLONİ's own requests
-    for it (`GET /api/runs/{id}/spent`). `spent` None where nothing of it is priced (a CLI's, a
-    model with no price); `at_least` where a part of it is not."""
+    """What a turn cost so far at the user's prices - its agents and KOLONİ's own requests for it
+    (`GET /api/runs/{id}/spent`). `spent` is None where nothing of it is priced (a CLI's, a
+    model with no price); `at_least` is true where a part of it is not priced."""
 
     spent: float | None
     currency: str | None
