@@ -1,7 +1,7 @@
-"""0.1.8 (the user, 24 Nov: "story per branch + worktree"): a To-do task's turn on a git branch -
-its story's, kept from one task to the next and merged at Close the story, or a task of no
-story's own - and Close the story's turn, which runs no model: KOLONİ checks the story's branch
-and merges it, or opens a pull request (`AgentRunner._merge_branch`)."""
+"""A To-do task's turn on a git branch, and Close the story's turn.
+The branch is its story's, kept from one task to the next and merged at Close the story, or the
+task's own where it has no story. Close the story's turn runs no model: KOLONİ checks the
+story's branch and merges it, or opens a pull request (`AgentRunner._merge_branch`)."""
 
 import asyncio
 import contextlib
@@ -63,13 +63,16 @@ def branch_there(root: str, branch: str) -> bool:
 
 
 class StoryBranchMixin:
+    """The git branch of a To-do task's turn in `AgentRunner`, and the closing of a story."""
+
     def _branch_of(
         self: "AgentRunner", session: Session, run: Run
     ) -> tuple[str | None, tuple[str, str] | None]:
         """The story a To-do task's turn (or Close the story's) works for, and the git branch it
         works on (`_turn_on_branch`), named by its story's title and id - the task's where it is
-        of no story, or its story is gone or another project's. None: no task's - nor a night's
-        job, whose copy is its own."""
+        of no story, or its story is gone or another project's. The result is (story id, (title,
+        id) the branch is named by). None for both: no task's - nor a night's job, whose copy is
+        its own."""
         story_id = self._closes_story.get(run.id)
         task = session.get(BacklogTask, run.task_id) if run.task_id and not story_id else None
         if task is not None and task.away_run_id is not None:
@@ -86,12 +89,13 @@ class StoryBranchMixin:
         return None, (task.title, task.id) if task is not None else None
 
     async def _turn_on_branch(self: "AgentRunner", run_id: str, t: "_LeadTurn", ctx: Ctx) -> None:
-        """K-dal-takim, 0.1.8: a To-do task's whole turn - the Lead too - works on a git branch: its
-        story's, kept from one task to the next (`_branch_again` from the story's last
-        Orchestrator on it) and merged when the user closes the story; a task of no story's own,
-        merged at its end as a team's branch is (`_merge_branch`). Not where git cannot hold one
-        (no git, HEAD on no branch, no commit), nor where the Orchestrator is a CLI working in the
-        project itself: the task works in the project, its agents held to their claims.
+        """A To-do task's whole turn - the Orchestrator too - works on a git branch.
+        The branch is its story's, kept from one task to the next (`_branch_again` from the
+        story's last Orchestrator on it) and merged when the user closes the story; a task of no
+        story's own is merged at its end as a team's branch is (`_merge_branch`). Not where git
+        cannot hold one (no git, HEAD on no branch, no commit), nor where the Orchestrator is a
+        CLI working in the project itself: the task works in the project, its agents held to
+        their claims. Nor in a plan, a side of a comparison or a night's job.
         shortcut: the user's own message in a story's topic works in the project, not on its
         branch; take it onto the branch if users expect the story's work there."""
         closing = run_id in self._closes_story
@@ -121,7 +125,8 @@ class StoryBranchMixin:
 
     def _landed_on_branch(self: "AgentRunner", session: Session, run_id: str) -> str | None:
         """Where a story task's turn left its work (`_say_landed`): on the story's branch, for
-        Close the story - None for any other turn, or one that left nothing on the branch."""
+        Close the story - None for any other turn, or one that left nothing on the branch.
+        The result is the text `STORY_LANDED` with the branch's name."""
         if run_id not in self._story_runs or run_id in self._closes_story:
             return None
         held = session.scalar(
@@ -131,8 +136,8 @@ class StoryBranchMixin:
         return STORY_LANDED.format(branch=branch) if branch else None
 
     def close_story(self: "AgentRunner", run_id: str, story_id: str) -> None:
-        """Close the story (`app.api.stories`): this turn, on the story's branch, runs no model -
-        its branch goes in by KOLONİ's check (`_close_story`)."""
+        """Close the story (`app.api.stories`): start its turn, on the story's branch.
+        The turn runs no model - its branch goes in by KOLONİ's check (`_close_story`)."""
         self._closes_story[run_id] = story_id
         self.start(run_id)
 
@@ -142,7 +147,8 @@ class StoryBranchMixin:
         every secret KOLONİ knows looked for in it, not only this turn's - and merge, or open a
         pull request (`finish_way`), at the turn's end. Where it cannot be opened: the story is
         done only where git says the branch is gone (deleted by hand); else the turn fails with
-        why, the story open and its branch as it was."""
+        why, the story open and its branch as it was. The result is the turn's status
+        ("completed" or "failed") and, for a failure, the text of `CLOSE_NOT_NOW`."""
         story_id = self._closes_story[ctx.run_id]
         with self._factory() as session:
             lead = stories.branch_lead(session, story_id)
@@ -193,10 +199,11 @@ class StoryBranchMixin:
     async def _branch_kept(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, look: dict, why: str
     ) -> str:
-        """`_merge_branch`'s work left committed on its branch, unmerged - told to go on, the agent
-        goes on there (`_branch_again`), and so does its story's next turn: the commit it stopped
-        on goes on its record. What its opener is told. (A branch holding a secret given in its
-        turn goes - but not at Close the story, whose every earlier task's work is on it: held.)"""
+        """`_merge_branch`'s work left committed on its branch, unmerged: what its opener is told.
+        Told to go on, the agent goes on there (`_branch_again`), and so does its story's next
+        turn: the commit it stopped on goes on its record. (A branch holding a secret given in
+        its turn goes instead, with its text - but not at Close the story, whose every earlier
+        task's work is on it: it is held.)"""
         with self._factory() as session:
             record = session.get_one(Agent, ctx.agent_id).copy or {}
         closing = ctx.run_id in self._closes_story
@@ -209,8 +216,9 @@ class StoryBranchMixin:
         return BRANCH_KEPT.format(name=ctx.name, branch=copy.branch or "", why=why)
 
     def _drop_branch(self: "AgentRunner", copy: copies.Copy, force: bool = False) -> None:
-        """K-dal-takim: a branch copy's folder is deleted - git's record of its worktree goes,
-        and its branch where its work is merged, or `force` (turned down: `git.drop_branch`).
+        """A branch copy's folder is deleted - git's record of its worktree goes, and its branch
+        where its work is merged, or `force` (turned down: `git.drop_branch`); a branch the user
+        asked to keep is not deleted. Git's refusal is ignored: the branch stays.
         shortcut: on the event loop, as the folder's delete is; a thread if that is felt."""
         if copy.branch:
             with contextlib.suppress(git.Refused):
@@ -225,8 +233,8 @@ class StoryBranchMixin:
             self._keep_branches.discard(copy.branch)
 
     def _shown_name(self: "AgentRunner", ctx: Ctx) -> str:
-        """N11: an agent as the screen calls it (the Orchestrator, not "Lead"), for a branch's
-        commit subject; the commit's `Koloni-Agent:` trailer keeps its recorded name."""
+        """An agent as the screen calls it (the Orchestrator, not "Lead"), for a branch's commit
+        subject; the commit's `Koloni-Agent:` trailer keeps its recorded name."""
         with self._factory() as session:
             return self._title(session, ctx.cid, ctx.name)
 
@@ -238,11 +246,12 @@ class StoryBranchMixin:
         on_branch: dict | None,
         decision: str,
     ) -> None:
-        """W-1: a kept branch copy's folder is gone (`_decide_kept`) - git's record of its worktree
+        """A kept branch copy's folder is gone (`_decide_kept`): git's record of its worktree
         goes, and its branch (`git.drop_branch`, unlocked first): forced where the user turned it
         down, or took all of it in and no go-on is on record to open it again (`tip`); else only
         where git finds it merged. Where git will not, the branch stays, as unmerged work does.
-        N12: a job's branch that went is on its record, for its morning row (`away_branch.row`)."""
+        A night's job's branch that went is marked on its record, for its morning row
+        (`away_branch.row`)."""
         if on_branch is None:
             return
         try:
@@ -263,9 +272,9 @@ class StoryBranchMixin:
     async def _secret_branch_gone(
         self: "AgentRunner", ctx: Ctx, copy: copies.Copy, look: dict | None = None
     ) -> str:
-        """K-dal-takim: a branch that would sit unmerged with a secret given this turn on it is
-        not kept - dropped whole, its worktree and the branch (`-D`). What its opener is told;
-        "" where it holds none. `look`: `git.branch_look`'s, made already.
+        """A branch that would sit unmerged with a secret given this turn on it is not kept.
+        It is dropped whole, its worktree and the branch (`-D`). The result is what its opener
+        is told; "" where it holds none. `look`: `git.branch_look`'s, made already.
         shortcut: a branch opened again (`_branch_again`: a tip on its record) goes whole, with
         the work of its earlier turns, and is said so; take this turn's commits off alone if
         that loss is felt (its reflog holds the secret still)."""
@@ -296,7 +305,8 @@ class StoryBranchMixin:
 
     async def _branch_look(self: "AgentRunner", copy: copies.Copy) -> dict:
         """`git.branch_look` of a branch copy, with its name - and where git did not say,
-        nothing to merge yet and why (`note`). W-1: measured from the snapshot it began from."""
+        nothing to merge yet and why (`note`). It is measured from the snapshot the copy began
+        from."""
         try:
             found = await asyncio.to_thread(
                 git.branch_look, copy.project, copy.branch or "", copy.start, copy.snapshot_sha

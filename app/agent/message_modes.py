@@ -1,19 +1,19 @@
-"""C1 (0.1.11): message_agent's `how`.
+"""The `how` of message_agent: whether the sender waits for the reply or goes on.
 
-- "reply" (the default): as ever - the sender waits for a turn of the receiver's on it, or leaves
-  a note for one at work, or writes it into the running turn of a CLI it works for.
+- "reply" (the default): the sender waits for a turn of the receiver's on it, or leaves a note
+  for one at work, or writes it into the running turn of a CLI it works for.
 - "leave": the sender goes on. A receiver not at work takes it up now, in a turn of its own; one
   at work is handed it at its next step - and where its work ends before it read it, it takes it
   up in a turn of its own then (a real queue). Its reply comes to the sender as a note, as a
   background agent's report does.
-- "now": into the running work of one at work - a CLI's turn through its door, C2's outcome told
-  (`_steer_message`); else as "leave".
+- "now": into the running work of one at work - a CLI's turn through its door, its outcome told
+  as `_steer_message` tells it; else as "leave".
 
 Offered only where the sender is woken by what comes later: the Orchestrator of an API model, as
 `spawn_agent`'s background (`_background_offered`). Elsewhere it is sent as a reply, and said so.
 Reach is `_reachable`'s alone: `how` only picks among what it lets (a CLI at work with no door -
 agy - stays out of reach; one not at work is "leave" for "now" too). Every end of a left message
-is told its sender: read, its reply, or why it was not taken up (C2's words).
+is told its sender: read, its reply, or why it was not taken up.
 """
 
 from __future__ import annotations
@@ -65,7 +65,10 @@ NOT_TAKEN_UP = "KOLONİ: your message ({words}) did not reach {name}: {why}; it 
 
 
 def how_of(runner: AgentRunner, ctx: Ctx, how: object) -> tuple[str, str]:
-    """`how` as it is taken, and what the sender is told of it: "reply" where it is not offered."""
+    """`how` as it is taken, and what the sender is told of it: "reply" where it is not offered.
+    The result is (how, a note for the sender): "" as the note where `how` is taken as given,
+    and the `AS_REPLY` text where "leave" or "now" falls back to "reply". ToolError for a `how`
+    that is none of "reply", "leave", "now"."""
     if how is None or how == "reply":
         return "reply", ""
     if how not in HOWS:
@@ -88,7 +91,9 @@ async def left(
     """`_message` for "leave" and "now", past its reach and its limit: on record as a note for
     the receiver, and what comes of it its sender's later (`_taken_up`, in `_answers_out`: its
     turn is not over before every one is). Its note and the turn it may start each count to the
-    turn's messages (`_within_limit`): room for both, or it is refused now."""
+    turn's messages (`_within_limit`): room for both, or it is refused now. "now" for a CLI's
+    running turn is steered instead (`_steer_message`). What the sender gets back is "succeeded"
+    and the text of `LEFT_AT_WORK` or `LEFT_NOW`, whether the receiver is at work or not."""
     if how == "now" and kind == "steer":  # (its CLI's turn, C2's outcome told)
         return await runner._steer_message(ctx, target, body, files)
     runner._within_limit(ctx, room=2)
@@ -105,6 +110,7 @@ async def left(
 
 
 def _retrieved(done: asyncio.Future) -> None:
+    """Log a warning where the task of `_taken_up` ended in an error (a cancelled one is not)."""
     if not done.cancelled() and done.exception() is not None:
         log.warning("a left message's end was not told: %r", done.exception())
 
@@ -174,8 +180,8 @@ async def _replied(
 
 
 async def _read_while_at_work(runner: AgentRunner, target: Ctx, note: str) -> bool:
-    """Whether its receiver was handed the note - looked at while it is at work; False once its
-    work is over (or it waits for nothing: one not at work)."""
+    """Whether its receiver was handed the note - looked at every `LOOK` seconds while it is at
+    work; False once its work is over (or it waits for nothing: one not at work)."""
     while True:
         with runner._factory() as session:
             status = session.get_one(Agent, target.agent_id).status
@@ -187,12 +193,14 @@ async def _read_while_at_work(runner: AgentRunner, target: Ctx, note: str) -> bo
 
 
 def _why_not(runner: AgentRunner, target: Ctx) -> str:
+    """Why a left message was not taken up: "it was stopped", else `_message_why_not`'s words."""
     with runner._factory() as session:
         stopped = session.get_one(Agent, target.agent_id).status == "cancelled"
     return "it was stopped" if stopped else runner._message_why_not(target)
 
 
 def _read(runner: AgentRunner, note: str) -> bool:
+    """Whether the note was handed to its receiver (it has a delivery time)."""
     with runner._factory() as session:
         return session.get_one(Message, note).delivered_at is not None
 
@@ -227,7 +235,8 @@ async def _turn(
 def _not_taken_up(
     runner: AgentRunner, ctx: Ctx, target: Ctx, body: str, why: str
 ) -> tuple[str, str, str]:
-    """A left message that was never taken up, told its sender - as a note, read as it comes."""
+    """A left message that was never taken up, told its sender - as a note, read as it comes.
+    The result is (the receiver's name, the text told, the note's id)."""
     said = NOT_TAKEN_UP.format(words=quoted(body[:200]), name=target.name, why=why)
     sender = runner._ctxs.get(ctx.agent_id, ctx)
     return target.name, said, runner._send(sender, sender, said, delivered=False, koloni=True)
