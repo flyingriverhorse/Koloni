@@ -180,7 +180,7 @@ def _diff_shown(said: str) -> dict:
     return {"diff": said}
 
 
-# K-dallar: a branch of the project, read from git without switching to it - nothing checked
+# A branch of the project, read from git without switching to it - nothing checked
 # out, nothing written - by the project's rules: no secret by any part of its path, no link.
 def _in_branch(rel: str) -> str:
     """A path of a branch by its relative name ("" its top), vetted as `_where` vets one.
@@ -267,7 +267,7 @@ def raw(root_path: str, rel: str) -> tuple[bytes, str]:
     return views.read_file(Workspace(root), rel), kind
 
 
-# What CLI agents load by themselves from the folders they work in (K-yabanci-talimat), and
+# What CLI agents load by themselves from the folders they work in, and
 # Copilot's in `.github/`: below the project's root, another project's. (agy reads .agents/,
 # .agent/, _agents/, _agent/ - `model_agy`; Codex its skills from .agents/skills.)
 INSTRUCTIONS = frozenset(
