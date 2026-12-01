@@ -779,14 +779,12 @@ READ_AGAIN = (
     "conflict: {name} has finished with {path}, and the file is not as you last read "
     "it; read it again, then make your change"
 )
-# The same for a file the agent has not read at all (and that is there): nothing is said
-# of what it read.
+# The same for a file the agent has not read (and that is there): nothing is said of what it read.
 READ_FIRST = (
     "conflict: {name} has finished with {path}, and you have not read it as it is now; "
     "read it again, then make your change"
 )
-# Without a wait: whoever changed the file since the agent read it was done before the
-# agent reached for it, so nobody is named.
+# Without a wait: whoever changed the file since it was read was done before: nobody is named.
 NOT_AS_READ = "conflict: {path} is not as you last read it; read it again, then make your change"
 # A wait that would never end is not begun. {chain}: "you", or the agents in between.
 NEVER_ENDS = (
@@ -803,16 +801,14 @@ IN_A_COPY = (
     "The copy is your working folder, in the project's place: your report names files by "
     "their paths relative to it. {alongside} {folders}"
 )  # (B-129: the project's path named here too, agents asked which folder was the real one)
-# K-koordinasyon: what agents at work beside each other leave alone (`commands.copy_reason`
-# asks about the rest).
+# K-koordinasyon: what agents side by side leave alone (`commands.copy_reason` asks the rest).
 ALONGSIDE = (
     "Other agents may work at the same time, each in a copy of its own. Change only the files "
     "your task needs. Write, move or delete nothing outside your copy: another agent's copy, the "
     "project folder, another agent's worktree or branch is not yours - say in your report what "
-    "should go. "
-    "Stop only processes you started; never kill programs by name (taskkill /IM, pkill, "
-    "Stop-Process -Name): KOLONİ, the user's programs and other agents' runs share this machine. "
-    "A server or test you start listens on a free port, never a fixed one."
+    "should go. Stop only processes you started; never kill programs by name (taskkill /IM, "
+    "pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' runs share this "
+    "machine. A server or test you start listens on a free port, never a fixed one."
 )
 # Its {git}: a copy has no `.git`. A branch's worktree has the user's repository - what an agent
 # runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`); not in
@@ -824,8 +820,7 @@ GIT_ON_BRANCH = (
     "option, and what reaches the user's own repository - switching branches, stashing, reset, "
     "merge, push, config - is asked about every time."
 )
-# Said with it to an agent that has tools of the user's MCP servers: an agent whose
-# instructions are written once (a CLI session) was told the project's path there.
+# Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
 MCP_IN_A_COPY = (
     " The copy's full path is {root}: give the tools of MCP servers full paths under it, "
     "not under the project folder."
@@ -835,6 +830,11 @@ LINKED_IN = (
     "agent: your file tools read there and do not write there; do not install into them, "
     "rebuild them or write in them - say in your report what to install. A command that "
     "deletes or writes there reaches the project's: such a command is asked about every time."
+)
+RUN_LINKED = (  # (said where they are linked in: `Copy.links`)
+    " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
+    "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path - "
+    "a line that names the project's folder waits for the user."
 )
 # A copy made without links (`_links_in_copy`).
 NOT_LINKED_IN = (
@@ -890,9 +890,8 @@ KEPT = (
 )
 # What became of a file both sides changed, where the user said the project's is kept.
 KEPT_THE_PROJECTS = "the project's own file was kept: the user chose it"
-# The project's check command, run in the copy on what is about to be taken: as long as
-# any command may run (`CommandRunner.longest`), and this much of the end of what it wrote goes
-# on the card.
+# The project's check command, run in the copy on what is about to be taken: as long as any command
+# may run (`CommandRunner.longest`), and this much of the end of what it wrote goes on the card.
 CHECK_TAIL = 4000
 CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
 # ...and where the copy could not be read for its own tests (the copy is kept, as any unread one).
@@ -2758,7 +2757,9 @@ class AgentRunner(
                 taken=taken,
                 git=said_of_git,
                 alongside=ALONGSIDE,
-                folders=LINKED_IN if linked else NOT_LINKED_IN,
+                folders=LINKED_IN + (RUN_LINKED if copy and copy.links else "")
+                if linked
+                else NOT_LINKED_IN,
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
             + (
@@ -2802,12 +2803,11 @@ class AgentRunner(
         ]
 
     def _drop_copy(self, owner: str, became: str = "discarded") -> None:
-        """A working copy is done with - taken in, turned down, or its turn stopped.
-        What of it is still open is closed as not taken, the folder is deleted (never
-        what its links lead to: `copies.remove`), and the files held for it are free.
-        `became`: what its changes that are not in the project are on record as -
-        "discarded" (Stop, or nobody was there to decide), "rejected" where the user
-        turned them down."""
+        """A working copy is done with - taken in, turned down, or its turn stopped. What of it
+        is still open is closed as not taken, the folder is deleted (never what its links lead
+        to: `copies.remove`), and the files held for it are free. `became`: what its changes
+        that are not in the project are on record as - "discarded" (Stop, or nobody was there
+        to decide), "rejected" where the user turned them down."""
         if owner not in self._copies:
             return
         if self._closing and became != "rejected":

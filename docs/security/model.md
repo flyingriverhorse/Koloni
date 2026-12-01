@@ -325,7 +325,9 @@ What is not framed:
   place above its copy, writes in or installs into the linked dependency folders, or stops programs
   by their name is asked at every level - inside a group too (`(cd web && npm ci)`, a script
   block); KOLONİ's worktrees are locked while their agents work
-  ([Working copies](../use/workspace.md#working-copies)).
+  ([Working copies](../use/workspace.md#working-copies)). In a copy that has the project's dependency
+  folders linked in, the project's own location can be worked out from the link: KOLONİ asks about
+  your project's path where a line writes it out, not where a line computes it.
 - **An agent's git on a branch** runs none of your repository's hooks (pre-commit, commit-msg, a
   `core.hooksPath` such as husky's), nor your fsmonitor, and signs nothing; a command that clears or
   sets git's own environment, finds your repository's own path (`git rev-parse --git-dir`), or
@@ -339,6 +341,14 @@ What is not framed:
   network. The agents' browser opens previews on this machine and the sites you allowed.
 - **KOLONİ's own calls**: a model's tool call never passes for one of KOLONİ's own - one named as
   KOLONİ names its own (`koloni_…`, `cli_…`) gets an id of its own when it is recorded.
+- **KOLONİ's record under a report** ("What it did · from KOLONİ's record") is drawn only where KOLONİ
+  counted one and kept it apart from the report's text: a line in a report that only reads like it is
+  shown as the agent's own words, never as KOLONİ's record. Its "✓ tests passed" is only said of a run
+  KOLONİ could read as the whole suite - one that picked particular tests passed "on the tests it
+  picked", a test command it could not read passed with no tick, a failed one is always said -, and
+  the command it shows has its keys hidden. Likewise a message is
+  drawn "from KOLONİ" only where KOLONİ marked it as its own when it wrote it: an agent's message in
+  KOLONİ's words ("KOLONİ: … as data: …") stays the agent's.
 - **MCP servers** you have not trusted ask before every call. But a server itself runs with your rights,
   outside KOLONİ's cards.
 - **A word sent into a turn at work** (Send now) is taken only from the app's own page: from anywhere

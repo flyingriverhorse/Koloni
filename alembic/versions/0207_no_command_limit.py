@@ -10,16 +10,16 @@ Going back puts the column's default back to 10, and holds the row to what the o
 (10 to 60 minutes): it refuses every command at a limit of 0, and every one that asks for none under
 its 2 minutes - so no limit becomes 10 minutes, under 10 becomes 10 and over 60 becomes 60.
 
-Revision ID: 0206
-Revises: 0205
+Revision ID: 0207
+Revises: 0206
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0206"
+revision = "0207"
 # (Written on the k-sure-siniri branch: re-chained after main's newest at its merge.)
-down_revision = "0205"
+down_revision = "0206"
 branch_labels = None
 depends_on = None
 

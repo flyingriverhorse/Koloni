@@ -335,11 +335,12 @@ def test_a_spawn_result_says_what_the_agent_and_those_it_opened_did_by_the_recor
             ledger.did(session, tester)
         )
         session.execute(mine.values(exit_code=0, output="==== 5 passed ===="))
-        # (Only of a command that is a test run: one that names a test tool may run nothing.)
+        # (Only of a command KOLONİ reads as a test run: one that only names a test tool passed
+        # plainly - no command, no "no need".)
         tests = update(Command).where(Command.agent_id == tester)
         session.execute(tests.values(command="echo pytest"))
         said = ledger.did(session, tester)
-        assert "last test run passed" in said and "no need" not in said
+        assert said.endswith("ran 1 command, last test run passed, 0 web."), said
         session.execute(tests.values(command=r".venv\Scripts\python.exe -m unittest -q"))
         assert "no need to run it again" in ledger.did(session, tester)
         assert "no need to run it again" in ledger.did(session, coder)
