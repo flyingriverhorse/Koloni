@@ -14,8 +14,8 @@ PROJECTS_LINES = (
     "In {files} the user kept the project's own lines where {name} had changed the same "
     "ones: {name}'s version of those lines is not there."
 )
-# Of a file taken together with the project's own changes (B-59: the user's line was taken
-# for the agent's). Each file with the lines of it that are the project's, where it added any.
+# Of a file taken together with the project's own changes (else the user's line is taken for
+# the agent's). Each file with the lines of it that are the project's, where it added any.
 THEIRS_KEPT = (
     "In {files} the project's own changes made meanwhile were kept beside {name}'s: they "
     "are not {name}'s doing."

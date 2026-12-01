@@ -82,7 +82,7 @@ from app.workspace.project_view import LINK as STANDING_LINK
 from app.workspace.project_view import _is_link, hooks_folder
 from app.workspace.project_view import standing as standing_files
 
-# Measured 29 Oct (R115): `npm ci` / `uv venv` in a copy empty the project's own node_modules /
+# Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
 # any copy - whole or of one part - is the sign of such an install, so it is taken only on the
 # user's word (`_root_lock`). shortcut: a plain `npm install` at the root is not measured
@@ -104,7 +104,7 @@ NEW_ON_BOTH = "both sides made it anew: there is nothing both started from"
 NO_DIFF = "there is no diff to show of it, and the project holds another file there"
 NOT_BY_LINE = "changed in the project meanwhile, and not merged line by line: {why}"
 
-# Slice 3b: the card's Run the test is gone - its note on a card stored before ("... before you Take
+# The card's Run the test is no more - its note on a card stored with it ("... before you Take
 # in", and "Apply" before that was the card's word) is dropped from a kept card (`_check_is_over`).
 CHECK_PRESS_RUN_WAS = (
     "below Full auto it runs only when you say: press Run the test before you Apply"
@@ -238,7 +238,7 @@ def _merge_file(
     if found is None:
         return None
     kind, state = found
-    # (Its text is not shown, nor taken: it would be on record whole - slice 91.)
+    # (Its text is not shown, nor taken: it would be on record whole.)
     held = path in copy.secret_held or _secret_in(copy, path, seen=after)
     if held:
         state = "refused"
@@ -247,7 +247,7 @@ def _merge_file(
         diff, added, removed = unified_diff(before, after or "", path)
     why = {
         "refused": SECRET_IN_COPY if held else copies.OUTSIDE,
-        # (B-189 first: what git ignores is not kept, outside a part copy's part too.)
+        # (First: what git ignores is not kept, outside a part copy's part too.)
         "left_out": copies.IGNORED
         if copy.ignored(path)
         else copies.NOT_IN_PART
@@ -458,7 +458,7 @@ def _branch_files(
     For a thread."""
     listed = list(look["files"].items())
     try:
-        # (W-1: from the snapshot it began from - the user's uncommitted work is not the branch's.)
+        # (From the snapshot it began from - the user's uncommitted work is not the branch's.)
         diffs = git.branch_diffs(
             copy.project,
             copy.branch or "",
@@ -1061,7 +1061,7 @@ def _put_back(
     what was put back - its path, what it held (None: it was deleted), why it could not be (then it
     stands as it is), what is said of it - and the paths let stand; `before` is what is on disk
     now."""
-    # K-koloni-klasor: git ignores an agent's scratch now - KOLONİ's own write, which this look lets
+    # Git ignores an agent's scratch now - KOLONİ's own write, which this look lets
     # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)
     now = standing_files(root)
@@ -1308,11 +1308,11 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
             backlog.turn_ended(session, run, "interrupted")
-            away.cut_morning(session, run)  # (§10: a morning a hard stop cut)
+            away.cut_morning(session, run)  # (a morning a hard stop cut)
         backlog.restarted(session)
         away.settle(session, notes)  # (nor is a night started again: `notes`, its notification)
         cut_short = []
-        # Every open call, whatever its run says (CL-228, 20 Nov: a CLI's discuss call, given up
+        # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.
         for call in session.scalars(
             select(ToolCall).where(ToolCall.status.in_(("pending", "running")))
@@ -1369,9 +1369,9 @@ def recover_interrupted(session_factory, notes: list | None = None) -> int:
         # far back): nothing starts it again, and how long its clock ran on is not known.
         for room in session.scalars(select(Room).where(Room.status.in_(("sharing", "working")))):
             room.status, room.ended_at, room.clock_since = "interrupted", now(), None
-            room.paused = False  # (29c: nothing is left to resume)
+            room.paused = False  # (nothing is left to resume)
         _recover_teams(session)
-        proof.settle_running(session)  # (S6: a test run gone on after its turn)
+        proof.settle_running(session)  # (a test run gone on after its turn)
         session.commit()
     return len(run_ids)
 
@@ -1391,7 +1391,7 @@ def _recover_agents(session) -> None:
 
 
 def _recover_teams(session) -> None:
-    # A chat team's recipe at work keeps where it was, and says why it stands (84b-2);
+    # A chat team's recipe at work keeps where it was, and says why it stands;
     # the next turn starts it again (what its copy held is a kept copy's card).
     for row in session.scalars(select(ConversationTeam)):
         if row.state and row.state.get("status") in recipe_run.OPEN:
@@ -1477,7 +1477,7 @@ def _kept(how: Callable, text: object) -> str:
         return '{"unreadable": "***"}' if how is web.kept else "***"
 
 
-# B-205: where a turn's work is at its end, said by KOLONİ from the records - not the model's words.
+# Where a turn's work is at its end, said by KOLONİ from the records - not the model's words.
 NAMED_LANDED = 3  # files named in that line; the rest counted
 
 
