@@ -1,17 +1,17 @@
-"""Kanıtlı bitiş S6 (plan decision 10): a watched turn's end check does not hold the chat on the
-whole suite. The tests related to the changed files run first (`proof_related`) - the answer waits
-for those, and a failure goes back as S1's does; then the whole suite starts, and where it is not
-over soon it goes on after the answer, as a pull request's CI does: its Checked row says "Full
-tests running" and is written again when it ends (`_checked_update`). A failure then offers Fix
-it - nothing starts by itself. A turn nobody waits on (an Away job, a To-do task's) and
-work in a copy (a branch turn's: taken in or set aside under the run) wait for it as before.
-
+"""The end check's test runs that do not hold the chat on the whole suite - `ProofLaterMixin`.
+At the end of a watched turn the tests related to the changed files run first (`proof_related`):
+the answer waits for those, and a failure goes back to the agent like any failed check. Then the
+whole suite starts, and where it is not over soon it goes on after the answer, as a pull
+request's CI does: its row under the report (Checked) says "Full tests running" and is written
+again when it ends (`_checked_update`). A failure then offers Fix it; nothing starts by itself. A
+turn nobody waits on (an Away job's, a To-do task's) and work in a copy (a branch turn's: taken
+in or set aside under the run) wait for the whole suite as before.
 Every one of KOLONİ's test runs at a turn's end is a task of its own (`Check`): the user may stop
 it ("Stop this check", `stop_check`), a newer run in the project takes the place of one going on
 after its turn, and Stop everything, putting the chat away and KOLONİ closing end it. Settings ›
 When the work is done says how many go at once and how many test processes each may start
-(`proof.load_of`). And (N1) what a turn that changed nothing says of failing checks before it
-(`_still_failing`)."""
+(`proof.load_of`). `_still_failing` says what a turn that changed nothing tells of the failing
+checks before it."""
 
 import asyncio
 import logging
@@ -55,6 +55,7 @@ WORKERS_ENV = "PYTEST_XDIST_AUTO_NUM_WORKERS"
 
 
 def _future() -> asyncio.Future:
+    """A new future on the running loop."""
     return asyncio.get_running_loop().create_future()
 
 
@@ -66,6 +67,7 @@ class Slots:
         self.limit, self.taken, self._freed = limit, 0, asyncio.Event()
 
     async def acquire(self) -> bool:
+        """Wait until a place is free, take it and return True."""
         while self.taken >= self.limit:
             self._freed.clear()
             await self._freed.wait()
@@ -73,20 +75,23 @@ class Slots:
         return True
 
     def release(self) -> None:
+        """Give a taken place back and wake those waiting."""
         self.taken -= 1
         self._freed.set()
 
     def locked(self) -> bool:
+        """Whether no place is free."""
         return self.taken >= self.limit
 
 
 @dataclass
 class Check:
-    """One of KOLONİ's test runs at a turn's end, while it runs: whose, what it is called in its
-    row, the command and folder it runs, how long its turn's pass waits for it (`until`, None:
-    to its own limit), once it is past its card (`started`), once it has the machine (`going`,
-    with when), its call, whether it went on after the answer, why it was stopped, and once its
-    run ended and waits on the user's answer on a file it wrote (`on_card`)."""
+    """One of KOLONİ's test runs at a turn's end, while it runs: whose (`run_id`, `cid`,
+    `project_id`), what it is called in its row (`what`), the command and folder it runs, `until`
+    (how long its turn's pass waits for it; None: to its own limit), `started` (set once it is
+    past its card), `going` (set once it has the machine, with when), its call (`call_id`),
+    whether it went on after the answer (`later`), why it was stopped (`why`), and `on_card` (set
+    once its run ended and waits on the user's answer on a file it wrote)."""
 
     run_id: str
     cid: str
@@ -106,12 +111,15 @@ class Check:
 
 
 class ProofLaterMixin:
+    """A turn's whole test suite as a check of its own that may go on after the answer."""
+
     @staticmethod
     def _still_failing(session, run_id: str) -> list[Row]:
-        """N1: a turn that changed nothing, right after one whose checks ended failing: those rows
-        said again - all Fix it reads -, never a turn with nothing to press. Not while work kept
-        out ("not_taken") waits, nor with this chat's checks off now, nor once the turn they came
-        from is undone - N10: found back through the turns that said them again.
+        """The failing rows of an earlier turn, said again at the end of a turn that changed
+        nothing - all Fix it reads -, so the turn does not end with nothing to press. They are
+        the rows the chat's previous turn said; the turn they come from is found back through the
+        turns that said them again. Empty where the chat's checks are off now, where work kept
+        out ("not_taken") has not been taken in, or where the turn they come from is undone.
         shortcut: back through at most 50 turns; past them nothing is carried."""
         mine = session.get_one(Run, run_id)
         if not proof.checks_of(session, session.get_one(Conversation, mine.conversation_id)).on:
@@ -171,9 +179,15 @@ class ProofLaterMixin:
     async def _all_tests(
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
     ) -> list[tuple[TestRun, str]]:
-        """Each test command's row in `held`; the failed ones, with their output. Where the
-        suite may go on after the answer: the related tests first, then the whole suite - which
-        stops holding the answer at once after them, else after DETACH_SECONDS."""
+        """Run the end check's test commands: each one's row goes into `held.rows`, and the
+        failed runs come back with their output. Where the suite may go on after the answer
+        (`_may_go_on`, and nothing in the turn waits for the check's own result: a hand-off waits
+        for its verdict, run_checks for its answer), an earlier run of the same command in the
+        project that went on over an older state of the project is ended first, and the related
+        tests run first (`_related_first`): where one fails, only those come back and a row says
+        the whole suite is held. Otherwise the whole suite runs, and it stops holding the answer
+        at once after related tests that passed, else after DETACH_SECONDS. Where the user
+        stopped the check, each run is a row of "not run"."""
         # (J: a hand-off waits for its verdict; run_checks, for its answer)
         later = self._may_go_on(ctx) and not (held.judging or held.asked_call)
         project_id, mine = self._project_id(ctx), {(run.command, run.cwd) for run in runs}
@@ -204,9 +218,9 @@ class ProofLaterMixin:
     async def _related_first(
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
     ) -> tuple[list[tuple[TestRun, str]], bool]:
-        """The tests related to the turn's changes, for each command that can name them - not
-        for a whole run that stands on record, nor a named one that still needs its card (one
-        card a command). The failed ones; and whether any passed."""
+        """The tests related to the turn's changes, for each command that can name them - not for
+        a whole run that stands on record, nor a named one that still needs its card (one card a
+        command). The failed ones; and whether any passed."""
         failed, passed = [], False
         paths = [one.path for one in held.changes if one.in_project]
         root = self._ws(ctx).root
@@ -230,13 +244,16 @@ class ProofLaterMixin:
 
     @staticmethod
     def _unrun(run: TestRun) -> tuple[Row, str]:
+        """The row, and empty output, of a run left unrun because the user stopped the check."""
         return proof.row("tests", "not_run", proof.NOT_RUN.format(why=YOU_STOPPED), run.command), ""
 
     async def _go_on_tests(
         self: "AgentRunner", ctx: Ctx, run: TestRun, held: "Proof", until: float
     ) -> tuple[Row, str]:
-        """A whole suite that may go on after the answer: never cut at the answer's wait, nor
-        left unrun for being slow - one that was slow before goes on at once."""
+        """A whole suite that may go on after the answer: it is never left unrun for being slow,
+        as a run the turn waits on is. `until` is when the answer stops waiting for it
+        (`time.monotonic()`); a suite that was too slow before (`proof.too_slow`) goes on at
+        once. Where the run may not happen (`_may_run_tests`) the row says why."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             slow = project is not None and proof.too_slow(session, project.id, run, DETACH_SECONDS)
@@ -248,6 +265,7 @@ class ProofLaterMixin:
         )
 
     def _project_id(self: "AgentRunner", ctx: Ctx) -> str:
+        """The id of the chat's project; "" for a chat with none."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             return project.id if project is not None else ""
@@ -261,12 +279,13 @@ class ProofLaterMixin:
         self: "AgentRunner", ctx: Ctx, at: datetime, since: float
     ) -> dict[str, Written]:
         """What others wrote in the project after a test run of KOLONİ's started there (`at`;
-        `since`, monotonic) - recorded changes of any turn (written, taken in, taken back) and
-        KOLONİ's own writes (`seen_in_project`) - by path (casefolded): never that run's to take
-        back while a path holds what one left (review B1; by the bytes, round 2); written over
-        by the tests, put back to what the last of them left (round 3).
-        shortcut: a file the user edits by hand meanwhile is on no record: taken back, kept
-        aside (`_keep_aside`); look at the files' times if that is ever met."""
+        `since`, monotonic): recorded changes of any turn (written, taken in, taken back) and
+        KOLONİ's own writes (`seen_in_project`), by path (casefolded), as `Written`: the digest
+        of what each left and, where known, the bytes the last of them left. A path that holds
+        what one of them left is never the run's to take back; one the tests wrote over is put
+        back to what the last of them left.
+        shortcut: a file the user edits by hand meanwhile is on no record: taken back, kept aside
+        (`_keep_aside`); look at the files' times if that is ever met."""
         folder = str(Path(ctx.folder).resolve())
         found: dict[str, list[tuple[datetime, bytes | None, bool]]] = {}
         for (where, rel), (when, made, held, known) in self._seen_writes.items():
@@ -290,8 +309,8 @@ class ProofLaterMixin:
         }
 
     def _on_file_card(self: "AgentRunner", call_id: str) -> None:
-        """CL-316: the check whose run (its call) ended and now waits on the user's answer on a
-        file it wrote - its row says so, and stops counting (`_go_on_later`)."""
+        """Mark the check of call `call_id` as waiting on the user's answer: its run ended, and a
+        file it wrote is on a card. Its row then says so and its clock stops (`_go_on_later`)."""
         for check in list(self._checks.values()):
             if check.call_id == call_id and not check.on_card.done():
                 check.on_card.set_result(None)
@@ -304,7 +323,7 @@ class ProofLaterMixin:
 
     def checks_in(self: "AgentRunner", project_id: str) -> str | None:
         """Why a project is not deleted now: a test run of KOLONİ's in it runs, or waits for the
-        machine - it would start later in a folder no longer KOLONİ's."""
+        machine - it would start later in a folder no longer KOLONİ's. None: none does."""
         return (
             BUSY_HERE
             if any(
@@ -322,9 +341,11 @@ class ProofLaterMixin:
         later: float | None,
         start: Callable[[Check], Awaitable[tuple[Row, str]]],
     ) -> tuple[Row, str]:
-        """Run `start` as a check of its own: waited for to its end where `later` is None; else
-        past its card, then `later` seconds - still running then, it goes on after the answer.
-        Stopped by the user meanwhile: its row says so, and the turn goes on."""
+        """Run `start` as a check of its own, and return its row and output. Where `later` is
+        None the turn waits for it to its end; else it waits until the run is past its card, then
+        `later` more seconds, and a run still going then goes on after the answer
+        (`_go_on_later`: its row, no output). Where the user stopped it meanwhile, the row says
+        so and the turn goes on."""
         check = Check(
             ctx.run_id,
             ctx.cid,
@@ -345,8 +366,10 @@ class ProofLaterMixin:
 
     @staticmethod
     async def _waited(task: asyncio.Future, started: asyncio.Future, later: float | None) -> bool:
-        """Whether `task` ended while its turn waited. Never left before its card is answered:
-        a card of a turn that is over would set it waiting again. Stop meanwhile stops it too."""
+        """Whether `task` ended while its turn waited for it: with `later` None, to its end; else
+        until it is past its card (`started`) - a card of a turn that is over would set the turn
+        waiting again - and then `later` more seconds. If the turn is cancelled meanwhile, the
+        task is cancelled too."""
         try:
             if later is None:
                 await asyncio.wait({task})
@@ -361,8 +384,9 @@ class ProofLaterMixin:
 
     @staticmethod
     def _stopped_row(check: Check, command: str | None) -> Row:
-        """Its row once stopped: by the user, at how long it had run from its start (as its
-        row's clock counts) - or before it started; else why."""
+        """The row of a stopped check, saying why (`check.why`, else `proof.STOPPED`). Stopped by
+        the user: how long it had run from its start (as its row's clock counts), or that it had
+        not started."""
         went = check.going.result() if check.going.done() else None
         why = check.why or proof.STOPPED
         why = BY_YOU_EARLY if why == BY_YOU and went is None else why
@@ -383,9 +407,9 @@ class ProofLaterMixin:
         held: "Proof",
     ) -> Row:
         """The row of a whole suite that goes on after the answer: waiting for the machine, then
-        running (its clock from when it started), then as it ended - each written where it is
+        running (its clock from when it started), then as it ended, each written where the row is
         (`_checked_update`). Kept in `_telling`: KOLONİ closing ends it. What it writes of
-        standing files is taken back as it ends with no card, its turn untouched (review B2)."""
+        standing files is taken back as it ends with no card, its turn untouched."""
         check.later = True  # (from here on its look at standing files asks nothing: `over`)
         self._telling.add(task)
         task.add_done_callback(self._telling.discard)
@@ -436,11 +460,14 @@ class ProofLaterMixin:
         held: "Proof",
         run: TestRun,
     ) -> None:
-        """A suite gone on after its answer is over: its row as it ended. Ended by KOLONİ
-        closing: nothing here - the next start says so (`proof.settle_running`).
+        """A suite gone on after its answer is over: its row is written as it ended
+        (`_later_row`), with the rows of the comparison to the last green run (`_green_later`),
+        of its coverage report (`_coverage_later`) and those the check collected itself
+        (`check.after`). Ended by KOLONİ closing: nothing is written - the next start says so
+        (`proof.settle_running`). A row that cannot be written is logged and fails nothing.
         shortcut: a lint line gone on after the answer that fails only where it failed before is
-        not told apart (S7 / CL-336 M run in the turn only): its row offers Fix it, nothing starts
-        by itself; run `_lint_before` here too if that is seen to mislead."""
+        not told apart (`_lint_before` runs in the turn only): its row offers Fix it, nothing
+        starts by itself; run `_lint_before` here too if that is seen to mislead."""
         if done.cancelled() and self._closing:
             return
         try:
@@ -481,10 +508,11 @@ class ProofLaterMixin:
     def _green_later(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ended: Row
     ) -> list[Row]:
-        """R, second round: a whole suite gone on after the answer that passed is held to the
-        project's last green run as one in the turn is (`_green`) - what it says goes under it on
-        the turn's Checked (a drop of the turn's: failed, offering Fix it, the green state where
-        it was); a pass on what changed while it ran (a note) is held to nothing."""
+        """Hold a whole suite gone on after the answer, if it passed, to the project's last green
+        run as one in the turn is (`_green`), and return what that says: it goes under the
+        suite's row on the turn's Checked (a drop that is the turn's: a failed row offering Fix
+        it, the green state left where it was). A pass on what changed while it ran (a note) is
+        held to nothing."""
         if ended["state"] != "passed" or not ended.get("counts"):
             return []
         before = len(held.rows)
@@ -493,6 +521,9 @@ class ProofLaterMixin:
         return said
 
     def _later_row(self: "AgentRunner", check: Check, made: Row, done: asyncio.Future) -> Row:
+        """The row of a suite gone on after the answer, as it ended: stopped, not started (with
+        the error), or its own row - where the project changed while it ran, with a note of that,
+        and a pass becomes a note."""
         if done.cancelled():
             return self._stopped_row(check, made["command"])
         if (exc := done.exception()) is not None:
@@ -551,6 +582,8 @@ class ProofLaterMixin:
         self.bus.emit(check.cid, check.run_id, "message.completed", payload)
 
     def _end_checks(self: "AgentRunner", which: Callable[[Check], bool], why: str) -> bool:
+        """End the checks `which` picks that still run, with `why` as their reason; whether any
+        did."""
         found = [task for task, one in self._checks.items() if which(one) and not task.done()]
         for task in found:
             self._checks[task].why = why
@@ -558,9 +591,10 @@ class ProofLaterMixin:
         return bool(found)
 
     def stop_check(self: "AgentRunner", run_id: str) -> bool:
-        """ "Stop this check" (plan decision 17): the turn's test runs that run now - its related
-        tests while the answer waits, or its whole suite gone on after it - are stopped; what
-        finished stays, and the rest of the turn's runs are not started. False: none runs."""
+        """The user's "Stop this check": the turn's test runs that run now - its related tests
+        while the answer waits, or its whole suite gone on after it - are stopped; what finished
+        stays, and the rest of the turn's runs are not started. KOLONİ's own looks that run now
+        are stopped too (`_stop_looks`). False: none ran."""
         stopped = self._end_checks(lambda one: one.run_id == run_id, BY_YOU)
         # (try_changes_together's pass while it runs - a Proof of its own: `TogetherMixin` - and
         # then that one alone: the turn's, of an earlier run_checks, goes on to its end gate)
@@ -570,6 +604,6 @@ class ProofLaterMixin:
         return self._stop_looks(run_id) or stopped  # (S3: KOLONİ's looks that run now too)
 
     def stop_later(self: "AgentRunner", cid: str | None = None) -> None:
-        """The test runs gone on after their turns - of chat `cid`, or every one: Stop
-        everything, a chat put away."""
+        """Stop the suites gone on after their turns: those of chat `cid`, or every one (None):
+        Stop everything, a chat put away."""
         self._end_checks(lambda one: one.later and cid in (None, one.cid), proof.STOPPED)

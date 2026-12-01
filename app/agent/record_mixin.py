@@ -59,11 +59,16 @@ log = logging.getLogger("app.agent")
 
 
 class RecordMixin:
+    """Keeps the record of a turn: messages, tool calls, a run's status and its end, the line
+    under the answer."""
+
     # --- record keeping ------------------------------------------------------
 
     def _save_message(
         self: "AgentRunner", message_id: str, content: str, status: str, blocks: dict | None = None
     ) -> dict:
+        """Write a message's final text, status and blocks (the blocks it has where none are
+        given); returns the message as it is sent to the page."""
         with self._factory() as session:
             message = session.get(Message, message_id)
             message.content = whole(content)  # (Y1: a half of a pair alone, as it is kept)
@@ -73,6 +78,7 @@ class RecordMixin:
             return message_out(message)
 
     def _set_call(self: "AgentRunner", cid: str, call_id: str, **fields) -> None:
+        """Set fields on a tool call's record and send the call to the page."""
         with self._factory() as session:
             call = session.get(ToolCall, call_id)
             for key, value in fields.items():
@@ -205,6 +211,9 @@ class RecordMixin:
     ) -> None:
         # And a discussion that was going on: the whole run's, the one this agent opened, or one
         # of these calls - cut off ("cancelled"), or broken by an error ("failed": `_discuss_cut`).
+        """Close the discussions that were going on: the whole run's, the one this agent opened,
+        or those of the calls `calls` - cut off ("cancelled"), or with `status` broken by an
+        error ("failed": `_discuss_cut`)."""
         with self._factory() as session:
             talks = session.scalars(
                 select(Discussion)
@@ -222,6 +231,11 @@ class RecordMixin:
     def _update_run(self: "AgentRunner", run_id: str, cid: str, **fields) -> None:
         # Several agents may be waiting on the user at once: the turn waits for approval
         # until the last of them has its decision.
+        """Set fields on a run and send it to the page. Several agents may be waiting on the user
+        at once: each "waiting_approval" is counted, and the turn is "running" again only when
+        the last of them has its decision (and not while the turn is being stopped); an Away job
+        is told when it starts and stops waiting. A turn already over keeps its end's status. A
+        change of status tells the To-do list."""
         if fields == {"status": "waiting_approval"}:
             self._asking[run_id] = self._asking.get(run_id, 0) + 1
             if run_id in self._away_jobs:  # (after what it waits for is on record)
@@ -256,16 +270,16 @@ class RecordMixin:
                 announce(self._factory, self.bus, project_id, "backlog.changed")
 
     def _roles_not_opened(self: "AgentRunner", run_id: str, cid: str, ctx: Ctx) -> None:
-        """K-lead-andigi-rol (R114), B-331: a Lead's answer that claims a role's work
-        ("Reviewer confirmed the change", "I asked Tester to run it") while no agent of that
-        role was opened this turn gets one line of KOLONİ's own under it - a "koloni" message,
-        which no agent is given - so the user is not told of a check that was not made. Role
-        names as whole words, whatever their case; not Lead. A bare mention, a list of roles,
-        a could / would / can / will, or a line ending with "?" is no claim - nor what stands in
-        a table row, a quote (">") or code (fenced, or inline), which is not the Lead's own word.
-        shortcut: English only - the name then a past-tense verb in the same sentence, or
-        "I asked / had / opened / let / got" before it; a claim worded otherwise is missed
-        (better than noise) - add its words where a line is seen to mislead."""
+        """An Orchestrator's answer that claims a role's work ("Reviewer confirmed the change",
+        "I asked Tester to run it") while no agent of that role was opened this turn gets one
+        line of KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
+        is not told of a check that was not made. Role names as whole words, whatever their case;
+        not the Orchestrator's own role. A bare mention, a list of roles, a could / would / can /
+        will, or a line ending with "?" is no claim - nor what stands in a table row, a quote
+        (">") or code (fenced, or inline), which is not the Orchestrator's own word.
+        shortcut: English only - the name then a past-tense verb in the same sentence, or "I
+        asked / had / opened / let / got" before it; a claim worded otherwise is missed (better
+        than noise) - add its words where a line is seen to mislead."""
         did = (
             r"\b(?:confirmed|checked|reviewed|tested|verified|found|reported|approved|agreed"
             r"|said|wrote|fixed|ran|looked|finished|done|(?:has|have|had) \w+e[dn])\b"
@@ -308,8 +322,8 @@ class RecordMixin:
         )
 
     def _closed_not_opened(self: "AgentRunner", run_id: str, cid: str | None) -> None:
-        """B-385: at the turn's end, however it ended, the user is told of each role refused on
-        a model closed to agents that was never opened after all (`_closed_said`)."""
+        """At the turn's end, however it ended, tell the user of each role refused on a model
+        closed to agents that was never opened after all (`_closed_said`)."""
         said = self._closed_said.pop(run_id, None)
         if not said or cid is None:
             return
@@ -327,8 +341,9 @@ class RecordMixin:
                 self._koloni_line(cid, run_id, text)
 
     def _koloni_line(self: "AgentRunner", cid: str, run_id: str, text: str) -> None:
-        """A line of KOLONİ's own in the chat - a "koloni" message, which no agent is given - once
-        a turn for the same words (B-385: an agent refused on a model closed to agents)."""
+        """A line of KOLONİ's own in the chat - a "koloni" message, which no agent is given -
+        once a turn for the same words (an agent refused on a model closed to agents, a role not
+        opened)."""
         with self._factory() as session:
             if session.scalar(
                 select(Message.id)
@@ -345,10 +360,10 @@ class RecordMixin:
     def _say_landed(
         self: "AgentRunner", cid: str, run_id: str, due: bool, again: bool = False
     ) -> None:
-        """B-205: where the turn's work is, under the Lead's answer - a "landed" message of
+        """Say where the turn's work is, under the Orchestrator's answer - a "landed" message of
         KOLONİ's own, from the records (`merge.landed`), which no agent is given. Nothing said
-        where not `due`, nor for a turn that changed no file. `again` (N3): its kept copy taken
-        in or discarded after the turn (`_decide_kept`) - the line it said, written anew; none
+        where not `due`, nor for a turn that changed no file. `again`: its kept copy was taken in
+        or discarded after the turn (`_decide_kept`) - the line it said is written anew; none
         where it said none."""
         if not due:
             return
@@ -371,18 +386,18 @@ class RecordMixin:
         self.bus.emit(cid, run_id, "message.completed", payload)
 
     def _kept_said(self: "AgentRunner", ctx: Ctx, payloads: list[tuple[str, dict]]) -> None:
-        """A kept copy decided (`_decide_kept`): its events, and its turn's line of where its work
-        is, written anew (N3: never "Not in the project yet" beside work taken in)."""
+        """A kept copy was decided (`_decide_kept`): send its events, and write its turn's line
+        of where its work is anew (never "Not in the project yet" beside work taken in)."""
         for kind, payload in payloads:
             self.bus.emit(ctx.cid, ctx.run_id, kind, payload)
         self._say_landed(ctx.cid, ctx.run_id, True, again=True)
 
     async def _git_after(self: "AgentRunner", run_id: str, cid: str, root: Path | None) -> None:
-        """What the turn did to the project's git, against how it began (slice 70), said in
-        the chat as a line of KOLONİ's own - a "git" message, which no agent is given -
-        where there is something to say (`git.turn_note`).
-        shortcut: another chat's turn in the project, or the user's own hand, at the same
-        time is taken for this turn's doing; tell them apart if users are misled by it."""
+        """Say what the turn did to the project's git, against how it began, in the chat as a
+        line of KOLONİ's own - a "git" message, which no agent is given - where there is
+        something to say (`git.turn_note`).
+        shortcut: another chat's turn in the project, or the user's own hand, at the same time is
+        taken for this turn's doing; tell them apart if users are misled by it."""
         before = self._git_at.get(run_id)
         if before is None or root is None:
             return
@@ -434,8 +449,16 @@ class RecordMixin:
     def _finish(
         self: "AgentRunner", run_id: str, cid: str, status: str, error: str | None
     ) -> list[str]:
-        """The turn on record as over, and what follows at once. The backlog tasks it
-        moved, or whose turn stopped the backlog working itself (`backlog.turn_ended`)."""
+        """Put the turn on record as over, with `status` and `error`, and do what follows at
+        once: the chat is marked updated, and seen where it is on screen as the turn ends; the
+        To-do task it worked on moves (`backlog.turn_ended`) and an Away job's turn ends
+        (`away.turn_ended`); what was said in the turn is indexed for recall
+        (`app.memory.earlier`; where that cannot be written the turn ends all the same and is
+        indexed at the next start); its agents are closed and a note of where the work stands is
+        written (`_continuation_note`); the events go out; then the user's own message queued
+        behind the turn starts (`start_next`) and - not while KOLONİ closes, nor after a side of
+        a comparison - a night's next job and the chats' queues of To-do tasks go on. Returns the
+        backlog tasks it moved, or whose turn stopped the backlog working itself."""
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
@@ -487,10 +510,11 @@ class RecordMixin:
 
     @staticmethod
     def _still_waiting(session, cid: str, run_id: str | None, but: str | None = None) -> list[str]:
-        """G7: what waits for the user, as it stands now: the questions of turn `run_id` nobody
-        answered - not KOLONİ's card under no call, its model slow (K-yavas): moot once closed -
-        and, of any turn of the chat but `but`, a plan still to decide on and a kept copy still to
-        take in or discard. What somebody wrote is quoted (`board.said`)."""
+        """What waits for the user, as it stands now, one line each: the questions of turn
+        `run_id` nobody answered - not KOLONİ's own card under no call (such as the one about a
+        slow model), which is moot once closed - and, of any turn of the chat but `but`, a plan
+        still to decide on and a kept copy still to take in or discard. What somebody wrote is
+        quoted (`board.said`)."""
         names = dict(
             session.execute(
                 select(Agent.id, Agent.name)
@@ -539,11 +563,12 @@ class RecordMixin:
         return waits
 
     def _continuation_note(self: "AgentRunner", run_id: str, cid: str) -> None:
-        """G7: as a turn ends, KOLONİ notes where the work stands, from its records and with no
-        model (`board.continuation`), on the turn's notebook - past its limits: it is KOLONİ's,
-        not an agent's. Only a turn of the user's own message says what they asked.
-        shortcut: a turn a restart cut off (`recover_interrupted`) gets none, and the next Lead
-        is told nothing of it; write one there if that is missed."""
+        """As a turn ends, KOLONİ notes where the work stands, from its records and with no model
+        (`board.continuation`), on the turn's notebook - past its limits: it is KOLONİ's, not an
+        agent's. Only a turn of the user's own message that did not complete says what they
+        asked.
+        shortcut: a turn a restart cut off (`recover_interrupted`) gets none, and the next
+        Orchestrator is told nothing of it; write one there if that is missed."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             agents = session.scalars(
