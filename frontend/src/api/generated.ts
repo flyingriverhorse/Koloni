@@ -5820,7 +5820,10 @@ export interface components {
             /** Prefix */
             prefix: string;
         };
-        /** AllowedHostIn */
+        /**
+         * AllowedHostIn
+         * @description Allow a web host (or a site for the agent's browser) without asking.
+         */
         AllowedHostIn: {
             /**
              * Ask First
@@ -5862,14 +5865,17 @@ export interface components {
             /** Project Id */
             project_id: string | null;
         };
-        /** AnswerIn */
+        /**
+         * AnswerIn
+         * @description The user's answer to a question card.
+         */
         AnswerIn: {
             /** Answer */
             answer: string;
         };
         /**
          * AnswerLanguage
-         * @description K-cevap-dili: the language every agent writes in, one setting of the whole app; null is
+         * @description The language every agent writes in, one setting of the whole app; null is
          *     Auto (`memory.answer_in`).
          */
         AnswerLanguage: {
@@ -6111,7 +6117,10 @@ export interface components {
              */
             remember_line: boolean;
         };
-        /** AskFirstIn */
+        /**
+         * AskFirstIn
+         * @description Whether a site's rule asks first (`ask_first`).
+         */
         AskFirstIn: {
             /** Ask First */
             ask_first: boolean;
@@ -6131,7 +6140,7 @@ export interface components {
         };
         /**
          * AttachmentOut
-         * @description A file the user added to a message (slice 85b).
+         * @description A file the user added to a message.
          */
         AttachmentOut: {
             /** Conversation Id */
@@ -6737,7 +6746,10 @@ export interface components {
             /** Running */
             running: number;
         };
-        /** BoardPostIn */
+        /**
+         * BoardPostIn
+         * @description A note the user adds to the shared notebook.
+         */
         BoardPostIn: {
             /** Content */
             content: string;
@@ -6923,7 +6935,10 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
-        /** CategoryIn */
+        /**
+         * CategoryIn
+         * @description A new role category: its name and colour.
+         */
         CategoryIn: {
             /**
              * Colour
@@ -6933,7 +6948,10 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** CategoryOrder */
+        /**
+         * CategoryOrder
+         * @description The new order of all the categories, by key.
+         */
         CategoryOrder: {
             /** Order */
             order: string[];
@@ -6950,7 +6968,10 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** CategoryPatch */
+        /**
+         * CategoryPatch
+         * @description Changes to a category; each field left out is kept.
+         */
         CategoryPatch: {
             /** Colour */
             colour?: ("violet" | "amber" | "green" | "blue" | "rose" | "teal" | "brown" | "olive") | null;
@@ -6984,7 +7005,7 @@ export interface components {
         };
         /**
          * ChatRulesOut
-         * @description What runs without asking in one chat of a project (the Project page's, 0.1.11).
+         * @description What runs without asking in one chat of a project (the Project page's).
          */
         ChatRulesOut: {
             /** Commands */
@@ -7149,7 +7170,10 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** CiApproveIn */
+        /**
+         * CiApproveIn
+         * @description The user's approval of the offer Run these, named by `offer`: only it is approved.
+         */
         CiApproveIn: {
             /** Offer */
             offer: string;
@@ -7176,7 +7200,10 @@ export interface components {
             /** Script */
             script: string;
         };
-        /** CommandOut */
+        /**
+         * CommandOut
+         * @description One command record as the API gives it, with its card's wording.
+         */
         CommandOut: {
             /** Agent Id */
             agent_id: string;
@@ -7261,7 +7288,10 @@ export interface components {
             /** Run Id */
             run_id: string;
         };
-        /** CompareIn */
+        /**
+         * CompareIn
+         * @description Ask the same message of two models side by side: exactly two `sides`.
+         */
         CompareIn: {
             /** Content */
             content: string;
@@ -7342,7 +7372,10 @@ export interface components {
             /** Run Ids */
             run_ids: string[];
         };
-        /** ConversationIn */
+        /**
+         * ConversationIn
+         * @description A new chat: as `NewChatIn`, and the folder (`project_id`) it is made in; none: plain.
+         */
         ConversationIn: {
             /** Lead Auto */
             lead_auto?: boolean | null;
@@ -7475,8 +7508,9 @@ export interface components {
         };
         /**
          * ConversationPatch
-         * @description 0.1.11: who changes the files, when a sub-agent asks, while you're away (the app's) and the
-         *     sub-agent limits (its project's) are no chat's own: sent here, refused.
+         * @description A chat's changes (a field left out is kept). Who changes the files, when a sub-agent asks,
+         *     while you're away (the app's) and the sub-agent limits (its project's) are no chat's own:
+         *     sent here, refused.
          */
         ConversationPatch: {
             /** After Change */
@@ -7541,7 +7575,7 @@ export interface components {
         };
         /**
          * ConversationsDeleteIn
-         * @description Archived conversations to delete (slice 76); the page sends more in parts of 500.
+         * @description Archived conversations to delete (at most 500); the page sends more in parts.
          */
         ConversationsDeleteIn: {
             /** Ids */
@@ -7844,7 +7878,7 @@ export interface components {
         };
         /**
          * DiagramPictureIn
-         * @description K-drawio: the user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
+         * @description The user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
          *     diagram at `path`, base64; it is written beside it, by its name.
          */
         DiagramPictureIn: {
@@ -7903,7 +7937,10 @@ export interface components {
             /** Topic */
             topic: string;
         };
-        /** DiscussionPostIn */
+        /**
+         * DiscussionPostIn
+         * @description A post the user adds to a discussion.
+         */
         DiscussionPostIn: {
             /** Content */
             content: string;
@@ -7935,7 +7972,7 @@ export interface components {
         };
         /**
          * DisposableOut
-         * @description Coordination §4: what of a command KOLONİ found disposable ("build folder dist; branch
+         * @description What of a command KOLONİ found disposable ("build folder dist; branch
          *     old"), and whether it ran without a card for that (`unasked`).
          */
         DisposableOut: {
@@ -7958,7 +7995,7 @@ export interface components {
         };
         /**
          * ExperimentalClis
-         * @description 0.1.8: whether the Models page offers what is experimental - agy, and Codex run one step
+         * @description Whether the Models page offers what is experimental - agy, and Codex run one step
          *     at a time (`providers.EXPERIMENTAL_FLAG`). Off by default; a provider already set so runs.
          */
         ExperimentalClis: {
@@ -7977,13 +8014,16 @@ export interface components {
         };
         /**
          * FileChangeDiffOut
-         * @description A change's diff with the whole file around it: read when a fold is opened (slice 42a).
+         * @description A change's diff with the whole file around it: read when a fold is opened.
          */
         FileChangeDiffOut: {
             /** Diff */
             diff: string;
         };
-        /** FileChangeOut */
+        /**
+         * FileChangeOut
+         * @description One file change of a turn, with its diff and where it stands (`status`).
+         */
         FileChangeOut: {
             /** Additions */
             additions: number;
@@ -8033,7 +8073,7 @@ export interface components {
         };
         /**
          * FileHistoryOut
-         * @description One of the last works on a file of the project (K-devir-4): the agent, when, what it
+         * @description One of the last works on a file of the project: the agent, when, what it
          *     did and whether that is in the project, in `handoff._STATUS`'s words.
          */
         FileHistoryOut: {
@@ -8106,7 +8146,7 @@ export interface components {
         };
         /**
          * FindingOut
-         * @description One line of a report's Findings section (slice 84c), for the role that should take it.
+         * @description One line of a report's Findings section, for the role that should take it.
          */
         FindingOut: {
             /**
@@ -8131,7 +8171,7 @@ export interface components {
         };
         /**
          * FolderBrowseOut
-         * @description One folder for the folder picker (slice 86a), as it really is.
+         * @description One folder for the folder picker, as it really is.
          */
         FolderBrowseOut: {
             /** Entries */
@@ -8191,7 +8231,10 @@ export interface components {
              */
             mode: "add" | "ask";
         };
-        /** GeminiSayIn */
+        /**
+         * GeminiSayIn
+         * @description A text to be read aloud with Gemini.
+         */
         GeminiSayIn: {
             /** Style */
             style?: string | null;
@@ -8200,7 +8243,10 @@ export interface components {
             /** Voice */
             voice?: string | null;
         };
-        /** GeminiVoiceIn */
+        /**
+         * GeminiVoiceIn
+         * @description Changes to the Gemini voice settings; None keeps a value, "" removes a saved key or style.
+         */
         GeminiVoiceIn: {
             /** Api Key */
             api_key?: string | null;
@@ -8213,7 +8259,7 @@ export interface components {
         };
         /**
          * GeminiVoiceOut
-         * @description Reading aloud with Gemini (slice 32e): whether a key is saved - never the key.
+         * @description Reading aloud with Gemini: whether a key is saved - never the key.
          */
         GeminiVoiceOut: {
             /** Has Key */
@@ -8233,7 +8279,7 @@ export interface components {
          *     (`behind`) - None with no commit to count from, or past the ones counted -, whether it is
          *     joined (merged into the project's branch), its worktree's folder, and its last commit:
          *     short id, subject (the repository's words) and time. `ref`: its full name, as it is asked
-         *     for (K-dallar); `remote`: a remote-tracking one, as last fetched.
+         *     for; `remote`: a remote-tracking one, as last fetched.
          */
         GitBranchOut: {
             /** Ahead */
@@ -8275,9 +8321,8 @@ export interface components {
         };
         /**
          * GitChangeOut
-         * @description A file changed in the working tree and not committed, for the Workspace's Changes tab
-         *     (K-degisenler): its path from the project, and git's letter - M, A, D, R (by its new
-         *     path), ? untracked.
+         * @description A file changed in the working tree and not committed, for the Workspace's Changes tab: its
+         *     path from the project, and git's letter - M, A, D, R (by its new path), ? untracked.
          */
         GitChangeOut: {
             /** Path */
@@ -8434,10 +8479,9 @@ export interface components {
         };
         /**
          * GitOut
-         * @description The project's git, read only (slice 70): its branch ("" where HEAD is on none), how
-         *     many files are changed and not committed, its worktrees and other branches, what
-         *     agents said with report_git, and whether what is taken from a copy is offered for a
-         *     commit (the project's setting).
+         * @description The project's git, read only: its branch ("" where HEAD is on none), how many files are
+         *     changed and not committed, its worktrees and other branches, what agents said with report_git,
+         *     and whether what is taken from a copy is offered for a commit (the project's setting).
          */
         GitOut: {
             /** Branch */
@@ -8637,7 +8681,7 @@ export interface components {
         };
         /**
          * GitSwitchIn
-         * @description K-dallar: the project's branch to switch to - or, `new`, to make where it stands.
+         * @description The project's branch to switch to - or, `new`, to make where it stands.
          */
         GitSwitchIn: {
             /** Name */
@@ -8717,7 +8761,7 @@ export interface components {
         };
         /**
          * HandedOut
-         * @description B-366: one of the agents whose work an agent's briefing carried (`Agent.handed_from`),
+         * @description One of the agents whose work an agent's briefing carried (`Agent.handed_from`),
          *     with its name and its chat - one of another chat too, which that chat's page does not hold.
          */
         HandedOut: {
@@ -8768,7 +8812,10 @@ export interface components {
             /** Tools Supported */
             tools_supported: boolean | null;
         };
-        /** HeldFixIn */
+        /**
+         * HeldFixIn
+         * @description The user's answer (`reply`) to a "Not taken in" row's question, for its kept copy.
+         */
         HeldFixIn: {
             /** Merge Id */
             merge_id: string;
@@ -9010,9 +9057,9 @@ export interface components {
         };
         /**
          * Knowledge
-         * @description K-uzman: what an expert knows - each source an http(s) address, a path in the project
+         * @description What an expert knows - each source an http(s) address, a path in the project
          *     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-         *     `app.knowledge.checked`; or only "code:", the project's code, scanned (K-bilgi 8).
+         *     `app.knowledge.checked`; or only "code:", the project's code, scanned.
          */
         Knowledge: {
             learn_with?: components["schemas"]["LearnWith"] | null;
@@ -9149,7 +9196,7 @@ export interface components {
         };
         /**
          * KoloniAsks
-         * @description What a folder's .koloni/settings.json may say (slice 86c): checked by this very type as
+         * @description What a folder's .koloni/settings.json may say: checked by this very type as
          *     it is read (`koloni.settings`), so what is shown and what is used cannot differ. A null
          *     is not one: the record holds none for these.
          */
@@ -9166,7 +9213,7 @@ export interface components {
         };
         /**
          * KoloniOut
-         * @description The folder's `.koloni/` (slice 86c), kept in git with it.
+         * @description The folder's `.koloni/`, kept in git with it.
          */
         KoloniOut: {
             asks: components["schemas"]["KoloniAsks"];
@@ -9382,7 +9429,7 @@ export interface components {
         };
         /**
          * ListedBacklogTask
-         * @description The To-do list's task a chat works on (K-backlog-sohbet).
+         * @description The To-do list's task a chat works on.
          */
         ListedBacklogTask: {
             /** Id */
@@ -9754,18 +9801,17 @@ export interface components {
         };
         /**
          * MergeBranchOut
-         * @description K-dal-takim: a line's work on its own git branch, on its way into the project's: the
-         *     branch, the one it merges into (None where git did not say), the files both changed that
-         *     git does not put together, the user's files in the way (uncommitted where the branch
-         *     changes them, or any staged), and why git did not say or merge. Merge waits while any.
-         *     D2: `resolve`, an agent may be asked to put the conflicts together (in the branch's
-         *     worktree); `way`, "pull_request" where the project's finished work goes as one;
-         *     `ask_way`, the card asks which way (the project's first finished branch with a GitHub
-         *     remote) - `pr_off`, why a pull request cannot be chosen now.
-         *     W-1: `taken_in`, whose Take in, in the folder and not committed, is among what is in the way
-         *     ((A).3); `started`, that the branch began from the user's last commit, not their folder as it
-         *     was, and why; `not_taken`, what of theirs its snapshot left out (a secret, a link) - both said,
-         *     never in the way (not in `note`, which the card counts so).
+         * @description A line's work on its own git branch, on its way into the project's: the branch, the one it
+         *     merges into (None where git did not say), the files both changed that git does not put
+         *     together, the user's files in the way (uncommitted where the branch changes them, or any
+         *     staged), and why git did not say or merge. Merge waits while any. `resolve`: an agent may be
+         *     asked to put the conflicts together (in the branch's worktree); `way`: "pull_request" where
+         *     the project's finished work goes as one; `ask_way`: the card asks which way (the project's
+         *     first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
+         *     chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
+         *     the way; `started`: that the branch began from the user's last commit, not their folder as it
+         *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
+         *     said, never in the way (not in `note`, which the card counts so).
          */
         MergeBranchOut: {
             /** Ask Way */
@@ -9825,7 +9871,7 @@ export interface components {
          * @description For each file whose two sides clash, by its path: whose is taken ("agent" or "project").
          *     `shown`: of Apply, each file the card showed, by path, as its `shown` - one not as the card has
          *     it now, and nothing is taken; None (a Take in that shows no files): as last shown, and choices
-         *     without it are refused. `files`: of Take in, only these (T93-01); the rest stay on the card.
+         *     without it are refused. `files`: of Take in, only these; the rest stay on the card.
          */
         MergeChoices: {
             /** Choices */
@@ -9846,7 +9892,10 @@ export interface components {
             /** Way */
             way?: ("merge" | "pull_request") | null;
         };
-        /** MergeCommitIn */
+        /**
+         * MergeCommitIn
+         * @description The message of the commit of the files taken in, and with or without git's hooks.
+         */
         MergeCommitIn: {
             /** Hooks */
             hooks?: ("with" | "without") | null;
@@ -9855,15 +9904,14 @@ export interface components {
         };
         /**
          * MergeCommitOut
-         * @description The commit of the files that were taken: "offered" to the user, or "committed" by
-         *     their own click (`sha`) - or "not_offered", with why as its `message` (the project is
-         *     a subfolder of a repository). `holds`: of a made commit, what `git show --stat` says it
-         *     holds; None before it is made, and where git did not say. `asks`: what of git's own an
-         *     agent changed in the turn ("hooks", "config") - the commit waits for the user to say
-         *     with them or without (K-yazma-denetimi); None: nothing is asked. `notes`: of a made
-         *     commit, what did not go in as the agent's change alone, a sentence each - a file that
-         *     went in whole, one left out and why, what a commit hook changed, an index git would not
-         *     set (`git.commit`).
+         * @description The commit of the files that were taken: "offered" to the user, or "committed" by their own
+         *     click (`sha`) - or "not_offered", with why as its `message` (the project is a subfolder of a
+         *     repository). `holds`: of a made commit, what `git show --stat` says it holds; None before it is
+         *     made, and where git did not say. `asks`: what of git's own an agent changed in the turn
+         *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
+         *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
+         *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
+         *     would not set (`git.commit`).
          */
         MergeCommitOut: {
             /** Asks */
@@ -10016,7 +10064,10 @@ export interface components {
             /** Topic Id */
             topic_id?: string | null;
         };
-        /** MessageOut */
+        /**
+         * MessageOut
+         * @description One message of a chat as the API gives it; `role` says whose it is.
+         */
         MessageOut: {
             /** Agent Id */
             agent_id: string | null;
@@ -10418,7 +10469,10 @@ export interface components {
             /** Whole Env */
             whole_env: boolean;
         };
-        /** PartTestIn */
+        /**
+         * PartTestIn
+         * @description The user's test command for one part of the project map (`path`); empty means no test.
+         */
         PartTestIn: {
             /** Command */
             command: string;
@@ -10520,7 +10574,10 @@ export interface components {
             /** Stage Id */
             stage_id: string;
         };
-        /** PlanApproveIn */
+        /**
+         * PlanApproveIn
+         * @description The user's approval of a plan; `text` is the plan as they edited it.
+         */
         PlanApproveIn: {
             /**
              * Over Budget
@@ -10548,7 +10605,10 @@ export interface components {
             /** Why */
             why?: string | null;
         };
-        /** PlanRejectIn */
+        /**
+         * PlanRejectIn
+         * @description The user turning a plan down, with an optional reason (`why`).
+         */
         PlanRejectIn: {
             /** Why */
             why?: string | null;
@@ -10685,7 +10745,7 @@ export interface components {
         };
         /**
          * ProjectEntryOut
-         * @description One file or folder of a project's tree, in the Files window (slice 42c).
+         * @description One file or folder of a project's tree, in the Files window.
          */
         ProjectEntryOut: {
             /**
@@ -10712,7 +10772,10 @@ export interface components {
             /** Too Large */
             too_large: boolean;
         };
-        /** ProjectIn */
+        /**
+         * ProjectIn
+         * @description Open an existing folder (`root_path`) as a project, with an optional `name`.
+         */
         ProjectIn: {
             /** Name */
             name?: string | null;
@@ -10866,7 +10929,8 @@ export interface components {
         };
         /**
          * ProjectPatch
-         * @description 0.1.11: an app setting (`PATCH /api/settings`) sent here is refused, not dropped unsaid.
+         * @description A project's changes (a field left out is kept). An app setting (`PATCH /api/settings`)
+         *     sent here is refused, not dropped unsaid.
          */
         ProjectPatch: {
             /** Also In */
@@ -11139,7 +11203,7 @@ export interface components {
         };
         /**
          * QueuedOnOut
-         * @description The provider an agent stands in line for (K-paralel-saglayici): its agents at work in
+         * @description The provider an agent stands in line for: its agents at work in
          *     the whole app, and the most it lets work at once.
          */
         QueuedOnOut: {
@@ -11192,8 +11256,7 @@ export interface components {
         };
         /**
          * RecipeBranchStep
-         * @description A step of a group's branch on the strip (K-tarif-kol); stopped: another branch was done
-         *     first.
+         * @description A step of a group's branch on the strip; `stopped`: another branch was done first.
          */
         RecipeBranchStep: {
             /** Name */
@@ -11936,7 +11999,10 @@ export interface components {
             /** Step */
             step: boolean;
         };
-        /** RunOut */
+        /**
+         * RunOut
+         * @description One turn (run) as the API gives it.
+         */
         RunOut: {
             /** By User */
             by_user: boolean;
@@ -12027,14 +12093,17 @@ export interface components {
             /** Who */
             who: string;
         };
-        /** SecretIn */
+        /**
+         * SecretIn
+         * @description The value of an ask_secret card, or null for no.
+         */
         SecretIn: {
             /** Value */
             value?: string | null;
         };
         /**
          * SeenOut
-         * @description What code says outright, read as text and never run (slice 92): never that it is safe.
+         * @description What code says outright, read as text and never run never that it is safe.
          */
         SeenOut: {
             /** Addresses */
@@ -12056,7 +12125,10 @@ export interface components {
             /** Whole Env */
             whole_env: boolean;
         };
-        /** SendIn */
+        /**
+         * SendIn
+         * @description Send a message still queued after a restart, now (options `over_budget`, `shown_level`).
+         */
         SendIn: {
             /**
              * Over Budget
@@ -12068,7 +12140,7 @@ export interface components {
         };
         /**
          * SharedFileOut
-         * @description A file of the teams' shared folder (K-ortak-klasor): its path in it, when last written.
+         * @description A file of the teams' shared folder: its path in it, when last written.
          */
         SharedFileOut: {
             /**
@@ -12079,7 +12151,10 @@ export interface components {
             /** Path */
             path: string;
         };
-        /** SharedPathIn */
+        /**
+         * SharedPathIn
+         * @description A path in the teams' shared folder.
+         */
         SharedPathIn: {
             /** Path */
             path: string;
@@ -12087,7 +12162,7 @@ export interface components {
         /**
          * SignOut
          * @description A count, not a judgement: the same call failed the same way, a reading call returned the
-         *     same, or (0.1.11) its message was the same, `count` times with nothing new between (`signs`).
+         *     same, or its message was the same, `count` times with nothing new between (`signs`).
          */
         SignOut: {
             /** Count */
@@ -12107,7 +12182,10 @@ export interface components {
             /** Path */
             path: string;
         };
-        /** SkillIn */
+        /**
+         * SkillIn
+         * @description Add a skill: from `folder`, `github` or an `upload` - exactly one of them.
+         */
         SkillIn: {
             /** Folder */
             folder?: string | null;
@@ -12174,7 +12252,10 @@ export interface components {
              */
             readonly version: string | null;
         };
-        /** SkillPatch */
+        /**
+         * SkillPatch
+         * @description Changes to a skill; a field left out is kept.
+         */
         SkillPatch: {
             /** Enabled */
             enabled?: boolean | null;
@@ -12283,7 +12364,7 @@ export interface components {
         };
         /**
          * SkillUpload
-         * @description A skill uploaded from the app's page (slice 45b): exactly one of them.
+         * @description A skill uploaded from the app's page: exactly one of `files` and `zip`.
          */
         SkillUpload: {
             /** Files */
@@ -12371,7 +12452,10 @@ export interface components {
             /** Style */
             style?: string | null;
         };
-        /** StageIn */
+        /**
+         * StageIn
+         * @description A new stage of a team: its name.
+         */
         StageIn: {
             /** Name */
             name: string;
@@ -12392,7 +12476,10 @@ export interface components {
             /** Together */
             together: boolean;
         };
-        /** StagePatch */
+        /**
+         * StagePatch
+         * @description Changes to a stage; a field left out is kept.
+         */
         StagePatch: {
             /** Name */
             name?: string | null;
@@ -12437,7 +12524,7 @@ export interface components {
         };
         /**
          * StepLimit
-         * @description B-398: the most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
+         * @description The most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
          *     the whole app. A role's own limit, where nearer, still holds.
          */
         StepLimit: {
@@ -12447,8 +12534,8 @@ export interface components {
         /**
          * StorageOut
          * @description What KOLONİ's own data takes on this machine, in MB: the database (its WAL too), its
-         *     backups (each migration's and update's, and the daily ones: apart, R125 - they were most of
-         *     "db"), the working copies, the log. None: not counted in time. `kept`: the copies kept for
+         *     backups (each migration's and update's, and the daily ones: counted apart from
+         *     `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
          *     the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
          *     and `kept_mb` what they take (of `copies_mb`).
          */
@@ -12585,7 +12672,10 @@ export interface components {
             /** Expect */
             expect?: ("proposed" | "added") | null;
         };
-        /** TeamIn */
+        /**
+         * TeamIn
+         * @description A new team: its name.
+         */
         TeamIn: {
             /** Name */
             name: string;
@@ -12608,7 +12698,10 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["StageOut"][];
         };
-        /** TeamPatch */
+        /**
+         * TeamPatch
+         * @description Changes to a team; each field left out is kept, null takes `default_recipe_id` away.
+         */
         TeamPatch: {
             /** Default Recipe Id */
             default_recipe_id?: string | null;
@@ -12635,7 +12728,7 @@ export interface components {
         };
         /**
          * TestLoad
-         * @description Kanıtlı bitiş S6: how many of KOLONİ's own test runs go at once, and how many test
+         * @description How many of KOLONİ's own test runs go at once, and how many test
          *     processes each may start - settings of the whole app (`proof.load_of`). Their ranges are
          *     `proof.TEST_RUNS_RANGE` and `TEST_WORKERS_RANGE`, written again here and in Settings.tsx.
          *     Sent one at a time - the one not sent stays as it is.
@@ -12737,7 +12830,10 @@ export interface components {
              */
             scope: "once" | "folder" | "ask_scripts";
         };
-        /** ToolCallOut */
+        /**
+         * ToolCallOut
+         * @description One tool call of an agent as the API gives it.
+         */
         ToolCallOut: {
             /** Agent Id */
             agent_id: string;
@@ -12799,7 +12895,10 @@ export interface components {
             /** Trigger Id */
             trigger_id: string | null;
         };
-        /** TopicPatch */
+        /**
+         * TopicPatch
+         * @description A new title for a topic.
+         */
         TopicPatch: {
             /** Title */
             title: string;
@@ -12852,11 +12951,10 @@ export interface components {
         };
         /**
          * Unattended
-         * @description B-413: a turn nobody watches ends where nothing real moved for `stuck_minutes`, and a
-         *     night's job or a To-do task's turn after `turn_hours` (`away.unattended`): settings of the
-         *     whole app. Their ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and
-         *     in Settings.tsx. Sent one at a time - the one not sent stays as it is; `turn_hours` null is
-         *     no ceiling.
+         * @description A turn nobody watches ends where nothing real moved for `stuck_minutes`, and a night's job or
+         *     a To-do task's turn after `turn_hours` (`away.unattended`): settings of the whole app. Their
+         *     ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
+         *     one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling.
          */
         Unattended: {
             /** Stuck Minutes */
@@ -12877,7 +12975,7 @@ export interface components {
         /**
          * UndoOut
          * @description A turn undone, or the conversation put back to before one - or, looked ahead, what
-         *     that would do (slice 50): the turns it takes back; the changes reverted (a path for each,
+         *     that would do: the turns it takes back; the changes reverted (a path for each,
          *     latest first), those skipped and why; the files of kept working copies turned down, and
          *     those copies, whose folders are deleted; the commands run and what else is done but not
          *     on record to take back (`stays`); and, once done, what happened meanwhile (`note`).
@@ -12948,7 +13046,7 @@ export interface components {
         };
         /**
          * ViewOut
-         * @description A file of the conversation to be seen beside the chat (slice 39, `app.views`): one
+         * @description A file of the conversation to be seen beside the chat (`app.views`): one
          *     an agent wrote, or one it put before the user with `show`.
          */
         ViewOut: {
@@ -13167,7 +13265,7 @@ export interface components {
         };
         /**
          * WorkingCopyOut
-         * @description An agent's working copy as its work goes on (slice 70): the agent whose copy it is,
+         * @description An agent's working copy as its work goes on: the agent whose copy it is,
          *     its folder while that work goes on (None after), and what it changed.
          */
         WorkingCopyOut: {

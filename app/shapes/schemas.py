@@ -32,6 +32,8 @@ class Out(BaseModel):
 
 
 class ProjectIn(BaseModel):
+    """Open an existing folder (`root_path`) as a project, with an optional `name`."""
+
     root_path: str
     name: str | None = None
 
@@ -45,7 +47,7 @@ DockerImage = Annotated[str, Field(max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z
 
 
 class KoloniAsks(TypedDict):
-    """What a folder's .koloni/settings.json may say (slice 86c): checked by this very type as
+    """What a folder's .koloni/settings.json may say: checked by this very type as
     it is read (`koloni.settings`), so what is shown and what is used cannot differ. A null
     is not one: the record holds none for these."""
 
@@ -60,7 +62,7 @@ class KoloniUseIn(BaseModel):
 
 
 class KoloniOut(BaseModel):
-    """The folder's `.koloni/` (slice 86c), kept in git with it."""
+    """The folder's `.koloni/`, kept in git with it."""
 
     # Whether its settings.json and rules.md are there and read.
     settings_kept: bool
@@ -120,8 +122,7 @@ class ChatTeamIn(BaseModel):
 
 
 class RecipeBranchStep(BaseModel):
-    """A step of a group's branch on the strip (K-tarif-kol); stopped: another branch was done
-    first."""
+    """A step of a group's branch on the strip; `stopped`: another branch was done first."""
 
     name: str
     state: Literal["done", "now", "next", "stopped"]
@@ -249,7 +250,8 @@ FolderPath = Annotated[str, Field(max_length=32767)]
 
 
 class ProjectPatch(BaseModel):
-    """0.1.11: an app setting (`PATCH /api/settings`) sent here is refused, not dropped unsaid."""
+    """A project's changes (a field left out is kept). An app setting (`PATCH /api/settings`)
+    sent here is refused, not dropped unsaid."""
 
     @model_validator(mode="before")
     @classmethod
@@ -312,7 +314,7 @@ class FolderEntry(FolderPlace):
 
 
 class FolderBrowseOut(BaseModel):
-    """One folder for the folder picker (slice 86a), as it really is."""
+    """One folder for the folder picker, as it really is."""
 
     path: str
     # From the drive's root to it, each to be opened.
@@ -338,8 +340,8 @@ class KeptCopyOut(BaseModel):
 
 class StorageOut(BaseModel):
     """What KOLONİ's own data takes on this machine, in MB: the database (its WAL too), its
-    backups (each migration's and update's, and the daily ones: apart, R125 - they were most of
-    "db"), the working copies, the log. None: not counted in time. `kept`: the copies kept for
+    backups (each migration's and update's, and the daily ones: counted apart from
+    `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
     the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
     and `kept_mb` what they take (of `copies_mb`)."""
 
@@ -425,7 +427,7 @@ class ConversationOut(Out):
 
 
 class ListedBacklogTask(BaseModel):
-    """The To-do list's task a chat works on (K-backlog-sohbet)."""
+    """The To-do list's task a chat works on."""
 
     id: str
     status: Literal["proposed", "todo", "doing", "review", "done", "blocked"]
@@ -460,12 +462,14 @@ class NewChatIn(BaseModel):
 
 
 class ConversationIn(NewChatIn):
+    """A new chat: as `NewChatIn`, and the folder (`project_id`) it is made in; none: plain."""
+
     # The folder it is made in; left out or null: none, a plain chat.
     project_id: str | None = Field(default=None, max_length=32)
 
 
 class ConversationsDeleteIn(BaseModel):
-    """Archived conversations to delete (slice 76); the page sends more in parts of 500."""
+    """Archived conversations to delete (at most 500); the page sends more in parts."""
 
     ids: list[Annotated[str, Field(max_length=32)]] = Field(min_length=1, max_length=500)
 
@@ -493,8 +497,9 @@ class ProjectDeletePreviewOut(BaseModel):
 
 
 class ConversationPatch(BaseModel):
-    """0.1.11: who changes the files, when a sub-agent asks, while you're away (the app's) and the
-    sub-agent limits (its project's) are no chat's own: sent here, refused."""
+    """A chat's changes (a field left out is kept). Who changes the files, when a sub-agent asks,
+    while you're away (the app's) and the sub-agent limits (its project's) are no chat's own:
+    sent here, refused."""
 
     @model_validator(mode="before")
     @classmethod
@@ -571,6 +576,8 @@ class PoOut(BaseModel):
 
 
 class RunOut(Out):
+    """One turn (run) as the API gives it."""
+
     id: str
     conversation_id: str
     status: RunStatus
@@ -612,6 +619,8 @@ class CompareSideIn(BaseModel):
 
 
 class CompareIn(BaseModel):
+    """Ask the same message of two models side by side: exactly two `sides`."""
+
     content: str
     sides: list[CompareSideIn] = Field(min_length=2, max_length=2)
     # The topic it goes on with, as a message's (`MessageIn`).
@@ -633,11 +642,15 @@ class CompareChoice(BaseModel):
 
 
 class CiApproveIn(BaseModel):
+    """The user's approval of the offer Run these, named by `offer`: only it is approved."""
+
     # S8: the offer Run these was shown, by its name (the row's `offer`): only it is approved.
     offer: str = Field(min_length=64, max_length=64)
 
 
 class HeldFixIn(BaseModel):
+    """The user's answer (`reply`) to a "Not taken in" row's question, for its kept copy."""
+
     # S11: the "Not taken in" row's kept copy, and the user's answer to its question.
     merge_id: str = Field(min_length=1, max_length=64)
     reply: str = Field(min_length=1, max_length=4000)
@@ -646,6 +659,8 @@ class HeldFixIn(BaseModel):
 
 
 class PlanApproveIn(BaseModel):
+    """The user's approval of a plan; `text` is the plan as they edited it."""
+
     # The plan as the user edited it; left out or empty: as it was proposed.
     text: str | None = Field(default=None, max_length=20_000)
     # The user's word to start the work though KOLONİ is over this month's budget.
@@ -655,6 +670,8 @@ class PlanApproveIn(BaseModel):
 
 
 class SendIn(BaseModel):
+    """Send a message still queued after a restart, now (options `over_budget`, `shown_level`)."""
+
     # The user's word to send it though KOLONİ is over this month's budget.
     over_budget: bool = False
     # The level the page's box showed as the user acted: a chat above it starts nothing (409).
@@ -662,6 +679,8 @@ class SendIn(BaseModel):
 
 
 class PlanRejectIn(BaseModel):
+    """The user turning a plan down, with an optional reason (`why`)."""
+
     why: str | None = Field(default=None, max_length=500)
 
 
@@ -679,11 +698,13 @@ class TopicOut(Out):
 
 
 class TopicPatch(BaseModel):
+    """A new title for a topic."""
+
     title: str = Field(max_length=200)
 
 
 class GeminiVoiceOut(BaseModel):
-    """Reading aloud with Gemini (slice 32e): whether a key is saved - never the key."""
+    """Reading aloud with Gemini: whether a key is saved - never the key."""
 
     has_key: bool
     model: str
@@ -696,6 +717,8 @@ class GeminiVoiceOut(BaseModel):
 
 
 class GeminiVoiceIn(BaseModel):
+    """Changes to the Gemini voice settings; None keeps a value, "" removes a saved key or style."""
+
     model_config = ConfigDict(extra="forbid")
     # None: as it is; "": the saved key (or manner) is removed.
     api_key: str | None = None
@@ -706,6 +729,8 @@ class GeminiVoiceIn(BaseModel):
 
 
 class GeminiSayIn(BaseModel):
+    """A text to be read aloud with Gemini."""
+
     model_config = ConfigDict(extra="forbid")
     # shortcut: 4000 characters at most (the page sends a sentence at a time); Google's own
     # limit is not on its page - upgrade if a longer one is ever needed.
@@ -715,7 +740,7 @@ class GeminiSayIn(BaseModel):
 
 
 class AttachmentOut(Out):
-    """A file the user added to a message (slice 85b)."""
+    """A file the user added to a message."""
 
     id: str
     conversation_id: str
@@ -812,6 +837,8 @@ class CheckedPass(BaseModel):
 
 
 class MessageOut(Out):
+    """One message of a chat as the API gives it; `role` says whose it is."""
+
     id: str
     conversation_id: str
     run_id: str
@@ -862,6 +889,8 @@ class MessageOut(Out):
 
 
 class ToolCallOut(Out):
+    """One tool call of an agent as the API gives it."""
+
     id: str
     run_id: str
     agent_id: str
@@ -891,12 +920,16 @@ class ToolCallDecision(BaseModel):
 
 
 class SecretIn(BaseModel):
+    """The value of an ask_secret card, or null for no."""
+
     # An ask_secret card's value (slice 91), or null for no. A shorter one would not be
     # hidden in what a command prints (`raw.spellings`).
     value: str | None = Field(default=None, min_length=MIN_SECRET, max_length=16_384)
 
 
 class FileChangeOut(BaseModel):
+    """One file change of a turn, with its diff and where it stands (`status`)."""
+
     id: str
     run_id: str
     agent_id: str
@@ -939,13 +972,13 @@ class FileChangeOut(BaseModel):
 
 
 class FileChangeDiffOut(BaseModel):
-    """A change's diff with the whole file around it: read when a fold is opened (slice 42a)."""
+    """A change's diff with the whole file around it: read when a fold is opened."""
 
     diff: str
 
 
 class ProjectEntryOut(BaseModel):
-    """One file or folder of a project's tree, in the Files window (slice 42c)."""
+    """One file or folder of a project's tree, in the Files window."""
 
     name: str
     kind: Literal["dir", "file"]
@@ -953,18 +986,20 @@ class ProjectEntryOut(BaseModel):
 
 
 class SharedFileOut(BaseModel):
-    """A file of the teams' shared folder (K-ortak-klasor): its path in it, when last written."""
+    """A file of the teams' shared folder: its path in it, when last written."""
 
     path: str
     at: datetime
 
 
 class SharedPathIn(BaseModel):
+    """A path in the teams' shared folder."""
+
     path: str = Field(max_length=200)
 
 
 class DiagramPictureIn(BaseModel):
-    """K-drawio: the user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
+    """The user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
     diagram at `path`, base64; it is written beside it, by its name."""
 
     path: str = Field(max_length=200)  # (its picture's is no longer: SharedPathIn answers)
@@ -973,7 +1008,7 @@ class DiagramPictureIn(BaseModel):
 
 
 class GitSwitchIn(BaseModel):
-    """K-dallar: the project's branch to switch to - or, `new`, to make where it stands."""
+    """The project's branch to switch to - or, `new`, to make where it stands."""
 
     name: str = Field(max_length=200)
     new: bool = False
@@ -1018,6 +1053,8 @@ class ProjectMapOut(BaseModel):
 
 
 class PartTestIn(BaseModel):
+    """The user's test command for one part of the project map (`path`); empty means no test."""
+
     path: str
     # Empty: no test. One line, no control characters: it is run as a command (a later slice).
     command: str = Field(max_length=500, pattern=r"^[^\x00-\x1f]*$")
@@ -1047,7 +1084,7 @@ class UndoCopy(BaseModel):
 
 class UndoOut(BaseModel):
     """A turn undone, or the conversation put back to before one - or, looked ahead, what
-    that would do (slice 50): the turns it takes back; the changes reverted (a path for each,
+    that would do: the turns it takes back; the changes reverted (a path for each,
     latest first), those skipped and why; the files of kept working copies turned down, and
     those copies, whose folders are deleted; the commands run and what else is done but not
     on record to take back (`stays`); and, once done, what happened meanwhile (`note`)."""
@@ -1083,7 +1120,7 @@ CommandStatus = Literal[
 
 
 class DisposableOut(BaseModel):
-    """Coordination §4: what of a command KOLONİ found disposable ("build folder dist; branch
+    """What of a command KOLONİ found disposable ("build folder dist; branch
     old"), and whether it ran without a card for that (`unasked`)."""
 
     what: str
@@ -1091,6 +1128,8 @@ class DisposableOut(BaseModel):
 
 
 class CommandOut(BaseModel):
+    """One command record as the API gives it, with its card's wording."""
+
     id: str
     run_id: str
     agent_id: str
@@ -1178,6 +1217,8 @@ class WebRequestOut(Out):
 
 
 class AllowedHostIn(BaseModel):
+    """Allow a web host (or a site for the agent's browser) without asking."""
+
     # A host (`example.com`), or an address for anything but https on its usual port.
     host: str = Field(max_length=500)
     # "page": a site the agent's browser opens, by its bare name (K-tarayici-disari).
@@ -1187,6 +1228,8 @@ class AllowedHostIn(BaseModel):
 
 
 class AskFirstIn(BaseModel):
+    """Whether a site's rule asks first (`ask_first`)."""
+
     ask_first: bool
 
 
@@ -1222,7 +1265,7 @@ AgentStatus = Literal[
 
 
 class ChatRulesOut(BaseModel):
-    """What runs without asking in one chat of a project (the Project page's, 0.1.11)."""
+    """What runs without asking in one chat of a project (the Project page's)."""
 
     conversation_id: str
     title: str
@@ -1232,7 +1275,7 @@ class ChatRulesOut(BaseModel):
 
 class SignOut(BaseModel):
     """A count, not a judgement: the same call failed the same way, a reading call returned the
-    same, or (0.1.11) its message was the same, `count` times with nothing new between (`signs`)."""
+    same, or its message was the same, `count` times with nothing new between (`signs`)."""
 
     kind: Literal["same_failure", "same_result", "same_message"]
     count: int
@@ -1254,7 +1297,7 @@ class WaitingForOut(BaseModel):
 
 
 class QueuedOnOut(BaseModel):
-    """The provider an agent stands in line for (K-paralel-saglayici): its agents at work in
+    """The provider an agent stands in line for: its agents at work in
     the whole app, and the most it lets work at once."""
 
     provider: str
@@ -1294,7 +1337,7 @@ class CopyFileOut(BaseModel):
 
 
 class WorkingCopyOut(BaseModel):
-    """An agent's working copy as its work goes on (slice 70): the agent whose copy it is,
+    """An agent's working copy as its work goes on: the agent whose copy it is,
     its folder while that work goes on (None after), and what it changed."""
 
     agent_id: str
@@ -1322,7 +1365,7 @@ class GitBranchOut(BaseModel):
     (`behind`) - None with no commit to count from, or past the ones counted -, whether it is
     joined (merged into the project's branch), its worktree's folder, and its last commit:
     short id, subject (the repository's words) and time. `ref`: its full name, as it is asked
-    for (K-dallar); `remote`: a remote-tracking one, as last fetched."""
+    for; `remote`: a remote-tracking one, as last fetched."""
 
     name: str
     ref: str
@@ -1350,10 +1393,9 @@ class GitReportOut(BaseModel):
 
 
 class GitOut(BaseModel):
-    """The project's git, read only (slice 70): its branch ("" where HEAD is on none), how
-    many files are changed and not committed, its worktrees and other branches, what
-    agents said with report_git, and whether what is taken from a copy is offered for a
-    commit (the project's setting)."""
+    """The project's git, read only: its branch ("" where HEAD is on none), how many files are
+    changed and not committed, its worktrees and other branches, what agents said with report_git,
+    and whether what is taken from a copy is offered for a commit (the project's setting)."""
 
     branch: str
     changed: int
@@ -1368,16 +1410,15 @@ class GitOut(BaseModel):
 
 
 class GitChangeOut(BaseModel):
-    """A file changed in the working tree and not committed, for the Workspace's Changes tab
-    (K-degisenler): its path from the project, and git's letter - M, A, D, R (by its new
-    path), ? untracked."""
+    """A file changed in the working tree and not committed, for the Workspace's Changes tab: its
+    path from the project, and git's letter - M, A, D, R (by its new path), ? untracked."""
 
     path: str
     status: Literal["M", "A", "D", "R", "?"]
 
 
 class FileHistoryOut(BaseModel):
-    """One of the last works on a file of the project (K-devir-4): the agent, when, what it
+    """One of the last works on a file of the project: the agent, when, what it
     did and whether that is in the project, in `handoff._STATUS`'s words."""
 
     at: datetime
@@ -1391,7 +1432,7 @@ class FileHistoryOut(BaseModel):
 
 
 class HandedOut(BaseModel):
-    """B-366: one of the agents whose work an agent's briefing carried (`Agent.handed_from`),
+    """One of the agents whose work an agent's briefing carried (`Agent.handed_from`),
     with its name and its chat - one of another chat too, which that chat's page does not hold."""
 
     agent_id: str
@@ -1474,15 +1515,14 @@ class MergeCheckOut(BaseModel):
 
 
 class MergeCommitOut(BaseModel):
-    """The commit of the files that were taken: "offered" to the user, or "committed" by
-    their own click (`sha`) - or "not_offered", with why as its `message` (the project is
-    a subfolder of a repository). `holds`: of a made commit, what `git show --stat` says it
-    holds; None before it is made, and where git did not say. `asks`: what of git's own an
-    agent changed in the turn ("hooks", "config") - the commit waits for the user to say
-    with them or without (K-yazma-denetimi); None: nothing is asked. `notes`: of a made
-    commit, what did not go in as the agent's change alone, a sentence each - a file that
-    went in whole, one left out and why, what a commit hook changed, an index git would not
-    set (`git.commit`)."""
+    """The commit of the files that were taken: "offered" to the user, or "committed" by their own
+    click (`sha`) - or "not_offered", with why as its `message` (the project is a subfolder of a
+    repository). `holds`: of a made commit, what `git show --stat` says it holds; None before it is
+    made, and where git did not say. `asks`: what of git's own an agent changed in the turn
+    ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
+    is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
+    each - a file that went in whole, one left out and why, what a commit hook changed, an index git
+    would not set (`git.commit`)."""
 
     state: Literal["offered", "committed", "not_offered", "pull_request"]
     message: str
@@ -1498,18 +1538,17 @@ class MergeCommitOut(BaseModel):
 
 
 class MergeBranchOut(BaseModel):
-    """K-dal-takim: a line's work on its own git branch, on its way into the project's: the
-    branch, the one it merges into (None where git did not say), the files both changed that
-    git does not put together, the user's files in the way (uncommitted where the branch
-    changes them, or any staged), and why git did not say or merge. Merge waits while any.
-    D2: `resolve`, an agent may be asked to put the conflicts together (in the branch's
-    worktree); `way`, "pull_request" where the project's finished work goes as one;
-    `ask_way`, the card asks which way (the project's first finished branch with a GitHub
-    remote) - `pr_off`, why a pull request cannot be chosen now.
-    W-1: `taken_in`, whose Take in, in the folder and not committed, is among what is in the way
-    ((A).3); `started`, that the branch began from the user's last commit, not their folder as it
-    was, and why; `not_taken`, what of theirs its snapshot left out (a secret, a link) - both said,
-    never in the way (not in `note`, which the card counts so)."""
+    """A line's work on its own git branch, on its way into the project's: the branch, the one it
+    merges into (None where git did not say), the files both changed that git does not put
+    together, the user's files in the way (uncommitted where the branch changes them, or any
+    staged), and why git did not say or merge. Merge waits while any. `resolve`: an agent may be
+    asked to put the conflicts together (in the branch's worktree); `way`: "pull_request" where
+    the project's finished work goes as one; `ask_way`: the card asks which way (the project's
+    first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
+    chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
+    the way; `started`: that the branch began from the user's last commit, not their folder as it
+    was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
+    said, never in the way (not in `note`, which the card counts so)."""
 
     name: str
     into: str | None = None
@@ -1532,7 +1571,7 @@ class MergeChoices(BaseModel):
     """For each file whose two sides clash, by its path: whose is taken ("agent" or "project").
     `shown`: of Apply, each file the card showed, by path, as its `shown` - one not as the card has
     it now, and nothing is taken; None (a Take in that shows no files): as last shown, and choices
-    without it are refused. `files`: of Take in, only these (T93-01); the rest stay on the card."""
+    without it are refused. `files`: of Take in, only these; the rest stay on the card."""
 
     choices: dict[str, Side] = Field(default_factory=dict, max_length=copies.MAX_FILES)
     shown: dict[str, list[str | None]] | None = Field(default=None, max_length=copies.MAX_FILES)
@@ -1545,6 +1584,8 @@ class MergeChoices(BaseModel):
 
 
 class MergeCommitIn(BaseModel):
+    """The message of the commit of the files taken in, and with or without git's hooks."""
+
     message: str = Field(min_length=1, max_length=5000)
     # Where it `asks` (MergeCommitOut): with git's hooks, or without them.
     hooks: Literal["with", "without"] | None = None
@@ -1604,7 +1645,7 @@ class AskedModel(BaseModel):
 
 
 class FindingOut(BaseModel):
-    """One line of a report's Findings section (slice 84c), for the role that should take it."""
+    """One line of a report's Findings section, for the role that should take it."""
 
     what: str
     kind: Literal["code", "ui", "security", "docs", "test", "data", "other"]
@@ -1730,7 +1771,7 @@ class Compaction(BaseModel):
 
 
 class StepLimit(BaseModel):
-    """B-398: the most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
+    """The most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
     the whole app. A role's own limit, where nearer, still holds."""
 
     model_config = ConfigDict(extra="forbid")
@@ -1738,11 +1779,10 @@ class StepLimit(BaseModel):
 
 
 class Unattended(BaseModel):
-    """B-413: a turn nobody watches ends where nothing real moved for `stuck_minutes`, and a
-    night's job or a To-do task's turn after `turn_hours` (`away.unattended`): settings of the
-    whole app. Their ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and
-    in Settings.tsx. Sent one at a time - the one not sent stays as it is; `turn_hours` null is
-    no ceiling."""
+    """A turn nobody watches ends where nothing real moved for `stuck_minutes`, and a night's job or
+    a To-do task's turn after `turn_hours` (`away.unattended`): settings of the whole app. Their
+    ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
+    one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling."""
 
     model_config = ConfigDict(extra="forbid")
     stuck_minutes: int | None = Field(None, ge=5, le=1440, strict=True)
@@ -1750,7 +1790,7 @@ class Unattended(BaseModel):
 
 
 class TestLoad(BaseModel):
-    """Kanıtlı bitiş S6: how many of KOLONİ's own test runs go at once, and how many test
+    """How many of KOLONİ's own test runs go at once, and how many test
     processes each may start - settings of the whole app (`proof.load_of`). Their ranges are
     `proof.TEST_RUNS_RANGE` and `TEST_WORKERS_RANGE`, written again here and in Settings.tsx.
     Sent one at a time - the one not sent stays as it is."""
@@ -1772,7 +1812,7 @@ class TreeLimits(BaseModel):
 
 
 class ExperimentalClis(BaseModel):
-    """0.1.8: whether the Models page offers what is experimental - agy, and Codex run one step
+    """Whether the Models page offers what is experimental - agy, and Codex run one step
     at a time (`providers.EXPERIMENTAL_FLAG`). Off by default; a provider already set so runs."""
 
     model_config = ConfigDict(extra="forbid")
@@ -1780,7 +1820,7 @@ class ExperimentalClis(BaseModel):
 
 
 class AnswerLanguage(BaseModel):
-    """K-cevap-dili: the language every agent writes in, one setting of the whole app; null is
+    """The language every agent writes in, one setting of the whole app; null is
     Auto (`memory.answer_in`)."""
 
     model_config = ConfigDict(extra="forbid")
@@ -1934,9 +1974,9 @@ class LearnWith(BaseModel):
 
 
 class Knowledge(BaseModel):
-    """K-uzman: what an expert knows - each source an http(s) address, a path in the project
+    """What an expert knows - each source an http(s) address, a path in the project
     (a file or a folder) or a topic to research ("research: <topic>"), checked by
-    `app.knowledge.checked`; or only "code:", the project's code, scanned (K-bilgi 8)."""
+    `app.knowledge.checked`; or only "code:", the project's code, scanned."""
 
     model_config = ConfigDict(extra="forbid")
     # Its folder's name: `.koloni/knowledge/<topic>/`. One line: it goes into agents' prompts.
@@ -2009,7 +2049,7 @@ class SkillFound(BaseModel):
 
 
 class SeenOut(BaseModel):
-    """What code says outright, read as text and never run (slice 92): never that it is safe."""
+    """What code says outright, read as text and never run never that it is safe."""
 
     read: int  # files read
     # What it may reach ("files", "programs", "network", "server", "system"): the modules.
@@ -2093,7 +2133,7 @@ class SkillFile(BaseModel):
 
 
 class SkillUpload(BaseModel):
-    """A skill uploaded from the app's page (slice 45b): exactly one of them."""
+    """A skill uploaded from the app's page: exactly one of `files` and `zip`."""
 
     # (room beyond a skill's files for the secrets and links it leaves out; the page sends no
     # .git or node_modules)
@@ -2108,6 +2148,8 @@ class SkillUpload(BaseModel):
 
 
 class SkillIn(BaseModel):
+    """Add a skill: from `folder`, `github` or an `upload` - exactly one of them."""
+
     # Exactly one: a folder of this machine, a public GitHub repository (or a folder in it),
     # or one uploaded from the app's page (never the Lead's: `add_skill` takes the first two).
     folder: str | None = Field(default=None, max_length=4096)
@@ -2122,6 +2164,8 @@ class SkillIn(BaseModel):
 
 
 class SkillPatch(BaseModel):
+    """Changes to a skill; a field left out is kept."""
+
     scripts_run_unasked: bool | None = None
     enabled: bool | None = None
 
@@ -2168,11 +2212,13 @@ class DiscussionPostOut(Out):
 
 
 class DiscussionPostIn(BaseModel):
+    """A post the user adds to a discussion."""
+
     content: str = Field(max_length=1500)
 
 
 class ViewOut(BaseModel):
-    """A file of the conversation to be seen beside the chat (slice 39, `app.views`): one
+    """A file of the conversation to be seen beside the chat (`app.views`): one
     an agent wrote, or one it put before the user with `show`."""
 
     id: str
@@ -2212,6 +2258,8 @@ class BoardPostOut(BaseModel):
 
 
 class BoardPostIn(BaseModel):
+    """A note the user adds to the shared notebook."""
+
     content: str = Field(max_length=1500)
 
 
@@ -2236,6 +2284,8 @@ class QuestionOut(Out):
 
 
 class AnswerIn(BaseModel):
+    """The user's answer to a question card."""
+
     answer: str = Field(max_length=4000)
 
 
@@ -2316,17 +2366,23 @@ class CategoryOut(Out):
 
 
 class CategoryIn(BaseModel):
+    """A new role category: its name and colour."""
+
     name: CategoryName
     colour: Colour
 
 
 class CategoryPatch(BaseModel):
+    """Changes to a category; each field left out is kept."""
+
     # Each left out: kept.
     name: CategoryName | None = None
     colour: Colour | None = None
 
 
 class CategoryOrder(BaseModel):
+    """The new order of all the categories, by key."""
+
     # Every category (keys), each once, in its new order.
     order: list[str] = Field(max_length=200)
 
@@ -2337,10 +2393,14 @@ StageName = Annotated[str, AfterValidator(lambda value: _words(value, 60, "a sta
 
 
 class TeamIn(BaseModel):
+    """A new team: its name."""
+
     name: TeamName
 
 
 class TeamPatch(BaseModel):
+    """Changes to a team; each field left out is kept, null takes `default_recipe_id` away."""
+
     # Each left out: kept.
     name: TeamName | None = None
     lead_on: bool | None = None
@@ -2350,10 +2410,14 @@ class TeamPatch(BaseModel):
 
 
 class StageIn(BaseModel):
+    """A new stage of a team: its name."""
+
     name: StageName
 
 
 class StagePatch(BaseModel):
+    """Changes to a stage; a field left out is kept."""
+
     name: StageName | None = None
     together: bool | None = None
 
