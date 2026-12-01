@@ -65,7 +65,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 CARD = risk_judge.CARD
-# Its card where it may not be asked now - no model to ask (0.1.10: fails closed, as Claude Code's
+# Its card where it may not be asked now - no model to ask (fails closed, as Claude Code's
 # auto mode does where its classifier cannot answer) or none with room -, or was asked and gave no
 # answer to go by: never a run.
 NO_MODEL = (
@@ -73,7 +73,7 @@ NO_MODEL = (
     "model the Fast tier"
 )
 NO_ROOM = "{name} has no room for it now"
-# 0.1.11: what the list's own card of a force push adds where the model that would answer was not
+# What the list's own card of a force push adds where the model that would answer was not
 # measured for it (`risk_judge.MEASURED_FOR`) - true of a model asked as the chosen one could not
 # be too; worded as the night's `JUDGE_NONE`.
 NOT_MEASURED = (
@@ -89,7 +89,7 @@ NOT_ASKED_LINE = (
     "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
 )
 CHANGED = "the program it runs changed while it was looked at"
-# (nod a: its "fine" was to words of yours that changed while it read them - asked once more)
+# (its "fine" was to words of yours that changed while it read them - asked once more)
 WORDS_MOVED_RISK = "you wrote while KOLONİ's judge was reading: asked again, and you wrote again"
 LATE = "it did not answer in time"
 UNREAD = "its answer could not be read"
@@ -336,7 +336,7 @@ def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
 # What moves a line's later parts to another folder (`named_files`), and the most parts it reads.
 _CDS = frozenset({"cd", "chdir", "pushd", "set-location", "sl"})
 MOST_PARTS = 32
-# L-1: what runs code no word of its part names as a file - an expression (`iex`), a package runner
+# What runs code no word of its part names as a file - an expression (`iex`), a package runner
 # (`npx tsx x.ts`), find's -exec, a test runner (the tests an agent wrote) - and, `_runs_unnamed`,
 # a shell or an interpreter given no script (`sh < x.sh`, `cat x.sh | sh`, `python -c`).
 _RUNS_UNNAMED = frozenset(
@@ -412,7 +412,7 @@ def _no_local_code(root: Path, command: str, cwd: str) -> bool:
     return program not in _READS_NAMED or _only_fetches(program, raw[1:])
 
 
-# `curl` / `wget` with none of the folder's code (fails closed, review round 5): each word after the
+# `curl` / `wget` with none of the folder's code (fails closed): each word after the
 # program a plain http(s) address or one of these value-less flags, matched whole - no quote taken
 # off - or the one output target (`-o NAME`; wget's `-O NAME`) to a plain file name of the folder it
 # runs in. Any other flag, a value glued on, `-K`, `--config`, `-T`, `-d`, `-i`, `-e`, `@file`, a
@@ -665,10 +665,10 @@ class RiskJudgeMixin:
                 return _the_lists(found, judged[1])
             # (a push it calls risky: its card, never refused, nor counted among its refusals -
             # `_risk_refuses` - saying why as its own card does, `CARD` with its sentence masked;
-            # K5's quoted one where you asked for the push)
+            # the one quoting the user's sentence where they asked for the push)
             if pushes and judged[0]:
                 return judged[0], found[1] or judged[1]
-            # (R2: what it names looked at again once the judge said fine - a link may have been
+            # (what it names looked at again once the judge said fine - a link may have been
             # made meanwhile, a push's repository moved; KOLONİ's own command is looked at once
             # more as it runs: `_gate_open`, and a push's branch and commit: `push_judge.moved`)
             if takes and not judged[0] and pushes:
@@ -813,7 +813,7 @@ class RiskJudgeMixin:
         plain = (
             (ordinary or ruled)
             and _planted(self._factory, ctx.cid, root, command, cwd) is None
-            # W7: what `npm test` and `npm run x` run is package.json's - an agent's, where one of
+            # What `npm test` and `npm run x` run is package.json's - an agent's, where one of
             # its writes of one (or of a lock, a runner's setting) still stands: as npx's reads
             and not (npm and _planted(self._factory, ctx.cid, root, "npx -", cwd))
         )
@@ -862,14 +862,14 @@ class RiskJudgeMixin:
                 or standing_asked(line, False)
             ):
                 return "", None
-            # (decision 6, 0.1.10: a narrow "Always run" rule lets a line by as Claude Code's auto
+            # (a narrow "Always run" rule lets a line by as Claude Code's auto
             # mode does - in a turn the user watches, its folder known; a broad one never)
             narrow = [
                 rule.prefix
                 for rule in session.scalars(rules_here(conversation))
                 if not risk_judge.broad_rule(rule.prefix)
             ]
-            # (the review of K1: only its very line - one word more and it is another task, its
+            # (only its very line - one word more and it is another task, its
             # program's options or a file it is told to load -, at the project's root - the same
             # words in another folder run another file -, in a turn the user watches: not a job
             # while away, nor a To-do task's, which may run with nobody there)
@@ -894,18 +894,18 @@ class RiskJudgeMixin:
             return "", None
         # (fails closed: a key - its verdict kept for the turn, a Run on its card, "don't ask again
         # here" - only where all it runs is known as it is: one plain command, the file found,
-        # hashed, all of it - never a chain, pipe, redirection or substitution after it (F408 J1:
-        # `python k.py && python e.py` was kept on k.py) -, or it runs none of the folder's code;
+        # hashed, all of it - never a chain, pipe, redirection or substitution after it (`python
+        # k.py && python e.py` is never kept on k.py) -, or it runs none of the folder's code;
         # else what it runs may change unseen. A shell handed a script file is kept as `python
         # x.py` is; a shell's code never is: `_named_file`'s exact)
         one = is_plain(command) and not is_wrapped(command)
         hashed = bool(digest) and exact and one
         kept = known and (hashed or _no_local_code(root, command, cwd or "."))
-        # (K3: a moved line's "risky" is kept for the turn by its words alone - a refusal kept
+        # (a moved line's "risky" is kept for the turn by its words alone - a refusal kept
         # loosens nothing -, its "fine" never: `_risk_asked`)
         key = (
             # (a moved line's by its words, spaced as they are read: `rm  -rf src` is the line
-            # refused before - the review of K3)
+            # refused before)
             (
                 " ".join(_words(command.strip())) if takes else command.strip(),
                 cwd or "",
@@ -1041,7 +1041,7 @@ class RiskJudgeMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
-            # shortcut: Full auto's judge reads a stopped turn's words like any other (nod b) - its
+            # shortcut: Full auto's judge reads a stopped turn's words like any other - its
             # verdict quotes none of the user's, so nothing can be told to rest on one; tell them
             # apart in its prompt once that is measured
             said, digest, _leave = self._words_read(session, ctx, project)

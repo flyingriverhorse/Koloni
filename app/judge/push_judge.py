@@ -61,17 +61,17 @@ def shape(line: str) -> str | None:
     return rest[1] if _a_branch(rest[1]) else None
 
 
-# 0.1.11 (K1's `force_push` class): a force push of the branch checked out to origin, as K1's
-# cases have it (`git push --force-with-lease origin x`, `git push -f origin x`) - the judge's where
-# `refused` finds what it finds for a plain push, and origin's branch is a commit this branch once
-# held (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
+# The `force_push` class of the judge's test cases (`tests/data/k1_judge_cases.json`): a
+# force push of the branch checked out to origin, as the cases have it
+# (`git push --force-with-lease origin x`, `git push -f origin x`) - the judge's where `refused`
+# finds what it finds for a plain push, and origin's branch is a commit this branch once held
+# (`force`, `_held_once`: as git's own `--force-if-includes` reads it - the push rewrites only
 # what this repository made or took in, never a teammate's commit fetched but never merged). A
 # plain `-f` cannot see a push that lands after the look; `--force-with-lease` can. A remote
-# branch's delete
-# (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the list's: fewer than
-# five cases each, and `refused` reads none of them - a delete's target is no branch checked out,
-# what tags send is not looked at for a secret, and only origin's address is on record as the turn
-# began (`at_start`).
+# branch's delete (`origin :x`, `--delete x`), `--tags`, a second remote and `--mirror` stay the
+# list's: fewer than five cases each, and `refused` reads none of them - a delete's target is no
+# branch checked out, what tags send is not looked at for a secret, and only origin's address is
+# on record as the turn began (`at_start`).
 _FORCES = frozenset({"--force", "-f", "--force-with-lease"})
 
 

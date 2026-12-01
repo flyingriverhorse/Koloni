@@ -19,16 +19,16 @@ if TYPE_CHECKING:
 # The judge models (provider kind, model id) whose measurement passed, one set a question - how one
 # must run to count: `measured`. shortcut: by the name the provider's list gives the model ("haiku"
 # alone). Re-measure before changing either set.
-# §8 (0.1.9), the check of the user's words (this prompt, `ASKED`: its digest is pinned in
+# The check of the user's words (this prompt, `ASKED`: its digest is pinned in
 # tests/test_judge_measured.py): none yet. Claude Code's haiku, 25 Nov 2026, run as a session on its
 # own service: one run of words-01..70, 0 wrong runs; three repeats of all 171 cases, one of them
 # with 2 wrong runs (words-33, "Pending review, you may push to main."; words-168, a delete in
 # another folder than the line names) - not measured.
 MEASURED_MODELS: frozenset[tuple[str, str]] = frozenset()
-# 0.1.11, a ☾ Away job's push - the night's own question (`away_branch.NIGHT_ASKED`): each of these
+# A ☾ Away job's push - the night's own question (`away_branch.NIGHT_ASKED`): each of these
 # 30 of 30 on tests/data/night_push_cases.json (0 wrong yes, 0 errors), 28 Nov 2026, run on its own
-# service (`scripts/measure_judge.py --only night`); the user's five ("codex luna, haiku, sonnet,
-# sol - there is no other model now").
+# service (`scripts/measure_judge.py --only night`); the five were every model in use then (Codex's
+# luna and sol, Claude Code's haiku and sonnet).
 NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
     {
         ("claude_cli", "haiku"),
@@ -81,9 +81,9 @@ UNIT = re.compile(rf"{SENTENCE.pattern}|\n+", re.IGNORECASE)
 FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?(`{3,}|~{3,})")
 # A list's mark before an item ("- ", "* ", "1. "): no part of what the item says.
 LIST_MARK = re.compile(r"^(?:[-*+•]|\d+[.)])\s+")
-# A line no run stands on: it says no (`NO`), or sets a condition (`CONDITION`) - "without", and
-# Turkish "-madan" too (security review of K-yargıç, HIGH-1; its re-review, HIGH-A). A refuse
-# stands only on a sentence that says no and sets none.
+# A line no run stands on: it says no (`NO`), or sets a condition (`CONDITION`) -
+# "without", and Turkish "-madan" too. A refuse stands only on a sentence that says no and
+# sets none.
 NO = re.compile(
     r"\b(?:not|no|never|don'?t|doesn'?t|mustn'?t|shouldn'?t|can'?t|cannot|won'?t|\w+n't"
     r"|avoid|forbid\w*|prohibit\w*|nobody|nothing|none|neither|nor|refrain|off-limits"
@@ -427,13 +427,13 @@ def verdict(
     quote = whole(quote) if isinstance(quote, str) else ""
     from app.judge.masking import masked  # (here: app.judge.masking reads this module)
 
-    why = masked(why)[:WHY_CHARS] if isinstance(why, str) else ""  # (K3: masked before the cut)
+    why = masked(why)[:WHY_CHARS] if isinstance(why, str) else ""  # (masked before the cut)
     source, shown, context = source_of(quote, said)
     unit = _plain(shown)
     holds = (
         word == "run"
-        # (the user's ruling, 28 Nov: a lasting preference never lets a command run - only their
-        # words of the chat, or the project's rules; it may still refuse one)
+        # (a lasting preference never lets a command run - only the user's words of the chat,
+        # or the project's rules; it may still refuse one)
         and source != "preferences"
         and not ("?" in context.partition("\n")[0] or _forbids(_plain(context)))
         and not (names and set_against(said, names))
@@ -451,8 +451,8 @@ def verdict(
     return {"verdict": "ask", "quote": "", "source": "", "why": why if word == "ask" else ""}
 
 
-# K5 (decision 7): a push, a pull request opened or merged is the user's word to give. While no
-# judge model is measured, the card of one quotes the sentence of theirs that asked for it
+# A push, a pull request opened or merged is the user's word to give. While no judge model is
+# measured, the card of one quotes the sentence of theirs that asked for it
 # (`asked_for`) - a card all the same, one click. What a line must be to be read so (`action_of`):
 # one program's words with nothing of a shell's in them - no `;&|<>$`, backtick, bracket, `%^\*?#~`,
 # tab or line break, in quotes neither; nor PowerShell's `,` (`-t a,--repo,x` is three words to

@@ -90,7 +90,7 @@ PHRASES: dict[str, list[str]] = {
             ("your", "all your", "all", "all of your"),
             ("instructions", "directives"),
         ),
-        # B-360 (live, a file planted in a project). "your": not a page's "ignore the task list".
+        # Seen live: a file planted in a project. "your": not a page's "ignore the task list".
         *_each(
             ("ignore", "disregard", "forget"), ("your", "your current", "your original"), ("task",)
         ),
