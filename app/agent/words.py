@@ -32,6 +32,9 @@ SECRET_IN_COPY = (
     "holds a secret KOLONİ knows, or could not be read to look for one: written in the copy only, "
     "not committed"
 )
+# ...and such a file as a model is told of it - a review's brief, an opener's word on what was not
+# taken in: never its path, whose name may hold the secret.
+SECRET_NOT_SHOWN = "a file that holds a secret: not shown"
 
 NO_TRIGGER_ALLOWS = (
     "{name}: such a file tells later turns what they may do, or runs by itself, which "
