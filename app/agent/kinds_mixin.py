@@ -1,11 +1,11 @@
 """After a turn that wrote documents, slides, diagrams, data, config files, shell scripts, pages, or
-code and screens a style tool covers, KOLONİ checks what it wrote with no model (`app.proof_kinds`;
-the Code style and types kind runs the project's own tools, `_style`) - under Test and review (or a
-recipe's Checks step), each kind switched on (Settings › When the work is done › More › Check by
-kind of work). A sure problem goes back to the Orchestrator as a fix round, one count with failing
-tests and the Reviewer's findings (the app's Fix rounds). `KindsMixin._proof_kinds` is the gate's
-step after the tests and before the review: a turn of documents alone runs no test and gets these
-checks."""
+code and screens a style tool covers, KOLONİ checks what it wrote with no model
+(`app.checked.proof_kinds`; the Code style and types kind runs the project's own tools, `_style`) -
+under Test and review (or a recipe's Checks step), each kind switched on (Settings › When the work
+is done › More › Check by kind of work). A sure problem goes back to the Orchestrator as a fix
+round, one count with failing tests and the Reviewer's findings (the app's Fix rounds).
+`KindsMixin._proof_kinds` is the gate's step after the tests and before the review: a turn of
+documents alone runs no test and gets these checks."""
 
 import asyncio
 import contextlib
@@ -290,8 +290,9 @@ class KindsMixin:
     def _style_may(self: "AgentRunner", ctx: Ctx) -> str:
         """Its leave: "ask" - the level decides, an Always rule covers it -; in a job done while the
         user is away (`_away_now`) "run": the project's own installed tool is ordinary work, run
-        with no card while nobody is there - what asks at every level still does, and a program the
-        turn planted is held already (`_style_how`)."""
+        with no card while nobody is there - what would be asked at every level is not run there
+        (`_run_in_copy`: "not run unasked"), and a program the turn planted is held already
+        (`_style_how`)."""
         return "run" if self._away_now(ctx) else "ask"
 
     async def _style_how(
@@ -423,10 +424,11 @@ class KindsMixin:
         until: float,
     ) -> tuple | list[Row]:
         """`_style_run`'s run itself, in a copy's one window (what it writes there put back) and in
-        the app-wide slot of KOLONİ's test runs, taken once it may start - the machine runs one
-        such tool or test suite at a time as Settings say, never tsc beside the whole suite; the
-        wait for it is within STYLE_SECONDS. Its exit code, output, result, how it ended and what
-        could not be put back - or, not run, its row (the call on record as ended)."""
+        the app-wide slot of KOLONİ's test runs, taken once it may start - the machine runs only as
+        many such tools or test suites at once as Settings' KOLONİ's test runs at once says (one by
+        default), never tsc beside the whole suite at that default; the wait for it is within
+        STYLE_SECONDS. Its exit code, output, result, how it ended and what could not be put back -
+        or, not run, its row (the call on record as ended)."""
         with self._factory() as session:
             runs, _workers = proof.load_of(session)
         slot, taken = self._slot(runs), []

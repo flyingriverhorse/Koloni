@@ -1,8 +1,9 @@
 """The end gate's review: under Test and review, a big change, one that touches security or one that
 deletes a test is looked over at the turn's end by a read-only Reviewer agent that KOLONİ opens
 itself - and, for a security touch, the Security reviewer too, told to try to refute that the change
-is safe. Each reads the files it needs (its role's read tools only: it changes nothing) and ends
-with a verdict, MERGE or HOLD, and findings with file and line. Blocking findings go back to the
+is safe. Each reads the files it needs (its role's read tools, and a command only where it only
+reads or is the project's approved test command exactly as set: it changes nothing) and ends with a
+verdict, MERGE or HOLD, and findings with file and line. Blocking findings go back to the
 Orchestrator as a fix round (the app's Fix rounds, one count with failing tests); KOLONİ runs the
 tests again and the Reviewer looks again, until MERGE or the cap - then the user decides (Fix it).
 `ReviewMixin._proof_review` is the gate's review step, after the tests and the kinds' checks."""
@@ -279,7 +280,7 @@ def verdict_of(report: str) -> str | None:
 
 def _verdict_said(words: str) -> str | None:
     """What a verdict's words say, by the first keyword that is one (`_KEYWORD`): a hold word not
-    negated in the three words before it holds; MERGE merges unless a negation is among the two
+    negated in the three words before it holds; MERGE merges unless a negation is among the three
     words before it or it is said not to be (`MERGE is not possible`, `MERGE? No`). A negation
     reaches no further than punctuation (`_STOP`). None: neither."""
     words, since = _CHOICE.sub(" ", words), 0
@@ -323,7 +324,8 @@ REVIEW_HELD = (
 
 
 def review_held(message: Message) -> str | None:
-    """A turn's Checked section where a Reviewer still held its change (its cap row): its blocking
+    """A turn's Checked section where a Reviewer still held its change (a review row that begins
+    "Still on hold after": the cap, no progress, nothing changed or not settled): its blocking
     findings, noted as data, for the Orchestrator's later turns - what Fix it asks to fix. None: no
     such hold, or no blocking finding on record."""
     rows = proof.held_rows(message.blocks)
@@ -708,11 +710,12 @@ class ReviewMixin:
         self: "AgentRunner", ctx: Ctx, role: str, task: str, tryout: str | None = None
     ) -> Look:
         """One look: a reviewer KOLONİ opens as its own spawn_agent call on the Orchestrator's last
-        answer. Read tools only (`_read_only_calls`) and no recipe started by it; its report is read
-        as it ends. Returns a `Look`, whose `not_run` says why none was had (no answer on record,
-        stopped by the user, failed). `tryout`: the address of the preview, where the look is the
-        live try's Tester - which has its role's browser tools too, for that preview alone
-        (`_try_calls`, `_try_agents`)."""
+        answer. Its tools are its role's read tools and run_command, held to commands that only read
+        and the approved test commands (`_read_only_calls`, `_review_runs`), and it starts no
+        recipe; its report is read as it ends. Returns a `Look`, whose `not_run` says why none was
+        had (no answer on record, stopped by the user, failed). `tryout`: the address of the
+        preview, where the look is the live try's Tester - which has its role's browser tools too,
+        for that preview alone (`_try_calls`, `_try_agents`)."""
         with self._factory() as session:
             message_id = self._proof_message(session, ctx)
         if message_id is None:

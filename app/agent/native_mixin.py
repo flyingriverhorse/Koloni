@@ -250,9 +250,9 @@ class NativeMixin:
         an agent of KOLONİ's. Each is put on `watch` with its tools as `approve` is asked of them,
         and `_approve` holds it to those. Copilot's is also given `asks`: whether it is asked about
         before it opens, judged as its task comes (`_inside_asks`, `OwnAgents.gate`).
-        None where spawn_agent is not among the tools offered, where a spawn_agent of this agent's
-        would be asked about every time, or could not go a level deeper, nor in a job done while the
-        user is away (whose cost nothing here would hold).
+        An empty dict where spawn_agent is not among the tools offered, where a spawn_agent of this
+        agent's would be asked about every time, or could not go a level deeper, nor in a job done
+        while the user is away (whose cost nothing here would hold).
         shortcut: of two roles offered by one name (`inside_name`) only the first is; the other is
         opened as an agent of KOLONİ's only.
         shortcut: its sub-agents count toward no limit of the turn's (`spawn_max_agents`, a role's
@@ -315,8 +315,9 @@ class NativeMixin:
 
     def _inside_asks(self: "AgentRunner", ctx: Ctx, tools: list[str]) -> bool:
         """Whether a role with these tools, run inside Copilot (`_inside_roles`), is asked about
-        before it opens - as spawn_agent's is (`_asked_about`), at the chat's setting and level as
-        its task comes, not as the turn began: a card at Ask for one that changes things."""
+        before it opens - as spawn_agent's is (`_asked_about`), at the app's `spawn_approval`
+        setting and the chat's permission level as its task comes, not as the turn began: a card at
+        Ask for one that changes things."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             approval = app_settings(session).spawn_approval
@@ -327,12 +328,14 @@ class NativeMixin:
     ) -> tuple[str, str | None]:
         """Run an agent that is a CLI working with its own tools for one turn: ("completed", None),
         or ("failed", why) where it cannot start (`needs_full_auto`, or a working copy made with the
-        project's dependency folders linked in, which this CLI may not work in). KOLONİ cannot ask
-        before those act, so it only runs when nothing has to be asked; it writes down what the CLI
-        does (a look at its folder after each command and at the end), and runs the collaboration
-        tools the CLI asks KOLONİ for (`_native_work_call`). A CLI that only reads runs at every
-        permission level and for every role. What it wrote of the project's standing files unnamed
-        is put back at the end. A command of the CLI's own may be at work up to the app's Longest
+        project's dependency folders linked in, which this CLI may not work in). A CLI that asks
+        KOLONİ for leave before a tool of its own acts (`asks`) is answered request by request, held
+        to its role's limits and the permission level (`_approve`); one that neither asks nor only
+        reads runs only at Full auto (`needs_full_auto`); one that only reads runs at every
+        permission level and for every role. KOLONİ writes down what the CLI does (a look at its
+        folder after each command and at the end), and runs the collaboration tools the CLI asks
+        KOLONİ for (`_native_work_call`). What it wrote of the project's standing files unnamed is
+        put back at the end. A command of the CLI's own may be at work up to the app's Longest
         command plus `OVER_LONGEST` seconds before its turn is ended; none where no Longest command
         is set."""
         self._schema_reports.pop(ctx.agent_id, None)  # (one handed back before is not this run's)
@@ -845,8 +848,8 @@ class NativeMixin:
     ) -> None:
         """Called as the CLI's live door opens or closes (`on_live`): with a door the agent can be
         steered, words sent into its running turn, and a word whose delivery is still unknown at the
-        turn's end (`app.delivery`) is put on its record (`_steer_unknown`); with None the door is
-        dropped."""
+        turn's end (`app.llm.delivery`) is put on its record (`_steer_unknown`); with None the door
+        is dropped."""
         if door is None:
             self._doors.pop(ctx.agent_id, None)
             return
