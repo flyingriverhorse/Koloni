@@ -756,7 +756,7 @@ class ProofMixin:
         return self._over_limits(ctx)
 
     def _over_limits(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """The turn's token limit, or KOLONİ's monthly budget, reached; None: neither."""
+        """The turn's token limit passed, or KOLONİ's monthly budget over; None: neither."""
         with self._factory() as session:
             limit = app_settings(session).turn_token_limit
             if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
