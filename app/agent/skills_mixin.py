@@ -198,7 +198,7 @@ class SkillsMixin:
             # skills are wanted in Docker projects.
             raise ToolError("a skill's script does not run in a project that runs in Docker")
         # The leave is for the skill as it was copied: any file of it changed, it is asked.
-        # Nor while web is off for one whose line reaches the internet (K-web-komut).
+        # Nor while web is off for one whose line reaches the internet.
         # shortcut: by its line, which is only its path - a script that fetches is not seen.
         line = skills.script_line(skill.folder, script)
         leave = (

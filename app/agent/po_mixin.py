@@ -68,7 +68,7 @@ class _Asked:
     project_id: str
     full: bool
     # The lines of the turn's failed steps (a proposal from them is a bug), and the story of the
-    # turn's topic its proposals go into (0.1.8: the spec's "Scout"); None: of no story.
+    # turn's topic its proposals go into; None: of no story.
     failed: str = ""
     story_id: str | None = None
 

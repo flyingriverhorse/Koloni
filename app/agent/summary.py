@@ -23,9 +23,9 @@ from app.workspace import attachments
 
 # What a `Checked:` that says nothing says (`_checked`).
 NOTHING_CHECKED = frozenset({"", "nothing", "none", "n/a", "-"})
-# (That line is skipped, in a Findings section a model writes it in too: B-117.)
+# (That line is skipped, in a Findings section a model writes it in too.)
 FAILING_BEFORE = "already failing before"
-# B-387 (live): a finding a reviewer marks so in its own line - starting "Pre-existing:" or
+# Seen live: a finding a reviewer marks so in its own line - starting "Pre-existing:" or
 # "Already failing before", or with "(pre-existing)" / "(already failing before)" in it - is no
 # finding either, unless it is about security or says a failure of its own (`_marked_before`).
 BEFORE = re.compile(
@@ -37,7 +37,7 @@ KIND = re.compile(r"\|\s*kind\s*:\s*[*`]*(\w+)", re.IGNORECASE)
 BULLET = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
 
 
-# B-192: a finding that says a test or command fails is blocking, whatever it is marked - so is
+# A finding that says a test or command fails is blocking, whatever it is marked - so is
 # one of kind security (the coordinator's word).
 # shortcut: by its words ("fails", "error", "exit code 1", "hata"), not a command's exit code
 # on record: which command is "the tests" is not known, and a grep with no match exits 1 (as
@@ -90,7 +90,7 @@ def _size(message: dict) -> int:
     """How much of the window a message takes, in characters: its text, its calls' arguments,
     FILE_CHARS for each file sent as it is, and, for an answer sent back as its API gave it,
     those blocks as JSON (its thinking with them)."""
-    # A file sent as it is counts as the text of about the tokens a picture takes (slice 85b).
+    # A file sent as it is counts as the text of about the tokens a picture takes.
     # shortcut: the same for every picture and video, whatever its size; measure by its
     # pixels if a step is seen to pass its window for them.
     calls = message.get("tool_calls") or []
@@ -304,7 +304,7 @@ def _findings_section(report: str) -> tuple[list[str] | None, bool]:
             depth and FINDINGS_NAMED.fullmatch(name.strip(" *"))
         )
         if name.strip(" *-•").casefold() == FAILING_BEFORE:
-            failing = True  # (no finding, wherever it is: B-117)
+            failing = True  # (no finding, wherever it is)
         elif named and quoted:
             continue  # (an earlier look's, quoted: opens none, ends none)
         elif named:
@@ -337,7 +337,7 @@ def _findings_read(
                     "what": what.strip()[:MAX_WHAT],
                     "kind": kind if kind in FINDING_KINDS else "other",
                     "role": _role_named(given.get("role", ""), roles, agents or {}),
-                    # (Unmarked is blocking: a report of before B-192 loops as it did. A suggestion
+                    # (Unmarked is blocking. A suggestion
                     # is said in the last field only; `blocking` anywhere in the line wins.)
                     "blocking": line.rsplit("|", 1)[-1].strip(" *`.").casefold() != "suggestion"
                     or kind == "security"
@@ -602,7 +602,7 @@ def compact_at(session: Session) -> int:
 
 
 # A CLI's own temp folder (`model_cli`, `model_agy`: "koloni-cli-<id>" in the temp folder), as a
-# path in a task (B-81): its whole name, either slash - or two, as JSON escapes them (B-137) -
+# path in a task: its whole name, either slash - or two, as JSON escapes them -
 # any case on Windows.
 _SLASH = r"[\\/]+"
 

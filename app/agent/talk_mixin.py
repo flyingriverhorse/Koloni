@@ -73,14 +73,14 @@ from app.workspace import Workspace, WorkspaceError, copies, views
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# 89d B: a message of the agent it works for, into a CLI's turn (a user line): not the user's.
+# A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
 NO_REPLY = "It does not reply unless it messages you; go on with your own work."
 SENT_WHILE_IT_WORKS = (
     "sent while it works: written into {name}'s current turn - not yet known that it took it; "
     "you are told once it is. " + NO_REPLY
 )
-# C2: what came of a message written into a CLI's turn, once its CLI shows it: its tool's result
+# What came of a message written into a CLI's turn, once its CLI shows it: its tool's result
 # where it is known by then (`_steer_message`), else KOLONİ's note to its sender (`_message_went`).
 # KOLONİ never sends one again.
 MESSAGE_WENT = {
@@ -98,9 +98,9 @@ MESSAGE_WENT = {
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
 TURN_ENDING = "{name}'s turn is ending; try again once it has finished"
 
-# What a recipe's runner is told with where its recipe is (B-67: a Lead asked mid-recipe whether
-# to copy the work into the project, then ended its turn).
-# (K-r144, live: in Manual a Lead reviewed the work itself instead of running the chosen recipe.)
+# What a recipe's runner is told with where its recipe is (else an Orchestrator asks mid-recipe
+# whether to copy the work into the project, then ends its turn). (Seen live: in Manual an
+# Orchestrator reviewed the work itself instead of running the chosen recipe.)
 RECIPE_RULES = (
     "Work a chosen team's recipe covers runs through the recipe: open its step's "
     "roles - never do a step's work (writing, reviewing, testing) yourself in its "
@@ -119,7 +119,7 @@ RECIPE_RULES = (
 MAX_MESSAGES_PER_TURN = 30
 
 log = logging.getLogger(__name__)
-# Review of T2: the stored recipes that no longer read, each said once (read at every Lead step).
+# The stored recipes that no longer read, each said once (read at every Orchestrator step).
 _UNREAD: set[str] = set()
 
 
@@ -219,7 +219,7 @@ class TalkMixin:
             and (isinstance(since, bool) or not isinstance(since, int) or since < 0)
         ):
             raise ToolError("argument since must be a whole number, 0 or more")
-        if (later := self._command_later_of(ctx, command_id.strip())) is not None:  # (Task 8)
+        if (later := self._command_later_of(ctx, command_id.strip())) is not None:
             return await self._command_later_call(ctx, name, later, since, waits)
         command = self.commands.server(ctx.cid, command_id.strip())
         if name == "stop_command":
@@ -248,7 +248,7 @@ class TalkMixin:
             tools = [tool for tool in tools if tool not in HANDED]
         door, running = None, False
         with self._factory() as session:
-            # Slice 61: what the user switched off on the Tools page, read at every step.
+            # What the user switched off on the Tools page, read at every step.
             off = tools_off(session)
             tools = [tool for tool in tools if tool not in off]
             conversation = session.get_one(Conversation, ctx.cid)
@@ -257,7 +257,7 @@ class TalkMixin:
                 # Only those it may open now: on, in the chat's teams (its recipe's step), or
                 # named; and the teams' leads beside each other.
                 door = self._door(session, ctx)
-                # B-67: a recipe it runs is at work (or starts with its next agent).
+                # A recipe it runs is at work (or starts with its next agent).
                 running = any(
                     state["status"] == recipe_run.RUNNING
                     if (state := self._live_state(row, ctx.run_id))
@@ -268,13 +268,13 @@ class TalkMixin:
                 roles = [role for role in list_roles(session) if not closed(role, door, named)] + [
                     lead for _r, _t, lead in self._rows(session, ctx.cid) if lead and not ctx.depth
                 ]
-            # Lead decides (slice 84b): the Lead at its own work picks the chat's teams.
+            # Orchestrator decides: the Orchestrator at its own work picks the chat's teams.
             may = [] if self._no_pick(ctx, conversation) else pickable(session)
             pick = (
                 [
                     pick_schema(
                         [(team, team_roles(session, team)) for team in may],
-                        [  # (T2: each with its agents, as the Recipes list says them)
+                        [  # (each with its agents, as the Recipes list says them)
                             one
                             for name, graph in session.execute(
                                 select(Recipe.name, Recipe.graph).order_by(Recipe.created_at)
@@ -286,7 +286,7 @@ class TalkMixin:
                 if may
                 else []
             )
-            # ☾ Away: the Lead at the user's own turn may offer them to go away.
+            # ☾ Away: the Orchestrator at the user's own turn may offer them to go away.
             away_tool = [offer_schema()] if self._no_away(session, ctx) is None else []
             # Read at every step, like the roles: what the user unticks is gone at once.
             team = (
@@ -295,7 +295,7 @@ class TalkMixin:
                 else []
             )
             files = self._files_of(session, ctx)
-            # (0.1.8: what run_command's schema says is its most - the app's longest command)
+            # (what run_command's schema says is its most - the app's longest command)
             cap = longest_seconds(session)
             # (No team's tools for KOLONİ's Reviewer: it reads, `_review_refuses`.)
             between = (
@@ -346,7 +346,7 @@ class TalkMixin:
         )
         # shortcut: a CLI working with its own tools is given its skills whole in its
         # instructions (`_skills_told`), not use_skill; measure the CLIs' own skill folders
-        # with the real CLIs (slice 45 design, 3 and 7).
+        # with the real CLIs.
         known = [] if getattr(ctx.model, "native", False) else self._skills(ctx)
         schemas = tool_schemas_for(
             tools,
@@ -360,13 +360,13 @@ class TalkMixin:
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         if ctx.agent_id not in self._read_only_agents:  # (KOLONİ's Reviewer: lookup, no memory)
-            schemas = knows.one_look_up(schemas)  # (0.1.10: one look-up tool)
+            schemas = knows.one_look_up(schemas)  # (one look-up tool)
         # (with the To-do list's tools: the jobs go onto it)
         at = next(
             (i + 1 for i, s in enumerate(schemas) if s["function"]["name"] == "assess_task"),
             len(schemas),
         )
-        # (0.1.9: and run_checks, read_status)
+        # (and run_checks, read_status)
         schemas[at:at] = away_tool + self._checks_schemas(ctx) + self._status_schemas(ctx)
         if door is not None and door.step and door.step[1]:
             self._offered_step(ctx, schemas, door.step, running)
@@ -375,15 +375,15 @@ class TalkMixin:
         if files:
             schemas = self._offered_files(schemas, off)
         if ctx.part or ctx.depth == 0 and self._map_told(ctx):
-            # K-buyuk-proje: only with parts to name (the Lead's brief lists them): a project of
-            # one part is offered spawn_agent as it was.
+            # spawn_agent's folder: only with parts to name (the Orchestrator's brief lists
+            # them); a project of one part is offered spawn_agent without it.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["folder"] = FOLDER_PROPERTY
         if self._no_branch_here(ctx) is None:
-            # K-dal-takim: only where it can be had - offered as it was elsewhere.
+            # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
-        self._at_work_offered(ctx, schemas)  # (0.1.11: background, stop_agent)
+        self._at_work_offered(ctx, schemas)  # (background, stop_agent)
         if (
             getattr(ctx.model, "collaborates", True)
             and not ctx.answering
@@ -413,8 +413,8 @@ class TalkMixin:
         """In a recipe's step (`Door.step`), tell spawn_agent where the recipe is: the step now,
         the roles refused in this turn that the step does not name, and, while the recipe runs,
         its rules (`RECIPE_RULES`)."""
-        # Where the chat's recipes are, read at every step as the roles are (slice 84b-2).
-        # (R57: a Lead refused the Coder at the spec step asked for it first again.)
+        # Where the chat's recipes are, read at every step as the roles are - and the roles
+        # refused in this turn, else one of them is asked for again first.
         refused = sorted(
             role
             for role in self._refused_roles.get(ctx.run_id, ())
@@ -437,7 +437,7 @@ class TalkMixin:
         """The schemas where the user attached files: spawn_agent and message_agent take
         `attachments` (its unread form where read_attachment is switched off), and
         read_attachment is added unless it is switched off."""
-        # The files the user attached (slice 85b): read, and handed on by their names.
+        # The files the user attached: read, and handed on by their names.
         for one in (
             s["function"]
             for s in schemas
@@ -496,7 +496,7 @@ class TalkMixin:
         ):
             how = f'; reply with message_agent(to="{name}")'
         # (What comes from elsewhere is KOLONİ's own words, and what the agent it works for
-        # says is its word: neither is looked at, 93-A4.)
+        # says is its word: neither is looked at.)
         # Nor what a member keeps of a discussion: it holds the user's words too.
         said = (
             injection.noted(content, "agent")
@@ -538,9 +538,9 @@ class TalkMixin:
                 continue
             # One that is answering somebody is, for everyone else, still what it was.
             status = self._answering.get(agent_id, status)
-            # K-lead-bekliyor: one that waits for the user's word alone is shown "waiting", but
-            # for a message it is at work as before - a note for its next step, or steered
-            # through a CLI's door; "answer" would leave a CLI Lead out of reach while it asks.
+            # One that waits for the user's word alone is shown "waiting", but for a message it
+            # is at work as before - a note for its next step, or steered through a CLI's door;
+            # "answer" would leave an Orchestrator on a CLI out of reach while it asks.
             if status == "waiting" and self._asks.get(agent_id) and not self._out.get(agent_id):
                 status = "running"
             if status in ("completed", "failed"):
@@ -548,7 +548,7 @@ class TalkMixin:
             elif status == "waiting":
                 kind = "answer"
             elif status in ("running", "queued", "blocked"):
-                if agent_id in self._halted:  # (R143: its team was stopped - no next step)
+                if agent_id in self._halted:  # (its team was stopped - no next step)
                     continue
                 # One that waits for a file is at work: it takes its next step when the
                 # file is its own.
@@ -557,7 +557,7 @@ class TalkMixin:
                 continue
             # A CLI working with its own tools cannot be held to reading, and there is
             # no telling when, if ever, a note would reach it - but for the agent it works for,
-            # into its turn, where its CLI has a door (89d B: "steer", `_steer_message`).
+            # into its turn, where its CLI has a door ("steer", `_steer_message`).
             if kind != "continue" and getattr(other.model, "native", False):
                 if not (
                     kind == "note"
@@ -582,7 +582,7 @@ class TalkMixin:
         if not isinstance(body, str) or not body.strip():
             raise ToolError("missing required argument: message")
         to, body = " ".join(to.split()), _lines_written_out(body.strip())
-        # K-isimler: an agent told of the Orchestrator may write to it by that title.
+        # An agent told of the Orchestrator may write to it by that title.
         # shortcut: a team's coordinator is not mapped back to its lead's name; add it if seen.
         if to.casefold() == ORCHESTRATOR.casefold():
             to = LEAD
@@ -590,10 +590,10 @@ class TalkMixin:
             raise ToolError(f"a message has at most {MAX_MESSAGE_CHARS} characters")
         if to.casefold() == ctx.name.casefold():
             raise ToolError("you cannot message yourself")
-        handed_files = self._named_files(ctx, args.get("attachments"))  # (slice 85b)
+        handed_files = self._named_files(ctx, args.get("attachments"))
         reachable = self._reachable(ctx)
         match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
-        how, told = message_modes.how_of(self, ctx, args.get("how"))  # (C1)
+        how, told = message_modes.how_of(self, ctx, args.get("how"))
         if match is None:
             status, result = await self._message_unknown(ctx, call_id, to, body, reachable)
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
@@ -660,7 +660,7 @@ class TalkMixin:
         can = f"You can reach: {listed}." if listed else "Right now nobody can be reached."
         if known is None:
             with self._factory() as session:
-                if self._a_lead(session, ctx.cid, to):  # (B-379)
+                if self._a_lead(session, ctx.cid, to):
                     raise ToolError(f"{to} is not at work yet: {LEADS_LATER}")
             raise ToolError(f"there is no agent named {to} in this turn. {can}")
         why = self._message_why_not(known)
@@ -681,7 +681,7 @@ class TalkMixin:
                 "works for can carry on with it, once it has finished"
             )
         elif getattr(known.model, "native", False):
-            # (agy reading only: B-310 gave it KOLONİ's tools, and it is held to reading.)
+            # (agy reading only: it is given KOLONİ's tools, and it is held to reading.)
             held = (
                 "" if getattr(known.model, "reads", False) else (" that cannot be held to reading")
             )
@@ -874,7 +874,7 @@ class TalkMixin:
                 .where(Message.delivered_at.is_(None), Message.run_id == ctx.run_id)
                 .order_by(Message.created_at, literal_column("messages.rowid"))
             ).all()
-            if ctx.answering or ctx.discussion:  # (C1: a message left is its own work's to read)
+            if ctx.answering or ctx.discussion:  # (a message left is its own work's to read)
                 waiting = [one for one in waiting if one.id not in self._left.get(ctx.run_id, ())]
             if not waiting and not handed:
                 return []

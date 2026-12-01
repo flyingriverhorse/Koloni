@@ -159,7 +159,7 @@ class StoryBranchMixin:
             await self._git_start(ctx)
             copy = await self._working_copy(ctx, ctx.agent_id)
         if copy is not None and copy.branch:
-            # (and every secret KOLONİ checks, at its merge: `Copy.every_secret`, MEDIUM-2)
+            # (and every secret KOLONİ checks, at its merge: `Copy.every_secret`)
             copy.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
             return "completed", None
         why = self._no_branch.get(ctx.agent_id) or NOT_ON_A_BRANCH
@@ -285,7 +285,7 @@ class StoryBranchMixin:
             copy.project,
             look["tip"],
             [path for path, letter in look["files"].items() if letter != "D"],
-            _secret_forms(copy, every=False),  # (HIGH-1: one KOLONİ knows stops it, never drops it)
+            _secret_forms(copy, every=False),  # (one KOLONİ knows stops it, never drops it)
         ):
             return ""
         with self._factory() as session:

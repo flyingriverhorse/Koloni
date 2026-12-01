@@ -71,7 +71,7 @@ class RecordMixin:
         given); returns the message as it is sent to the page."""
         with self._factory() as session:
             message = session.get(Message, message_id)
-            message.content = whole(content)  # (Y1: a half of a pair alone, as it is kept)
+            message.content = whole(content)  # (a half of a pair alone, as it is kept)
             message.status = status
             message.blocks = blocks or message.blocks
             session.commit()
@@ -252,7 +252,7 @@ class RecordMixin:
             run = session.get(Run, run_id)
             # (A turn already over keeps its end's status: a wait that ends after it - a card of
             # a file its whole suite wrote, answered once the turn had ended - never makes it
-            # look at work again, with nothing at work: CL-325 Bulgu F.)
+            # look at work again, with nothing at work.)
             if run.status in TERMINAL and fields.get("status") in ("running", "waiting_approval"):
                 return
             for key, value in fields.items():
@@ -260,7 +260,7 @@ class RecordMixin:
             session.commit()
             payload = run_out(run)
         self.bus.emit(cid, run_id, "run.updated", payload)
-        if "status" in fields:  # (K-symphony: a task's row says when its turn waits for you)
+        if "status" in fields:  # (a task's row says when its turn waits for you)
             with contextlib.suppress(Exception), self._factory() as session:
                 project_id = session.scalar(
                     select(BacklogTask.project_id)

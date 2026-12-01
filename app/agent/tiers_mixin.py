@@ -42,22 +42,22 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
-# K-bekleyen: cards that start to wait within this of the first are one desktop notice.
+# Cards that start to wait within this of the first are one desktop notice.
 WAITS_SECONDS = 2.0
 
-# A side of a comparison (slice 54) works only in a copy of its own.
+# A side of a comparison works only in a copy of its own.
 OUTSIDE_A_COPY = (
     "{provider} works with tools of its own that could change the project from outside a "
     "working copy: it cannot work in a side of a comparison"
 )
 
-# A job of a night's run while the user is away (slice 106, `app.nights.away`): its one copy.
+# A job of a night's run while the user is away (`app.nights.away`): its one copy.
 OUTSIDE_A_JOB = (
     "{provider} works with tools of its own that could change the project from outside a "
     "working copy: it cannot work on a job while you're away"
 )
 
-# B-396: why a model was switched off, on its row on the Models page.
+# Why a model was switched off, on its row on the Models page.
 REFUSED_OFF = "{provider} refused it: not available on your account"
 # On its record, beside its level (`Agent.effort_note`): why Copilot's auto - or its fusion, the
 # model it was `asked` for - picked its model. The chat reads it back (modelName.ts `pickedWhy`).
@@ -71,7 +71,7 @@ REFUSED_LAST = " - it was this provider's only model, so no tier uses it now"
 # tier above the one it ran on may be picked for its role. Advice: nothing is switched.
 ONE_TIER_UP = "One tier up: {provider} · {model} ({tier}) - {how}."
 
-# K-model-puan 3: after the last round a check may go back to the Lead at Full auto, the
+# After the last round a check may go back to the Orchestrator at Full auto, the
 # same advice names the way: a new agent of the role, one tier up (a tier is the user's own
 # ladder: no card for it), in a copy of its own. Nothing is opened by KOLONİ itself.
 REOPEN_UP = (
@@ -87,7 +87,7 @@ HOW_HARD = (
     "out in a software project? Answer with one word - easy, normal or hard - then a "
     "colon and one sentence that says why. Do not carry the message out, and use no tools."
 )
-# How long the "how hard" question waits for the project's map, in seconds (K-zor-ipucu).
+# How long the "how hard" question waits for the project's map, in seconds.
 MAP_FOR_FACTS = 5.0
 
 
@@ -137,8 +137,8 @@ class TiersMixin:
                 return ctx
             asking, mode = self._on(session, ctx, *fast)
             project_id = conversation.project_id
-        # K-zor-ipucu: the map started with the turn (`_map_start`), a little while; shielded,
-        # so a Stop here leaves it to the Lead's brief. shortcut: not ready by then, the facts
+        # The map started with the turn (`_map_start`), a little while; shielded, so a Stop
+        # here leaves it to the Orchestrator's brief. shortcut: not ready by then, the facts
         # name no part; wait longer if a big project's parts are seen missing.
         parts_map = None
         if (making := self._map_tasks.get(ctx.run_id)) is not None:
@@ -203,7 +203,7 @@ class TiersMixin:
             ctx.agent_id,
             provider_name=ctx.provider,
             provider_mode=mode,
-            # (The tier it runs at: one lower where its plan stepped it down, 81c.)
+            # (The tier it runs at: one lower where its plan stepped it down.)
             model_id=ctx.model_name,
             model_from=None,
             tier=dict(target[0].tiers)[target[1]],
@@ -298,7 +298,7 @@ class TiersMixin:
                 later(WAITS_SECONDS, self._show_waits, ctx.cid, title)
                 waiting = self._users_awaited[ctx.cid] = []
             if any(asked is one for *_told, one in waiting):
-                return  # (told again by the Lead that gave it up before its notice)
+                return  # (told again by the Orchestrator that gave it up before its notice)
             question = any(asked is one for one in self._answers.values())
             who = ctx.name if ctx.depth and ctx.name else title_of(ctx.role)
             waiting.append((who, question, asked))

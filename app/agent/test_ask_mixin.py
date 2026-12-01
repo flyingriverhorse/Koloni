@@ -69,12 +69,12 @@ class TestAskMixin:
         turn: no pass after it). Where it would have been asked but the project's box is off, a
         note says it was not."""
         removed = proof.removed_tests(found)
-        # (CL-329 G: and each a command deleted - on no record, read off git)
+        # (and each a command deleted - on no record, read off git)
         removed += [path for path in held.gone_tests if path not in removed]
         rows = [
             proof.row("test", "failed", proof.TEST_REMOVED.format(path=path)) for path in removed
         ]
-        # (k-onceki-1, J: a test a stronger model changed without leave is said as no pass)
+        # (a test a stronger model changed without leave is said as no pass)
         if new := [one for one in proof.new_tests(found) if one.path not in held.loosened]:
             return [
                 proof.row(
@@ -91,7 +91,7 @@ class TestAskMixin:
                 )
             )
         elif "tests" in held.checks.on and not held.checks.ask_test and proof.untested(found):
-            # (0.1.10: off unless ticked - said as a kind switched off is)
+            # (off unless ticked - said as a kind switched off is)
             rows.append(proof.row("test", "note", TEST_OFF))
         return rows
 
