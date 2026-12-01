@@ -458,7 +458,9 @@ class LimitsMixin:
         no Continue card: teams and the messages between them can run a fixed count out after
         the work is in the project. What holds it instead: the loop guard (`_counted`,
         `_circled`), a limit the user set - its role's own (the Orchestrator role's
-        `max_steps`) - the turn's tokens, the month's budget, a night's minutes, and Stop."""
+        `max_steps`) - the turn's tokens, a night's limits (`_hold_to_away`), the clock of no
+        progress in a To-do task's turn or a night's job (`_progress`), and Stop. KOLONİ's
+        monthly budget does not stop it: a new turn waits there (`app.api.usage.over_budget`)."""
         if (given := self._given_steps.get(ctx.agent_id)) is not None:
             return given
         if not ctx.depth:
@@ -874,12 +876,14 @@ class LimitsMixin:
     def _progress_due(self: "AgentRunner", run_id: str) -> None:
         """`_progress`'s minutes are up: the turn stops as one over its budget does, failed with
         why (NO_PROGRESS) - unless it is not idle, and its clock starts again: it waits for the
-        user (`_waits_for_user`), a command of it runs or a model step is under way (a command
-        has no time limit unless the app's Longest command is set - the turn's ceiling of hours
-        ends one that hangs), a test run of its end check is at work or waits
-        for the machine or for a copy another of KOLONİ's runs holds (`checking`), an agent below
-        the Orchestrator took a step of its work (not of an answer to a message: an exchange of
-        messages alone does not keep it going - `_worked_below`), or within those minutes a file
+        user (`_waits_for_user`), a command of it runs that does not keep running (a server's
+        does not count) or a model step is under way (a command has no time limit unless the
+        app's Longest command is set - the turn's ceiling of hours, where one is set, ends one
+        that hangs), a test run of its end check is at work or waits for the machine or for a
+        copy another of KOLONİ's runs holds (`checking`), an agent below the Orchestrator moved
+        within those minutes - a call of its work brought something new, or its work moved
+        (`_worked_below`, `_agent_moved`; not an answer to a message: an exchange of messages
+        alone does not keep it going) - or within those minutes a file
         of it changed (a native CLI's own edits too, on record as they are seen) or an agent of
         it finished. Nothing for a turn no longer on record."""
         with self._factory() as session:
@@ -968,8 +972,9 @@ class LimitsMixin:
     def _idle_for(self: "AgentRunner", session, agent_id: str) -> int | None:
         """agents_at_work: the whole minutes, 1 or more, since nothing of an agent's work moved by
         its own clock (`_agent_moved`) - None for an agent with none, one ended, or one that waits
-        on what has a time of its own or on someone else (`_agent_busy`: a command of it, a card,
-        an agent it opened). Its model at work is no such wait: an agent that writes, or calls
+        on what has a time of its own or on someone else (`_agent_busy`: a command of it that
+        does not keep running, a card, an agent it opened). Its model at work is no such wait: an
+        agent that writes, or calls
         again and again, with nothing moving is said so. A note of KOLONİ's that wakes the
         Orchestrator (a background command's silence) moves no agent's clock."""
         stamp = self._agent_stamps.get(agent_id)
@@ -1021,7 +1026,8 @@ class LimitsMixin:
         """`_agent_due`: None where an agent's work ended; else whether something of it is under
         way, which has a time limit of its own or waits for someone else: it waits itself (for
         its place, a file another holds, an agent it opened), a call of it is open (a card, a
-        command, a reply it waits for), a command of it runs, its model writes a message, a card
+        command, a reply it waits for), a command of it waits on its card or runs - not one that
+        keeps running, a server's -, its model writes a message, a card
         of it waits for the user, or an agent it opened is at work - or a file of its own changed
         `since` (a native CLI's own edits, on record as they are seen, and never counted).
         `heard`: a CLI session, whose model's time shows only as a word or a call of it on record
@@ -1226,13 +1232,14 @@ class LimitsMixin:
         and where the user chose it the agent is not to go on in this turn (`_stopped_here`). At
         Full auto the Orchestrator answers the card for the user, either way, once for each agent
         in a turn (`_budgeted`): past that it ends. No card where nobody would be there to answer
-        - a night's job, a backlog task - nor for a job with a limit of its own (a speech), an
-        answer, or a turn on another's message (its sender waits for the reply), nor for an
-        agent `_halt` marked or one no call opened. Nor where its work is kept on a card of its
-        own with Continue on it (`_kept_card_comes`: that ends at once and holds nobody up). Its
-        role's step limit still holds: Continue gives at most what the role has left, and none
-        is asked where it has none left. A go on by message (`_go_on_gate`) counts as its once
-        too. Over KOLONİ's month budget the Orchestrator does not answer (`_lead_answers`)."""
+        - a night's job (a To-do task's turn gets one) - nor for a job with a limit of its own (a
+        speech), an answer, or a turn on another's message (its sender waits for the reply), nor
+        for an agent `_halt` marked or one no call opened. Nor where its work is kept on a card
+        of its own with Continue on it (`_kept_card_comes`: that ends at once and holds nobody
+        up). Its role's step limit still holds: Continue gives at most what the role has left,
+        and none is asked where it has none left. A go on by message (`_go_on_gate`) counts as
+        its once too. Over KOLONİ's month budget the Orchestrator does not answer
+        (`_lead_answers`)."""
         if not await self._steps_card_offered(ctx):
             return False
         key = (ctx.run_id, ctx.name.casefold())
@@ -1320,8 +1327,9 @@ class LimitsMixin:
 
     def _full_auto(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the turn runs at Full auto: its chat's level is Full auto and the turn is not a
-        night's job (`_away_jobs`; a To-do task's turn counts). By the user's rule nothing asks
-        there but harm - the Orchestrator decides the rest.
+        night's job (`_away_jobs`; a To-do task's turn counts). What that changes is decided where
+        it is read: a command's checks, and which of KOLONİ's cards the Orchestrator answers for
+        the user (`_decide_after`: never a sub-agent to open).
         shortcut: a session per call, at every command look too; cache it per run once a
         turn is seen to feel it (the level may change mid-turn: read it then)."""
         if ctx.run_id in self._away_jobs:
