@@ -22,7 +22,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 None deletes anything of yours: 0200 and 0202 move thirty-two settings from each project to the app, as below; 0203
-adds what a new chat starts with; 0204 makes a risky command a card; 0206 takes the commands' time limit away.
+adds what a new chat starts with; 0204 makes a risky command a card; 0205 keeps your word for tonight; 0206 takes the commands' time limit away.
 
 | Migration | What it does to your data |
 |---|---|
@@ -33,7 +33,8 @@ adds what a new chat starts with; 0204 makes a risky command a card; 0206 takes 
 | 0202 | When the work is done, Limits and money, Memory and web and Notifications become the app's: eighteen more settings (and two notes KOLONİ keeps beside them) join `app_settings`, made from your projects' values (below), and their columns leave each project; a chat's own sub-agent limits and discussion tokens go too (only a chat with no folder could hold its own). Going back puts the columns back: where your projects had differed, each project gets its own value from before the upgrade - its own monthly budget and agent limit, never the sum (a change made since is lost); otherwise, and for a project made since, the app's value then; a chat with no folder gets its own limits back. |
 | 0203 | What a new chat starts with (Settings › How agents work › **A new chat starts with**: its permission level, Plan first, model and Orchestrator model: automatic) joins `app_settings`, at today's behaviour - Ask before changes, no Plan first, the Models page's first, not automatic: nothing changes until you set it. No chat's own level, Plan first or model is touched. Going back drops these five columns: what you chose there is lost; every chat keeps its own. |
 | 0204 | **When the judge finds a command risky** is **Ask me** by default, and where it said **Refuse and go on** it says Ask me now - KOLONİ cannot tell your choice from the old default. If you had chosen Refuse and go on, choose it again in Settings › When you're asked › **More**. Going back puts the old default back for a new KOLONİ and leaves your value as it is. |
-| 0206 | **Longest command** is **No limit** (0) by default, and where it said 10 minutes it says No limit now - KOLONİ cannot tell your choice from the old default. Any other value of yours stays. Going back puts the 10-minute default back for a new KOLONİ and leaves your value as it is. |
+| 0205 | A night gets a place for **Your word for tonight**; a night from before has none. Going back drops it: what you wrote for a night is lost. |
+| 0206 | **Longest command** is **No limit** (0) by default, and where it said 10 minutes it says No limit now - KOLONİ cannot tell your choice from the old default. Any other value of yours stays. Going back puts the 10-minute default back for a new KOLONİ, makes No limit 10 minutes and holds a limit to the old 10 to 60. |
 
 - **Settings is one list.** It has no levels any more - This chat, This project and The app are gone: its sections
   are How agents work, When you're asked, When the work is done, Limits and money, Memory and web, Notifications,
