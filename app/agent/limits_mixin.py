@@ -64,7 +64,7 @@ if TYPE_CHECKING:
 # An agent that came to what its role lets one agent use: KOLONİ's own rule (OwnStop).
 ROLE_STEPS = "stopped at its role's limit of {limit} step{s}"
 ROLE_TOKENS = "stopped at its role's limit of {limit} tokens: it used {used}"
-# B-413: in a watched turn, the first time the Orchestrator's loop guard stops it, it is told
+# In a watched turn, the first time the Orchestrator's loop guard stops it, it is told
 # this and goes on (its counts start again); the next time, the user is asked on a card.
 CIRCLING_NUDGE = (
     "KOLONİ: you seem to go round in circles: {tool} again and again, with the same "
@@ -77,7 +77,7 @@ CIRCLING_ASKED = (
     "answer in 10 minutes its turn ends, its work kept."
 )
 CIRCLING_GO_ON = "Go on"
-# 0.1.11: the first time a sub-agent's loop guard stops it, it is told this and goes on (its counts
+# The first time a sub-agent's loop guard stops it, it is told this and goes on (its counts
 # start again); the next time it ends, failed with why, and its opener hears it - no card.
 AGENT_NUDGE = (
     "KOLONİ: you keep repeating {tool} and nothing has changed between the calls. Try another "
@@ -103,23 +103,23 @@ CIRCLING_LANDED = "The Orchestrator ended after this turn's work was in the proj
 TODO_TOO_LONG = (
     "stopped after {hours} hour{s}, the longest a To-do task's turn works: what it did is kept"
 )
-# B-413: a turn nobody watches - a To-do task's, a night's job - whose Orchestrator
+# A turn nobody watches - a To-do task's, a night's job - whose Orchestrator
 # counts no steps, ends where nothing real moved for Settings' minutes (`_progress`).
 NO_PROGRESS = (
     "stopped: nothing moved in {minutes} minutes - no file of the turn changed, no "
     "agent finished its work, no failing command passed"
 )
-# 0.1.11: a sub-agent's own clock (`_agent_moved`): in a turn the user can be asked in, this many
+# A sub-agent's own clock (`_agent_moved`): in a turn the user can be asked in, this many
 # minutes with nothing of its work moving; in any other, Settings' "Stuck after" minutes. Told
-# once (AGENT_IDLE_NUDGE), then stopped (AGENT_IDLE). shortcut: a constant, not a setting (the
-# user, 29 Nov 2026: "10 minutes"); make it one if users ask.
+# once (AGENT_IDLE_NUDGE), then stopped (AGENT_IDLE). shortcut: a constant, not a setting;
+# make it one if users ask.
 WATCHED_MINUTES = 10
 AGENT_IDLE_NUDGE = (
     "KOLONİ: nothing of your work has moved for {minutes} minutes. Try another way, or write "
     "your report and end."
 )
 AGENT_IDLE = "stopped: nothing of its work moved for {minutes} minutes"
-# 0.1.11 (step limits, slice 2): what the opener of an agent KOLONİ's loop guard or its idle clock
+# What the opener of an agent KOLONİ's loop guard or its idle clock
 # stopped is told last (`_see_through_failed`); and, gone on with in a later turn, what it is told
 # with its result (`_stopped_before`), as STOPPED_BEFORE is of a step limit.
 TRY_ANOTHER_WAY = (
@@ -130,7 +130,7 @@ STOPPED_CIRCLING = (
     "{name} was stopped last time ({why}) - give it a narrower task, another role or a stronger "
     "model rather than the same task again.\n\n"
 )
-# R148 (live): the Lead reopened a lead that had failed at its step limit three times, the same
+# Seen live: the Lead reopened a lead that had failed at its step limit three times, the same
 # task each time - told so with what the reopened one did (`_go_on`).
 STOPPED_BEFORE = (
     "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
@@ -171,8 +171,8 @@ SLOW_STOPPED = (
     "where the Orchestrator role has a model of its own - and send your message again."
 )
 
-# How a stop at the end of the steps given once more (K-devam-butce, `GIVEN_ONCE`) is on
-# record (B-327: not "step_limit", whose words everywhere say the app's limit).
+# How a stop at the end of the steps given once more (`GIVEN_ONCE`) is on
+# record (not "step_limit", whose words everywhere say the app's limit).
 GIVEN_LIMIT = "stopped after the {steps} steps it was given"
 
 # Near a limit (`_near_a_limit`): from this many steps left, or this share of the role's
@@ -184,8 +184,8 @@ WRAP_UP = (
     "leave it where you can say how it stands, and write your report - what you did and "
     "what is left."
 )
-# Told once to an agent once KOLONİ has used most of its monthly budget (`_near_budget`,
-# 93-C6): what the user is warned of, so the agent spends no more than the job needs.
+# Told once to an agent once KOLONİ has used most of its monthly budget (`_near_budget`):
+# what the user is warned of, so the agent spends no more than the job needs.
 BUDGET_NEAR = (
     "KOLONİ has used {least}{used}% of its monthly budget. Do what your task needs and nothing "
     "more: no extra checks, no work beyond it."
@@ -203,14 +203,14 @@ SPENT = func.coalesce(Agent.input_tokens_total, 0) + func.coalesce(Agent.output_
 # The same of a request KOLONİ made itself in a turn: the turn spent it, no agent did.
 ASKED = func.coalesce(OwnRequest.input_tokens, 0) + func.coalesce(OwnRequest.output_tokens, 0)
 
-# R143: a team's lead's steps on top of the app's limit, for each step of its recipe
+# A team's lead's steps on top of the app's limit, for each step of its recipe
 # (`_recipe_steps`): open the step's agents, wait for them, read what came back, one to spare.
 LEAD_STEPS_PER_RECIPE_STEP = 4
-# R147: each Ask for changes runs the recipe again from its loop's step, so it gives its runner
+# Each Ask for changes runs the recipe again from its loop's step, so it gives its runner
 # the recipe's steps once more - for this many rounds at most: past them a loop the user keeps
 # sending back stops at the limit, not runs on unbounded.
 ASKED_ROUNDS_PAID = 3
-# B-398: Settings › Limits and money's "Steps an agent may take" (the `flags` row STEPS_FLAG); or
+# Settings › Limits and money's "Steps an agent may take" (the `flags` row STEPS_FLAG); or
 # `config.max_steps`. Held to MOST_STEPS_RANGE.
 STEPS_FLAG = "max_steps"
 MOST_STEPS_RANGE = (5, 200)
@@ -339,7 +339,7 @@ class LimitsMixin:
         if ctx.agent_id in self._halted:
             self._stopped_by_koloni(ctx)
             raise OwnStop(self._halt_why.get(ctx.agent_id, TEAM_STOPPED))
-        # (K-devam-butce: a job on a budget given on top runs its steps, not the role's.)
+        # (A job on a budget given on top runs its steps, not the role's.)
         if (
             taken is not None
             and ctx.role_steps is not None
@@ -572,7 +572,7 @@ class LimitsMixin:
         if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
             self._heard_later.setdefault(ctx.agent_id, []).append(words)
 
-    # --- an agent KOLONİ stopped: what is told of it, and its last step (0.1.11) ------------------
+    # --- an agent KOLONİ stopped: what is told of it, and its last step ------------------
 
     def _koloni_stop(self: "AgentRunner", cid: str, agent_id: str, why: str) -> None:
         """Mark a sub-agent stopped by KOLONİ's loop guard (`_sub_circled`) or its idle clock
@@ -919,7 +919,7 @@ class LimitsMixin:
             return
         self._over_budget(run_id, NO_PROGRESS.format(minutes=minutes))
 
-    # --- a sub-agent's own clock (0.1.11) -----------------------------------------------------
+    # --- a sub-agent's own clock -----------------------------------------------------
 
     def _moved(self: "AgentRunner", ctx: Ctx) -> None:
         """`_counted`: something real of an agent's work moved - a file of its own changed, a
@@ -944,7 +944,7 @@ class LimitsMixin:
         if not ctx.depth or ctx.answering:
             return
         if not arm:
-            self._worked_below[ctx.run_id] = now()  # (B-413: alive for `_progress_due`)
+            self._worked_below[ctx.run_id] = now()  # (alive for `_progress_due`)
             if ctx.agent_id in self._agent_stamps:  # (since when: `_idle_for` - its clock or not)
                 self._agent_stamps[ctx.agent_id] = now()
         if (timer := self._agent_clocks.pop(ctx.agent_id, None)) is not None:
@@ -1071,7 +1071,7 @@ class LimitsMixin:
             )
         )
 
-    # --- a watched turn's Orchestrator whose model is slow (K-yavas) -------------------------
+    # --- a watched turn's Orchestrator whose model is slow -------------------------
 
     def _slow(self: "AgentRunner", ctx: Ctx, arm: bool = False) -> None:
         """The Orchestrator of a turn that is not a night's job (`_attended`, read as its clock is
@@ -1088,7 +1088,7 @@ class LimitsMixin:
         neither touch the clock nor have one (`_slow_off` too); give them one if a slow speech is
         felt."""
         if arm:
-            self._hearing(ctx)  # (D2: what its model is sent now holds the user's words so far)
+            self._hearing(ctx)  # (what its model is sent now holds the user's words so far)
         if ctx.depth or ctx.answering or ctx.discussion:
             return
         slow = self._slow_turns.get(ctx.run_id)

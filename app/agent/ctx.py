@@ -57,7 +57,7 @@ class Ctx:
 
     run_id: str
     cid: str
-    # The project folder; None in a plain chat (slice 86a): no tool that needs one.
+    # The project folder; None in a plain chat: no tool that needs one.
     root: str | None
     agent_id: str
     role: str
@@ -106,7 +106,7 @@ class Ctx:
     effort: str | None = None
     # How many tokens its model reads at most, as its role sets it; None: as found.
     context_window: int | None = None
-    # K-buyuk-proje: the part of the project it works in, as the map has it ("core/"): its
+    # The part of the project it works in, as the map has it ("core/"): its
     # commands run there unless they say, and it is told the part's AGENTS.md. None: the whole.
     part: str | None = None
 
@@ -166,7 +166,7 @@ class _Transcript:
         self._open: str | None = None
         self._said: str | None = None  # the last message closed
         self.opened = opened  # (the steps it took: from those it took before, told to go on)
-        self.last_word = False  # (0.1.11: its last step after the loop guard's stop - no step)
+        self.last_word = False  # (its last step after the loop guard's stop - no step)
         # The message of the model that is being written, as its stream names it, and
         # the message here its calls hang off: None until the first of them.
         self._theirs: object = None
@@ -191,7 +191,7 @@ class _Transcript:
             if self._held:
                 # A session's messages are steps KOLONİ counts: held to the app's own
                 # limit and to its role's. (With its own tools - no limit here - they
-                # are not.) Read again at each: a recipe's runner's grows (R147).
+                # are not.) Read again at each: a recipe's runner's grows.
                 limit = ctx.max_steps or runner._step_limit(ctx)
                 if limit is not None and self.opened >= limit:
                     runner._stopped_by_koloni(ctx)
@@ -203,7 +203,7 @@ class _Transcript:
             runner._hold_to_limit(ctx)
             self.opened += 1
             if self._held:
-                # B-382: what it has left after this one, by the nearer limit, as `_steps` keeps
+                # What it has left after this one, by the nearer limit, as `_steps` keeps
                 # it - told with its next tool result once that is few (`_near_a_limit`).
                 most = ctx.max_steps or runner._step_limit(ctx)
                 if (
@@ -241,7 +241,7 @@ class _Transcript:
         content = runner._live.pop(self._open)[1]
         payload = runner._save_message(self._open, content, "complete")
         runner.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
-        if self._held:  # (0.1.11: a session's - not a native CLI's, whose own results go unseen)
+        if self._held:  # (a session's - not a native CLI's, whose own results go unseen)
             runner._said_counted(ctx, content)
         self._said, self._open = self._open, None
 
@@ -306,10 +306,10 @@ class _Watch:
         # `_observe`'s "commands_held"): `unheld`.
         self.unboxed = False
         self.held = True
-        # B-310: its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
+        # Its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
         # KOLONİ's tools, a Lead that hands code on cannot, and writes itself.
         self.unbridged = False
-        # K-yazma-denetimi: the project's standing files (`standing_files`) as they were let
+        # The project's standing files (`standing_files`) as they were let
         # stand - in the project, wherever it works - since `since` (monotonic), the paths of
         # them the user's yes to a write of its named (casefolded), and its commands the user
         # said yes to, by item id (what they name stands at the look after them): any other
@@ -318,7 +318,7 @@ class _Watch:
         self.since = 0.0
         self.named: set[str] = set()
         self.approved: set[str] = set()
-        # K-48: a Lead whose own writes are refused was told what its command changed.
+        # A Lead whose own writes are refused was told what its command changed.
         self.told_hands_on = False
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)
         # Ends its CLI's turn, with why (`run_native`'s `on_end`): Stop on one of its commands.
@@ -347,7 +347,7 @@ class _Watch:
         # ...and one of KOLONİ's own tools that one of them is about to call, by its name and
         # input (`inside_key`): the id of that tool use (`USED_INSIDE`).
         self.koloni_inside: dict[str, str] = {}
-        # 89g: the roles offered to its CLI as sub-agents of its own, by the name each is
+        # The roles offered to its CLI as sub-agents of its own, by the name each is
         # offered by: the role's name, and the CLI's tools it may use.
         self.roles: dict[str, tuple[str, list[str]]] = {}
 
