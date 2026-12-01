@@ -1,8 +1,6 @@
-"""An agent's loop: opening an agent and its record, its attempts, the step loop for a model
-asked step by step (`_loop`, `_steps`, `_model_step`) and for a CLI session (`_session_loop`),
-its tool calls run together (`_run_tools`), and the project map and git at a turn's start -
-`LoopMixin`.
-"""
+"""An agent's loop - `LoopMixin`: opening an agent and its record, the Orchestrator's attempt,
+the step loop for a model asked step by step (`_loop`, `_steps`, `_model_step`) and for a CLI
+session (`_session_loop`), its tool calls (`_run_tools`), and the project map at a turn's start."""
 
 import asyncio
 import base64
@@ -218,6 +216,8 @@ def _kept_blocks(result: StepResult) -> dict | None:
 
 
 class LoopMixin:
+    """`AgentRunner`'s part for an agent's record, its loop, its model steps and tool calls."""
+
     def _open_agent(
         self: "AgentRunner",
         run_id: str,
@@ -245,7 +245,7 @@ class LoopMixin:
         is the model it is to run on, where that is known before it has run. `continues`:
         the agent of an earlier turn it goes on from, as (id, name) - it has that name,
         which no agent of this turn may have already (ToolError). `effort`: its reasoning
-        level, where not its role's (the conversation's for a lead, the one asked for a
+        level, where not its role's (the chat's for the Orchestrator, the one asked for a
         task)."""
         continues_id = continues[0] if continues else None
         with self._factory() as session:
@@ -390,6 +390,7 @@ class LoopMixin:
         return ctx
 
     def _set_agent(self: "AgentRunner", cid: str, agent_id: str, **fields) -> None:
+        """Set `fields` on an agent's record and tell the page; an end calls `_work_over` first."""
         if fields.get("status") in AGENT_TERMINAL:
             # Its work is over, however it ended: the files it held are let go first -
             # or, changed in a working copy, held on until that is taken in.
@@ -469,9 +470,9 @@ class LoopMixin:
     async def _loop_again(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, again: bool
     ) -> tuple[str, str | None]:
-        """`_attempt`'s loop. `again` (the user's, 14 Nov 2026): refused for its size, a lead
-        working alone has its older part summarised and is started again from the summary, in
-        the same turn - once: refused so again, it fails, saying what to do.
+        """`_attempt`'s loop. `again`: refused for its size, an Orchestrator working alone has its
+        older part summarised and is started again from the summary, in the same turn - once:
+        refused so again, it fails, saying what to do.
         shortcut: a CLI's run is started anew, sent its history again (as its tests at Stop
         send a session back: `_session_loop`), not gone on with inside its own session; and
         what a CLI read by itself in the turn is in the summary only as KOLONİ recorded it.
@@ -521,6 +522,7 @@ class LoopMixin:
     async def _attempt(
         self: "AgentRunner", ctx: Ctx, again: bool = False
     ) -> tuple[str, str | None]:
+        """The Orchestrator's work in its turn, from its first place to its end: (status, why)."""
         run_id, cid = ctx.run_id, ctx.cid
         try:
             # Before it takes any place: the summary it waits for may need the last one.
@@ -571,10 +573,9 @@ class LoopMixin:
 
     @staticmethod
     def _turn_in_words(session, ctx: Ctx) -> str:
-        """A turn as the summariser is given it: what was said in it - the message that
-        started it, the lead's answer, its agents' reports (`earlier.said_in`) - each in
-        quotes and cut to a size, and the names of the files that changed. Nothing a
-        tool returned."""
+        """A turn as the summariser is given it: what was said in it - the message that started
+        it, the Orchestrator's answer, its agents' reports (`earlier.said_in`) - each in quotes
+        and cut to a size, and the names of the files that changed. Nothing a tool returned."""
 
         def quote(said: str) -> str:
             return quoted(
@@ -641,19 +642,18 @@ class LoopMixin:
             return None
 
     def _map_start(self: "AgentRunner", ctx: Ctx) -> None:
-        """The project's map as the turn begins (K-buyuk-proje), for its Lead's brief: once a
-        turn, made beside the turn - a scan may take its seconds (`project_map.scan`), and the
-        turn never waits for it (`_map_told`)."""
+        """Start the project's map as the turn begins, for its Orchestrator's brief: once a turn,
+        made beside the turn - a scan may take its seconds (`project_map.scan`), and the turn
+        never waits for it (`_map_told`). Nothing in a chat with no folder."""
         if ctx.root is not None and ctx.run_id not in self._map_tasks:
             self._map_tasks[ctx.run_id] = asyncio.create_task(self._map_made(ctx, ctx.root, True))
 
     async def _map_made(
         self: "AgentRunner", ctx: Ctx, root: str, told: bool = False
     ) -> dict | None:
-        """The map with the user's test commands (`project_map.edited`) - `told`: and the one
-        list (`proof.test_runs`, "own": the user's map commands beside the CI's), as "runs",
-        which the Lead's brief and a part's agent are told (`project_map.brief`, `told`); None
-        for none."""
+        """The map with the user's test commands (`project_map.edited`) - `told`: and the one list
+        (`proof.test_runs`, "own": the user's map commands beside the CI's), as "runs", which the
+        Orchestrator's brief and a part's agent are told (`project_map.brief`); None on failure."""
         try:
             with self._factory() as session:
                 tests = (
@@ -680,14 +680,15 @@ class LoopMixin:
         return task.result() if task is not None and task.done() and not task.cancelled() else None
 
     def _map_told(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """The map's brief as the Lead's first step found it - ready then, or not said this
-        turn - and the same at every later step, so the prompt's prefix holds."""
+        """The map's brief as the Orchestrator's first step found it - ready then, or not said
+        this turn - and the same at every later step, so the prompt's prefix holds."""
         if ctx.run_id not in self._maps:
             found = self._map_now(ctx)
             self._maps[ctx.run_id] = project_map.brief(found) if found else None
         return self._maps[ctx.run_id]
 
     async def _loop(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
+        """An agent's loop: its steps, more for a word of the user's not read yet, `_loop_end`."""
         # (Not an answer's or a discussion's loop, which may run beside its own work's.)
         counts = _goes_on(ctx)
         if counts:
@@ -715,7 +716,7 @@ class LoopMixin:
     ) -> tuple[str, str | None]:
         """`_loop`: its steps until the turn may end - not while an answer it did not wait for
         comes, its teams work, or a step is left to do. `taken`: its first steps' end, where they
-        were taken already (D2: `_listen_steps`)."""
+        were taken already (`_listen_steps`)."""
         calls = None
         while True:
             status, error = taken or await self._steps_held(ctx, info)
@@ -831,10 +832,10 @@ class LoopMixin:
             raise
 
     async def _steps_held(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
-        """`_steps`; B-413: the Orchestrator's only step limit is its role's (OwnStop) - at it,
-        it waits for its teams as it did at the app's (B-382, `_loop_steps`), as a session's
-        stop (a SessionStop) always did. Any other OwnStop (a model the provider refused, say)
-        goes on up, to what handles it."""
+        """`_steps`, with the Orchestrator's stop at its role's step limit (OwnStop) taken as its
+        end, "failed" with why - its only step limit: at it, it waits for its teams
+        (`_loop_steps`), as at a CLI session's stop. Any other OwnStop (a model the provider
+        refused, say), and any OwnStop of a sub-agent, goes on up, to what handles it."""
         try:
             return await self._steps(ctx, info)
         except OwnStop as stop:
@@ -843,6 +844,7 @@ class LoopMixin:
             return "failed", str(stop)
 
     async def _steps(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
+        """An agent's steps on its model - a native CLI, a CLI session, or step by step."""
         await self._steps_first(ctx)
         if ctx.root is None and getattr(ctx.model, "native", False):
             # (A sub-agent's client is its talker from its opening on: `_spawn`.)
@@ -910,14 +912,14 @@ class LoopMixin:
         return "failed", self._given_limit(ctx)
 
     def _codex_tried(self: "AgentRunner", ctx: Ctx, result: StepResult) -> int | None:
-        """B-387: a step in which Codex tried its own tools, which are off here - its stderr says
-        so (`CodexCliClient.REFUSED`), else an end that says it (only of one that made no call of
+        """A step in which Codex tried its own tools, which are off here - its stderr says so
+        (`CodexCliClient.REFUSED`), else an end that says it (only of one that made no call of
         KOLONİ's: else it may quote them) - is told to use KOLONİ's. One that asked for KOLONİ's
         tools too goes on, told once. One that asked for none is tried again and told again: its
         tries in a row, which `_steps` fails at `CODEX_TRIES`; a step with any call of KOLONİ's
         starts the count anew. Told, a sub-agent's end with no call of KOLONİ's at all counts too
-        (a Lead may answer from what it knows, and so may an answer or a discussion beside its
-        work). None: a step that is no try."""
+        (the Orchestrator may answer from what it knows, and so may an answer or a discussion
+        beside its work). None: a step that is no try."""
         refused = result.own_tools_refused or (
             getattr(ctx.model, "command", None) == "codex"
             and not result.tool_calls
@@ -1364,9 +1366,9 @@ class LoopMixin:
             self._set_agent(ctx.cid, ctx.agent_id, effort_note=f"{note} {said}" if note else said)
 
     def _cli_session(self: "AgentRunner", ctx: Ctx) -> dict | None:
-        """27 / 93-C3: the Claude Code session its native turn may go on in - its own last
-        run's, taken (a run that fails or is stopped leaves none), else that of the agent it
-        goes on from (a later turn's lead), one step back only, as `_sent_before`."""
+        """The Claude Code session its native turn may go on in - its own last run's, taken (a
+        run that fails or is stopped leaves none), else that of the agent it goes on from (a later
+        turn's Orchestrator), one step back only, as `_sent_before`; None for neither."""
         with self._factory() as session:
             agent = session.get_one(Agent, ctx.agent_id)
             kept, agent.cli_session = agent.cli_session, None
@@ -1380,7 +1382,7 @@ class LoopMixin:
         return kept
 
     def _session_mark(self: "AgentRunner", ctx: Ctx) -> dict:
-        """27: where the agent's record stood when its run returned, kept with its session
+        """Where the agent's record stood when its run returned, kept with its session
         (`_whole`): its last call's number, and the time."""
         with self._factory() as session:
             calls = (
@@ -1392,11 +1394,11 @@ class LoopMixin:
         return {"agent": ctx.agent_id, "calls": calls, "at": now().isoformat()}
 
     def _whole(self: "AgentRunner", kept: dict) -> bool:
-        """27: whether a kept session saw all its turn's history holds - `_history` places
-        before its last answer, where a resumed one is sent nothing (`since_its_last_word`):
-        nothing put on its agent's record after its run returned (a write taken back, a keep
-        card), no note of before handed over since, and for a lead no question of its turn
-        answered by another or for the user (B-145). Else it starts anew, sent everything."""
+        """Whether a kept session saw all its turn's history holds - `_history` places before
+        its last answer, where a resumed one is sent nothing (`since_its_last_word`): nothing put
+        on its agent's record after its run returned (a write taken back, a keep card), no note
+        of before handed over since, and for the Orchestrator no question of its turn answered by
+        another, for the user, or a card of KOLONİ's own. Else it starts anew, sent everything."""
         try:
             at, agent_id, calls = (
                 datetime.fromisoformat(kept["at"]),
@@ -1444,7 +1446,7 @@ class LoopMixin:
 
     def _sent_before(self: "AgentRunner", ctx: Ctx) -> int | None:
         """What was last measured of an agent's context: its own last step (a turn on a
-        message), else the last step of the agent it goes on from (a later turn's lead),
+        message), else the last step of the agent it goes on from (a later turn's Orchestrator),
         which was sent what it is sent again now, and less."""
         with self._factory() as session:
             sent = session.get_one(Agent, ctx.agent_id).input_tokens
