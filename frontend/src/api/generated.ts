@@ -6962,6 +6962,8 @@ export interface components {
              * @enum {string}
              */
             kind: "task" | "report" | "message" | "reply" | "note" | "findings";
+            /** Record */
+            record?: string | null;
             /** Run Id */
             run_id: string;
             /** To Agent Id */
@@ -9980,6 +9982,8 @@ export interface components {
             agent_id: string | null;
             /** Board Post Id */
             board_post_id: string | null;
+            /** By Koloni */
+            by_koloni?: boolean | null;
             /** Checked */
             checked?: components["schemas"]["CheckedRow"][] | null;
             /** Content */
@@ -10001,6 +10005,8 @@ export interface components {
             id: string;
             /** Passes */
             passes?: components["schemas"]["CheckedPass"][] | null;
+            /** Record */
+            record?: string | null;
             /**
              * Role
              * @enum {string}

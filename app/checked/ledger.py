@@ -226,10 +226,6 @@ NAMED = 3  # files named in that line; the rest counted
 RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
 WEB = ("web_search", "http_request", "claude__WebSearch", "claude__WebFetch")
-# B-382: a passing run said plainly, so that its opener spends no steps running it again.
-PASSED = "last test run passed ({command}, exit 0: checked already - no need to run it again)"
-# ...said only of a command that is a test run (`read_test`) - not one that names one (`echo
-# pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`).
 # Review of S4 (item 8): a line is read as its shell splits it, each part past what leads into it;
 # a small reader of its own - `app.shell.commands`' is private to its checks.
 _OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})
@@ -1197,11 +1193,16 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         )
         for one in commands
     )
-    # (CL-305 B: not a run that ran no test - `unittest -h` is no pass to say "no need" of.)
+    # (CL-305 B: not a run that ran no test - `unittest -h` is no pass to say "no need" of. A
+    # command that names a test tool - `echo pytest`, `coverage run -m pytest` - is one, and one
+    # KOLONİ reads as a test run (`mvn -Dtest=X test`): a failure is always said, a pass KOLONİ
+    # cannot read is a plain one, `did_grades.last_test`.)
     tests = [
         one
         for one in commands
-        if one.status == "exited" and TESTS.search(one.command) and not _ran_no_test(one)
+        if one.status == "exited"
+        and (TESTS.search(one.command) or read_test(one.command))
+        and not _ran_no_test(one)
     ]
     parts = []
     if seen or read:
@@ -1217,10 +1218,10 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
             "ran " + _many(len(commands), "command") + (f" ({failed} failed)" if failed else "")
         )
     if tests:
+        from app.checked import did_grades as grades  # (it imports this module)
+
         # Exit 0 is no pass where its output counts a failure: `pytest | tail`, `|| true`.
-        # shortcut: TESTS also matches a command that only names a test tool (`cat pytest.ini`);
-        # match the tool as the command's first word if that is seen to mislead.
-        last = tests[-1]
+        last = grades.deciding(tests)
         # (Not "no need" where a file changed after it: that run did not see the change.)
         since = session.scalar(
             select(FileChange.id)
@@ -1231,7 +1232,7 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
             )
             .limit(1)
         )
-        parts.append(_last_test(last, since is not None))
+        parts.append(grades.last_test(last, since is not None))
     if seen or web:
         parts.append(f"{web} web")
     under = "" if len(ids) == 1 else f" (with the {_many(len(ids) - 1, 'agent')} it opened)"
@@ -1328,25 +1329,6 @@ def _called(session: Session, run_id: str, ids: Collection[str]) -> bool:
 def _plain_path(path: str | None) -> str:
     """`path` with forward slashes and no leading "./"; "" for None."""
     return (path or "").replace("\\", "/").removeprefix("./")
-
-
-def _last_test(last: Command, since: bool) -> str:
-    """`did`'s word on the last test run: failed; passed; or no verdict, where its exit is masked
-    (`read_test`) or none was reported. `since`: a file changed after it - its pass is no "no need
-    to run it again"."""
-    read = read_test(last.command)
-    masked = read is not None and read[1]
-    if FAILED.search(tail(last.output)) or (last.exit_code not in (0, None) and not masked):
-        return f"last test run failed ({_exit(last)})"
-    if masked:
-        return "last test run: no verdict (its exit was masked)"
-    if last.exit_code is None:
-        return f"last test run: {_exit(last)}"
-    return (
-        "last test run passed"
-        if since or read is None
-        else PASSED.format(command=_quoted(last.command))
-    )
 
 
 def argument(arguments: str, key: str) -> str | None:

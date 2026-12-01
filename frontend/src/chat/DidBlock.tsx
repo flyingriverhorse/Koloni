@@ -4,8 +4,14 @@ import { type DidLine, parseDid, type TestRun } from './didLine'
 
 const many = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
-/** The last test run in a few words: a ✓ or ✗ in the success or danger colour, the words saying it too. */
+/**
+ * The last test run in a few words: a ✓ or ✗ in the success or danger colour, the words saying it too. "✓ tests
+ * passed" only of a run KOLONİ read as the whole suite; one that picked particular tests says so, and a test command
+ * it could not read "a test command passed", muted - neither with a tick.
+ */
 function TestPart({ test }: { test: TestRun }) {
+  if (test.verdict === 'picked') return <li>picked tests passed</li>
+  if (test.verdict === 'plain') return <li className="muted">a test command passed</li>
   if (test.verdict === 'passed')
     return (
       <li className="did-ok">
@@ -21,11 +27,15 @@ function TestPart({ test }: { test: TestRun }) {
   return <li>tests: {test.how === 'its exit was masked' ? 'no verdict, its exit was masked' : test.how}</li>
 }
 
-/** What it wrote, each name on a line of its own, cut in the middle where it does not fit. */
+/**
+ * What it wrote, under a small label, each name on a line of its own in mono, cut in the middle where it does not fit:
+ * a name is never drawn as a result ("✓ tests passed" as a file's name is a name).
+ */
 function Written({ wrote }: { wrote: NonNullable<DidLine['wrote']> }) {
   if (!wrote.names.length) return null
   return (
     <li className="did-detail">
+      <span className="muted">files it wrote</span>
       {wrote.names.map((name, i) => (
         <MiddleCut key={i} text={name} className="mono" />
       ))}

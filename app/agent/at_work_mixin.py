@@ -61,6 +61,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.judge import injection
+from app.llm import raw
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.llm.model_client import OwnStop, ToolCallRequest
 from app.nights import away
@@ -119,6 +120,10 @@ class AtWorkMixin:
         self._stopped_one: dict[str, str] = {}
         # D1: the API Orchestrator's background spawns answered "started" (`_said_at_once`).
         self._went_on_calls: set[str] = set()
+        # KOLONİ's record of each sub-agent at its end (`ledger.did`'s line, None for none), kept
+        # as data for the note left for an opener that went on (set in `_see_through`, taken in
+        # `_comes_later`); gone at the turn's end.
+        self._did: dict[str, str | None] = {}
         # Task 8: its background commands at work, by their call's id: (its turn, its agent, its
         # task) - and those of them over: (its turn, its agent), still read with command_output
         # from their record till the turn's end (`_shut_door`; Codex P2 on PR #32).
@@ -738,7 +743,7 @@ class AtWorkMixin:
             mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
             self._listening -= mine
             for agent_id in mine:
-                for kept in (self._stopped_one, self._seen_by):
+                for kept in (self._stopped_one, self._seen_by, self._did):
                     kept.pop(agent_id, None)
             if cid:
                 for _note, name, words in unread:
@@ -1033,6 +1038,10 @@ class AtWorkMixin:
         except Exception as exc:  # (a bug of the call's: its opener hears of it, not nothing)
             log.warning("agent %s: spawn_agent %s failed: %r", ctx.agent_id, child_id, exc)
             status, said = "failed", INTERNAL
+        # KOLONİ's record goes with the note as data only where its very line is in the text - with
+        # the secrets given this turn hidden as the call's result hid them (`_run_call`).
+        record = raw.hide(self._did.pop(child_id, None) or "", self.given_spellings(ctx.run_id))
+        record = record if record and record in said.split("\n") else None
         await self._take_slot_back(ctx)
         self._tell_done(ctx, child_id)  # (Task 7: where nobody watches the chat)
         if self._stopped_one.get(child_id) == LEADS_STOP:
@@ -1060,7 +1069,9 @@ class AtWorkMixin:
         return (
             name,
             said,
-            self._send(replace(ctx, agent_id=child_id), opener, said, delivered=False),
+            self._send(
+                replace(ctx, agent_id=child_id), opener, said, delivered=False, record=record
+            ),
         )
 
     def _nudge(self: "AgentRunner", ctx: Ctx, words: str) -> None:

@@ -849,6 +849,12 @@ class MessageOut(Out):
     content: str
     # What the lead said to be read aloud, taken off the end of its written answer (slice 32a).
     spoken: str | None = None
+    # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) where KOLONİ appended it to
+    # this report; set by KOLONİ alone, never taken in. None for every other message.
+    record: str | None = None
+    # True where KOLONİ wrote it in an agent's name (a request or answer handed on as data); set
+    # by KOLONİ alone, never taken in. None for every other message.
+    by_koloni: bool | None = None
     status: Literal["streaming", "complete"]
     created_at: datetime
     # A "checked" message's rows; None for every other message.
@@ -1918,6 +1924,8 @@ class ChannelMessageOut(Out):
     to_agent_id: str
     kind: Literal["task", "report", "message", "reply", "note", "findings"]
     content: str
+    # KOLONİ's record of what the sub-agent did, on a report it appended it to (`MessageOut`'s).
+    record: str | None = None
     created_at: datetime
 
 
