@@ -715,10 +715,24 @@ def _merge_without(
     return [one for one in staged if one not in stray]
 
 
+def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
+    """Of `paths`, those `git add` can be given: in the worktree's folder or in its index. One in
+    neither is staged as gone already (an agent's own `git rm` or `git mv`: in HEAD alone), or
+    is nowhere (an agent committed it gone itself) - `add` refuses such a pathspec. Refused
+    where git does not list the index."""
+    code, out, said = core._in(tree, git, "ls-files", "-z", seconds=core.SHORT_SECONDS)
+    if code != 0:
+        raise core.Refused(f"git ls-files failed: {core._text(out, said)[-core.TAIL :]}")
+    indexed = set(out.split(b"\0"))
+    return [one for one in paths if os.path.lexists(tree / one) or one.encode() in indexed]
+
+
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
-    """Commit these files of `branch`'s worktree as they are there - made, changed or gone -
-    and nothing else, as KOLONİ, unsigned, with no hook or filter of the repository's: what else
-    is staged there (an agent's own `git add`) stays staged, uncommitted. One spelled otherwise
+    """Commit these files of `branch`'s worktree as they are there - made, changed or gone
+    (by an agent's own `git rm` or `git mv` too, `_addable`) - and nothing else, as KOLONİ,
+    unsigned, with no hook or filter of the repository's: what else is staged there (an
+    agent's own `git add`, a `git mv`'s new name not among them) stays staged, uncommitted.
+    One spelled otherwise
     than the index does (another case; on macOS, NFD for NFC) is not among them. While a merge
     is being concluded (an agent putting a clash together) the commit is the merge's, whole, of
     these files and what the user's branch brought: anything else staged is taken out of the
@@ -742,21 +756,23 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
         listed = Path(empty) / "paths"  # (a list, not a command line: any number of them)
-        listed.write_bytes(b"\0".join(path.encode("utf-8") for path in paths))
         hooks = ("-c", f"core.hooksPath={empty}", "-c", "commit.gpgsign=false", *core.KEEP_REFLOG)
-        code, out, said = core._in(
-            tree,
-            git,
-            *hooks,
-            "add",
-            "-A",
-            f"--pathspec-from-file={listed}",
-            "--pathspec-file-nul",
-            seconds=core.COMMIT_SECONDS,
-            **off,
-        )
-        if code != 0:
-            raise core.Refused(f"git add failed: {core._text(out, said)[-core.TAIL :]}")
+        # (none: no `add` at all - an empty list would be `add -A` of the whole worktree)
+        if present := core._addable(tree, git, paths):
+            listed.write_bytes(b"\0".join(path.encode("utf-8") for path in present))
+            code, out, said = core._in(
+                tree,
+                git,
+                *hooks,
+                "add",
+                "-A",
+                f"--pathspec-from-file={listed}",
+                "--pathspec-file-nul",
+                seconds=core.COMMIT_SECONDS,
+                **off,
+            )
+            if code != 0:
+                raise core.Refused(f"git add failed: {core._text(out, said)[-core.TAIL :]}")
         staged = core._names_said(tree, git, "--cached", **off)
         # (Only macOS's file system takes an NFD name for its NFC twin: elsewhere they are two.)
         fold = partial(unicodedata.normalize, "NFC") if sys.platform == "darwin" else lambda x: x

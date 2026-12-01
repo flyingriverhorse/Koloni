@@ -306,3 +306,82 @@ def test_a_file_the_agent_committed_itself_is_no_commit_of_koloni_s(copy, no_hoo
     assert not git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", no_hooks)
     assert run(copy.root, "rev-parse", "HEAD") == own
     assert staged(copy) == {"stranger.txt"}
+
+
+# --- a job's file an agent took out with git itself (git rm, git mv) --------------------------
+
+
+def gone_in_head(copy):
+    return names(copy, "show", "--name-only", "--no-renames", "--diff-filter=D", "--format=")
+
+
+def made_in_head(copy):
+    return names(copy, "show", "--name-only", "--no-renames", "--diff-filter=A", "--format=")
+
+
+def test_a_file_an_agent_took_out_with_git_rm_is_committed_gone(copy, no_hooks):
+    run(copy.root, "rm", "-q", "--", "gone.txt")
+    assert git.commit_branch(copy.root, copy.branch, ["gone.txt"], "m", no_hooks)
+    assert gone_in_head(copy) == {"gone.txt"} and staged(copy) == set()
+
+
+def test_a_file_an_agent_renamed_with_git_mv_is_committed_renamed(copy, no_hooks):
+    run(copy.root, "mv", "--", "gone.txt", "moved.txt")
+    assert git.commit_branch(copy.root, copy.branch, ["gone.txt", "moved.txt"], "m", no_hooks)
+    assert gone_in_head(copy) == {"gone.txt"} and made_in_head(copy) == {"moved.txt"}
+    assert staged(copy) == set()
+
+
+def test_a_git_mv_to_a_name_not_the_job_s_commits_the_old_one_gone_and_leaves_the_new_staged(
+    copy, no_hooks
+):
+    run(copy.root, "mv", "--", "gone.txt", "moved.txt")  # (moved.txt: held, say - a secret's name)
+    assert git.commit_branch(copy.root, copy.branch, ["gone.txt"], "m", no_hooks)
+    assert in_head(copy) == {"gone.txt"} and gone_in_head(copy) == {"gone.txt"}
+    assert staged(copy) == {"moved.txt"} and (copy.root / "moved.txt").exists()
+
+
+def test_a_git_rm_cached_of_a_file_still_in_the_folder_is_no_change(copy, no_hooks):
+    run(copy.root, "rm", "-q", "--cached", "--", "gone.txt")
+    tip = run(copy.root, "rev-parse", "HEAD")
+    assert not git.commit_branch(copy.root, copy.branch, ["gone.txt"], "m", no_hooks)
+    assert run(copy.root, "rev-parse", "HEAD") == tip and staged(copy) == set()
+
+
+def test_a_path_found_nowhere_is_passed_over_and_the_rest_goes_in(copy, no_hooks):
+    """Not in HEAD, the index or the folder: one an agent committed gone itself, say."""
+    tip = run(copy.root, "rev-parse", "HEAD")
+    assert not git.commit_branch(copy.root, copy.branch, ["nowhere.txt"], "m", no_hooks)
+    assert run(copy.root, "rev-parse", "HEAD") == tip
+    (copy.root / "a.txt").write_text("one\nTWO\n")
+    assert git.commit_branch(copy.root, copy.branch, ["nowhere.txt", "a.txt"], "m", no_hooks)
+    assert in_head(copy) == {"a.txt"}
+
+
+def test_a_deletion_the_agent_committed_itself_is_no_commit_of_koloni_s(copy, no_hooks):
+    run(copy.root, "rm", "-q", "--", "gone.txt")
+    run(copy.root, "commit", "-qm", "own")
+    own = run(copy.root, "rev-parse", "HEAD")
+    assert not git.commit_branch(copy.root, copy.branch, ["gone.txt"], "m", no_hooks)
+    assert run(copy.root, "rev-parse", "HEAD") == own
+
+
+def test_a_git_rm_while_a_merge_is_concluded_goes_into_the_merge(copy, no_hooks):
+    tip = merging(copy)
+    run(copy.root, "rm", "-q", "--", "gone.txt")
+    assert git.commit_branch(copy.root, copy.branch, ["a.txt", "gone.txt"], "m", no_hooks)
+    concluded(copy, tip)
+    assert "gone.txt" not in names(copy, "ls-tree", "-r", "--name-only", "HEAD")
+    assert staged(copy) == set()
+
+
+def test_a_git_mv_to_a_name_not_the_job_s_while_a_merge_is_concluded_leaves_it_in_the_folder(
+    copy, no_hooks
+):
+    tip = merging(copy)
+    run(copy.root, "mv", "--", "gone.txt", "moved.txt")
+    assert git.commit_branch(copy.root, copy.branch, ["a.txt", "gone.txt"], "m", no_hooks)
+    concluded(copy, tip)
+    tracked = names(copy, "ls-tree", "-r", "--name-only", "HEAD")
+    assert "gone.txt" not in tracked and "moved.txt" not in tracked
+    assert (copy.root / "moved.txt").exists() and staged(copy) == set()
