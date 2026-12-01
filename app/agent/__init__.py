@@ -3330,7 +3330,7 @@ class AgentRunner(
             ended()  # it worked in the project
             return ""
         if owner.agent_id in self._candidates:
-            # K-evrim: a candidate's copy stays for its step's pick (`_pick`); one that did not
+            # A candidate's copy stays for its step's pick (`_pick`); one that did not
             # finish is out of it, kept for the user as any agent's that stopped.
             ended()
             if status == "completed":
@@ -3351,7 +3351,7 @@ class AgentRunner(
             and owner.agent_id != self._recipe_copy[ctx.run_id]
             and (not self._recipes_over(ctx))
         ):
-            # Slice 84e: nothing of a recipe's turn reaches the project unasked - an agent the
+            # Nothing of a recipe's turn reaches the project unasked - an agent the
             # step's door lets in beside it (a role the user named, the Planner) works in a
             # copy of its own, kept for the user's word as a kept copy is.
             ended()
@@ -3363,8 +3363,8 @@ class AgentRunner(
         if (
             status != "completed" and copy.branch is None and (owner.run_id not in self._away_jobs)
         ):  # (a branch's: `_merge_branch`)
-            # B-322 (live): half-done work is the user's to take in, but a card for it held
-            # the opener's call until they did - the opener now hears at once that it stopped.
+            # Half-done work is the user's to take in; seen live, a card for it held the
+            # opener's call until they did - the opener now hears at once that it stopped.
             ended()
             changed = await self._through_any_stop(
                 owner.run_id, self._keep_stopped(owner.agent_id, copy)
@@ -3375,9 +3375,9 @@ class AgentRunner(
             return PARTIAL_KEPT.format(
                 files=_few(changed) if changed else "its copy could not be read"
             )
-        stays = copies.left_in(copy.root)  # (B-383: read before the copy is gone)
+        stays = copies.left_in(copy.root)  # (read before the copy is gone)
         left_out = await self._into_project(owner, copy, status, ended)
-        if stays:  # (B-383, R184: the user is told too, whether its opener passes it on or not)
+        if stays:  # (the user is told too, whether its opener passes it on or not)
             self._koloni_line(ctx.cid, ctx.run_id, stays)
         return "\n\n".join(filter(None, [left_out, stays]))
 
@@ -3487,9 +3487,9 @@ class AgentRunner(
                 if why := self._no_branch.pop(owner.agent_id, None):
                     left_out = NO_BRANCH.format(name=owner.name, why=why) + left_out
         except asyncio.CancelledError:
-            if owner.agent_id in self._given_back:  # (kept at the turn's end: B-322)
+            if owner.agent_id in self._given_back:  # (kept at the turn's end)
                 raise
-            # 6 Nov: Stop while its card waits (or its check, or a resolve) - a plain copy kept
+            # Stop while its card waits (or its check, or a resolve) - a plain copy kept
             # for the user's Take in as half work is (`_stopped_in_copy`); a branch holding a
             # secret given this turn never kept, also as the app closes (`_secret_branch_gone`).
             # Waited for to its end whatever Stops come: a Lead's own Take in comes after its
@@ -3555,7 +3555,7 @@ class AgentRunner(
                     .limit(1)
                 )
         first = ((task or "").strip().splitlines() or [branch])[0]
-        # (no secret KOLONİ checks, nor a mention, goes into its commit's message or title: R2)
+        # (no secret KOLONİ checks, nor a mention, goes into its commit's message or title)
         first = away_branch.titled(first, copy.every_secret())[:COMMIT_LINE]
         try:
             held = await self._commit_line(ctx, copy, first)
@@ -3610,7 +3610,7 @@ class AgentRunner(
         lock = self._way_in(copy.project)
         while True:
             act = None
-            # D2: which way it goes - the project's setting, or what the user chose here. (Read
+            # Which way it goes - the project's setting, or what the user chose here. (Read
             # outside the lock: gh may take its time.)
             with self._factory() as session:
                 finish_way = session.get_one(Project, project_id).finish_way
@@ -3638,12 +3638,12 @@ class AgentRunner(
             pr_asks = await self._pr_asks(copy) if way == "pull_request" else None
             async with lock:  # (looked at again right before: two teams finish at once)
                 look = await self._branch_look(copy)
-                # W-1: what is scanned and merged - of a branch that began from the user's folder,
+                # What is scanned and merged - of a branch that began from the user's folder,
                 # its agents' work alone (`git.agents_share`; None where it clashes), never its
                 # tip, which holds the user's uncommitted work too.
                 merged = look.get("share") if copy.snapshot_sha else look["tip"]
                 files = await asyncio.to_thread(_branch_files, copy, look, mode, held)
-                # A secret given this turn in what the merge would bring in - however it got on
+                # A secret KOLONİ knows in what the merge would bring in - however it got on
                 # the branch (an agent's own commit): never merged, at any level; taking it off
                 # the branch is the only way on. (Not how it got there: the merge is a squash.)
                 secret = (
@@ -3657,7 +3657,7 @@ class AgentRunner(
                     if merged
                     else []
                 )
-                if closing and secret:  # (L4: held, the story's last task stuck; never dropped)
+                if closing and secret:  # (held, the story's last task stuck; never dropped)
                     held_why = self._closed_red[ctx.run_id] = STORY_SECRET.format(
                         files=_few(secret)
                     )
@@ -3673,7 +3673,7 @@ class AgentRunner(
                     else None
                 )
                 yours, said_too = self._branch_notes(copy, look, project_id)
-                # (W-1: what the share changes of what the user had not committed when it began.)
+                # (What the share changes of what the user had not committed when it began.)
                 over = (
                     BRANCH_OVER_YOURS.format(files=_few(look["over"]))
                     if (look.get("over"))
@@ -3698,7 +3698,7 @@ class AgentRunner(
                 # the project moved off what the branch was made from, nor where the branch
                 # changes how git reads the tree or holds what is no file (`git.branch_look`) -
                 # nor where the card asks which way finished work goes, nor where the work changes
-                # what the user had not committed when it began (W-1).
+                # what the user had not committed when it began.
                 asks = merge_id is None and (
                     ask_way
                     or look["drift"]
@@ -3858,7 +3858,7 @@ class AgentRunner(
         holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`),
         in a job a file named as a secret (`_named_out`). `git.Refused` as `git.commit_branch`."""
         found = await asyncio.to_thread(copy.changes)
-        # (Since the snapshot it began from, W-1: the user's own uncommitted work is not theirs.)
+        # (Since the snapshot it began from: the user's own uncommitted work is not theirs.)
         own = (
             await asyncio.to_thread(
                 git.committed_since, copy.root, copy.snapshot_sha or copy.start[1]
@@ -4041,11 +4041,11 @@ class AgentRunner(
             if check
             else "the project has no check command"
         )
-        known = copy.every_secret()  # (MEDIUM-2: its files' names too, MEDIUM-3)
+        known = copy.every_secret()  # (its files' names too)
         body = away_branch.team_pr_body(
             first, ctx.name, branch, look["files"], tested, notes, known
         )
-        title = away_branch.titled(first, known)  # (a secret by its shape alone too: M-2)
+        title = away_branch.titled(first, known)  # (a secret by its shape alone too)
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
@@ -4145,8 +4145,8 @@ class AgentRunner(
         if not copy.snapshot_sha or copy.start is None:
             return look["tip"]
         # Onto where the branch left the user's branch, as a branch's push always went - not the
-        # commit it was made from: where the branch took theirs in since (D2, or its agent's own
-        # merge), their commits not pushed yet are below it, and `git.push_one` says so.
+        # commit it was made from: where the branch took theirs in since (a resolve, or its agent's
+        # own merge), their commits not pushed yet are below it, and `git.push_one` says so.
         onto = await asyncio.to_thread(
             git.merge_base, copy.project, f"refs/heads/{look['into'] or copy.start[0]}", look["tip"]
         )
@@ -4456,7 +4456,7 @@ class AgentRunner(
         clash = unchosen(list(files.values()), {})
         if not clash:
             await self._check(ctx, copy, files, check, {}, None, owns)
-        # K-buyuk-proje: run without the other parts, on a root file they all read.
+        # A part's copy: its check ran without the other parts, on a root file they all read.
         partial = _root_changed(copy, files)
         if (
             mode == "full_auto"
@@ -4466,13 +4466,13 @@ class AgentRunner(
             and check["state"] == "failed"
             and self._check_rounds.get(ctx.run_id, 0) < MAX_SENT_BACK
         ):
-            # K-fullauto-sorma: at Full auto a check that fails goes back to the Lead
-            # first, `MAX_SENT_BACK` times a turn - as a stopped agent's work does
-            # (B-322): the copy is kept, and the agent told to go on is in it again.
+            # At Full auto a check that fails goes back to the agent's opener first,
+            # `MAX_SENT_BACK` times a turn - as a stopped agent's work does: the copy
+            # is kept, and the agent told to go on is in it again.
             self._check_rounds[ctx.run_id] = self._check_rounds.get(ctx.run_id, 0) + 1
             self._record_merge(ctx, None, "pending", files, check)
             self._keep_live(ctx.agent_id, copy, "its check did not pass")
-            # K-model-puan 3: the last such round also names the tier above.
+            # The last such round also names the tier above.
             last = self._check_rounds[ctx.run_id] >= MAX_SENT_BACK
             return CHECK_TO_LEAD.format(
                 name=ctx.name,
@@ -4511,9 +4511,9 @@ class AgentRunner(
         """A copy's way into the project is over (`_merge`), nothing left to ask about: kept for a
         file refused or left out (not one git ignores, nor the project's own the user kept), else
         on record as taken (its commit offered) or not. What the opener is told."""
-        # Refused for where it is - a path through a link - not for the user having kept the
-        # project's own file.
-        # (B-189: nor a new file git ignores - not kept.)
+        # Refused (a path through a link, a secret) or left out - not for the user having kept
+        # the project's own file.
+        # (Nor for a new file git ignores - not kept.)
         held = any(
             one["state"] in ("refused", "left_out")
             and not _kept_the_projects(one)
@@ -4704,7 +4704,7 @@ class AgentRunner(
             self._record_merge(ctx, merge_id, "pending", files, check)
         self._join(copy, files, choices)
         base, names = dict(copy.base), dict(copy.names)
-        # (K-dal-takim: not a branch's - the user's uncommitted work is not put on it.)
+        # (Not a branch's - the user's uncommitted work is not put on it.)
         behind = [] if copy.branch else await asyncio.to_thread(copy.behind, base, names)
         if [path for path in behind if copy.refresh(path)]:
             with contextlib.suppress(OSError):
@@ -4720,7 +4720,7 @@ class AgentRunner(
         # as it is now, whatever the check does to it.
         # shortcut: the card's files are held in memory while the check runs; keep them
         # beside the tree instead if copies with very large changed files are checked.
-        # K-dal-takim: a branch's work is committed before its check, which is merged without
+        # A branch's work is committed before its check, which is merged without
         # what the check writes: nothing to put back, and nothing of the project's put in.
         # shortcut: what a check writes stays in the worktree for a check run again; `git
         # stash -u` it after each if a check is seen to trip over its own output.
@@ -4762,7 +4762,7 @@ class AgentRunner(
             None if code is not None else said.partition("\n")[0].removeprefix("error: "),
             CHECK_LEFT.format(files=", ".join(stuck[:MAX_PATHS_TOLD])) if stuck else None,
             CHECK_WITHOUT_PARTS.format(part=copy.part) if _root_changed(copy, files) else None,
-            *untold,  # (B2: a part not run, and why - never a bare "passed")
+            *untold,  # (a part not run, and why - never a bare "passed")
             *empty,
         ]
         nothing = code == 0 and len(empty) == len(owns)  # (no test ran at all: no pass)
@@ -4845,7 +4845,7 @@ class AgentRunner(
             **({"timeout_seconds": self._own_limit(ctx, seconds)} if seconds else {}),
             "cwd": cwd,
             **({"keep_running": True} if keep_running else {}),
-        }  # (S5b: a dev server)
+        }  # (keep_running: a dev server)
         try:
             status, said = await self.commands.run(
                 ctx.run_id,
@@ -4969,7 +4969,7 @@ class AgentRunner(
             )
             title = session.get_one(Conversation, ctx.cid).title
             task = "" if (agent.task or "").startswith("KOLONİ opened you") else agent.task
-            # B-187: a team's lead's own copy, by its team and what its report says it did -
+            # A team's lead's own copy, by its team and what its report says it did -
             # not the user's message, the same for every team of the chat.
             team = next(
                 (
@@ -4983,7 +4983,7 @@ class AgentRunner(
             first = topics.first_line(
                 did or said or (title if title != NEW_CONVERSATION else "") or task
             )
-            # (cut at a word, as a conversation's title is: B-57)
+            # (cut at a word, as a conversation's title is)
             message = topics.title_from(
                 f"{team or agent.role_name}: {first}".rstrip(": "), COMMIT_LINE
             )
@@ -5125,8 +5125,8 @@ class AgentRunner(
             return False
         name = stands_over_later_turns(ws, path) if unattended or not asked else None
         if name and not unattended and not self._standing_asks(ctx.run_id, name, level):
-            # K-fullauto-sorma (B-328): an instruction file alone goes in at Full auto
-            # like any file; its card note (`_merge_file`) no longer holds.
+            # An instruction file alone goes in at Full auto like any file; the note
+            # `_merge_file` put on its card does not hold here.
             if one.get("note") == ASKED_AT_EVERY_LEVEL.format(name=name):
                 one["note"] = None
             name = None
@@ -5341,7 +5341,7 @@ class AgentRunner(
                 session.commit()
                 payloads = [("file_change.updated", file_change_out(row)) for row in rows]
             else:
-                before, after = copy.ends_kept(path, before, after, rows)  # (T1: its line ends)
+                before, after = copy.ends_kept(path, before, after, rows)  # (its line ends)
                 failure, payloads = self._apply_text(
                     session, ctx, ws, path, rows, (before, after), (here, there), together
                 )
@@ -5463,7 +5463,7 @@ class AgentRunner(
         line = self._line(ctx)
         # A job while the user is away holds its files in its own copy: a job that waits
         # overnight holds up no other (each is taken in on its own, line by line).
-        # K-evrim: and so does a candidate - candidates write the same files, each in its own.
+        # And so does a candidate - candidates write the same files, each in its own.
         own = self._copy_owner(ctx) or ""
         night = self._copies.get(
             own if own in self._candidates else self._away_jobs.get(ctx.run_id, "")
@@ -5643,11 +5643,11 @@ class AgentRunner(
                     _forget_secrets(session, session.get_one(ToolCall, call_id))
                     session.commit()
         # Text from outside that reads like orders: the agent is told to take it as data,
-        # the user is warned - and the call goes on as it is (93-A4). Of a web or MCP tool's
+        # the user is warned - and the call goes on as it is. Of a web or MCP tool's
         # answer only what is inside its frame: the query and the address are the agent's.
         name = LOOKUP if request.name == "recall" and LOOKUP in ctx.tools else request.name
         outside = (
-            ("web", WEB_WHERE[name], web.inside(output))  # (0.1.10: recall's pages: a lookup's)
+            ("web", WEB_WHERE[name], web.inside(output))  # (recall's pages: a lookup's)
             if name in WEB_WHERE
             else ("mcp", f"the MCP tool {request.name}", web.inside(output))
             if "__" in request.name  # (none of KOLONİ's own tools is named so)
@@ -5665,7 +5665,7 @@ class AgentRunner(
             output = f"{injection.NOTE}\n{output}"
         output = self._counted(ctx, call_id, request, status, output)
         # A secret given this turn is not read back another way either - out of a file a
-        # command wrote it into (slice 91). shortcut: hidden after a long line was cut
+        # command wrote it into. shortcut: hidden after a long line was cut
         # (`MAX_LINE_CHARS`), so one cut through is not; hide before cutting if that is seen.
         if hidden := self.given_spellings(ctx.run_id):
             output = raw.hide(output, hidden)
@@ -5798,14 +5798,14 @@ class AgentRunner(
         self, ctx: Ctx, call_id: str, ws: Workspace, request: ToolCallRequest, args: dict
     ) -> tuple[str, str]:
         """run_command and run_skill_script, for `_run_call`."""
-        if self._command_offered_later(ctx, request, args):  # (Task 8: in the background)
+        if self._command_offered_later(ctx, request, args):  # (in the background)
             return await self._command_later(ctx, call_id, request, args)
         run_id, cid = ctx.run_id, ctx.cid
         # A skill's script is a command, with the leave the user gave the skill.
         unasked = False
         if request.name == "run_skill_script":
             args, unasked = self._skill_script(ctx, args)
-        # Decision 6: KOLONİ's Reviewer runs where it reads - no working copy made for it.
+        # KOLONİ's Reviewer runs where it reads - no working copy made for it.
         review = ctx.agent_id in self._read_only_agents
         # Where it runs in a working copy, why it is asked at every level there
         # (`_in_copy_asks`) - for one this command makes, with the links it will have.
@@ -5826,7 +5826,7 @@ class AgentRunner(
         unasked = await self._review_runs(ctx, ws.root, planned) if review else unasked
         # (Web off first: its card offers no rule, which would not cover it.)
         web_off = web_off_reason(planned.command, self._off())
-        # Coordination §4: a disposable delete the user allowed is asked neither for the copy's
+        # A disposable delete the user allowed is asked neither for the copy's
         # rules nor as harm (where it runs: a copy not made yet is not known).
         place = made.root if made else None if owner else ws.root
         found = await self._disposable(ctx, planned.command, place, planned.cwd_rel, bool(owner))
@@ -5850,7 +5850,7 @@ class AgentRunner(
                 ctx, planned.command, planned.cwd_rel, None if owner else ctx.root
             )
         )
-        # K-yargic: (not a skill's script the user lets run unasked: nobody is asked of it)
+        # Judged (not a skill's script the user lets run unasked: nobody is asked of it)
         night, judged = (
             (night, None)
             if unasked
@@ -5877,7 +5877,7 @@ class AgentRunner(
             # (A folder outside the project is where it is, copy or not.)
             return Workspace(copy.root, copy.links, ws.also) if copy else ws
 
-        # K-yazma-denetimi: the project's standing files as they are before it - in a
+        # The project's standing files as they are before it - in a
         # copy too: it may write the project by its full path -, once no card to keep
         # one is open there; after it what it wrote of them unnamed is put back.
         # shortcut: taken before its card, so what the user changes there while it
@@ -5905,7 +5905,7 @@ class AgentRunner(
                 self._measure_once(ctx, planned.command, moved)
                 if (moved is not None)
                 else contextlib.nullcontext() as once,
-                # (P: a look's own command in the copy of the work it looks at - put back after)
+                # (a look's own command in the copy of the work it looks at - put back after)
                 self._look_kept(ctx, review) as left,
             ):
                 status, output = await self.commands.run(
@@ -5932,7 +5932,7 @@ class AgentRunner(
                     ctx, call_id, planned.command, held, since, ran, not unasked
                 )
         output += "".join(left)
-        # R161: what it made (where it ran: its line's copy, made by this very command
+        # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
         # command or a Take in at the same moment is put down to it too (and in Docker,
         # by the VM's clock); a server (keep_running) is looked at once it is up.
@@ -5958,7 +5958,7 @@ class AgentRunner(
             status, output = await self._create_role(ctx, call_id, args)
         elif request.name == LEARN:
             status, output = await self._learn(ctx, args)
-        elif request.name in (LOOKUP, "recall"):  # (0.1.10: one look-up, either name)
+        elif request.name in (LOOKUP, "recall"):  # (one look-up, either name)
             status, output = "succeeded", await self._look_up(ctx, request.name, args)
         elif request.name == "add_skill":
             status, output = await self._add_skill(ctx, call_id, args)
@@ -5989,7 +5989,7 @@ class AgentRunner(
         elif request.name == "ask_user" and (refused := self._lead_asks_not(ctx)):
             status, output = "denied", refused
         elif request.name == "ask_user":
-            # B-181 (the user's): the Lead's own question always waits for the user; the
+            # The Lead's own question waits for the user (not in a job whose night runs); the
             # Lead answers only its sub-agents' (a team lead's too).
             status, output = await self._agents_question(ctx, call_id, args)
         elif request.name == "message_agent":
@@ -6048,11 +6048,11 @@ class AgentRunner(
         """`_tool_call`, its part 4."""
         if request.name == "recall_output":
             status, output = "succeeded", self._recall_output(ctx, args)
-        elif request.name in ("run_checks", "read_status"):  # (0.1.9: the Orchestrator's own)
+        elif request.name in ("run_checks", "read_status"):  # (the Orchestrator's own)
             status, output = "succeeded", await self._own_tool(ctx, call_id, request.name, args)
         elif request.name in SERVING_TOOLS:
             status, output = "succeeded", await self._serving_call(ctx, request.name, args)
-        elif request.name in AT_WORK_TOOLS:  # (0.1.11: beside the turn's agents)
+        elif request.name in AT_WORK_TOOLS:  # (beside the turn's agents)
             status, output = await self._at_work_call(ctx, call_id, request)
         elif request.name in BROWSER_TOOLS:
             status, output = "succeeded", await self._browser(ctx, ws, call_id, request.name, args)
@@ -6064,7 +6064,7 @@ class AgentRunner(
             status, output = await self._mcp_call(
                 ctx, call_id, request.name, *found, request.arguments, args
             )
-            if ctx.root:  # (a server may make the scratch by its full path: R136)
+            if ctx.root:  # (a server may make the scratch by its full path)
                 koloni.scratch(ctx.root, made=True)
         else:
             raise ToolError(f"unknown tool: {request.name}")
@@ -6088,10 +6088,10 @@ class AgentRunner(
                 "it again, in smaller parts if it was long"
             )
         args = parse_arguments(request.arguments)
-        self._review_refuses(ctx, request.name)  # (S3: KOLONİ's Reviewer only reads)
-        # 101: before anything is asked or run. (Its output is not looked at: reading the
-        # environment is no sending out, and the key is hidden there as any secret is.) Slice 3a:
-        # the test lines run_checks is told are commands KOLONİ will run - read as one.
+        self._review_refuses(ctx, request.name)  # (KOLONİ's Reviewer only reads)
+        # The turn's canary, looked for before anything is asked or run. (Its output is not
+        # looked at: reading the environment is no sending out, and the key is hidden there as any
+        # secret is.) The test lines run_checks is told are commands KOLONİ will run - read as one.
         if (
             (canary := self._canaries.get(run_id))
             and (request.name in CANARY_WATCHED | CANARY_COMMANDS or "__" in request.name)
@@ -6100,7 +6100,7 @@ class AgentRunner(
             self._set_call(cid, call_id, status="denied", result=CANARY_REFUSED, ended_at=now())
             self._over_budget(run_id, CANARY_STOPPED)
             raise asyncio.CancelledError  # (here, as `_hold_to_limit` does: not at a later wait)
-        # (0.1.10: recall and lookup are one look-up, held as either - `_look_up`)
+        # (recall and lookup are one look-up, held as either - `_look_up`)
         held = {"recall", LOOKUP} if request.name in ("recall", LOOKUP) else {request.name}
         # (show and recall_output are every agent's at its own work, and no role's: not an
         # answer's either)
@@ -6127,11 +6127,11 @@ class AgentRunner(
         role_tool = request.name in ALL_TOOLS and request.name != "show"
         if role_tool and not held & set(ctx.tools):
             raise ToolError(f"{request.name} is not available to the {ctx.role} role")
-        if request.name in self._off():  # (slice 61: offered before it was switched off)
+        if request.name in self._off():  # (offered before it was switched off)
             raise ToolError(f"{request.name} is not available")
         if request.name in HANDED and self._hands_code(ctx):
             raise ToolError(HANDS_CODE_REFUSED.format(tool=request.name))
-        if refused := self._listen_refuses(ctx, request.name):  # (D2)
+        if refused := self._listen_refuses(ctx, request.name):
             raise ToolError(refused)
         return args
 
@@ -6151,7 +6151,7 @@ class AgentRunner(
             if isinstance(args.get("path"), str):
                 args = {**args, "path": home_of(args["path"])}
             if request.name == "run_command" and ctx.part and not args.get("cwd"):
-                # K-buyuk-proje: in its part's folder - in its copy, the copy's - unless it
+                # A part's agent runs it in its part's folder - in its copy, the copy's - unless it
                 # names one. (Before anything judges the cwd: all of it judges this one.)
                 args = {**args, "cwd": ctx.part}
             ws = await self._outside(ctx, call_id, ws, request.name, args)
@@ -6189,7 +6189,7 @@ class AgentRunner(
         """A CLI said something or did something with its own tools: its time goes on
         record, at most every half a minute - so its node's "last step N s ago" may be that
         much behind; its quiet past 5 or 20 minutes is said in minutes."""
-        self._slow(ctx)  # (K-yavas: at every word, not every half a minute)
+        self._slow(ctx)  # (at every word, not every half a minute)
         at = time.monotonic()
         if at - self._touched.get(ctx.agent_id, float("-inf")) >= 30:
             self._touched[ctx.agent_id] = at
@@ -6217,7 +6217,7 @@ class AgentRunner(
         name, arguments = request.name, request.arguments
         with self._factory() as session:
             # The changes on record, in a copy or taken in: a sub-agent's own - never a
-            # sibling's (0.1.11) -, and the Orchestrator's turn's (a sub-agent's moves it).
+            # sibling's -, and the Orchestrator's turn's (a sub-agent's moves it).
             stamp = tuple(
                 session.execute(
                     select(func.count(), func.max(FileChange.decided_at)).where(
@@ -6237,7 +6237,7 @@ class AgentRunner(
         earlier = None
         if stamp != counts.stamp:
             if counts.stamp is not None and stamp[0] > counts.stamp[0]:
-                self._moved(ctx)  # (B-413: a file of its own changed)
+                self._moved(ctx)  # (a file of its own changed)
             counts.stamp = stamp
             earlier = counts.changed()
             counts.moved()
@@ -6302,7 +6302,7 @@ class AgentRunner(
             self._stuck[ctx.agent_id] = signs.circling(why)
             self._circling[ctx.agent_id] = call_id
 
-    # --- a chat team's recipe (slice 84b-2) -----------------------------------------------
+    # --- a chat team's recipe -------------------------------------------------------------
 
     @staticmethod
     def _recipe_of(session, row: ConversationTeam, team: Team) -> tuple[str, RecipeGraph] | None:
