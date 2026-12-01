@@ -6437,9 +6437,8 @@ class AgentRunner(
         )
 
     def _title(self, session, cid: str, name: str) -> str:
-        """What the chat calls a role or an agent of that name (`app.teams.roles.title_of`): the
-        Lead role is the Orchestrator, the lead that runs a row of the chat is its team's
-        coordinator, any other role is its shown name."""
+        """What the chat calls a role of that name (`app.teams.roles.title_of`): Lead is the
+        Orchestrator, a lead running a row of the chat its team's coordinator, others their name."""
         return title_of(
             name,
             next(
@@ -6594,9 +6593,10 @@ class AgentRunner(
     def _left_to_do(self, ctx: Ctx) -> str | None:
         """What an agent that runs a recipe's row, or the Orchestrator, is told as it gives its
         answer with work of the chat's teams left: its row's next step; a team that has to work
-        and did not start (`_not_run`); or - where the Orchestrator picks the teams, picked none
-        and the turn did work - why no team. Each at most twice (that last one once): then its
-        answer stands. None: nothing left, or a turn not held to the teams (`_holds_teams`)."""
+        and did not start (`_not_run`); in Manual, a team it did not open beside one it did
+        (`_teams_unopened`); or - where the Orchestrator picks the teams, picked none and the turn
+        did work - why no team. Each at most twice (the last two once): then its answer stands.
+        None: nothing left, or a turn not held to the teams (`_holds_teams`)."""
         told, said = self._told_left.setdefault(ctx.agent_id, Counter()), []
         with self._factory() as session:
             if not self._holds_teams(session, ctx):
@@ -6652,9 +6652,9 @@ class AgentRunner(
 
     @staticmethod
     def _without_its_work(session, run_id: str, lead: str) -> bool:
-        """Whether a team's lead (`lead`, by name) was opened in this turn and every one of it
-        ended having opened nobody, changed nothing, and said it could not (seen live: "I have
-        no write tool"): its team's work is not done. One that answered that its team had
+        """Whether a team's lead (`lead`, by name) was opened in this turn, every one of it
+        answered having opened nobody and changed nothing, and one said it could not (seen live:
+        "I have no write tool"): its team's work is not done. One that answered that its team had
         nothing to do did its work.
         shortcut: what it said is read in English and Turkish words (`COULD_NOT`); add others if a
         lead is seen to say it otherwise."""
@@ -6697,9 +6697,9 @@ class AgentRunner(
         )
 
     def _mark_not_run(self, ctx: Ctx) -> None:
-        """The Orchestrator's turn ended with a picked team that did not run, told twice: its row
-        says so in this turn (Ready for you names it) - not over an earlier turn's row whose
-        work is kept for the user's Take in or Discard."""
+        """The Orchestrator's turn completed with a team that had to work and did not start
+        (`_not_run`): its row says so in this turn (Ready for you names it) - not over an
+        earlier turn's row whose work is kept for the user's Take in or Discard."""
         with self._factory() as session:
             if not self._holds_teams(session, ctx):
                 return
@@ -6922,8 +6922,7 @@ class AgentRunner(
         return None
 
     def _team_lead(self, session, ctx: Ctx, wanted: str) -> Role | None:
-        """The team's lead named `wanted` the Orchestrator may open: one that runs a row of the
-        chat beside another team; None for any other agent, or where no such lead is."""
+        """The lead named `wanted` that runs a row of the chat, for the Orchestrator; else None."""
         if ctx.depth:
             return None
         return next(
@@ -6978,8 +6977,9 @@ class AgentRunner(
         """The agents this one opened whose work waits in a copy of its own, not in the
         project yet - changed there (the copy is made at its first change), its call not
         returned: at work, or its Take in to come. Only the Orchestrator's helpers each have
-        one; in a recipe's, a side's or a branch's turn all work in one copy, which a check
-        reads. (Opened together in one reply, none has changed anything yet: they work at once.)
+        one; where the Orchestrator works in a copy (`_works_in`: a recipe's, a side's, a branch's,
+        a night's job's or a Fix it turn) all work in it, which a check reads: none is listed.
+        (Opened together in one reply, none has changed anything yet: they work at once.)
         shortcut: a check opened beside a helper that still works waits too, though it may only
         write tests; let a Tester in if that is felt."""
         if ctx.depth or self._works_in(ctx) is not None:
@@ -7013,8 +7013,9 @@ class AgentRunner(
     def _start_runs(self, session, ctx: Ctx, role: Role | None) -> None:
         """Before this agent opens one: each row it runs, and the row of a lead it opens, starts
         its recipe in this turn - checked again first (`problems`: a role or team renamed or
-        deleted since it was saved; and a step no role that is on can do), and refused with
-        why where it cannot run."""
+        deleted since it was saved; a step no role that is on can do; a step of candidates in a
+        night's job, a turn on a branch or a comparison's side), and refused with why where it
+        cannot run."""
         started = False
         for row, team in self._to_start(session, ctx, role):
             found = self._recipe_of(session, row, team)
@@ -7101,7 +7102,7 @@ class AgentRunner(
     @staticmethod
     def _save_row(row: ConversationTeam, team: Team, state: dict) -> None:
         """A row's state on record, with what the canvas shows of it: its team's name and its
-        recipe's steps, done, now or next (`ChatTeamState`)."""
+        recipe's steps, skipped, done, now or next (`ChatTeamState`)."""
         graph = recipe_run.graph_of(state)
         over = state["status"] in (recipe_run.IN, recipe_run.DONE)
         state["team"] = team.name
@@ -7243,8 +7244,8 @@ class AgentRunner(
         )
 
     def _found(self, child: Ctx, report: str | None) -> list | None:
-        """The findings in an agent's report: of a check role, or of an agent of a recipe's
-        review step whatever its role; None: none were looked for."""
+        """The findings in an agent's report: of a check role, of an agent of a recipe's review
+        step whatever its role, or of a reproduce step's; None: none were looked for."""
         given = self._schema_reports.get(child.agent_id)  # (89p: handed back in its schema)
         if not report and given is None:
             return None
@@ -7312,7 +7313,7 @@ class AgentRunner(
 
     def _on_record(self, session, child: Ctx, found: list | None, before: list[str]) -> list[dict]:
         """For `_found`: what KOLONİ's record holds against a check whose report gave no
-        blocking finding (`_failing_held`, `_ran_held`)."""
+        blocking finding (`_failing_held`, `_ran_held`, `_reproduce_held`)."""
         if _blocking(found):
             return []
         return [
@@ -7842,8 +7843,9 @@ class AgentRunner(
         waits for the user (its text and options); ("", None) for an agent of no step.
         `offer`: where the step could run instead (`_elsewhere`), asked on its failure's card;
         `cant`: why it could not run on its provider (`_cant_run`), which that card says.
-        `full` (Full auto): a failed step's plain card is KOLONİ's one word
-        instead - Try again once, then Skip -, as one option."""
+        `full` (Full auto): a failed step's plain card is one option, KOLONİ's word - Try again
+        once, then Skip; a failed check is not skipped but left unchecked for the user - and so
+        is a candidates' pick card with a score: the best (`_failure_card`, `_pick_card`)."""
         out: list = ["", None]
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
@@ -7952,7 +7954,8 @@ class AgentRunner(
         closed (`_drop_copy`), the winner's by its folder alone - its records stand for its work,
         now in the recipe's copy - and the files it held are free. A pick that does not beat
         the work kept from a round before (`evolve.beats`) is not brought: that work is in
-        the recipe's copy already and stays; every candidate's copy goes, and that is said."""
+        the recipe's copy already and stays; every candidate's copy goes, and that is said - but
+        a winner with no score keeps its copy, set aside for the user to take in or throw away."""
         # The round's lessons, for the agents after it in the turn - a next round's candidates
         # too - and a later turn's lead (`_noted_for_team`): a note of KOLONİ's own.
         scores, why, round_no, recipe, top, models, unopened = self._round_scores.pop(
@@ -8191,8 +8194,8 @@ class AgentRunner(
         self, ctx: Ctx, owner: str | None, command: str, cwd: str
     ) -> list[str] | None:
         """A candidate's own run of the project's measure command - its exact text, at its copy's
-        root or its part's folder (where its commands run), in a turn the user watches: what its
-        copy changed (`_measure_once`); None: not such a run, asked as any
+        root or its part's folder (where its commands run), not in a night's job: what its copy
+        changed (`_measure_once`); None: not such a run, asked as any
         command is - nor where its copy has a new file, which the measure could import first
         (a `json.py`, `sitecustomize.py`, `conftest.py`) and so run unasked again and again.
         shortcut: by its text alone - `python measure.py` and `python ./measure.py` are two;
@@ -8407,12 +8410,14 @@ class AgentRunner(
     async def _step_over(self, ctx: Ctx, child: Ctx, first: Callable[[dict, dict], None]) -> str:
         """A sub-agent of a row's step is done: the row moves on - back along a loop, to the
         next step, or to its end - and its opener is told where the recipe is. Where the step
-        asks the user (ask me; a failure that asks), the card is put in the call that
-        finished it, and the row waits for the word: only one of its own choices is taken,
-        anything else is asked again. A review's report that could not be read is no pass:
-        it counts as findings left. `first`: what became of the agent. Go on or Reconnect on
-        a failure's card has the same agent go on (`_go_on_again`), and its step is heard from
-        again with what came of that."""
+        asks the user (Ask me, a failure that asks, a candidates' pick, "Who checks?"), the card
+        is put in the call that finished it, and the row waits for the word: at Ask me any other
+        word is Ask for changes, at "Who checks?" a check role written is taken too; else only
+        one of its own choices is, anything else is asked again. With nobody to ask the row
+        stops ("Who checks?": the writer checks). At Full auto a card with one option is KOLONİ's
+        word, asked of nobody (`_on_row`). A review's report that could not be read is no pass:
+        it counts as findings left. `first`: what became of the agent. Go on or Reconnect on a
+        failure's card has the same agent go on (`_go_on_again`), its step heard from again."""
         offer, cant = self._elsewhere(child), self._cant_run(child)
         full = self._full_auto(ctx)
         said, ask = self._on_row(child, first, offer, cant, full)
@@ -8774,10 +8779,13 @@ class AgentRunner(
     async def _ready_for_you(self, ctx: Ctx, child: Ctx) -> str:
         """The Orchestrator hears back from an agent, every row of the turn's recipes has come to
         its end, stopped or failed, one of them at an "in" end, and no agent works in the recipe's
-        copy any more: the user is asked once for all of them ("Ready for you").
-        Take in takes the copy into the project, the card being their yes (`_into_project`);
-        Ask for changes, with their words, sends the rows back to work from their loop's
-        step - their words are never a Take in."""
+        copy any more, no team that has to work waits to start, and KOLONİ's checks are done
+        (`_not_yet_ready`): the user is asked once for all of them ("Ready for you"). Not in a
+        night's job (nobody is asked: the work stays in its copy); taken in with no card at Full
+        auto (no row failed or unchecked), and where the copy holds no change and there is no
+        why, finding or work kept apart to show. Take in takes the copy into the project, the
+        card being their yes (`_into_project`); Ask for changes, with their words, sends the
+        rows back to work from their loop's step - their words are never a Take in."""
         if ctx.run_id in self._readying or ctx.run_id in self._held_back:
             return ""
         with self._factory() as session:
@@ -9211,8 +9219,9 @@ class AgentRunner(
 
     async def _after_step(self, ctx: Ctx, child: Ctx, ok: bool, found: list | None) -> str:
         """What its opener is told of the chat's recipes as `child` ends: its step's row moved
-        on; a team's lead that ended with its row still at work leaves it failed; and, to the
-        Orchestrator, "Ready for you" once every row is at its end."""
+        on; a team's lead that ended with its row at work leaves it stopped, or failed where it
+        failed (`_lead_ended`; a row with no recipe done, or stopped without its work); and, to
+        the Orchestrator, "Ready for you" once every row is at its end."""
         # B-190: whether it, or a helper it opened, changed a file - a report recipe's work is
         # then the user's to take in. shortcut: by the change records - a file only a
         # command of KOLONİ's own wrote is on none; and helpers one level down only.
@@ -9439,8 +9448,8 @@ class AgentRunner(
         return True
 
     def given_spellings(self, run_id: str | None = None) -> list[str]:
-        """The secrets given on a card in a turn - in every one at work, without `run_id` -
-        as they are looked for (`spellings_of`)."""
+        """The secrets given on a card in a turn, and its planted canary - in every one at work,
+        without `run_id` - as they are looked for (`spellings_of`)."""
         turns = [self._secrets_given.get(run_id, {})] if run_id else self._secrets_given.values()
         planted = [self._canaries.get(run_id, "")] if run_id else self._canaries.values()
         return spellings_of(
@@ -9543,8 +9552,10 @@ class AgentRunner(
     async def _write(
         self, ctx: Ctx, ws: Workspace, call_id: str, name: str, args: dict
     ) -> tuple[str, str]:
-        """Record a file change, get it decided (ask mode) and apply it. Returns the tool
-        call's final status and the result text for the model."""
+        """Record a file change, get it decided and apply it: asked in Ask before changes, and a
+        file that stands over later turns at every level but an instruction file at Full auto
+        (`standing_asks`) - never in a working copy, asked when it is taken in. Returns the
+        tool call's final status and the result text for the model."""
         run_id, cid = ctx.run_id, ctx.cid
         standing = stands_over_later_turns(ws, args.get("path"))
         try:
