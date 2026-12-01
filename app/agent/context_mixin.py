@@ -320,7 +320,7 @@ SUMMARY_MOST = 8192
 
 def _koloni_compacts(model: object) -> bool:
     """Whether KOLONİ summarises what this model is sent across turns: any but a CLI run step
-    by step. A native or session CLI starts each turn anew - but one whose lead keeps a
+    by step. A native or session CLI starts each turn anew - but one whose Orchestrator keeps a
     session to go on in, which its record says (`Agent.compacts_itself`)."""
     return not getattr(model, "compacts_itself", False) or any(
         getattr(model, flag, False) for flag in ("native", "session")
@@ -393,7 +393,7 @@ GIT_REPORT = " If you did any of it, call report_git right after."
 
 
 def git_prompt(branch: str, in_copy: bool, reports: bool) -> str:
-    """The git section of a CLI's instructions (slice 70)."""
+    """The git section of a CLI's instructions."""
     return GIT_PROMPT.format(
         branch=f"branch {quoted(branch)}" if branch else "no branch (a detached HEAD)",
         where=GIT_IN_COPY if in_copy else GIT_IN_PROJECT,
@@ -521,9 +521,9 @@ def _valid_json(arguments: str) -> str:
 
 
 def _picture(call: ToolCall) -> str | None:
-    """The project path of the picture a call showed its model: a screenshot (slice 51,
-    `_shot`), or the copy of an image view_image looked at (28e, `_view_image`) - by the name
-    KOLONİ gave it at the end of the result it wrote, never another path the result holds."""
+    """The project path of the picture a call showed its model: a browser screenshot, or the
+    copy of an image view_image looked at - by the name KOLONİ gave it at the end of the result
+    it wrote, never another path the result holds."""
     if call.name == "browser_screenshot":
         found = browser.SHOT.search(call.result or "")
         return found[0] if found else None
@@ -539,8 +539,8 @@ def _picture(call: ToolCall) -> str | None:
 
 
 def _led_before(session, ctx: Ctx) -> str | None:
-    """For a lead whose topic's earlier turns were with another provider or model: that
-    one (`_taken_from`). The lead it is compared with is the last one before it that
+    """For an Orchestrator whose topic's earlier turns were with another provider or model: that
+    one (`_taken_from`). The Orchestrator it is compared with is the last one before it that
     left something in the history it reads - words, or a tool call: a turn whose model
     never answered (its server was down) left nothing to take over, and is passed by."""
     lead = before = session.get(Agent, ctx.agent_id)
@@ -564,8 +564,8 @@ def _led_before(session, ctx: Ctx) -> str | None:
 
 
 def _taken_from(before: Agent | None, lead: Agent | None) -> str | None:
-    """The provider a lead takes a conversation over from, and its model where it is
-    known ("Local · qwen"), read off the two leads' records. None when it goes on with
+    """The provider an Orchestrator takes a conversation over from, and its model where it is
+    known ("Local · qwen"), read off the two Orchestrators' records. None when it goes on with
     its own conversation - or when that cannot be told.
 
     A CLI names its model itself once it has run, by another name than the one it was
@@ -630,16 +630,16 @@ def _is_above(
 class ContextMixin:
     async def _note_what_it_found(self: "AgentRunner", ctx: Ctx) -> None:
         """After a turn that completed, where its project has notes made by themselves
-        (`auto_notes`): the first fast model that can be asked with no tools - the one a
-        lead's "how hard is this" goes to - is given what was said in the turn and asked
+        (`auto_notes`): the first fast model that can be asked with no tools - the one an
+        Orchestrator's "how hard is this" goes to - is given what was said in the turn and asked
         for at most three notes, which go into the journal as that model's
         (`memory.note_by_itself`). How it went is kept on the project, for its Memory
         page: also why nothing was noted.
 
-        The turn is over before this starts and nothing waits for it: its lead holds no
+        The turn is over before this starts and nothing waits for it: its Orchestrator holds no
         place, and the request holds one of its own only while it is out, on the provider
         it goes to - standing in line for it like any model step, with nothing of that
-        put on the lead's record. What it spent is on a record of its own under the model
+        put on the Orchestrator's record. What it spent is on a record of its own under the model
         that was asked (`_own_request`). It never fails the turn: whatever goes wrong
         here is why nothing was noted. The app going down ends it."""
         with self._factory() as session:
@@ -665,16 +665,15 @@ class ContextMixin:
                 announce_memory(self._factory, self.bus, project_id)
 
     async def _assess(self: "AgentRunner", ctx: Ctx, task_id: str) -> None:
-        """The Scout's view of a backlog task whose turn just ended:
-        asked of the first fast model with no tools, as notes made by themselves are
-        (`_summarised`), given the task, what was said in the turn and the changes it took
-        into the project - in two or three
-        sentences, kept as the task's `assessment`, an opinion. What it spent is KOLONİ's
-        own request (`_own_request`). Nobody to ask, or no answer: no view - nothing made
-        up. It never fails the turn.
+        """The Scout's view of a backlog task whose turn just ended: asked of the first fast model
+        with no tools, as notes made by themselves are (`_summarised`), given the task, what was
+        said in the turn and the changes it took into the project - in two or three sentences,
+        kept as the task's `assessment`, an opinion. What it spent is KOLONİ's own request
+        (`_own_request`). Nobody to ask, no answer, or a turn over its token limit: no view -
+        nothing made up. It never fails the turn.
         shortcut: with no fast model to ask (no model has the fast tier, ticked for
         agents) no view is ever written and the page does not say why; fall back to the
-        Lead's model, as the day's words do, if users miss it. Who wrote a view is not
+        Orchestrator's model, as the day's words do, if users miss it. Who wrote a view is not
         kept either: the card says "an agent's view" for this one and assess_task's.
         shortcut: this view replaces one an agent wrote with assess_task in the turn; keep
         both if users want the agent's own word too."""
@@ -938,8 +937,8 @@ class ContextMixin:
         announce_memory(self._factory, self.bus, project_id, but=ctx.cid)
 
     def _goes_on_from_summary(self: "AgentRunner", ctx: Ctx, window: int | None) -> None:
-        """A later turn's lead goes on from the summary of the lead before it, as the user
-        may have corrected it, with the files in it read again now; the count goes with it.
+        """A later turn's Orchestrator goes on from the summary of the Orchestrator before it, as
+        the user may have corrected it, with the files in it read again now; the count goes with it.
         Not for a sub-agent: its chain is cut down to fit (`topics.fit`), and the answers
         the summary stands for may no longer be there to count."""
         if (
@@ -962,7 +961,7 @@ class ContextMixin:
         )
 
     def _idle_after(self: "AgentRunner", ctx: Ctx, full: bool = False) -> asyncio.Event | None:
-        """After a watched turn that completed, where its lead's last step sent COMPACT_AT
+        """After a watched turn that completed, where its Orchestrator's last step sent COMPACT_AT
         of its window or more and the turn is within the token limit: its older
         part is to be summarised while the user reads, not before the next turn's first
         step. What it is made of is taken now, while the turn still holds it, built
@@ -970,10 +969,10 @@ class ContextMixin:
         starts once the turn has let go of everything (the Event it returns, set then).
         `full`: after a turn refused for its size - whatever its size, as Compact now, where
         there is an older part and a summary of it has not failed already.
-        shortcut: a lead's only - a sub-agent's summary would reach no later turn, which fits
-        its chain instead (`_goes_on_from_summary`); hand that over first if sub-agents need it.
-        A CLI's lead only where its next turn starts anew, sent the whole history (none kept to
-        go on in: `Agent.compacts_itself` - nor after a turn that failed, which leaves no
+        shortcut: an Orchestrator's only - a sub-agent's summary would reach no later turn, which
+        fits its chain instead (`_goes_on_from_summary`); hand that over first if sub-agents need
+        it. A CLI's Orchestrator only where its next turn starts anew, sent the whole history (none
+        kept to go on in: `Agent.compacts_itself` - nor after a turn that failed, which leaves no
         session: `_cli_session`), measured by that history's size - what its CLI reports
         counts its own instructions, cache and steps. Against its role's window, else the
         catalogue's for its model (`_catalogued_window`); with neither only Compact now
@@ -1024,8 +1023,8 @@ class ContextMixin:
     def _catalogued_window(
         self: "AgentRunner", session: Session, ctx: Ctx, model_id: str | None
     ) -> int | None:
-        """The catalogue's window for the model a CLI's lead ran on, where its role sets none:
-        Claude Code's, Codex's and Copilot's are in models.dev under their vendors'. None: not
+        """The catalogue's window for the model a CLI's Orchestrator ran on, where its role sets
+        none: Claude Code's, Codex's and Copilot's are in models.dev under their vendors'. None: not
         known - nothing is made up, and it is compacted as before (`_idle_after`).
         shortcut: none for agy, a CLI on a model server of the user's, or a model the
         CLI names its own way ("claude default"); nor is what a CLI reports of its window
@@ -1036,9 +1035,9 @@ class ContextMixin:
         shortcut: so it is for the one measured - Copilot's gpt-6-luna on GitHub's default tier
         takes 272,000 tokens of prompt (its own figure, in a live refusal of 14 Nov 2026, CLI
         1.0.107), and the catalogue's window for it is 1,050,000: against that no summary
-        comes before Copilot refuses. Native Copilot says its session's own (`session.usage_info`,
-        0.1.8): its lead keeps that on its record (`_window_said`), and this is not asked; run as a
-        session it is.
+        comes before Copilot refuses. Native Copilot says its session's own
+        (`session.usage_info`): its Orchestrator keeps that on its record (`_window_said`), and this
+        is not asked; run as a session it is.
         shortcut: what is measured against it is the history KOLONİ sends, whose old tool
         outputs are left out past `context_char_budget`: a window much larger than that is
         reached only by what cannot be left out (the chat's own words). What a CLI reads by
@@ -1051,11 +1050,11 @@ class ContextMixin:
         )[0]["context_window"]
 
     def _alone(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a turn's lead worked alone: no other agent of the turn on record (a
+        """Whether a turn's Orchestrator worked alone: no other agent of the turn on record (a
         sub-agent, one in a discussion - at work or back), no recipe's row.
-        Only such a lead is started again by itself (`_summarised_again`): nothing of its turn
-        is left open for a second start to lose or do twice.
-        shortcut: the narrow first version - a lead whose sub-agents are all back, say, is
+        Only such an Orchestrator is started again by itself (`_summarised_again`): nothing of its
+        turn is left open for a second start to lose or do twice.
+        shortcut: the narrow first version - an Orchestrator whose sub-agents are all back, say, is
         not started again either; widen it state by state once each is seen to be safe."""
         with self._factory() as session:
             others = session.scalar(
@@ -1066,8 +1065,8 @@ class ContextMixin:
         return others is None and ctx.run_id not in self._recipe_copy
 
     async def _summarised_again(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> bool:
-        """A lead refused for its size, about to be started again (`_loop_again`): its older
-        part summarised now, in its turn - whatever its size, as after a turn - within the
+        """An Orchestrator refused for its size, about to be started again (`_loop_again`): its
+        older part summarised now, in its turn - whatever its size, as after a turn - within the
         turn's token limit, and what it costs is the turn's (`_compact`). Whether a summary
         was made, so that it is sent less: not where KOLONİ does not compact it, it did not
         work alone, there is no older part, or no summary came (why is on its agent)."""
@@ -1096,8 +1095,8 @@ class ContextMixin:
         sent: int | None,
         summary: "_Summary | None",
     ) -> Exception | None:
-        """A lead's older part summarised after its turn (`_idle_after`, `compact_now`), in a
-        place of its own on its provider: the lead is counted at work while it holds it.
+        """An Orchestrator's older part summarised after its turn (`_idle_after`, `compact_now`), in
+        a place of its own on its provider: the Orchestrator is counted at work while it holds it.
         Whatever goes wrong is logged, and returned, and leaves the next turn to compact as
         before."""
         try:
@@ -1125,14 +1124,14 @@ class ContextMixin:
             self._slots.pop(ctx.run_id, None)
 
     def compacting(self: "AgentRunner", agent_id: str) -> bool:
-        """Whether an agent's older part is being summarised right now: a lead's after its
+        """Whether an agent's older part is being summarised right now: an Orchestrator's after its
         turn, or any agent's at a step."""
         return agent_id in self._idle or agent_id in self._summarising
 
     async def compact_now(self: "AgentRunner", agent_id: str) -> None:
-        """The user's Compact now on a lead whose turn is over (the caller checks that): its
-        older part summarised now, whatever its size, as after a turn (`_compact_idle`), on
-        the model it ran on; a next turn's lead waits for it and goes on from it. What came
+        """The user's Compact now on an Orchestrator whose turn is over (the caller checks that):
+        its older part summarised now, whatever its size, as after a turn (`_compact_idle`), on
+        the model it ran on; a next turn's Orchestrator waits for it and goes on from it. What came
         of it is on the agent's record (`summarised`, `summary_note`); ModelUnavailable where
         it could not be asked at all, or a next turn waited too long for it.
         shortcut: its model is found by the provider's name and the model it reported, as
@@ -1170,8 +1169,8 @@ class ContextMixin:
             )
 
     def _ctx_after(self: "AgentRunner", session, agent: Agent, run: Run) -> Ctx:
-        """A lead whose turn is over, as it ran, for what is done of it after (`compact_now`,
-        `note_chosen`); OwnStop where the provider it ran on is no longer set up."""
+        """An Orchestrator whose turn is over, as it ran, for what is done of it after
+        (`compact_now`, `note_chosen`); OwnStop where the provider it ran on is no longer set up."""
         project = self._project(session, run.conversation_id)
         provider = session.scalar(
             select(Provider).where(Provider.name == agent.provider_name).limit(1)
@@ -1201,7 +1200,7 @@ class ContextMixin:
     def note_chosen(self: "AgentRunner", run_id: str) -> None:
         """What the chosen side of a comparison found is noted now (`_note_what_it_found`),
         as after any turn that completed - not at its end, where the other side would read
-        it. Nothing waits for it: it starts once the side's turn, and a summary of its lead
+        it. Nothing waits for it: it starts once the side's turn, and a summary of its Orchestrator
         being made (`compact_now`), are over - their places are their own.
         shortcut: a side whose files clash is noted before the user takes them in, so its
         notes name none of them; note it again at that card's Apply if that is missed."""
@@ -1232,9 +1231,9 @@ class ContextMixin:
         task.add_done_callback(self._noting.discard)
 
     async def _after_idle(self: "AgentRunner", ctx: Ctx) -> None:
-        """A turn's lead waits for the summary of the lead it goes on from while that is
-        still being made after its turn (`_compact_idle`) - half made, on a server with one
-        place, it would be lost, and this lead would wait for that place anyway - for at
+        """A turn's Orchestrator waits for the summary of the Orchestrator it goes on from while
+        that is still being made after its turn (`_compact_idle`) - half made, on a server with one
+        place, it would be lost, and this Orchestrator would wait for that place anyway - for at
         most IDLE_WAIT; then it is cancelled, and this turn compacts as before."""
         idle = self._idle.get(ctx.continues_id or "") if ctx.depth == 0 else None
         if idle is not None and not (await asyncio.wait({idle}, timeout=IDLE_WAIT))[0]:
@@ -1242,7 +1241,7 @@ class ContextMixin:
 
     async def correct_summary(self: "AgentRunner", cid: str, agent_id: str, state: str) -> None:
         """The user's words for an agent's working state, in the place of its summary: what
-        it is sent from its next step on, and what a later turn's lead goes on from. Refused
+        it is sent from its next step on, and what a later turn's Orchestrator goes on from. Refused
         by the caller while a summary is being made (`compacting`): it would write over it."""
         live = self._summaries.get(agent_id)
         if live is not None and live.text:
@@ -1299,7 +1298,7 @@ class ContextMixin:
     ) -> list[dict]:
         """What this agent has seen, as chat-completions messages trimmed to the budget.
 
-        The lead agent sees the whole conversation between the user and lead agents; a
+        The Orchestrator sees the whole conversation between the user and Orchestrators; a
         sub-agent sees only its own work. `offered` are the tool schemas that go out
         with this request (none for a model that takes no tools): the memory and the
         list of providers are spoken of only to an agent that has the tool for them.
@@ -1623,7 +1622,7 @@ class ContextMixin:
     def _history_lead(
         self: "AgentRunner", session: Session, ctx: Ctx, has: set[str], system: str, others: str
     ) -> str:
-        """`system` with what only a lead is told."""
+        """`system` with what only an Orchestrator is told."""
         cid = ctx.cid
         if ctx.instructions:
             system += (
@@ -1656,7 +1655,7 @@ class ContextMixin:
         return system
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """S2: whether After a change is on for this turn (`proof.after_change_of`: Test and
+        """Whether After a change is on for this turn (`proof.after_change_of`: Test and
         review or Tests only) in a project - decided once a turn, so that its agents' words stay
         the same at every step (the prompt cache's prefix) whatever is switched meanwhile."""
         said = self._checks_said.get(ctx.run_id)
@@ -1766,7 +1765,7 @@ class ContextMixin:
         rows: Sequence[Message],
         messages: list[dict],
     ) -> tuple[str, dict[str | None, tuple[str, list[dict]]], dict[str, str]]:
-        """How to read an attached file; what the lead is told of files, by the message they
+        """How to read an attached file; what the Orchestrator is told of files, by the message they
         came with; and those shown - a sub-agent's said in `messages` now."""
         # The files the user attached (slice 85b): the Lead is told of each with the
         # message it came with; a sub-agent of those handed to it, after its task.
@@ -1804,7 +1803,7 @@ class ContextMixin:
     def _history_carried(
         self: "AgentRunner", session: Session, ctx: Ctx, family: dict[str, tuple[str, str | None]]
     ) -> str | None:
-        """For the lead: of the notebook of the turn before this one, one short block (G7)."""
+        """For the Orchestrator: of the notebook of the turn before this one, one short block."""
         cid = ctx.cid
         carried = None
         if ctx.depth == 0:
@@ -1829,8 +1828,8 @@ class ContextMixin:
         rows: Sequence[Message],
         links: list[tuple[Agent, int]],
     ) -> dict[str, str | None]:
-        """K-gecmis-zengin: what each earlier turn of its history did, said after it - for a
-        lead the whole turn's, for any other agent its own (its chain's) work there."""
+        """What each earlier turn of its history did, said after it - for an Orchestrator the whole
+        turn's, for any other agent its own (its chain's) work there."""
         whose = (
             None
             if ctx.depth == 0
