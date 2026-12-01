@@ -484,7 +484,7 @@ HOW_AWAY, HOW_FULL_AUTO = "who is away", "at Full auto, by their rule"
 NEW_CONVERSATION = "New conversation"
 # Who answered a card the Lead answered for the user (`CARD_ANSWER`; `how`: `HOW_AWAY`...).
 LEAD_FOR_USER = "The Orchestrator, for the user {how},"
-# The tools that send something out, where 101's key is looked for (MCP's too, by "__").
+# The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS))
 CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "run_checks"))
 # An agent's question while a message of the user's waits behind its turn.
@@ -1213,7 +1213,7 @@ class AgentRunner(
         self._secret_asks: dict[str, tuple[str, str, asyncio.Future[str]]] = {}
         # run id -> {name: value} given on those cards: in memory only, until the turn ends.
         self._secrets_given: dict[str, dict[str, str]] = {}
-        # run id -> its planted test key (101), where the app plants one: as a given secret is.
+        # run id -> its planted test key, where the app plants one: as a given secret is.
         self._canaries: dict[str, str] = {}
         # agent id -> {folder: "read" or "write"} given on an ask_folder card "This time":
         # that agent's only, never the chat's, until its turn ends.
@@ -1506,7 +1506,7 @@ class AgentRunner(
         self._in_recipe: set[str] = set()
         self._at_work_init()
         # The spawn calls of KOLONİ's end-of-turn Reviewers - read tools only, no recipe
-        # started by them (`ReviewMixin._look`).
+        # started by them (`ReviewMixin._review_look`).
         self._read_only_calls: set[str] = set()
         # ...their agents (`_review_refuses`), a recipe step's Reviewers by run, and the looks
         # running now (Stop this check ends them).
@@ -1537,7 +1537,7 @@ class AgentRunner(
         self._measure_yes: dict[str, set[str]] = {}
         self._measure_asking: dict[str, asyncio.Future[str]] = {}
         # By run, what its end gate found (`_proof_left`); and KOLONİ's own test
-        # runs, one at a time app-wide (this machine once failed under test load).
+        # runs, held app-wide (this machine once failed under test load).
         self._proofs: dict[str, Proof] = {}
         self._test_slot = Slots()  # (as many at once as Settings say)
         # Each of KOLONİ's test runs while it runs - in its turn, or gone on after it.
@@ -1928,7 +1928,7 @@ class AgentRunner(
             # task's turn too, which is its chat's.
             would = would_run(session, lead, conversation, tools=t.lead_tools)
             t.provider, wanted = would.provider, would.model_id
-            # Why its tier's model is not the first (81c): said on its row from the start.
+            # Why its tier's model is not the first: said on its row from the start.
             # shortcut: the Lead's own move onto a provider paid per token is not asked
             # (PAID_SWITCH), only shown on the turn by this line; ask before the turn if felt.
             moved = would.moved if would.source == "tier" else None
