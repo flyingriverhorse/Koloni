@@ -5271,13 +5271,15 @@ class AgentRunner(
         change, from what it holds to what the copy holds - on record like what a
         command did, and reverted in one - and the agent's records say "merged".
 
-        Returns why the file could not be written, or None."""
+        A file that holds a secret given in the turn, as the card looks for one (`_merge_file`),
+        is neither written nor put on record: `SECRET_IN_COPY`. Returns why the file could not be
+        written, or None."""
         there, here = copy.there(path), copy.here(path)
         if there is None or here is None:
             return copies.OUTSIDE  # never through a link, whatever was found before
+        if path in copy.secret_held or _secret_in(copy, path):
+            return SECRET_IN_COPY  # (written since its card was made, say)
         (as_text, before), (is_text, after) = _text_of(there), _text_of(here)
-        if is_text and after is not None and any(secret in after for secret in copy.secrets()):
-            return SECRET_IN_COPY  # (written since its card was made)
         payloads: list[tuple[str, dict]] = []
         failure = None
         with self._factory() as session:

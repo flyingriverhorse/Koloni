@@ -261,12 +261,17 @@ def test_the_value_is_nowhere_but_in_the_commands_environment(
 # --- the review's round: every other way out --------------------------------------------------
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16-le"])
 def test_a_file_in_a_working_copy_that_holds_it_is_not_taken_into_the_project(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, encoding
 ):
     """A sub-agent's command writes the key into a file of its copy: at take-in the file is
-    refused - no diff, no change on record - and stays in the copy."""
-    writes = f"import os; open('env91.txt', 'w').write('K=' + os.environ['{NAME}'])"
+    refused - no diff, no change on record - and stays in the copy. Also in UTF-16 with no BOM,
+    which reads as UTF-8 text with a NUL between the value's letters."""
+    writes = (
+        "import os; open('env91.txt', 'wb')"
+        f".write(('K=' + os.environ['{NAME}']).encode('{encoding}'))"
+    )
     client, _, cid, run_id = copy_setup(
         make_client,
         project_dir,
@@ -289,8 +294,10 @@ def test_a_file_in_a_working_copy_that_holds_it_is_not_taken_into_the_project(
     assert "secret KOLONİ knows" in held["note"]
     assert not (project_dir / "env91.txt").exists()
     assert SECRET not in json.dumps(snap)
+    assert json.dumps("\x00".join(SECRET))[1:-1] not in json.dumps(snap)
     client.__exit__(None, None, None)
-    assert SECRET.encode() not in everything_kept(client)
+    kept = everything_kept(client)
+    assert SECRET.encode() not in kept and SECRET.encode("utf-16-le")[:-1] not in kept
 
 
 def test_what_hides_secrets_everywhere_knows_a_given_one_at_once(
