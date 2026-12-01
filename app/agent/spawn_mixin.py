@@ -929,7 +929,7 @@ class SpawnMixin:
             except ToolError:
                 asked.discard(wanted)  # (a lead refused is opened beside the next one)
                 raise
-        # (Candidates are of one role: not held as leads beside are, by role.)
+        # (Candidates are of one role: not held as other roles opened beside are, by role.)
         mine = {} if more else self._beside[ctx.agent_id]
         # A CLI answered at once (`_run_from_cli`): the leads opened beside its call do not
         # hold it either - it goes on, at work, while they work (`_see_through`).

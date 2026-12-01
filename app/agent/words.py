@@ -238,7 +238,7 @@ FROM = {
     ),
 }
 
-# (In Manual no lead is opened beside another, but in a night's job - one opened in a later
+# (In Manual, except in a night's job, no lead is opened beside another - one opened in a later
 # message would wait for the first one's whole recipe.)
 SAME_MESSAGE = "open the leads you need in the same message: they work at the same time"
 
