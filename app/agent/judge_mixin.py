@@ -49,7 +49,7 @@ def _names_git(command: str) -> bool:
     )
 
 
-# Nod b (0.1.11): how a turn ended (`Run.status`; `backlog.ENDED` but "completed") where its words
+# How a turn ended (`Run.status`; `backlog.ENDED` but "completed") where its words
 # are no leave - stopped (Stop), failed, or cut off by a restart. They are read as any word of the
 # user's (a "don't" there holds back as ever), but a yes or a run never rests on them alone
 # (`_given_leave`; the night's `_judge_reads`).
@@ -109,7 +109,7 @@ CHECK_STOOD_ASIDE = (
 )
 
 
-# ☾ Away (spec §6): what a check of the user's words may let run in a job, or in the chat the user
+# What a check of the user's words may let run in a job, or in the chat the user
 # went away from - a delete in the folder alone. A line that also sends work off, reaches beyond
 # this machine, touches a git remote's branches or Docker's (its containers, images and volumes
 # are no file of the folder, and `-H` / `--context` are another machine's) keeps its card,
@@ -305,7 +305,7 @@ class JudgeMixin:
 
         got = await self._judge_asks(ctx, asking, mode, asked, texts, names, cwd, leave)
         record = self._this_turns_word(ctx, command, got)
-        # (nod a: a "don't" sent while it read is never passed over by a run on the words before)
+        # (a "don't" sent while it read is never passed over by a run on the words before)
         if (record or {}).get("verdict") == "run" and not self._words_still(ctx, digest):
             if again:
                 return reason, None

@@ -153,7 +153,7 @@ def _tells_own_sub_agents(ctx: Ctx) -> bool:
     )
 
 
-# H3: the folders a copy leaves out of its changes (`copies.NOT_COPIED`) where code may still be
+# The folders a copy leaves out of its changes (`copies.NOT_COPIED`) where code may still be
 # read from - a Python's `__pycache__`, `build`, `dist` - and the agents' scratch; and those that
 # hold nothing that runs, never gone into (nor a link: the dependency folders are the project's).
 _LEFT_OUT = frozenset({"__pycache__", "build", "dist"})
@@ -192,7 +192,7 @@ class AwayMixin(AwayBranchMixin):
     """The part of `AgentRunner` that holds a night's jobs to what the user left: what a job
     parks, is refused or is asked, its deadline, and the morning after (`app.nights.away`)."""
 
-    # --- a job while the user is away (slice 106, `app.nights.away`) ------------------------------
+    # --- a job while the user is away (`app.nights.away`) ------------------------------
 
     def _job_waits(self: "AgentRunner", run_id: str, waiting: bool) -> None:
         """Sets whether a job's turn waits for the user's word (`waiting`) or goes on. Where it
@@ -260,10 +260,10 @@ class AwayMixin(AwayBranchMixin):
             copy = self._copies.get(self._works_in(ctx) or "")
             with self._factory() as session:
                 line, cwd = (one := session.get_one(Command, command_id)).command, one.cwd
-            # (H3: the files it runs by their names, as they are now - in the copy it would run in)
+            # (the files it runs by their names, as they are now - in the copy it would run in)
             root = copy.root if copy is not None else Path(ctx.folder)
             program = await asyncio.to_thread(self._program_of, ctx.cid, root, line, cwd or ".")
-            # (H3: the copy's work as the line is parked - compared at Run: anything changed since,
+            # (the copy's work as the line is parked - compared at Run: anything changed since,
             # and it does not run)
             work = await asyncio.to_thread(self._copy_work, copy) if copy is not None else None
             left = await asyncio.to_thread(_left_out_work, copy.root) if copy is not None else None
@@ -288,7 +288,7 @@ class AwayMixin(AwayBranchMixin):
                             "image": command.image,
                             "timeout": command.timeout_seconds,
                             "reason": command.asked_reason,
-                            # (and the list's card its judge looked at and called risky: K3's)
+                            # (and the list's card its judge looked at and called risky)
                             "judge": call.why_asked
                             if call is not None
                             and (
@@ -302,7 +302,7 @@ class AwayMixin(AwayBranchMixin):
                                 command.command, git=bool(copy is not None and copy.branch)
                             ),
                             "branch": copy.branch if copy is not None else None,
-                            # (M2, L4, L6: a CLI's own shell's line, a server, its card's words)
+                            # (a CLI's own shell's line, a server, its card's words)
                             "origin": command.origin,
                             "server": command.keep_running,
                             "danger": command_out(command)["danger"] or None,
@@ -445,9 +445,9 @@ class AwayMixin(AwayBranchMixin):
             return
         changed = found[1] if found is not None and found[0] is copy else copy.changes()
         if found is not None and found[0] is copy and found[2] is not None:
-            self._mark_moved(copy, found[2])  # (H3: what the list says of each, from now)
+            self._mark_moved(copy, found[2])  # (what the list says of each, from now)
         if any(not copy.ignored(one[0]) for one in changed) or self._parked_here(owner):
-            self._keep_copy(owner, why)  # (B-189: not for a new file git ignores alone)
+            self._keep_copy(owner, why)  # (not for a new file git ignores alone)
 
     async def _look_aside(
         self: "AgentRunner", owner: str
@@ -498,7 +498,7 @@ class AwayMixin(AwayBranchMixin):
         with self._factory() as session:
             night = away.night_of(session, ctx.cid)
             why = away.over(session, night) if night is not None else None
-            # (§10: a going-on turn after the night is held to the job's ceiling alone)
+            # (a going-on turn after the night is held to the job's ceiling alone)
             going = night is not None or away.going_on(session, session.get_one(Run, ctx.run_id))
             if night is not None and why:
                 away.stop(session, night, why, self)
@@ -564,14 +564,14 @@ class AwayMixin(AwayBranchMixin):
             copy = self._copies.get(self._sides[ctx.run_id])
             return harms(command) or (installs(command) if copy is not None and copy.links else "")
         if ctx.run_id not in self._away_jobs:
-            # (K-fullauto-sorma: at Full auto an instruction file alone is no harm.)
+            # (At Full auto an instruction file alone is no harm.)
             if scratch_delete_only(command, scratch_of):
                 return ""
             return harms(command, not self._full_auto(ctx))
         copy = self._copies.get(self._away_jobs[ctx.run_id])
-        # shortcut: a job's agent runs its tests with its own line, judged as any command (R147:
-        # a pipe into a filter no longer asks) - KOLONİ's own run of the project's test command
-        # goes with no card of the level's while the night runs (`_runs_unasked`, 28 Nov); point
+        # shortcut: a job's agent runs its tests with its own line, judged as any command (a
+        # pipe into a filter no longer asks) - KOLONİ's own run of the project's test command
+        # goes with no card of the level's while the night runs (`_runs_unasked`); point
         # the agent at run_checks if its own test line is still seen to make a night's job wait.
         return (
             harms(command)
@@ -591,9 +591,9 @@ class AwayMixin(AwayBranchMixin):
             if night is not None and night.until is not None:
                 ends.append((night.until - now()).total_seconds())
         later = self.call_later or asyncio.get_running_loop().call_later
-        if ends:  # (B-413: no ceiling and no stop time: none)
+        if ends:  # (no ceiling and no stop time: none)
             self._away_timers[run_id] = later(max(0.0, min(ends)), self._deadline, run_id, cid)
-        self._progress(run_id, arm=True)  # (B-413: and where nothing moves, sooner)
+        self._progress(run_id, arm=True)  # (and where nothing moves, sooner)
 
     def _deadline(self: "AgentRunner", run_id: str, cid: str) -> None:
         """The timer's call (`_arm_deadline`) at the time limit of a job's turn. Where the
@@ -604,7 +604,7 @@ class AwayMixin(AwayBranchMixin):
         with contextlib.suppress(Exception), self._factory() as session:
             night, task = away.night_of(session, cid), away.job_of(session, cid)
             run = session.get(Run, run_id)
-            # (§10: a going-on turn after the night has the job's ceiling alone)
+            # (a going-on turn after the night has the job's ceiling alone)
             going = night is None and run is not None and away.going_on(session, run)
             if (night is None and not going) or task is None or task.away_state == "waits":
                 return
@@ -634,7 +634,7 @@ class AwayMixin(AwayBranchMixin):
             return None
         copy = self._copies.get(self._away_jobs[ctx.run_id])
         if command and copy is not None and copy.branch and away_branch.pushes(command):
-            return away_branch.PUSH_REFUSED  # (0.1.9: KOLONİ pushes it once the user says Run)
+            return away_branch.PUSH_REFUSED  # (KOLONİ pushes it once the user says Run)
         roots = (ctx.folder, *([str(copy.workspace().root)] if copy is not None else []))
         with self._factory() as session:
             task = away.job_of(session, ctx.cid)
@@ -690,7 +690,7 @@ class AwayMixin(AwayBranchMixin):
         announce(self._factory, self.bus, project_id, "backlog.changed")
         return said
 
-    # --- §10: what the user decided runs, and the same agent goes on -------------------------
+    # --- what the user decided runs, and the same agent goes on -------------------------
 
     def go_on_parked(self: "AgentRunner", task_id: str) -> None:
         """Every decision of a task's parked rows is in: starts, in the background, what follows
@@ -822,7 +822,7 @@ class AwayMixin(AwayBranchMixin):
             last = parked.gone_on_in(session, run_id)
             places = {row.id: parked.where(session, row) for row in rows}
         opened: dict[str, copies.Copy] = {}
-        common: list[str] | None = None  # (F411 P4: the secrets held back, said once - `told`)
+        common: list[str] | None = None  # (the secrets held back, said once - `told`)
         try:
             for row in rows:
                 if not self._still_queued(run_id):
@@ -905,12 +905,12 @@ class AwayMixin(AwayBranchMixin):
                         Path(root),
                         self.settings.runtime_root,
                         copies.named(self.settings.runtime_root, merge.kept_in),
-                        at=merge.kept_in,  # (K-koloni-alan: nowhere else of that name)
+                        at=merge.kept_in,  # (nowhere else of that name)
                     )
                     copies.relink(copy)
                 except (OSError, ValueError) as exc:
                     return f"its copy could not be opened ({exc})", "not_run"
-                self._no_push_if_away(merge, copy)  # (H1, after a restart too)
+                self._no_push_if_away(merge, copy)  # (no push from it, after a restart too)
                 opened[merge.kept_in] = copy
             ws = opened[merge.kept_in].workspace()
         held = opened.get(merge.kept_in or "") if merge is not None and place == "copy" else None
@@ -934,7 +934,7 @@ class AwayMixin(AwayBranchMixin):
         }
         try:
             # (a Python of the morning reads and writes no `__pycache__` of the copy's: one an agent
-            # left there would be loaded in place of its source - H3)
+            # left there would be loaded in place of its source)
             with tempfile.TemporaryDirectory(
                 prefix="koloni-pyc-", ignore_cleanup_errors=True
             ) as pyc:
