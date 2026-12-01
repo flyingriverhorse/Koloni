@@ -514,7 +514,8 @@ class Command(Base):
 
 
 class AllowedCommand(Base):
-    """An "Always run" rule: a command prefix a chat runs without asking; one per chat, prefix."""
+    """An "Always run" rule: a command prefix a chat runs unasked in one folder (`project_id`); one
+    per chat, folder and prefix."""
 
     __tablename__ = "allowed_commands"
     __table_args__ = (
@@ -1197,7 +1198,8 @@ class Category(Base):
 
 
 class Role(Base):
-    """An agent role: its tools, model and limits; agents opened in it copy them when they start."""
+    """An agent role: its tools, model and limits. An agent opened in it copies the tools and MCP
+    servers when it starts; its step and token limits it reads from the role as they stand now."""
 
     __tablename__ = "roles"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)

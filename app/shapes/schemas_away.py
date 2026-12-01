@@ -11,8 +11,8 @@ from app.shapes.schemas_decisions import Decision
 
 class AwayGoIn(BaseModel):
     """The user's Go away (☾ Away): the To-do tasks ticked, the panel's order of the list, the
-    places kept out and the limits. There is no limit unless one is named: `until` (HH:MM) and
-    `money` are null for none."""
+    places kept out, the limits - none unless named: `until` (HH:MM) and `money` null - and
+    `word`, the user's word for tonight, read by each job and by the night's judge."""
 
     task_ids: list[str] = Field(default=[], max_length=10)
     order: list[str] = Field(default=[], max_length=200)

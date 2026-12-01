@@ -5822,7 +5822,7 @@ export interface components {
         };
         /**
          * AllowedHostIn
-         * @description Allow a web host (or a site for the agent's browser) without asking.
+         * @description GETs to a host without asking, or (`kind` "page") a site; `ask_first`: asked every time.
          */
         AllowedHostIn: {
             /**
@@ -6254,8 +6254,8 @@ export interface components {
         /**
          * AwayGoIn
          * @description The user's Go away (☾ Away): the To-do tasks ticked, the panel's order of the list, the
-         *     places kept out and the limits. There is no limit unless one is named: `until` (HH:MM) and
-         *     `money` are null for none.
+         *     places kept out, the limits - none unless named: `until` (HH:MM) and `money` null - and
+         *     `word`, the user's word for tonight, read by each job and by the night's judge.
          */
         AwayGoIn: {
             /**
@@ -6751,7 +6751,7 @@ export interface components {
         };
         /**
          * BoardPostIn
-         * @description A note the user adds to the shared notebook.
+         * @description A note the user adds to a turn's shared notebook.
          */
         BoardPostIn: {
             /** Content */
@@ -7511,9 +7511,9 @@ export interface components {
         };
         /**
          * ConversationPatch
-         * @description A chat's changes (a field left out is kept). Who changes the files, when a sub-agent asks,
-         *     while you're away (the app's) and the sub-agent limits (its project's) are no chat's own:
-         *     sent here, refused.
+         * @description A chat's changes (a field left out is kept). An app setting (`PATCH /api/settings`) sent here
+         *     is refused, not dropped unsaid - all but `after_change`, which a chat keeps of its own - and so
+         *     is the old `lead_hands_code`.
          */
         ConversationPatch: {
             /** After Change */
@@ -8471,8 +8471,8 @@ export interface components {
         };
         /**
          * GitIdentity
-         * @description The user's name and e-mail for one repository, as git takes them (set with
-         *     `git config --local`).
+         * @description The user's name and e-mail as git takes them in this repository, from any of its settings;
+         *     a PUT sets them with `git config --local`.
          */
         GitIdentity: {
             /** Email */
@@ -8484,7 +8484,7 @@ export interface components {
          * GitOut
          * @description The project's git, read only: its branch ("" where HEAD is on none), how many files are
          *     changed and not committed, its worktrees and other branches, what agents said with report_git,
-         *     and whether what is taken from a copy is offered for a commit (the project's setting).
+         *     and whether what is taken from a copy is offered for a commit (`commit`: an app setting).
          */
         GitOut: {
             /** Branch */
@@ -8630,8 +8630,8 @@ export interface components {
         };
         /**
          * GitStashPickIn
-         * @description A stash to bring back, by the commit it is (`sha`); `pop`: drop it once it went back on
-         *     cleanly.
+         * @description A stash, by the commit it is (`sha`), to apply or drop; `pop` (apply): drop it once it went
+         *     back on cleanly.
          */
         GitStashPickIn: {
             /**
@@ -8983,18 +8983,19 @@ export interface components {
         /**
          * Judged
          * @description What KOLONİ's check of the user's words, or Full auto's judge, said of one command.
-         *     The check of the user's words is `kind` "words" ("" on a record from before 0.1.9). Its
-         *     `verdict` is "run" (the command ran with no card, on `quote`, a line of the user's found in
-         *     `source`), "refuse" (it was not run and its agent was told that line) or "ask" (it was asked;
-         *     `why` is the check's own sentence where it said so). Full auto's judge is `kind` "risk":
-         *     "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
+         *     At Full auto the judge also checks the user's words: `kind` "words" ("" on a record from
+         *     before 0.1.9). Its `verdict` is "run" (the command ran with no card, on `quote`, a line of the
+         *     user's found in `source`), "refuse" (it was not run and its agent was told that line) or "ask"
+         *     (it was asked; `why` is the check's own sentence where it said so). Full auto's judge is `kind`
+         *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
          *     where none was asked) or "refuse" (not run; its agent was told the judge's sentence - the
-         *     project's Refuse and go on). `kind` "said" is an "ask" whose card quotes the sentence of the
-         *     user's own message (`quote`, `source` "message") that asked for this push, pull request or
-         *     merge (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any
-         *     other record. `model` is who was asked; `seen` is the user's OK on a command that ran or
-         *     was not run (Decided for you).
+         *     app's setting Refuse and go on). `kind` "said" is a verdict "ask" - the command still got its
+         *     card, one click - whose card quotes the sentence of the user's own message in this turn
+         *     (`quote`, `source` "message") that asked for this push, pull request or merge
+         *     (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any other
+         *     record. `model` is who was asked; `seen` is the user's OK on a command that ran or was not
+         *     run (Decided for you).
          */
         Judged: {
             /** Action */
@@ -10581,7 +10582,7 @@ export interface components {
         };
         /**
          * PlanApproveIn
-         * @description The user's approval of a plan; `text` is the plan as they edited it.
+         * @description The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed).
          */
         PlanApproveIn: {
             /**
@@ -10967,7 +10968,7 @@ export interface components {
         };
         /**
          * ProviderIn
-         * @description A provider to add. `api_key` is kept and never sent back.
+         * @description A provider to add. `api_key` is kept only for an HTTP or Copilot one, and never sent back.
          */
         ProviderIn: {
             /** Api Key */
@@ -12122,7 +12123,7 @@ export interface components {
         };
         /**
          * SeenOut
-         * @description What code says outright, read as text and never run never that it is safe.
+         * @description What code says outright, read as text and never run: never that it is safe.
          */
         SeenOut: {
             /** Addresses */
@@ -12172,7 +12173,7 @@ export interface components {
         };
         /**
          * SharedPathIn
-         * @description A path in the teams' shared folder.
+         * @description A file's path: of the shared folder as sent; as an answer, where it went in the project.
          */
         SharedPathIn: {
             /** Path */
@@ -12203,7 +12204,7 @@ export interface components {
         };
         /**
          * SkillIn
-         * @description Add a skill: from `folder`, `github` or an `upload` - exactly one of them.
+         * @description A skill to preview or add: from `folder`, `github` or an `upload` - exactly one of them.
          */
         SkillIn: {
             /** Folder */

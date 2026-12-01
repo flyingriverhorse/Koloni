@@ -499,9 +499,9 @@ class ProjectDeletePreviewOut(BaseModel):
 
 
 class ConversationPatch(BaseModel):
-    """A chat's changes (a field left out is kept). Who changes the files, when a sub-agent asks,
-    while you're away (the app's) and the sub-agent limits (its project's) are no chat's own:
-    sent here, refused."""
+    """A chat's changes (a field left out is kept). An app setting (`PATCH /api/settings`) sent here
+    is refused, not dropped unsaid - all but `after_change`, which a chat keeps of its own - and so
+    is the old `lead_hands_code`."""
 
     @model_validator(mode="before")
     @classmethod
@@ -661,7 +661,7 @@ class HeldFixIn(BaseModel):
 
 
 class PlanApproveIn(BaseModel):
-    """The user's approval of a plan; `text` is the plan as they edited it."""
+    """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 
     # The plan as the user edited it; left out or empty: as it was proposed.
     text: str | None = Field(default=None, max_length=20_000)
@@ -995,7 +995,7 @@ class SharedFileOut(BaseModel):
 
 
 class SharedPathIn(BaseModel):
-    """A path in the teams' shared folder."""
+    """A file's path: of the shared folder as sent; as an answer, where it went in the project."""
 
     path: str = Field(max_length=200)
 
@@ -1219,7 +1219,7 @@ class WebRequestOut(Out):
 
 
 class AllowedHostIn(BaseModel):
-    """Allow a web host (or a site for the agent's browser) without asking."""
+    """GETs to a host without asking, or (`kind` "page") a site; `ask_first`: asked every time."""
 
     # A host (`example.com`), or an address for anything but https on its usual port.
     host: str = Field(max_length=500)
@@ -1397,7 +1397,7 @@ class GitReportOut(BaseModel):
 class GitOut(BaseModel):
     """The project's git, read only: its branch ("" where HEAD is on none), how many files are
     changed and not committed, its worktrees and other branches, what agents said with report_git,
-    and whether what is taken from a copy is offered for a commit (the project's setting)."""
+    and whether what is taken from a copy is offered for a commit (`commit`: an app setting)."""
 
     branch: str
     changed: int
@@ -2051,7 +2051,7 @@ class SkillFound(BaseModel):
 
 
 class SeenOut(BaseModel):
-    """What code says outright, read as text and never run never that it is safe."""
+    """What code says outright, read as text and never run: never that it is safe."""
 
     read: int  # files read
     # What it may reach ("files", "programs", "network", "server", "system"): the modules.
@@ -2150,7 +2150,7 @@ class SkillUpload(BaseModel):
 
 
 class SkillIn(BaseModel):
-    """Add a skill: from `folder`, `github` or an `upload` - exactly one of them."""
+    """A skill to preview or add: from `folder`, `github` or an `upload` - exactly one of them."""
 
     # Exactly one: a folder of this machine, a public GitHub repository (or a folder in it),
     # or one uploaded from the app's page (never the Lead's: `add_skill` takes the first two).
@@ -2260,7 +2260,7 @@ class BoardPostOut(BaseModel):
 
 
 class BoardPostIn(BaseModel):
-    """A note the user adds to the shared notebook."""
+    """A note the user adds to a turn's shared notebook."""
 
     content: str = Field(max_length=1500)
 
@@ -3511,7 +3511,7 @@ def _key_warning(kind: str, key: str | None) -> str | None:
 
 
 class ProviderIn(BaseModel):
-    """A provider to add. `api_key` is kept and never sent back."""
+    """A provider to add. `api_key` is kept only for an HTTP or Copilot one, and never sent back."""
 
     name: str
     kind: str

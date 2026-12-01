@@ -32,8 +32,8 @@ class GitEntryOut(BaseModel):
 
 
 class GitIdentity(BaseModel):
-    """The user's name and e-mail for one repository, as git takes them (set with
-    `git config --local`)."""
+    """The user's name and e-mail as git takes them in this repository, from any of its settings;
+    a PUT sets them with `git config --local`."""
 
     name: str = Field(max_length=200)
     email: str = Field(max_length=200)
@@ -189,8 +189,8 @@ class GitStashIn(BaseModel):
 
 
 class GitStashPickIn(BaseModel):
-    """A stash to bring back, by the commit it is (`sha`); `pop`: drop it once it went back on
-    cleanly."""
+    """A stash, by the commit it is (`sha`), to apply or drop; `pop` (apply): drop it once it went
+    back on cleanly."""
 
     sha: str = Field(pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")
     pop: bool = False

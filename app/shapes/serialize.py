@@ -106,8 +106,9 @@ def file_change_out(change: FileChange) -> dict:
 
 def command_out(command: Command, live_output: str | None = None, held: bool = False) -> dict:
     """A command record as a JSON-ready dict; `live_output` replaces the stored output while it
-    is running. `held`: its search reaches a secret file of its folder (`search_reason`), as the
-    caller found - not said unlooked."""
+    is running. `held`: the caller looked and found its search reaches a secret file of its folder
+    (`search_reason`); a proposed command's `danger` then says so. It never looks itself: a caller
+    that did not look passes False and the card says nothing of it."""
     return CommandOut.model_validate(
         {
             "id": command.id,
@@ -167,7 +168,7 @@ def _why_asked(command: Command) -> str:
 
 
 def allowed_command_out(rule: AllowedCommand) -> dict:
-    """A command rule row as the API gives it: a JSON-ready dict."""
+    """An "Always run" rule as the API gives it, with its prefix's `danger`; not its folder."""
     return AllowedCommandOut.model_validate(
         {
             "id": rule.id,
