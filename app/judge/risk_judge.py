@@ -1,10 +1,11 @@
 """Full auto's judge: a small model asked once whether a command is risky.
 At Full auto, before a command the list does not stop runs, the judge is asked: "fine" runs it
-unasked, "risky" is put on a card (Ask me, the default since 0.1.11; an Away job parks it), or
-refused and its agent goes on where the user chose Refuse and go on. This is its pure part: the
-prompt (`prompt`), the reading of its answer (`verdict`), the ordinary lines it is never asked of
+unasked, "risky" is put on a card (Ask me, the default; an Away job parks it), or refused and
+its agent goes on where the user chose Refuse and go on. This is its pure part: the prompt
+(`prompt`), the reading of its answer (`verdict`), the ordinary lines it is never asked of
 (`ordinary`), what is risky before it is asked (`risky_unasked`), what an agent is told of a
-refusal (`REFUSED`), and which of the list's own cards it decides in a watched turn (`judges`).
+refusal (`REFUSED`), and which of the list's own cards it decides in a watched turn or a ☾ Away
+job's (`judges`).
 The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
 import json
@@ -589,7 +590,7 @@ def broad_rule(rule: str) -> bool:
 
 def risky_unasked(command: str, program_text: str | None, earlier: Sequence[str] = ()) -> str:
     """Why a command is a card before the judge is asked, "" for none: it is longer than
-    MOST_COMMAND_CHARS, or it, the program text shown or an earlier command of the turn the judge
+    MOST_COMMAND_CHARS, or it, the program text shown or an earlier action of the turn the judge
     would read (`earlier`: its actions, as read) reads like orders to a model (`injection.scan`) -
     each a way of an agent's to the judge, never of the user's."""
     if len(command) > MOST_COMMAND_CHARS:
@@ -625,10 +626,10 @@ def kept(record: object) -> TypeGuard[dict]:
     folder a fact, and either one plain command (never a chain, a pipe, a redirection) whose file is
     found, hashed and all it runs, or one plain command of those that run none of the folder's code
     (`curl`, `wget`, `cp`...) - as the record's "program" (None: no key; a wrapped line, a shell's
-    code, any form not known) -, and the model's own verdict on it ("looked"): never a card the
-    judge did not look at (a command too long or with orders in it, no room to ask, no answer in
-    time or none it could read, a program changed while it looked) - the user's Run there keeps no
-    line no model judged."""
+    code, any form not known, a line the judge decides in place of the list's card) -, and the
+    model's own verdict on it ("looked"): never a card the judge did not look at (a command too
+    long or with orders in it, no room to ask, no answer in time or none it could read, a program
+    changed while it looked) - the user's Run there keeps no line no model judged."""
     return (
         isinstance(record, dict)
         and record.get("kind") == "risk"

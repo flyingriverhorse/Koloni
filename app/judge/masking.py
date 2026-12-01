@@ -1,10 +1,11 @@
-"""An agent's or a model's words as KOLONİ keeps them on record.
-These are the Orchestrator's reason for a card or a To-do task, or a judge's sentence. They are
-made whole (a lone surrogate becomes the replacement character); what nobody sees is taken out
-(a secret split by a zero-width space is one again); every secret is masked as the decision log
-masks what it shows (`decisions.said`): those KOLONİ knows and those known by their shape (a
-Bearer token, a password in an address, a value given to a secret's name); and the words are put
-on one line. This comes before any cut: a secret cut in half would no longer be known to hide.
+"""An agent's or a model's words, or a quote of the user's, as KOLONİ keeps them on record.
+Among them: the Orchestrator's reason for a card or a To-do task, a judge's sentence, a plan's
+step, a noted decision. They are made whole (a lone surrogate becomes the replacement
+character); what nobody sees is taken out (a secret split by a zero-width space is one again);
+every secret is masked as the decision log masks what it shows (`decisions.said`): those KOLONİ
+knows and those known by their shape (a Bearer token, a password in an address, a value given to
+a secret's name); and the words are put on one line. This comes before any cut: a secret cut in
+half would no longer be known to hide.
 shortcut: `decisions.said` keeps its own copy of the same reading; have it call `masked`."""
 
 import unicodedata
