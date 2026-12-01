@@ -150,7 +150,8 @@ can. In a job the project's own style and type tools (ruff, eslint, tsc, mypy) r
 0.1.11): they load the project's own configuration - one an agent changed in that turn too -, as your
 own test command runs test code an agent wrote.
 
-**Run** runs the line as it was recorded - its words, its folder, where commands run, its time limit -
+**Run** runs the line as it was recorded - its words, its folder, where commands run, its time limit (held to
+today's **Longest command** where you set one; with No limit it keeps the one it was parked with) -
 with no card, and only while that still holds: it is looked at again just before it runs. It does not
 run where its job's copy was taken in or discarded after your **Run**; in KOLONİ's shell when a CLI
 asked for it in its own (another shell reads the same words otherwise); nor for a server. If anything

@@ -21,7 +21,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Away (☾)**
 : On a chat's status line: that chat finishes its turn, then the To-do tasks you tick are worked
-  through, each in its own copy, until you press **I'm back** or write again. The Orchestrator decides
+  through, each in its own copy (in a git repository, on a branch of its own), until you press **I'm back** or write again. The Orchestrator decides
   for you what it safely can meanwhile. See [Work while you're away](../automation/overnight.md).
 
 **Always run**
@@ -73,7 +73,7 @@ KOLONİ's own words, as they appear on screen.
 : Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
   card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
-  **Change** takes your own words); the commands KOLONİ's judge refused; and the commands **Check what
+  **Change** takes your own words); the commands KOLONİ's judge refused (with **Refuse and go on**); and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 
@@ -98,6 +98,13 @@ KOLONİ's own words, as they appear on screen.
 : The Memory page's second part, **Sources to look things up in**: expert topics, each read once from
   web pages or project files into pages and a guide. Roles that know a topic use it while they work,
   and an agent's **Recall** looks in its role's. See [Sources](../knowledge.md).
+
+**Loop guard**
+: KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
+  call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
+  with nothing moving between. The first time, the agent is told; the second time a sub-agent is
+  stopped and its Orchestrator told, and in a turn you started a card asks you about the Orchestrator.
+  See [Step limits](../agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **MCP server**
 : A program on your machine that gives agents more tools. You add it on the Tools page, under
@@ -280,6 +287,12 @@ KOLONİ's own words, as they appear on screen.
 : A copy of your project, outside your folder (in its `.koloni/copies/` where it has no git), where a
   sub-agent makes its changes. Its work comes
   back to you on a card to take in or discard.
+
+**Your word for tonight**
+: A box of the Away panel (☾ Away), since 0.1.11: what you want of tonight's work in your own words
+  ("push it when the tests pass", "don't touch the CI files"), 2000 characters at most, for that night
+  alone. Each job's Orchestrator reads it, and KOLONİ's judge reads it when a job asks for a push or a
+  pull request. See [Work while you're away](../automation/overnight.md#your-word-for-tonight).
 
 ## How a CLI runs
 

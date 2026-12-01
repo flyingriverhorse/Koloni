@@ -470,7 +470,8 @@ of all), on the summary and on the report.
   copy, or the project itself - its card's words, and "Runs a file an agent wrote" where it does.
 - Once every row of a task is decided, KOLONİ runs what you said **Run**, in the order it was parked,
   as it was recorded - the same line, its folder, the job's kept copy (or, where you took some of that
-  copy in before your **Run**, the project itself), its time limit - with no card. Just before each, it
+  copy in before your **Run**, the project itself), its time limit - held to today's **Longest command** where you
+  set one (with No limit it keeps the one it was parked with) - with no card. Just before each, it
   looks again: a line whose copy was taken in or discarded after your **Run** ("its copy was taken in
   after your Run - run it yourself") does not run; and if anything in the job's copy changed after a
   line was parked - by an agent, a command, or an earlier line of this morning - **Run** does not run it

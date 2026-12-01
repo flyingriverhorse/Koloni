@@ -276,7 +276,11 @@ No telemetry. What leaves your machine is the requests to the providers you add,
 requests and tools you allow. See [Data and privacy](security/privacy.md).
 
 **Can I give a running command some input?**
-No. Commands cannot be given input while they run.
+No. Commands cannot be given input while they run. Since 0.1.11 a command has no time limit unless you set one,
+so a command that waits for input waits until you press **Stop** on its row (or on the turn); in a To-do task's turn
+or a job while you're away, its hours' ceiling ends it where there is one. Set a **Longest command** (Settings ›
+When you're asked › More) to have such commands ended for you. See [Known
+limits](reference/known-limits.md#a-command-that-hangs).
 
 **Why can an agent still read `.env` at Full auto?**
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
