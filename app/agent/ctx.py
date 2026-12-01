@@ -34,9 +34,10 @@ FLUSH_SECONDS = 0.5
 
 
 def joined(content: str, text: str) -> str:
-    """A streamed answer with its next piece (Y1): an emoji's surrogate pair a model split between
-    two pieces (its high half last in one, its low half first in the next) is one character again.
-    A half alone stays until the answer is kept (`RecordMixin._save_message`: U+FFFD there)."""
+    """A streamed answer with its next piece: `content` and `text` put together.
+    An emoji's surrogate pair a model split between two pieces (its high half last in one, its
+    low half first in the next) is one character again. A half alone stays until the answer is
+    kept (`RecordMixin._save_message`: U+FFFD there)."""
     if content and text and "\ud800" <= content[-1] <= "\udbff" and "\udc00" <= text[0] <= "\udfff":
         pair = (content[-1] + text[0]).encode("utf-16-le", "surrogatepass").decode("utf-16-le")
         return content[:-1] + pair + text[1:]
@@ -111,15 +112,16 @@ class Ctx:
 
     @property
     def folder(self) -> str:
-        """Its root, where what it does needs one: in a plain chat that is refused."""
+        """Its root, where what it does needs one.
+        Raises `ToolError` (`NO_FOLDER`) in a plain chat, which has none."""
         if self.root is None:
             raise ToolError(NO_FOLDER)
         return self.root
 
 
 class _GateRefused(ToolError):
-    """K-evrim review: KOLONİ's own run of a project command that a gate keeps from running
-    unasked, or that the user declined on its card (`_run_in_copy`): it did not run."""
+    """KOLONİ's own run of a project command that did not run.
+    A gate keeps it from running unasked, or the user declined it on its card (`_run_in_copy`)."""
 
 
 class _NobodyToAsk(ToolError):
@@ -129,8 +131,9 @@ class _NobodyToAsk(ToolError):
 
 @dataclass
 class _Slow:
-    """K-yavas: a watched turn's Orchestrator while its model is asked (`AgentRunner._slow`):
-    its clock (None: off), the card about it, and how many cards since its model said anything."""
+    """A watched turn's Orchestrator while its model is asked (`AgentRunner._slow`).
+    It holds its clock (None: off), the card about it, and how many cards since its model said
+    anything."""
 
     agent_id: str
     timer: asyncio.TimerHandle | None = None
@@ -138,7 +141,7 @@ class _Slow:
     waited: int = 0
 
     def off(self) -> None:
-        """No clock, and its card closed (it ends by itself)."""
+        """No clock, and its card closed (it ends by itself); the count of waits starts over."""
         for left in (self.timer, self.card):
             if left is not None:
                 left.cancel()
@@ -174,6 +177,8 @@ class _Transcript:
             self._theirs, self._calls = theirs, None
 
     def _begin(self) -> str:
+        """Open a streaming assistant message and return its id; for a session's step, first
+        count it against the step limits (`SessionStop` where one is reached)."""
         runner, ctx = self._runner, self._ctx
         # (More text after a call, in one message of the model: counted with the call.)
         if self._calls is None:
@@ -244,10 +249,12 @@ class _Transcript:
 
     def said(self) -> str:
         """The message a note at its end belongs to: the one open, else the last one said -
-        not an empty one of its own, which would be its last word, its report (93-B6)."""
+        not an empty one of its own, which would be its last word, its report."""
         return self.take() if self._open or not self._said else self._said
 
     async def on_text(self, text: str) -> None:
+        """Add a streamed piece of text to the open message (one is opened if none is), tell the
+        page at once, and save it at most every `FLUSH_SECONDS`."""
         runner, ctx = self._runner, self._ctx
         message_id = self._open or self._begin()
         content = joined(runner._live[message_id][1], text)
@@ -341,10 +348,11 @@ class _Watch:
     @property
     def unheld(self) -> bool:
         """For a CLI in a copy: its CLI is held to no folder (`unboxed`), or its commands are not
-        (`held`: Claude Code's never, C2; Copilot's not until its own session says it has a
+        (`held`: Claude Code's never; Copilot's not until its own session says it has a
         sandbox - none where this machine has none, or secrets are not hidden; said for this watch
         alone, never on the client every chat shares): a command of it can write in the project
-        without a path being named, so the project is looked at after each."""
+        without a path being named, so the project is looked at after each. False where no view
+        of the project is kept (`project` is None)."""
         return self.project is not None and (self.unboxed or not self.held)
 
     def under(self, use_id: str) -> str | None:
@@ -380,9 +388,9 @@ class _Watch:
 
 
 async def _through_stops(task: asyncio.Future) -> bool:
-    """Wait for `task` to end, however many Stops cancel the waiter meanwhile (B-405) - never
-    raising what it raised. Whether a Stop came: the waiter's cancel is taken back, for its
-    caller to end as stopped."""
+    """Wait for `task` to end, however many Stops cancel the waiter meanwhile - never raising
+    what it raised. The result is whether a Stop came: the waiter's cancel is taken back, for
+    its caller to end as stopped."""
     stopped = False
     while not task.done():
         try:
@@ -417,16 +425,20 @@ class _Hold:
         self._lock, self._held, self._away = lock, False, 0
 
     async def take(self) -> None:
+        """Wait for the place, and hold it."""
         await self._lock.acquire()
         self._held = True
 
     def give(self) -> None:
+        """Let the place go, where it is held."""
         if self._held:
             self._held = False
             self._lock.release()
 
     @contextlib.asynccontextmanager
     async def away(self):
+        """A context in which the agent steps away from its place: it is given up on the first
+        entry (nested uses count), and waited for and taken again when the last one leaves."""
         self._away += 1
         if self._away == 1:
             self.give()
@@ -440,7 +452,8 @@ class _Hold:
 
 def announce_memory(session_factory, bus, project_id: str, but: str | None = None) -> None:
     """Tell whoever is watching a conversation of the project that its memory changed.
-    Not kept with any conversation: the memory is the project's, and is read again."""
+    Not kept with any conversation: the memory is the project's, and is read again. `but` is a
+    conversation that is not told."""
     announce(session_factory, bus, project_id, "memory.changed", but)
 
 
@@ -448,7 +461,9 @@ def announce(
     session_factory, bus, project_id: str | None, event: str, but: str | None = None
 ) -> None:
     """Tell whoever is watching a conversation of the project that something of the
-    project's changed (its memory, its backlog): not kept, it is read again."""
+    project's changed (its memory, its backlog): not kept, it is read again. `event` names
+    what changed and `but` is a conversation that is not told; a chat with no project tells
+    nobody."""
     if project_id is None:  # (no project: `== None` would name every plain chat)
         return
     with session_factory() as session:
@@ -463,7 +478,8 @@ def announce(
 def sent_effort(ctx: "Ctx", info: ModelInfo) -> str | None:
     """The level that goes with an agent's model's work: its own, where its model takes it,
     else the nearest lower one it takes (a sub-agent moved to another model, whose levels
-    differ); none where there is none below. Off goes only where Off itself was asked."""
+    differ); none where there is none below, or where no level was asked (the model's own).
+    Off goes only where Off itself was asked."""
     asked, takes = ctx.effort, info.efforts or ()
     if asked is None or asked == "off":
         return asked if asked in takes else None
