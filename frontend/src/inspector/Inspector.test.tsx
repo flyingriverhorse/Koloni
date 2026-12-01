@@ -736,7 +736,7 @@ test('one command opens with what it is, its card while it waits and no "No outp
     'not known',
     'This machine',
     '—',
-    '120s',
+    'its CLI’s own', // (0.1.11: a CLI's own command's limit is not KOLONİ's)
   ])
   expect(screen.getByText('decide k')).toBeInTheDocument()
   expect(screen.queryByText('No output.')).toBeNull()
