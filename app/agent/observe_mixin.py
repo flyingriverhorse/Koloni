@@ -50,7 +50,7 @@ from app.workspace.changes import DELETED_SHA
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# K-48: a command of an Orchestrator that hands code on (`HANDED`) changed files: kept, on record
+# A command of an Orchestrator that hands code on (`HANDED`) changed files: kept, on record
 # as its own (`how`), and it is told once a turn.
 LEAD_COMMAND = "changed by the Orchestrator's own command (it hands code on)"
 HANDS_CODE_WROTE = (
@@ -62,11 +62,11 @@ HANDS_CODE_WROTE = (
 # A tool of a CLI's own that it said it started and never said it ended.
 NEVER_ENDED = "the CLI started this and never said how it ended: not known whether it finished"
 
-# B-345, B-347: a native CLI's own tools its model looks at an image with (KOLONİ's view_image
+# A native CLI's own tools its model looks at an image with (KOLONİ's view_image
 # is never bridged to one), and the arguments that name the file (`AgentRunner._own_look`).
-# Measured (REA R127, R128): Codex's imageView, Copilot's view, agy's file reading (its stream
-# names it view_file, AbsolutePath; REA's note read_file). shortcut: Claude Code's Read of an
-# image is not measured; take it off if a look is seen named otherwise.
+# Measured: Codex's imageView, Copilot's view, agy's file reading (its stream names it
+# view_file, AbsolutePath; a live tester's note read_file). shortcut: Claude Code's Read
+# of an image is not measured; take it off if a look is seen named otherwise.
 IMAGE_LOOKS = frozenset(
     {"codex__imageView", "copilot__view", "agy__view_file", "agy__read_file", "claude__Read"}
 )
@@ -81,8 +81,8 @@ CHANGED_UNDER_YOU = (
 
 OBSERVED_RESULT_CHARS = 4000
 MAX_CHANGES_PER_LOOK = 200
-KEEP_CARDS = 10  # (K-yazma-denetimi: standing files taken back in one look, each on a card)
-# Who wrote a standing file, on its card, where KOLONİ's own test run did (CL-316: not "Lead").
+KEEP_CARDS = 10  # (standing files taken back in one look, each on a card)
+# Who wrote a standing file, on its card, where KOLONİ's own test run did.
 TESTS_WROTE = "KOLONİ's test run"
 
 
@@ -119,7 +119,7 @@ class ObserveMixin:
             ):
                 continue
             # Its own, or its sub-agent's: taken in when the call it made returns - but not
-            # one whose call returned while it works (K-paralel-spawn: `_run_from_cli`).
+            # one whose call returned while it works (`_run_from_cli`).
             if (
                 watch.ctx.agent_id == ctx.agent_id
                 or self._is_above(watch.ctx.agent_id, ctx)
@@ -128,7 +128,7 @@ class ObserveMixin:
                 continue
             async with watch.looking:
                 found = await asyncio.to_thread(watch.view.changes)
-                watch.view.made -= paths  # (nor a document taken in: R161's outputs)
+                watch.view.made -= paths  # (nor a document taken in)
                 own = [change for change in found if change[0] not in paths]
                 self._record_found(
                     watch.ctx, watch.transcript, own, "changed by the CLI", copy=copy
@@ -268,7 +268,7 @@ class ObserveMixin:
         if taken or kept:
             with self._factory() as session:
                 call = session.get_one(ToolCall, call_id)
-                # (CL-316: KOLONİ's own test run wrote it, not the agent it ran for.)
+                # (KOLONİ's own test run wrote it, not the agent it ran for.)
                 message_id, by = (
                     call.message_id,
                     (TESTS_WROTE if call.provider_call_id.startswith(PROOF_CALL) else None),
@@ -556,7 +556,7 @@ class ObserveMixin:
                 )
             blocked = set(closed)
         if watch.copy is None and recorded:
-            # B-199: its own in the project, not a change there of a CLI at work in a copy
+            # Its own in the project, not a change there of a CLI at work in a copy
             # beside it (`_look_at_project`, `IN_THE_PROJECT`).
             await self.seen_in_project(str(watch.view.root), recorded)
         return recorded | blocked
@@ -739,14 +739,14 @@ class ObserveMixin:
     ) -> None:
         """Turn one thing a native CLI did with its own tools into KOLONİ's records."""
         kind = item.get("type")
-        if kind == "live":  # (89j, `run_native`: shown, on no record)
+        if kind == "live":  # (`run_native`: shown, on no record)
             self._show_live(ctx, item)
             return
-        if kind == "commands_held":  # (C2's twin: Copilot's own session, as it starts)
+        if kind == "commands_held":  # (Copilot's own session says if a sandbox holds its commands)
             watch.held = item.get("held") is True
             return
         self._touch(ctx)
-        if kind == "skill_not_given":  # (B-151, `run_native`: said once, as a skill refused)
+        if kind == "skill_not_given":  # (`run_native`: said once, as a skill refused)
             self._note(
                 ctx,
                 transcript,
@@ -756,11 +756,11 @@ class ObserveMixin:
                 f"skill {item.get('name')} was not given to Claude Code: {item.get('why')}",
             )
             return
-        if kind == "bridge_not_started":  # (B-310, agy's `run_native`: before its task)
+        if kind == "bridge_not_started":  # (agy's `run_native`: before its task)
             watch.unbridged = True
             self._note(ctx, transcript, "koloni_tools", {}, "failed", str(item.get("why")))
             return
-        if kind == "inside_not_given":  # (89g, `run_native`: they are KOLONİ's agents only)
+        if kind == "inside_not_given":  # (`run_native`: they are KOLONİ's agents only)
             names = [watch.roles.pop(name, (name, []))[0] for name in item.get("names") or []]
             self._note(
                 ctx,
@@ -771,7 +771,7 @@ class ObserveMixin:
                 f"not offered inside Claude Code: {item.get('why')}",
             )
             return
-        if kind == "structured_report":  # (89p, 93-B6: `ClaudeNativeClient._control`)
+        if kind == "structured_report":  # (`ClaudeNativeClient._control`)
             await self._observe_report(ctx, transcript, item)
             return
         await self._observe_use(ctx, transcript, watch, phase, item, kind)
@@ -855,7 +855,7 @@ class ObserveMixin:
             # in words, the call made for that question is the one.
             name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{item.get('server')}__{item.get('tool')}")
             said = _as_dict(item.get("arguments"))
-            # 89g: one of the roles offered to it: which, on its record beside what it asked
+            # One of the roles offered to it: which, on its record beside what it asked
             # - by KOLONİ only: one the model wrote into its own input is not kept. (Claude
             # Code's Agent names it subagent_type, Copilot's task agent_type: `OwnAgents`.)
             given = {key: value for key, value in said.items() if key != "koloni_role"}
@@ -994,8 +994,8 @@ class ObserveMixin:
         reason,
     ) -> None:
         """Put on record an MCP tool that ran to its end; an image it looked at is shown."""
-        # (One it never asked about: Copilot's own tools, slice 89c; Claude Code's past
-        # its hook, slice 89b.)
+        # (One it never asked about: Copilot's own tools; Claude Code's past
+        # its hook.)
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
         result = (
             unasked + (f"error: {reason}" if failed and reason else said)[:OBSERVED_RESULT_CHARS]
@@ -1078,7 +1078,7 @@ class ObserveMixin:
             )
         with self._factory() as session:
             row = session.get_one(Command, command_id)
-            # (B-357: one its CLI was let run and never said a word of: `CodexNativeClient`.)
+            # (one its CLI was let run and never said a word of: `CodexNativeClient`.)
             row.status = (
                 "failed_to_start"
                 if item.get("never_started")
@@ -1108,7 +1108,7 @@ class ObserveMixin:
             )
         )
         # A CLI that gives no exit code may still say the command failed.
-        # K-48: or say it ended well where its sandbox refused it (`model_native.WRITE_REFUSED`).
+        # Or say it ended well where its sandbox refused it (`model_native.WRITE_REFUSED`).
         blocked = item.get("blocked")
         failed = bool(blocked) or row.exit_code is None and item.get("status") == "failed"
         ended = "no exit code reported" if row.exit_code is None else f"exit code {row.exit_code}"
@@ -1377,8 +1377,8 @@ class ObserveMixin:
         self._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, ctx.calls_from, ctx.own_calls)
         if ctx.answering:
             return  # its sub-agents are at work for its own, unfinished call
-        # Not those an opener did not wait for (`_run_from_cli`, the leads beside them too),
-        # nor theirs: they work on, and what they report goes to the Lead (G2.5).
+        # Not those an opener did not wait for (`_run_from_cli`, those going on beside them
+        # too), nor theirs: they work on, and what they report goes to the opener.
         going = self._went_on
         with self._factory() as session:
             agents = session.scalars(select(Agent).where(Agent.run_id == ctx.run_id)).all()

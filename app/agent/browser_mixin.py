@@ -39,12 +39,12 @@ from app.workspace import (
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# 28e: view_image - the largest image it reads.
+# view_image - the largest image it reads.
 IMAGE_MOST = 10 * 2**20
 
 UNDER_STEP = " (the user sees it under the step: "  # (+ its copy's path and ")": `_picture`)
 
-# B-345: the arguments of a CLI's own image look that name the file (`_own_look`).
+# The arguments of a CLI's own image look that name the file (`_own_look`).
 LOOK_PATHS = ("path", "file_path", "AbsolutePath")
 
 SITE_UNWATCHED = (
@@ -55,7 +55,7 @@ SITE_UNWATCHED = (
     "with this machine's previews, and say in your report what you would have opened."
 )
 
-# S5b: KOLONİ's Tester at its live try opens this machine's preview alone.
+# KOLONİ's Tester at its live try opens this machine's preview alone.
 TRY_ONLY_HERE = (
     "browser_open is not available here: KOLONİ's Tester opens the preview it tries alone, {url}"
 )
@@ -81,7 +81,7 @@ def _number(args: dict, key: str) -> float | None:
 class BrowserMixin:
     """The agent's own browser in `AgentRunner`: its tools, its site rules, its pictures."""
 
-    # --- the agent's own browser (slice 51, `app.toolbox.browser`) -----------------------------
+    # --- the agent's own browser (`app.toolbox.browser`) -----------------------------
 
     async def _browser(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, name: str, args: dict
@@ -131,7 +131,7 @@ class BrowserMixin:
             # (A provider added since: its port is closed from this call on.)
             one.closed = self._closed_ports() | {one.port or 0}
             if (tried := self._try_agents.get(ctx.agent_id)) is not None:
-                one.only = browser.origin(tried)  # (S5b: what its pages load, too)
+                one.only = browser.origin(tried)  # (what its pages load, too)
             if one.away:
                 # A yes held for this browser (`_site`) lets its pages go on within the site.
                 # A site on the list taken off it is out from this call; one marked Ask first
@@ -383,7 +383,7 @@ class BrowserMixin:
         size = attachments.image_size(data)
         said = f"{size[0]}×{size[1]}" if size else "?×?"
         said += f", {attachments.size_text(len(data))}"
-        in_result = bool(getattr(ctx.model, "session", False))  # (B-344: `IMAGE_HERE`)
+        in_result = bool(getattr(ctx.model, "session", False))  # (`IMAGE_HERE`)
         with self._factory() as session:
             takes, _without, most = self._takes(session, ctx, in_result)
         copy = self._image_copy(ctx, call_id, rel, data, mime)

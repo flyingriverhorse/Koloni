@@ -60,7 +60,7 @@ from app.workspace import (
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# On the card of a plain chat's read by full path (`_plain_read`): what the user allows (86b).
+# On the card of a plain chat's read by full path (`_plain_read`): what the user allows.
 PLAIN_CARD = "Only this, only now: this chat has no folder."
 
 OUTSIDE_REJECTED = (
@@ -102,7 +102,7 @@ class OutsideMixin:
             conversation = session.get_one(Conversation, cid)
             project = project_of(session, conversation)
             asks = conversation.permission_mode != "full_auto"
-            # K-uzman: an expert's search (while answering) is asked below Full auto whatever
+            # An expert's search (while answering) is asked below Full auto whatever
             # the rules, and never paid for by the search: the user switched on something
             # that costs.
             expert = (
@@ -149,7 +149,7 @@ class OutsideMixin:
             # A rule is for a GET with nothing of the agent's own on it, here too.
             plain = verb == "GET" and bare
             # At Full auto only a bare GET or HEAD goes unasked - as in a job while the user is
-            # away (K-fullauto-sorma): a body, a header or another verb carries anything out.
+            # away: a body, a header or another verb carries anything out.
             if (asks or not (reads and bare)) and not (plain and host in self._web_rules(cid)[1]):
                 asked = WebRequest(
                     kind="http",
@@ -209,7 +209,7 @@ class OutsideMixin:
         if not isinstance(query, str) or not query.strip():
             raise ToolError("missing required argument: query")
         query = web.query_of(query)
-        # (K-fullauto-sorma: at Full auto the expert's search is not asked either -
+        # (at Full auto the expert's search is not asked either -
         # it costs nothing, `paid=not expert`.)
         if asks and (expert or not self._web_rules(cid)[0]):
             asked = WebRequest(kind="search", target=query)
@@ -402,7 +402,7 @@ class OutsideMixin:
             raise ToolError(
                 "the arguments hold a number that is not finite (NaN, Infinity)"
             ) from None
-        # Slice 92: a server not yet trusted is asked about at every level, whatever the mark;
+        # A server not yet trusted is asked about at every level, whatever the mark;
         # a tool marked "Ask" is the user's word too, over Full auto.
         if not server.trusted or tool["mark"] != "free":
             allowed = await self._mcp_asked(ctx, call_id, name, server, tool, args)
@@ -614,7 +614,7 @@ class OutsideMixin:
         except Outside as exc:
             folder = exc.folder
         except CliHome as exc:
-            # A CLI's settings for the whole computer (K-ev-klasoru): one file, read or written
+            # A CLI's settings for the whole computer: one file, read or written
             # on the user's word each time, at every level - no "Allow this folder", no rule.
             # shortcut: list_dir and search there are refused (a walk passes such a folder by,
             # and a search runs in a process of its own); open them the day a user needs them.
@@ -629,7 +629,7 @@ class OutsideMixin:
             return ws  # the tool says what is wrong with it
         else:
             # An agent that works in a copy, at a path of the project itself - through a listed
-            # folder that holds the project (slice 75), or by its full path before its copy is
+            # folder that holds the project, or by its full path before its copy is
             # made: as from the copy (below), refused - the project is changed by Take in only.
             owner = self._copy_owner(ctx)
             # (Not one through the copy's links into the project's own: `_shared` holds those.)
@@ -647,7 +647,7 @@ class OutsideMixin:
                 and not (await self._reads_left_out(ctx, name, target))
             ):  # (as below, `Outside`)
                 raise ToolError(OF_THE_PROJECT.format(path=path))
-            # K-buyuk-proje: another part, by its path in a copy of one part: not there - said
+            # Another part, by its path in a copy of one part: not there - said
             # so, and where to read it, rather than "not found".
             copy = self._copies.get(owner or "")
             if (
@@ -677,11 +677,11 @@ class OutsideMixin:
             # answer ("not found") tells what it holds. (Out of the project one is never
             # opened at all: `Workspace.resolve`. One that is not there holds nothing.)
             # shortcut: a command (`cat .env`) is not looked into for a secret: at Full auto
-            # it runs unasked - upgrade when commands are held by what they read (slice 89).
+            # it runs unasked - upgrade when commands are held by what they read.
             # shortcut: a hard link in the project is read as any file, though its other
             # name may be a secret's: an agent makes one only with a command, which can read
             # the secret itself, and package managers (pnpm) fill projects with them; hold
-            # them with the commands (slice 89).
+            # them with the commands.
             # So is a file read_file would show a key in, whatever its name: asked, not
             # masked - an agent writes back what it read, and `***` would replace the key.
             # (A search hides such a key in its lines instead: `_read`.)
