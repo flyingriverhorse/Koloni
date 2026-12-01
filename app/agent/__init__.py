@@ -4044,7 +4044,7 @@ class AgentRunner(
         tested = (
             f"`{check['command']}`: {check['state'].replace('_', ' ')}"
             if check
-            else "none ran: no test file was written or changed on this branch"
+            else "none ran: this branch has no test file of its own to run"
         )
         known = copy.every_secret()  # (its files' names too)
         body = away_branch.team_pr_body(

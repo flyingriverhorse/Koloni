@@ -344,9 +344,7 @@ def test_a_pull_request_with_no_test_of_its_own_says_none_ran_not_that_the_proje
     client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
     wait_run(client, cid, run_id, timeout=LONG)
     body = log.with_name("gh.log.body").read_text(encoding="utf-8")
-    assert (
-        "### Check\n```\nnone ran: no test file was written or changed on this branch\n```" in body
-    )
+    assert "### Check\n```\nnone ran: this branch has no test file of its own to run\n```" in body
 
 
 def test_a_branch_whose_start_is_not_known_is_not_kept_and_no_secret_is_blamed():

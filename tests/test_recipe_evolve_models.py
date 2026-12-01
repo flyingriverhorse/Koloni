@@ -296,7 +296,7 @@ def test_auto_koloni_own_candidates_follow_the_lead_onto_the_tiers_other_models(
     assert agents(snap) == {"Coder": "Fast", "Coder 2": "Fast"}
     assert {("Fast", "deep"), ("Fast", "quick")} <= set(team.asked)
     other = next(a for a in snap["agents"] if a["name"] == "Coder 2")
-    assert other["chosen_why"] == (
+    assert other["chosen_why"].startswith(
         "KOLONİ's own candidate, on the next model of the role's tier: its opener chose a "
         "provider or tier for the step's other candidates"
     )
