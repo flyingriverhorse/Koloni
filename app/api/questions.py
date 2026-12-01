@@ -37,9 +37,9 @@ async def answer(
     text = body.answer.strip()
     if not text:
         raise HTTPException(422, "the answer is empty")
-    # B-326: a card of KOLONİ's own (`leave`) takes one of its options, as written there, and
+    # A card of KOLONİ's own (`leave`) takes one of its options, as written there, and
     # nothing else - a step failed card asked again at once for any other word - but where it
-    # offers Ask for changes, the user's own words are that (B-112; the page sends "Ask for
+    # offers Ask for changes, the user's own words are that (the page sends "Ask for
     # changes: <words>"). shortcut: the "Who checks?" card's names past its six buttons ("Or
     # write one of") are refused here too; put them in its options when a team has that many.
     if question.leave and question.options and "Ask for changes" not in question.options:
@@ -67,7 +67,7 @@ async def answer(
     return question_out(question)
 
 
-# "Decided for you" (K-vekil-karar): what the Lead answered for the user while they were away.
+# "Decided for you": what the Lead answered for the user while they were away.
 def _decided(session: Session, question_id: str) -> Question:
     """A question the Lead answered for the user that they have not looked at; 404 or 409 else."""
     question = session.get(Question, question_id)

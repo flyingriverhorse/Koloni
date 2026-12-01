@@ -87,7 +87,7 @@ def list_projects(session: Session = Depends(get_session)):
 
 
 # Any existing folder made a project - one its agents then work in: the user's to open, from the
-# app's own page (0.1.11).
+# app's own page.
 @router.post(
     "", response_model=ProjectOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
@@ -214,7 +214,7 @@ def _at_work(session: Session, project: Project, chats: list[str], runner) -> st
     if any(runner.commands.live_outputs(cid) for cid in chats):
         # (Kept running past its turn - a dev server - it would go on with no card to stop it.)
         return "a command it started is still running: stop it first"
-    if why := runner.checks_in(project.id):  # (S6: one waiting for the machine starts later)
+    if why := runner.checks_in(project.id):  # (one waiting for the machine starts later)
         return why
     if session.scalar(
         select(AwayRun.id)
@@ -437,8 +437,8 @@ async def switch_branch(
     return _git_out(session, project, seen, unsaved)
 
 
-# The Files window (slice 42c): the project's tree one level at a time, and a file read only.
-# K-dallar: `ref`, a branch's full name from the git map, reads that branch from git instead -
+# The Files window: the project's tree one level at a time, and a file read only.
+# `ref`, a branch's full name from the git map, reads that branch from git instead -
 # without switching to it - and Changes is what it changed since it left the project's branch.
 @router.get(
     "/{project_id}/files",
@@ -473,7 +473,7 @@ def project_file(
     )
 
 
-# K-degisenler: the Workspace's Changes tab - what git says is changed, and one file's diff.
+# The Workspace's Changes tab - what git says is changed, and one file's diff.
 @router.get(
     "/{project_id}/changes",
     response_model=list[GitChangeOut] | None,
@@ -512,7 +512,7 @@ def project_change_diff(
     )
 
 
-# K-devir-4: the last works KOLONİ has on record of one file, for the line over it in the
+# The last works KOLONİ has on record of one file, for the line over it in the
 # Workspace; the path vetted as the file endpoints vet theirs (a secret: 404, nothing said).
 @router.get(
     "/{project_id}/file-history",
@@ -528,7 +528,7 @@ def project_file_history(project_id: str, path: str, session: Session = Depends(
     return handoff.on_file(session, project_id, path)
 
 
-# K-ortak-klasor: the teams' shared folder, on the canvas; a file of it taken into the project
+# The teams' shared folder, on the canvas; a file of it taken into the project
 # (the user's word: from the app's own page only).
 @router.get(
     "/{project_id}/shared",
@@ -552,7 +552,7 @@ def take_shared(
         raise HTTPException(422, str(exc)) from None
 
 
-# K-drawio: the user's "Save as PNG / SVG" in the Workspace - their own write, no card (as the
+# The user's "Save as PNG / SVG" in the Workspace - their own write, no card (as the
 # attachments they save): the picture the viewer drew, beside the diagram, by its name.
 @router.post(
     "/{project_id}/diagram-picture",
@@ -582,7 +582,7 @@ def save_diagram_picture(
         ) from None
 
 
-# K-yabanci-talimat: said on the Project page. In a thread: the walk may take its 2 s.
+# Said on the Project page. In a thread: the walk may take its 2 s.
 @router.get(
     "/{project_id}/others-instructions",
     response_model=OthersInstructionsOut,
@@ -596,7 +596,7 @@ def others_instructions(project_id: str, session: Session = Depends(get_session)
     return project_files.others_instructions(_root(session, project_id))
 
 
-# K-buyuk-proje: the project map in Settings (This folder), with the user's test commands.
+# The project map in Settings (This folder), with the user's test commands.
 # In a thread: a scan may take its seconds (`project_map`).
 def _map(project: Project, fresh: bool = False) -> dict:
     """The project map with the user's test commands; a scan may take seconds, so in a thread."""
@@ -666,7 +666,7 @@ def reset_part_test(project_id: str, path: str, session: Session = Depends(get_s
     return _map(project)
 
 
-# A page, a drawing or a picture of the project, previewed in a frame by slice 39's policy. No
+# A page, a drawing or a picture of the project, previewed in a sandboxed frame. No
 # origin is asked for: the frame's own requests come from an origin of their own ("null").
 @router.get("/{project_id}/raw/{path:path}", include_in_schema=False)
 def project_raw(
@@ -698,7 +698,7 @@ def _change_teams_and_folders(
     """Apply the teams its new chats work with, and the folders it also works in or
     reads in; each is the user's to say, from the app's own page."""
     if body.teams_mode is not None or body.teams is not None:
-        # The teams its new chats work with: the user's to say, as a chat's are (slice 84b).
+        # The teams its new chats work with: the user's to say, as a chat's are.
         require_own_origin(request)
         project.teams_mode = body.teams_mode or project.teams_mode
         rows = chat_rows(session, project.teams_mode, body.teams)
@@ -718,7 +718,7 @@ async def _change_commands(project: Project, body: ProjectPatch) -> None:
     if body.measure_command is not None:
         project.measure_command = body.measure_command.strip() or None
     if body.finish_way is not None:
-        # D2: a pull request is the user's consent to push its branches - only where gh can
+        # A pull request is the user's consent to push its branches - only where gh can
         # open one (greyed out with this why on the Project page).
         if body.finish_way == "pull_request" and (
             why := (await asyncio.to_thread(git.pr_ready, Path(project.root_path)))[1]
@@ -744,7 +744,7 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
     """Apply the projects whose memory its recall also reads: projects of this KOLONİ, never
     itself (422 else)."""
     if body.memory_links is not None:
-        # 22c: whose memory its recall also reads - projects of this KOLONİ, never itself.
+        # Whose memory its recall also reads - projects of this KOLONİ, never itself.
         others = list(dict.fromkeys(body.memory_links))
         known = set(session.scalars(select(Project.id).where(Project.id.in_(others))))
         if project.id in others or set(others) - known:
@@ -755,8 +755,8 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 # On the event loop, as everything that reaches the runner is. A project's settings - where its
 # commands run (Docker or this machine), the command that scores an agent's work, how a team's
 # branch reaches the user's, its secret variables, its folders and teams - are the user's to say,
-# from the app's own page: not a command's that an agent runs against the app's address (0.1.11:
-# the whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
+# from the app's own page: not a command's that an agent runs against the app's address (the
+# whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
 # all but that page too).
 @router.patch(
     "/{project_id}", response_model=ProjectOut, dependencies=[Depends(require_own_origin)]
@@ -783,7 +783,7 @@ async def patch_project(
         for name in koloni.SETTINGS
         if getattr(project, name) != before[name]
     }
-    # Into the folder's .koloni/ (slice 86c): the route is the app's own page's alone.
+    # Into the folder's .koloni/: the route is the app's own page's alone.
     if changed:
         try:
             koloni.save_settings(project.root_path, changed)

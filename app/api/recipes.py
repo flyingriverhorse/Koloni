@@ -70,7 +70,7 @@ def _out(recipe: Recipe) -> RecipeOut:
 def _checked(session: Session, body: RecipeIn, request: Request) -> dict:
     """The graph as it is kept, once it can run; else a 422 that says where it cannot."""
     found = recipes.problems(session, body.graph, request.app.state.providers)
-    # Two steps of one name (B-108): which one is meant would not be told. Checked as it is
+    # Two steps of one name: which one is meant would not be told. Checked as it is
     # saved only - one saved before still runs.
     names = [step.name.casefold() for step in body.graph.steps]
     found += [
@@ -114,7 +114,7 @@ def _project(session: Session, project_id: str) -> Project:
 
 
 NO_MODEL = "There is no model to ask: add a provider on the Models page."
-# k-tarif-model: models that can be had, and none of them talks with its tools off.
+# Models that can be had, and none of them talks with its tools off.
 NO_ONE = (
     "There is no model to ask: give a model a tier on the Models page, or pick a model in the chat."
 )
@@ -312,7 +312,7 @@ async def ask_in_turn(
                 reason = "not running"
                 stopped.add(provider.id)
             tried.append(f"{provider.name}{f' · {model}' if model else ''} ({reason})")
-    # (k-tarif-model: how to fix it, in KOLONİ's words)
+    # (how to fix it, in KOLONİ's words)
     names = [one.name for one in session.scalars(select(Provider).where(Provider.id.in_(stopped)))]
     fix = (
         START.format(names=" and ".join(names))
@@ -510,8 +510,8 @@ async def draft_recipe(
     shortcut: not held back by KOLONİ's monthly budget, only by the provider's own limit; hold it
     there too if recipes are drafted often. What it spends is on Usage as "KOLONİ itself", and
     counts toward that provider's limits and KOLONİ's budget."""
-    # The first balanced model: a recipe's graph is more than a line of words (B-69: it was
-    # drawn by the strongest model) - the next where one does not answer, then the Lead's.
+    # The first balanced model: a recipe's graph is more than a line of words
+    # - the next where one does not answer, then the Lead's.
     can = askers(
         session, request.app.state.providers, "balanced", chat_of(session, body.conversation_id)
     )

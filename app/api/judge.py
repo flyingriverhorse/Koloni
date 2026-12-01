@@ -116,7 +116,7 @@ def put_judge(body: JudgeIn, request: Request, session: Session = Depends(get_se
     return _judge(session, request)
 
 
-# --- ask_advisor (0.1.11): the Advisor model, beside the Judge model ---------------------------
+# --- ask_advisor: the Advisor model, beside the Judge model ---------------------------
 
 advisor_router = APIRouter(
     prefix="/api/advisor", tags=["judge"], dependencies=[Depends(require_origin)]

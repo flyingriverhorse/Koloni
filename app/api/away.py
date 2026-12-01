@@ -66,7 +66,7 @@ class DecideIn(BaseModel):
 
     word: Literal["run", "reject", "answer"]
     answer: str | None = Field(default=None, max_length=4000)
-    # A push's notes the user saw (its 409's): its second Run (0.1.9); the commit its row showed.
+    # A push's notes the user saw (its 409's): its second Run; the commit its row showed.
     seen: list[str] = Field(default=[], max_length=50)
     tip: str | None = Field(default=None, max_length=64)
 
@@ -134,8 +134,8 @@ async def go_away(
     if conversation is None:
         raise HTTPException(404, "conversation not found")
     project = session.get(Project, conversation.project_id or "")
-    # (0.1.9: how its jobs work on the project - a copy, a branch, a branch pushed in the morning -
-    # and, on a branch, what every job's push is compared with: the repository as it is now, M-B)
+    # (how its jobs work on the project - a copy, a branch, a branch pushed in the morning -
+    # and, on a branch, what every job's push is compared with: the repository as it is now)
     root = Path(project.root_path) if project else None
     mode = await asyncio.to_thread(away_branch.mode_of, root) if root else None
     base = (

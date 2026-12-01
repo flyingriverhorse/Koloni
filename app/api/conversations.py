@@ -144,7 +144,7 @@ def _listed(session: Session, *where) -> list[dict]:
             .where(Run.conversation_id.in_([one.id for one in found]))
         )
     )
-    # The ones the user wrote in: the first steps are done once one is (0.1.0-ilk-calistirma).
+    # The ones the user wrote in: the first steps are done once one is.
     wrote = set(
         session.scalars(
             select(Run.conversation_id)
@@ -160,7 +160,7 @@ def _listed(session: Session, *where) -> list[dict]:
         )
     )
     waits = backlog.waiting(session, tasks) | backlog.not_in(session, tasks)
-    # (A chat holds many since 0.1.8: its mark is the one at work, else the first queued, else
+    # (A chat holds many: its mark is the one at work, else the first queued, else
     # the latest it worked on - the last of each chat's in this order wins.)
     tasks.sort(
         key=lambda task: (task.status == "doing", task.place is not None, -(task.place or 0))
@@ -444,8 +444,8 @@ async def snapshot(
         .order_by(Merge.created_at, literal_column("merges.rowid"))
     ).all()
     project = project_of(session, conversation)
-    # A search's card says it is asked for a secret only where its scope reaches one (B-44,
-    # B-316), as the card said it live (`command_out`: while it waits).
+    # A search's card says it is asked for a secret only where its scope reaches one,
+    # as the card said it live (`command_out`: while it waits).
     # shortcut: by the project folder, also for a working copy's command; the copy's own
     # if a copy is ever seen to hold a secret the project does not.
     folder = Path(project.root_path).resolve() if project is not None else None
@@ -458,7 +458,7 @@ async def snapshot(
             and search_reason(c.command, folder, c.cwd or ".")
         }
     )
-    # A change in the project whose file is not there now: deleted by hand since (B-55).
+    # A change in the project whose file is not there now: deleted by hand since.
     root = Path(project.root_path) if project else None
     gone = await asyncio.to_thread(
         lambda: {
@@ -581,7 +581,7 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
     conversation.project_id = to
     if to is not None:
         # A site the chat kept with no folder becomes the folder's, one rule a site: Ask first
-        # where either says so - never unasked for being moved (K-tarayici-disari A3).
+        # where either says so - never unasked for being moved.
         for own in session.scalars(
             select(AllowedWeb).where(AllowedWeb.conversation_id == cid, AllowedWeb.kind == "page")
         ).all():
@@ -597,7 +597,7 @@ def _move(session: Session, request: Request, conversation: Conversation, to: st
             else:
                 held.ask_first = held.ask_first or own.ask_first
                 session.delete(own)
-    # K-39-betik: "Always run in this chat" was said of pages in the other folder: asked again here.
+    # "Always run in this chat" was said of pages in the other folder: asked again here.
     conversation.page_scripts = False
     conversation.part = None  # (a part of the other folder's map)
 
@@ -766,13 +766,13 @@ def _change_switches(request: Request, conversation: Conversation, body: Convers
             require_own_origin(request)
         conversation.plan_first = body.plan_first
     if "after_change" in body.model_fields_set:
-        # S10: whether this chat's changes are checked - the user's word from the app's own
+        # Whether this chat's changes are checked - the user's word from the app's own
         # page, not an agent's command against its address (off, nothing checks its work).
         require_own_origin(request)
         conversation.after_change = body.after_change
     if body.page_scripts is not None:
         if body.page_scripts:
-            # K-39-betik: pages that run their scripts unasked - the user's leave, from the app's
+            # Pages that run their scripts unasked - the user's leave, from the app's
             # own page, not a framed page's or an agent's command against its address.
             require_own_origin(request)
         conversation.page_scripts = body.page_scripts
@@ -816,8 +816,8 @@ def _change_folders(
         given, had = getattr(body, name), getattr(conversation, name)
         added = [f for f in given if f not in had]
         if added or name == "read_in" and any(f not in given for f in had):
-            # Where its agents go unasked: the user's to add in "This chat's folders" (slice
-            # 86b), from the app's own page - not a command's that an agent runs against the
+            # Where its agents go unasked: the user's to add in "This chat's folders",
+            # from the app's own page - not a command's that an agent runs against the
             # app's address. So is taking off one to read in: inside one to write in, it
             # would be written in. Taking off one to write in only narrows: anybody's.
             require_own_origin(request)
@@ -843,7 +843,7 @@ async def _change_part(
     """Apply the part of the project's map whose AGENTS.md steers the agents: the user's, from
     the app's own page; 422 for a part of no folder or one the map does not have."""
     if "part" in body.model_fields_set:
-        # K-buyuk-proje: which AGENTS.md steers its agents: the user's to say from the app's
+        # Which AGENTS.md steers its agents: the user's to say from the app's
         # own page. One of the map's parts as it is now (in a thread: a scan may take seconds).
         require_own_origin(request)
         project = project_of(session, conversation)
@@ -1125,13 +1125,13 @@ def _users_own_message(
     if own:
         # A folder the user names in their own message is one this conversation reads in
         # from here on, with no card. (What anybody else names opens nothing.) A name in a
-        # message is no leave to change files there (B-52): a write is asked as anywhere outside.
+        # message is no leave to change files there: a write is asked as anywhere outside.
         # shortcut: one KOLONİ never opens is left out without a word here (the agent's call
         # says why); say so under the message if that leaves the user guessing.
         # (Not in a plain chat: a folder named there opens nothing - a file named there is
-        # read on a card, once: slice 86b.)
+        # read on a card, once.)
         if project is not None:
-            # The project itself is never one of its own (B-66): listed, a command from an
+            # The project itself is never one of its own: listed, a command from an
             # agent's working copy that names it would be offered the project to write in.
             opened = [
                 Path(project.root_path).resolve(),
@@ -1249,7 +1249,7 @@ async def post_message(
     own = from_own_page(request, conversation.permission_mode)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)
     content = body.content.strip()
-    # The files added to it: this conversation's, and not on a message already (slice 85b).
+    # The files added to it: this conversation's, and not on a message already.
     added = session.scalars(
         select(Attachment).where(
             Attachment.id.in_(body.attachments),
@@ -1303,7 +1303,7 @@ async def post_message(
     for one in added:
         bus.emit(conversation_id, run.id, "attachment.updated", attachment_out(one))
     bus.emit(conversation_id, None, "conversation.updated", conversation_out(conversation))
-    if into is not None:  # (D2: in the same block as its record - nothing awaited since)
+    if into is not None:  # (in the same block as its record - nothing awaited since)
         spoken = body.spoken.model_dump(exclude_none=True) if body.spoken else None
         request.app.state.runner.word_came(into, message.id, content, spoken)
     elif run.status == "running":

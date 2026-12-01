@@ -90,7 +90,7 @@ ADD_FIRST = (
     "Add it first: KOLONİ then asks your Copilot account which models it offers, and proposes "
     "only those."
 )
-# A provider's limits (slice 81c): set from its window's Limits tab only.
+# A provider's limits: set from its window's Limits tab only.
 LIMITS = ("plan", "step_down_at", "day_limit", "month_limit")
 
 
@@ -313,7 +313,7 @@ def _guide(provider: Provider, note: str | None, models: list | None, old: bool 
             m["enabled"] = prev["enabled"]
         if m["name"] in seen_off and prev and prev.get("enabled") is not False:
             m.pop("enabled", None)
-        # (B-396: why KOLONİ switched it off stands while it is off; switched on, it goes.)
+        # (Why KOLONİ switched it off stands while it is off; switched on, it goes.)
         if m.get("enabled") is False and prev.get("off_why"):
             m["off_why"] = prev["off_why"]
     provider.models = listed or None
@@ -484,7 +484,7 @@ def claude_session_setup(request: Request):
 
 # A provider - the program KOLONİ starts, the server its agents' work and its key go to - is
 # the user's to add or change, from the app's own page: not a command's that an agent runs
-# against the app's address (0.1.11: the whole route, every field).
+# against the app's address (the whole route, every field).
 @router.post(
     "", response_model=ProviderOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
@@ -540,7 +540,7 @@ def _change_server(provider: Provider, body: ProviderPatch) -> None:
     if "base_url" in sent:
         provider.base_url = _address(provider.kind, body.base_url)
         if provider.base_url and provider.models:
-            # A context tier is GitHub's (K-copilot-baglam), as a routing is: on a model server
+            # A context tier is GitHub's, as a routing is: on a model server
             # of the user's own they mean nothing, and a stale one would refuse every later save.
             provider.models = [
                 {k: v for k, v in m.items() if k not in ("context", "routing")}
@@ -643,7 +643,7 @@ def delete_provider(provider_id: str, request: Request, session: Session = Depen
             role.pick_from = [kept for kept in picks if kept != provider.id]
     session.delete(provider)
     session.commit()
-    # Its own sign-in folder's login goes with it (K-claude-hesap) - one switched back to the
+    # Its own sign-in folder's login goes with it - one switched back to the
     # user's own sign-in since too; only a folder that really is one of `cli-homes`.
     homes = (request.app.state.settings.runtime_root / CLI_HOMES).resolve()
     folder = (homes / provider.id).resolve()
@@ -892,7 +892,7 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
         else:
             told["signed_in"], told["plan"] = await catalog.status(kind, provider.executable, home)
         if home is not None:
-            # K-claude-hesap: its own folder's login, in the user's own terminal.
+            # Its own folder's login, in the user's own terminal.
             told["login"] = _login(kind, provider.executable, home)
         if told["signed_in"] is False:
             told["sign_in"] = told.get("login") or catalog.sign_in(kind)
@@ -1096,7 +1096,7 @@ async def test_provider(
         model_id, model_from = info.model_id, info.model_from
         if run and provider.kind in CLI_NAMES:
             # Run once on a one-word question: what it answered and the model it named.
-            # (On Usage as "KOLONİ itself": K-56.)
+            # (On Usage as "KOLONİ itself".)
             reply, answer = await ask_own(
                 request.app.state.session_factory,
                 (provider.name, mode_of(provider)),
@@ -1108,7 +1108,7 @@ async def test_provider(
                 model_id, model_from = answer.model, None  # the CLI said it itself
         elif provider.kind == "copilot_cli" and await _copilot_signed_in(provider) is False:
             raise ModelUnavailable(NOT_SIGNED_IN)
-        # Said to take images and never tried (slice 85b): one of a pixel, once, where the
+        # Said to take images and never tried: one of a pixel, once, where the
         # Check already asks the model. (Anthropic's Check spends nothing: not there.)
         name = catalog.model_key(provider, None)  # (as a run on its default keeps it)
         said = catalog.inputs(provider, name, _copy(request)).get("image")

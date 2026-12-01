@@ -201,7 +201,7 @@ async def delete_team(team_id: str, request: Request, session: Session = Depends
     no row left works with every team. It is no project's default for new chats any more."""
     team = _team(session, team_id)
     # Its roles stay (the links go with the team), and so do a chat's other rows: one with
-    # no row left works with every team (slice 84b). Its lead goes with it. (Its rows go as
+    # no row left works with every team. Its lead goes with it. (Its rows go as
     # the foreign key would: said here too, whatever the connection's settings.) Nor is it a
     # project's default for its new chats any more.
     chats = session.scalars(

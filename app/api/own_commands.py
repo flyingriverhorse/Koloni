@@ -18,7 +18,7 @@ router = APIRouter(
 )
 OWN = [Depends(require_own_origin)]
 
-# The box's own commands (slice 46, 49's `/plan`, 54's `/compare`): a saved one would
+# The box's own commands: a saved one would
 # never be reached.
 RESERVED = frozenset({"new", "stop", "model", "mode", "plan", "compare"})
 NAME = re.compile(r"[^\s/]{1,40}")
@@ -62,7 +62,7 @@ def _check(session: Session, command: OwnCommand) -> None:
     if command.project_id is not None and session.get(Project, command.project_id) is None:
         raise HTTPException(422, "unknown project")
     if command.role is not None:
-        # (One an agent may be opened in: not a team's lead, slice 63a.)
+        # (One an agent may be opened in: not a team's lead.)
         role = find_agent_role(session, command.role)
         if role is None:
             raise HTTPException(422, f"there is no role named {command.role}")
