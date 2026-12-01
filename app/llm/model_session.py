@@ -47,7 +47,7 @@ PREFIX = f"mcp__{SERVER}__"
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")  # what this server speaks
 LINE_LIMIT = 2**24  # one line can hold a whole file being written
 KEY_WAIT_SECONDS = 10.0
-# B-304: why a session ends when a second program presents its tool server's key.
+# Why a session ends when a second program presents its tool server's key.
 SECOND_BRIDGE = (
     "a second connection with this run's key was turned away (another program "
     "had it, or the CLI started KOLONİ's bridge again), so the run is stopped"
@@ -71,14 +71,14 @@ The folder you are started in is a temporary one of KOLONİ's, not the project: 
 folder is the one the instructions name.
 
 When the work is done, say briefly what you did and what you did not verify."""
-# (The temporary folder: B-77 and B-81, a Lead that took it for the project.)
+# (The temporary folder: a Lead once took it for the project.)
 
 SYSTEM_LINE = "You are an agent run by KOLONİ. Follow the rules at the top of the input."
 
 # Called with a tool's short name and its arguments as JSON text; returns whether it
 # succeeded and the text to give back.
 CallTool = Callable[[str, str], Awaitable[tuple[bool, str]]]
-# B-344: a session's tool may give pictures too, MCP image blocks after its text: a CLI that
+# A session's tool may give pictures too, MCP image blocks after its text: a CLI that
 # keeps its own loop is never sent one with a next step of KOLONİ's (`_history`).
 CallShowing = Callable[[str, str], Awaitable[tuple[bool, str, list[dict]]]]
 
@@ -86,10 +86,10 @@ CallShowing = Callable[[str, str], Awaitable[tuple[bool, str, list[dict]]]]
 class SessionStop(Exception):
     """Raised by the tool callback to end the session; the reason is passed on."""
 
-    # As `ModelUnavailable`'s: the model it said it ran on, and why auto picked it (B-410).
+    # As `ModelUnavailable`'s: the model it said it ran on, and why auto picked it.
     model: str | None = None
     picked_why: str | None = None
-    # B-413: how the agent's job ends - "completed" where its loop guard stopped it after the
+    # How the agent's job ends - "completed" where its loop guard stopped it after the
     # turn's work was in the project (`AgentRunner._circled`).
     ended: str = "failed"
 
@@ -110,7 +110,7 @@ class SessionResult:
     # Of `input_tokens`: what it says it read again from the cache, and wrote to it.
     cache_read: int | None = None
     cache_write: int | None = None
-    # 27: the session its run left, to be resumed ({"id", "under"}: Claude Code's native turn,
+    # The session its run left, to be resumed ({"id", "under"}: Claude Code's native turn,
     # `run_native`; Copilot's with its "home" and "spent" too); None: none.
     session: dict | None = None
     # What Copilot says it spent in its own units: AI credits in billionths (totalNanoAiu) and
@@ -230,7 +230,7 @@ class ToolServer:
         self._tools = tools
         self._call_tool = call_tool
         self.key = secrets.token_urlsafe(24)
-        # B-304: the key serves one connection, the session's one bridge: its file
+        # The key serves one connection, the session's one bridge: its file
         # (`bridge_file`) is removed once it is in, and another program with the key ends
         # the session, said why. Not `alone`: agy's door (`model_agy`), a connection per call.
         self._alone = alone
@@ -292,7 +292,7 @@ class ToolServer:
         writing = asyncio.Lock()
 
         async def send(message: dict) -> None:
-            # (A CLI gone while its call ran - Codex L2, waited for past its turn - hears nothing.)
+            # (A CLI gone while its call ran - Codex, waited for past its turn - hears nothing.)
             with contextlib.suppress(ConnectionError):
                 async with writing:
                     writer.write(json.dumps(message).encode("utf-8") + b"\n")
@@ -689,7 +689,7 @@ class CliSessionClient(CliStepClient):
                 except ValueError:
                     raise ModelUnavailable(f"{self.label} sent a line too long to read") from None
         except ModelUnavailable as exc:
-            exc.model, exc.picked_why = reported, picked_why  # (B-410: its pick, on record)
+            exc.model, exc.picked_why = reported, picked_why  # (its pick, on record)
             raise
         finally:
             talking.cancel()
@@ -772,7 +772,7 @@ class ClaudeSessionClient(CliSessionClient):
 
 
 COPILOT_PREFIX = f"{SERVER}-"  # how the Copilot CLI names an MCP server's tools
-# B-410 (live, R206): on a Claude model (its auto picked one) it first asks for its own
+# Seen live: on a Claude model (its auto picked one) it first asks for its own
 # `tool_search_tool`, which finds the tools it may call - here only KOLONİ's
 # (`--available-tools`); each one it then calls comes over KOLONİ's server, asked and recorded
 # as any. Let through by its name: a search acts on nothing.
@@ -859,7 +859,7 @@ class CopilotSessionClient(CliSessionClient):
     ):
         super().__init__(executable, model, timeout, **more)
         self._base_url, self._api_key, self._options = base_url, api_key, dict(options or {})
-        self._context = context  # the model row's tier (K-copilot-baglam)
+        self._context = context  # the model row's tier
         # The model row's routing: only its auto's or fusion's own, only on GitHub's account.
         self._routing = (
             routing if not base_url and routing in ROUTINGS.get(str(model), ()) else None

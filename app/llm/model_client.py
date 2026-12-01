@@ -72,7 +72,7 @@ class StepResult:
     # The answer as a provider that wants it sent back as it was gave it (Anthropic's content
     # blocks with their thinking, and what they were written after); None for any other.
     blocks: dict | None = None
-    # B-387: in this step the CLI's model tried a tool of the CLI's own, which is off there.
+    # In this step the CLI's model tried a tool of the CLI's own, which is off there.
     own_tools_refused: bool = False
 
 
@@ -82,7 +82,7 @@ class Transient(dict):
     client it is a message like any other; one that keeps a cache marks what is before it."""
 
 
-# How a server refuses a file sent as it is (slice 85b): llama-server without its mmproj
+# How a server refuses a file sent as it is: llama-server without its mmproj
 # ("image input is not supported"), servers that take only text content.
 # shortcut: from what servers are known to say, not measured against each; widen it when a
 # refusal is seen to fail the step instead.
@@ -172,10 +172,10 @@ class ModelUnavailable(Exception):
     # the class of the failure and when its limit resets (`app.llm.limits.classify`).
     failure: tuple[str, datetime | None] | None = None
     # A short failure of the provider's side (`brief`): the seconds to wait before its step
-    # is asked once more, with the same model (93-B3). None: not one to ask again.
+    # is asked once more, with the same model. None: not one to ask again.
     retry_in: float | None = None
     # A CLI session's model, as it said it before it failed, and why Copilot's auto picked it
-    # (`SessionResult`): on record also when the turn fails (B-410). None: not said.
+    # (`SessionResult`): on record also when the turn fails. None: not said.
     model: str | None = None
     picked_why: str | None = None
 
@@ -321,7 +321,7 @@ class OpenAICompatClient:
         self.refused_effort = False
         # A level its model said it does not take, and the one sent for it from then on.
         self.effort_instead: dict[str, str | None] = {}
-        # Told the headers of each answer to a step, which may say its rate limits (slice 73).
+        # Told the headers of each answer to a step, which may say its rate limits.
         self.on_limits = None
         # How long a stream may stay silent before the run is failed.
         self._stall_seconds = stall_seconds
