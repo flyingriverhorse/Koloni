@@ -16,7 +16,7 @@ from app.db.models import Agent, Compare, FileChange, Merge, Message, ToolCall
 DAYS = 30
 # The lead is given only the rows of at least this many agents: a smaller one misleads.
 GIVEN_FROM = 3
-# K-model-puan: a role's models are set side by side for the lead only from this many jobs
+# A role's models are set side by side for the lead only from this many jobs
 # of the role on at least two models; fewer say nothing of a model.
 SCORED_FROM, SCORED_MODELS = 5, 2
 TURNED_DOWN = ("rejected", "discarded")
@@ -129,14 +129,14 @@ def rows(
             .group_by(FileChange.agent_id, FileChange.status)
         )
     }
-    # K-model-puan: whose changes the user (or an unwatched turn) turned down, as a whole.
+    # Whose changes the user (or an unwatched turn) turned down, as a whole.
     turned_down: set[str] = set(
         session.scalars(
             select(Merge.agent_id).where(Merge.agent_id.in_(ids), Merge.status.in_(TURNED_DOWN))
         )
     )
     cost = _cost_of(session)
-    # The Lead of each side of a comparison the user decided (slice 54): chosen, or not -
+    # The Lead of each side of a comparison the user decided: chosen, or not -
     # also where both were thrown away.
     sides: dict[str, bool] = {
         side["run_id"]: side["run_id"] == compare.chosen_run_id
@@ -157,7 +157,7 @@ def rows(
         ended_as = {how: 0 for how in ENDED}
         for agent in them:
             ended_as[_ended(agent)] += 1
-        # K-devir-0: over the agents that have it (a lead, a CLI whose reads are not seen: None).
+        # Over the agents that have it (a lead, a CLI whose reads are not seen: None).
         reads = [agent.rediscovery for agent in them if agent.rediscovery is not None]
         costs = [cost(agent) for agent in them]
         currencies = {one["currency"] for one in costs if one}
@@ -168,7 +168,7 @@ def rows(
                 "model_id": model,
                 "agents": len(them),
                 "ended": ended_as,
-                # K-model-puan: done and nothing of it turned down; turned down, however it ended.
+                # Done and nothing of it turned down; turned down, however it ended.
                 "taken_in": sum(
                     _ended(agent) == "done" and agent.id not in turned_down for agent in them
                 ),

@@ -91,7 +91,7 @@ async def board(project_id: str, request: Request, session: Session = Depends(ge
     if project is None:
         raise HTTPException(404, "project not found")
     changed = await asyncio.to_thread(_copies_counted, session, project)
-    # K1: what was decided for the user and waits for their OK - one count, the project's.
+    # What was decided for the user and waits for their OK - one count, the project's.
     decided = await asyncio.to_thread(decisions.unseen_count, session, project.id)
     return {**board_of(session, project, request.app.state.runner, changed), "decided": decided}
 

@@ -42,10 +42,10 @@ LAUNCHERS = {
     ("bunx",),
 }
 # What leaves tests out. A file named on pytest's command line bypasses it - so where the user
-# left tests out, there is no related step (fail closed: review B3).
+# left tests out, there is no related step (fail closed).
 EXCLUDING = ("--ignore", "--deselect")
 # What picks, overrides or plugs into the config read here: what it leaves out is not known then
-# (review round 2) - long options, and short ones with their value glued on too.
+# - long options, and short ones with their value glued on too.
 CHOOSING = ("--config-file", "--override-ini", "--rootdir")
 CHOOSING_SHORT = ("-c", "-o", "-p")
 # pytest's default `norecursedirs`: a test file under one is collected only when named - never
@@ -509,8 +509,8 @@ def _is_test(csproj: Path) -> bool:
     return "Microsoft.NET.Test.Sdk" in text or "<IsTestProject>true" in text
 
 
-# --- Take in's check (the user, 23 Nov: "only the tests it created - running everything would
-# choke us; make it automatic"): the test files a sub-agent wrote, each part's runner narrowed to
+# --- Take in's check, by itself: only the test files a sub-agent wrote (all would choke the
+# machine), each part's runner narrowed to
 # them. The end gate still runs every test once, at the turn's end.
 
 NO_OWN_TESTS = "no tests of its own to run"
@@ -521,7 +521,7 @@ SCRIPT_CHANGED = (
     "before it is added"
 )
 NPM_TESTS = (["npm", "test"], ["npm", "t"], ["npm", "run", "test"])
-# Test files of languages the end gate's narrowing knows no more of than their names (round 2):
+# Test files of languages the end gate's narrowing knows no more of than their names:
 # JUnit's `*Test.java`, xUnit's `*Tests.cs`, Rust's integration `tests/*.rs`, RSpec's and
 # Minitest's `*_spec.rb`, `*_test.rb` - beside `proof_before.TEST_FILE`'s.
 _MORE_TESTS = re.compile(
@@ -566,7 +566,7 @@ def own_tests(
         if not holding:
             said.append(NO_PART.format(path=path))
             continue
-        # (slice 3b: of a folder's CI lines, the test line that narrows - never its lint first)
+        # (of a folder's CI lines, the test line that narrows - never its lint first)
         deepest = max(
             holding,
             key=lambda run: (len(run.cwd), related(run, [path], root, anywhere=True) is not None),

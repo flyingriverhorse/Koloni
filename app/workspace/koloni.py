@@ -25,13 +25,13 @@ from app.workspace.views import Refused
 
 FOLDER = ".koloni"
 SETTINGS_FILE = f"{FOLDER}/settings.json"
-# K-koloni-klasor: the agents' scratch in the folder - temp files, profiles, logs, downloads -
+# The agents' scratch in the folder - temp files, profiles, logs, downloads -
 # read and written with no card (`workspace.standing_names`, `commands._path_parts`), not
 # copied or taken in (`copies._scan`), ignored by git (`scratch`), and in no list of what a
 # turn changed (`workspace.in_scratch`): `workspace.SCRATCH`.
 # What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed) and when (monotonic),
 # by (the folder as it resolves, the path in it): no agent's doing, so not put back by a look
-# whose snapshot is older (K-yazma-denetimi, `_put_back`).
+# whose snapshot is older (`_put_back`).
 WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
 # What settings.json holds. Secrets, the user's own addresses and this machine's folders stay
 # in KOLONİ's record alone.
@@ -157,7 +157,7 @@ def save_rules(root: str, rules: str | None) -> None:
 # neither shows in `git status` (`?? .koloni/`) where the user keeps no other `.koloni` file.
 # (Not `.git/info/exclude`: a folder with no git gets a scratch too. KOLONİ's worktrees and
 # copies in `.koloni/` are told to the repository's own too, where git is: `copy_git.exclude`.)
-# K-koloni-alan: and those two - a git-less project's copies stay ignored if it gets git later.
+# And those two - a git-less project's copies stay ignored if it gets git later.
 IGNORED = ("tmp/", ".gitignore", "worktrees/", "copies/")
 
 

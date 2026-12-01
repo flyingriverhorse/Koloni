@@ -34,10 +34,10 @@ SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "__pycache__"})
 # ordinary file - and nobody is there to look at it. A path with one of these names in
 # it, at any depth and in any case; each with why it is here. A turn somebody watches
 # writes one only on the user's word, at every level.
-# A command that names one is asked the same way (`commands.names_standing`, B-79).
+# A command that names one is asked the same way (`commands.names_standing`).
 # shortcut: a command by the names written in it - a wildcard, a variable or a script that
-# writes one is not seen; what it writes is put back after it (K-yazma-denetimi,
-# `project_view.standing`).
+# writes one is not seen; what it writes is put back after it
+# (`project_view.standing`).
 NOT_WRITTEN_UNATTENDED = {
     ".claude": "Claude Code's settings, hooks, agents and commands: what it may do unasked",
     ".codex": "Codex's settings: what it may run without asking",
@@ -103,12 +103,12 @@ NOT_WRITTEN_UNATTENDED = {
     ".koloni": "KOLONİ's rules and settings for the folder: what later agents are told, and "
     "where their commands run",
 }
-# A Python environment's `.pth` files run at every start of its Python (user, 29 Oct). Bounded:
+# A Python environment's `.pth` files run at every start of its Python. Bounded:
 # one environment folder deep in the project, never a walk of it. (Not node_modules/.bin: every
 # npm install rewrites it, and it runs only when the user runs an npm script.) A write of one is
 # asked as one of `NOT_WRITTEN_UNATTENDED` is, by the name "*.pth" (`stands_over_later_turns`).
 PTH_GLOBS = ("*/Lib/site-packages/*.pth", "*/lib/python*/site-packages/*.pth")
-# K-fullauto-sorma: of those, the instruction files alone - read by later agents as the user's
+# Of those, the instruction files alone - read by later agents as the user's
 # words, running nothing by themselves - are not asked about at Full auto in a turn the user
 # watches (a command naming one, KOLONİ's own write); every other name asks there too.
 INSTRUCTION_FILES = frozenset({"agents.md", "claude.md", "gemini.md"})
@@ -141,7 +141,7 @@ class CliHome(WorkspaceError):
         self.card = CLI_HOME_CARD.format(cli=CLI_HOMES[cli])
 
 
-# The CLIs' own folders in the home folder (K-ev-klasoru): still never a project, a listed
+# The CLIs' own folders in the home folder: still never a project, a listed
 # folder or a CLI's own --add-dir (`_places`), but a file in one is opened on a card (`CliHome`).
 # shortcut: by these names under the home folder only - CODEX_HOME, CLAUDE_CONFIG_DIR or
 # COPILOT_HOME pointing elsewhere is not followed; add them the day a user sets one.
@@ -161,9 +161,8 @@ CLI_PLACE = "it is {cli}'s settings for this whole computer: a file there is ope
 CLI_PLACES = {CLI_PLACE.format(cli=cli): name for name, cli in CLI_HOMES.items()}
 # Never opened in them, not even on a card: logins and past conversations - by any part of the
 # path below the folder, as `_name` gives it. Names only, no real home folder was looked into:
-# those with a note are in tasarim/specs/2026-10-23-cli-denetim-protokolleri-design.md.
-# shortcut: the other names are from memory of each CLI's layout, not checked against its
-# docs here; check them (and new ones a CLI adds) against each CLI's documentation.
+# a note says what a run of the CLI showed. shortcut: the rest are from memory of each CLI's
+# layout, not checked against its docs here; check them (and new ones) against each CLI's docs.
 CLI_NEVER = {
     ".claude": {
         ".credentials.json",
@@ -303,12 +302,12 @@ HOME_SECRETS = (
     ".kaggle",
     ".docker",
     ".azure",
-    # (B-65: Databricks' token cache, Cline's and Continue's API keys, LM Studio's)
+    # (Databricks' token cache, Cline's and Continue's API keys, LM Studio's)
     ".databricks",
     ".cline",
     ".continue",
     ".lmstudio",
-    # (B-94: Ollama's private key; other agents' and tools' homes, never looked into)
+    # (Ollama's private key; other agents' and tools' homes, never looked into)
     ".ollama",
     ".qoder-cli",
     ".qodersec",
@@ -370,9 +369,9 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
         )
     ]
     places += [(REPO_ROOT / "runtime", OWN_RECORD), (load_settings().runtime_root, OWN_RECORD)]
-    places.append((mcp_base().parent, OWN_RECORD))  # where MCP servers start (97)
+    places.append((mcp_base().parent, OWN_RECORD))  # where MCP servers start
     # KOLONİ's own checkout: its code, the instructions its agents read, its settings and
-    # keys (.env). A folder listed for agents may hold it (slice 75), never open it.
+    # keys (.env). A folder listed for agents may hold it, never open it.
     places.append((REPO_ROOT, OWN_CODE))
     system = "it is the system's own"
     if sys.platform == "win32":
@@ -433,7 +432,7 @@ def never(path: Path) -> str | None:
     any case.) `opened` judges where a path really leads, and its folder."""
     if str(path).startswith(NETWORK):
         return "it is a network path: KOLONİ works in this machine's own folders only"
-    if _drive_root(path):  # (first: it holds the user's places too - B-73)
+    if _drive_root(path):  # (first: it holds the user's places too)
         return "it is a drive's root"
     cased = _cased(path)
     for place, why in _never_places():
@@ -482,7 +481,7 @@ def opened(raw: str) -> Path:
         if real is not None:
             folder = real if real.is_dir() else real.parent
             why = never(real)
-            if why is None and (held := never(folder)):  # B-194: "it holds" is the folder's
+            if why is None and (held := never(folder)):  # "it holds" is the folder's
                 why = f"its folder {folder}{held.removeprefix('it')}"
     except (ValueError, OSError) as exc:  # a NUL in it, or too long a path
         raise WorkspaceError(f"{raw[:200]!r} is not a path KOLONİ opens: {exc}") from None
@@ -544,7 +543,7 @@ def listed_folder(raw: str) -> Path:
         why = _kept_out(Path(raw) if raw.startswith(NETWORK) else Path(os.path.abspath(raw)))
         real = None if why else Path(raw).resolve()
         why = why or (_kept_out(real) if real else None)
-        # (The path as it is written, not as Python quotes it: B-73.)
+        # (The path as it is written, not as Python quotes it.)
         if why or real is None:
             raise WorkspaceError(f"{raw} is never opened: {why}")
         if not real.is_dir():
@@ -625,7 +624,7 @@ class Workspace:
         # project's own - where each stands, and where it leads. What they lead to may
         # be read through them; every other way out of the folder stays closed.
         self.links = links or {}
-        # The folders outside the project it also works in (slice 41).
+        # The folders outside the project it also works in.
         self.also = [Path(folder) for folder in also]
         # The one file in a CLI's own folder the user said yes to, for one call (`CliHome`).
         self.granted = granted
@@ -646,7 +645,7 @@ class Workspace:
             try:
                 candidate = opened(str(lexical))
             except WorkspaceError:
-                # In a listed folder that holds a place never opened (slice 75) a path is
+                # In a listed folder that holds a place never opened a path is
                 # judged by itself and its own folder.
                 listed = self._in_listed(lexical) or self._cli_file(rel, lexical)
                 if listed is None:
@@ -1019,7 +1018,7 @@ class Workspace:
             raise WorkspaceError(f"could not write {rel}: {exc.strerror or exc}") from None
         try:
             self._write_bytes(target, data)
-            # Read back (G4.1): what is said to be written is what the file holds.
+            # Read back: what is said to be written is what the file holds.
             if target.read_bytes() == data:
                 return
             why = f"{rel} was written but does not read back as written"
@@ -1107,7 +1106,7 @@ def _name(part: str) -> str:
     return part.split(":")[0].rstrip(" .").casefold()
 
 
-# shortcut: secrets known by their name only - with slice 45's (`skills.py`) and those
+# shortcut: secrets known by their name only - with `skills.py`'s and those
 # of the cloud CLIs, browsers and wallets; widen it when another kind turns up. Any part of
 # a path counts, a folder's too: the safe way round.
 SECRET_NAMES = re.compile(
@@ -1126,7 +1125,7 @@ SECRET_NAMES = re.compile(
     # (`CLI-HO~1`) is not seen - KOLONİ's file tools never open the runtime at all.
     r"|cli-homes"
 )
-# Why reading one in the project waits on the user's word, every time (slice 88).
+# Why reading one in the project waits on the user's word, every time.
 SECRET_CARD = (
     "This is a secret file (keys, passwords): reading it sends what it holds to the "
     "model's provider."
@@ -1152,7 +1151,7 @@ NOT_SECRET_IN_PROJECT = re.compile(
     r".+\.(example|sample|template)"  # .env.example: a file to copy, with no values
     rf"|(credentials|api[-_]?keys?|token)\.({CODE}|txt|json|ya?ml|toml)"
 )
-# W-1: what a branch's snapshot of the user's folder and a job's commit while you're away leave
+# What a branch's snapshot of the user's folder and a job's commit while you're away leave
 # out besides `secret_in_project` - of what those rules take for text: a data file named
 # credentials, api_keys or token (not tokens.json: design tokens), a .env's copy but
 # .env.example (.env.sample, .env.local.example may hold its values), and, in a folder named
@@ -1214,7 +1213,7 @@ def secret_named(given: str, rel: str) -> bool:
     return secret_in_project(rel) or not Path(given).is_absolute() and secret_in_project(given)
 
 
-# K-koloni-alan, from `commands` (for its size): `secret_files` of a folder.
+# From `commands` (for its size): `secret_files` of a folder.
 # How long a folder's answer is kept: the commands of one turn do not each walk it.
 HELD_SECONDS = 10.0
 _held: dict[Path, tuple[float, list[str]]] = {}
@@ -1259,9 +1258,9 @@ def secret_held(root: Path) -> str | None:
     return next(iter(secret_files(root)), None)
 
 
-# The agents' scratch in a project (K-koloni-klasor, `koloni.scratch`).
+# The agents' scratch in a project (`koloni.scratch`).
 SCRATCH = ".koloni/tmp"
-# K-koloni-alan: the folders of `.koloni/` that are no settings, by their names there - named in a
+# The folders of `.koloni/` that are no settings, by their names there - named in a
 # command with no card of `.koloni`'s, at every level (`commands._path_parts`): the agents'
 # scratch, and where KOLONİ keeps its worktrees and a project's copies where it has no git
 # (`copies.in_project`). Not the teams' shared folder: who writes there is `shared.may`'s to say.
@@ -1269,7 +1268,7 @@ FREE = ("tmp", "worktrees", "copies")
 # ... and of those, the ones that hold whole checkouts, each its own agent's: no look of the
 # project walks, copies, lists or searches them (as Claude Code's own `.claude/worktrees/`), and
 # from outside them they are only read - a write or a delete there is `.koloni`'s, asked at every
-# level (`standing_names`, `commands._looks_only`): the review of K-koloni-alan. Their own agent
+# level (`standing_names`, `commands._looks_only`). Their own agent
 # works in one as its folder (`Workspace.root`), and by its full path as well (`OWN_TREE`).
 TREES = ("worktrees", "copies")
 # The tree of the agent whose command is judged now, where it is one of KOLONİ's in `.koloni/`
@@ -1340,7 +1339,7 @@ def is_kept_code(parts: Sequence[str]) -> bool:
     )
 
 
-# KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings (86c), recipes,
+# KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings, recipes,
 # experts' guides, shared notes, and the scratch's ignore file.
 KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge/", "shared/")
 
@@ -1381,7 +1380,7 @@ def stands_over_later_turns(ws: Workspace, rel: object) -> str | None:
     if not isinstance(rel, str):
         return None
     chains = [re.split(r"[\\/]", rel)]
-    # (K-koloni-alan: a full path into the folder itself, as from its root - an agent's tree in
+    # (A full path into the folder itself, as from its root - an agent's tree in
     # `.koloni/` is its own; one elsewhere, or spelt another way, is judged whole)
     with contextlib.suppress(ValueError):
         if PurePath(rel).is_absolute():
@@ -1399,7 +1398,7 @@ def stands_over_later_turns(ws: Workspace, rel: object) -> str | None:
     ):
         return "*.pth"
     # An instruction file only where nothing else stands in either chain: the path
-    # `AGENTS.md/../.claude/settings.json` is `.claude`'s (review of K-fullauto-sorma 2).
+    # `AGENTS.md/../.claude/settings.json` is `.claude`'s.
     return next((one for one in found if one not in INSTRUCTION_FILES), found[0] if found else None)
 
 

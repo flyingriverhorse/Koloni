@@ -266,7 +266,7 @@ async def day_words(
     client = request.app.state.providers.client(provider, model)
     try:
         model = model or (await client.info()).model_id  # as the Lead learns its own
-        # (On Usage as "KOLONİ itself", in KOLONİ's budget: K-56.)
+        # (On Usage as "KOLONİ itself", in KOLONİ's budget.)
         said, answer = await ask_own(
             request.app.state.session_factory,
             (provider.name, mode_of(provider)),

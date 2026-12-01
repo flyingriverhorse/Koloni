@@ -18,7 +18,7 @@ from app.shell.commands import OutputMask
 from app.workspace import secret_in_project
 
 MAX_BYTES = 25 * 2**20  # a file
-# A larger video goes as its frames alone (slice 85c): the page sends its first bytes, to
+# A larger video goes as its frames alone: the page sends its first bytes, to
 # say it is a video, and its size; none of it is kept.
 MAX_HEAD = 64 * 2**10
 FRAMES_ONLY = f"frames only: larger than {MAX_BYTES // 2**20} MB, the video is not kept"
@@ -291,7 +291,7 @@ def read(data: bytes, name: str) -> tuple[str, str, str, str | None]:
     if kind == "executable":
         return kind, mime, "a program or script: only its name and size are kept", None
     if kind in ("text", "docx", "pdf") and secret_name(name):
-        # (the secret rule of slice 88: what it holds is never sent unasked)
+        # (the secret rule: what it holds is never sent unasked)
         return kind, mime, "a secret file (keys, passwords): what it holds is not sent", None
     if kind == "text":
         text = data.decode("utf-8")
@@ -325,7 +325,7 @@ LISTED = (
     "sub-agent by its name in spawn_agent's or message_agent's attachments, which the "
     "receiver reads in its own work):"
 )
-# (Not said while read_attachment is switched off on the Tools page, slice 61.)
+# (Not said while read_attachment is switched off on the Tools page.)
 READ_HOW = "read one with read_attachment by its name; "
 NOT_SEEN = (
     "your model is not known to see {what}: say so to the user, and hand it to a role "
@@ -416,7 +416,7 @@ def keep(runtime_root: Path, cid: str, aid: str, data: bytes | None, text: str |
         found.write_bytes(data)
     if text is not None:
         # (newline="": as it came - on Windows "\r\n" would be written "\r\r\n" and read
-        # back as two line ends: B-105)
+        # back as two line ends)
         found.with_name(f"{aid}.txt").write_text(text[:MAX_TEXT], encoding="utf-8", newline="")
 
 

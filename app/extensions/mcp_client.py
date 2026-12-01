@@ -85,7 +85,7 @@ LAUNCHERS = (".cmd", ".bat")
 # What a server is told on Windows besides its own variables (a variable of its own may
 # say otherwise): no launcher looks a bare name up in the folder it stands in.
 NOT_WHERE_IT_STANDS = {"NODEFAULTCURRENTDIRECTORYINEXEPATH": "1"}
-# All a server gets of this machine's environment besides its own variables (B-399): what
+# All a server gets of this machine's environment besides its own variables: what
 # programs need to run (npx's caches in APPDATA / LOCALAPPDATA, uvx's under HOME), as the
 # MCP SDK's own default list - never a secret KOLONİ or the CLI that started it holds.
 # shortcut: a proxy or CA variable (HTTPS_PROXY, NODE_EXTRA_CA_CERTS) is not passed on; the
@@ -158,7 +158,7 @@ INTERPRETERS = {"python", "pythonw", "py", "node", "deno", "bun"}
 SKIPPED = {".git", ".venv", "node_modules", "__pycache__", "dist", "build"}
 MAX_TREE_FILES = 2000
 MAX_TREE_BYTES = 50_000_000
-# The start folder's own settings: npm and uv look no further up than these (97).
+# The start folder's own settings: npm and uv look no further up than these.
 # shortcut: not measured with a real npm or uv; check that they stop here.
 STUBS = {"package.json": '{"private": true}\n', "uv.toml": ""}
 

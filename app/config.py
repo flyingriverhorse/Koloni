@@ -28,7 +28,7 @@ class Settings:
 
     port: int
     runtime_root: Path
-    # Where the MCP servers this KOLONİ starts stand (97): `mcp_base`'s folder for its
+    # Where the MCP servers this KOLONİ starts stand: `mcp_base`'s folder for its
     # runtime; tests give one of their own (KOLONI_MCP_HOME). No default: never ".".
     mcp_home: Path
     db_path: Path
@@ -54,9 +54,9 @@ class Settings:
     catalogue_refresh: bool = True
     # How long a search pattern may run before it is given up (app.workspace).
     search_seconds: float = 20.0
-    # The page's key for this start (slice 94), given only by tests; None makes a new one.
+    # The page's key for this start, given only by tests; None makes a new one.
     page_key: str | None = field(default=None, repr=False)
-    # The model server the Models page starts, and what reads the graphics card (slice 64);
+    # The model server the Models page starts, and what reads the graphics card;
     # tests give stand-ins.
     local_server: Path = LOCAL_SERVER
     nvidia_smi: str = "nvidia-smi"

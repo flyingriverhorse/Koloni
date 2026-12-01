@@ -42,8 +42,8 @@ from app.workspace import Workspace, WorkspaceError, is_secret
 from app.workspace.koloni import SCRATCH
 
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"
-# shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes
-# (design §51); not before they say so.
+# shortcut: a Chromium download (~150 MB) could be offered on a card with the user's yes;
+# not before they say so.
 NOT_HERE = "only this machine's previews (51), and sites the user allows: browser_open asks for one"
 ENDED = (
     "the browser ended (its connection to KOLONİ dropped, or a frame of the page could "
@@ -57,7 +57,7 @@ BLANK = "about:blank"
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 # What a browser that went out never resolves (`Browser.start`): this machine and its network
 # by name, or by address as Chrome writes one (an IPv6 one: none at all, "*::*" - Chrome
-# matches a rule against host:port too, so "*:*" took every name, B-361, measured).
+# matches a rule against host:port too, so "*:*" took every name, measured).
 # shortcut: an IPv6 address with no "::" (fd00:1:2:3:4:5:6:7) passes this backstop; the
 # judge (`site_of`) and the page's guard refuse it - a rule per private prefix if one is seen.
 # The names a home or an office network gives its own machines: never a site (`site_of`).
@@ -385,7 +385,7 @@ def _focus_js(selector: str | None) -> str:
     )
 
 
-# K-gorsel-motor: where the page is - its address and scroll - as marks were taken there
+# Where the page is - its address and scroll - as marks were taken there
 # (`Browser.point`: a mark of another page or scroll is refused).
 _HERE = "location.href + ' ' + scrollX + ' ' + scrollY"
 _HERE_JS = _tag("here") + _HERE
@@ -504,13 +504,13 @@ _URL_JS = _tag("url") + "location.href"
 _TITLE_JS = _tag("title") + "document.title"
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
 _SCROLL_JS = _tag("scrolly") + "String(window.scrollY)"
-# S5b: whether the page scrolls sideways - wider than its layout's width (a pixel of rounding
+# Whether the page scrolls sideways - wider than its layout's width (a pixel of rounding
 # aside; at a phone's width the window zooms out to what is wider, so not the window's own).
 _WIDE_JS = _tag("wide") + (
     "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
 )
 
-# Pages accessibility (0.1.7): what the page as it loaded says of itself, read in KOLONİ's own
+# Pages accessibility: what the page as it loaded says of itself, read in KOLONİ's own
 # world - from its root, its first MOST_A11Y elements (an inline svg one, never its shapes), for
 # A11Y_MS at most (`cut`: which bound a read met, as `proof_kinds.CUT_WHY` says it): each image
 # shown with no text for it (no alt, aria-label, aria-labelledby nor title; alt="" is a decorative
@@ -893,7 +893,7 @@ def _a11y_js() -> str:
     return _tag("a11y", bounds) + f"({_A11Y})({json.dumps(bounds)})"
 
 
-# K-tarayici-disari A2: on a site, what waits for the user's yes at every level - a form sent,
+# On a site, what waits for the user's yes at every level - a form sent,
 # a password typed, a click on words like these (case aside).
 # shortcut: English and Turkish words only; a button in another language is not stopped (its
 # form still is, if it posts).
@@ -1016,20 +1016,20 @@ class Browser:
         # agent before each tool.
         self._project: Workspace | None = None
         self.closed: set[int] = set()
-        # K-tarayici-disari: `away` - started for the sites the user allowed (`outside`), never
+        # `away` - started for the sites the user allowed (`outside`), never
         # for a preview: the two never share a browser. `sites` is kept fresh as `closed` is.
         self.away = False
         self.sites: frozenset[str] = frozenset()
         self.once: set[str] = set()  # (sites the user said yes to on a card, for this browser)
-        # A2: till when the page's own POST may go - a yes on a card for the action that sends it.
+        # Till when the page's own POST may go - a yes on a card for the action that sends it.
         self.posting = 0.0
-        # K-gorsel-motor: the last marked screenshot's - where the page was (`_HERE`), and
+        # The last marked screenshot's - where the page was (`_HERE`), and
         # each mark's centre.
         self.marked: tuple[str, list[tuple[float, float]]] = ("", [])
         self._refused: list[str] = []
         self.gone = False
         self.crashed = False  # (the page's tab, till a page is loaded again: `CRASHED`)
-        # S5b: the one preview a browser of KOLONİ's Tester may load from (`origin`); None: any.
+        # The one preview a browser of KOLONİ's Tester may load from (`origin`); None: any.
         self.only: tuple[str, str, int | None] | None = None
 
     async def start(
@@ -1115,7 +1115,7 @@ class Browser:
         self.port, self._project, self.away = int(lines[0]), project, away
         self.closed = set(closed) | {self.port}
         # No limit and no ping of the library's own: either would close the socket first, and
-        # Chrome lets every paused request go on ~60 ms after a close (measured in the review:
+        # Chrome lets every paused request go on ~60 ms after a close (measured:
         # 5 held POSTs reached a closed port 1 ms after it). The size is judged in `_read`.
         self._ws = await websockets.connect(
             f"ws://127.0.0.1:{lines[0]}{lines[1]}",
@@ -1200,7 +1200,7 @@ class Browser:
         except Exception:
             pass  # the connection is gone (a message over max_size, a missed ping, a crash)
         # Chrome drops the session's Fetch rule and guard with the connection and runs on
-        # (measured in the review: a POST then reached a closed port, WebRTC came back): it is
+        # (measured: a POST then reached a closed port, WebRTC came back): it is
         # ended at once. (A Stop cancels the reader instead: `close` ends it then.)
         await self._die()
 
@@ -1281,7 +1281,7 @@ class Browser:
                 outside(url, self.sites, self.closed, main)
                 if main:  # (what it is out there; a frame and a load are judged by name)
                     await looked_up(url)
-                # A2: a form a page or a frame of it sends (a navigation that is not a GET)
+                # A form a page or a frame of it sends (a navigation that is not a GET)
                 # goes once, right after the user's yes for the action that sends it. A
                 # page's own fetch/XHR POST is not asked.
                 # shortcut: a sign-in by fetch (most single-page sites) is not stopped here;
@@ -1320,7 +1320,7 @@ class Browser:
             # A frame of the page's that runs already was not guarded: the browser ends. A
             # backstop behind --disable-features=IsolateSandboxedIframes (honoured on Chrome and
             # Edge 156, measured): it does not stop what the frame sent before this came
-            # (measured in the review: a WebSocket GET ~7 ms before the attach event).
+            # (measured: a WebSocket GET ~7 ms before the attach event).
             if message.get("sessionId") and info.get("type") == "iframe":
                 await self._die()
             return

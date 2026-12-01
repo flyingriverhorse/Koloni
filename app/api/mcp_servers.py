@@ -34,7 +34,7 @@ STALE = (
     "(and say again which run without asking)"
 )
 CHANGED_WHILE_READ = "The server's command or variables changed while it was read: read it again."
-# What is trusted is the tools the user read (92): none read yet, or read for another command or
+# What is trusted is the tools the user read: none read yet, or read for another command or
 # other variables, is nothing to trust.
 NOT_READ = (
     "its tools have not been read for its command and variables as they are now: "
@@ -307,7 +307,7 @@ async def read_server(
         # The yes kept once it started: not before osv.dev is asked, nor for a failed start.
         server.trusted_files = {path: digest for path, digest in files.items() if digest}
         if found["new"] or found["changed"]:
-            # What the user trusted was the tools they had read (92): a new or changed one is
+            # What the user trusted was the tools they had read: a new or changed one is
             # watched again - and every tool of a first reading is new.
             server.trusted = False
     elif refused and failed != CHANGED_WHILE_READ:

@@ -37,7 +37,7 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
-# A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn (S7), or of
+# A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn, or of
 # agents' work not taken in (try_changes_together) - is on record under its own kind of KOLONİ's
 # call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what
 # was run on that work takes it (`on_the_work`).
@@ -154,7 +154,7 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
     # (A sub-agent's command line, now before its Lead too: a key in it hidden as in output.)
     hide = OutputMask(secret_values(os.environ)).hide
     tests = [one for one in commands if one.status == "exited" and TESTS.search(one.command)]
-    # R105: what a sub-agent's command printed is in no history of its Lead's, which reads the
+    # What a sub-agent's command printed is in no history of its Lead's, which reads the
     # whole turn's record - so where it is, by its call's id (recall_output gives it the Lead).
     theirs = (
         {}
@@ -191,7 +191,7 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
     if read:
         lines.append("- files read: " + _listed(list(read)))
     if commands:
-        # B-316 (live): a command past the first MOST was only counted, with no id - the one the
+        # Seen live: a command past the first MOST was only counted, with no id - the one the
         # Lead needed was out of recall_output's reach. Each that it gives keeps its id, shorter.
         later = [one for one in commands[MOST:] if hint(one)][:LATER_MOST]
         more = len(commands) - MOST - len(later)
@@ -219,14 +219,14 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
     return "\n".join([HEAD, *lines]) if lines else None
 
 
-# K-kanit: what a sub-agent did, counted from the record and said under its report to its opener.
+# What a sub-agent did, counted from the record and said under its report to its opener.
 DID = "What it did{under}, from KOLONİ's record: "
 NAMED = 3  # files named in that line; the rest counted
 # (Asked and not run: not.)
 RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
 WEB = ("web_search", "http_request", "claude__WebSearch", "claude__WebFetch")
-# Review of S4 (item 8): a line is read as its shell splits it, each part past what leads into it;
+# A line is read as its shell splits it, each part past what leads into it;
 # a small reader of its own - `app.shell.commands`' is private to its checks.
 _OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})
 # What leads into the program a part runs, each with how many words it takes past its options
@@ -494,7 +494,7 @@ def _test_of(command: str) -> _Test | None:
     return None
 
 
-# CL-329 G: a test run's options that write - its snapshots updated (`jest -u`, `vitest run -u`,
+# A test run's options that write - its snapshots updated (`jest -u`, `vitest run -u`,
 # `pytest --snapshot-update`), a report to a path (`--junitxml=a.py`), its temp folder (pytest
 # deletes it first) - by the option, and those of `=` or a value after them.
 _WRITES = frozenset(
@@ -509,8 +509,8 @@ _WRITES = frozenset(
         "--ci=false",
         "-update",
     }
-)  # (CL-336: go's golden files, `go test ./... -update`)
-# ...and (CL-336) inline-snapshot's that write, `--inline-snapshot=fix,create`; go's test binary
+)  # (go's golden files, `go test ./... -update`)
+# ...and inline-snapshot's that write, `--inline-snapshot=fix,create`; go's test binary
 # and profiles at a path (`go test -o x ./...`); an update asked in the environment
 # (`INSTA_UPDATE=always cargo test`; not `=no`), and options carried there
 # (`PYTEST_ADDOPTS=--junitxml=a.py pytest -q`).
@@ -519,7 +519,7 @@ _GO_WRITES_TO = frozenset(
     {"-o", "-cpuprofile", "-memprofile", "-blockprofile", "-mutexprofile", "-trace", "-outputdir"}
 )
 _UPDATE_ENV = frozenset({"INSTA_UPDATE", "UPDATE_SNAPSHOTS", "SNAPSHOT_UPDATE"})
-# ...and (CL-340) pytest-cov's reports that are files (`--cov-report=html` writes htmlcov/, with or
+# ...and pytest-cov's reports that are files (`--cov-report=html` writes htmlcov/, with or
 # without a path after `:`, `=` or a space) - not `term`, `term-missing`.
 _COV_WRITES = frozenset({"html", "xml", "json", "lcov", "annotate", "markdown", "markdown-append"})
 _NOT_ON = frozenset({"", "0", "no", "false", "off", "never"})
@@ -584,7 +584,7 @@ def read_test(command: str) -> tuple[str, bool] | None:
     return None if found is None else (found.tool, found.masked)
 
 
-# CL-305 B: a test run's words that run no test - help, version, a list (`go test -list .`,
+# A test run's words that run no test - help, version, a list (`go test -list .`,
 # `cargo test -- --list`, `jest --listTests`, `dotnet test --list-tests`; `vitest list`) - and
 # `-V` where it is the version (ctest's is verbose; mvn's goes on to build).
 _NO_TESTS = frozenset(
@@ -840,10 +840,10 @@ def failed_tests(session: Session, agent_id: str) -> Command | None:
     return None
 
 
-# Review of S4 (item 1): the tests a run's output names as failing - pytest's `FAILED x::t` and
+# The tests a run's output names as failing - pytest's `FAILED x::t` and
 # `x::t FAILED`, vitest's `FAIL  file > name`, jest's `● suite › name`, go's `--- FAIL: TestX`.
 # shortcut: other tools' forms are not read - such a run names no test, so no "Already failing
-# before" line covers it (R2 holds); add a form when one is met.
+# before" line covers it; add a form when one is met.
 _NAMED_FAILING = re.compile(
     r"^[ \t]*(?:(?:FAILED|ERROR)[ \t]+(\S+::\S+)|(\S+::\S+)[ \t]+(?:FAILED|ERROR)\b"
     r"|FAIL[ \t]+(\S+[ \t]+>[ \t].*?)[ \t]*$|●[ \t]+(.*?›.*?)[ \t]*$|--- FAIL:[ \t]+(\S+))",
@@ -943,11 +943,11 @@ def failing_shown(one: Command) -> str:
     )
 
 
-# R3 (review of S4): what counts as a check that ran - a command that started (asked and not run,
+# What counts as a check that ran - a command that started (asked and not run,
 # blocked, failed to start: not), is no mere read (`commands.only_reads`: `ls`, `cat`) and checks
 # something (`_checks_nothing`).
 STARTED = ("exited", "running", "timed_out", "killed")
-# CL-305: what checks nothing - a part that prints, waits, does nothing, says who or changes folder;
+# What checks nothing - a part that prints, waits, does nothing, says who or changes folder;
 # inline code that only passes, imports the standard library or prints a literal; a version or
 # help.
 _IDLE = frozenset(
@@ -1193,7 +1193,7 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         )
         for one in commands
     )
-    # (CL-305 B: not a run that ran no test - `unittest -h` is no pass to say "no need" of. A
+    # (Not a run that ran no test - `unittest -h` is no pass to say "no need" of. A
     # command that names a test tool - `echo pytest`, `coverage run -m pytest` - is one, and one
     # KOLONİ reads as a test run (`mvn -Dtest=X test`): a failure is always said, a pass KOLONİ
     # cannot read is a plain one, `did_grades.last_test`.)
@@ -1239,7 +1239,7 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
     return DID.format(under=under) + ", ".join(parts) + "." if parts else None
 
 
-# L1 (live, 24 Nov): a Coder said it was done having changed nothing, and its opener passed that
+# Seen live (24 Nov): a Coder said it was done having changed nothing, and its opener passed that
 # on. Said first in its result, before its report's own words, where its role writes.
 NO_CHANGE = (
     "KOLONİ: this agent changed no file. Its record holds no change by it or by an agent it "

@@ -26,8 +26,12 @@ READY_FOR_YOU = "Ready for you"
 GO_ON_AT = "Go on at "
 RECONNECT = "Reconnect"
 
-# A file of a working copy that holds one is left there (`_merge_file`).
-SECRET_IN_COPY = "holds a secret KOLONİ knows: written in the copy only, not committed"
+# A file of a working copy that holds one - or could not be read to look - is left there
+# (`_merge_file`).
+SECRET_IN_COPY = (
+    "holds a secret KOLONİ knows, or could not be read to look for one: written in the copy only, "
+    "not committed"
+)
 
 NO_TRIGGER_ALLOWS = (
     "{name}: such a file tells later turns what they may do, or runs by itself, which "

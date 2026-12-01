@@ -364,7 +364,7 @@ def _coster(session: Session):
     def cost(one: _Sum) -> dict | None:
         provider = served.get(one.named["provider_name"])
         if provider is not None and provider.plan:
-            return None  # a key that is a plan counts no money, whatever its price (81c)
+            return None  # a key that is a plan counts no money, whatever its price
         key = (one.named["provider_name"], one.named["model_id"])
         if key not in found:
             found[key] = prices.get(key[1]) or _catalogue_price(provider, key[1], copy)

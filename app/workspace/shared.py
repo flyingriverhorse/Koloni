@@ -98,7 +98,7 @@ def checked(path: str) -> tuple[str, str]:
             f"{path!r} is not a file of the shared folder: write it as "
             "<folder>/<name>, a folder and a plain file name"
         )
-    # M1: nothing that steers later agents (AGENTS.md, CLAUDE.md...) - taken in, it would be the
+    # Nothing that steers later agents (AGENTS.md, CLAUDE.md...) - taken in, it would be the
     # project's without a card.
     if steers := next(
         (NOT_WRITTEN_UNATTENDED[_name(p)] for p in parts if _name(p) in NOT_WRITTEN_UNATTENDED),
@@ -120,7 +120,7 @@ def may(
     if team is None:
         return "only an agent of a team writes in the shared folder"
     if folder == CONTRACTS:
-        # B-378 (live): the Docs writer was refused, and its coordinator - looking for a role to
+        # Seen live: the Docs writer was refused, and its coordinator - looking for a role to
         # hand it to - never wrote it: the same finding three rounds.
         return (
             None

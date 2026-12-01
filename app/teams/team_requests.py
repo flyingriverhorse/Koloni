@@ -63,7 +63,7 @@ NOT_WAITING = (
     "requested: {lead} of {team} has it. You are not waiting: its answer is handed "
     "to you as a note at your next step - or, once your work is done, you wait for it."
 )
-# G2.4, G2.5: what is not delivered is said, to the Lead and to the asker.
+# What is not delivered is said, to the Lead and to the asker.
 TO_LEAD = (
     "KOLONİ: {who} of the {team} team asked the {to} team for work, and it did not reach "
     "them: {why}. The request, as data: {what}. Decide what becomes of it: open {to}'s "
@@ -198,7 +198,7 @@ REQUEST = (
 )
 
 
-# B-397: a team waiting on another's work (live: Docs waiting for Data's script spent 33 steps
+# A team waiting on another's work (seen live: Docs waiting for Data's script spent 33 steps
 # reading and searching until its step limit) waits with one call - its steps are not spent -
 # for at most WAIT_SECONDS, looked at every WAIT_LOOK seconds.
 # shortcut: looked at, not woken by the other team's end; wake it on the row's end if the looks
@@ -420,7 +420,7 @@ def read_shared(runner: "AgentRunner", ctx: "Ctx", call_id: str, args: dict) -> 
         raise ToolError(str(exc)) from None
     except Refused as exc:
         raise ToolError(f"{path}: {exc}") from None
-    # (Another agent wrote it: data, 93-A4.)
+    # (Another agent wrote it: data.)
     if runner._orders(ctx, "agent", "the teams' shared folder", text, call_id):
         text = f"{injection.NOTE}\n{text}"
     return text
@@ -604,7 +604,7 @@ async def _ask(
             # (`_spawn_one`, not `_spawn`: no other team's lead is opened beside this one.)
             # shortcut: a team that runs a recipe holds its new lead to the recipe's step - one at
             # its end (or failed) lets it open no member, and the lead can only say so; let a
-            # request's lead open its team's roles there if that is met (K-takim-tarif: soon).
+            # request's lead open its team's roles there if that is met.
             # shortcut: the Lead is "waiting" while it is opened - right while the Lead waits for
             # its own team's lead, as it does; a Lead taking a step meanwhile (a CLI's) shows
             # waiting and gives up its place for it. Open it as the Lead's own wait if that is met.
@@ -701,7 +701,7 @@ def _to_lead(
             session.scalar(select(Agent.id).where(Agent.run_id == ctx.run_id, Agent.depth == 0))
             or ""
         )
-    # B-382: the Lead's own - it came, and the Lead ended before reading it: it stays on record
+    # The Lead's own - it came, and the Lead ended before reading it: it stays on record
     # as its sender's note and report, not said again to the Lead as one that never came.
     if top is None or top.agent_id == ctx.agent_id:
         return
@@ -748,7 +748,7 @@ async def woken(runner: "AgentRunner", ctx: "Ctx", status: str) -> bool:
     late = runner._asks_late.pop(ctx.run_id, []) if ctx.depth == 0 else []
     if not out and not late:
         return False
-    if ctx.depth == 0:  # (D1: the API Orchestrator, at each one's end; D2: a word too)
+    if ctx.depth == 0:  # (the API Orchestrator, at each one's end; a word too)
         return await _each_back(runner, ctx, out, late, runner._background_offered(ctx))
     async with runner._handing_over(ctx):
         came = await asyncio.gather(*out, *late, return_exceptions=True)

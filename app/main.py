@@ -387,7 +387,7 @@ def create_app(
         clock.attach(asyncio.get_running_loop())
         for note in closed_nights:
             send_night(note)
-        # MCP servers' start folders a KOLONİ that did not end well left (97): off the loop,
+        # MCP servers' start folders a KOLONİ that did not end well left: off the loop,
         # and before any server of this one's starts.
         await asyncio.to_thread(mcp_client.sweep, settings.mcp_home)
 
@@ -431,7 +431,7 @@ def create_app(
             clock.attach(None)
 
     hide_page_keys()
-    # A restore the user staged replaces the data before anything opens it (K-disa-aktar).
+    # A restore the user staged replaces the data before anything opens it.
     backups.apply_staged(settings.runtime_root, lambda: upgrade_db(settings.db_path))
     upgrade_db(settings.db_path)
     tidy_db(settings.db_path)  # (after the migration's backup, before anything else opens it)
@@ -444,13 +444,13 @@ def create_app(
     closed_nights: list = []
     recover_interrupted(factory, closed_nights)
     # No turn outlives the process: a working copy that is still there is deleted -
-    # unless it holds changes that never reached the project. (K-koloni-alan: each project's own
+    # unless it holds changes that never reached the project. (Each project's own
     # `.koloni/` is looked in too - its worktrees, and its copies where it has no git.)
     with factory() as session:
         copies.register(settings.runtime_root, *session.scalars(select(Project.root_path)))
     recover_copies(factory, settings.runtime_root)
     sweep_homes(settings.runtime_root / "agy-home")  # (as `providers` names it for agy)
-    # (Copilot's session homes and Codex's threads no agent goes on in: 0.1.8)
+    # (Copilot's session homes and Codex's threads no agent goes on in)
     with factory() as session:
         kept = list(session.scalars(select(Agent.cli_session).where(Agent.cli_session.isnot(None))))
         codex = list(session.scalars(select(Provider.id).where(Provider.kind == "codex_cli")))
@@ -501,7 +501,7 @@ def create_app(
     web.searchers = lambda: search_clients(factory)
     # ...and the Anthropic providers with a key, for the last way a search is tried.
     web.apis = lambda: search_apis(factory)
-    # (and those given on a card this turn, slice 91 - and the page's own key, which drives
+    # (and those given on a card this turn - and the page's own key, which drives
     # the whole API)
     raw.use(
         lambda: [
@@ -569,10 +569,10 @@ def create_app(
         app.include_router(module.router)
     app.include_router(providers.catalogue_router)
     app.include_router(providers.session_router)
-    app.include_router(judge.advisor_router)  # (0.1.11: the Advisor model)
-    app.include_router(decisions.noted_router)  # (0.1.11: OK and Change on a noted decision)
-    app.include_router(source_control.router)  # (0.1.11: Source Control)
-    app.include_router(settings_api.router)  # (0.1.11: the app's settings, slice 2)
+    app.include_router(judge.advisor_router)  # (the Advisor model)
+    app.include_router(decisions.noted_router)  # (OK and Change on a noted decision)
+    app.include_router(source_control.router)  # (Source Control)
+    app.include_router(settings_api.router)  # (the app's settings)
     app.include_router(opening)
     # Python reads these from Windows' registry, which some installers set to text/plain:
     # the page's modules were refused and it stayed blank (`views.TYPES` says the same).
@@ -694,7 +694,7 @@ def _serve_frontend(app: FastAPI, dist: Path) -> None:
         if path.startswith("api/") or path == "api":
             raise HTTPException(404, "not found")
         found = asset_path(root, path)
-        # K-drawio: the diagram viewer's page is framed by the app, under a policy of its own.
+        # The diagram viewer's page is framed by the app, under a policy of its own.
         return FileResponse(
             found or index,
             headers=VIEWER_HEADERS if found and path.lower().startswith("drawio/") else None,
@@ -738,7 +738,7 @@ def not_dumpable() -> None:
         )
 
 
-# KOLONİ's own log beside the window's (0.1.0-hijyen), at most this many bytes × files.
+# KOLONİ's own log beside the window's, at most this many bytes × files.
 LOG_BYTES = 10 * 1024 * 1024
 LOG_FILES = 5
 
