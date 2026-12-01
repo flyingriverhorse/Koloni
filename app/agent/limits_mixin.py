@@ -322,7 +322,10 @@ class LimitsMixin:
         is the step KOLONİ counts of it; one at work with its own tools takes none
         (`taken` is None). Either reports what it spent when it ends: by tokens it is
         held before it starts, a first or a later time. An agent of a team the user stopped
-        stops here too (slice 84b-2: `stop_team`)."""
+        stops here too (slice 84b-2: `stop_team`). 0.1.11: an agent KOLONİ stopped that takes a
+        step again - a reply turn on a message - is no longer marked: a stop of it after this is
+        a new one, counted (`_koloni_stop`); its last step is no such step."""
+        self._koloni_stopped.pop(ctx.agent_id, None)
         if ctx.agent_id in self._halted:
             self._stopped_by_koloni(ctx)
             raise OwnStop(self._halt_why.get(ctx.agent_id, TEAM_STOPPED))

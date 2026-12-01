@@ -1018,9 +1018,9 @@ class LoopMixin:
                 + self._no_longer_given(ctx)
                 + self._heard_later.pop(ctx.agent_id, [])
             )
-            # B-382: near its limit it is told to report, as a step is (`_near_a_limit`) - each
-            # wording once: a session's tokens are known only at its end, so that one repeats.
-            near = "" if ctx.answering or ctx.discussion else self._near_a_limit(ctx)
+            # B-382: told near its limit to report, each wording once (`_near_a_limit`); not with
+            # its last step's word (0.1.11). Its tokens are known only at its end: that repeats.
+            near = "" if ctx.answering or ctx.discussion or last.end else self._near_a_limit(ctx)
             if near in told_near:
                 near = ""
             told_near.add(near)

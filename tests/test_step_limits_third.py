@@ -18,7 +18,7 @@ from tests.test_backlog_auto import until as until_true
 from tests.test_chat_flow import text
 from tests.test_lead_decides import held, lead_timers
 from tests.test_parallel import until
-from tests.test_spawn import begin, spawn
+from tests.test_spawn import begin, call, spawn, step
 from tests.test_stuck import quiet  # noqa: F401  (a fixture)
 from tests.test_team_requests_scenarios import agent
 
@@ -256,3 +256,26 @@ def test_the_turns_count_is_dropped_however_its_door_shuts(client):
     runner._told_lead_unread = fails_here
     runner._shut_door("r1", None)  # (it never raises: its failure is logged)
     assert "r1" not in runner._stopped_roles
+
+
+def test_an_agent_messaged_on_and_stopped_again_counts_again(make_client, wait_run, project_dir):
+    # (second review: set to work again by a message, its next stop is a new one - not the first
+    # one's double)
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", id="s1"),  # (stopped: 1)
+                step(call("message_agent", {"to": "Coder", "message": "try again"}, "m1")),
+                spawn("Coder", id="s3"),  # (stopped again on its reply turn: 2 - asked)
+                text("done"),
+            ],
+            "Coder": [*circling(), *circling()],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    (card,) = proposed(until(client, cid, proposed, timeout=30))
+    assert card["chosen_why"] == THIRD_ASKED.format(role="Coder"), card
+    assert client.post(f"/api/agents/{card['id']}/reject", headers=OWN).status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=30)
+    replied = spawned(snap, "m1")
+    assert replied["result"].startswith("Coder could not reply: stopped going round"), replied

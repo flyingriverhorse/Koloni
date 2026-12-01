@@ -177,8 +177,11 @@ class _Transcript:
     def _begin(self) -> str:
         runner, ctx = self._runner, self._ctx
         # (More text after a call, in one message of the model: counted with the call. Its last
-        # word after the loop guard stopped it: neither counted nor held - `_last_word`.)
-        if self._calls is None and not self.last_word:
+        # word after the loop guard stopped it: not counted, nor held to a step or its role's
+        # limits - only to the turn's own, as any step: `_last_word`.)
+        if self._calls is None and self.last_word:
+            runner._hold_to_limit(ctx)
+        elif self._calls is None:
             if self._held:
                 # A session's messages are steps KOLONİ counts: held to the app's own
                 # limit and to its role's. (With its own tools - no limit here - they

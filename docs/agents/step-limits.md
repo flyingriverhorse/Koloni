@@ -143,11 +143,13 @@ the call that stopped it; a call it makes after that ends it, and is not run.
 
 - The step has 60 seconds. One that fails, runs out of time or says nothing leaves the report as it
   was; a call it asks for is not run.
-- It is not counted as a step, and no step limit holds it: stopped at its last step, the agent still
-  takes it, and no card offers it more steps. Its tokens count to its role's like any step's, and it
-  is not taken where its role's token limit or the message's is already reached.
-- However it goes - its word, its time running out, its provider failing, a limit met meanwhile -
-  the agent ends failed, with the loop guard's reason: never finished, never at a limit.
+- It is not counted as a step, and neither the step limit nor its role's limits hold it: stopped at
+  its last step, the agent still takes it, and no card offers it more steps. Its tokens count to its
+  role's like any step's, and it is not taken where its role's token limit or the message's is
+  already reached. The message's token limit, and a night's time and money, hold it as any step.
+- Whatever happens to the agent in it - its word, its time running out, its provider failing - it
+  ends failed, with the loop guard's reason: never finished, never at a step limit. A Stop of the
+  turn, or the turn's own limit met in it, ends the turn as they always do.
 - There is none after a **Stop** - of the agent (yours or the Orchestrator's `stop_agent`), of its
   team, or of the turn -, a token or money limit, its provider failing, the clock below (it ends the
   agent's work from outside), for a CLI working with its own tools (nothing reaches it between its

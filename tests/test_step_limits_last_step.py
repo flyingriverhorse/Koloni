@@ -21,6 +21,7 @@ from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_b413 import GONE, fails, lead_heard
+from tests.test_backlog_auto import until as until_true
 from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, role_id, spawn, step
@@ -314,9 +315,39 @@ def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(
         assert [q["question"] for q in snap["questions"] if q["status"] == "pending"] == []
         assert coder["status"] == "failed" and coder["error"].startswith(signs.CIRCLING), coder
         assert len(cli.results) == 2 * signs.STOP_AT and TOLD in cli.results[-1], cli.results
-        assert SAID in cli.lead_heard or not cli.lead_heard  # (its word, where the Lead is back)
+        # (no "you have N steps left" beside it: its last step is no step of any limit)
+        assert "before you are stopped" not in cli.results[-1], cli.results[-1]
+        until_true(lambda: cli.lead_heard)
+        assert SAID in cli.lead_heard, cli.lead_heard  # (its word: what it said last)
         until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=30)
         assert len(cli.results) == 2 * signs.STOP_AT  # (no more work of it)
+
+
+def test_a_sessions_last_word_is_held_to_the_turns_own_limit(settings_env, project_dir):
+    # (the turn's token limit - and through it a night's time and money - holds it as any step;
+    # met there, the turn ends as that limit ends any turn)
+    over = "this turn used 101 tokens, over the limit of 100"
+    cli = Circling("ends")
+    with TestClient(
+        create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
+    ) as client:
+        client.headers["Origin"] = OWN["Origin"]
+        runner = client.app.state.runner
+        held = runner._hold_to_limit
+
+        def spent(ctx):
+            if ctx.depth and ctx.agent_id in runner._koloni_stopped:  # (by its last word)
+                runner._over_budget(ctx.run_id, over)
+                raise asyncio.CancelledError
+            held(ctx)
+
+        runner._hold_to_limit = spent
+        cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+        snap = until(client, cid, lambda s: s["runs"][0]["status"] in ("completed", "failed"), 30)
+        assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("failed", over)
+        assert [q for q in snap["questions"] if q["status"] == "pending"] == []
+        assert len(cli.results) == 2 * signs.STOP_AT and TOLD in cli.results[-1], cli.results
+        assert agent(snap, "Coder")["status"] != "completed"
 
 
 def test_an_agent_of_a_team_the_user_stopped_takes_no_last_step(make_client, wait_run, project_dir):
