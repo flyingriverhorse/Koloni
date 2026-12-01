@@ -261,7 +261,7 @@ const check = (over: Partial<NonNullable<Merge['check']>> = {}): NonNullable<Mer
   ...over,
 })
 
-test('with no check command the card says that nothing was checked', () => {
+test('with no test of its own the card says none runs before it is added', () => {
   render(<MergeCard merge={merge()} name="Coder" onDecide={vi.fn()} />)
   expect(
     screen.getByText(

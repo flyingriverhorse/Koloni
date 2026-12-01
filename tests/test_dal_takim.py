@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from app import git
+from app.agent import BRANCH_NOT_KEPT
 from app.db.models import Agent, BacklogTask
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
@@ -1890,7 +1891,7 @@ def test_a_branch_kept_after_its_merge_stays(make_client, wait_run, repo):
 def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
     make_client, wait_run, repo, monkeypatch
 ):
-    # (Its agents' own commits holding a secret given this turn: `git.held_since`, below.)
+    # (Its agents' own commits holding a secret KOLONİ knows: `git.held_since`, below.)
     monkeypatch.setattr(git, "held_since", lambda *_args: True)
     client, cid, run_id = on_branch(
         make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], permission_mode="ask"
@@ -1903,7 +1904,7 @@ def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
         == 200
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert "was not kept" in snap["merges"][0]["commit"]["notes"][0]
+    assert snap["merges"][0]["commit"]["notes"] == [BRANCH_NOT_KEPT.format(branch="koloni/fix")]
     assert run(repo, "branch", "--list", "koloni/*") == ""
 
 

@@ -804,9 +804,10 @@ class Merge(Base):
     files: Mapped[list] = mapped_column(JSON)
     # Where the copy is on disk, for one that was kept ("interrupted"); None otherwise.
     kept_in: Mapped[str | None] = mapped_column(String, default=None)
-    # How the project's check command went on what was about to be taken: {"command",
-    # "state": "not_run" | "running" | "passed" | "failed", "exit_code", "output", and
-    # "stale" once the files moved after it ran}. None: the project had no check command.
+    # How the agent's own tests went, each part's runner narrowed to them, on what was about to
+    # be taken: {"command", "state": "not_run" | "running" | "passed" | "failed", "exit_code",
+    # "output", and "stale" once the files moved after it ran}. None: the agent wrote or changed
+    # no test file - nothing of its own to check.
     check: Mapped[dict | None] = mapped_column("check_state", JSON, default=None)
     # The commit of what was taken: {"state": "offered" | "committed" | "not_offered" (with
     # why as its message), "message", "sha", "holds": `git show --stat` of a made commit}.

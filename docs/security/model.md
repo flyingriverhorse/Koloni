@@ -297,7 +297,9 @@ secret to its commands?** card. You type the value in a hidden field.
   no pull request is opened, at any level, even on your click: take it off the branch, or **Discard**,
   which deletes the branch. If the agent stopped first, or nobody watched the turn, the branch is
   deleted whole, and the Orchestrator is told; a branch opened again from earlier turns takes their
-  work with it. **Keep this branch after merging** is refused when any of its commits holds it. See
+  work with it. **Keep this branch after merging** is refused when one of its agents' commits holds a
+  secret KOLONİ knows (this turn's or any other it checks) or cannot be read to tell, and when what
+  the branch was made from is not known. The card says which. See
   [Branches](../use/workspace.md#branches).
 
 ## Outside content

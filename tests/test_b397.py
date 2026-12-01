@@ -12,7 +12,7 @@ from app.agent.words import TEAM_STOPPED
 from app.teams import team_requests
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
-from tests.test_lead_decides import says
+from tests.test_lead_decides import fire, held, lead_timers, says
 from tests.test_parallel import until
 from tests.test_recipe_ends_scenarios import SCRIPTS
 from tests.test_recipe_run_scenarios import OWN, READY, answer, asked, manual, one_step
@@ -268,6 +268,10 @@ def test_at_full_auto_the_orchestrators_continue_is_once_and_no_go_on_comes_afte
     snap = wait_run(client, cid, run_id, timeout=20)
     (card,) = snap["questions"]
     assert (card["answer"], card["lead_why"]) == ("Continue (+2 steps)", "It is nearly there.")
+    assert [m["content"] for m in snap["messages"] if "more steps (" in str(m["content"])] == [
+        "Researcher gets 2 more steps (the Orchestrator's answer for the user at Full auto, "
+        "by their rule)."
+    ]
     ((_s, spawned),) = results(snap, "spawn_agent")
     assert "it had more steps once in this turn already: do not tell it to go on" in spawned
     assert "with message_agent" not in spawned
@@ -277,6 +281,35 @@ def test_at_full_auto_the_orchestrators_continue_is_once_and_no_go_on_comes_afte
         "once in this turn already"
     ), said
     assert len(model.calls_of["Researcher"]) == 5
+
+
+def test_after_the_away_minutes_the_orchestrators_continue_is_said_as_its_answer_for_the_user(
+    make_client, wait_run, project_dir
+):
+    # Not at Full auto: the Orchestrator answers the steps card once the away minutes are up.
+    client, _model = make_client(
+        {
+            "Lead": [spawn("Researcher"), says("Continue (+25 steps)", "nearly"), text("done")],
+            "Researcher": [*looking(4), text("found")],
+        }
+    )
+    at_steps(client, 3)
+    clock = held(client)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="auto_edit",
+        spawn_approval="never",
+        when_away="lead",
+        away_minutes=10,
+    )
+    until(client, cid, lambda _s: lead_timers(clock, 600.0), timeout=20)
+    (timer,) = lead_timers(clock, 600.0)
+    fire(client, timer)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert [m["content"] for m in snap["messages"] if "more steps (" in str(m["content"])] == [
+        "Researcher gets 25 more steps (the Orchestrator's answer for the user who is away)."
+    ]
 
 
 def test_a_go_on_by_message_after_a_step_limit_is_the_agents_once_in_the_turn(

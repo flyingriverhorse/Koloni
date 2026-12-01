@@ -5,11 +5,12 @@ commit leaves a file holding one out, the card says why, and the rest goes as th
 KOLONİ cannot read as a secret by its name - an ordinary MCP value - stays readable in a kept
 reason (L-2)."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
 
-from app.agent import PR_NAMED_SECRET, merge
+from app.agent import PR_NAMED_SECRET, AgentRunner, merge
 from app.db.models import McpServer
 from app.judge import masking
 from app.llm import raw
@@ -333,3 +334,20 @@ def test_a_token_by_its_shape_never_goes_up_in_a_teams_commit_or_its_title(
     (create,) = [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert "--title=fix two with ***" in create and SHAPED not in str(create), create
     assert SHAPED not in run(bare, "log", "--all", "--format=%B")
+
+
+def test_a_pull_request_with_no_test_of_its_own_says_none_ran_not_that_the_project_has_none(
+    make_client, wait_run, repo, github
+):
+    # (The project has a check command - `root_runs` -; the Coder wrote no test file.)
+    _bare, log = github
+    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
+    wait_run(client, cid, run_id, timeout=LONG)
+    body = log.with_name("gh.log.body").read_text(encoding="utf-8")
+    assert "### Check\n```\nnone ran: this branch has no test file of its own to run\n```" in body
+
+
+def test_a_branch_whose_start_is_not_known_is_not_kept_and_no_secret_is_blamed():
+    copy = SimpleNamespace(start=None, branch="koloni/fix")
+    told = asyncio.run(AgentRunner._keep_branch(None, copy, {"keep_branch": True}, "tip"))
+    assert told == ["The branch koloni/fix was not kept: what it was made from is not known"]

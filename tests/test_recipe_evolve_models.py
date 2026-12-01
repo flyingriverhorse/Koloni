@@ -296,7 +296,10 @@ def test_auto_koloni_own_candidates_follow_the_lead_onto_the_tiers_other_models(
     assert agents(snap) == {"Coder": "Fast", "Coder 2": "Fast"}
     assert {("Fast", "deep"), ("Fast", "quick")} <= set(team.asked)
     other = next(a for a in snap["agents"] if a["name"] == "Coder 2")
-    assert other["chosen_why"].startswith("KOLONİ's own candidate, on the next model")
+    assert other["chosen_why"].startswith(
+        "KOLONİ's own candidate, on the next model of the role's tier: its opener chose a "
+        "provider or tier for one of the step's candidates it opened"
+    )
 
 
 def test_a_model_the_user_unticks_mid_run_is_not_opened_and_that_is_said(

@@ -1614,7 +1614,7 @@ class MergeOut(Out):
     files: list[MergeFileOut]
     # The folder a kept copy is in ("kept"), until it is decided; None otherwise.
     kept_in: str | None = None
-    # None: the project has no check command - nothing was checked.
+    # None: the agent wrote or changed no test file - none of its own was run.
     check: MergeCheckOut | None = None
     # None: no commit of what was taken is offered.
     commit: MergeCommitOut | None = None
@@ -4598,7 +4598,7 @@ SnapshotOut.model_rebuild()  # (its cards are defined above)
 
 
 class LocalServerIn(BaseModel):
-    """The model server on this machine, as the Models page sets it (slice 64): the program
+    """The model server on this machine, as the Models page sets it: the program
     and its arguments, one by one - never a line for a shell."""
 
     executable: str = Field(min_length=1, max_length=4096)

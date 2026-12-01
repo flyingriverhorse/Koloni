@@ -807,7 +807,7 @@ def test_at_full_auto_the_leads_go_on_never_lifts_a_roles_limit_but_the_users_co
     snap = wait_run(client, cid, run_id, timeout=20)
     assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
     assert len(model.calls_of["Coder"]) == 8 and agent(snap, "Coder")["steps_given"] == 2
-    assert given_lines(snap) == ["Coder gets 2 more steps (your Continue)."]
+    assert given_lines(snap) == ["Coder gets 2 more steps (the user's Continue)."]
 
 
 def test_in_a_later_turn_the_leads_go_on_with_a_coder_at_its_roles_limit_is_refused(
@@ -883,7 +883,7 @@ def test_continue_on_a_stopped_agents_card_gives_it_the_steps_and_it_goes_on_in_
     assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
     assert (project_dir / "b.txt").read_text(encoding="utf-8") == "B"
     assert len(model.calls_of["Coder"]) == 28 and agent(snap, "Coder")["steps_given"] == 25
-    assert given_lines(snap) == ["Coder gets 25 more steps (your Continue)."]
+    assert given_lines(snap) == ["Coder gets 25 more steps (the user's Continue)."]
     # (a card decided, or of a turn that is over, is not one to continue)
     refused = client.post(f"/api/merges/{kept['id']}/continue")
     assert refused.status_code == 409 and "no longer kept" in refused.json()["detail"]

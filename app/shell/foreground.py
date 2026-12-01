@@ -1,4 +1,4 @@
-"""0.1.11: a command that runs to its end (not one that keeps running) stopped alone, from its
+"""A command that runs to its end (not one that keeps running) stopped alone, from its
 row's Stop - the user's, from the app's own page (`app.api.commands.stop`). With no time limit
 by default, a command that never ends (a server started without keep_running, one that waits on
 the network) would hold its turn till the turn's own Stop. Its process ends with what it started,

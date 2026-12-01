@@ -1001,8 +1001,8 @@ export interface paths {
         put?: never;
         /**
          * Stop
-         * @description Stop a command that keeps running (a dev server), with every process it started - or,
-         *     0.1.11, one an agent runs to its end, alone: its agent is told and goes on (`Foreground`).
+         * @description Stop a command that keeps running (a dev server), with every process it started - or
+         *     one an agent runs to its end, alone: its agent is told and goes on (`Foreground`).
          *     The user's, from the app's own page: answered at once, "killed" follows on its record.
          *     One a CLI runs with its own tool ends that CLI's turn.
          */
@@ -9465,7 +9465,7 @@ export interface components {
         };
         /**
          * LocalServerIn
-         * @description The model server on this machine, as the Models page sets it (slice 64): the program
+         * @description The model server on this machine, as the Models page sets it: the program
          *     and its arguments, one by one - never a line for a shell.
          */
         LocalServerIn: {
