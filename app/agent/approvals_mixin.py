@@ -62,7 +62,7 @@ from app.workspace import (
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# B-301: what a CLI started read-only for its role is told when it tries its own (and before:
+# What a CLI started read-only for its role is told when it tries its own (and before:
 # `model_native.READ_ONLY_RULES`).
 READ_ONLY_READS = "read files with the koloni server's read_file, list_dir and search instead"
 READ_ONLY_WRITE = (
@@ -70,7 +70,7 @@ READ_ONLY_WRITE = (
     "file with the koloni server's write_file or edit_file instead, not in any other way."
 )
 # What a CLI's own tool is refused with (`AgentRunner._approve`), and KOLONİ's edit a user
-# declined: each a no to that action, not to the task (B-321).
+# declined: each a no to that action, not to the task.
 NO_COMMANDS = "do not run it another way. " + CARRY_ON
 # Why a command of a CLI that reports no cwd is asked at every level (`_approve`, `cwd_from`).
 CWD_NOT_KNOWN = (
@@ -153,7 +153,7 @@ class ApprovalsMixin:
         ):
             return False
         root, copy, cwd = watch.view.root.resolve(), watch.copy, given.get("cwd")
-        judged_in(copy.root if copy is not None else None)  # (K-koloni-alan: its own tree)
+        judged_in(copy.root if copy is not None else None)  # (its own tree)
         if isinstance(cwd, str) and far_or_device(cwd):
             return False  # (a share would be dialled: never looked at, asked about as a command)
         folder = root / cwd if isinstance(cwd, str) and cwd else root  # (a whole path stays one)
@@ -198,7 +198,7 @@ class ApprovalsMixin:
         own, is allowed with no further question if it is a read of the CLI's own or the level is
         Full auto (not in a job done while the user is away, nor for an Orchestrator that hands
         code on); else the user is asked in words (`_ask_leave`)."""
-        # K-yazma-denetimi: a standing file one of its commands wrote unnamed is put back
+        # A standing file one of its commands wrote unnamed is put back
         # before anything more is let run (a hook, before `git commit`) - and nothing is
         # answered while a card of its turn asks whether to keep one.
         await self._standing_look(ctx, transcript, watch)
@@ -214,8 +214,8 @@ class ApprovalsMixin:
         use_id = str(asked.get("tool_use_id") or "")
         under = watch.under(use_id)  # asked from inside one of the CLI's own sub-agents
         allow = {"behavior": "allow", "updatedInput": given}
-        who = getattr(ctx.model, "label", "Claude Code")  # (Codex asks here too: slice 89a)
-        # (Review: Claude Code's input is the model's own - a `cwd` it writes there
+        who = getattr(ctx.model, "label", "Claude Code")  # (Codex asks here too)
+        # (Claude Code's input is the model's own - a `cwd` it writes there
         # is no report of where the command runs, and is not read as one: `cwd_from`. But it
         # goes back to the CLI as it came, which may run the command there: a card at every
         # level, by its reason - KOLONİ's own, with the folder named, never a "reason" the
@@ -237,11 +237,11 @@ class ApprovalsMixin:
             if use_id:
                 watch.denied.add(use_id)
             # `fixed`: KOLONİ's own words, with nothing the CLI sent but a path - what a CLI
-            # whose answer has no room for a reason is told in its turn (Codex, B-197).
+            # whose answer has no room for a reason is told in its turn (Codex).
             return {"behavior": "deny", "message": why, **({"koloni": True} if fixed else {})}
 
-        # 89g: a role run inside the CLI has its role's tools only - none of KOLONİ's, which
-        # would be its Lead's; one not offered by KOLONİ (a project's own) has none. On record
+        # A role run inside the CLI has its role's tools only - none of KOLONİ's, which would be
+        # its Orchestrator's; one not offered by KOLONİ (a project's own) has none. On record
         # by its CLI's name: Claude Code's (claude__), or Copilot's (copilot__, `OwnAgents`).
         kind, cli = asked.get("agent_type"), getattr(ctx.model, "command", "claude")
         if (
@@ -274,7 +274,7 @@ class ApprovalsMixin:
             await asyncio.sleep(0.05)
         if use_id not in watch.announced:
             return {"behavior": "deny", "message": "KOLONİ knows of no such tool use"}
-        # 101, as for KOLONİ's own tools: what it runs, fetches or hands an MCP server.
+        # As for KOLONİ's own tools: no canary in what it runs, fetches or hands an MCP server.
         # shortcut: only what reaches this hook - not a CLI's own web search with none (Codex's,
         # agy's), nor `env | curl -d @-` (it names nothing), nor the key encoded, or written to
         # a file and sent from there.
@@ -322,7 +322,7 @@ class ApprovalsMixin:
             except (ValueError, OSError):
                 return target, None
 
-        # A place the user kept out while away (slice 106): refused whatever else allows it.
+        # A place the user kept out while away: refused whatever else allows it.
         runs = tool in CLAUDE_RUNS and isinstance(given.get("command"), str)
         named = str(given.get("file_path") or given.get("notebook_path") or "")
         relative = inside(named)[1] if tool in CLAUDE_WRITES and named else None
@@ -406,8 +406,8 @@ class ApprovalsMixin:
             return refused
         # Full auto is the conversation's level. Why it asks (native agy: a tool KOLONİ does not
         # know) makes it a card at every level - a read too (Copilot's, to go outside its
-        # sandbox). So does one of a Lead that hands code on (slice 48): it may write, and that
-        # Lead may not.
+        # sandbox). So does one of an Orchestrator that hands code on: it may write, and that
+        # Orchestrator may not.
         if not given.get("reason") and (
             tool in CLAUDE_READS
             or level == "full_auto"
@@ -462,7 +462,7 @@ class ApprovalsMixin:
         that may not run commands is refused; one started read-only is told to read with KOLONİ's
         tools. A no is final for this call, in KOLONİ's own words. In a job done while the user is
         away the card is parked for them and the CLI is told so."""
-        judged_in(copy.root if copy is not None else None)  # (K-koloni-alan: its own tree)
+        judged_in(copy.root if copy is not None else None)  # (its own tree)
         if not isinstance(given.get("command"), str) or not given["command"]:
             # (Its Monitor can watch other things than a command: those are not judged.)
             return deny(
@@ -475,7 +475,7 @@ class ApprovalsMixin:
         # card is counted in (`cards`).
         asked, cwd = given.get("reason"), given.get("cwd")
         reason = None
-        # What it says the command touches (Copilot: possiblePaths, slice 89c): each path
+        # What it says the command touches (Copilot: possiblePaths): each path
         # judged as a read or a write of it would be, and a hit is its reason.
         # shortcut: a path in a folder the project also works in is a card too, where a
         # read or write there may not be; judge it by `_native_outside` if that is wanted.
@@ -534,7 +534,7 @@ class ApprovalsMixin:
         # One that names a folder to read in only by its full path is asked about, as
         # KOLONİ's own commands are.
         always = self._read_named(ctx, command) is not None or where is None
-        # Coordination §4: as KOLONİ's own command's - only where its folder is known, and not
+        # As KOLONİ's own command's - only where its folder is known, and not
         # by its model's word; never GitHub Copilot CLI's, which may report a folder for a shell
         # it keeps, with no sandbox: a link a script makes after this look is followed (as a
         # delete in the scratch from its new shell is not let go: `scratch_of`).
@@ -563,7 +563,7 @@ class ApprovalsMixin:
             or (self._shared_install(ctx, command, copy is not None and bool(copy.links)))
         )
         before = web_off or asked or ours
-        # K-yargic: harm alone may first be checked against the user's own words (`_judged`) -
+        # Harm alone may first be checked against the user's own words (`_judged`) -
         # not for a role that runs no command (it is refused below whatever the check says), nor
         # where it runs is not known: no folder (`at` None), or one its model wrote (`claimed`).
         night, judged = await self._judged(
@@ -605,7 +605,7 @@ class ApprovalsMixin:
                 f"the {ctx.role} role may not run commands",
                 parent=under,
             )
-            # B-301: one started read-only reads with KOLONİ's tools - Codex looks at files
+            # One started read-only reads with KOLONİ's tools - Codex looks at files
             # only by running commands, and is not to stop at this no.
             return deny(
                 f"the {ctx.role} role may not run commands; "
@@ -628,7 +628,7 @@ class ApprovalsMixin:
             # root below Full auto, as Copilot's ordinary commands often are such (bash, and any
             # its version was not read for); Full auto's judge takes it as below (`git_below`).
             # Not a sub-agent's of the CLI's own (`under`): known not to start where its CLI does
-            # (Copilot's own, C6) - its git asks.
+            # (Copilot's own) - its git asks.
             reads=not given.get("not_read_only")
             and await asyncio.to_thread(
                 reads_here, command, root, where in ("", ".") and under is None, where or "."
@@ -647,7 +647,7 @@ class ApprovalsMixin:
             park=self._parker(ctx, None),
         )
         if not allowed:
-            with self._factory() as session:  # (☾ Away: parked for the user - §10)
+            with self._factory() as session:  # (☾ Away: parked for the user)
                 row = session.get_one(Command, command_id)
                 was_parked, at = row.status == "parked", row.cwd
             said = (
@@ -929,11 +929,11 @@ class ApprovalsMixin:
             )
             return deny(NO_CHANGES.format(role=ctx.role), fixed=True)
         if reads_only(ctx.model, ctx.tools):
-            # B-301: started read-only, it writes with KOLONİ's write tools, not its own.
+            # Started read-only, it writes with KOLONİ's write tools, not its own.
             why = READ_ONLY_WRITE.format(who=who, role=ctx.role, tool=tool)
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(why, fixed=True)
-        # A Lead that hands code on (slice 48), as for KOLONİ's own write tools.
+        # An Orchestrator that hands code on, as for KOLONİ's own write tools.
         if self._own_writes_refused(ctx, watch):
             why = HANDS_CODE_REFUSED.format(tool=f"{tool} to {named}")
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
@@ -1064,7 +1064,7 @@ class ApprovalsMixin:
                 and not (os.path.lexists(inside(named)[0]))
                 and not copy.holds(in_copy)
             ):
-                # K-buyuk-proje: another part, by its path in a copy of one part - why it is
+                # Another part, by its path in a copy of one part - why it is
                 # not there, rather than "not found".
                 why = NOT_IN_THE_PART.format(path=in_copy, part=copy.part, project=copy.project)
             if why:
@@ -1148,7 +1148,7 @@ class ApprovalsMixin:
         if tool in CLAUDE_READS and tool not in ("Glob", "LS"):  # (those two only list names)
             # A secret in the folder it works in, as for KOLONİ's own read_file: read only
             # on the user's word, each time - each one it would open. Every read reaches here
-            # through its hook (89b): its Read by its path; its Grep by its path, and over a
+            # through its hook: its Read by its path; its Grep by its path, and over a
             # folder (its own, or the whole one) by each secret file there its `glob` could
             # take, as the project's last look listed them (`ProjectView`).
             # shortcut: a secret in a folder that look leaves out (dist, build) is not seen.
