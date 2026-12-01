@@ -23,7 +23,7 @@ from app.shapes.schemas_decisions import Decision
 # nothing - and its tests off there (a "tests" note, by its sentence: the other such notes say what
 # was found, not what was skipped).
 NOTHING_CHECKED = frozenset({"not_checked", "chat_off", "recipe_off"})
-# shortcut: KOLONİ waits for no check of GitHub's on a push yet (`wait_for_ci`, 0.1.10): a job whose
+# shortcut: KOLONİ waits for no check of GitHub's on a push yet (`wait_for_ci`): a job whose
 # push you said Run says so; read the record of that wait once there is one.
 GITHUB = "GitHub's checks on its push were not waited for"
 

@@ -91,7 +91,7 @@ PUSH_LINE = (
 )
 PUSH_PR = " · opens a pull request into {into}"
 PUSH_LEFT = (
-    " · left out: {files} (a secret KOLONİ knows, not readable, or named as one)"  # (HIGH-1, W-1)
+    " · left out: {files} (a secret KOLONİ knows, not readable, or named as one)"  # (not pushed)
 )
 PUSH_WHY = "A push leaves this machine: nothing goes up before you say so"
 # ...and of one KOLONİ did itself as the job ended (`Parked.data["by"]` "koloni").

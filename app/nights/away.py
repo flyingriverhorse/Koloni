@@ -52,7 +52,7 @@ from app.todo import backlog
 from app.toolbox import web
 
 log = logging.getLogger(__name__)
-# No stop time unless the Lead or the user sets one: the jobs, each held to their ceiling,
+# No stop time unless the Orchestrator or the user sets one: the jobs, each held to their ceiling,
 # run until done, the money the user set or a provider's limit stops them. No spend limit
 # either unless one is set (a plan counts no dollars) - but the month's budget, where one is
 # set, still holds.
@@ -780,7 +780,7 @@ def turn_ended(session: Session, run: Run, status: str) -> bool:
     # (Gone with the chat its card was in: as a night that is over.)
     away = session.get(AwayRun, task.away_run_id) if task.away_run_id else None
     if status == "completed":
-        # One its Lead says needs the project itself (what its copy leaves out) waits.
+        # One its Orchestrator says needs the project itself (what its copy leaves out) waits.
         needs = needs_project(backlog.last_word(session, run))
         # ...and so does one that parked something for the user, "{n} parked".
         why = "; ".join(
