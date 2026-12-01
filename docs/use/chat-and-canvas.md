@@ -240,7 +240,9 @@ and, in the chat, the Orchestrator's name over its turn. No agent's window opens
 - **What it did**, told in a few plain steps. Reads in a row are one step ("Looked around — read 6 files,
   searched 1 time"), and so are edits ("Changed a.py +17 −1") and commands ("Ran the tests — passed").
   Each step shows what the agent said before it. Unfold a step to see its files or its
-  commands, with **Stop** on one that runs. While something waits for you, it is the last step, with its
+  commands, with **Stop** on one that runs: a server with all it started; since 0.1.11 any command that runs to
+  its end too - it ends alone, its agent is told you stopped it and goes on (**Stop** on the turn ends the whole
+  turn); a CLI's own command, which ends that CLI's turn. While something waits for you, it is the last step, with its
   card;
 - its **Changes**, **Earlier work** and **Sub-agents**;
 - **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** and

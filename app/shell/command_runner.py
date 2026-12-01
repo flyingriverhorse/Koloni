@@ -56,6 +56,7 @@ from app.shell.commands import (
 )
 from app.shell.commands import ANSI as _ANSI
 from app.shell.disposable import allow_such_deletes
+from app.shell.foreground import Ended, Foreground, told
 from app.toolbox.tools import ToolError, plan_command
 from app.workspace import Workspace, project_map
 
@@ -578,8 +579,6 @@ def _held_note(names: list[str], into: list[str] | None) -> str:
 SERVE_QUIET = 1.0
 SERVE_AT_MOST = 10.0
 MAX_SERVING = 3
-# How a command ended: its status, exit code, output, and why it failed to start if it did.
-Ended = tuple[str, int | None, str, str | None]
 # An address on this machine with its port, as a server prints it - up to the space after it,
 # so that one cut between two chunks of output is not taken half.
 _LOOPBACK = re.compile(
@@ -634,8 +633,10 @@ class CommandRunner:
         self._live: dict[str, tuple[str, str]] = {}
         # command id -> what hides the secrets in its output, while it runs (slice 90)
         self._masks: dict[str, OutputMask] = {}
-        # command id -> when it last printed or started, while it runs (0.1.11: `heard_at`)
+        # command id -> when it last printed or started, while it runs (0.1.11: `heard_at`); one
+        # that runs to its end, stopped alone from its row (`Foreground`)
         self._heard: dict[str, float] = {}
+        self.foreground = Foreground(session_factory, self._set)
         # The kills under way, each with the folder its command ran in. One that failed
         # stays: its process may still be alive.
         self._ending: dict[asyncio.Future, Path] = {}
@@ -669,8 +670,7 @@ class CommandRunner:
             return longest_seconds(session)
 
     def heard_at(self, command_id: str) -> float | None:
-        """When a running command last printed anything - half a line too, or past what is kept of
-        its output - or started (`time.monotonic`); None: it does not run."""
+        """When a running command last printed (half a line, past what is kept too) or started."""
         return self._heard.get(command_id) if command_id in self._live else None
 
     def live_outputs(self, conversation_id: str) -> dict[str, str]:
@@ -903,7 +903,8 @@ class CommandRunner:
         note = _held_note(held, held_into)
         started = time.monotonic()
         if not planned.keep_running:
-            ended = await self._through(cid, command_id, running, ws.root, planned.timeout)
+            watched = self._through(cid, command_id, running, ws.root, planned.timeout)
+            ended = await self.foreground.through(cid, command_id, watched)
             status, said = self._told(*ended, planned.timeout, time.monotonic() - started, recall)
             return status, said + _bare_name_hint(ended[2], planned.cwd_path) + note
         heard = {"url": None, "at": None, "scanned": 0, "closed": self.closed_ports()}
@@ -962,29 +963,7 @@ class CommandRunner:
             raise asyncio.CancelledError
         return status, code, output, failure
 
-    @staticmethod
-    def _told(
-        status: str,
-        code: int | None,
-        output: str,
-        failure: str | None,
-        timeout: int | None,
-        seconds: float,
-        call_id: str | None = None,
-    ) -> tuple[str, str]:
-        """How a command ended, for the model: the tool call's status and its result - where
-        that is cut, with the id that gives the whole of it.
-        shortcut: not a server's (`_first_words`): it goes on printing; pass its id there if
-        an agent is seen to need a server's whole output."""
-        shown = for_model(output, call_id)
-        if failure:
-            return "failed", f"error: {failure}\n{shown}"
-        if status == "timed_out":
-            return "failed", f"error: timed out after {timeout} seconds and was stopped\n{shown}"
-        if status != "exited":
-            return "failed", f"error: the command was stopped\n{shown}"
-        # A non-zero exit code is a result for the model to read, not a tool failure.
-        return "succeeded", f"exit code {code} ({seconds:.1f}s)\n{shown}"
+    _told = staticmethod(told)  # (`app.shell.foreground.told`)
 
     def _may_serve(
         self,
@@ -1077,10 +1056,11 @@ class CommandRunner:
         )
 
     def stop(self, command_id: str) -> bool:
-        """Stop a command that keeps running, with what it started; False if none does."""
+        """Stop a command that keeps running, or one running to its end (0.1.11: its row's), with
+        what it started; False if none does."""
         serving = self._serving.get(command_id)
         if serving is None:
-            return False
+            return self.foreground.stop(command_id)
         serving[1].cancel()
         return True
 
