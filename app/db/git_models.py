@@ -1,5 +1,5 @@
-"""Source Control's table beside `app.db.models` (that file is at its size limit; `app.db` imports
-this one, so `Base.metadata` - Alembic, the deletes that walk it - has it)."""
+"""Source Control's table. `app.db` imports this module, so `Base.metadata` - Alembic, the
+deletes that walk it - has it."""
 
 from datetime import datetime
 
@@ -10,7 +10,7 @@ from app.db.models import Base, new_id, now
 
 
 class GitDiscard(Base):
-    """A change the user threw away from Source Control (0.1.11), kept to bring it back: the
+    """A change the user threw away from Source Control, kept to bring it back: the
     file's bytes as they were (None: it was a deletion - bringing it back deletes the file
     again), its mode, and the sha256 of what the discard left there (None: no file; "pending"
     until the discard has looked) - it is brought back only over that. Written before the file
