@@ -6,8 +6,9 @@ sent back); one that fails on the code as it was before the turn too was failing
 not sent back). After a whole suite passes it holds the project's last green state (a drop in
 tests, a rise in skipped ones, not said why: sent back), and in a bug fix runs the new test on
 the old code, where it must fail. "Before" is a throwaway copy of the work with each changed file
-written back as it was, dropped through the copies' own removal path. The stronger model's
-diagnosis (`StrongerMixin`) reads `flaky` and `failing_before`."""
+written back as it was, dropped through the copies' own removal path. Only `_proof_before` calls
+`flaky` and `failing_before`; the stronger model (`StrongerMixin`) works on the failures left
+after them."""
 
 import asyncio
 import logging
@@ -208,9 +209,8 @@ class BeforeMixin:
     async def flaky(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ids: list[str]
     ) -> list[str]:
-        """Also used by the stronger model's diagnosis: `ids` of `run` run alone once - those
-        that pass are flaky (said, noted in the project's memory); the ones still failing. All of
-        them where it cannot tell."""
+        """`ids` of `run` run alone once - those that pass are flaky (said, noted in the
+        project's memory); the ones still failing. All of them where it cannot tell."""
         line = proof_before.alone(run.command, ids)
         made = await self._run_aside(ctx, held, TestRun(line, run.cwd, run.yours)) if line else None
         if made is None:
@@ -232,9 +232,9 @@ class BeforeMixin:
     async def failing_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ids: list[str]
     ) -> list[str]:
-        """Also used by the stronger model's diagnosis: `ids` of `run` on the code as it was
-        before the turn (a throwaway copy) - those failing there too were failing before (said,
-        not sent back); the new ones. All of them where the old code cannot be rebuilt."""
+        """`ids` of `run` on the code as it was before the turn (a throwaway copy) - those
+        failing there too were failing before (said, not sent back); the new ones. All of them
+        where the old code cannot be rebuilt."""
         if self._changed_by_command(ctx):
             self._said_once(
                 held, proof.row("before", "note", NO_BEFORE.format(why=CHANGED_BY_COMMAND))
@@ -364,9 +364,9 @@ class BeforeMixin:
         cut at MOST_IDS): the turn's. More skipped: the turn's - no runner here lists what it
         skipped by id.
         shortcut: any test file the turn touched makes the drop its own - a test added to a file,
-        with tests deleted by hand elsewhere, is sent back. The ids collected at the turn's start
-        (`pytest --collect-only -q`, `vitest list`) tell green -> start (outside) from start ->
-        end (the turn's), whatever it touched.
+        with tests deleted by hand elsewhere, is sent back. Upgrade: the ids collected at the
+        turn's start (`pytest --collect-only -q`, `vitest list`) would tell green -> start
+        (outside) from start -> end (the turn's), whatever it touched; nothing collects them yet.
         shortcut: a test generated from data the turn changed elsewhere - a parametrize list
         built from the app's data, a flag a skipif reads - lives in a file it did not touch, and
         its drop reads as outside; read the tests' imports if that is seen."""
@@ -400,7 +400,8 @@ class BeforeMixin:
     def _wrote_by_command(self: "AgentRunner", session, ctx: Ctx) -> bool:
         """Whether a command of the turn's agents that may write files ran (`proof.may_write`) -
         in the project or in any copy of the turn, KOLONİ's own runs aside; Fix it's held turn's
-        too. One that may have started counts: only a card turned down did not."""
+        too. One that may have started counts; one still waiting on its card, turned down, or
+        parked does not."""
         mine = ledger.calls_named(proof.PROOF_CALL)
         runs = [ctx.run_id, *filter(None, [self._resumed_from.get(ctx.run_id)])]
         return any(

@@ -333,10 +333,10 @@ class FoundMixin:
     ) -> None:
         """Make the card of `run` - the line the Orchestrator named, as this pass runs it
         (`line`) - ask "Use it?" in place of Run once · Always run · Reject (`cards.USE_IT`,
-        where nothing but no rule asks it: `CommandRunner.run`). Only below Full auto, in a turn
-        the user watches (not an Away job's, parked or not: `_away_now`), for the very line named
-        (none of the coverage flags), one an Always run rule could cover (`suggest_prefix`), in a
-        folder the map has a part for (the root is one). Else its card is the usual one.
+        where nothing but no rule asks it: `CommandRunner.run`). Only below Full auto, and not in
+        an Away job's turn, parked or not (`_away_now`), for the very line named (none of the
+        coverage flags), one an Always run rule could cover (`suggest_prefix`), in a folder the
+        map has a part for (the root is one). Else its card is the usual one.
         shortcut: a line run with the coverage flags (pytest-cov or Vitest's coverage named in
         the project: `coverage.tool_of`) keeps the usual card, which names the flagged line; run
         that pass without the flags if such projects are seen to miss the card."""
@@ -355,13 +355,15 @@ class FoundMixin:
         """Read what the user answered on this run's own card (`call_id`) and keep it. Where the
         user answered Always (`said_always`), the line is theirs in this very pass
         (`held.always`), and the command the Orchestrator named becomes their own command on the
-        map (`_named_yours`) - any chat's end check, and an Away job's, run it unasked from then
-        on. A wider rule of a chat's (`python -m pytest`) lets it run without a card in that chat
-        alone, and keeps nothing. On its "Use it?" card (`cards.USE_IT`) Use it is that Always,
-        with no rule (none offered); Not this - the user's own click alone: `decided_at`, set
-        only by the app's own page's answer, never where KOLONİ closed the card - marks the entry
-        "refused", while it still names that very line: no reader runs it. Read after a Stop too.
-        Returns the row's why where an entry was marked refused; else ""."""
+        map (`_named_yours`) - any chat's end check, and an Away job's, run it without the
+        level's card from then on (what asks at every level still asks, and below Full auto so
+        does a line whose program an agent wrote: `ProofMixin._runs_unasked`). A wider rule of a
+        chat's (`python -m pytest`) lets it run without a card in that chat alone, and keeps
+        nothing. On its "Use it?" card (`cards.USE_IT`) Use it is that Always, with no rule (none
+        offered); Not this - the user's own click alone: `decided_at`, set only by the app's own
+        page's answer, never where KOLONİ closed the card - marks the entry "refused", while it
+        still names that very line: no reader runs it. Read after a Stop too. Returns the row's
+        why where an entry was marked refused; else ""."""
         key = test_found.folder_key(run.cwd)
         with self._factory() as session:
             ran = session.execute(
@@ -397,8 +399,10 @@ class FoundMixin:
     def _named_yours(session, project: Project, run: TestRun, place: str) -> bool:
         """Always on the own card of a command the Orchestrator named: it becomes the user's own
         on the project map (`Project.test_commands`, by the part's path as the map has it:
-        `set_part_test`'s key), and KOLONİ keeps it no more: no card from then on, its exit code
-        enough. Only while the entry still names that very line. Not committed.
+        `set_part_test`'s key), and KOLONİ keeps it no more: no card of the level's from then on,
+        its exit code enough (what asks at every level still asks, and below Full auto so does a
+        line whose program an agent wrote: `ProofMixin._runs_unasked`). Only while the entry
+        still names that very line. Not committed.
         shortcut: a folder the map has no part for is not moved (the map would not run it) - the
         chat's Always rule alone covers it, as for any other line; add the part if that is met.
         And the map is read on the loop (`project_map.scan`: cached, a light walk of its markers'

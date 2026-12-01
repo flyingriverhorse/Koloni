@@ -88,7 +88,8 @@ class Slots:
 class Check:
     """One of KOLONİ's test runs at a turn's end, while it runs: whose (`run_id`, `cid`,
     `project_id`), what it is called in its row (`what`), the command and folder it runs, `until`
-    (how long its turn's pass waits for it; None: to its own limit), `started` (set once it is
+    (when its turn's pass stops waiting for it, a `time.monotonic()` value; None: no wait of its
+    own, the run keeps to the app's Longest command where one is set), `started` (set once it is
     past its card), `going` (set once it has the machine, with when), its call (`call_id`),
     whether it went on after the answer (`later`), why it was stopped (`why`), and `on_card` (set
     once its run ended and waits on the user's answer on a file it wrote)."""
@@ -219,8 +220,9 @@ class ProofLaterMixin:
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
     ) -> tuple[list[tuple[TestRun, str]], bool]:
         """The tests related to the turn's changes, for each command that can name them - not for
-        a whole run that stands on record, nor a named one that still needs its card (one card a
-        command). The failed ones; and whether any passed."""
+        a whole run that stands on record, nor one that would ask on a card of its own at this
+        level (the related tests run unasked only where the run may: `_full_auto`,
+        `_runs_unasked`; one card a command). The failed ones; and whether any passed."""
         failed, passed = [], False
         paths = [one.path for one in held.changes if one.in_project]
         root = self._ws(ctx).root
