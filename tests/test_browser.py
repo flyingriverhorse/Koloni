@@ -214,9 +214,7 @@ def test_what_is_not_this_machines_preview_is_refused(tmp_path):
     for url, why in refused.items():
         with pytest.raises(browser.BrowserError, match=why):
             browser.allowed(url, ws, closed)
-    with pytest.raises(
-        browser.BrowserError, match=browser.NOT_HERE.replace("(", r"\(").replace(")", r"\)")
-    ):
+    with pytest.raises(browser.BrowserError, match="only this machine's previews, and sites"):
         browser.allowed("https://example.com/", ws, closed)
     assert browser.allowed("http://127.0.0.1:5173/app", ws, closed) == "http://127.0.0.1:5173/app"
     assert browser.allowed("http://[::1]:5173/", ws, closed) == "http://[::1]:5173/"

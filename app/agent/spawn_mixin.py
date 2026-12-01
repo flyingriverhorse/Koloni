@@ -182,7 +182,7 @@ KEPT_RECIPES = (
     "An earlier turn's recipe work waits for the user at Ready for you as a kept copy: "
     "{rows}. Finishing it as it is, or leaving it, is the user's Take in or Discard "
     "there - tell them so if they ask to finish or skip it. Opening its team again, "
-    "the user is asked first: take it in and go on, or start again (B-138); a "
+    "the user is asked first: take it in and go on, or start again; a "
     "message that only says to stop or leave it opens nobody"
 )
 # The user's card before a recipe whose earlier work is kept starts again.
@@ -262,8 +262,8 @@ CANDIDATE_TASK = (
 )
 # A candidate's model as its step's Models say (`_candidate_model`).
 OTHER_CANDIDATE_MODEL = (
-    "KOLONİ's own candidate, on the next model of the role's tier: the Lead "
-    "gave its candidates models of their own"
+    "KOLONİ's own candidate, on the next model of the role's tier: its opener chose a "
+    "provider or tier for the step's other candidates"
 )
 RECIPE_CANDIDATE_MODEL = "the recipe's model for candidate {n}"
 CANDIDATE_MODEL_OFF = (

@@ -969,8 +969,10 @@ RESOLVE_WORDS = (
 RESOLVE_FAILED = "{name} could not put the conflicts together ({why}): nothing of it was kept"
 BRANCH_KEPT_TOLD = "The branch {branch} is kept, as you asked"
 BRANCH_NOT_KEPT = (
-    "The branch {branch} was not kept: one of its agents' commits holds a secret given in this turn"
+    "The branch {branch} was not kept: one of its agents' commits holds a secret KOLONİ knows - "
+    "or could not be read to tell"
 )
+BRANCH_UNKNOWN = "The branch {branch} was not kept: what it was made from is not known"
 # (its body: `away_branch.team_pr_body`)
 PR_CONFIG = (
     ".git/config changed during this turn - a push runs what it names (an address, a "
@@ -3946,7 +3948,9 @@ class AgentRunner(
         step says of it; None where the user did not ask."""
         if not said.get("keep_branch"):
             return None
-        if copy.start is None or await asyncio.to_thread(
+        if copy.start is None:
+            return [BRANCH_UNKNOWN.format(branch=copy.branch)]
+        if await asyncio.to_thread(
             git.held_since, copy.project, copy.start[1], tip, _secret_forms(copy), copy.branch
         ):
             return [BRANCH_NOT_KEPT.format(branch=copy.branch)]
@@ -4040,7 +4044,7 @@ class AgentRunner(
         tested = (
             f"`{check['command']}`: {check['state'].replace('_', ' ')}"
             if check
-            else "the project has no check command"
+            else "none ran: no test file was written or changed on this branch"
         )
         known = copy.every_secret()  # (its files' names too)
         body = away_branch.team_pr_body(

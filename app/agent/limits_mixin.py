@@ -1280,9 +1280,10 @@ class LimitsMixin:
             if by_user:  # (the Orchestrator's own Stop here is its decision: it knows it)
                 self._stopped_here.add(key)
             return False
-        self._budgeted[key] = self._give_steps(
-            ctx, "the user's Continue" if by_user else "your call at Full auto", taken, steps
+        whose = (
+            "the user's Continue" if by_user else f"your answer for the user {self._how_lead(ctx)}"
         )
+        self._budgeted[key] = self._give_steps(ctx, whose, taken, steps)
         self._nudge(ctx, CONTINUE_WORDS.format(steps=steps))
         return True
 
