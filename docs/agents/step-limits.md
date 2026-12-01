@@ -132,6 +132,24 @@ step limit - is reported as before, with no such line. Gone on with in a later t
 is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
 a stronger model rather than the same task again."
 
+#### Its last step
+
+Before it ends, a sub-agent the loop guard stopped takes one last step: its model is asked once more,
+with no tools, "KOLONİ stopped you: stopped going round in circles: … In a few lines, write what you
+did and what is left. Call no tools." What it writes is the last thing it said, which its
+Orchestrator reads with the report. A CLI run as one session per agent is told so with the result of
+the call that stopped it; a call it makes after that ends it, and is not run.
+
+- The step has 60 seconds. One that fails, runs out of time or says nothing leaves the report as it
+  was; a call it asks for is not run.
+- It is not counted as a step. Its tokens count to its role's like any step's, and it is not taken
+  where its role's token limit or the message's is already reached.
+- However it goes, the agent ends failed, with the reason - never finished.
+- There is none after your **Stop**, the Orchestrator's `stop_agent`, a token or money limit, its
+  provider failing, the clock below (it ends the agent's work from outside), for a CLI working with
+  its own tools (nothing reaches it between its steps), or for the Orchestrator itself (its end is the
+  turn's).
+
 #### A role stopped twice in a turn
 
 Where KOLONİ stopped two agents of one role in a turn - going round in circles or moving nothing -
@@ -205,7 +223,8 @@ No card asks you, and the chat gets no line of KOLONİ's. Where it moves between
 again at its next quiet spell, not stopped. This word is the clock's own: one the loop guard told is
 still told here before it is stopped, and the other way round. Its Orchestrator is told the rule
 after its report, and the stop counts to its role's two in the turn, as a loop guard's stop does
-(see [What its Orchestrator is told](#what-its-orchestrator-is-told)).
+(see [What its Orchestrator is told](#what-its-orchestrator-is-told)); but it takes no last step:
+the clock ends its work from outside, where nothing more reaches it.
 
 What moves its work: a file it changes itself, a failing command of its that passes, an agent it
 opens, and a call that brings something new - other arguments, or a result it had not had. A call

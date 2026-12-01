@@ -429,10 +429,11 @@ def test_a_circling_sub_agent_is_told_once_then_stopped_and_its_lead_hears_why(
     snap = wait_run(client, cid, run_id, timeout=30)
     coder = agent(snap, "Coder")
     seen = model.calls_of["Coder"]
-    # told with its 5th call's result, not before; stopped at its 10th, as KOLONİ's own stop
+    # told with its 5th call's result, not before; stopped at its 10th, as KOLONİ's own stop -
+    # then its last step, with no tools (0.1.11, `_last_step`)
     assert told("read_file") in str(seen[signs.STOP_AT]), seen[signs.STOP_AT]
     assert told("read_file") not in str(seen[signs.STOP_AT - 1])
-    assert len(seen) == 2 * signs.STOP_AT, len(seen)
+    assert len(seen) == 2 * signs.STOP_AT + 1, len(seen)
     assert coder["status"] == "failed", coder
     assert coder["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times"), coder["error"]
     # no card, no line of KOLONİ's in the chat: its opener hears it, and the turn goes on
@@ -454,7 +455,7 @@ def test_ten_calls_that_bring_nothing_new_stop_a_sub_agent_too(make_client, wait
     )
     snap = wait_run(client, cid, run_id, timeout=30)
     seen = model.calls_of["Coder"]
-    assert told("list_dir") in str(seen[LOOP]) and len(seen) == 2 * LOOP, len(seen)
+    assert told("list_dir") in str(seen[LOOP]) and len(seen) == 2 * LOOP + 1, len(seen)  # (+ last)
     assert (agent(snap, "Coder")["status"], agent(snap, "Coder")["error"]) == ("failed", CIRCLES)
     assert lead_heard(model).startswith(f"Coder failed: {CIRCLES}")
     assert snap["runs"][0]["status"] == "completed"
@@ -489,7 +490,8 @@ def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes
     cid, _run_id = first_run(client, pid)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert agent(snap, "Coder")["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")
-    assert len(model.calls_of["Coder"]) == 2 * signs.STOP_AT and snap["questions"] == []
+    # (and its last step: 0.1.11)
+    assert len(model.calls_of["Coder"]) == 2 * signs.STOP_AT + 1 and snap["questions"] == []
 
 
 class Repeating(ScriptedModel):
@@ -544,9 +546,10 @@ def test_a_session_cli_sub_agent_is_stopped_at_its_next_koloni_call(
         client.headers["Origin"] = OWN["Origin"]
         cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
         snap = wait_run(client, cid, run_id, timeout=30)
-    # told with its 5th call's result; its 10th call's is never given it: it ends there
+    # told with its 5th call's result; its 10th call's carries its last step's word (0.1.11), and
+    # its next call ends it there, not run
     assert told("read_file") in cli.coder[signs.STOP_AT - 1], cli.coder
-    assert len(cli.coder) == 2 * signs.STOP_AT - 1, cli.coder
+    assert len(cli.coder) == 2 * signs.STOP_AT, cli.coder
     coder = agent(snap, "Coder")
     assert (coder["status"], coder["error"].startswith(signs.CIRCLING)) == ("failed", True), coder
     assert "stopped going round in circles: read_file failed 5 times" in cli.lead_heard
@@ -587,9 +590,10 @@ def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_stopped(
         cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
         snap = wait_run(client, cid, run_id, timeout=30)
     # (its first read is new: the five in a row are its 2nd to 6th messages; told with the 6th
-    # call's result, its counts start again, and the same comes once more: stopped at the 12th)
+    # call's result, its counts start again, and the same comes once more: stopped at the 12th,
+    # whose result carries its last step's word - its 13th call ends it)
     assert told("read_file") in cli.coder[5] and told("read_file") not in cli.coder[4], cli.coder
-    assert len(cli.coder) == 11, cli.coder
+    assert len(cli.coder) == 12, cli.coder
     coder = agent(snap, "Coder")
     assert (coder["status"], coder["error"]) == (
         "failed",

@@ -6,7 +6,8 @@ import asyncio
 import contextlib
 import time
 from collections import Counter
-from dataclasses import replace
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -43,7 +44,8 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.llm.model_client import ModelClient, OwnStop
+from app.llm.model_client import ModelClient, ModelInfo, ModelUnavailable, OwnStop
+from app.llm.model_session import SessionStop
 from app.llm.providers import works_with_own_tools
 from app.nights import away
 from app.shapes.serialize import question_out
@@ -142,6 +144,12 @@ THIRD_REFUSED = (
     "{role} was stopped twice this turn; it is not opened a third time while nobody is here. Do "
     "the rest yourself, or end and say what is not done and why."
 )
+# The last step of an agent the loop guard stopped (`_last_step`, `_last_word`): told this, with no
+# tools, for this many seconds at most.
+LAST_STEP = (
+    "KOLONİ stopped you: {why} In a few lines, write what you did and what is left. Call no tools."
+)
+LAST_STEP_SECONDS = 60.0
 # K-yavas (the user, 20 Nov 2026): in a turn the user watches, the Orchestrator's model silent this
 # long is asked about on a card (`_slow`) - measured: Codex at its 5-hour limit answered every
 # 7-10 min; a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card
@@ -214,6 +222,22 @@ def app_steps(session, default: int) -> int:
         return min(high, max(low, int(row.value))) if row else default
     except ValueError:
         return default
+
+
+@dataclass
+class _LastWord:
+    """A CLI session's last step after the loop guard stopped it (`_last_word_bound`): the time it
+    is held to, and the stop it ends with once it is given (None: not given)."""
+
+    bound: asyncio.Timeout
+    end: tuple[str, str | None] | None = None
+
+
+def _session_stop(end: tuple[str, str | None]) -> SessionStop:
+    """A CLI session's end as `_circled` said it."""
+    stop = SessionStop(end[1] or "")
+    stop.ended = end[0]
+    return stop
 
 
 class LimitsMixin:
@@ -525,14 +549,14 @@ class LimitsMixin:
         if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
             self._heard_later.setdefault(ctx.agent_id, []).append(words)
 
-    # --- an agent KOLONİ stopped: what is told of it (0.1.11) -------------------------------------
+    # --- an agent KOLONİ stopped: what is told of it, and its last step (0.1.11) ------------------
 
     def _koloni_stop(self: "AgentRunner", cid: str, agent_id: str, why: str) -> None:
         """A sub-agent stopped by KOLONİ's loop guard (`_sub_circled`) or its idle clock
         (`stop_agent`'s `failed`): on record as KOLONİ's own stop, and marked with why - its
-        opener is told to try another way (`_try_another_way`) - and counted against its role in
-        the turn (`_third_opening`). Not a step of a team's recipe: what it opens is the
-        recipe's."""
+        opener is told to try another way (`_try_another_way`), the loop guard's takes its last
+        step (`_last_step_due`) - and counted against its role in the turn (`_third_opening`).
+        Not a step of a team's recipe: what it opens is the recipe's."""
         self._set_agent(cid, agent_id, stopped_by_koloni=True)
         self._koloni_stopped[agent_id] = why
         ctx = self._ctxs.get(agent_id)
@@ -586,6 +610,75 @@ class LimitsMixin:
         counted = self._stopped_roles.get(child.run_id, Counter())
         if yes and counted[child.role.casefold()] >= STOPPED_TWICE:
             del counted[child.role.casefold()]
+
+    def _last_step_due(self: "AgentRunner", ctx: Ctx, end: tuple[str, str | None]) -> bool:
+        """Whether an agent `_circled` ended takes its last step: a sub-agent its loop guard has
+        just stopped (`_koloni_stop`'s mark, with this why), working in KOLONİ's loop or a CLI
+        session - not where its role's tokens or the turn's are spent already (the step would go
+        past them). Never after the user's Stop or the Orchestrator's, a limit, its provider's
+        failure (none of them comes here), nor for the Orchestrator (its end is the turn's)."""
+        if not (
+            ctx.depth
+            and end[0] == "failed"
+            and end[1]
+            and self._koloni_stopped.get(ctx.agent_id) == end[1]
+            and not getattr(ctx.model, "native", False)
+        ):
+            return False
+        with self._factory() as session:
+            limit = app_settings(session).turn_token_limit
+            if limit and self._turn_spent(session, ctx.run_id)[0] >= limit:
+                return False
+            used = session.scalar(select(SPENT).where(Agent.id == ctx.agent_id)) or 0
+        return ctx.role_tokens is None or used < ctx.role_tokens
+
+    async def _last_step(
+        self: "AgentRunner", ctx: Ctx, info: ModelInfo, end: tuple[str, str | None]
+    ) -> tuple[str, str | None]:
+        """`_steps`: `_circled`'s end, after - where it is due (`_last_step_due`) - one more model
+        step with no tools offered, told LAST_STEP, held to LAST_STEP_SECONDS: what it writes is
+        its last message, what its opener reads as "What it said last". Not one of its steps (no
+        limit counts it); its tokens are its role's, as any step's. A call it asks for is not run;
+        a failure, the time running out or an empty answer leave its end as it was."""
+        if self._last_step_due(ctx, end):
+            self._nudge(ctx, LAST_STEP.format(why=end[1]))
+            with contextlib.suppress(Exception):  # (not a Stop: that ends it, as ever)
+                async with asyncio.timeout(LAST_STEP_SECONDS):
+                    await self._model_step(ctx, replace(info, tools_supported=False))
+        return end
+
+    def _last_word(
+        self: "AgentRunner", ctx: Ctx, end: tuple[str, str | None], last: _LastWord
+    ) -> str:
+        """`_session_loop`'s call after which `_circled` ended a CLI session: where its last step is
+        due (`_last_step_due`), LAST_STEP with the call's result, and LAST_STEP_SECONDS from now
+        for its last message; else its end, as before (a SessionStop)."""
+        if not self._last_step_due(ctx, end):
+            raise _session_stop(end)
+        last.end = end
+        last.bound.reschedule(asyncio.get_running_loop().time() + LAST_STEP_SECONDS)
+        return f"\n\n{LAST_STEP.format(why=end[1])}"
+
+    @staticmethod
+    def _last_word_over(last: _LastWord) -> None:
+        """`_session_loop`: a call after its last step was given ends the session - not run."""
+        if last.end is not None:
+            raise _session_stop(last.end)
+
+    @staticmethod
+    @contextlib.asynccontextmanager
+    async def _last_word_bound() -> AsyncGenerator[_LastWord]:
+        """`_session_loop`'s session, held to its last step's seconds once one is given
+        (`_last_word`): their end, or its provider failing in them, ends it with the loop guard's
+        stop - as its own end after its last message does (`last.end`)."""
+        last = _LastWord(asyncio.timeout(None))
+        try:
+            async with last.bound:
+                yield last
+        except (TimeoutError, ModelUnavailable) as exc:
+            if last.end is None:
+                raise
+            raise _session_stop(last.end) from exc
 
     async def _circling_goes_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, why: str
@@ -839,7 +932,9 @@ class LimitsMixin:
         which is all that shows of its model's time.
         shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
         spawn_agent, a turn on a message - is told, then left to its step limit and the turn's
-        clocks; its clock ends here. Stop those too if one is seen idle."""
+        clocks; its clock ends here. Stop those too if one is seen idle.
+        shortcut: no last step after the idle clock's stop: it cancels the agent's task; end it at
+        its next call instead if its reports are missed."""
         self._agent_clocks.pop(ctx.agent_id, None)
         ctx = self._ctxs.get(ctx.agent_id, ctx)  # (as it runs now: its model may have changed)
         if getattr(ctx.model, "native", False):  # (none for it: `_agent_moved`)
