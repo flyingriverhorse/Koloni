@@ -117,6 +117,21 @@ opened still at work - and asks after it again and again (the same output each t
 not stopped for that: its counts start again and it goes on. The same call failing the same way 5
 times stops it all the same.
 
+#### What its Orchestrator is told
+
+Where KOLONİ stopped a sub-agent - going round in circles, or moving nothing (see
+[When an agent moves nothing](#when-an-agent-moves-nothing)) - its Orchestrator reads what it reads of
+any agent that failed: why it stopped, what it said last, KOLONİ's record of what it did, and a tier
+up where one may be picked. Last comes the rule:
+
+> Do not open the same job the same way again: give a narrower job, give it to another role or to a
+> stronger model (tier), or do it yourself.
+
+An agent that failed any other way - its provider, your **Stop**, the Orchestrator's `stop_agent`, a
+step limit - is reported as before, with no such line. Gone on with in a later turn, the Orchestrator
+is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
+a stronger model rather than the same task again."
+
 #### When the Orchestrator goes round in circles
 
 In a turn you started, the first time it is told, in its next step, to try a different approach or
@@ -163,7 +178,8 @@ Its clock starts again. If nothing moves for the minutes once more, KOLONİ stop
 that failed - with the same advice as after a loop, a tier up where one may be picked - and goes on.
 No card asks you, and the chat gets no line of KOLONİ's. Where it moves between the two, it is told
 again at its next quiet spell, not stopped. This word is the clock's own: one the loop guard told is
-still told here before it is stopped, and the other way round.
+still told here before it is stopped, and the other way round. Its Orchestrator is told the rule
+after its report, as after a loop guard's stop (see [What its Orchestrator is told](#what-its-orchestrator-is-told)).
 
 What moves its work: a file it changes itself, a failing command of its that passes, an agent it
 opens, and a call that brings something new - other arguments, or a result it had not had. A call

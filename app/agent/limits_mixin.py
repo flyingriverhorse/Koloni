@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import false, func, select
 
-from app.agent.cards import _goes_on, _steps_of_chain
+from app.agent.cards import _at_a_step_limit, _goes_on, _steps_of_chain
 from app.agent.ctx import Ctx, _NobodyToAsk, _Slow
 from app.agent.words import (
     AGENT_TERMINAL,
@@ -112,6 +112,23 @@ AGENT_IDLE_NUDGE = (
     "your report and end."
 )
 AGENT_IDLE = "stopped: nothing of its work moved for {minutes} minutes"
+# 0.1.11 (step limits, slice 2): what the opener of an agent KOLONİ's loop guard or its idle clock
+# stopped is told last (`_see_through_failed`); and, gone on with in a later turn, what it is told
+# with its result (`_stopped_before`), as STOPPED_BEFORE is of a step limit.
+TRY_ANOTHER_WAY = (
+    "Do not open the same job the same way again: give a narrower job, give it to another role "
+    "or to a stronger model (tier), or do it yourself."
+)
+STOPPED_CIRCLING = (
+    "{name} was stopped last time ({why}) - give it a narrower task, another role or a stronger "
+    "model rather than the same task again.\n\n"
+)
+# R148 (live): the Lead reopened a lead that had failed at its step limit three times, the same
+# task each time - told so with what the reopened one did (`_go_on`).
+STOPPED_BEFORE = (
+    "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
+    "rather than the same task again.\n\n"
+)
 # K-yavas (the user, 20 Nov 2026): in a turn the user watches, the Orchestrator's model silent this
 # long is asked about on a card (`_slow`) - measured: Codex at its 5-hour limit answered every
 # 7-10 min; a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card
@@ -446,7 +463,7 @@ class LimitsMixin:
             if not (counts and counts.same_failure()) and self._waits_on_its_own(ctx.agent_id):
                 self._counts.pop(ctx.agent_id, None)
                 return None
-            self._stopped_by_koloni(ctx)
+            self._koloni_stop(ctx.cid, ctx.agent_id, why)
             return "failed", why
         with self._factory() as session:
             tool = session.get_one(ToolCall, call_id).name
@@ -494,6 +511,36 @@ class LimitsMixin:
         self._nudge(ctx, words)
         if getattr(ctx.model, "session", False):  # (it hears it with this call's result)
             self._heard_later.setdefault(ctx.agent_id, []).append(words)
+
+    # --- an agent KOLONİ stopped: what is told of it (0.1.11) -------------------------------------
+
+    def _koloni_stop(self: "AgentRunner", cid: str, agent_id: str, why: str) -> None:
+        """A sub-agent stopped by KOLONİ's loop guard (`_sub_circled`) or its idle clock
+        (`stop_agent`'s `failed`): on record as KOLONİ's own stop, and marked with why - its
+        opener is told to try another way (`_try_another_way`)."""
+        self._set_agent(cid, agent_id, stopped_by_koloni=True)
+        self._koloni_stopped[agent_id] = why
+
+    def _try_another_way(self: "AgentRunner", child: Ctx) -> str:
+        """`_see_through_failed`'s last words of an agent KOLONİ stopped (`_koloni_stop`): the
+        rule; "" for any other end - its result as before."""
+        return f"\n\n{TRY_ANOTHER_WAY}" if child.agent_id in self._koloni_stopped else ""
+
+    def _stopped_before(self: "AgentRunner", name: str, past: Agent) -> str:
+        """`_go_on`'s word of an agent of an earlier turn that failed at a step limit
+        (STOPPED_BEFORE, R148) or that KOLONİ stopped going round or moving nothing
+        (STOPPED_CIRCLING); "" for any other end. Read from its record - the turn that marked it
+        is over: KOLONİ's own stop (`stopped_by_koloni`) with its loop guard's or clock's why."""
+        error = past.error or ""
+        if past.status != "failed":
+            return ""
+        if _at_a_step_limit(error):
+            why = f"{self._app_steps()} steps" if error == "step_limit" else error
+            return STOPPED_BEFORE.format(name=name, why=why)
+        idle = AGENT_IDLE.split("{", 1)[0]
+        if past.stopped_by_koloni and error.startswith((signs.CIRCLING, idle)):
+            return STOPPED_CIRCLING.format(name=name, why=error)
+        return ""
 
     async def _circling_goes_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, why: str

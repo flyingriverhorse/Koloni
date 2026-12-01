@@ -561,13 +561,6 @@ def _agents_pick(
 # once more on the next model of its tier - said to its opener, and kept on its record.
 MOVED_ON = "{name} moved from {old} to {new}, {where}: {why}."
 
-# R148 (live): the Lead reopened a lead that had failed at its step limit three times, the same
-# task each time - told so with what the reopened one did (`_go_on`).
-STOPPED_BEFORE = (
-    "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
-    "rather than the same task again.\n\n"
-)
-
 FOLDER_SKIPPED = (
     "\n\nThe task names the part {part}: pass it as folder next time, so the "
     "agent works in that part alone."
@@ -2288,18 +2281,9 @@ class SpawnMixin:
             # The level it had, as its role lets it be given now.
             past = session.get_one(Agent, earlier.agent_id)
             had = past.effort
-            # R148: reopened after a stop at its step limit, the Lead is told so with its result.
-            limited = past.status == "failed" and _at_a_step_limit(past.error)
-            stopped = (
-                STOPPED_BEFORE.format(
-                    name=earlier.name,
-                    why=(
-                        f"{self._app_steps()} steps" if past.error == "step_limit" else past.error
-                    ),
-                )
-                if limited
-                else ""
-            )
+            # R148: reopened after a stop at its step limit - or KOLONİ's, going round or moving
+            # nothing (0.1.11) - the Lead is told so with its result.
+            stopped = self._stopped_before(earlier.name, past)
             # B-327: its steps in the turns before count against its role's limit here as in
             # a turn (B-325, `_role_before`); with none left, more are the user's alone (B-401,
             # `_go_on_gate`).
@@ -2818,6 +2802,7 @@ class SpawnMixin:
         if left_out:
             result += f"\n\n{left_out}"
         result += ("" if halted else self._room(child) + self._one_tier_up(child)) + looked
+        result += self._try_another_way(child)  # (0.1.11: KOLONİ stopped it - the rule, last)
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
         return "failed", result
 
