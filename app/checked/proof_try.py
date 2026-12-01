@@ -22,8 +22,8 @@ UNUSUAL = "an unusual name - KOLONİ runs only plain names"
 NO_ARGUMENTS = "it does not answer --help - asked, it would do its work"
 _PATH = re.compile(r"[A-Za-z0-9_./-]{1,200}")
 _MODULE = re.compile(r"[A-Za-z0-9_.]{1,200}")
-# What answers `--help` by itself, by runner (review of S5b, round 2: a word in a comment, a
-# default for `$1` or a variable called `arg` is no such thing - a deploy script ran with `--help`
+# What answers `--help` by itself, by runner (a word in a comment, a default for `$1` or
+# a variable called `arg` is no such thing - once a deploy script ran with `--help`
 # as its target): Python's parsers imported, Node's required or imported, sh's own case for it.
 _PARSERS_PY = "argparse|click|typer|docopt|fire|optparse"
 _PARSERS_JS = "commander|yargs|meow|cac"

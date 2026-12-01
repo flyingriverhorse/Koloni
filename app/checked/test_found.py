@@ -263,7 +263,7 @@ MOST_LINE = 200  # characters of a command line run
 MOST_SAID = 5
 
 
-# Slice 3a (spec §4.5): why a test command the Orchestrator named is not taken - said, never run.
+# Why a test command the Orchestrator named is not taken - said, never run.
 NOT_A_LIST = 'not a list of {"command", "folder"}'
 NOT_AN_ENTRY = 'not {"command", "folder"}'
 EMPTY = "no command in it"
