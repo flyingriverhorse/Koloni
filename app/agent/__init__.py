@@ -3537,13 +3537,13 @@ class AgentRunner(
         the user had not committed when it began, a file that waits as at Take in. Else a "Merge
         into" card, where Merge does nothing while anything clashes, is in the way or blocks. At
         Close the story a check that does not let it, a secret or a turned-down card keeps the
-        branch. Where a sub-agent's branch clashes, an agent of the line may put the files
-        together (`_resolve`): on the card's button, once by itself at Full auto; what it made
-        comes back on the card. Where finished work goes as a pull request (`finish_way`),
-        one is opened instead (`_pull_request`), never merged here: held where it cannot be
-        opened or holds a secret KOLONİ knows; on a click where a file is named as a secret,
-        where `_pr_asks` says, or git's config changed in the turn. The worktree goes afterwards,
-        and the branch where merged or turned down - unless the user kept it (`_keep_branch`)."""
+        branch. Where a sub-agent's branch that goes by merge clashes, an agent of the line may put
+        the files together (`_resolve`): on the card's "Let an agent resolve the conflicts", once
+        by itself at Full auto; what it made comes back on the card. Where finished work goes as a
+        pull request (`finish_way`), one is opened instead (`_pull_request`), never merged here:
+        held where it cannot be opened or holds a secret KOLONİ knows; on a click where a file is
+        named as a secret, where `_pr_asks` says, or git's config changed in the turn. The worktree
+        goes afterwards, and the branch where merged or turned down - unless the user kept it."""
         runtime, branch = self.settings.runtime_root, copy.branch or ""
         task = ctx.task
         if task is None:  # (a Lead's whole turn on a branch: what the user asked of it)
@@ -4615,11 +4615,12 @@ class AgentRunner(
         ends them: its exit code (None: no end), all they printed, what the last said, and the
         parts where nothing ran (pytest's exit 5, "No test files found": a note, never a pass nor
         a failure). Code 0 where every run passed or ran nothing. Each by the one rule a test
-        line runs by, judged by its part's line (`one.part`, as the project has it): the
-        user's and CI lines, and a line not theirs where `_runs_unasked` says (the chat they went
-        away from: ordinary work), run; at Full auto the judge's card or "refuse" holds one; below
-        it a line not theirs asks on its card (`CHECK_ON_CARD`). Held so: `_GateRefused`
-        ("not_run", why). No job's Take in runs while its night does (`_into_project`)."""
+        line runs by, judged by its part's line (`one.part`, as the project has it): the user's
+        and CI lines, and a line not theirs where `_runs_unasked` says (the chat they went away
+        from: ordinary work), run; at Full auto the judge's card or "refuse" holds one; below it a
+        line not theirs asks on its card (`CHECK_ON_CARD`); what asks at every level asks on a
+        card at any level (`_run_in_copy`). Held so: `_GateRefused` ("not_run", why). No job's
+        Take in runs while its night does (`_into_project`)."""
         code, output, said, empty = 0, "", "", []
         with self._factory() as session:
             full = session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
