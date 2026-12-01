@@ -1001,7 +1001,8 @@ export interface paths {
         put?: never;
         /**
          * Stop
-         * @description Stop a command that keeps running (a dev server), with every process it started.
+         * @description Stop a command that keeps running (a dev server), with every process it started - or,
+         *     0.1.11, one an agent runs to its end, alone: its agent is told and goes on (`Foreground`).
          *     The user's, from the app's own page: answered at once, "killed" follows on its record.
          *     One a CLI runs with its own tool ends that CLI's turn.
          */

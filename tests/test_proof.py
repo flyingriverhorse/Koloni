@@ -261,15 +261,18 @@ def test_tests_row_states():
         "not_run",
         "Tests ran none: pytest -q collected no test",
     )
-    timed = proof.tests_row(RUN, None, "", "timed_out", "error: timed out")
+    timed = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", 600, 600)
     assert (timed["state"], timed["text"]) == (
         "timed_out",
         "Tests timed out after 10 min: pytest -q",
     )
-    waited = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", seconds=120)
+    waited = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", 120, 600)
     assert waited["state"] == "timed_out" and waited["text"].startswith(
         "Tests not waited for: still running at 2:00"
     )
+    # (0.1.11: with no limit set, a run that timed out was cut by the turn's wait alone)
+    unlimited = proof.tests_row(RUN, None, "", "timed_out", "error: timed out", 120, None)
+    assert unlimited["text"].startswith("Tests not waited for: still running at 2:00")
     named = proof.tests_row(proof.TestRun("npm test", ".", False), 0, "5 passed", "exited", "")
     assert named["text"] == "Tests passed: npm test - 5 passed" and named["own"] is False
     missing = proof.tests_row(RUN, 1, "bash: pytest: command not found", "exited", "")

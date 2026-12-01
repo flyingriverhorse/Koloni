@@ -101,8 +101,9 @@ def test_a_turn_that_changed_code_runs_the_tests_and_says_so_under_the_answer(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [command for command, _cwd in executor.started] == ["python check.py"]
-    # (S6: the whole suite of a turn you watch may go on after the answer - its own limit)
-    assert snap["commands"][0]["timeout_seconds"] == 600
+    # (S6: the whole suite of a turn you watch may go on after the answer - its own limit: none
+    # by default, 0.1.11)
+    assert snap["commands"][0]["timeout_seconds"] == 0
     (call,) = proof_calls(snap)
     assert call["name"] == "run_command" and call["status"] == "succeeded"
     lead = next(a["id"] for a in snap["agents"] if a["depth"] == 0)
@@ -611,7 +612,7 @@ def test_a_to_do_task_waits_for_its_tests_to_the_commands_limit(make_client, wai
     run_id = client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"]
     snap = wait_run(client, cid, run_id)
     (ran,) = snap["commands"]
-    assert ran["timeout_seconds"] == 600 and checked(snap)[0]["state"] == "passed", snap["commands"]
+    assert ran["timeout_seconds"] == 0 and checked(snap)[0]["state"] == "passed", snap["commands"]
 
 
 def test_a_requirements_change_runs_the_tests(make_client, wait_run, project_dir):

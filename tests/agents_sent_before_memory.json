@@ -168,7 +168,7 @@
       },
       "timeout_seconds": {
        "type": "integer",
-       "description": "Stop the command after this many seconds. Default 120, at most 600."
+       "description": "Optional: stop the command after this many seconds (1 to 86400). Without it there is no limit: give one where it may hang."
       }
      },
      "required": [

@@ -480,6 +480,9 @@ class CliStepClient:
     REFUSED: str | None = None
     # What else its line holds, said of a line too long for Windows (`_fits`).
     line_also = ""
+    # B-357: the most a command of its own may be at work, in seconds (Codex's: `_overdue`) - set
+    # as each run starts (`NativeMixin`): the app's Longest command and a minute; None: no limit.
+    command_most: float | None = None
 
     def _leveled(self, arguments: list[str], effort: str | None) -> list[str]:
         """Its line with the level asked for, where one is: its `effort_flag`; Codex's

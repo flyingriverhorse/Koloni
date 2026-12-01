@@ -35,7 +35,6 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.memory.code_map import PYTHON, SCRIPT, tested
 from app.shell.commands import only_reads, only_searches, plain
-from app.toolbox.tools import MAX_TIMEOUT
 from app.workspace import in_scratch, is_secret, project_map, secret_in_project, unified_diff
 
 # KOLONİ's own end-of-turn test run: its call's id starts so (`ProofMixin`).
@@ -1282,15 +1281,16 @@ def tests_row(
     output: str,
     ended: str | None,
     said: str,
-    seconds: int = MAX_TIMEOUT,
-    longest: int = MAX_TIMEOUT,
+    seconds: int = 0,
+    longest: int | None = 0,
 ) -> Row:
     """A test run as its Checked row: failed is any exit but 0 (pytest's 5, nothing collected,
     aside) or a failure its output counts; never passed without exit 0. `ended`: its record's status
-    (None: it never started); `seconds`: the wait it had; `longest`: the app's longest command:
-    given that long, it timed out; given less, it was not waited for. Output is read with colours
-    off (`commands.plain`). A named command's pass, not the user's own (`own`: `yours or ci`), with
-    no count of a test that ran says so (`test_found.unread`): its checks are not complete."""
+    (None: it never started); `seconds`: the wait it had; `longest`: the app's longest command
+    (None: none): given that long, it timed out; given less, it was not waited for. Output is read
+    with colours off (`commands.plain`). A named command's pass, not the user's own (`own`: `yours
+    or ci`), with no count of a test that ran says so (`test_found.unread`): its checks are not
+    complete."""
     output = plain(output)
     ci = " (from CI)" if run.ci else ""
     found = test_found.counts(output, run.command)
@@ -1310,7 +1310,7 @@ def tests_row(
         return made(
             "timed_out",
             TIMED_OUT.format(minutes=seconds // 60, command=run.command)
-            if seconds >= longest
+            if longest is not None and seconds >= longest
             else NOT_WAITED.format(clock=clock(seconds), command=run.command),
         )
     if ended != "exited" or code is None:

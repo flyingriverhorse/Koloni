@@ -202,21 +202,33 @@ test('101: the planted test key is on by default under Commands, says what it do
   expect(onSave).toHaveBeenLastCalledWith({ canary: false })
 })
 
-test('the longest command is a whole number of minutes from 10 to 60, sent only when changed (0.1.8)', async () => {
+test('the longest command is empty for no limit, the default, or 1 to 1440 minutes; 0 and 1441 are refused (0.1.11)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  renderApp(onSave)
+  const { unmount } = renderApp(onSave)
   await choose(/^When you’re asked/)
   const box = screen.getByLabelText('Longest command (minutes)')
-  expect(box).toHaveValue('10')
+  expect(box).toHaveValue('')
+  expect(box).toHaveAttribute('placeholder', 'No limit')
+  for (const wrong of ['0', '1441', '2.5']) {
+    await userEvent.clear(box)
+    await userEvent.type(box, wrong)
+    expect(screen.getByText('Empty for no limit, or a whole number from 1 to 1440.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSave).not.toHaveBeenCalled()
+  }
   await userEvent.clear(box)
-  await userEvent.type(box, '61')
-  expect(screen.getByText('A whole number from 10 to 60.')).toBeInTheDocument()
+  await userEvent.type(box, '1440')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).not.toHaveBeenCalled()
-  await userEvent.clear(box)
-  await userEvent.type(box, '30')
+  expect(onSave).toHaveBeenLastCalledWith({ longest_command: 1440 })
+  unmount()
+  // A limit set is taken away by emptying the box: 0, no limit, is sent.
+  renderApp(onSave, { longest_command: 30 })
+  await choose(/^When you’re asked/)
+  const set = screen.getByLabelText('Longest command (minutes)')
+  expect(set).toHaveValue('30')
+  await userEvent.clear(set)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ longest_command: 30 })
+  expect(onSave).toHaveBeenLastCalledWith({ longest_command: 0 })
 })
 
 test('§8: the box for your words works, unlocked, where the Judge model was measured', async () => {
