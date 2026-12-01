@@ -32,6 +32,8 @@ a field of its **Save**, or a part's test command or a site typed and not added 
 without saving what you changed?" - **Close without saving** or **Keep editing**; nothing typed is lost by a stray
 click. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
 
+![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - New chats' teams and Other folders -, Memory with Also look in the memory of, Limits with Continue gives this many more steps at 25 and its link to Settings › Limits and money, and Runs without asking with Show the rules](../images/project-page.png)
+
 A link in it to Settings (the Limits group's "Settings › Limits and money"), Ctrl+K's **Settings** or a section of it
 shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
 **not saved**, when you open it again - Settings and the page are each saved by their own **Save**. After **Delete

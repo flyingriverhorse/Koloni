@@ -6,9 +6,11 @@ import {
   LINK,
   OWN,
   appSettings,
+  closeProjectPage,
   e2eProject,
   level,
   openFreshConversation,
+  projectPage,
   rail,
   say,
   setProject,
@@ -366,6 +368,49 @@ test('talking while agents work: Send now, the line over the chat and At work in
   await box.fill('')
   await chat.getByRole('button', { name: 'Stop Coder' }).click()
   await expect(chat.getByText('Coder is stopped; I will not open it again.')).toBeVisible()
+})
+
+test('Stop on a running command’s row', async ({ page }) => {
+  await openFreshConversation(page)
+  await level(page, 'full_auto') // (the command runs with no card)
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await page.getByLabel('Message', { exact: true }).fill('run slow.py')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  try {
+    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py', exact: true })
+    await expect(stop).toBeVisible({ timeout: 15_000 })
+    await expect(chat.locator('.tool-row-detail')).toContainText('tick 2')
+    await settled(page)
+    await picture(chat, 'command-stop')
+    // (That command alone ends: its agent is told and goes on.)
+    await stop.click()
+    await expect(chat.getByText('killed')).toBeVisible({ timeout: 15_000 })
+  } finally {
+    // (The turn ended, so that nothing runs on into the next test.)
+    const turn = chat.getByRole('button', { name: 'Stop', exact: true })
+    if (await turn.isVisible()) await turn.click()
+    await expect(turn).toBeHidden({ timeout: 15_000 })
+  }
+})
+
+test('the Project page, opened by ⚙ beside the folder button', async ({ page }) => {
+  await openFreshConversation(page)
+  // (Taken alone, before any chat has a message, the chat behind it shows the first steps - with the project's folder.)
+  const first = page.getByRole('region', { name: 'First steps' })
+  if (await first.isVisible()) await first.getByRole('button', { name: 'Hide the first steps' }).click()
+  const form = await projectPage(page)
+  const shown = page.getByRole('dialog', { name: /^Project · / })
+  await expect(form.getByRole('heading', { name: 'Commands', exact: true })).toBeVisible()
+  // (Its head shows the project's folder: the e2e project's is under this machine's user's folder - a plain one in
+  // the picture.)
+  await shown.locator('.settings-head .settings-order').evaluate(el => (el.textContent = '~/code/project'))
+  // (Scrolled to New chats here start with, its head still in sight: Commands lists the variables held back from this
+  // machine's environment and says whether Docker runs, Tests and git whether gh answers - none the same elsewhere.)
+  await form
+    .getByRole('heading', { name: 'New chats here start with', exact: true })
+    .evaluate(el => el.scrollIntoView())
+  await picture(page, 'project-page')
+  await closeProjectPage(page)
 })
 
 test('a story’s strip and notebook', async ({ page }) => {
