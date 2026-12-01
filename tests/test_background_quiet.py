@@ -47,9 +47,9 @@ def notes(client, run_id):
     """KOLONİ's silence notes of the turn, on record."""
     with client.app.state.session_factory() as session:
         return session.scalars(
-            select(Message.content).where(
-                Message.run_id == run_id, Message.content.like("%has printed nothing%")
-            )
+            select(Message.content)
+            .where(Message.run_id == run_id, Message.content.like("%has printed nothing%"))
+            .order_by(Message.created_at)
         ).all()
 
 
@@ -241,7 +241,83 @@ def test_the_field_is_offered_beside_background_with_its_words(make_client, wait
     }
     assert offered["background"]["description"] == (
         "Optional, true: the command starts and you go on at once - for one expected to run long "
-        "(a whole test suite, a build), with quiet_minutes. Read its output with command_output, "
-        "stop it with stop_command - one that prints nothing or waits for input; you are told when "
-        "it ends."
+        "(a whole test suite, a build) - quiet_minutes tells you if it goes silent. Read its output "
+        "with command_output, stop it with stop_command - one that prints nothing or waits for "
+        "input; you are told when it ends."
     )
+
+
+ORIGIN = {"Origin": "http://127.0.0.1:8790"}
+
+
+def test_time_on_its_card_is_no_silence(make_client, wait_run, project_dir):
+    end = Gate()
+    executor = ScriptedExecutor([Script(["x\n"], hold=end)])
+    words = [text(f"heard {n}") for n in range(4)]
+    client, model = make_client(
+        {"Lead": [quiet("make build", minutes=3), *words]}, executor=executor
+    )
+    cid, run_id = begin(client, project_dir, mode="ask")  # (below Full auto: it asks first)
+    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
+    silent_for(client, 6)  # (twice its minutes on its card: no note for that)
+    assert notes(client, run_id) == []
+    asked = snap["commands"][0]["id"]
+    assert client.post(f"/api/commands/{asked}/approve", json={}, headers=ORIGIN).status_code == 200
+    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
+    assert notes(client, run_id) == []  # (its minutes start as it runs)
+    wait_for(lambda: notes(client, run_id))
+    end.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+
+
+def test_two_background_commands_are_each_watched_by_their_own_minutes(
+    make_client, wait_run, project_dir
+):
+    one, two = Gate(), Gate()
+    executor = ScriptedExecutor([Script(["a\n"], hold=one), Script(["b\n"], hold=two)])
+    words = [text(f"heard {n}") for n in range(6)]
+    client, model = make_client(
+        {
+            "Lead": [
+                quiet("make a", minutes=1, id="k1"),
+                quiet("make b", minutes=4, id="k2"),
+                *words,
+            ]
+        },
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=2)
+    said = wait_for(lambda: (found := notes(client, run_id)) and len(found) >= 2 and found)
+    first = COMMAND_QUIET.format(id=row_id(client, "k1"), minutes=1, s="")
+    second = COMMAND_QUIET.format(id=row_id(client, "k2"), minutes=4, s="s")
+    assert sorted(said) == sorted([first, second]) and said[0] == first  # (the shorter first)
+    one.release()
+    two.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert client.app.state.runner._quiet == {}
+
+
+def test_a_failure_inside_the_watch_does_not_end_the_turn(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    end = Gate()
+    executor = ScriptedExecutor([Script(["x\n"], hold=end)])
+    client, model = make_client(
+        {"Lead": [quiet("make build"), text("started it"), text("it ended")]}, executor=executor
+    )
+    runner = client.app.state.runner
+
+    def broken(_command_id):
+        raise RuntimeError("a look that broke")
+
+    monkeypatch.setattr(runner.commands, "heard_at", broken)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
+    wait_for(lambda: not runner._quiet)  # (the watch ended with its failure, nothing re-armed)
+    end.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert notes(client, run_id) == []
+    assert said_in(model.calls_of["Lead"][-1], "ended (succeeded)") == 1

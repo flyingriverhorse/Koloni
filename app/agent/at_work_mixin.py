@@ -237,6 +237,7 @@ class AtWorkMixin:
                 not done.cancelled()
                 and done.exception() is None
                 and call_id in self._commands_later
+                and ctx.run_id not in self._door_shut  # (its turn's end, a Stop under way)
             ):
                 self._quiet_arm(ctx, call_id, minutes, mark)
 

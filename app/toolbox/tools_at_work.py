@@ -38,9 +38,9 @@ STOP_AGENT_SCHEMA = {
 COMMAND_BACKGROUND_PROPERTY = {
     "type": "boolean",
     "description": "Optional, true: the command starts and you go on at once - for one expected "
-    "to run long (a whole test suite, a build), with quiet_minutes. Read its output with "
-    "command_output, stop it with stop_command - one that prints nothing or waits for input; you "
-    "are told when it ends.",
+    "to run long (a whole test suite, a build) - quiet_minutes tells you if it goes silent. Read "
+    "its output with command_output, stop it with stop_command - one that prints nothing or waits "
+    "for input; you are told when it ends.",
 }
 # 0.1.11: beside it - KOLONİ's note where the command is silent (`AtWorkMixin._quiet_arm`).
 QUIET = "quiet_minutes"
