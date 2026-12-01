@@ -104,6 +104,17 @@ on, reads the command's output with `command_output`, stops it with `stop_comman
 ends. Once a command has ended, `command_output` still reads what it printed, until the turn ends.
 At most as many run at once as the chat lets agents work at once. The turn's end stops them.
 
+It is told to start a command it expects to run long - a whole test suite, a build - this way, and to stop one
+that prints nothing or waits for input. Since 0.1.11 it can ask to hear of a silence (`quiet_minutes`, 1 to 1440):
+where the command, still running, prints nothing for that many minutes, KOLONİ wakes it with a note - "KOLONİ: your
+background command … has printed nothing for 10 minutes and still runs. Read it with command_output(…), stop it
+with stop_command if it hangs or waits for input, or let it run: you are told again only after it prints more."
+One note for each silence: the next comes only after the command printed again. The note goes with the command -
+stopped with `stop_command`, Stop on the turn, or the command's end - and a command that asked for none is not
+watched. Time a command waits on its card is no silence. A command has no time limit unless you set a
+**Longest command** ([Settings](../settings.md#commands-and-secrets)): this note is how the Orchestrator hears of
+one that hangs. See [Known limits](../reference/known-limits.md#a-command-that-hangs).
+
 ### Messages between agents: reply, leave, now
 
 The Orchestrator of an API model also says *how* a message to one of its agents (`message_agent`)

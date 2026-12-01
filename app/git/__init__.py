@@ -1,20 +1,23 @@
-"""Running git, for the two things KOLONİ uses it for: merging one file's text line by
-line (`git merge-file`, on three files of KOLONİ's own - no repository is touched), and
-the commit the user asked for with their own click, in their project.
+"""Run git for KOLONİ, and hold what the package's modules share.
+KOLONİ runs git to merge one file's text line by line (`git merge-file`, on three files of
+KOLONİ's own - no repository is touched), and in the user's project: to look at it; to make,
+commit and merge the agents' branches, each in a worktree of its own, and push one for a pull
+request; and to do what the user asks from KOLONİ's page (a commit, a stash, a switch, a fetch,
+a pull, a push).
 
 git is looked up anew at each use and started by its full path, never through a shell,
-with nothing to read from, a time limit, and an environment that says neither where
-KOLONİ keeps its settings nor which repository git is to work on: that is the folder it
-is started in, whatever KOLONİ itself was started with.
+with nothing to read from unless the call feeds it, a time limit, and an environment that
+says neither where KOLONİ keeps its settings nor which repository git is to work on: that is
+the folder it is started in, whatever KOLONİ itself was started with.
 
-A package since 0.1.11: this module runs git (finds it, starts it, reads what it says, refuses
-with why) and holds what the package's other modules share; `status`, `copies`, `merge`, `secrets`
-and `remote` hold the rest, and every name of theirs is this package's own too (`git.look`,
-`git.push_one`, ...), as before the split. In those modules whatever a function runs reads a name
-the package defines as `core.<name>` - on the package, when it is used - never by the bare name
-bound in its own module: what a test replaces on `app.git` is what the package itself calls, as
-when git was one file (`tests/test_git_paket.py` holds them to it). Only a default value, or a
-constant made of another, is read once, when its module is imported - as it always was.
+This module runs git (finds it, starts it, reads what it says, refuses with why) and holds
+what the package's other modules share; `control`, `copies`, `history`, `merge`, `remote`,
+`secrets`, `shelf`, `status` and `sync` hold the rest, and every name of theirs is this
+package's own too (`git.look`, `git.push_one`, ...). In those modules whatever a function runs
+reads a name the package defines as `core.<name>` - on the package, when it is used - never by
+the bare name bound in its own module: what a test replaces on `app.git` is what the package
+itself calls (`tests/test_git_paket.py` holds them to it). Only a default value, or a constant
+made of another, is read once, when its module is imported.
 """
 
 import contextlib
@@ -61,11 +64,11 @@ class Refused(Exception):
 
 
 def find() -> str | None:
-    """Where git is, as a full path; None where there is none. One found in the folder
-    KOLONİ happens to stand in comes back as a relative path, and is not taken. Nor is
-    a batch file (`.cmd`, `.bat` - a wrapper around git): Windows runs one through its
-    command interpreter, which reads the line once more, and an `&` in a file's name or
-    in a commit's message would be a command of its own there."""
+    """Where git is, as a full path; None where there is none.
+    One found in the folder KOLONİ happens to stand in comes back as a relative path, and is not
+    taken. Nor is a batch file (`.cmd`, `.bat` - a wrapper around git): Windows runs one through
+    its command interpreter, which reads the line once more, and an `&` in a file's name or in a
+    commit's message would be a command of its own there."""
     found = shutil.which("git")
     if not found or not os.path.isabs(found):
         return None
@@ -83,10 +86,10 @@ def run(
     program: str = "git",
     **more: str,
 ) -> tuple[int, bytes, bytes]:
-    """Run git (or `program`: gh) to its end: its exit code, what it wrote, and what it said
-    beside that. `stdin`: what it reads - a list of paths, which no command line on Windows
-    holds a few hundred of. `more`: further variables for its environment. Refused when it cannot be
-    started, or does not end in time - then it, and whatever it started (a hook), is killed."""
+    """Run git (or `program`: gh) to its end: its exit code, what it wrote and what it said.
+    `stdin`: what it reads - a list of paths, which no command line on Windows holds a few hundred
+    of. `more`: further variables for its environment. Refused when it cannot be started, or does
+    not end within `seconds` - then it, and whatever it started (a hook), is killed."""
     process, job = _started(
         argv,
         cwd,
@@ -170,10 +173,10 @@ def _started(
 def fed_to(
     argv: list[str], cwd: Path, seconds: float, take: Callable[[bytes], bool], /, **more: str
 ) -> int | None:
-    """git started as `run` starts it, what it writes handed to `take` a piece at a time as it
-    comes - an output too big to hold (a listing of a tree of a million files): where `take`
-    answers False, git and what it started are ended. Its exit code; None: `take` stopped it.
-    Refused where it cannot be started or does not end within `seconds`."""
+    """Run git as `run` does, handing what it writes to `take` a piece at a time as it comes.
+    For an output too big to hold (a listing of a tree of a million files). Where `take` answers
+    False, git and what it started are ended. Returns git's exit code; None where `take` stopped
+    it. Refused where git cannot be started or does not end within `seconds`."""
     process, job = _started(argv, cwd, subprocess.DEVNULL, subprocess.DEVNULL, "git", more)
     late = threading.Event()
     timer = threading.Timer(seconds, lambda: (late.set(), _kill(process, job)))
@@ -202,6 +205,7 @@ def fed_to(
 
 
 def _kill(process: subprocess.Popen, job: Job | None) -> None:
+    """End git's process and whatever it started: its job (Windows) or its process group (POSIX)."""
     if job is not None:
         job.terminate()
     elif sys.platform != "win32":
@@ -212,10 +216,10 @@ def _kill(process: subprocess.Popen, job: Job | None) -> None:
 
 
 def _in(project: Path, git: str, *args: str, seconds: float = SHORT_SECONDS, **more: str):
-    """git in the user's project. Its file-watching hook is not started (a repository's
-    settings name the program), a folder that only holds a git folder's own files is no
-    repository to it (`repository`), and a path is a path, whatever characters it has.
-    `more`: further variables for its environment (`run`)."""
+    """Run git in the user's project.
+    Its file-watching hook is not started (a repository's settings name the program), a folder that
+    only holds a git folder's own files is no repository to it (`repository`), and a path is a path,
+    whatever characters it has. `more`: further variables for its environment (`run`)."""
     return _fed(project, git, None, *args, seconds=seconds, **more)
 
 
@@ -252,19 +256,19 @@ def _nul(paths: Iterable[str]) -> bytes:
 
 
 def _text(*said: bytes) -> str:
+    """What git said as one text: each non-empty part decoded and stripped, joined by newlines."""
     return "\n".join(part.decode("utf-8", "replace").strip() for part in said if part.strip())
 
 
 def repository(project: Path, seconds: float = SHORT_SECONDS) -> tuple[str, Path]:
-    """git, and the git folder of the repository whose top folder the project is.
+    """Return git, and the git folder of the repository whose top folder the project is.
     Refused, with why, where git is not there or the project is not such a folder.
 
-    Such a folder has a `.git` of its own: a folder or - a linked worktree, a submodule -
-    the file that says where its git folder is. git by itself would also take a folder
-    that merely holds a git folder's files (HEAD, config, objects, refs) for one, and
-    run what that config names: files of any name, which an agent may write and have
-    taken. A `.git` is never taken from a working copy (`copies.NOT_COPIED`), and git is
-    told the same (`_in`)."""
+    Such a folder has a `.git` of its own: a folder or - a linked worktree, a submodule - the file
+    that says where its git folder is. git by itself would also take a folder that merely holds a
+    git folder's files (HEAD, config, objects, refs) for one, and run what that config names: files
+    of any name, which an agent may write and have taken. A `.git` is never taken from a working
+    copy (`copies.NOT_COPIED`), and git is told the same (`_in`)."""
     git = find()
     if git is None:
         raise Refused(NOT_FOUND)
@@ -314,10 +318,10 @@ UNASKED_ENV = {"GIT_NO_LAZY_FETCH": "1"}
 
 
 def _drivers(project: Path, git: str, seconds: float, keys: str = "[^.]*") -> set[str]:
-    """The filter drivers git's settings name with one of `keys` (a regex's alternatives: `clean|
-    process`) - read only, nothing run. Each name as it is (`-z`: a name may hold any character
-    but a NUL, an empty one too). Refused where git cannot list them: only its "none" (exit 1)
-    is none."""
+    """The filter drivers git's settings name with one of `keys`, read only, nothing run.
+    `keys` is a regex's alternatives (`clean|process`). Each name as it is (`-z`: a name may hold
+    any character but a NUL, an empty one too). Refused where git cannot list them: only its "none"
+    (exit 1) is none."""
     code, out, said = _in(
         project,
         git,
@@ -339,11 +343,11 @@ def _drivers(project: Path, git: str, seconds: float, keys: str = "[^.]*") -> se
 def _no_filters(
     project: Path, git: str, seconds: float, keep: Iterable[str] = ()
 ) -> dict[str, str]:
-    """Settings, as environment variables, that turn off every filter driver the
-    repository's settings name (but those in `keep`): a
-    look git takes by itself (status, diff) runs no program of the repository's, as a
-    file it finds changed would otherwise go through its clean filter. Listing them runs
-    nothing. Not for the user's own commit (`commit`): that keeps the repository's filters.
+    """Settings, as environment variables, that turn off every filter driver the repository names.
+    The drivers in `keep` are left on. A look git takes by itself (status, diff) then runs no
+    program of the repository's, as a file it finds changed would otherwise go through its clean
+    filter. Listing the drivers runs nothing. Not for the user's own commit (`commit`): that keeps
+    the repository's filters.
     shortcut: a file a filter keeps (Git LFS) may be counted as changed here; read its
     pointer instead if users are misled by it."""
     names = sorted(_drivers(project, git, seconds) - set(keep))
@@ -375,16 +379,16 @@ def _said(project: Path, git: str, until: float, *args: str, **more: str) -> str
 
 
 def _looking(project: Path, above: bool = False) -> tuple[str, float]:
-    """git, and when the look's time is up - Refused where the project shows no git. `above`:
-    a subfolder of a repository shows it too (`_above`)."""
+    """Return git, and when the look's time is up; Refused where the project shows no git.
+    `above`: a subfolder of a repository shows it too (`_above`)."""
     until = time.monotonic() + LOOK_SECONDS
     return (_above(project, LOOK_SECONDS) if above else repository(project, LOOK_SECONDS)[0]), until
 
 
 def _above(project: Path, seconds: float) -> str:
-    """git, where the project is a repository's top folder (`repository`) or a folder in one
-    whose top folder has a `.git` of its own - for what a working copy holds, never a commit.
-    Refused where it is neither.
+    """git, where the project is a repository's top folder (`repository`) or a folder in one.
+    That is for what a working copy holds, never a commit: the repository's top folder must have a
+    `.git` of its own. Refused where it is neither.
     shortcut: a project in a home folder that is a dotfiles repository (`*` ignored) is copied
     with what that repository tracks of it; ask before copying so if that is ever seen."""
     try:
@@ -413,8 +417,8 @@ _VERSIONS: dict[str, tuple[str, tuple[int, int]]] = {}
 
 
 def _version_of(said: str) -> tuple[str, tuple[int, int]]:
-    """What `git --version` says, as (the version, its first two numbers): (0, 0) where it says
-    none. Apple's and Windows' words after the number are not the version's."""
+    """What `git --version` says, as (the version, its first two numbers); (0, 0) if none.
+    Apple's and Windows' words after the number are not the version's."""
     words = said.split()
     version = words[2] if words[:2] == ["git", "version"] and len(words) > 2 else said.strip()
     found = re.match(r"(\d+)\.(\d+)", version)
@@ -422,7 +426,8 @@ def _version_of(said: str) -> tuple[str, tuple[int, int]]:
 
 
 def _version(git: str) -> tuple[str, tuple[int, int]]:
-    """This git's version (`_version_of`), asked once - but where it did not answer."""
+    """This git's version (`_version_of`), asked once and kept.
+    Where git does not answer: ("of an unknown version", (0, 0)), which is not kept."""
     if git not in _VERSIONS:
         try:
             code, out, _said = run([git, "--version"], Path(git).parent, SHORT_SECONDS)
@@ -440,6 +445,8 @@ def _listed(out: bytes) -> list[str]:
 
 
 def _said_or_refused(project: Path, git: str, stdin: bytes | None, *args: str) -> bytes:
+    """What a read-only git command wrote (`UNASKED`, `NO_GRAPH`), `stdin` fed to it.
+    Refused with the tail of what git said where it fails."""
     code, out, said = _fed(
         project, git, stdin, *UNASKED, *NO_GRAPH, *args, seconds=SHORT_SECONDS, **UNASKED_ENV
     )

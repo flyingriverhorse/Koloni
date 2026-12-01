@@ -37,7 +37,8 @@ def test_ask_level_waits_then_runs_once(make_client, wait_run, project_dir):
     command = snap["commands"][0]
     assert (command["status"], command["command"], command["cwd"]) == ("proposed", "pytest -q", ".")
     assert (command["location"], command["suggested_prefix"]) == ("host", "pytest")
-    assert command["timeout_seconds"] == 120 and executor.started == []
+    # (0.1.11: no limit unless the user set one or the call asks for one - 0 on its record)
+    assert command["timeout_seconds"] == 0 and executor.started == []
 
     assert approve(client, command["id"]).json()["status"] in ("running", "exited")
     snap = wait_run(client, cid, run_id)
@@ -312,7 +313,9 @@ def test_bad_arguments_are_tool_errors(make_client, wait_run, project_dir):
         ToolCallRequest("b", "run_command", json.dumps({"command": "ls", "cwd": "../" * 40})),
         ToolCallRequest("c", "run_command", json.dumps({"command": "ls", "cwd": "nope"})),
         ToolCallRequest("d", "run_command", json.dumps({"command": "ls", "timeout_seconds": 0})),
-        ToolCallRequest("e", "run_command", json.dumps({"command": "ls", "timeout_seconds": 9999})),
+        ToolCallRequest(
+            "e", "run_command", json.dumps({"command": "ls", "timeout_seconds": 86401})
+        ),
         ToolCallRequest("f", "run_command", json.dumps({})),
     ]
     client, _ = make_client(
@@ -324,8 +327,8 @@ def test_bad_arguments_are_tool_errors(make_client, wait_run, project_dir):
     assert "command is empty" in results[0]
     assert "never opened" in results[1]
     assert "is not a folder" in results[2]
-    assert "timeout_seconds must be between 1 and 600" in results[3]
-    assert "timeout_seconds must be between 1 and 600" in results[4]
+    assert "timeout_seconds must be between 1 and 86400" in results[3]
+    assert "timeout_seconds must be between 1 and 86400" in results[4]
     assert "missing required argument: command" in results[5]
     assert all(t["status"] == "failed" for t in snap["tool_calls"]) and snap["commands"] == []
 

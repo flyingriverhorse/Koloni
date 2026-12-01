@@ -77,7 +77,7 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
 })
 
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
-  const usual = { disposable_deletes: false, longest_command: 10, hide_secrets: true, canary: true } as const
+  const usual = { disposable_deletes: false, longest_command: 0, hide_secrets: true, canary: true } as const
   expect(askedMore(usual)).toEqual([])
   // (0.1.11: what the judge does with a risky command is under More, Ask me its default - Refuse and go on is yours)
   expect(askedMore({ ...usual, judge_risky: 'ask' })).toEqual([])
@@ -91,7 +91,7 @@ test('When you’re asked › More: what of it is not its default, in words - sa
     askedMore({ ...usual, disposable_deletes: true, longest_command: 30, hide_secrets: false, canary: false }),
   ).toEqual([
     'agents delete what is disposable without asking',
-    'a command may take 30 minutes',
+    'a command may take 30 minutes at most',
     'secret files are not hidden from commands',
     'no planted test key',
   ])

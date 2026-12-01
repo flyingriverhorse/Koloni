@@ -47,7 +47,7 @@ export function askedMore(now: Folded): string[] {
   return [
     now.full_auto_judge && now.judge_risky === 'refuse' && 'a command the judge finds risky is refused',
     now.disposable_deletes && 'agents delete what is disposable without asking',
-    now.longest_command !== USUAL.longest_command && `a command may take ${now.longest_command} minutes`,
+    now.longest_command !== USUAL.longest_command && `a command may take ${now.longest_command} minutes at most`,
     !now.hide_secrets && 'secret files are not hidden from commands',
     !now.canary && 'no planted test key',
   ].filter((one): one is string => typeof one === 'string')

@@ -13,8 +13,9 @@ export const isFrame = (m: Pick<Message, 'role' | 'from_agent_id' | 'content'>) 
   /^KOLONİ, of your spawn_agent for .+: what came of it follows, as a message from /.test(m.content)
 
 // A part KOLONİ hands a model JSON-quoted, as data (team.py `quoted`: team_requests LATE, TO_LEAD - KOLONİ's words,
-// though sent in the asker's name).
-// shortcut: by those texts' wording; mark such a message on the server if their wording is seen to drift from this.
+// though sent in the asker's name). Read only of a message the server marks KOLONİ's (`by_koloni`): an agent's own
+// in that wording is its text.
+// shortcut: split by those texts' wording; send the parts as data if their wording is seen to drift from this.
 const AS_DATA = /^(KOLONİ: [\s\S]*?)\s*([^.:\n]+), as data: ("(?:[^"\\]|\\.)*")([\s\S]*)$/
 // A message longer than this, or one with KOLONİ's record under it, is a report: folded.
 // shortcut: a count by eye; fold by the message's kind if the server marks reports one day.
@@ -50,6 +51,9 @@ export function asData(content: string): { said: string; label: string; quoted: 
   }
 }
 
+/** KOLONİ's frame of a part handed on as data: only of a message the server says KOLONİ wrote (`by_koloni`). */
+const koloniData = (message: Message) => (message.by_koloni ? asData(message.content) : null)
+
 /** A folded row's head: a caret, then what it says. */
 function FoldHead({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
@@ -63,7 +67,7 @@ function FoldHead({ open, onToggle, children }: { open: boolean; onToggle: () =>
 }
 
 /** A part handed on as data: folded under its label; opened, with its real line breaks. */
-export function DataFold({ label, quoted }: { label: string; quoted: string }) {
+function DataFold({ label, quoted }: { label: string; quoted: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="tool-run">
@@ -82,9 +86,10 @@ export function DataFold({ label, quoted }: { label: string; quoted: string }) {
  */
 export function AgentSaid({ message, from, agent }: { message: Message; from: string; agent?: Agent }) {
   const [open, setOpen] = useState(false)
-  const data = asData(message.content)
-  // KOLONİ's record, and the words without it (a line in its wording the agent wrote itself stays in them).
-  const record = recordOf(message.content)
+  const data = koloniData(message)
+  // KOLONİ's record - the message's field, never its text - and the words without it (a line in its wording the agent
+  // wrote itself stays in them).
+  const record = recordOf(message.content, message.record)
   const words = record?.rest ?? message.content
   // A spawn's result opens with KOLONİ's "<its name> finished." / "failed: " / "stopped after …": the line says it.
   const own =

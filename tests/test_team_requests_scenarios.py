@@ -301,6 +301,7 @@ def test_an_answer_that_comes_after_its_asker_failed_is_noted_for_the_lead(
         and "was not delivered" in m["content"]
     ]
     assert "the endpoint is in" in late["content"]
+    assert late["by_koloni"] is True  # (KOLONİ's words in the asker's name: `Message.by_koloni`)
     assert len(model.calls_of["Lead"]) == 3
     assert any("the endpoint is in" in str(m["content"]) for m in model.calls_of["Lead"][-1])
 
@@ -536,6 +537,8 @@ def test_a_request_that_cannot_open_the_teams_lead_is_a_note_for_the_lead(
         "KOLONİ: Coder of the Web app team asked the Backend / API team"
     )
     assert '"GET /api/items, 20 a page"' in note["content"]
+    # KOLONİ's own words, though in the asker's name: so marked, for the page to draw them so.
+    assert (note["from_agent_id"], note["by_koloni"]) == (agent(snap, "Coder")["id"], True)
 
 
 def test_a_shared_file_another_team_wrote_is_not_written_over_and_koloni_numbers_its_own(tmp_path):

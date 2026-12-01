@@ -56,6 +56,7 @@ from app.shell.commands import (
 )
 from app.shell.commands import ANSI as _ANSI
 from app.shell.disposable import allow_such_deletes
+from app.shell.foreground import Ended, Foreground, told
 from app.toolbox.tools import ToolError, plan_command
 from app.workspace import Workspace, project_map
 
@@ -578,8 +579,6 @@ def _held_note(names: list[str], into: list[str] | None) -> str:
 SERVE_QUIET = 1.0
 SERVE_AT_MOST = 10.0
 MAX_SERVING = 3
-# How a command ended: its status, exit code, output, and why it failed to start if it did.
-Ended = tuple[str, int | None, str, str | None]
 # An address on this machine with its port, as a server prints it - up to the space after it,
 # so that one cut between two chunks of output is not taken half.
 _LOOPBACK = re.compile(
@@ -596,10 +595,10 @@ def preview_url(output: str, closed: set[int]) -> str | None:
     return None
 
 
-def longest_seconds(session) -> int:
+def longest_seconds(session) -> int | None:
     """The longest a command may take (the app's `longest_command`), in seconds: an agent's, and
-    KOLONİ's own test runs'."""
-    return app_settings(session).longest_command * 60
+    KOLONİ's own test runs'. None (0.1.11, the default): no limit."""
+    return app_settings(session).longest_command * 60 or None
 
 
 def port_of(url: str | None) -> int | None:
@@ -634,6 +633,10 @@ class CommandRunner:
         self._live: dict[str, tuple[str, str]] = {}
         # command id -> what hides the secrets in its output, while it runs (slice 90)
         self._masks: dict[str, OutputMask] = {}
+        # command id -> when it last printed or started, while it runs (0.1.11: `heard_at`); one
+        # that runs to its end, stopped alone from its row (`Foreground`)
+        self._heard: dict[str, float] = {}
+        self.foreground = Foreground(session_factory, self._set)
         # The kills under way, each with the folder its command ran in. One that failed
         # stays: its process may still be alive.
         self._ending: dict[asyncio.Future, Path] = {}
@@ -660,10 +663,15 @@ class CommandRunner:
         future.set_result(decision)
         return True
 
-    def longest(self, cid: str) -> int:
-        """The longest a command may take in conversation `cid` (the app's), in seconds."""
+    def longest(self, cid: str) -> int | None:
+        """The longest a command may take in conversation `cid` (the app's), in seconds; None:
+        no limit."""
         with self._factory() as session:
             return longest_seconds(session)
+
+    def heard_at(self, command_id: str) -> float | None:
+        """When a running command last printed (half a line, past what is kept too) or started."""
+        return self._heard.get(command_id) if command_id in self._live else None
 
     def live_outputs(self, conversation_id: str) -> dict[str, str]:
         """The output so far of each command running in a conversation, by the command's id."""
@@ -799,7 +807,7 @@ class CommandRunner:
                 cwd=planned.cwd_rel,
                 location=project.exec_location,
                 image=project.docker_image if project.exec_location == "docker" else None,
-                timeout_seconds=planned.timeout,
+                timeout_seconds=planned.timeout or 0,  # (0: none, as a server's)
                 status="refused"
                 if forbidden or refused
                 else ("parked" if park else "proposed")
@@ -880,6 +888,7 @@ class CommandRunner:
 
         self._set(cid, command_id, status="running", started_at=now())
         self._live[command_id] = (cid, "")
+        self._heard[command_id] = time.monotonic()
         # (The command gets this machine's environment, `KOLONI_*` and the secret variables
         # the user did not pass aside: what of it is a secret is hidden in what it prints. In
         # Docker it gets none; hiding is harmless.)
@@ -894,7 +903,8 @@ class CommandRunner:
         note = _held_note(held, held_into)
         started = time.monotonic()
         if not planned.keep_running:
-            ended = await self._through(cid, command_id, running, ws.root, planned.timeout)
+            watched = self._through(cid, command_id, running, ws.root, planned.timeout)
+            ended = await self.foreground.through(cid, command_id, watched)
             status, said = self._told(*ended, planned.timeout, time.monotonic() - started, recall)
             return status, said + _bare_name_hint(ended[2], planned.cwd_path) + note
         heard = {"url": None, "at": None, "scanned": 0, "closed": self.closed_ports()}
@@ -925,8 +935,11 @@ class CommandRunner:
             status = "exited"
             # The process is done. Whatever it left running may still hold the output
             # open, so the rest of the output gets a moment, not forever.
-            with contextlib.suppress(TimeoutError, Exception):
-                await asyncio.wait_for(asyncio.shield(drain), DRAIN_GRACE_SECONDS)
+            try:
+                with contextlib.suppress(TimeoutError, Exception):
+                    await asyncio.wait_for(asyncio.shield(drain), DRAIN_GRACE_SECONDS)
+            except asyncio.CancelledError:  # (a Stop now: it ended by itself - its leftovers go)
+                cancelled = True
         except TimeoutError:
             status = "timed_out"
         except asyncio.CancelledError:
@@ -936,7 +949,7 @@ class CommandRunner:
             status = "killed"
         # From here to the record below nothing may be skipped, whatever arrives:
         # a second Stop must not leave the command "running".
-        cancelled = await self._end(running, status != "exited", root) or cancelled
+        cancelled = await self._end(running, status != "exited" or cancelled, root) or cancelled
         drain.cancel()
         # What was held back - half a line, with no end after it - comes out hidden now.
         mask = self._masks.pop(command_id, None)
@@ -953,29 +966,7 @@ class CommandRunner:
             raise asyncio.CancelledError
         return status, code, output, failure
 
-    @staticmethod
-    def _told(
-        status: str,
-        code: int | None,
-        output: str,
-        failure: str | None,
-        timeout: int | None,
-        seconds: float,
-        call_id: str | None = None,
-    ) -> tuple[str, str]:
-        """How a command ended, for the model: the tool call's status and its result - where
-        that is cut, with the id that gives the whole of it.
-        shortcut: not a server's (`_first_words`): it goes on printing; pass its id there if
-        an agent is seen to need a server's whole output."""
-        shown = for_model(output, call_id)
-        if failure:
-            return "failed", f"error: {failure}\n{shown}"
-        if status == "timed_out":
-            return "failed", f"error: timed out after {timeout} seconds and was stopped\n{shown}"
-        if status != "exited":
-            return "failed", f"error: the command was stopped\n{shown}"
-        # A non-zero exit code is a result for the model to read, not a tool failure.
-        return "succeeded", f"exit code {code} ({seconds:.1f}s)\n{shown}"
+    _told = staticmethod(told)  # (`app.shell.foreground.told`)
 
     def _may_serve(
         self,
@@ -1068,10 +1059,11 @@ class CommandRunner:
         )
 
     def stop(self, command_id: str) -> bool:
-        """Stop a command that keeps running, with what it started; False if none does."""
+        """Stop a command that keeps running, or one running to its end (0.1.11: its row's), with
+        what it started; False if none does."""
         serving = self._serving.get(command_id)
         if serving is None:
-            return False
+            return self.foreground.stop(command_id)
         serving[1].cancel()
         return True
 
@@ -1335,6 +1327,7 @@ class CommandRunner:
             for command in leftover:
                 if command.status == "running":
                     command.output = self._live.pop(command.id, (cid, command.output))[1]
+                    self._heard.pop(command.id, None)
                     command.status = "killed"
                 else:
                     command.status = "interrupted" if command.status == "approved" else "rejected"
@@ -1420,6 +1413,7 @@ class CommandRunner:
         last_flush = time.monotonic()
         mask = self._masks[command_id]
         async for chunk in running:
+            self._heard[command_id] = time.monotonic()
             if state["truncated"]:
                 continue  # keep reading so the process is never blocked on a full pipe
             if heard is not None:
@@ -1466,6 +1460,7 @@ class CommandRunner:
     ) -> str:
         """Record how a command ended, with its output (no longer live); returns that output."""
         output = self._live.pop(command_id, (cid, ""))[1]
+        self._heard.pop(command_id, None)
         self._set(
             cid,
             command_id,

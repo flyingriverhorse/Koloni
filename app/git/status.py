@@ -17,9 +17,9 @@ from app.workspace import in_scratch, is_secret, stray_in_koloni
 
 
 def summary(project: Path, sha: str) -> str | None:
-    """What `git show --stat` says of a commit: the files it changed and by how many
-    lines - what it holds, not the working tree, where the user's own edits stay (B-319).
-    None where git does not say. Refused where the project is no repository (`repository`)."""
+    """What `git show --stat` says of a commit: the files it changed and by how many lines.
+    That is what the commit holds, not the working tree, where the user's own edits stay. None
+    where git does not say. Refused where the project is no repository (`repository`)."""
     git, _folder = core.repository(project)
     # (Taken by itself after a commit: it runs nothing of the repository's either - no
     # filter, no hook of an index it would write again, no fetch.)
@@ -153,10 +153,10 @@ def commit(
     one of them is unstaged, in the working tree still); where git would not, that is said.
 
     The repository's own identity and its own hooks: it is the user's commit - but for
-    `no_hooks`, the user's choice where an agent changed them (K-yazma-denetimi): git's
-    hooks folder is then an empty one, made in that folder of KOLONİ's for this commit
-    alone (not in the temp folder, which a sandboxed CLI may write). Refused, with why,
-    where it cannot be made; the files then stay as they are."""
+    `no_hooks`, the user's choice where an agent changed them: git's hooks folder is then
+    an empty one, made in that folder of KOLONİ's for this commit alone (not in the temp
+    folder, which a sandboxed CLI may write). Refused, with why, where it cannot be made;
+    the files then stay as they are."""
     git, folder = core._to_commit_in(project)
     if no_hooks is not None:
         no_hooks.mkdir(parents=True, exist_ok=True)
@@ -455,6 +455,7 @@ BRANCHES = (
 
 
 def _where(project: Path, git: str, until: float) -> dict | None:
+    """The project's branch, HEAD, worktrees and branch names for `where`; None if git is silent."""
     branch = core._said(project, git, until, "branch", "--show-current")
     listed = core._said(project, git, until, "worktree", "list", "--porcelain")
     rows = core._said(project, git, until, *core.BRANCHES)
@@ -614,12 +615,12 @@ def _letter(xy: str) -> str:
 
 
 def changes(project: Path) -> list[dict] | None:
-    """The files changed in the working tree and not committed, for the Workspace's Changes
-    tab (K-degisenler): each by its path from the project (git's own slashes) and one letter
-    (`_letter`), sorted by path; untracked files one by one, ignored ones not at all, nor a
-    secret by its name (`is_secret`: the tree hides it too). A look as `look` takes one: read
-    only, no program of the repository's runs. None where the project shows no git (`where`),
-    or git does not answer in time.
+    """The files changed in the working tree and not committed, for the Workspace's Changes tab.
+    Each is given by its path from the project (git's own slashes) and one letter (`_letter`),
+    sorted by path; untracked files one by one, ignored ones not at all, nor a secret by its name
+    (`is_secret`: the tree hides it too). A look as `look` takes one: read only, no program of the
+    repository's runs. None where the project shows no git (`where`), or git does not answer in
+    time.
     shortcut: one look's time (LOOK_SECONDS) for the status of a big repository too - past
     it the tab falls back to KOLONİ's record; give the tab its own, longer time if that is seen.
     shortcut: every row is sent (100k untracked files: one list, one render); cap it as
@@ -847,8 +848,8 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
 
 
 def unsaved(project: Path) -> str | None:
-    """Why git keeps the project's branch where it is, in words, from the git map's Switch
-    (K-dallar): a merge or the like under way, or files changed and not committed - untracked
+    """Why git keeps the project's branch where it is, in words, for the git map's Switch.
+    The reasons: a merge or the like under way, or files changed and not committed - untracked
     ones one by one, a secret too, none in the agents' scratch -, or git that did not say. None
     for none of these. A look as `look` takes one."""
     # (Not taken for clean: `git switch` carries uncommitted edits onto the other branch.)
@@ -901,8 +902,10 @@ def switch(project: Path, name: str, new: bool, no_hooks: Path) -> None:
     made into one: --no-guess), and where git will not - a file in the way, the branch open
     in another worktree.
     shortcut (security): a filter driver `.git/config` names still runs as files are written
-    (smudge); agents are kept from `.git/config` (K-yazma-denetimi). Turn filters off here, as
-    `_no_filters` does for a look, if that changes."""
+    (smudge); agents are kept from `.git/config`: a write or a command that names it waits for
+    the user's word, and one that writes it unnamed has it put back after the command (the write
+    audit, `project_view.standing`). Turn filters off here, as `_no_filters` does for a look, if
+    that changes."""
     git, _folder = core.repository(project)
     # (Before git sees it: a leading "-" would be an option, and `check-ref-format` takes no "--".)
     if (
@@ -1056,9 +1059,9 @@ def reported(args: dict, project: Path) -> dict:
 
 
 def restore_at(project: Path, commit: str, rel: str) -> str | None:
-    """CL-329: a file of the working tree put back as `commit` holds it - through the repository's
-    own filters and line ends (`git restore --source`), the index left as it is - by the user's
-    click (Put back). None: done; else why not."""
+    """Put a file of the working tree back as `commit` holds it, by the user's click (Put back).
+    It goes through the repository's own filters and line ends (`git restore --source`); the index
+    is left as it is. None: done; else why not."""
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
         return "no such commit"
     try:

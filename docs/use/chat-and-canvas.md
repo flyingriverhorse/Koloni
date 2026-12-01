@@ -28,8 +28,19 @@ Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator,
 message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the
 agent's words: under a small "What it did · from
 KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
-tests failed · exit 1"), then the files it wrote and the test command it last ran. A long path is cut in
-its middle; point at it for the whole of it. Each **Talk** message is drawn as the chat draws an agent's -
+tests failed · exit 1"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
+it last ran. A long path is cut in its middle; point at it for the whole of it. **✓ tests passed**, with its tick,
+is said only of a run KOLONİ could read as the whole suite - a tests folder given to the runner (`pytest tests`,
+`unittest discover -s tests`) counts as the whole suite. A run that picked particular tests - by name, by file,
+with `-k` - says so: **picked tests passed**, with no tick, "on the tests it picked" beside its command. A test
+command it could not read (`coverage run -m pytest`, `echo pytest`, a command with a comment or on several lines)
+is said to have passed, muted and with no tick: **a test command passed**. A failed run is always said - also
+when a later command it cannot read passed. A key in the command is not shown. It is
+KOLONİ's own count, kept with the message apart from the report's words, and shown only where KOLONİ made one: a
+line in a report that only reads like it is the agent's words, shown as the rest of its report. In the same way a
+message is drawn "from KOLONİ", with its part handed on as data folded under its label, only where KOLONİ wrote
+it (a request or an answer between teams that did not reach the one it was for): an agent's message written in
+those words is its own. Each **Talk** message is drawn as the chat draws an agent's -
 numbered steps, code and fenced blocks -, and a long one shows its first 12 lines, with **Show all** and
 **Show less**.
 
@@ -240,7 +251,9 @@ and, in the chat, the Orchestrator's name over its turn. No agent's window opens
 - **What it did**, told in a few plain steps. Reads in a row are one step ("Looked around — read 6 files,
   searched 1 time"), and so are edits ("Changed a.py +17 −1") and commands ("Ran the tests — passed").
   Each step shows what the agent said before it. Unfold a step to see its files or its
-  commands, with **Stop** on one that runs. While something waits for you, it is the last step, with its
+  commands, with **Stop** on one that runs: a server with all it started; since 0.1.11 any command that runs to
+  its end too - it ends alone, its agent is told you stopped it and goes on (**Stop** on the turn ends the whole
+  turn); a CLI's own command, which ends that CLI's turn. While something waits for you, it is the last step, with its
   card;
 - its **Changes**, **Earlier work** and **Sub-agents**;
 - **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** and

@@ -403,6 +403,12 @@ COMMAND_LATER = (
 COMMAND_ENDED = (
     "KOLONİ: your background command {id} ended ({status}); what it printed is its call's result."
 )
+# ...and where it asked to be told of a silence (`quiet_minutes`): once per silent spell.
+COMMAND_QUIET = (
+    "KOLONİ: your background command {id} has printed nothing for {minutes} minute{s} and still "
+    'runs. Read it with command_output(id="{id}"), stop it with stop_command if it hangs or waits '
+    "for input, or let it run: you are told again only after it prints more."
+)
 COMMANDS_FULL = (
     "{n} of your commands run in the background already ({ids}), as many as this chat lets "
     "work at once: wait for one to end, or stop one with stop_command"

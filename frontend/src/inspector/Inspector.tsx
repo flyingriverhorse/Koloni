@@ -39,7 +39,7 @@ import type {
   Team,
   ToolCall,
 } from '../api/types'
-import { commandSeconds, commandStatus, placeLabel, TONE_COLOR } from '../commands/commandStatus'
+import { commandSeconds, commandStatus, placeLabel, timeLimit, TONE_COLOR } from '../commands/commandStatus'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import { CommandRow } from '../commands/CommandRow'
 import { TOOL_STATUS, ToolRow } from '../chat/ToolRow'
@@ -559,7 +559,7 @@ function commandPanel({ kind, command, roleOf, onClose, renderCommandApproval }:
           <dt>Duration</dt>
           <dd className="mono">{seconds === null ? '—' : `${seconds}s`}</dd>
           <dt>Time limit</dt>
-          <dd className="mono">{command.timeout_seconds}s</dd>
+          <dd className="mono">{timeLimit(command)}</dd>
         </dl>
         {command.status === 'proposed' && renderCommandApproval?.(command)}
         {command.output !== '' && <pre className="mono insp-output">{command.output}</pre>}

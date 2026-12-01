@@ -70,6 +70,8 @@ class Script:
     start_failure: str | None = None  # reported after exit, like docker run exiting 125
     linger: bool = False  # the process exits but its output stream never ends
     writes: dict[str, str] = field(default_factory=dict)  # files it writes as it starts, by cwd
+    # (a Gate, a chunk): after `chunks`, each printed once its gate is released
+    later: list = field(default_factory=list)
 
 
 class ScriptedCommand:
@@ -81,6 +83,10 @@ class ScriptedCommand:
 
     async def __aiter__(self):
         for chunk in self._script.chunks:
+            yield chunk
+        for gate, chunk in self._script.later:
+            while not gate.released and not self._killed:
+                await asyncio.sleep(0.005)
             yield chunk
         hold = self._script.hold
         while hold is not None and not hold.released and not self._killed:

@@ -1,5 +1,5 @@
-"""Source Control (0.1.11): the repository's stashes - what is set aside, set something aside, bring
-one back, drop one. Part of `app.git`.
+"""The repository's stashes: what is set aside, set something aside, bring one back, drop one.
+Part of `app.git`.
 
 A stash never leaves the machine. Bringing one back may meet a conflict, which git says and
 `state` then lists; dropping one throws work away for good, so a stash is dropped by the commit it

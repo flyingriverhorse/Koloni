@@ -1,5 +1,5 @@
-"""Source Control (0.1.11): the user's own fetch, pull and push of the project's repository, from
-KOLONİ's page. Part of `app.git`.
+"""The user's own fetch, pull and push of the project's repository, from KOLONİ's page.
+Part of `app.git`.
 
 Each is what the user would type in a terminal - `git fetch`, `git pull --ff-only`, `git push` - run
 as they would run it: their remote, their credentials, their hooks. Not an agent's push: that one is
@@ -44,6 +44,7 @@ def _head_branch(project: Path, git: str) -> str:
 
 
 def _setting(project: Path, git: str, key: str) -> str:
+    """The value of a git setting (`config --get`); "" where it is not set."""
     code, out, _said = core._in(project, git, "config", "--get", key)
     return out.decode("utf-8", "replace").strip() if code == 0 else ""
 
@@ -75,11 +76,11 @@ def _default(project: Path, git: str, remote: str) -> str:
 
 def target(project: Path) -> dict:
     """Where a push of the branch HEAD is on would go: `branch`, the `remote` and the branch
-    `to` there - its upstream; where it has none, a branch of its own name on "origin" (or on
-    the one remote there is), and `publish` True: it is not there yet. `protected`: `to` is
-    main, master or that remote's default branch. `elsewhere`: not where a plain `git push`
-    would send it without being told - an upstream of another name (git refuses that push), or
-    a remote the repository's settings name for pushes (`branch.<name>.pushRemote`,
+    `to` there - its upstream; where it has none, a branch of its own name on "origin" (or, with
+    no remote called origin, on the first remote listed), and `publish` True: it is not there yet.
+    `protected`: `to` is main, master or that remote's default branch. `elsewhere`: not where a
+    plain `git push` would send it without being told - an upstream of another name (git refuses
+    that push), or a remote the repository's settings name for pushes (`branch.<name>.pushRemote`,
     `remote.pushDefault`: the branch goes there by its own name). Each of the three is the
     caller's to ask about. Refused where HEAD is on no branch or the repository has no remote.
     shortcut: a remote whose default branch the repository does not know (no

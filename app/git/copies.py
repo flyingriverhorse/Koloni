@@ -1,5 +1,9 @@
-"""A branch's worktree for an agent and the snapshot of the user's folder it starts from (W-1),
-KOLONİ's own commit in it, and what git ignores or lists for a copy. Part of `app.git`."""
+"""A branch's worktree for an agent, and what git ignores or lists for a copy.
+The worktree is on a branch of KOLONİ's naming (`koloni/<name>`, `branch_name`, `task_branch`),
+made from a snapshot of the user's folder as it is, opened again where an agent goes on, and
+forgotten by git once its folder is gone; KOLONİ's own commit of the agents' work in it. Part of
+`app.git`.
+"""
 
 import contextlib
 import os
@@ -18,11 +22,11 @@ IGNORED_AT_ONCE = 200
 
 
 def ignored(project: Path, paths: list[str], above: bool = False) -> set[str]:
-    """B-189: those of `paths` (relative to the project, as given) its git leaves out by
-    .gitignore - git's own `check-ignore`, a look as `look` takes one: read only, no program
-    of the repository's run. A tracked file is never one (git's rule). Empty where the
-    project shows no git or git does not answer: nothing is left out then. `above`: in a
-    subfolder of a repository too (`_above`), as for a copy made of what git tracks."""
+    """Those of `paths` (relative to the project, as given) that its git leaves out by .gitignore.
+    That is git's own `check-ignore`, a look as `look` takes one: read only, no program of the
+    repository's run. A tracked file is never one (git's rule). Empty where the project shows no
+    git or git does not answer: nothing is left out then. `above`: in a subfolder of a repository
+    too (`_above`), as for a copy made of what git tracks."""
     # (Not `--literal-pathspecs`, which check-ignore refuses: a name that starts with `:`,
     # pathspec magic to it, is not asked - so not left out.)
     asked = {path.replace("\\", "/"): path for path in paths if not path.startswith(":")}
@@ -60,12 +64,11 @@ def ignored(project: Path, paths: list[str], above: bool = False) -> set[str]:
 
 
 def listed(project: Path) -> list[str] | None:
-    """What a working copy of a project too big to copy whole holds (`copies.make`), where it is
-    in a git repository (`_above`): the files git tracks and those it does not ignore
-    (`ls-files`, started in the project: relative to it, and only below it) - a submodule, or a
-    repository inside, by its folder. None where it shows no git or git does not answer: no
-    copy is made then, as before. A look as `look` takes one: read only, no hook, filter or
-    fetch of the repository's."""
+    """What a working copy of a project too big to copy whole holds (`copies.make`), in git.
+    That is the files git tracks and those it does not ignore (`ls-files`, started in the project:
+    relative to it, and only below it) in a repository (`_above`); a submodule, or a repository
+    inside, by its folder. None where it shows no git or git does not answer: no copy is made then.
+    A look as `look` takes one: read only, no hook, filter or fetch of the repository's."""
     try:
         git = core._above(project, core.SHORT_SECONDS)
         code, out, _said = core._in(
@@ -122,9 +125,10 @@ def branch_name(said: str) -> str:
 
 
 def task_branch(title: str, task_id: str) -> str:
-    """A task's branch name: its title's and 4 of its id's (R165), as `branch_name` leaves it -
-    "task" where the title holds a secret KOLONİ checks (any case, or spelt as a name) or one's
-    shape: a name is pushed. shortcut: a secret's head alone is not seen; look if titles hold it."""
+    """A task's branch name: its title's, as `branch_name` leaves it, and 4 characters of its id's.
+    The title's part is "task" where the title has no letter or digit, or holds a secret KOLONİ
+    checks (any case, or spelt as a name) or one's shape: a name is pushed.
+    shortcut: a secret's head alone is not seen; look if titles hold it."""
     from app.shell import secret_set  # (here: it reads app.shell.commands, which reads this module)
 
     said, slug = title.casefold(), core._slugged(title)

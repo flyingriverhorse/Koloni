@@ -1,3 +1,8 @@
+"""Write the app's OpenAPI document as JSON to the path given as the first argument.
+The app is made on a temporary runtime folder, so the user's runtime folder (their database)
+is not touched. The keys are sorted, so the same API gives the same file.
+"""
+
 import json
 import sys
 import tempfile

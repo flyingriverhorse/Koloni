@@ -454,7 +454,12 @@ class ProofLaterMixin:
             log.warning("run %s: the suite gone on not held to green: %r", check.run_id, exc)
             green = []
 
+        told: list[bool] = []  # (said once, whatever fails after: `_coverage_later` below)
+
         def said(more: list[Row]) -> None:
+            if told:
+                return
+            told.append(True)
             more = [*green, *more, *check.after]
             try:
                 held.rows.extend(more)  # (its Checked section not yet written: there)
@@ -463,8 +468,15 @@ class ProofLaterMixin:
                 log.warning("run %s: the tests gone on after it not said: %r", check.run_id, exc)
 
         # (S9: its coverage report, read as it ends - off the loop, said with it)
-        if not self._coverage_later(ctx, held, run, said):
-            said([])
+        try:
+            reading = self._coverage_later(ctx, held, run, said, ended)
+        except Exception as exc:  # (its look at the folder failed: the run's own row is said)
+            log.warning(
+                "run %s: the suite gone on had its coverage not read: %r", check.run_id, exc
+            )
+            reading = False
+        if not reading:
+            said([])  # (where it was said already, nothing again)
 
     def _green_later(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ended: Row

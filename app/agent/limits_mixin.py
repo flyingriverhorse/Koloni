@@ -637,11 +637,13 @@ class LimitsMixin:
     def _progress_due(self: "AgentRunner", run_id: str) -> None:
         """`_progress`'s minutes are up: the turn stops as one over its budget does, failed with
         why - unless it is not idle, and its clock starts again: it waits for the user
-        (`_waits_for_user`), a command of it runs or a model step is under way (they have time
-        limits of their own), an agent below the Orchestrator took a step of its work (not of an
-        answer to a message: an exchange of messages alone does not keep it going -
-        `_worked_below`), or within those minutes a file of it changed (a native CLI's own edits
-        too, on record as they are seen) or an agent of it finished."""
+        (`_waits_for_user`), a command of it runs or a model step is under way (0.1.11: a command
+        has no time limit unless the user set one - the turn's hours' ceiling ends one that
+        hangs), a test run of its end check is at work or waits for the machine or for a copy
+        another of KOLONİ's runs holds (`checking`), an agent below the Orchestrator took a step of
+        its work (not of an answer to a message: an exchange of messages alone does not keep it
+        going - `_worked_below`), or within those minutes a file of it changed (a native CLI's own
+        edits too, on record as they are seen) or an agent of it finished."""
         with self._factory() as session:
             minutes = away.unattended(session)[0]
             if session.get(Run, run_id) is None:
@@ -649,6 +651,7 @@ class LimitsMixin:
             since = now() - timedelta(minutes=minutes)
             busy = (
                 self._waits_for_user(session, run_id)
+                or self.checking(run_id)
                 or (self._worked_below.get(run_id, since) > since)
                 or any(
                     session.scalar(query.limit(1)) is not None
