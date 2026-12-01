@@ -129,10 +129,10 @@ a test command of its own - the one you set on the project map, or one the Orche
 take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
 temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
 the order given - file by file as Take in brings it, a file two of them changed merged line by line;
-what Take in leaves out or refuses (a file holding a secret given in the turn, a link out of the
-copy) is not brought, and named - and runs the project's test commands there, as `run_checks` runs
-them (one the Orchestrator named, or one that would run a program an agent wrote, on its card below
-Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
+what Take in leaves out or refuses (a file holding a secret given in the turn - whatever its encoding
+or size, or in its name -, a link out of the copy) is not brought, and named - and runs the project's
+test commands there, as `run_checks` runs them (one the Orchestrator named, or one that would run a
+program an agent wrote, on its card below Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
 the end of the failing output), `TOGETHER: conflict` (the file and the agents whose lines clash:
 nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
 brought, a file that could not be read, a command not run, a command that is not
