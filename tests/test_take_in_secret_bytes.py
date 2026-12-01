@@ -4,6 +4,7 @@ diff of it, and Apply neither writes it into the project nor records it. Looked 
 bytes (UTF-8 and UTF-16) and in its path (`merge._secret_in`); a file that cannot be read while
 there are secrets to look for is held too."""
 
+import contextlib
 import json
 import pathlib
 import types
@@ -136,3 +137,62 @@ def test_an_unreadable_file_is_no_secret_where_there_is_none(copy, monkeypatch):
 def test_a_folder_whose_name_holds_the_secret(copy):
     assert merge._secret_in(copy, f"dir-{SECRET}")
     assert not merge._secret_in(copy, "keep.txt")
+
+
+# --- the file changes between the read that is shown or recorded and the look for a secret ----
+
+HOLDS = ("K=" + SECRET + "\n").encode("utf-8")
+
+
+def test_the_card_looks_in_the_very_text_it_shows(copy, monkeypatch):
+    """Read with the secret for the diff, clean by the time it is looked at again: refused."""
+    target, real = copy.root / "plain.txt", merge._secret_in
+    target.write_bytes(HOLDS)
+
+    def later(*args, **kwargs):  # (another writer's turn comes between the two reads)
+        target.write_bytes(b"hello\n")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(merge, "_secret_in", later)
+    card = merge._merge_file(copy, "plain.txt")
+    assert card is not None and card["state"] == "refused" and card["diff"] is None, card
+
+
+def test_apply_records_only_text_it_looked_in(copy, monkeypatch):
+    """Clean when it is looked at, written with the secret just after: what goes on record is
+    the text that was looked in, never the later one."""
+    import app.agent
+
+    target, real, went = copy.root / "plain.txt", merge._secret_in, []
+
+    def earlier(*args, **kwargs):
+        found = real(*args, **kwargs)
+        target.write_bytes(HOLDS)
+        return found
+
+    class Session:
+        def scalars(self, _statement):
+            return []
+
+        def commit(self):
+            pass
+
+    class Runner:
+        bus = types.SimpleNamespace(emit=lambda *a, **k: None)
+        _copies: dict = {}
+
+        @contextlib.contextmanager
+        def _factory(self):
+            yield Session()
+
+        def _line_of(self, agent_id):
+            return [agent_id]
+
+        def _apply_text(self, _session, _ctx, _ws, _path, _rows, texts, *_more):
+            went.append(texts[1] or "")
+            return None, []
+
+    monkeypatch.setattr(app.agent, "_secret_in", earlier)
+    ctx = types.SimpleNamespace(agent_id="agent1", run_id="run1", cid="c1")
+    said = AgentRunner._apply_file(Runner(), ctx, copy, Workspace(copy.project), "plain.txt")
+    assert not [one for one in went if SECRET in one], (said, went)

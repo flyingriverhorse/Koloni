@@ -238,7 +238,7 @@ def _merge_file(
         return None
     kind, state = found
     # (Its text is not shown, nor taken: it would be on record whole - slice 91.)
-    held = path in copy.secret_held or _secret_in(copy, path)
+    held = path in copy.secret_held or _secret_in(copy, path, seen=after)
     if held:
         state = "refused"
     diff = added = removed = None
@@ -507,13 +507,14 @@ def _secret_forms(copy: copies.Copy, every: bool = True) -> list[bytes]:
     return [form for one in known if one for form in (one.encode("utf-8"), one.encode("utf-16-le"))]
 
 
-def _secret_in(copy: copies.Copy, path: str, every: bool = False) -> bool:
+def _secret_in(copy: copies.Copy, path: str, every: bool = False, seen: str | None = None) -> bool:
     """Whether a file of a copy holds a secret given in its turn (`Copy.secrets`; `every`: all
     KOLONİ checks - a branch's own commit) as UTF-8 or UTF-16 bytes, in a file of any text or size
-    or none, or in its name: it is not taken in, nor committed - git would keep it. Its name is
-    looked at first; a file that cannot be read while there is a secret to look for holds one."""
+    or none, or in its name: it is not taken in, nor committed - git would keep it. Its name, and
+    `seen` - its text as read already, to be shown or recorded -, are looked at first; a file that
+    cannot be read while there is a secret to look for holds one."""
     place, forms = copy.here(path), _secret_forms(copy, every)
-    if any(form in path.encode() for form in forms):
+    if any(form in path.encode() or form in (seen or "").encode() for form in forms):
         return True
     try:
         data = place.read_bytes() if forms and place and place.is_file() else b""
