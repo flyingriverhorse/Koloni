@@ -604,7 +604,7 @@ def preview_url(output: str, closed: set[int]) -> str | None:
 
 def longest_seconds(session) -> int | None:
     """The longest a command may take (the app's `longest_command`), in seconds: an agent's, and
-    KOLONİ's own test runs'. None (0.1.11, the default): no limit."""
+    KOLONİ's own test runs'. None (the default): no limit."""
     return app_settings(session).longest_command * 60 or None
 
 
@@ -1070,7 +1070,7 @@ class CommandRunner:
         )
 
     def stop(self, command_id: str) -> bool:
-        """Stop a command that keeps running, or one running to its end (0.1.11: its row's), with
+        """Stop a command that keeps running, or one running to its end (its row's), with
         what it started; False if none does."""
         serving = self._serving.get(command_id)
         if serving is None:

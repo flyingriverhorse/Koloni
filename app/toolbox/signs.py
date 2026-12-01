@@ -4,10 +4,10 @@ the call failing the same way (a failed call, or a command that exited other tha
 a reading call returning the same. What differs every time in an error does not tell two
 failures apart: a clock time, a duration, a process number (`_NOISE`); every other digit
 does - another test, another count, another exit code is another failure. A change of the
-agent's own that went on record (0.1.11: not a sibling's), a command of the agent's that
+agent's own that went on record (not a sibling's), a command of the agent's that
 succeeded, a sub-agent opened or a message sent starts every count again: something moved, and
 trying again is a new try. What is counted is a fact, said as one; nothing here judges. An
-agent going round in circles (`going_round`) - every agent since 0.1.11, the Orchestrator,
+agent going round in circles (`going_round`) - every agent, the Orchestrator,
 which counts no steps, and each sub-agent - is told once, then stopped: the same failure
 STOP_AT times, or IDLE_STOP calls in a row that each repeat a call with the result it had since
 something last moved. For that count less moves (`moved`): a change of its own on record, an

@@ -225,7 +225,7 @@ def _runs_in(part: dict | None, runs: list) -> list:
 
 def _test_said(part: dict | None, runs: list) -> str:
     """A part's test command (with `edited`) as an agent is told it: what the one list runs in its
-    folder (slice 3b), else the user's "no test" there, or none known."""
+    folder, else the user's "no test" there, or none known."""
     if here := _runs_in(part, runs):
         return ", ".join(_quoted(run.command) for run in here)
     return "none" if part is not None and part["edited"] and not part["test"] else "none known"

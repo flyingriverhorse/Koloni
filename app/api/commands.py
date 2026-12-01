@@ -135,8 +135,8 @@ async def reject(command_id: str, request: Request, session: Session = Depends(g
     dependencies=[Depends(require_own_origin)],
 )
 async def stop(command_id: str, request: Request, session: Session = Depends(get_session)):
-    """Stop a command that keeps running (a dev server), with every process it started - or,
-    0.1.11, one an agent runs to its end, alone: its agent is told and goes on (`Foreground`).
+    """Stop a command that keeps running (a dev server), with every process it started - or
+    one an agent runs to its end, alone: its agent is told and goes on (`Foreground`).
     The user's, from the app's own page: answered at once, "killed" follows on its record.
     One a CLI runs with its own tool ends that CLI's turn."""
     command = session.get(Command, command_id)

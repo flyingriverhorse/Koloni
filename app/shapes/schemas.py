@@ -4598,7 +4598,7 @@ SnapshotOut.model_rebuild()  # (its cards are defined above)
 
 
 class LocalServerIn(BaseModel):
-    """The model server on this machine, as the Models page sets it (slice 64): the program
+    """The model server on this machine, as the Models page sets it: the program
     and its arguments, one by one - never a line for a shell."""
 
     executable: str = Field(min_length=1, max_length=4096)
