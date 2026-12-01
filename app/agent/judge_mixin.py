@@ -170,18 +170,19 @@ class JudgeMixin:
         asked_anyway: bool = False,
     ) -> tuple[str, dict | None]:
         """`reason`, why `command` (run in `cwd`, as `with_cwd` judges it) waits for the user,
-        checked first against the user's own words where the project says so - a question of
-        Full auto's judge's (`AppSettings.full_auto_judge`, and `judge.words_on` for its model):
+        checked first against the user's own words where the app's Full auto judge asks it
+        (`AppSettings.full_auto_judge` and `judge_words`, and `judge.words_on` for its model):
         ("", record) - a line of theirs names it, and it runs with no card, that line on its
         record; (reason, record) - the check found none, and its card says so, or (record
         "refuse") a sentence of theirs forbids it, and it is neither asked nor run;
         (reason, None) - not checked: no reason, one asked at every level (`asked_anyway`,
         `harm_class` other than "soft"), a side of a comparison, a turn that is neither a
-        watched Full auto turn nor a job's at Full auto (`_away_full_auto`), the check off - or
-        its judge model not measured, nor the project's old choice "judge" (`judge.words_on`) -
-        or stood aside for the turn (`_stood_aside`), no project, the turn over its token limit,
-        no judge model (`judge_pick`), no room on its provider, the user's words changed again
-        while it was asked twice (`_judging`), or any failure.
+        watched Full auto turn nor a job's at Full auto (`_away_full_auto`), the app's judge or
+        words check off, or its judge model not measured and the older choice "judge" not
+        made (`judge.words_on`), the check stood aside for the turn (`_stood_aside`), no
+        project, a line that keeps its card in a job or the chat gone from (`_away_holds`), the
+        turn over its token limit, no judge model (`judge_pick`), no room on its provider, the
+        user's words changed again while it was asked twice (`_judging`), or any failure.
         What it reads: the user's preferences, this project's rules as saved (the column - never
         the folder's `.koloni/rules.md`, which a pull or a script may change), and their own
         messages in this chat (`Run.by_user`) - in a job whose night runs, in the chat the user
@@ -320,14 +321,16 @@ class JudgeMixin:
         project: Project,
         night: bool = False,
     ) -> Callable[[], tuple[Ctx, str | None] | None] | None:
-        """Whom the check of the user's words asks in `ctx`'s turn, the project's box on:
-        None where no judge model may be asked it - none to pick (`judge_pick`: the user's Judge
-        model, else the Fast tier's first) or its check not live (`judge.words_on`) -; else what
+        """Whom the check of the user's words asks in `ctx`'s turn. None where no judge model
+        may be asked it: none to pick (`judge_pick`: the user's Judge model, else the Fast tier's
+        first) or its check not live (`judge.words_on`: the app's `judge_words` on, and the
+        model measured as it runs - not one asked only because the chosen one is down - or the
+        older choice "judge" of `full_auto_check` made). Else what
         asks it, looked at as it is called (`_judging` looks at its cache first): the model as
-        `ctx` asks it and how its provider runs (`_on`), or None - the turn over its token limit,
-        or no room on its provider. `_judging`'s, and a job's push's (`_words_ask`, `night`: the
-        night's own question, live too where that model passed its measurement -
-        `judge.NIGHT_MEASURED` -, the box not needed)."""
+        `ctx` asks it and how its provider runs (`_on`), or None - the turn over its token
+        limit (the app's), or no room on its provider. For `_judging`, and for a job's push
+        (`_words_ask`, `night`: the night's own question, live too where that model passed its
+        measurement, `judge.NIGHT_MEASURED`, with `judge_words` not needed)."""
         chosen = judge_chosen(session)
         fast = judge_pick(
             session,
@@ -393,10 +396,12 @@ class JudgeMixin:
     def _words_read(
         self: "AgentRunner", session, ctx: Ctx, project: Project
     ) -> tuple[dict[str, list[str]], str, list[str]]:
-        """What a judge reads of the user's words in `ctx`'s turn (`_users_said`, the project's
-        rules as saved; a job's: the chat the user went away from - never its task's own words),
-        their digest (how each turn ended too), and the messages a run may rest on. The check of
-        words' and Full auto's judge's."""
+        """What a judge reads of the user's words in `ctx`'s turn (`_users_said`: the user's
+        preferences, the project's rules as saved and their messages), their digest, and the
+        messages a run may rest on. The digest covers which turns give leave too, so a turn that
+        ended differently since changes it. In a job whose night runs, the chat read is the one
+        the user went away from, never the job's own task text. Read by the check of the user's
+        words and by Full auto's judge."""
         night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
         cid = night.conversation_id if night else ctx.cid
         texts, leave = self._users_said(session, cid, project.rules)

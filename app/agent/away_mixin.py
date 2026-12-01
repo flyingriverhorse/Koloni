@@ -237,12 +237,16 @@ class AwayMixin(AwayBranchMixin):
     def _parker(
         self: "AgentRunner", ctx: Ctx, make: Callable[[], Awaitable[Workspace]] | None
     ) -> Callable[[str], Awaitable[str]] | None:
-        """How a command's card of a job is parked while its night runs - read at each card, so
-        I'm back, Stop all or the night's end make the next card the user's again. None
-        elsewhere: a turn they watch, a To-do task's, KOLONİ's own commands. Parking
-        makes the job's copy first (`make`: the command's own `where`; a CLI's is made), which is
-        kept for the morning (`_set_aside`), writes the record (`parked.park`) and says what the
-        agent is told."""
+        """How a command's card in a job is parked for the morning while its night runs: the
+        coroutine that parks it, given the command's id. It is None where the card is the
+        user's: the turn is no job's (one the user watches, a To-do task's), or its night does
+        not run (it ended, or the user is back). This is read at each card, so I'm back, Stop all
+        or the night's end make the next card the user's again. KOLONİ's own run of a test line
+        the Orchestrator named gets one too (`_tests_judged`: not the user's own line nor an
+        approved CI line). Callers also take a parker as "this job's night runs".
+        Parking makes the job's copy first where `make` is given (the command's own `where`; a
+        CLI's command and a test line give none), which is kept for the morning (`_set_aside`),
+        writes the record (`parked.park`) and returns what the agent is told (`parked.said`)."""
         if ctx.run_id not in self._away_jobs:
             return None
         with self._factory() as session:
@@ -383,9 +387,11 @@ class AwayMixin(AwayBranchMixin):
         return await asyncio.to_thread(self._work_moved, row, root, copy, merge)
 
     def _mark_moved(self: "AgentRunner", copy: copies.Copy, now: tuple[dict, dict]) -> None:
-        """The job's turn is over (`_set_aside`): each row parked in its copy whose work is not
-        what it is now (`now`: its changes and its left-out folders, looked at off the loop by
-        `_look_aside`) is marked so - the list says `WROTE_SINCE` before Run is clicked."""
+        """Marks as moved each row parked in `copy` that is not decided nor gone on and whose
+        recorded work differs from `now` (its changes and its left-out folders, looked at off the
+        loop by `_look_aside`), as the job's turn is over (`_set_aside`). The list then closes
+        its Run with `WROTE_SINCE` before Run is clicked - not for a line that runs none of the
+        project's code."""
         now_work, now_left = now
         with self._factory() as session:
             for row in session.scalars(
@@ -473,16 +479,20 @@ class AwayMixin(AwayBranchMixin):
             self._typing_at[question_id] = asyncio.get_running_loop().time()
 
     def cut(self: "AgentRunner", run_id: str, why: str) -> None:
-        """Stop a job's turn as Stop does, its copy kept (`execute`), with why on record: its
-        night stopped (`away.stop`)."""
+        """Stops turn `run_id` as Stop does, its copy kept (`execute`), with `why` on record as
+        what ended it - its night stopped (`away.stop`) or its job's own time is up. Nothing
+        where the turn is not running or was cut already."""
         task = self._tasks.get(run_id)
         if task is not None and run_id not in self._away_cut:
             self._away_cut[run_id] = why
             task.cancel()
 
     def _hold_to_away(self: "AgentRunner", ctx: Ctx) -> None:
-        """Before a model step, or a CLI, of a job while the user is away: past the night's
-        time, or over its money, the night stops here - this job's turn with it."""
+        """Called before a model step, or a CLI, of a job's turn (`_away_jobs`). Where the
+        night's time is past or its money spent (`away.over`), the night stops (`away.stop`),
+        this job's turn with it; where the job has worked its ceiling's hours (`away.job_over`),
+        in its night or in its going-on turn, only this job's turn is cut (`cut`). Either way
+        the turn is cancelled here. Nothing for a turn that is no job's."""
         if ctx.run_id not in self._away_jobs:
             return
         with self._factory() as session:
@@ -541,9 +551,12 @@ class AwayMixin(AwayBranchMixin):
         `plain` runs in `cwd` (run_command's), as `with_cwd` judges it. `scratch_of`: the
         folder the command runs in, where a delete only in its scratch is no harm to ask about
         in a turn the user watches; None, not a copy's nor a CLI's own.
-        A job's at Full auto: of these, a plain delete or throw-away in its own copy is put to
-        Full auto's judge after (`RiskJudgeMixin._risk_takes`) - "fine" runs, any other answer
-        parks it; the rest of this list is parked as it is."""
+        A job at Full auto does not always park what this says: where the line is a plain
+        single line that Full auto's judge takes (`RiskJudgeMixin._risk_takes`,
+        `risk_judge.judges`) and runs in the job's own copy, it is put to that judge after -
+        "fine" runs; "risky", no answer, or the judge off parks it. Any other reason
+        (`runs_another`, `installs`, whatever the judge does not take) and a copy's reasons are
+        always parked."""
         command = with_cwd(plain, cwd)
         if ctx.run_id in self._sides:
             # shortcut: not an install in a shell or a wrapper (`cmd /c npm i`), which
@@ -864,10 +877,14 @@ class AwayMixin(AwayBranchMixin):
         opened: dict[str, copies.Copy],
         names: list[str],
     ) -> tuple[str, str]:
-        """One Run of the morning: what it said, and how it ended - "ran", "timed_out",
-        "stopped", or "not_run": its Run closed now, or where it would run moved since, a place
-        kept out, the file it runs changed since it was parked. The secrets held
-        back from it go into `names`, not into what it said."""
+        """One Run of the morning: (what it said, how it ended). The end is "ran"; "timed_out"
+        or "stopped" where the command was cut; or "not_run": its Run is closed now, or where
+        it would run moved since (its copy gone, taken in or not openable), a place kept out,
+        the file it runs changed since it was parked (`_file_moved`), the command's record is
+        gone, or the command was refused (a program an agent wrote) or failed to start. It runs
+        in its kept copy where one is left, else in the project, with its recorded time limit
+        held to the app's Longest command as it is now, where one is set. The secrets held back
+        from it go into `names`, not into what it said."""
         cwd = row.data.get("cwd") or "."
         if place == "gone" or merge is None and place == "copy":
             return parked.GONE, "not_run"
