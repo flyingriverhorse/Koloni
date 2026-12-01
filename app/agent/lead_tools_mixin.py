@@ -369,7 +369,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
     # --- Task 10: note_decision --------------------------------------------------------------
 
     def _note_decision(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
-        """The note_decision tool: a row of Decided for you (`app.decisions`) - who and when
+        """The note_decision tool: a row of Decided for you (`app.nights.decisions`) - who and when
         KOLONİ's, what and why the Orchestrator's words, masked, on one line, cut at LINE_MOST.
         ToolError for a missing `what` or `why`, and past NOTED_MOST a turn. It only adds:
         nothing here changes or deletes a row, and the row changes nothing by itself; its OK and

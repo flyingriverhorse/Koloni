@@ -59,9 +59,9 @@ class Clash(Exception):
 
 class Brought(NamedTuple):
     """What of one agent's work went into the temporary copy.
-    That is how many files, the paths held back (`held`: a file Take in refuses, one with no
-    file on one side, or one holding a secret; files Take in leaves out are skipped and not
-    listed), and each clash - (path, who, why)."""
+    That is how many files, the paths held back (`held`: a file Take in refuses, one a link
+    leads out of in the agent's copy or the temporary one, or one holding a secret; files Take
+    in leaves out are skipped and not listed), and each clash - (path, who, why)."""
 
     files: int
     held: list[str]

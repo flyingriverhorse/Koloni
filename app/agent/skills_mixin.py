@@ -1,4 +1,4 @@
-"""Skills (`app.skills`) in `AgentRunner`: which an agent is given and told of.
+"""Skills (`app.extensions.skills`) in `AgentRunner`: which an agent is given and told of.
 `SkillsMixin` also holds the tools use_skill, run_skill_script and add_skill, and the user's
 waiting word on a skill, an outside folder or a new role (`asks_skill`, `asks_outside`,
 `decide_role`).

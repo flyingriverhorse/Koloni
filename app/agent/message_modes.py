@@ -93,7 +93,7 @@ async def left(
     turn is not over before every one is). Its note and the turn it may start each count to the
     turn's messages (`_within_limit`): room for both, or it is refused now. "now" for a CLI's
     running turn is steered instead (`_steer_message`). What the sender gets back is "succeeded"
-    and the text of `LEFT_AT_WORK` or `LEFT_NOW`, whether the receiver is at work or not."""
+    and the text of `LEFT_AT_WORK` where the receiver is at work, else `LEFT_NOW`."""
     if how == "now" and kind == "steer":  # (its CLI's turn, C2's outcome told)
         return await runner._steer_message(ctx, target, body, files)
     runner._within_limit(ctx, room=2)

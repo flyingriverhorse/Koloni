@@ -4,8 +4,8 @@
 (`_Transcript`), the watch over a copy (`_Watch`, `_Hold`), `TERMINAL`, `announce` /
 `announce_memory`, which tell the page what changed, and `sent_effort` (the thinking level a
 step's model is sent).
-A leaf: at run time it imports nothing else of `app.agent` (`app.clock` takes `TERMINAL` and
-`announce` at its top).
+A leaf: at run time it imports nothing else of `app.agent` (`app.nights.clock` takes
+`announce` from `app.agent` at its top).
 """
 
 import asyncio
@@ -125,8 +125,9 @@ class _GateRefused(ToolError):
 
 
 class _NobodyToAsk(ToolError):
-    """Refused where nobody can be asked - a night's job - or by the user's no to a path outside
-    the project; on record as denied, not as failed."""
+    """Refused where nobody can be asked (a night's job; a To-do task's chat, for a site), or by
+    the user's no on a card (a path outside the project, a secret, a site, an action on a page);
+    on record as denied, not as failed."""
 
 
 @dataclass
@@ -362,8 +363,9 @@ class _Watch:
     def koloni_under(self, name: str, arguments: str) -> str | None:
         """The call of the sub-agent a call of KOLONİ's own tool comes from, where its hook
         said it does (`USED_INSIDE`); None for the agent's own. Failing closed: one the hook
-        said is a sub-agent's is never the agent's own - with no such sub-agent seen,
-        `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer leaves it out).
+        said is a sub-agent's is never the agent's own - its use's sub-agent, else one at work,
+        else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer
+        leaves it out).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
         use_id = self.koloni_inside.pop(inside_key(name, arguments), None)

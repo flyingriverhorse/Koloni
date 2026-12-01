@@ -1,4 +1,4 @@
-"""The live try: under Test and review, once a turn, the last of the end check's steps.
+"""The live try: under Test and review, once a turn, the end check's step after the review.
 A command-line tool the turn changed that reads its arguments, under a plain name
 (`proof_try.cli_tools`), is run with `--help` alone; a big change of screens (`proof.BIG_LINES`
 / `proof.BIG_FILES` over ui files, the Reviewer's measure) is tried by the **Tester** like a
@@ -100,12 +100,12 @@ class TryMixin:
     """The live try of `AgentRunner`'s end gate: `--help` of a changed tool, the Tester's look."""
 
     async def _proof_try(self: "AgentRunner", ctx: Ctx, held: "Proof") -> str | None:
-        """The gate's last step: the live try, once a turn - after it, its rows stand.
+        """The gate's step after the review: the live try, once a turn - after it, its rows stand.
         It runs only where the turn's checks hold the review and a changed tool or a big change
-        of screens is there to try. Where the tests still fail, or nobody is watching the turn,
-        a note says it was not tried. Its problems - a `--help` that failed, the Tester's
-        blocking findings - come back as the text asking for a fix round (`TRY_TO_FIX`, the
-        problems fenced as data) while a round is left; None where there is nothing to ask."""
+        of screens is there to try. Where the tests still fail, or the turn is an Away job's
+        (`_away_now`), a note says it was not tried. Its problems - a `--help` that failed, the
+        Tester's blocking findings - come back as the text asking for a fix round (`TRY_TO_FIX`,
+        the problems fenced as data) while a round is left; None where there is nothing to ask."""
         mine = {id(one) for one in held.tried_rows}
         # (a try run_checks made is its answer's: the end tries for itself - `ChecksToolMixin`)
         held.rows = [one for one in held.rows if one["kind"] != "try" or id(one) in mine]
@@ -180,10 +180,10 @@ class TryMixin:
         """One line of the try, as an agent's command is judged (asked below Full auto where it
         would be): its exit code, output, how it ended - or why it did not run.
         The result is (exit code, output, how it ended, why not): the last is None where the
-        command ran to an end of its own (`RAN_TO_AN_END`), "declined on its card" where the
-        user said no, else the reason it did not run. A refusal of the gate is such a reason, and
-        the call is marked denied. A Stop closes its command, marks its call interrupted and
-        propagates."""
+        run ended in a way the try judges (`RAN_TO_AN_END`: it exited, hit its time limit, or
+        runs on as a server), "declined on its card" where the user said no, else the reason it
+        did not run. A refusal of the gate is such a reason, and the call is marked denied. A
+        Stop closes its command, marks its call interrupted and propagates."""
         call_id = self._try_call(
             ctx, {"command": line, **({"cwd": more["cwd"]} if more.get("cwd", ".") != "." else {})}
         )
@@ -225,7 +225,7 @@ class TryMixin:
         """A command-line tool the turn changed, one that reads its arguments: `--help` alone
         (failed where it does not end well). Never a plain run - a script's work (a deploy, a
         sync) is not KOLONİ's to start. The rows: a note where it did not run, passed for exit
-        0 (with the lines it printed), failed for another exit or one that did not end in
+        0 (with how many lines it printed), failed for another exit or one that did not end in
         `HELP_SECONDS`."""
         line = f"{base} --help"
         code, output, ended, why = await self._try_run(ctx, ws, line, HELP_SECONDS)
@@ -362,10 +362,11 @@ class TryMixin:
     @staticmethod
     def _try_said(look, url: str) -> tuple[list[Row], list[str]]:
         """The Tester's rows - its verdict, each finding - and its blocking findings.
-        Where the Tester did not run, a not-run row; where it gave no verdict or no findings, a
-        note and no problems. Else the verdict row is failed when any finding is blocking,
-        passed for a MERGE verdict, a note otherwise; each finding is a note marked Blocking or
-        Suggestion. The second item is the blocking findings, as "what (kind, Tester)"."""
+        Where the Tester did not run, a not-run row; where it gave no verdict or its `findings`
+        is None, a note and no problems. Else the verdict row is failed when any finding is
+        blocking, passed for a MERGE verdict, a note otherwise; each finding is a note marked
+        Blocking or Suggestion. The second item is the blocking findings, as "what (kind,
+        Tester)"."""
         if look.not_run is not None:
             return [proof.row("try", "not_run", NOT_TRIED.format(why=look.not_run))], []
         if look.verdict is None or look.findings is None:

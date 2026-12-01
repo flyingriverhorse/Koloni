@@ -1,9 +1,10 @@
 """Ask for a test when a turn changed source and added none, and say what came of it.
 A turn that changed source and no test is asked, once, for a test - for a bug fix, one that
 fails without the fix first - or one line of why none can be written; and its Checked section
-names the tests it added, a test it removed, or that line. `TestAskMixin._proof_test_ask` is the
-gate's last step: after the project's tests and the review, so that no check of KOLONİ's own ever
-waits behind this nudge - an answer to a nudge with no tool call ends the turn."""
+names the tests it added, a test it removed, or that line. `TestAskMixin._proof_test_ask` comes
+after the project's tests, the review and the live try (only the question for parts with no test
+command follows it), so that no check of KOLONİ's own ever waits behind this nudge - an answer to
+a nudge with no tool call ends the turn."""
 
 from typing import TYPE_CHECKING
 
@@ -36,11 +37,11 @@ class TestAskMixin:
     async def _proof_test_ask(self: "AgentRunner", ctx: Ctx, held: "Proof") -> str | None:
         """The nudge asking for a test, or None when none is due.
         Where the turn changed source in the project and no test (`proof.untested`), the
-        Orchestrator is asked once a turn (`asked_test`) - model-side, so the last step; it
-        spends no fix round - where the project ticked A test for the change (off unless
-        ticked; `Checks.ask_test`). None where it was already asked this turn, the box is off
-        or no changed source lacks a test. Its rows are made with the Checked section
-        (`_test_rows`)."""
+        Orchestrator is asked once a turn (`asked_test`) - model-side, so after every check of
+        KOLONİ's; the nudge is not counted as one of the turn's Fix rounds - where the project
+        ticked A test for the change (off unless ticked; `Checks.ask_test`). None where it was
+        already asked this turn, the box is off or no changed source lacks a test. Its rows are
+        made with the Checked section (`_test_rows`)."""
         if (
             held.asked_test
             or not held.checks.ask_test
@@ -59,13 +60,14 @@ class TestAskMixin:
         held: "Proof",
     ) -> list[Row]:
         """The Checked rows about tests, from the turn's changes as they stand at its end.
-        Each test the turn removed that was there before is a failed row (the Reviewer judges it
-        too), including one a command deleted (read off git, in `held.gone_tests`). If the turn
-        added or changed tests (except those in `held.loosened`, tests a stronger model changed
-        without leave) a note naming them comes first. Where it was asked and wrote none, a note
-        carries the first line of the Orchestrator's last answer - its reason (an answer with no
-        tool call ended the turn: no pass after it). Where it would have been asked but the
-        project's box is off, a note says it was not."""
+        Each test the turn removed that was there before is a failed row, and so is one a command
+        deleted (read off git, in `held.gone_tests`); a removed test on the turn's record also
+        has the Reviewer look the change over, however small. If the turn added or changed tests
+        (except those in `held.loosened`, tests a stronger model changed without leave) a note
+        naming them comes first. Where it was asked and wrote none, a note carries the first line
+        of the Orchestrator's last answer - its reason (an answer with no tool call ended the
+        turn: no pass after it). Where it would have been asked but the project's box is off, a
+        note says it was not."""
         removed = proof.removed_tests(found)
         # (CL-329 G: and each a command deleted - on no record, read off git)
         removed += [path for path in held.gone_tests if path not in removed]

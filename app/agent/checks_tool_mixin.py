@@ -5,8 +5,8 @@ complete (`checks_now.verdict`): a step the user tied to a condition ("if the te
 commit") is taken on green alone. It is an extra pass, never the end's: a red answer is no fix
 round, and the turn's end always runs its own checks (a pass reused for "the same work" would
 skip what could not be read whole - a command, a hook, a process going on). It is offered to the
-Orchestrator at its own work in a project only, and to a CLI over KOLONİ's bridge as any of its
-tools. `ChecksToolMixin` holds the offer, the schema and the call."""
+Orchestrator at its own work in a project only, and to a CLI Orchestrator over KOLONİ's bridge
+as any of its tools. `ChecksToolMixin` holds the offer, the schema and the call."""
 
 import asyncio
 import copy as copying
@@ -144,16 +144,17 @@ class ChecksToolMixin(StatusToolMixin):
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict | None = None
     ) -> str:
         """The run_checks tool: a pass of the end gate's on the work as it stands, waited for.
-        Each command runs to its own limit, none goes on after the answer, no fix round is spent
-        (`Proof.asked_call` while it runs) and nothing of the end's own is left spent (`KEPT`).
-        What the model gets is the pass's answer (`_checks_answer`). It is told in an error that
-        run_checks is not its (`NOT_HERE`), that one is already running in this turn (`GOING`),
-        or that Ready for you's checks run now or its card waits (`READYING`): one at a time,
-        and never beside Ready for you's pass - none starts inside this one (`_readying`). The
-        project's test commands the Orchestrator names (`tests`; null: none given) are kept
-        first, and said on the pass's Checked (`_tests_named`).
-        shortcut: an agent that ends meanwhile asks no Ready for you - the Lead's answer does
-        (`_ready_at_end`); ask it after the pass too if a CLI's turn is seen to miss it."""
+        Each command runs until it ends (no time limit but the app's Longest command, where one
+        is set), none goes on after the answer, no fix round is spent (`Proof.asked_call` while
+        it runs) and nothing of the end's own is left spent (`KEPT`). What the model gets is the
+        pass's answer (`_checks_answer`). It is told in an error that run_checks is not its
+        (`NOT_HERE`), that one is already running in this turn (`GOING`), or that Ready for
+        you's checks run now or its card waits (`READYING`): one at a time, and never beside
+        Ready for you's pass - none starts inside this one (`_readying`). The project's test
+        commands the Orchestrator names (`tests`; null: none given) are kept first, and said on
+        the pass's Checked (`_tests_named`).
+        shortcut: an agent that ends meanwhile asks no Ready for you - the Orchestrator's answer
+        does (`_ready_at_end`); ask it after the pass too if a CLI's turn is seen to miss it."""
         if not self._checks_offered(ctx):
             raise ToolError(NOT_HERE)
         if ctx.run_id in self._readying:

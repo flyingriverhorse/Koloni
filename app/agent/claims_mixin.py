@@ -1,4 +1,4 @@
-"""Who holds which file (`app.claims`), as `AgentRunner` keeps it.
+"""Who holds which file (`app.workspace.claims`), as `AgentRunner` keeps it.
 `ClaimsMixin` holds an agent's line and name, its claims and what the other agents are told of
 them, and their release when the agent or its turn stops.
 """
@@ -70,7 +70,7 @@ class ClaimsMixin:
         return [{"path": path, "agent_id": agent} for path, agent in self.claims.of(root)]
 
     def copy_workspace(self: "AgentRunner", owner: str) -> Workspace | None:
-        """The working copy of `owner`'s line while it is there (`app.views`).
+        """The working copy of `owner`'s line while it is there (`app.api.views`).
         None once it was taken in, turned down or stopped."""
         copy = self._copies.get(owner)
         return copy.workspace() if copy is not None else None

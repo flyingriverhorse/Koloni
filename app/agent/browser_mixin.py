@@ -88,13 +88,14 @@ class BrowserMixin:
     ) -> str:
         """A browser tool: on the agent's own headless browser, started at its first. Only
         this machine's previews are opened (`browser.allowed`) - nor is anything a page loads
-        by itself that is not (`Browser._judge`); what was refused ends the result. Nobody is
-        asked: it cannot reach out. A site out on the internet is opened too where the user
-        allows it (`_site`), in a browser started for sites alone (`Browser.away`) - a preview
-        and a site never share one: opening the other kind starts the browser anew, empty.
-        ToolError where no browser is installed (`browser.NONE`), or where the agent's browser
-        has ended because its fence no longer held (any tool but browser_open; an open starts a
-        new one); a browser error comes back as a ToolError with what was refused appended."""
+        by itself that is not (`Browser._judge`); what was refused ends the result. A preview
+        opens unasked: it cannot reach out. A site out on the internet is opened too where the
+        user allows it (`_site`, which may ask on the web card), in a browser started for sites
+        alone (`Browser.away`) - a preview and a site never share one: opening the other kind
+        starts the browser anew, empty. ToolError where no browser is installed (`browser.NONE`),
+        or where the agent's browser has ended because its fence no longer held (any tool but
+        browser_open; an open starts a new one); a browser error comes back as a ToolError with
+        what was refused appended."""
         command = browser.find_browser()
         if command is None:
             raise ToolError(browser.NONE)
@@ -242,8 +243,8 @@ class BrowserMixin:
     async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, url: str, host: str) -> bool:
         """Whether the agent opens `host`, a site out on the internet (`browser.site_of`), as a
         web request is: unasked where the project allows it, at any level; at Full auto unasked
-        too, and not put on the list (it depends on the site); a site marked Ask first on the
-        web card at every level, Full auto too; any other below Full auto on the card.
+        too, and not put on the list; a site marked Ask first on the web card at every level,
+        Full auto too; any other below Full auto on the card.
         True: it is held for this browser alone (`Browser.once`) - This time, any yes for a
         marked site, or Full auto's. Never in a turn nobody watches - a night's job, a backlog
         task's: refused there, not asked. A project that runs in Docker with no network is
@@ -280,10 +281,11 @@ class BrowserMixin:
         action: str,
         found: object,
     ) -> None:
-        """On a site's page, an action that sends a form, types into a
-        password field or clicks words like Sign in or Pay (`browser.stop`) waits for the
-        user's yes on the web card - at every level, Full auto too; refused where nobody
-        watches, and on a no. A yes lets the form it sends go (`Browser.posting`)."""
+        """On a site's page, an action that sends a form, types into a password field or a field
+        KOLONİ cannot see into, clicks words like Sign in or Pay, or acts inside a frame or on
+        what cannot be read (`browser.stop` fails closed) waits for the user's yes on the web
+        card - at every level, Full auto too; refused where nobody watches, and on a no. A yes
+        lets the form it sends go (`Browser.posting`)."""
         stopped = browser.stop(found, action)
         if stopped is None:
             return
@@ -403,7 +405,7 @@ class BrowserMixin:
         self: "AgentRunner", ctx: Ctx, call_id: str, rel: str, data: bytes, mime: str
     ) -> str:
         """A copy of an image an agent looked at, under the scratch, put before the user under
-        its call's step (`app.views` serves it under the call's id). What its result says of
+        its call's step (`app.api.views` serves it under the call's id). What its result says of
         that, at its end: the copy (`UNDER_STEP`), or why there is none - too big for the view
         (`views.MAX_BYTES`), or not written. It is in a folder of the call's own, by the image's
         own name - what the step and the Workspace tab say - with its type's ending."""
@@ -506,11 +508,12 @@ class BrowserMixin:
         self: "AgentRunner", ctx: Ctx, one: "browser.Browser", call_id: str, marks: bool = False
     ) -> str:
         """A screenshot: saved under the scratch for the user, put in the view beside the
-        chat under the call's own id (`app.views` serves it there), and shown to the model
+        chat under the call's own id (`app.api.views` serves it there), and shown to the model
         at its next step where it takes images (`_history`) - a CLI session's in this result
         (as `_view_image`'s). With `marks`, numbered, and the list of the numbers first in the
         result. A model not known to see images is told where the screenshot is saved and to
-        read the page with browser_read; so is one whose image is over the size it is sent."""
+        read the page with browser_read; so is a CLI session's whose image is over the size it
+        is sent."""
         data, listed = await one.screenshot(marks)
         name = f"{ctx.agent_id[:8]}-{call_id[:8]}.png"
         rel = f"{koloni.SCRATCH}/browser/shots/{name}"

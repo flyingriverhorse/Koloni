@@ -5,7 +5,8 @@ project's scratch; what share of the turn's changed lines the tests ran is said 
 answer, and the new lines none ran go to the Reviewer as data. The run keeps its own leave and
 its own name (rows, reuse and the green state know it by its command without the flags); flags
 its runner does not know are dropped and the run runs once more without them - as where the
-run with them timed out at the app's Longest command. `CoverageMixin` holds it."""
+run with them timed out at the app's Longest command (a limit only where one is set).
+`CoverageMixin` holds it."""
 
 import asyncio
 import hashlib
@@ -54,8 +55,9 @@ class CoverageMixin:
         output. Without the tool the run is plain; where a run on record stands, what this turn
         measured on the same work stands with it; where the flags failed before for the same
         coverage settings (`_coverage_off`) a note says so and the run is plain. A run with the
-        flags that failed for them, or was cut at the app's Longest command, is run once more
-        without them and noted as not measured; one still going is read when it ends
+        flags that failed for them, or was cut at the app's Longest command (where one is set),
+        is run once more without them and noted as not measured; one still going is read when it
+        ends
         (`_coverage_later`); else its report is read now (`_coverage_read`)."""
         place = Path(self._ws(ctx).root)
         tool = coverage.tool_of(place / run.cwd, run.command)
@@ -118,17 +120,19 @@ class CoverageMixin:
 
     @staticmethod
     def _cut_at_limit(made: Row) -> bool:
-        """Whether a test run timed out at the app's Longest command, not at a turn's own wait
-        ("not waited for"): with KOLONİ's report flags, they may have made it too slow."""
+        """Whether a test run timed out at the app's Longest command (where one is set), not at
+        a turn's own wait ("not waited for"): with KOLONİ's report flags, they may have made it
+        too slow."""
         return made["state"] == "timed_out" and made["text"].startswith(TIMED_OUT)
 
     @staticmethod
     def _flags_to_blame(made: Row, output: str) -> bool:
         """Whether the run with report flags may have failed, or not run, for them: its runner
         did not know them or a threshold of the project's failed (`coverage.FLAGS_FAILED`), or
-        it did not run for a reason other than your no (declined on its card), your Stop
-        ("stopped"), a busy slot or a run "not finished" (a gate the plain line passes, filters a
-        runner read the flags as)."""
+        it did not run for a reason other than the user's no ("declined on its card"), a Stop
+        ("stopped"), a busy slot (`SLOT_BUSY`) or a run "not finished" - any other reason may
+        come of the flags: a check that refuses the line with them but not the plain line, or a
+        runner that reads them as a test filter and so runs no test."""
         if made["state"] == "failed":
             return bool(coverage.FLAGS_FAILED.search(output))
         return made["state"] == "not_run" and not any(
@@ -150,9 +154,10 @@ class CoverageMixin:
     ) -> bool:
         """A whole suite gone on after the answer has ended (`ended`: its row): its report read
         now, off the loop, and `then` given its rows ([] where the read failed); False: none to
-        read (`then` is not called). Cut at the app's Longest command (`_cut_at_limit`), its flags
-        are remembered as too slow for that command, as in the turn - not run again after the
-        answer: its next run goes without them, and `then` is given a note saying so."""
+        read (`then` is not called). Cut at the app's Longest command (`_cut_at_limit`; where
+        one is set), its flags are remembered as too slow for that command, as in the turn - not
+        run again after the answer: its next run goes without them, and `then` is given a note
+        saying so."""
         found = held.covering.pop((run.command, run.cwd), None)
         if found is None:
             return False

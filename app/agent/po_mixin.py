@@ -1,5 +1,6 @@
 """The Scout after a turn: follow-up tasks proposed for the To-do list.
-At Full auto in a watched turn the Orchestrator's word on them follows - `PoMixin`."""
+At Full auto, after any turn but a night job's, the Orchestrator's word on them follows -
+`PoMixin`."""
 
 import asyncio
 import logging
@@ -46,8 +47,8 @@ WHERE = "a To-do proposal of the Scout"
 class PoTurn:
     """What `_propose_tasks` needs of a turn that is over.
     That is its Orchestrator (`lead`) as it ended, whether the Orchestrator may decide at Full
-    auto (a watched turn of the user's, not a night's), and the providers whose pay-per-token
-    use the user refused in it."""
+    auto (any turn but a night job's, `away.job_turn`: a To-do task's too), and the providers
+    whose pay-per-token use the user refused in it."""
 
     lead: Ctx
     decides: bool
@@ -112,13 +113,13 @@ class PoMixin:
         """Propose follow-up tasks after a turn, where the app has it on (`suggest_tasks`).
         The turn must have done something (`backlog.po_asked`). The first model of its tier
         (`suggest_tier`) that may be asked now (`_po_model`) is given the turn's record and the
-        open tasks' titles, and proposes at most three follow-up tasks. Each whose words are an
-        agent's or a tool's in the turn goes on the To-do list as proposed, the user's to add
-        (`backlog.proposed`); at Full auto in a watched turn the Orchestrator decides them
-        (`_lead_decides`). Nothing is asked when the month's budget is over, the turn's limit is
-        past, or that provider is at work for an agent. It never fails anything: why nothing was
-        proposed is in the log - and, where it was asked, on the turn's record for the canvas
-        (`_po_noted`).
+        open tasks' titles, and proposes at most `backlog.PROPOSE_MOST` (3) follow-up tasks.
+        Each whose words are an agent's or a tool's in the turn goes on the To-do list as
+        proposed, the user's to add (`backlog.proposed`); at Full auto, after any turn but a
+        night job's, the Orchestrator decides them (`_lead_decides`). Nothing is asked when the
+        month's budget is over, the turn's limit is past, or that provider is at work for an
+        agent. It never fails anything: why nothing was proposed is in the log - and, where it
+        was asked, on the turn's record for the canvas (`_po_noted`).
         shortcut: with no model of that tier nothing is proposed and no page says why, as with
         `_assess`; say it under the setting if users miss it."""
         ctx = turn.lead
@@ -279,8 +280,8 @@ class PoMixin:
     ) -> list[str]:
         """Each on the To-do list, proposed - where the setting is still on, and none like a
         task that is there now (another turn's may have come meanwhile): one dropped is on
-        `po` too. One whose words read like orders (`injection`) is marked so - the Lead adds
-        none of those - and the user warned in its chat. In the turn's story (`story_id`)
+        `po` too. One whose words read like orders (`injection`) is marked so - the Orchestrator
+        adds none of those - and the user warned in its chat. In the turn's story (`story_id`)
         where it is still open, else a task of no story. The result is the new tasks' ids."""
         warned: list[str] = []
         with self._factory() as session:
@@ -337,10 +338,10 @@ class PoMixin:
         but the user's (`backlog.unseen`) - the rest wait proposed, its word on them shown under
         "Decided for you" for the user's OK or Change. Not over the month's budget nor where the
         Orchestrator's provider has no room; on a CLI only where the user lets the Orchestrator
-        answer while away (a request of their plan, as `_lead_answers`); not where the To-do list
-        runs by itself; never one whose words read like orders. A CLI that keeps tools of its own
-        is asked through its plain talker where it has one, else not at all. Anything else - no
-        answer it can read included - and they wait for the user."""
+        answer while away (a request of their plan, as `_lead_answers`); never after a night
+        job's turn (its caller's `PoTurn.decides`); never one whose words read like orders. A
+        CLI that keeps tools of its own is asked through its plain talker where it has one, else
+        not at all. Anything else - no answer it can read included - and they wait for the user."""
         lead = ctx
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -404,8 +405,8 @@ class PoMixin:
     def _po_noted(self: "AgentRunner", ctx: Ctx, po: dict) -> None:
         """The Scout's request after `ctx`'s turn, as it went, on the turn's record for
         the canvas (`Run.po`, `PoOut`): `po` over what is there. Never fails what comes after
-        it (the proposals announced, the Lead's word): a chat deleted meanwhile has no run, and
-        a busy database only loses the node."""
+        it (the proposals announced, the Orchestrator's word): a chat deleted meanwhile has no
+        run, and a busy database only loses the node."""
         try:
             with self._factory() as session:
                 run = session.get(Run, ctx.run_id)

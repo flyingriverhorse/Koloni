@@ -258,11 +258,12 @@ class TogetherMixin:
     ) -> tuple[list[Row], list[tuple[str, str]]]:
         """The project's test runs (`proof.test_runs`) run in the temporary copy, each as
         run_checks runs it (`_tests_of`'s way, no run on record standing for it: the work is
-        another's): to its own limit, a saved command no Always rule covers on its card below Full
-        auto, none while the user is away (`_runs_unasked`) - on a pass of its own (`Proof.place`:
-        its runs on record aside, `ledger.ASIDE_CALL`), none of the turn's. The user's "Stop this
-        check" stops the run going and starts no more (`_together_held`). The result is their
-        rows, and each failed run's command and output."""
+        another's): until it ends (no time limit but the app's Longest command, where one is
+        set), a saved command no Always rule covers on its card below Full auto, with no card of
+        the level's while the user is away (`_runs_unasked`) - on a pass of its own
+        (`Proof.place`: its runs on record aside, `ledger.ASIDE_CALL`), none of the turn's. The
+        user's "Stop this check" stops the run going and starts no more (`_together_held`). The
+        result is their rows, and each failed run's command and output."""
         held, rows, failed = Proof(place=made.workspace()), [], []
         self._together_held[ctx.run_id] = held
         try:

@@ -202,8 +202,8 @@ class StoryBranchMixin:
         """`_merge_branch`'s work left committed on its branch, unmerged: what its opener is told.
         Told to go on, the agent goes on there (`_branch_again`), and so does its story's next
         turn: the commit it stopped on goes on its record. (A branch holding a secret given in
-        its turn goes instead, with its text - but not at Close the story, whose every earlier
-        task's work is on it: it is held.)"""
+        its turn is deleted instead, and its opener told so (`_secret_branch_gone`) - but not at
+        Close the story, whose every earlier task's work is on it: it is held.)"""
         with self._factory() as session:
             record = session.get_one(Agent, ctx.agent_id).copy or {}
         closing = ctx.run_id in self._closes_story
@@ -248,11 +248,11 @@ class StoryBranchMixin:
         decision: str,
     ) -> None:
         """A kept branch copy's folder is gone (`_decide_kept`): git's record of its worktree
-        goes, and its branch (`git.drop_branch`, unlocked first): forced where the user turned it
-        down, or took all of it in and no go-on is on record to open it again (`tip`); else only
-        where git finds it merged. Where git will not, the branch stays, as unmerged work does.
-        A night's job's branch that went is marked on its record, for its morning row
-        (`away_branch.row`)."""
+        goes, its git lock taken off first, and its branch (`git.drop_branch`): forced where the
+        user turned it down, or took all of it in and no go-on is on record to open it again
+        (`tip`); else only where git finds it merged. Where git will not, the branch stays, as
+        unmerged work does. A night's job's branch that went is marked on its record, for its
+        morning row (`away_branch.row`)."""
         if on_branch is None:
             return
         try:
