@@ -1,9 +1,10 @@
-"""The app's own clock: every few seconds each night that runs while its user is away (slice
-106) is looked at, and each project's day is sent where its notifications go.
+"""The app's own clock: every few seconds each night that runs while its user is away is looked
+at, and each project's day is sent where its notifications go.
 
-The clock is never read in here: `Clock.tick(now)` is handed the time, by the app's own
-loop every few seconds and by tests directly. Everything that touches the runner or the
-event bus happens on the app's event loop, whichever thread asks.
+A look is handed the time (`Clock.look(moment)`, `Clock.day_notes(moment)`): the app's own loop
+reads it every few seconds (`Clock.run_forever`), and tests hand it directly (`Clock.tick`, from
+another thread). Everything that touches the runner or the event bus happens on the app's event
+loop, whichever thread asks.
 """
 
 import asyncio
@@ -53,11 +54,13 @@ class Clock:
     # --- the app's loop -----------------------------------------------------------------
 
     def attach(self, loop: asyncio.AbstractEventLoop | None) -> None:
+        """Give the clock the app's event loop (None: the app is not running)."""
         self._loop = loop
 
     def _on_loop(self, work: Callable):
-        """Do something on the app's event loop and return what it returns: at once when
-        called there, and from any other thread by handing it over and waiting."""
+        """Do `work` on the app's event loop and return what it returns: at once when called
+        there, and from any other thread by handing it over and waiting (at most 60 seconds).
+        RuntimeError where no loop is attached: the app is not running."""
         if self._loop is None:
             raise RuntimeError("the app is not running: no turn can be started")
         try:
@@ -73,7 +76,8 @@ class Clock:
         return asyncio.run_coroutine_threadsafe(call(), self._loop).result(60)
 
     async def run_forever(self) -> None:
-        """Look at the clock every few seconds, for as long as the app runs."""
+        """Look at the clock every `TICK_SECONDS`, for as long as the app runs: the nights, then
+        the day's summaries; a look that fails waits for the next."""
         while True:
             await asyncio.sleep(TICK_SECONDS)
             # One look that failed (the database busy, say) is not the last look.
@@ -83,9 +87,9 @@ class Clock:
                 self.day_notes(now())
 
     def _nights(self, moment: datetime) -> None:
-        """Each night that runs while its user is away (slice 106) is looked at, at each look
-        of the clock: past its time it stops, a job that has worked
-        too long is cut, and with no job at work the next one starts (`away.go_on`)."""
+        """Look at each night that runs while its user is away: past its time it stops, a job
+        that has worked too long is cut, and with no job at work the next one starts
+        (`away.go_on`). Where that changed anything, the project's To-do list is announced."""
         with self._factory() as session:
             for project_id in session.scalars(
                 select(AwayRun.project_id).where(AwayRun.status == "running")
@@ -97,8 +101,9 @@ class Clock:
         """Send each project's day (`app.api.day`) to the desktop, once the app's time of day
         (Settings' Notifications, one for every project) has come: once a day, counted from
         that day's own midnight - only for a project that had a turn that day (a quiet one gets
-        no "0 turns"). Each day is marked sent before it goes, so one that fails is not tried
-        again every few seconds - nor one that could not be counted, which keeps no other
+        no "0 turns"); nothing where no time of day is set. Each day is marked sent before it goes
+        - also where desktop notifications are off, and nothing goes - so one that fails is not
+        tried again every few seconds - nor one that could not be counted, which keeps no other
         project's from going: why is in the server's log, never the address. It goes off the
         clock: a slow address never makes the clock late. An app that comes up after the time
         sends it then, late; one that was closed all evening sends that day's the next day,
@@ -144,6 +149,7 @@ class Clock:
                     sending.add_done_callback(self._sending.discard)
 
     async def _send_note(self, name: str, text: str) -> None:
+        """Show a project's day on the desktop; one that fails is only logged."""
         try:
             await web.show(f"KOLONİ — {name}", text)
         except Exception as exc:
@@ -154,7 +160,7 @@ class Clock:
             )
 
     async def look(self, moment: datetime) -> None:
-        """One look, on the app's loop."""
+        """One look at the nights, on the app's loop."""
         self._tick(moment)
 
     def tick(self, moment: datetime) -> None:
@@ -162,5 +168,6 @@ class Clock:
         self._on_loop(lambda: self._tick(moment))
 
     def _tick(self, moment: datetime) -> None:
+        """One look at the nights; one that fails is dropped."""
         with contextlib.suppress(Exception):  # (the next look tries again)
             self._nights(moment)

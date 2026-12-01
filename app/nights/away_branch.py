@@ -1,15 +1,17 @@
-"""☾ Away, a job on its own branch (0.1.9): where the project is a git repository, a job works on a
+"""☾ Away, a job on its own branch: where the project is a git repository, a job works on a
 branch of its own, `koloni/<task>`, in a worktree of the project's repository, and commits there;
 KOLONİ commits what is left at its end and keeps the worktree for the user's Take in - and, where
 the project has an `origin`, its push waits for the user's Run in the morning (Waiting for you):
 one commit by KOLONİ (`git.push_one`), a pull request where the project's `finish_way` says so.
-0.1.11: where the job's Orchestrator asked for it with the git tool, KOLONİ's judge finds the user's
-own words ask for it and its checks are green, KOLONİ pushes it the same way as the job's turn ends.
+Where the job's Orchestrator asked for it with the git tool, KOLONİ's judge finds the user's own
+words ask for it and its checks are green, KOLONİ pushes it the same way as the job's turn ends.
 Nothing goes into the project without the user's Take in (or their own `git merge`).
 
-What is here only reads: which way a job works (`mode_of`), whether a line pushes (`pushes`),
-the repository's refs before and after a job (`refs`, `moved`: H2) and the morning's row of it
-(`row`). Every word here is KOLONİ's."""
+What is here only reads and words: which way a job works (`mode_of`), whether a line pushes
+(`pushes`), the repository's refs before and after a job (`refs`, `moved`), what origin holds
+(`origin_checked`), the morning's row of it (`row`), the night's question of the user's words
+(`night_prompt`, `night_says`) and what a push's commit and pull request say (`titled`,
+`team_pr_body`). Every word here is KOLONİ's."""
 
 import contextlib
 import hashlib
@@ -224,7 +226,9 @@ def mode_of(project: Path) -> tuple[str, str | None]:
 
 def _not_for_a_worktree(project: Path, exe: str) -> str | None:
     """Why a worktree of the project would not hold what its tests read: a submodule (`.gitmodules`,
-    a gitlink), or files kept in Git LFS (a `filter=lfs` in a `.gitattributes` git tracks)."""
+    a gitlink), or files kept in Git LFS (a `.lfsconfig` git tracks, or a `filter=lfs` in a
+    `.gitattributes` it tracks); None: neither. Where `git ls-files` fails, only `.gitmodules` is
+    looked at."""
     if os.path.lexists(project / ".gitmodules"):
         return SUBMODULE
     code, out, _said = git._in(
@@ -252,6 +256,8 @@ def _not_for_a_worktree(project: Path, exe: str) -> str | None:
 
 
 def _lfs(path: Path) -> bool:
+    """Whether a file says Git LFS: a `.lfsconfig`, or `filter=lfs` in its first MiB; False where
+    it cannot be read."""
     try:
         return path.name == ".lfsconfig" or b"filter=lfs" in path.read_bytes()[: 1 << 20]
     except OSError:
@@ -269,7 +275,7 @@ def pushes(command: str) -> bool:
 
 
 def refs(project: Path) -> dict[str, str] | None:
-    """H2: the repository's refs as they are - each branch, the stash and a `koloni/` branch's
+    """The repository's refs as they are - each branch, the stash and a `koloni/` branch's
     remote-tracking ref by its commit, the project's HEAD (the branch it is on, or its commit); the
     tags, the other remote-tracking branches and every other ref (replace objects, notes, any
     namespace) each as one digest; the stash's whole list (a drop of an older one); and git's own
@@ -324,9 +330,9 @@ def refs(project: Path) -> dict[str, str] | None:
 
 
 def origin_checked(project: Path) -> None:
-    """HIGH-1: origin, where a push goes, answers what it holds - at one address git does not
+    """Check that origin, where a push goes, answers what it holds - at one address git does not
     rewrite (`git._origin_holds`): what is unpushed is then counted against origin itself, never
-    a remote-tracking ref of the repository's. Refused where not, or with no such address."""
+    a remote-tracking ref of the repository's. `git.Refused` where not, or with no such address."""
     url = git.push_address(project)
     if not url:
         raise git.Refused(git.NO_ADDRESS)
@@ -339,12 +345,12 @@ _MENTION = re.compile(r"@(?=[\w-])")
 
 
 def titled(text: str, secrets: Iterable[str] = ()) -> str:
-    """R2: a To-do task's line - which an agent may have written (the Scout) - as a commit's subject
+    """A To-do task's line - which an agent may have written (the Scout) - as a commit's subject
     or a pull request's title says it: no control or format character (a line break, a bidi
     override), each of `secrets` masked, and any secret by its shape alone (`secret_set.parts`: a
     `ghp_…` token, an address's password) - before the joiner could split one - and a zero-width
     joiner after each `@` that would mention someone and before each issue's number a closing
-    keyword would close (`Fixes #12`, `Fixes GH-9`, an issue's link: L-3). The rest as written: a
+    keyword would close (`Fixes #12`, `Fixes GH-9`, an issue's link). The rest as written: a
     link's or code's marks there are only text."""
     shown = "".join(ch for ch in text if unicodedata.category(ch) not in ("Cc", "Cf"))
     # (`_TOKENS` has no group: `findall` gives each whole token. One pass: two that overlap
@@ -385,7 +391,8 @@ def team_pr_body(
     task: str, name: str, branch: str, files: dict, check: str, notes: str, secrets: list[str]
 ) -> str:
     """A team's pull request's body (`TEAM_PR_BODY`): `secrets` masked out of all it says - its
-    notes before they are cut -, what an agent wrote fenced."""
+    notes before they are cut to `TEAM_PR_NOTES` -, what an agent wrote fenced, at most 200
+    files listed."""
     listed = "\n".join(f"{path} ({letter})" for path, letter in list(files.items())[:200])
     task, name, branch, listed, check, notes = (
         raw.hide(one, secrets) for one in (task, name, branch, listed, check, notes)
@@ -407,7 +414,7 @@ _GITHUB = re.compile(
 
 
 def origin_name(project: Path) -> str:
-    """What a note calls origin (D2): "GitHub" where a push goes to github.com, else "origin" - a
+    """What a note calls origin: "GitHub" where a push goes to github.com, else "origin" - a
     folder on this machine, another host."""
     return "GitHub" if _GITHUB.match(git.push_address(project)) else "origin"
 
@@ -436,6 +443,8 @@ def config_digest(project: Path) -> str | None:
 
 
 def _short(value: str | None) -> str:
+    """A ref's value as a line says it: "none", a ref's name without `refs/heads/`, or its first 7
+    characters (a commit)."""
     if not value:
         return "none"
     return value.removeprefix("refs/heads/") if value.startswith("refs/") else value[:7]
@@ -458,7 +467,7 @@ _ORIGINS = "refs/remotes/origin/"
 def moved(
     before: dict, after: dict, own: str | Iterable[str], pushed: Mapping[str, str] | None = None
 ) -> list[str]:
-    """H2: what changed in the repository between `before` and `after` (`refs`) but the job's own
+    """What changed in the repository between `before` and `after` (`refs`) but the job's own
     branch `own` - or, a night's jobs, each of theirs (made, each pushed as its own) - in KOLONİ's
     lines - at most `MOST_MOVED`, then how many more. Nor origin's remote-tracking ref of a branch
     KOLONİ pushed (`pushed`: the branch -> the commit it pushed) where it holds that commit."""
@@ -482,7 +491,8 @@ def moved(
 
 
 def commits(project: Path, start: str, tip: str) -> int | None:
-    """How many commits the branch has from `start` (the commit it began at) to `tip`."""
+    """How many commits the branch has from `start` (the commit it began at) to `tip`; None where
+    git does not answer."""
     try:
         exe, _folder = git.repository(project)
     except git.Refused:
@@ -529,7 +539,8 @@ def record(session: Session, cid: str) -> tuple[Agent, dict] | None:
 
 
 def row(session: Session, cid: str) -> dict | None:
-    """The morning's line of a job's branch (`AwayBranchOut`), once its end is on record."""
+    """The morning's line of a job's branch (`AwayBranchOut`), once its end is on record; None
+    before."""
     found = record(session, cid)
     if found is None or "tip" not in found[1]:
         return None

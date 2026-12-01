@@ -1,8 +1,8 @@
-"""The night on Ready for you (karar defteri, Part B; §3.4): what Ready's night alone
-(`api.away.read_night`: never a chat's snapshot, nor an action's answer) adds to each job of a
-night that ended, for its strip and its Markdown - when its turns of the night began and ended,
-what was decided for the user in its chat, and what KOLONİ's checks did not do. From the records
-alone: a time no record holds is None - never the night's own, nor now - and so is what was not
+"""What Ready for you adds to each job of a night that ended, for its strip and its Markdown.
+Only the night's own read builds it (`app.api.away.read_night`), never a chat's snapshot nor an
+action's answer: when the job's turns of the night began and ended, what was decided for the
+user in its chat, and what KOLONİ's checks did not do. All of it comes from the records alone: a
+time no record holds is None - never the night's own time, nor now - and so is what was not
 checked where no record says."""
 
 from datetime import datetime
@@ -29,7 +29,7 @@ GITHUB = "GitHub's checks on its push were not waited for"
 
 
 def _night(away: AwayRun, ended: datetime) -> list[ColumnElement[bool]]:
-    """A turn of the night: started between its start and its end."""
+    """The filter for a turn of the night: put on record between its start and `ended`."""
     began = (away.started_at or ended).replace(tzinfo=None)
     return [Run.created_at >= began, Run.created_at <= ended.replace(tzinfo=None)]
 
@@ -37,11 +37,12 @@ def _night(away: AwayRun, ended: datetime) -> list[ColumnElement[bool]]:
 def times(
     session: Session, away: AwayRun, ended: datetime, cid: str
 ) -> tuple[datetime | None, datetime | None]:
-    """When a job's turns of the night began - the first's start - and ended - the last's end; no
-    end while one of them is still open.
-    shortcut: one span - a going-on turn of the morning after your decisions (§10) moves the
-    night's end to its own (`away.after_the_night`; Change and redo's does not), and the bar runs
-    over the hours between; give each turn its span if that misleads."""
+    """When a job's turns of the night in chat `cid` began - the first one's start, or its
+    record's time where it has not started - and ended - the latest end; no end while one of them
+    is still open, and None, None where the chat had no turn in the night.
+    shortcut: one span - a going-on turn of the morning after the user's decisions moves the
+    night's end to its own (`away.after_the_night`; Change and redo's turn does not), and the bar
+    runs over the hours between; give each turn its span if that misleads."""
     found = session.execute(
         select(Run.created_at, Run.started_at, Run.ended_at).where(
             Run.conversation_id == cid, *_night(away, ended)
@@ -68,9 +69,11 @@ def _not_done(row: dict) -> bool:
 def not_checked(
     session: Session, away: AwayRun, ended: datetime, task: BacklogTask, cid: str
 ) -> list[str] | None:
-    """What KOLONİ's checks did not do on a job's work, in their own sentences: the rows of its last
-    Checked note of the night that say so - and, its push gone, that GitHub's were not waited for.
-    None where the night left no Checked note in its chat (none says what was checked)."""
+    """What KOLONİ's checks did not do on a job's work, in their own sentences: the rows of the
+    newest Checked note of its turns of the night that say so (`_not_done`) - and, where the job's
+    push row was decided "run" (its push gone), that GitHub's checks were not waited for
+    (`GITHUB`). None where the night left no Checked note in its chat (none says what was
+    checked)."""
     note = session.execute(
         select(Message.blocks)
         .join(Run, Run.id == Message.run_id)
@@ -94,9 +97,10 @@ def not_checked(
 
 
 def add(session: Session, away: AwayRun, jobs: list[dict], tasks: dict[str, BacklogTask]) -> None:
-    """Each started job of `away`'s report (`jobs`, as `away.report` made them) with its times, the
-    night's decisions in its chat and what was not checked - where the night ended (one at work is
-    not drawn: nothing of it is over). A decision of no job's chat is on no job."""
+    """Add to each started job of `away`'s report (`jobs`, as `away.report` made them; `tasks`, its
+    tasks by id) its times, the night's decisions in its chat and what was not checked - only where
+    the night ended (one at work is not drawn: nothing of it is over). A job with no task or no
+    chat yet gets none of them. A decision of no job's chat is on no job."""
     from app.nights import decisions  # (here: `decisions` reaches `away` through `app.agent`)
 
     ended = away.ended_at

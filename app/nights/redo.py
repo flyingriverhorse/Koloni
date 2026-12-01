@@ -1,11 +1,11 @@
-"""Change and redo (karar defteri, Part B; §3.3, the user's Q7 (a)): on a card the Orchestrator
-answered for the user, its agent finished since, the user's own answer in its place - and a
-going-on turn of its chat, as §10's after a parked command (`AwayMixin._go_on_parked`): KOLONİ's
-message, never the user's; the turn's kept copy gone on in; in a job's chat a job's turn (a
-`Parked` row of kind "redo" it went on from: `away.going_on` - its work kept for Take in, on its
-branch, held to the job's ceiling). The question and both answers are agents' and models' words:
-masked, cut, marked where they read like orders and quoted - data, never an instruction. Only from
-the app's own page (`api.questions`); not while the project is away, nor twice for one decision."""
+"""Change and redo: on a card the Orchestrator answered for the user, its agent finished since,
+the user's own answer in its place - and a going-on turn of its chat, as after a parked command
+(`AwayMixin._go_on_parked`): on KOLONİ's message, never the user's; in the turn's kept copy; in a
+job's chat a job's turn (a `Parked` row of kind "redo" it went on from: `away.going_on` - its
+work kept for Take in, on its branch, held to the job's ceiling). The question and both answers
+are agents' and models' words: masked, cut, marked where they read like orders and quoted - data,
+never an instruction. Only from the app's own page (`app.api.questions`); not while the project
+is away, nor twice for one decision."""
 
 from typing import cast
 
@@ -55,7 +55,8 @@ def told(question: str, old: str | None, new: str) -> str:
 
 
 def _decision(session: Session, project_id: str, question_id: str) -> tuple[Question, Run]:
-    """The card the Orchestrator answered in project `project_id`, and the turn it was asked in."""
+    """The card the Orchestrator answered in project `project_id`, and the turn it was asked in.
+    `Refused` 404 for no such answered card, 409 for one already changed."""
     question = session.get(Question, question_id)
     turn = session.get(Run, question.run_id) if question is not None else None
     chat = session.get(Conversation, turn.conversation_id) if turn is not None else None
@@ -77,7 +78,10 @@ def _allowed(
     session: Session, project_id: str, question: Question, chat: str, new: str
 ) -> str | None:
     """The kept copy the going-on turn goes on in, by its Merge's id (None: a fresh one), where
-    Change and redo may be done now - else `Refused`, why not."""
+    Change and redo may be done now - else `Refused`, why not: the user is away, `new` is not
+    one of `decisions.offered`, the card cannot be redone (`decisions.card_undo`), a turn of the
+    chat is at work, its job waits for decisions on what it parked, or a budget or a provider's
+    limit is spent (`over_budget`)."""
     if away.running(session, project_id) is not None:
         raise Refused(409, away.AWAY_NOW)
     if new not in decisions.offered(question):
@@ -101,9 +105,10 @@ def _allowed(
 
 def redo(session: Session, project_id: str, question_id: str, answer: str, runner) -> str:
     """The user's Change and redo: their answer on record in place of the Orchestrator's - looked
-    at, as Change leaves it - and a going-on turn of its chat on KOLONİ's message, started. Its
-    run's id; `Refused`: why not. Nothing awaited between the last look and the commit: a second
-    click finds it changed (and the record's own condition holds it besides)."""
+    at, as Change leaves it - and a going-on turn of its chat on KOLONİ's message, started; the
+    chat is out of the archive, and in a job's chat its job is at work again. Its run's id;
+    `Refused`: why not. Nothing awaited between the last look and the commit: a second click
+    finds it changed (and the record's own condition holds it besides)."""
     question, turn = _decision(session, project_id, question_id)
     cid, new, old = turn.conversation_id, answer.strip(), question.answer
     merge = _allowed(session, project_id, question, cid, new)
