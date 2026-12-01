@@ -1614,7 +1614,7 @@ class MergeOut(Out):
     files: list[MergeFileOut]
     # The folder a kept copy is in ("kept"), until it is decided; None otherwise.
     kept_in: str | None = None
-    # None: the project has no check command - nothing was checked.
+    # None: the agent wrote or changed no test file - none of its own was run.
     check: MergeCheckOut | None = None
     # None: no commit of what was taken is offered.
     commit: MergeCommitOut | None = None
