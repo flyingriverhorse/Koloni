@@ -174,6 +174,7 @@ On the canvas the same card is a box titled **Ready for you**. **Open the list �
 | Card | Buttons | When |
 |---|---|---|
 | **Run this command?** | **Run once**, **Always run …**, **Reject** | Before an agent's command runs. |
+| **The Orchestrator says this project's tests run with `…`. Use it?** | **Use it**, **Not this** | KOLONİ's own test run would run a test command the Orchestrator named, in a turn you watch below Full auto. **Use it** makes it the project's own test command; **Not this** turns it down. See [Checked › Asking](checked.md#asking). |
 | A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | An agent wants to write a file. |
 | **Search the web?** | **Search once**, **Always allow searching in this conversation**, **Reject** | Before a web search. |
 | **Make this request?** | **Send once**, **Always allow GET to …**, **Reject** | Before a web request. |
@@ -183,7 +184,7 @@ On the canvas the same card is a box titled **Ready for you**. **Open the list �
 | **Read a secret file?** (or **Read this computer's settings?**) | **Allow once**, **Reject** | Reading a `.env` file, a key or a similar file, or a CLI's own settings folder. |
 | **Add a folder to this chat?** | **Add to this chat**, **This time**, **Reject** | An agent asks for another folder. |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name. The value goes only into the environment of that turn's commands; the model, the chat and the record never get it. See [Security model](../security/model.md#secrets). |
-| **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. |
+| **Open this sub-agent?** | **Open agent**, **Reject** | Before a sub-agent starts, when your settings ask. Also when KOLONİ would move an agent to a provider that is paid per token. And, whatever your settings say, before a role KOLONİ stopped twice in the turn is opened again ([Step limits](../agents/step-limits.md#a-role-stopped-twice-in-a-turn)). |
 | **Create this role?** | **Create role**, **Reject** | An agent proposes a new role. |
 | **Add this skill?** | **Add skill**, **Reject** | An agent proposes a skill. |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | With Plan first on. See [Plan first](plan-first.md). |

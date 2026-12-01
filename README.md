@@ -69,12 +69,14 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Agents and teams**: roles, teams with stages (Plan → Build → Check → Write & keep up) - three ready
   ones, Web app, Quality and Docs, and the Orchestrator opens any built-in role the work needs beside
   them -, recipes (draw, copy, or describe in a sentence), discussions, Compare (one message to two
-  models, each in its own copy). [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md)
+  models, each in its own copy); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
+  turn you can be asked in, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [Step limits](docs/agents/step-limits.md)
 - **Talk while agents work**: **Send now** puts your message into the turn at work and the
   Orchestrator answers it there; it can open agents in the background and stop one; **Stop** on one
   agent stops it alone, its work kept for Take in. A line over the chat says who is at work, the
   Orchestrator's step, what waits and what the turn cost; the Orchestrator can ask a second model for
-  advice, note a decision for you and read a pull request's reviews. [Talking while agents work](docs/use/talk-while-agents-work.md)
+  advice, note a decision for you and read a pull request's reviews. **Stop** on a running command's row
+  ends that command alone (a CLI's own: that CLI's turn), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
   recorded. Undo a turn; Stop or Stop everything keeps half-done work behind a card.
   [Chat and canvas](docs/use/chat-and-canvas.md) · [Working copies](docs/use/workspace.md)
@@ -106,13 +108,17 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Work**: one page of two tabs - **Ready for you**, what was done (the last ☾ Away's report), one list
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
   Settings pages say how each thing stands in the same honeycomb cells. [Ready for you](docs/use/ready.md)
+- **Project page**: what belongs to one project - where its commands run, its map and tests, what runs
+  without asking, its rules - in a window over the chat (⚙ beside the folder button); everything else is
+  one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written
   as one by the Hive keeper - ticked tasks done in a chat one by one, at its level and on its model
   (each story, and each task of no story, with a short notebook its turns go on from; each story in a
   topic of its own, on a git branch of its own that is checked, then merged or sent as a pull request
   when you close the story), with suggested tasks, and
   **☾ Away**: your To-do tasks worked through one at a time, each in its own copy - in a git repository
-  on a branch of its own, its push waiting for your Run - until you are back, then one summary of what
+  on a branch of its own, its push waiting for your Run, or made by KOLONİ as the job ends where the job
+  asked for it and its judge finds your own words do too - until you are back, then one summary of what
   is done, decided and waiting.
   [To-do](docs/automation/todo.md) · [☾ Away](docs/automation/overnight.md)
 - **Git and GitHub**: a branch per team, started from your folder as it is (uncommitted work too), its

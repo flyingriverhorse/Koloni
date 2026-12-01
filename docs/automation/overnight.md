@@ -6,7 +6,7 @@ line, or tell the Orchestrator you are going. The chat finishes its turn, then t
 project: your project does not change while you are gone. When you are back you decide what comes
 in.
 
-[![Work while you're away: the To-do tasks Away works through one at a time in their own copies, and the report](../diagrams/night.svg)](../diagrams/night.svg)
+[![Work while you're away: the Away panel with your word for tonight, the To-do tasks Away works through one at a time in their own copies, the push KOLONİ makes as a job ends where the job asked for it and your own words do too, and the report](../diagrams/night.svg)](../diagrams/night.svg)
 
 *Work while you're away: work that runs while nobody watches.*
 
@@ -237,7 +237,9 @@ every job:
   it itself (`git add`) too: KOLONİ's commit holds only the files it records for the job, and
   whatever else is staged in the worktree stays staged there, uncommitted - while a clash with your
   branch is being put together there, KOLONİ takes such a file out of the index instead, leaves it
-  in the folder as it is, and commits the merge without it. A file an agent committed on the branch
+  in the folder as it is, and commits the merge without it. Where none of the job's own files changed, no
+  commit is made. A cherry-pick or a revert an agent left under way in the worktree stops KOLONİ's commit: the
+  job's work is then kept as a copy, not on its branch, and its chat says why. A file an agent committed on the branch
   itself is on the
   branch, not left out: the chat and the row do not call it left out, and **Run** refuses the push
   ("prov.txt on the branch holds a secret KOLONİ knows - take it off the branch first") - or, for one
@@ -265,7 +267,8 @@ its jobs started, with a link back to their report.
 - **Commands** follow the job chat's level. Below **Full auto**, a command no rule covers is parked
   for you (see [Questions and approvals](#questions-and-approvals)): it does not run, and the job goes
   on without it. At every level these are parked too: a command that deletes, overwrites or sends
-  something off the machine; one that hands a command to a shell or another program; and one that
+  something off the machine (but at Full auto a plain delete or throw-away inside the job's own copy goes to the
+  judge first - below); one that hands a command to a shell or another program; and one that
   installs into the project's shared dependency folders.
 - **Ordinary file changes** in the job's copy never ask: they are kept for your Take in. Files that
   steer agents, secret files and places outside the project wait for you as in a watched turn, and the
@@ -470,7 +473,8 @@ of all), on the summary and on the report.
   copy, or the project itself - its card's words, and "Runs a file an agent wrote" where it does.
 - Once every row of a task is decided, KOLONİ runs what you said **Run**, in the order it was parked,
   as it was recorded - the same line, its folder, the job's kept copy (or, where you took some of that
-  copy in before your **Run**, the project itself), its time limit - with no card. Just before each, it
+  copy in before your **Run**, the project itself), its time limit - held to today's **Longest command** where you
+  set one (with No limit it keeps the one it was parked with) - with no card. Just before each, it
   looks again: a line whose copy was taken in or discarded after your **Run** ("its copy was taken in
   after your Run - run it yourself") does not run; and if anything in the job's copy changed after a
   line was parked - by an agent, a command, or an earlier line of this morning - **Run** does not run it

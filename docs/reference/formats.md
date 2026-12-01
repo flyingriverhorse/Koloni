@@ -81,7 +81,7 @@ Instructions for the agent.
 | Path | What it is |
 |---|---|
 | `rules.md` | The project's rules (Memory page, at most 1500 characters). Every agent is told them. |
-| `settings.json` | Where commands run and the web search order (see below). |
+| `settings.json` | Where commands run: this machine or Docker, the Docker image and its network (see below). |
 | `recipes/` | Recipes kept in this folder. |
 | `knowledge/` | Knowledge topics: each one's guide; the pages read are kept out of git. |
 | `shared/` | Files teams share while they work; kept out of git. |
@@ -95,11 +95,11 @@ Instructions for the agent.
 {
   "exec_location": "docker",
   "docker_image": "python:3.12",
-  "docker_network": false,
-  "search_order": "builtin"
+  "docker_network": false
 }
 ```
 
-`exec_location` is `host` or `docker`; `search_order` is `builtin` or `cli`. Other keys are ignored.
+`exec_location` is `host` or `docker`. Other keys are ignored - `search_order` too: since 0.1.11 the web
+search order is the app's, and the key is neither read nor written.
 Settings that came from another machine are shown to you before they are used (**Use them** / **Not
 now**).

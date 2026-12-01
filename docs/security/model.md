@@ -150,7 +150,8 @@ can. In a job the project's own style and type tools (ruff, eslint, tsc, mypy) r
 0.1.11): they load the project's own configuration - one an agent changed in that turn too -, as your
 own test command runs test code an agent wrote.
 
-**Run** runs the line as it was recorded - its words, its folder, where commands run, its time limit -
+**Run** runs the line as it was recorded - its words, its folder, where commands run, its time limit (held to
+today's **Longest command** where you set one; with No limit it keeps the one it was parked with) -
 with no card, and only while that still holds: it is looked at again just before it runs. It does not
 run where its job's copy was taken in or discarded after your **Run**; in KOLONİ's shell when a CLI
 asked for it in its own (another shell reads the same words otherwise); nor for a server. If anything
@@ -393,8 +394,8 @@ What is not framed:
 
 - [Check what I said first](../use/permissions.md#check-what-i-said-first), when you turn it on, lets a
   model decide whether a harmful-looking command at Full auto runs: it reads only your own words, never
-  an agent's, and asks on a card when anything is unclear, but a model can misread a line. Leave it on
-  **Ask me** where a wrong delete would cost you.
+  an agent's, and asks on a card when anything is unclear, but a model can misread a line. Leave its
+  box unticked where a wrong delete would cost you.
 - [Full auto's judge](../use/permissions.md#full-autos-judge) never lets a command run that asks at
   every level - out of the project or all of it, a send, a git remote's branches, a secret, `.koloni`, a
   file that steers agents, what may stop KOLONİ, an unread line. Since 0.1.10, in a chat you watch at

@@ -276,7 +276,12 @@ No telemetry. What leaves your machine is the requests to the providers you add,
 requests and tools you allow. See [Data and privacy](security/privacy.md).
 
 **Can I give a running command some input?**
-No. Commands cannot be given input while they run.
+No. A command gets no input: what it reads from its input ends at once, so most that ask for some stop there.
+One that waits all the same - for a window it opened, or the network - has no time limit since 0.1.11 unless you
+set one: it runs until you press **Stop** on its row (or on the turn); in a To-do task's turn or a job while
+you're away, the turn ends at **An unattended turn runs at most (hours)** (8 by default) - or a night's stop time -
+and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
+ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
 **Why can an agent still read `.env` at Full auto?**
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
