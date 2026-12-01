@@ -332,8 +332,8 @@ def _in_a_command(text: str, at: int) -> bool:
 
 def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
     """`text` with each of `folders` made relative (`_relative`), the first named on its own
-    as "./" and any named on its own beside it as its word: two folders are never both "./"
-    ("Project folder: ./ is NOT the project; ... (the project is ./)")."""
+    as "./" and any named on its own beside it as its word: outside a command two folders are
+    never both "./" ("Project folder: ./ is NOT the project; ... (the project is ./)")."""
     named = False
     for found, word in folders:
         here = any(one[1] is None for one in found.finditer(text))
@@ -619,8 +619,8 @@ class SpawnMixin:
     ) -> tuple[str, str | None, datetime | None] | None:
         """Why a step's agent could not run on its provider, in its card's words (`CANT_RUN_ON`),
         the window its failure is in (`limits.window`), and when its limit resets - only a
-        time still to come: the failure's, else that of a window the provider's last reading
-        has full (its limit still reached at Go on's time). None: it failed another way."""
+        time still to come: the failure's, else, for a rate limit, the latest reset of a window
+        the provider's last reading has full (still reached at Go on). None: it failed otherwise."""
         with self._factory() as session:
             agent = session.get_one(Agent, child.agent_id)
             why = CANT_RUN_ON.get(agent.failure or "")
@@ -652,8 +652,8 @@ class SpawnMixin:
         """Where a step's agent that could not run on its provider - its limit or credit used
         up, or not signed in - could run now: why, in the card's words, and the first
         provider with room now (`Limits.with_room`, which `_room` advises) that a pick for its
-        role could be opened on, with the model it would get. None: it failed another way,
-        or no provider has room for it."""
+        role could be opened on, with the model it would get. None: it failed another way, its
+        role is gone, or no provider has room for it."""
         with self._factory() as session:
             failure = session.get_one(Agent, child.agent_id).failure
             why = CANT_RUN_ON.get(failure or "")
@@ -781,9 +781,9 @@ class SpawnMixin:
         return self._named(session, ctx.run_id)
 
     def _to_its_lead(self: "AgentRunner", session, ctx: Ctx, role: Role) -> str | None:
-        """A role the user's message names, of a team its lead runs beside another, is handed to
-        that lead: what the Orchestrator is told, refused it (`NAMED_TO_LEAD`). None: no such
-        role."""
+        """A role the user's message names, of a chat team with a lead, is handed to that lead
+        where the message's names pass for nobody (`_names_past`): what the Orchestrator is told,
+        refused it (`NAMED_TO_LEAD`). None: not the Orchestrator, or no such role."""
         if (
             ctx.depth
             or role.name.casefold() not in self._named(session, ctx.run_id)
@@ -860,14 +860,14 @@ class SpawnMixin:
     async def _stopped_in_copy(self: "AgentRunner", child: Ctx) -> None:
         """Stop - the turn's, Stop everything's, its budget's - while an agent works on a branch
         of its own: what it changed is committed there and the branch kept, as where it stops
-        unfinished by itself (`_merge_branch`), for a go-on to open again (`_branch_again`);
-        said in the chat, since its opener is stopped too. In a plain copy of its own: its half
-        work is kept behind a kept card, as where it stops unfinished by itself (`_keep_stopped`)
-        - nothing of it reaches the project unasked; a copy that changed nothing goes with the
-        turn. Not a candidate's or a job's: the turn's end keeps those (`_end_runs`,
-        `_lead_taken`). Not as the app closes: its copy is kept on disk then (`_drop_copy`). The
-        turn's end waits for it before its copies go (`_saved`), however many Stops come
-        meanwhile."""
+        unfinished by itself (`_merge_branch`), for a go-on to open again (`_branch_again`) - in
+        a night's job kept as the turn ends instead (`_into_project`); said in the chat, since
+        its opener is stopped too. In a plain copy of its own: its half work is kept behind a
+        kept card, as where it stops unfinished by itself (`_keep_stopped`) - nothing of it
+        reaches the project unasked; a copy that changed nothing goes with the turn. Not a
+        candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as
+        the app closes: its copy is kept on disk then (`_drop_copy`). The turn's end waits for
+        it before its copies go (`_saved`), however many Stops come meanwhile."""
         copy = self._copies.get(child.agent_id)
         if copy is None or self._closing:
             return
@@ -1037,12 +1037,13 @@ class SpawnMixin:
         return status, f"{result}\n\n{head}\n\n{told}"
 
     async def _kept_first(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> None:
-        """Before the Orchestrator's first opening of the turn the user is asked once, in the
-        same topic, of every row with work an earlier turn kept (one copy a turn is shared), so
-        that a recipe does not begin again in an empty copy with that work left in the old one:
-        Take it in and go on (its kept copies go into the project, and the recipe starts from
-        there), Start again, or Stop. A row stopped - or whose work could not all be taken in -
-        is refused only to an opening that would start it (`_kept_held`)."""
+        """Before the Orchestrator's first opening of the turn one card asks, of every row with
+        work an earlier turn of the topic kept (one copy a turn is shared), so that a recipe does
+        not begin again in an empty copy with that work left in the old one: Take it in and go on
+        (its kept copies go into the project, and the recipe starts from there), Start again, or
+        Stop - the user's word, or at Full auto the Orchestrator's (`FULL_AUTO_CARDS`). A row
+        stopped - or whose work could not all be taken in - is refused (ToolError) to an opening
+        of its lead, or to any where its team has none (`_kept_held`)."""
         if ctx.depth:
             return
         asked = self._kept_word.get(ctx.run_id)
@@ -1175,11 +1176,11 @@ class SpawnMixin:
 
     def _leads_beside(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> list[dict]:
         """The Orchestrator opens a team's lead: the spawn_agent arguments of the chat's other
-        teams' leads not opened in this turn yet, nor asked for in the same message - each
-        given the user's message - of those that have to work on it (`_teams_for`: in Manual
-        none), opened at once beside it. [] where it opens no lead. A lead KOLONİ opened
-        beside another is not opened again while it is being opened or at work, nor once
-        its work is done (a recipe's that did not get to its end may be)."""
+        teams' leads not opened nor asked for in this turn yet - each given the user's message -
+        of those that have to work on it (`_teams_for`: in Manual none, but in a night's job),
+        opened at once beside it. [] where it opens no lead. ToolError: a lead at work is not
+        opened again, nor one KOLONİ opened beside another while it is being opened or once its
+        work is done (a recipe's that did not get to its end may be)."""
         wanted = " ".join(str(args.get("role") or "").split()).casefold()
         if ctx.depth or not wanted:
             return []
@@ -2150,10 +2151,10 @@ class SpawnMixin:
 
     def _offer_notes(self: "AgentRunner", ctx: Ctx) -> None:
         """As a turn ends, what it fixed and changed in docs/ joins the project's waiting "Add to
-        Project notes?" offer (`project_notes.offer`), on a card under this turn where somebody
-        watches it - answered whenever the user likes, on the app's own page: it never holds the
-        turn, at any level (it adds to the project's knowledge: the user's call, never the
-        Orchestrator's)."""
+        Project notes?" offer (`project_notes.offer`), on a card under this turn (not a night's
+        job's, a plan's or a comparison's) - answered whenever the user likes, on the app's own
+        page: it never holds the turn, at any level (it adds to the project's knowledge: the
+        user's call, never the Orchestrator's)."""
         made = project_id = None
         for last in (False, True):  # (once more where another turn made the waiting one first)
             with self._factory() as session:
@@ -2176,9 +2177,9 @@ class SpawnMixin:
     async def _add_to_guide(
         self: "AgentRunner", ctx: Ctx, expert: Ctx, call_id: str, said: str
     ) -> None:
-        """An expert that may search while answering ends with "Add this to the guide?" - not
-        for its opener to answer: KOLONİ asks the user, on a card under the call, and their word
-        reaches its opener (and the Orchestrator) as theirs (`_users_card`)."""
+        """An expert that may search while answering ends with "Add this to the guide?", not its
+        opener's to answer: a card under the call asks the user, or at Full auto the Orchestrator
+        (`FULL_AUTO_CARDS`); the word, and who gave it, reaches the opener (`_users_card`)."""
         if knowledge.ADD not in said:
             return
         with self._factory() as session:
@@ -2214,13 +2215,12 @@ class SpawnMixin:
 
     @staticmethod
     async def _diff_for_review(copy: copies.Copy) -> str:
-        """Under a review's task in the recipe's copy, where git does not work (else it finds "no
-        baseline"): what the copy changes, against the project, as a diff - cut at
-        `MAX_REVIEW_DIFF`. A file Take in refuses for a secret (`SECRET_IN_COPY`) is not named:
-        `SECRET_NOT_SHOWN` stands for it; one with no diff is named with its kind. The text is
-        masked of every secret KOLONİ knows now - the values given on a card in every turn at
-        work among them - and of those given in the copy's turn (`raw.hidden`, `Copy.secrets`).
-        "": it changes nothing."""
+        """Under a review's task in the recipe's copy, where git does not work ("no baseline"):
+        what the copy changes against the project, as a diff cut at `MAX_REVIEW_DIFF`. A file
+        Take in refuses for a secret (`SECRET_IN_COPY`) is not named: `SECRET_NOT_SHOWN` stands
+        for it; one with no diff is named with its kind. The text is masked of every secret
+        KOLONİ knows now - the values given on a card in every turn at work among them - and of
+        those given in the copy's turn (`raw.hidden`, `Copy.secrets`). "": it changes nothing."""
         base, names = dict(copy.base), dict(copy.names)
 
         def made() -> str:
@@ -2244,14 +2244,16 @@ class SpawnMixin:
     async def _go_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, earlier: topics.Earlier, body: str
     ) -> tuple[str, str]:
-        """Go on with an agent that finished in an earlier turn of the topic: open a new agent of
+        """Go on with an agent that ended in an earlier turn of the topic: open a new agent of
         that name in this turn, which starts with what the earlier one did and said, give it the
-        message, and return its report. This is opening an agent, and goes the way `_spawn` goes
-        from here (`_propose`, `_see_through`): the same limits, the same card, the same gate
-        where nobody is watching. What it may do is what its role may do now, never more than
-        the agent opening it; where it runs is where the earlier one ran only if this agent
-        could give it that model today, and otherwise where its role runs now. ToolError, among
-        them: its role is gone, or shut to this turn, or has no steps left (`NO_STEPS_LEFT`)."""
+        message, and return its report - after the words that it was stopped last time (at a
+        step limit, or by KOLONİ: `_stopped_before`), where it was and has now run. This is
+        opening an agent, and goes the way `_spawn` goes from here (`_propose`, `_see_through`):
+        the same limits, the same card, the same gate where nobody is watching. What it may do
+        is what its role may do now, never more than the agent opening it; where it runs is
+        where the earlier one ran only if this agent could give it that model today, and
+        otherwise where its role runs now. ToolError, among them: its role is gone, or shut to
+        this turn, or has no steps left (`NO_STEPS_LEFT`) - a stop last time is no refusal."""
         with self._factory() as session:
             role = find_role(session, earlier.role)
             if role is None:
@@ -2431,13 +2433,14 @@ class SpawnMixin:
         it goes on from that agent of an earlier turn, and passes every check here like any
         other. `why`: the opener's reason for a model of its own choosing, which it has to give
         (a go-on needs none). `yes`: the agent and its model are the user's own choice (a recipe
-        step's Run there): not asked again. `tier`: the one its opener gave the job
-        (PAID_SWITCH's first model is that tier's). `users`, where `chosen` is a candidate's
-        model from its recipe: True, a recipe the user chose - asked as the level says, paid per
-        token or not; False, one the Orchestrator picked - asked as a pick is, and as a move
-        onto a provider paid per token. None: no such. ToolError, among them: the turn answered
-        already, the user's no to that paid provider in this turn, a limit. Nothing here waits
-        (no await): two asked for at once cannot both be the last a limit allows."""
+        step's Run there): asked again only as a third opening. `tier`: the one its opener gave
+        the job (PAID_SWITCH's first model is that tier's). `users`, where `chosen` is a
+        candidate's model from its recipe: True, a recipe the user chose - asked as the level
+        says, paid per token or not; False, one the Orchestrator picked - asked as a pick is,
+        and as a move onto a provider paid per token. None: no such. ToolError, among them: the
+        turn answered already, the user's no to that paid provider in this turn, a limit, a
+        third opening in a night's job (`THIRD_REFUSED`). Nothing here waits (no await): two
+        asked for at once cannot both be the last a limit allows."""
         if ctx.run_id in self._answered:  # (B-376: Reviewer 4 opened after the last answer)
             raise ToolError(TURN_ANSWERED)
         with self._factory() as session:
@@ -2545,8 +2548,8 @@ class SpawnMixin:
         return child, asks
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
-        """The sub-agents a turn's allowance (`spawn_max_agents`) counts: not one the user
-        declined (it never ran), a recipe step's (an allowance of its own) or KOLONİ's own look -
+        """The sub-agents a turn's allowance (`spawn_max_agents`) counts: not one declined on
+        its card (it never ran), a recipe step's (an allowance of its own) or KOLONİ's own look -
         a review, a try, a stronger model's diagnosis or fix - bound by the Fix rounds instead
         (else three Coders of the Orchestrator's would leave no room for a review's re-look)."""
         looks = ledger.calls_named(PROOF_CALL)
@@ -2606,8 +2609,8 @@ class SpawnMixin:
         declined: str,
         started: Callable[[], None] | None = None,
     ) -> tuple[str, str]:
-        """A proposed sub-agent's way from there: the user's decision where one is asked
-        for (`declined`: what its opener is told when they say no), its work, and its
+        """A proposed sub-agent's way from there: the word on its card where one is asked
+        (`declined`: what its opener is told of the user's no), its work, and its
         report as the result of the call that opened it. `started`: called once it may
         start - after the yes where one is asked (a budget is given then, not before).
         A CLI's call over MCP (`_run_from_cli`) is answered before that - "proposed" as its
@@ -2743,8 +2746,8 @@ class SpawnMixin:
     async def _see_through_no(
         self: "AgentRunner", ctx: Ctx, child: Ctx, told: asyncio.Future | None, declined: str
     ) -> tuple[str, str] | None:
-        """`_see_through`'s card: the user's word on the sub-agent - None for a yes, else what
-        its opener is told of their no."""
+        """`_see_through`'s card: the word on the sub-agent - None for a yes, else what its
+        opener is told of the no (the Orchestrator's for the user: `LEAD_DECLINED`)."""
         if told is not None:
             told.set_result(SPAWN_PROPOSED.format(name=child.name))
         decision, lead_why = await self._spawn_word(ctx, child, went_on=told is not None)
@@ -2925,8 +2928,8 @@ class SpawnMixin:
         tier: str | None = None,
     ) -> str | None:
         """PAID_SWITCH's words where an agent of `role` opened on `provider` is KOLONİ's move
-        off the role's first model: of its list, else of its tier's ladder (`tier`: the one its
-        opener gave). None: it is no such move.
+        off the role's first model: of its list where no `tier` (its opener's) is given, else of
+        the tier's ladder. None: it is no such move.
         shortcut: not a move off the conversation's provider (a recipe step's to the next
         provider, a role with no list and no tier); add it if a paid one is seen landing so."""
         first = (
@@ -2956,18 +2959,16 @@ class SpawnMixin:
         self: "AgentRunner", ctx: Ctx, child: Ctx, went_on: bool
     ) -> tuple[Ctx, str] | None:
         """A sub-agent whose provider failed before its first word - the server down, a limit -
-        is opened once more on the next model of its tier in the user's order (`Would.tried`),
-        one not past its limit; its opener is told (`MOVED_ON`), and its record keeps both
-        (`chosen_why`). Returns its context on the new model, and what the opener is told; None
-        where it stays as it failed, told which providers have room (`_room`): a role with a
-        provider of its own or an opener's pick (the user's rule, the opener's reason), no tier,
-        nobody after it on the tier's ladder. Money: the move may cost, so it is asked about as
-        a pick is (`_propose`: unless nothing ever is) on the same card - a no leaves it as it
-        failed. One on the role's list of models moves along that list first
-        (`Would.preferred`), then the ladder of the tier the role is given with none named -
-        or, where the role has a model of its own, onto that model instead of a ladder (held
-        to the same limit and down checks as the rest). Each model once: a list entry that is
-        on the ladder too is not moved onto itself."""
+        opened once more on the next model in the user's order: along the role's list of models
+        (`Would.preferred`), then the ladder of the tier it is given with none named - or, for a
+        role with a model of its own, that model instead; each model once, none past its limit,
+        down, or barred now. Its opener is told (`MOVED_ON`), its record keeps both
+        (`chosen_why`). Returns its context on the new model and those words; None, among them,
+        where it stays as it failed (told which providers have room, `_room`): an opener's pick,
+        a role with a model of its own and no list, a model outside its list and tier, nobody
+        after it, the user's no to that paid provider in this turn, a no on its card or a Stop
+        while that waits. The move may cost: its card asks as for a pick (`_propose`) unless
+        `spawn_approval` is "never" or the user said yes to that paid provider in this turn."""
         if child.agent_id not in self._failed or (
             self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
         ):
