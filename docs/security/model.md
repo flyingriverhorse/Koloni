@@ -385,8 +385,8 @@ What is not framed:
   names first, and again before it runs (a link or a junction there keeps the card), not inside a
   folder it deletes; the line is one such harm (a `cd` elsewhere, a second command or harm, keeps the
   card), and git's only where the project is its repository's top folder. Since 0.1.11 the same goes
-  for a sub-agent in its working copy (the copy's disk looked at; its first command, which makes the
-  copy, and a recursive delete where dependency folders are linked in keep the card), and for a job
+  for a sub-agent in its working copy (the copy's disk looked at; a sub-agent's first command, which
+  makes its copy, and a recursive delete where dependency folders are linked in keep the card), and for a job
   while you're away at Full auto in the job's own copy: its "fine" runs, its "risky" is parked with its
   sentence - never a push, a stop by name, a send, an install, a line handed to a wrapper, a file that
   steers agents, or git that reaches a branch worktree's shared repository. At night the judge reads

@@ -166,6 +166,13 @@ def _gate_open(mode: str, check: bool, judgement: dict | None, judge: bool, line
     return kind in ("risk", "said") or mode == "full_auto" and check
 
 
+def _same_tree(fine: bool, root: Path, seen: Path | None) -> None:
+    """A judge's "fine" that opened the gate on a harm (`fine`) holds for the tree it looked at
+    (`seen`) alone: where the command would run in another (a copy made anew), it does not start."""
+    if fine and seen is not None and root.resolve() != seen.resolve():
+        raise ToolError("it would run in another folder than Full auto's judge saw")
+
+
 def _refuses(judgement: dict | None, gate: bool) -> bool:
     """Whether the check refused a command, and that holds (`_gate_open`)."""
     return gate and judgement is not None and judgement["verdict"] == "refuse"
@@ -863,6 +870,7 @@ class CommandRunner:
             if where is not None:
                 ws = await where()
                 planned = plan_command(ws, args, cap)
+                _same_tree(on and not asks and bool(harms(judged, False)), ws.root, seen)
         except ToolError as exc:  # its folder is not in the copy (one that is left out)
             self._set(
                 cid, command_id, status="failed_to_start", output=f"error: {exc}", ended_at=now()

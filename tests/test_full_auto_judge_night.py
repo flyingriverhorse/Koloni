@@ -51,7 +51,8 @@ def _no_python_path(monkeypatch):
 
 
 def lines(*commands):
-    """One job's steps: a write first (its copy is made), then each line, each its own call."""
+    """One job's steps: a write first (a job's copy is made as it starts; the write is work on
+    record), then each line, each its own call."""
     return [edit(), *(cmd(line, id=f"k{at}") for at, line in enumerate(commands))]
 
 

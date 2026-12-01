@@ -737,8 +737,10 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
 - a line that is not plain: a quote, an escape, a wildcard or a bracket, a brace, a group or a
   subexpression (`(Split-Path (pwd))`), a .NET call (`[Environment]::…`), a variable, a backtick, a
   pipe, a redirection, a comment or a line break - and a line handed to a shell, a wrapper or a prefix
-  (`bash -c "rm -rf build"`, `sudo`, `env`, `timeout 60`, `FOO=1 …`, `… | xargs rm`): any of them can
-  build a target the list does not read;
+  (`bash -c "rm -rf build"`, `sudo`, `env`, `timeout 60`, `FOO=1 …`, `… | xargs rm`) or a package
+  runner (`uvx rm x`, `npx rm x`, `uv run …`, `poetry run …`, `npm exec …`: it fetches, syncs or picks
+  what it runs), and a lone `&` (`cd src & rm -rf build`: the shell runs the `cd` in the background,
+  so the delete runs where the line starts): any of them can build a target the list does not read;
 - what reaches out of the project or all of it: a path out of it (`../x`, `/tmp/x`, `$HOME`, `C:\…`),
   the folder itself or all in it (`rm -rf .`, `rm -rf *`, `find . -delete`, a `find` with no folder),
   `git clean -x` or an exclude that starts with `!` (`-e '!*'`), `git stash --all` then dropped (they

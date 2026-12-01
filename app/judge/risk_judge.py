@@ -19,9 +19,11 @@ from app import judge
 from app.judge import injection
 from app.judge.masking import masked
 from app.shell.commands import (
+    _DELETERS,
     _ENCODED,
     _PARTS,
     _SCRATCH,
+    _STOP_PROGRAMS,
     KILLS_BY_NAME,
     POWERSHELL,
     _as_read,
@@ -418,6 +420,13 @@ _PLAIN_POWERSHELL = re.compile(r"[A-Za-z0-9_./=~;& \\-]+")
 # out of the project, a stop by name past K3's, an unread line, git's settings and the filter
 # driver stay the list's at every level.
 MEASURED_FOR = {"force_push": frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})}
+# The review of 4-D: a part's own program is what does its harm - a delete, an emptying, a stop,
+# git's throw-away, pytest's `--basetemp`; a package runner before it (`uvx rm x`, `npx rm x`,
+# `uv run rm x`, `poetry run …`, `npm exec …`) fetches, syncs or picks what it runs: the list's.
+_HARMS_ITSELF = _DELETERS | _STOP_PROGRAMS | {"git", "clear-content", "clc", "find", "pytest"}
+# ...and a lone `&` (not `&&`) runs what is before it in the background - `cd src & rm -rf build/`
+# deletes at the top, not in src/ (sh, pwsh 7): never the judge's.
+_LONE_AMP = re.compile(r"(?<!&)&(?!&)")
 
 
 def judges(command: str, shell: str | None = None, unattended: bool = False) -> bool:
@@ -427,9 +436,10 @@ def judges(command: str, shell: str | None = None, unattended: bool = False) -> 
     `instructions`). The line must be plain (`_PLAIN`; `\\` too
     in KOLONİ's own PowerShell, `shell`), with nothing encoded in it (`_ENCODED`) and no short name
     (`ENV~1` is `.env`). Past the one `cd <a word in the folder>` run_command's folder starts it
-    with (`with_cwd`), it must be one part alone (`cd; rm -rf x` and `popd; …` run elsewhere,
-    `rm -rf build; ./x.sh` runs more than the judge decides), a harm of `_JUDGES`' itself, git's
-    with no option before its sub-command (`-C`, `--work-tree`: another tree). Nothing of it may be
+    with (`with_cwd`), no lone `&` (`_LONE_AMP`), it must be one part alone (`cd; rm -rf x` and
+    `popd; …` run elsewhere, `rm -rf build; ./x.sh` runs more than the judge decides), a harm of
+    `_JUDGES`' itself done by its own program (`_HARMS_ITSELF`), git's with no option before its
+    sub-command (`-C`, `--work-tree`: another tree). Nothing of it may be
     asked at every level (`commands._asked_anyway`: a secret, `.koloni`, out of the folder, all of
     it, KOLONİ itself, a line handed to a wrapper - `sudo`, `env`, `xargs`, `VAR=1` -, a place it
     builds), but git's revert of all of the folder, which the judge reads. Never one in KOLONİ's
@@ -442,6 +452,8 @@ def judges(command: str, shell: str | None = None, unattended: bool = False) -> 
     is met."""
     plain = _PLAIN_POWERSHELL if shell == POWERSHELL else _PLAIN
     if not plain.fullmatch(command) or _ENCODED.search(command) or _short_name(command):
+        return False
+    if _LONE_AMP.search(command):
         return False
     parts = [part.strip() for part in _PARTS.split(command) if part.strip()]
     if parts and in_folder_cd(parts[0]):
@@ -469,9 +481,11 @@ def in_folder_cd(part: str) -> bool:
 
 
 def _judged_part(part: str) -> bool:
-    """A part of a line the judge decides: a harm of `_JUDGES`' itself, git's with nothing before
-    its sub-command."""
+    """A part of a line the judge decides: a harm of `_JUDGES`' itself, done by its own program
+    (`_HARMS_ITSELF`), git's with nothing before its sub-command."""
     words = _words(part)
+    if not words or _program(words[0]) not in _HARMS_ITSELF:
+        return False
     sub, rest = _git_sub(words)
     if sub and len(words) - len(rest) > 2:  # (an option before it: `git -C x`, `--work-tree=..`)
         return False

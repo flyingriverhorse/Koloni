@@ -722,8 +722,9 @@ class RiskJudgeMixin:
             return away.gone_from(session, ctx.cid) is None
 
     def _in_its_copy(self: "AgentRunner", ctx: Ctx, root: Path) -> bool:
-        """Whether `root` is the tree of the copy this turn works in, made (a job's: its first
-        command makes it - till then the gate is handed the project's root, not where it runs)."""
+        """Whether `root` is the tree of the copy this turn works in, made - a job's is made as it
+        starts; a sub-agent's by its first command, till then the gate is handed the project's
+        root, not where it runs."""
         copy = self._copies.get(self._works_in(ctx) or "")
         return copy is not None and root.resolve() == copy.root.resolve()
 
