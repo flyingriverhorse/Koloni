@@ -107,7 +107,10 @@ in this turn with Open sub-agents, alone - its work so far kept for your **Take 
 project; any other is refused ("… is not one you opened in this turn", "… has finished"). The
 Orchestrator of an API model may open an agent **in the background** (Open sub-agents with `background`)
 and run a command in the background (Run commands with `background`, where it has the two tools for a
-command that keeps running): it goes on at once and is told when each ends. Beside them it has
+command that keeps running): it goes on at once and is told when each ends. With `quiet_minutes` (1 to 1440,
+0.1.11) it is also told, once for each silence, when such a command printed nothing for that many minutes and still
+runs - to read it with `command_output`, stop it with `stop_command`, or let it run ([Talk while agents
+work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them it has
 **agents_at_work** (who of the turn is at work, since when, what each waits for and last said), **update_plan** (its
 plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times a turn: your
 **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of

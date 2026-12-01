@@ -1,3 +1,6 @@
+"""The `app` package; importing it on macOS sets `tempfile.tempdir` to the temp folder's real
+path (the comment below says why)."""
+
 import os
 import sys
 import tempfile

@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from collections import Counter
 from dataclasses import replace
 from datetime import UTC
@@ -23,6 +24,7 @@ from app.agent.words import (
     AGENT_TERMINAL,
     COMMAND_ENDED,
     COMMAND_LATER,
+    COMMAND_QUIET,
     COMMAND_STOPPED,
     COMMANDS_FULL,
     HANDED,
@@ -61,6 +63,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.judge import injection
+from app.llm import raw
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.llm.model_client import OwnStop, ToolCallRequest
 from app.nights import away
@@ -81,6 +84,8 @@ from app.toolbox.tools_at_work import (
     COMMAND_BACKGROUND_PROPERTY,
     LEAD_TOOLS,
     NOT_OPEN,
+    QUIET,
+    QUIET_PROPERTY,
     SAID_MOST,
     SPAWN_BACKGROUND_PROPERTY,
     STOP_AGENT_SCHEMA,
@@ -98,6 +103,9 @@ DONE_FOUND = "{name} finished: {n} finding{s}"
 DONE_SAID = "{name} {how}"
 DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "stopped"}
 STOP_WAIT = KILL_SECONDS + DRAIN_GRACE_SECONDS  # (stop_command's, as for a command that serves)
+# 0.1.11: a background command's silence (`quiet_minutes`): its bounds, in minutes; a minute's
+# seconds; how often it is looked at, in seconds.
+QUIET_MOST, MINUTE, QUIET_LOOK = 1440, 60.0, 5.0
 
 # B-376 (live): a Copilot Lead gave its last answer while a team's "All at once" group had just
 # opened its Tester: the turn ended, the Tester was cancelled and the rule was broken. Its answer
@@ -119,11 +127,17 @@ class AtWorkMixin:
         self._stopped_one: dict[str, str] = {}
         # D1: the API Orchestrator's background spawns answered "started" (`_said_at_once`).
         self._went_on_calls: set[str] = set()
+        # KOLONİ's record of each sub-agent at its end (`ledger.did`'s line, None for none), kept
+        # as data for the note left for an opener that went on (set in `_see_through`, taken in
+        # `_comes_later`); gone at the turn's end.
+        self._did: dict[str, str | None] = {}
         # Task 8: its background commands at work, by their call's id: (its turn, its agent, its
         # task) - and those of them over: (its turn, its agent), still read with command_output
         # from their record till the turn's end (`_shut_door`; Codex P2 on PR #32).
         self._commands_later: dict[str, tuple[str, str, asyncio.Task]] = {}
         self._commands_over: dict[str, tuple[str, str]] = {}
+        # 0.1.11: the silent spell watched of each of them that asked for it (`_quiet_arm`).
+        self._quiet: dict[str, asyncio.Task] = {}
         # D2: the user's words sent into a turn that no step of its Orchestrator read yet (by
         # the turn), what wakes its waits for them, the turns whose door is shut, the
         # Orchestrators that answer one now (no writes), and what each was sent at its step.
@@ -160,6 +174,7 @@ class AtWorkMixin:
         if self._background_offered(ctx) and self._serving_not(ctx) is None:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
+                run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Task 8: whether this run_command is the API Orchestrator's in the background - where
@@ -180,25 +195,81 @@ class AtWorkMixin:
         cards, places kept out and copy (`_run_call` with it, in a task) - and answered at once;
         its record's result is what it printed once it ends, when a note of KOLONİ's wakes the
         Orchestrator (`team_requests.woken`). Held to the app's spawn_max_parallel at once (its
-        others named); stopped with stop_command, the turn's Stop, and the turn's end."""
+        others named); stopped with stop_command, the turn's Stop, and the turn's end. With
+        `quiet_minutes` (1 to QUIET_MOST), its silences are watched too (`_quiet_arm`)."""
+        quiet = args.get(QUIET)
+        if quiet is not None and (
+            isinstance(quiet, bool) or not isinstance(quiet, int) or not 1 <= quiet <= QUIET_MOST
+        ):
+            raise ToolError(f"{QUIET} must be a whole number of minutes, 1 to {QUIET_MOST}")
         mine = [one for one, (run, _a, _t) in self._commands_later.items() if run == ctx.run_id]
         with self._factory() as session:
             most = app_settings(session).spawn_max_parallel
         if len(mine) >= most:
             raise ToolError(COMMANDS_FULL.format(n=len(mine), ids=", ".join(mine)))
-        alone = {key: value for key, value in args.items() if key != "background"}
+        alone = {key: value for key, value in args.items() if key not in ("background", QUIET)}
         later = replace(request, arguments=json.dumps(alone))
         task = asyncio.ensure_future(self._command_comes(ctx, call_id, later))
         self._commands_later[call_id] = (ctx.run_id, ctx.agent_id, task)
 
         def over(_done: asyncio.Future) -> None:
             self._commands_later.pop(call_id, None)
+            if (spell := self._quiet.pop(call_id, None)) is not None:
+                spell.cancel()  # (its silence watched no more: it lives and dies with it)
             if ctx.run_id not in self._door_shut:  # (one over after `_shut_door`: never kept)
                 self._commands_over[call_id] = (ctx.run_id, ctx.agent_id)
 
         task.add_done_callback(over)
         self._answers_out.setdefault(ctx.agent_id, []).append(task)
+        if quiet is not None:
+            self._quiet_arm(ctx, call_id, quiet, [None])
         return "succeeded", COMMAND_LATER.format(id=call_id)
+
+    def _quiet_arm(self: "AgentRunner", ctx: Ctx, call_id: str, minutes: int, mark: list) -> None:
+        """0.1.11: a background command's silent spell watched (`_quiet_spell`), in a task among
+        its Orchestrator's answers out (`team_requests.woken`): done once its note is sent, which
+        wakes it as the command's end does. Armed again for the next spell, once that is sent,
+        while the command runs - a spell waits for it to print more first (`mark`: when it was
+        last heard, at the note before). Never past the command: its end cancels it (`over`)."""
+        spell = asyncio.ensure_future(self._quiet_spell(ctx, call_id, minutes, mark))
+        self._quiet[call_id] = spell
+        self._answers_out.setdefault(ctx.agent_id, []).append(spell)
+
+        def again(done: asyncio.Future) -> None:
+            if self._quiet.get(call_id) is done:
+                del self._quiet[call_id]
+            if (
+                not done.cancelled()
+                and done.exception() is None
+                and call_id in self._commands_later
+                and ctx.run_id not in self._door_shut  # (its turn's end, a Stop under way)
+            ):
+                self._quiet_arm(ctx, call_id, minutes, mark)
+
+        spell.add_done_callback(again)
+
+    async def _quiet_spell(
+        self: "AgentRunner", ctx: Ctx, call_id: str, minutes: int, mark: list
+    ) -> tuple[str, str, str]:
+        """`_quiet_arm`'s wait: till the command, running (not while its card waits), has printed
+        nothing for `minutes` - nothing new since `mark[0]`, where it is a note's - then KOLONİ's
+        note to its Orchestrator, as at its end (`_command_comes`), and `mark` set.
+        shortcut: looked at every QUIET_LOOK seconds; a minute's precision is all it is asked."""
+        command_id, heard = None, None
+        while heard is None or time.monotonic() - heard < minutes * MINUTE:
+            await asyncio.sleep(QUIET_LOOK)
+            if command_id is None:  # (on record once it is checked; it may wait on its card)
+                with self._factory() as session:
+                    command_id = session.scalar(
+                        select(Command.id).where(Command.tool_call_id == call_id)
+                    )
+            heard = self.commands.heard_at(command_id) if command_id else None
+            if heard is not None and mark[0] is not None and heard <= mark[0]:
+                heard = None  # (silent since the last note: not again until it prints)
+        mark[0] = heard
+        opener = self._ctxs.get(ctx.agent_id, ctx)
+        note = COMMAND_QUIET.format(id=call_id, minutes=minutes, s="" if minutes == 1 else "s")
+        return "command", "", self._send(ctx, opener, note, delivered=False, koloni=True)
 
     async def _command_comes(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
@@ -738,7 +809,7 @@ class AtWorkMixin:
             mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
             self._listening -= mine
             for agent_id in mine:
-                for kept in (self._stopped_one, self._seen_by):
+                for kept in (self._stopped_one, self._seen_by, self._did):
                     kept.pop(agent_id, None)
             if cid:
                 for _note, name, words in unread:
@@ -1033,6 +1104,10 @@ class AtWorkMixin:
         except Exception as exc:  # (a bug of the call's: its opener hears of it, not nothing)
             log.warning("agent %s: spawn_agent %s failed: %r", ctx.agent_id, child_id, exc)
             status, said = "failed", INTERNAL
+        # KOLONİ's record goes with the note as data only where its very line is in the text - with
+        # the secrets given this turn hidden as the call's result hid them (`_run_call`).
+        record = raw.hide(self._did.pop(child_id, None) or "", self.given_spellings(ctx.run_id))
+        record = record if record and record in said.split("\n") else None
         await self._take_slot_back(ctx)
         self._tell_done(ctx, child_id)  # (Task 7: where nobody watches the chat)
         if self._stopped_one.get(child_id) == LEADS_STOP:
@@ -1060,7 +1135,9 @@ class AtWorkMixin:
         return (
             name,
             said,
-            self._send(replace(ctx, agent_id=child_id), opener, said, delivered=False),
+            self._send(
+                replace(ctx, agent_id=child_id), opener, said, delivered=False, record=record
+            ),
         )
 
     def _nudge(self: "AgentRunner", ctx: Ctx, words: str) -> None:

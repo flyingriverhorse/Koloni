@@ -1,32 +1,33 @@
-// K-kanit's line under a sub-agent's report (app/checked/ledger.py DID, `did`, `_last_test`), read into its parts.
+// K-kanit's line under a sub-agent's report (app/checked/ledger.py DID, `did`; did_grades.py `last_test`), read into its parts.
 // shortcut: reads the server's sentence (ledger.DID) by its wording; send the parts as data if that wording is seen to drift
 
-/** The line's wording, on a line of its own. */
-const DID = /^What it did.*?, from KOLONİ's record: .*$/gm
-
 /**
- * KOLONİ's record in a message, and the message without it: the LAST line in its wording. KOLONİ appends it after the
- * agent's own words, followed only by its own (app/agent/spawn_mixin.py `_see_through_finished` / `_failed`: report,
- * then `counted`, then what was left out, findings to hand on, the recipe's word); an earlier such line is the agent's
- * text and stays in it. Null where there is none.
- * shortcut: a report whose own last such line imitates the sentence is drawn as the record where KOLONİ appended none
- * (`did` had nothing on record): the page cannot tell them apart; mark the line on the server if that is to be told.
+ * KOLONİ's record in a message, and the message without it. The record is the message's own field, set by KOLONİ
+ * alone (`record`: app/agent/spawn_mixin.py `_see_through_*`, at_work_mixin `_comes_later`) - never read from the
+ * text: null where it has none, whatever the text says. KOLONİ appended that line to the text after the agent's own
+ * words, followed only by its own: the LAST line equal to it is left out of the rest; any other line in its wording
+ * is the agent's text and stays in it.
  */
-export function recordOf(content: string): { line: string; rest: string } | null {
-  const last = [...content.matchAll(DID)].at(-1)
-  if (last?.index === undefined) return null
-  const rest = content.slice(0, last.index) + content.slice(last.index + last[0].length)
-  return { line: last[0], rest: rest.trim() }
+export function recordOf(content: string, record: string | null | undefined): { line: string; rest: string } | null {
+  if (!record) return null
+  const lines = content.split('\n')
+  const at = lines.lastIndexOf(record)
+  if (at >= 0) lines.splice(at, 1)
+  return { line: record, rest: lines.join('\n').trim() }
 }
 
-/** How the last test run ended: passed, failed, or no verdict on record. */
+/**
+ * How the last test run ended: passed - the whole suite, in a run KOLONİ read (did_grades.py PASSED: its command and "no
+ * need to run it again"); on the tests it picked (`-k`, a name, a file: PICKED); or plain, a test command passed that
+ * KOLONİ could not read as either ("last test run passed", nothing more) -, failed, or no verdict on record.
+ */
 export type TestRun = {
-  verdict: 'passed' | 'failed' | 'none'
+  verdict: 'passed' | 'picked' | 'plain' | 'failed' | 'none'
   /** "exit 1", "no exit code reported", "its exit was masked"; null where a pass says nothing more. */
   how: string | null
   /** The command, unquoted - only where a pass says it ran it. */
   command: string | null
-  /** What follows the command in a pass: "exit 0: checked already - no need to run it again". */
+  /** What follows the command in a pass: "exit 0: checked already - no need to run it again", or PICKED. */
   note: string | null
 }
 
@@ -46,8 +47,9 @@ const HEAD = /^What it did(?: \((with the \d+ agents? it opened)\))?, from KOLON
 const READ = /read (\d+) files?/y
 const WROTE = new RegExp(String.raw`wrote (\d+)(?: \((${QUOTED}(?:, ${QUOTED})*)(?:, \+(\d+) more)?\))?`, 'y')
 const RAN = /ran (\d+) commands?(?: \((\d+) failed\))?/y
+const PICKED = 'on the tests it picked'
 const PASSED = new RegExp(
-  String.raw`last test run passed(?: \((${QUOTED}), (exit 0: checked already - no need to run it again)\))?`,
+  String.raw`last test run passed(?: \((${QUOTED}), (exit 0: checked already - no need to run it again|${PICKED})\))?`,
   'y',
 )
 const FAILED = /last test run failed \((exit -?\d+|no exit code reported)\)/y
@@ -67,11 +69,15 @@ function at(re: RegExp, text: string, from: number): RegExpExecArray | null {
   return re.exec(text)
 }
 
+/** A pass's grade by what follows its command: none - plain; PICKED; else the whole suite. */
+const gradeOf = (note: string | undefined): TestRun['verdict'] =>
+  note === undefined ? 'plain' : note === PICKED ? 'picked' : 'passed'
+
 function testRun(text: string, from: number): [TestRun, number] | null {
   const passed = at(PASSED, text, from)
   if (passed) {
     const run: TestRun = {
-      verdict: 'passed',
+      verdict: gradeOf(passed[2]),
       how: null,
       command: passed[1] ? unquote(passed[1]) : null,
       note: passed[2] ?? null,

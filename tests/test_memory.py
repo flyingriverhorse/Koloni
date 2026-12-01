@@ -204,10 +204,10 @@ def without_memory(tools):
         return [name for name in tools if name not in later]
     kept = json.loads(json.dumps([t for t in tools if t["function"]["name"] not in later]))
     for tool in kept:
-        tool["function"].get("parameters", {}).get("properties", {}).pop("background", None)
-        if tool["function"]["name"] == "run_command":
-            # A command that keeps running came later (slice 42b): one more input, no other word.
-            tool["function"]["parameters"]["properties"].pop("keep_running", None)
+        # (A command that keeps running came later, slice 42b; a background one's silence, 0.1.11:
+        # one more input each, no other word.)
+        for later_input in ("background", "keep_running", "quiet_minutes"):
+            tool["function"].get("parameters", {}).get("properties", {}).pop(later_input, None)
         if tool["function"]["name"] == "create_role":
             listed = tool["function"]["parameters"]["properties"]["tools"]
             listed["description"] = (

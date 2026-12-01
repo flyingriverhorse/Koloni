@@ -3,8 +3,8 @@
 report written under the project's scratch; what share of the turn's changed lines the tests ran
 is said under the answer, and the new lines none ran go to the Reviewer as data. The run keeps
 its own leave and its own name (rows, reuse and the green state know it by its command without
-the flags); flags its runner does not know are dropped and the run runs once more without them.
-`CoverageMixin`."""
+the flags); flags its runner does not know are dropped and the run runs once more without them -
+as where the run with them timed out at the app's Longest command (0.1.11). `CoverageMixin`."""
 
 import asyncio
 import hashlib
@@ -28,11 +28,17 @@ MEASURED = "Coverage: {p}% of the changed lines are run by tests ({tool})"
 NOT_MEASURED = "Coverage: not measured ({why})"
 NOT_COUNTED = "Coverage: not counted - too large to compare: {paths}"
 FLAGS_FAILED = "the flags failed"
-FAILED_BEFORE = "the flags failed before; tried again once the coverage settings change"
+FLAGS_SLOW = "the run with its report did not finish in the time a command may take"
+# ...where that run went on after the answer: not run again then - the next goes without them.
+SLOW_LATER = f"{FLAGS_SLOW}; its next run goes without the report"
+FAILED_BEFORE = (
+    "the flags failed or were too slow before; tried again once the coverage settings change"
+)
 NO_REPORT = "no report"
 BAD_REPORT = "its report could not be read"
 
 log = logging.getLogger(__name__)
+TIMED_OUT = proof.TIMED_OUT.split("{", 1)[0]  # ("Tests timed out after")
 UNRUN = "New lines no test runs: {path} {ranges}"
 
 
@@ -81,15 +87,17 @@ class CoverageMixin:
             made, output = await self._tests_of(ctx, run, held, until)
         finally:
             held.lines.pop((run.command, run.cwd), None)
-        if self._flags_to_blame(made, output):
+        # (0.1.11: a run with them cut at the app's Longest command - not at a watched turn's wait,
+        # "not waited for" - may have been cut for them: once again without, at the same limit)
+        slow = self._cut_at_limit(made)
+        if slow or self._flags_to_blame(made, output):
             shutil.rmtree(out, ignore_errors=True)
             self._coverage_off[off] = config
             made, output = await self._tests_of(ctx, run, held, until, fresh=False)
             if made["state"] != "not_run":
+                why = FLAGS_SLOW if slow else FLAGS_FAILED
                 held.covered[key] = [
-                    proof.row(
-                        "coverage", "note", NOT_MEASURED.format(why=FLAGS_FAILED), run.command
-                    )
+                    proof.row("coverage", "note", NOT_MEASURED.format(why=why), run.command)
                 ]
         elif made["state"] == "running":
             held.covering[key] = (tool, out)  # (gone on after the answer: read as it ends)
@@ -98,6 +106,12 @@ class CoverageMixin:
         else:
             held.covered[key] = await self._coverage_read(ctx, held, run, tool, out)
         return made, output
+
+    @staticmethod
+    def _cut_at_limit(made: Row) -> bool:
+        """Whether a test run timed out at the app's Longest command, not at a turn's own wait
+        ("not waited for"): with KOLONİ's report flags, they may have made it too slow (0.1.11)."""
+        return made["state"] == "timed_out" and made["text"].startswith(TIMED_OUT)
 
     @staticmethod
     def _flags_to_blame(made: Row, output: str) -> bool:
@@ -121,12 +135,24 @@ class CoverageMixin:
         held: "Proof",
         run: TestRun,
         then: Callable[[list[Row]], None],
+        ended: Row | None = None,
     ) -> bool:
-        """A whole suite gone on after the answer has ended: its report read now, off the loop,
-        and `then` given its rows; False: none to read (`then` is not called)."""
+        """A whole suite gone on after the answer has ended (`ended`: its row): its report read
+        now, off the loop, and `then` given its rows; False: none to read (`then` is not called).
+        Cut at the app's Longest command (`_cut_at_limit`), its flags are remembered as too slow
+        for that command, as in the turn - not run again after the answer: its next run goes
+        without them."""
         found = held.covering.pop((run.command, run.cwd), None)
         if found is None:
             return False
+        if ended is not None and self._cut_at_limit(ended):
+            shutil.rmtree(found[1], ignore_errors=True)
+            place = Path(self._ws(ctx).root) / run.cwd
+            self._coverage_off[(self._project_id(ctx), run.command, run.cwd)] = (
+                coverage.config_mark(place)
+            )
+            then([proof.row("coverage", "note", NOT_MEASURED.format(why=SLOW_LATER), run.command)])
+            return True
         task = asyncio.ensure_future(self._coverage_read(ctx, held, run, *found))
         self._telling.add(task)  # (kept till it ends; KOLONİ closing ends it)
         task.add_done_callback(self._telling.discard)

@@ -180,7 +180,8 @@ role that writes or runs commands might not run on such a provider until this is
 
 **A call still running when Codex answers.** Codex has been seen to give its final answer, and end its turn,
 while one of KOLONİ's tools it called was still at work (a 120-second command, "It is still running"). The
-turn then waits for that call to end by its own limit - a command's time limit, a sub-agent's run - and
+turn then waits for that call to end by its own limit - a command's time limit (a command has none unless you
+set a **Longest command**; **Stop** ends the wait), a sub-agent's run - and
 Codex's answer ends with a line saying so: what the call comes to is on its record, not in the answer.
 **Stop** ends the wait, and the call with it, at once. A question to you that is still open (ask_user,
 a folder or a secret asked for) is not waited for: nobody would read its card once the turn is over, so it

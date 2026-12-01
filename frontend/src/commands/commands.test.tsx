@@ -9,7 +9,7 @@ import { appSettings, command, convState } from '../test-fixtures'
 import { AllowList } from './AllowList'
 import { CommandApproval } from './CommandApproval'
 import { CommandRow } from './CommandRow'
-import { commandStatus } from './commandStatus'
+import { commandStatus, timeLimit } from './commandStatus'
 import { outputPreview } from './outputPreview'
 
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n') + '\n'
@@ -48,7 +48,7 @@ test('a command row shows the command and status and reveals its output', async 
   expect(screen.getByText('pytest -q')).toBeInTheDocument()
   expect(screen.getByText('exit 1')).toBeInTheDocument()
   expect(screen.queryByText(/line 200/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: /pytest -q/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^(?!Stop ).*pytest -q/ }))
   expect(screen.getByText(/line 200/)).toBeInTheDocument()
   expect(screen.getByText(/^140 lines omitted/)).toBeInTheDocument()
   // all of it a click further (the canvas's Command node had it)
@@ -67,9 +67,18 @@ test('a server’s row has Stop while it runs (slice 42b), and a CLI’s own com
   expect(asked).toHaveBeenCalledWith('/api/commands/k1/stop', expect.objectContaining({ method: 'POST' }))
   vi.unstubAllGlobals()
   unmount()
-  render(<CommandRow command={{ ...serving, id: 'k2', status: 'killed' }} />)
-  render(<CommandRow command={command('k3', 'r', { status: 'running', exit_code: null })} />)
+  const { unmount: over } = render(<CommandRow command={{ ...serving, id: 'k2', status: 'killed' }} />)
   expect(screen.queryByRole('button', { name: /^Stop/ })).not.toBeInTheDocument()
+  over()
+  // 0.1.11: a running command of an agent's own - it has no time limit by default - is stopped alone, from its row
+  const { unmount: foreground } = render(
+    <CommandRow command={command('k3', 'r', { status: 'running', exit_code: null })} />,
+  )
+  expect(screen.getByRole('button', { name: 'Stop pytest -q' })).toHaveAttribute(
+    'title',
+    'Stops this command, with everything it started; its agent goes on',
+  )
+  foreground()
   render(<CommandRow command={command('k4', 'r', { origin: 'cli', status: 'approved', exit_code: null })} />)
   expect(screen.getByRole('button', { name: 'Stop pytest -q' })).toHaveAttribute(
     'title',
@@ -79,7 +88,7 @@ test('a server’s row has Stop while it runs (slice 42b), and a CLI’s own com
 
 test('a running command says so when it has printed nothing yet', async () => {
   render(<CommandRow command={command('k', 'r', { status: 'running', exit_code: null, output: '' })} />)
-  await userEvent.click(screen.getByRole('button', { name: /pytest -q/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^(?!Stop ).*pytest -q/ }))
   expect(screen.getByText('(no output yet)')).toBeInTheDocument()
 })
 
@@ -123,10 +132,16 @@ test('the approval card of a command whose folder is not known names no folder',
   expect(container).not.toHaveTextContent(/\bin (null|undefined|\.)/)
   unmount()
   // the project folder itself is known, and needs no line either
-  const { container: root } = render(
+  const { container: root, unmount: rootGone } = render(
     <CommandApproval command={command('k', 'r', { status: 'proposed' })} onDecide={vi.fn()} />,
   )
   expect(root.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*stops after 120s$/)
+  rootGone()
+  // 0.1.11: 0 is no limit - never "stops after 0s"
+  const { container: none } = render(
+    <CommandApproval command={command('k', 'r', { status: 'proposed', timeout_seconds: 0 })} onDecide={vi.fn()} />,
+  )
+  expect(none.querySelector('.cmd-approval-where')).toHaveTextContent(/^This machine\s*no time limit$/)
 })
 
 test('a command the server offers no rule for cannot be remembered', () => {
@@ -601,4 +616,10 @@ test('a delete that ran with no card as disposable and failed says it failed, no
     />,
   )
   expect(screen.getByText('Ran without asking · disposable: build folder build')).toBeInTheDocument()
+})
+
+test('a time limit is said as the Inspector says it: seconds, none (0.1.11), or a CLI’s own', () => {
+  expect(timeLimit(command('k', 'r', { timeout_seconds: 120 }))).toBe('120s')
+  expect(timeLimit(command('k', 'r', { timeout_seconds: 0 }))).toBe('none')
+  expect(timeLimit(command('k', 'r', { timeout_seconds: 0, origin: 'cli' }))).toBe('its CLI’s own')
 })

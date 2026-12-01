@@ -421,7 +421,7 @@ class KindsMixin:
             taken.append(True)
             if (seconds := math.ceil(until - time.monotonic())) < 1:
                 raise ToolError(proof_style.PAST.format(seconds=proof_style.STYLE_SECONDS))
-            args["timeout_seconds"] = seconds
+            args["timeout_seconds"] = self._own_limit(ctx, seconds)
             return ws
 
         copy = self._copies.get(self._works_in(ctx) or "")

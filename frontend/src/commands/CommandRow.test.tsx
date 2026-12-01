@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { command } from '../test-fixtures'
 import { CommandRow } from './CommandRow'
 
-const head = () => screen.getByRole('button', { name: /pytest -q/ })
+const head = () => screen.getByRole('button', { name: /^(?!Stop ).*pytest -q/ })
 
 test('in the chat a command is closed on success, open on failure or while output comes; a click wins; elsewhere as before', async () => {
   const ended = render(<CommandRow command={command('a', 'r')} live />)

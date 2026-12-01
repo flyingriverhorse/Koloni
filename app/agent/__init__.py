@@ -4809,7 +4809,7 @@ class AgentRunner(
         ran = False
         args = {
             "command": command,
-            "timeout_seconds": seconds or self.commands.longest(ctx.cid),
+            **({"timeout_seconds": self._own_limit(ctx, seconds)} if seconds else {}),
             "cwd": cwd,
             **({"keep_running": True} if keep_running else {}),
         }  # (S5b: a dev server)

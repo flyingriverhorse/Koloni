@@ -122,19 +122,27 @@ function CommandOutput({ command }: { command: Command }) {
   )
 }
 
+/** What a command's Stop does, by what it is (`StopCommand`). */
+const STOP_TITLE = {
+  cli: 'Ends the turn of the CLI that runs it',
+  server: 'Stops the server, with everything it started',
+  command: 'Stops this command, with everything it started; its agent goes on',
+}
+
 /**
  * Stop while it runs: a server (slice 42b), with all it started; a CLI's own command (B-357), which ends that CLI's turn -
- * KOLONİ does not hold its process. (One already over says so on its record: nothing to add.)
+ * KOLONİ does not hold its process; any other (0.1.11: it has no time limit by default), alone - its agent is told and
+ * goes on. (One already over says so on its record: nothing to add.)
  */
 function StopCommand({ command }: { command: Command }) {
   const own = command.origin === 'cli' && (command.status === 'running' || command.status === 'approved')
-  if (!own && (!command.keep_running || command.status !== 'running')) return null
+  if (!own && command.status !== 'running') return null
   return (
     <button
       type="button"
       className="btn btn-small"
       aria-label={`Stop ${command.command}`}
-      title={own ? 'Ends the turn of the CLI that runs it' : 'Stops the server, with everything it started'}
+      title={STOP_TITLE[own ? 'cli' : command.keep_running ? 'server' : 'command']}
       onClick={() => void api.post(`/commands/${command.id}/stop`).catch(() => {})}
     >
       Stop

@@ -4,7 +4,7 @@ import { errorText } from '../api/client'
 import type { Command } from '../api/types'
 import { CardMore } from '../shell/CardMore'
 import { useSettings } from '../state/settings'
-import { placeLabel } from './commandStatus'
+import { placeLabel, stopsAfter } from './commandStatus'
 
 /** `disposable`: run once, and allow such deletes in every project from now on (coordination §4). `line`: run once, and
  *  on a card of Full auto's judge (0.1.9) not ask about this line again in the project. */
@@ -216,7 +216,7 @@ function Ask({ command, why, onDecide }: Props) {
           // (Not in a sandbox: it runs with this command's rights, and serves its page on this machine.)
           <span className="mono muted">keeps running, serves a page</span>
         ) : (
-          <span className="mono muted">stops after {command.timeout_seconds}s</span>
+          <span className="mono muted">{stopsAfter(command)}</span>
         )}
       </div>
       <KeepLine command={command} keep={keep} onKeep={setKeep} />

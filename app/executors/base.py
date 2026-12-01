@@ -10,6 +10,9 @@ class StartError(Exception):
 
 
 class RunningCommand(Protocol):
+    """A command that has started: its output is read with `async for`, and it is waited for,
+    killed or closed."""
+
     def __aiter__(self) -> AsyncIterator[str]:
         """Output as it arrives (stdout and stderr merged); ends when the process does."""
         ...
@@ -32,6 +35,8 @@ class RunningCommand(Protocol):
 
 
 class Executor(Protocol):
+    """A place that runs commands: `start` starts one there."""
+
     location: str  # "host" | "docker"
 
     async def start(
@@ -44,10 +49,11 @@ class Executor(Protocol):
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
     ) -> RunningCommand:
-        """`copy`: the working copy the command runs in (`cwd` is inside it), when it
-        runs for an agent that works in one and not in the project folder. `links`:
+        """Start `command` as the command `command_id` in the folder `cwd`; StartError where it
+        cannot be started. `copy`: the working copy the command runs in (`cwd` is inside it),
+        when it runs for an agent that works in one and not in the project folder. `links`:
         the folders in that copy that are links to the project's own, with where each
         leads - for a place the links themselves do not reach. `secrets`: the variables
-        the user gave this turn on a card (slice 91), by name, for its environment. `env`:
-        what KOLONİ sets in it besides - no secret (S6: its test runs' processes)."""
+        the user gave this turn on a card, by name, for its environment. `env`:
+        what KOLONİ sets in it besides - no secret (its test runs' processes)."""
         ...

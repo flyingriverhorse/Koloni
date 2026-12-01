@@ -23,7 +23,7 @@ export const USUAL = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  longest_command: 10,
+  longest_command: 0,
   hide_secrets: true,
   pass_env: null,
   canary: true,
