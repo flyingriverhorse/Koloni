@@ -5163,6 +5163,8 @@ def _search_scopes(  # noqa: C901
         # (Past what leads into the part - `then rg x src` is rg's, its scope read - from where a
         # reading of its wrappers starts a search: `xargs -I{} sh -c 'cat {}'`, `sh -c 'rg x ..'`.)
         led = _led(words)
+        if before == "|" and led and read_edges.runs_its_input(_program(led[0]), led[1:]):
+            found.append(None)  # (`echo "rg KEY .." | sh`: the text it is handed runs)
         readings = _unwrapped(led)
         hides = next((one[0] for one in readings if one and _program(one[0]) in _HIDES), None)
         handed = led[led.index(hides) :] if hides in led else readings[0]

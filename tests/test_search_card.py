@@ -294,6 +294,20 @@ IN_A_GROUP = [
     "for /f %f in ('dir /s /b ..') do type %f",
     "for /r %f in (*) do type %f",
     'forfiles /s /c "cmd /c type @path"',
+    'forfiles -s -c "cmd /c type @path"',
+    # (second review of 1 Dec) every way PowerShell sets a value; text piped into a shell
+    "${x} = rg KEY ..",
+    "[string]$x = rg KEY ..",
+    "$x += rg KEY ..",
+    "$h.k = rg KEY ..",
+    "$a[0] = rg KEY ..",
+    'echo "rg KEY .." | sh',
+    "echo 'rg KEY ..' | bash -s",
+    'Write-Output "rg KEY .." | iex',
+    'echo "gci .. -r | gc" | pwsh -Command -',
+    "cat run.txt | sh",
+    "printf '%s\\n' \"cat x\" | bash",
+    'echo "type x" | cmd',
     # ...and a loop that reads files by its variable, as a bare `gc $f` does
     "foreach ($f in 'a.py','b.py') { gc $f }",
     'for f in *.py; do head -1 "$f"; done',
@@ -333,6 +347,12 @@ NO_SEARCH_IN_A_GROUP = [
     "$x = rg KEY src",
     "if true; then rg KEY src; fi",
     "! rg KEY src",
+    "$p = 'src'; rg KEY $p",
+    "$x == rg",
+    "$a = 1; rg KEY src",
+    "echo hi | sort",
+    "gci src | sls x",
+    "echo x | sh -c 'cat README.md'",
 ]
 
 
@@ -376,6 +396,8 @@ def test_a_line_of_a_thousand_brackets_is_read_in_time():
     lines = ["{" * 1000 + " rg KEY " + "}" * 1000, "(" * 8000, ")" * 8000, "$(" * 1000 + "rg x"]
     lines += ["{ gc $_ " * 1500, "case x in " + "a) rg x;; " * 1600 + "esac"]
     lines += ["{ " + "gci -r | gc; " * 1230 + "}", "xargs -I{} {} " * 1140]
+    # (a value set's cast, member and index, tried at a command's start only)
+    lines += ["[a]" * 5400, "$x" + ".k" * 8000, "$x" + "[a]" * 5400 + " = rg x", ";[a]" * 4000]
     code = (
         "import json, sys; from app.shell import commands; "
         "print([commands.searches_folder(line) for line in json.load(sys.stdin)])"
@@ -388,4 +410,5 @@ def test_a_line_of_a_thousand_brackets_is_read_in_time():
         timeout=scaled(30),
         cwd=Path(__file__).resolve().parents[1],
     )
-    assert done.stdout.strip() == "[True, False, False, True, True, True, True, False]", done.stderr
+    found = [True, False, False, True, True, True, True, False, False, False, True, False]
+    assert done.stdout.strip() == str(found), done.stderr

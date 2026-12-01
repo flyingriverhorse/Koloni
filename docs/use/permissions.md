@@ -88,8 +88,9 @@ where a secret file is somewhere in the folders it lists: its `-Filter` never na
 matches Windows' short names (`env*` finds `.env`); a listing handed its folder by a pipe
 (`'..' | gci -Recurse`) may reach any of them, and asks. So does a search inside a script block, a
 loop's or a condition's body or header, or brackets (`'..' | % { gci $_ -Recurse | gc }`,
-`foreach ($f in rg -l KEY ..) { $f }`, `for d in ..; do grep -r KEY $d; done`), in a line handed to a
-shell (`bash -c 'rg KEY ..'`), or a listing there whose names a reader on the line opens: whatever the
+`foreach ($f in rg -l KEY ..) { $f }`, `for d in ..; do grep -r KEY $d; done`), in a line handed or
+piped to a shell (`bash -c 'rg KEY ..'`, `echo "rg KEY .." | sh`), behind a value set
+(`[string]$x = rg KEY ..`), or a listing there whose names a reader on the line opens: whatever the
 block is fed, it may reach any secret file of the folder. A loop that reads files by its variable
 (`for f in *.py; do head -1 "$f"; done`) asks there too, as `gc $f` does; the brackets of a message
 (`git commit -m "fix (rg x)"`, `echo "done (ls)"`) and a commit message's here-document hold none.

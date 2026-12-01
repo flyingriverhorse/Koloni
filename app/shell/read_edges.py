@@ -115,10 +115,35 @@ def split(at: re.Pattern, line: str, whole: Callable[[str], bool]) -> list[str]:
     ]
 
 
-# A value set, as PowerShell writes one: what follows runs as a line does (`$x = rg KEY ..`).
-VALUE_SET = re.compile(r"\$[\w:]+\s*=(?!=)")
+# A value set, as PowerShell writes one at a command's start - a cast, `${x}`, a member or an
+# index, `+=` too: what follows runs as a line does (`$x = rg KEY ..`, `[string]$h.k += rg x`).
+# (Only at a command's start: tried from every place, a run of `[a]` took half a second.)
+VALUE_SET = re.compile(
+    r"(?:(?<=[;&|(){}\n])|^)[ \t]*(?:\[[\w.]+\][ \t]*)*"
+    r"\$\{?[\w:]+\}?(?:\.\w+|\[[^\]\n]*\])*[ \t]*[-+*/%]?=(?!=)",
+    re.M,
+)
 # cmd's walks of every folder below: `for /r`, `forfiles /s` (a reader in the line reads each file).
-CMD_WALKS = re.compile(r"(?i)(?<![\w-])for\s+/r\b|(?<![\w-])forfiles\b[^\n]*?\s/s\b")
+CMD_WALKS = re.compile(r"(?i)(?<![\w-])for\s+/r\b|(?<![\w-])forfiles\b[^\n]*?\s[/-]s\b")
+# A shell that runs the text a pipe hands it: sh with no `-c` (or with `-s`), pwsh with
+# `-Command -` or no line, Invoke-Expression, cmd with no `/c` (`echo "rg KEY .." | sh`).
+_POSIX_SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
+
+
+def runs_its_input(program: str, rest: list[str]) -> bool:
+    """Whether `program` (a pipe's stage, its words past it) runs what the pipe hands it as a
+    line. shortcut: pwsh told an option's value (`-ExecutionPolicy Bypass`) is taken for one
+    given a script; read its options if that is met."""
+    low = [word.lower() for word in rest]
+    if program in _POSIX_SHELLS:
+        return "-s" in low or not any(re.fullmatch(r"-[a-z]*c[a-z]*", word) for word in low)
+    if program in ("pwsh", "powershell"):
+        return "-" in low or all(word.startswith("-") for word in low)
+    if program == "cmd":
+        return not any(re.match(r"/[ck]", word) for word in low)
+    return program in ("iex", "invoke-expression")
+
+
 # What only says or records a message: a quoted word handed to one runs nothing where it holds no
 # `$(` and no backtick - its brackets hold no group (`git commit -m "fix (rg x)"`). Not a shell's
 # (`bash -c '...'`, `pwsh -c "..."`, `iex "..."`): that is a line again.
@@ -159,7 +184,8 @@ def grouped(line: str) -> str:
             held.append(line[start : mark.start()] + (" *" if mark[0] in "({" else ""))
         depth, start = max(0, depth + (1 if mark[0] in "({" else -1)), mark.end()
     text = "\n".join([*held, line[start:] if depth else ""])
-    return re.sub(r"[\"']", " ", re.sub(r"\$[\w:]+(?:\s*=(?!=)|\s+in\b)", " ", text))
+    unset = re.sub(rf"{VALUE_SET.pattern}|\$[\w:]+\s+in\b", " ", text, flags=re.M)
+    return re.sub(r"[\"']", " ", unset)
 
 
 def unescaped(word: str) -> str:
