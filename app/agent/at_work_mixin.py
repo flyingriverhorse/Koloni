@@ -458,7 +458,8 @@ class AtWorkMixin:
         why = self._stopped_one[agent_id] = failed or (LEADS_STOP if by is not None else USERS_STOP)
         if failed is not None:  # (on record as KOLONİ's own stop, marked and counted)
             self._koloni_stop(cid, agent_id, failed)
-        else:
+        else:  # (its end on record is no stop of KOLONİ's, if one came before: not marked)
+            self._koloni_stopped.pop(agent_id, None)
             self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
         work.cancel()
         if by is None and failed is None:
@@ -800,6 +801,7 @@ class AtWorkMixin:
         words no step read - a Stop, a failure, a turn that never came to its loop - each go on
         in a turn of their own (`_requeue`); a word about an agent its note was not read of is
         said in the chat. Never raises: the rest of the turn's end goes on."""
+        self._stopped_roles.pop(run_id, None)  # (the turn's count of stops: whatever fails below)
         try:
             # (Shut for good: a second Stop may leave the turn before it is on record as over.)
             # shortcut: a turn's id stays in the set for KOLONİ's life - drop it once the turn is
@@ -814,7 +816,6 @@ class AtWorkMixin:
             self._word.pop(run_id, None)
             mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
             self._listening -= mine
-            self._stopped_roles.pop(run_id, None)
             for agent_id in mine:
                 for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
                     kept.pop(agent_id, None)
@@ -1389,10 +1390,12 @@ class AtWorkMixin:
         return "\n".join(lines)
 
     def _at_work_marks(self: "AgentRunner", session, one: Agent) -> str:
-        """agents_at_work (0.1.11): after an agent's line, only where true - the sign of what it
-        repeats, as its record has it (`Agent.sign`) but only while that stands in its counts
-        (`signs.Counts`: none once something moved, nor once the loop guard's word started them
-        again), and the minutes nothing of its work moved by its own clock (`_idle_for`)."""
+        """agents_at_work (0.1.11): after an agent's line, only where true - the sign the loop guard
+        counts against it, while it stands in its counts (`signs.Counts`): from the third repeat
+        until its work changes something (a file of its own, a command that passes, a write, an
+        agent opened, a message sent) or the guard's word starts its counts again; more reads
+        alone, new ones too, do not clear it - and the minutes nothing of its work moved by its
+        own clock (`_idle_for`), which says whether it is stuck now."""
         stand = [
             getattr(of.get(one.id), "_standing", None) for of in (self._counts, self._own_counts)
         ]

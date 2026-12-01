@@ -1043,7 +1043,7 @@ class LoopMixin:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
             self._slow(ctx, arm=True)  # (K-yavas)
-            async with self._last_word_bound() as last:  # (0.1.11: the loop guard's last step)
+            async with self._last_word_bound(transcript) as last:  # (0.1.11: the last step)
                 usage = await cast(CliSessionClient, self._model_of(ctx)).run_session(
                     info.model_id,
                     self._history(ctx, offered),

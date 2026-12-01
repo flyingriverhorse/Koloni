@@ -2530,8 +2530,9 @@ class SpawnMixin:
         )
         asks = bool(third) or not yes and (other or said is None and approval != "never")
         if asks and said is None:
-            # (Its word is kept for the turn - a no only where nothing else asked the card.)
-            self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not other)
+            # (Its word is kept for the turn - a no only where nothing else asked the card: a
+            # third opening, `_third_opening`, is something else.)
+            self._paid_asked[child.agent_id] = ((ctx.run_id, provider.id), not (other or third))
         return child, asks
 
     def _opened_this_turn(self: "AgentRunner", session, run_id: str) -> int:
@@ -2806,7 +2807,7 @@ class SpawnMixin:
         if left_out:
             result += f"\n\n{left_out}"
         result += ("" if halted else self._room(child) + self._one_tier_up(child)) + looked
-        result += self._try_another_way(child)  # (0.1.11: KOLONİ stopped it - the rule, last)
+        result += self._try_another_way(child, error)  # (0.1.11: KOLONİ's stop - the rule, last)
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
         return "failed", result
 
@@ -2852,7 +2853,7 @@ class SpawnMixin:
                 )
                 else "spawn"
             )
-            call_id = opened.tool_call_id
+            call_id, reason = opened.tool_call_id, opened.chosen_why
         asked = f"Open {child.name or child.role} for this task? {(child.task or '')[:600]}"
         lead_why: list[str] = []
 
@@ -2887,7 +2888,7 @@ class SpawnMixin:
             # opener answered already goes on meanwhile: it waits for nothing here.)
             decision = await (future if went_on else self._users_word(ctx, future, back=False))
             self._paid_heard(child.agent_id, decision == "approve")
-            self._third_heard(child, decision == "approve")
+            self._third_heard(child, decision == "approve", reason)
         finally:
             stand_down()
             self._spawn_decisions.pop(child.agent_id, None)

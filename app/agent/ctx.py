@@ -162,6 +162,7 @@ class _Transcript:
         self._open: str | None = None
         self._said: str | None = None  # the last message closed
         self.opened = opened  # (the steps it took: from those it took before, told to go on)
+        self.last_word = False  # (0.1.11: its last step after the loop guard's stop - no step)
         # The message of the model that is being written, as its stream names it, and
         # the message here its calls hang off: None until the first of them.
         self._theirs: object = None
@@ -175,8 +176,9 @@ class _Transcript:
 
     def _begin(self) -> str:
         runner, ctx = self._runner, self._ctx
-        # (More text after a call, in one message of the model: counted with the call.)
-        if self._calls is None:
+        # (More text after a call, in one message of the model: counted with the call. Its last
+        # word after the loop guard stopped it: neither counted nor held - `_last_word`.)
+        if self._calls is None and not self.last_word:
             if self._held:
                 # A session's messages are steps KOLONİ counts: held to the app's own
                 # limit and to its role's. (With its own tools - no limit here - they

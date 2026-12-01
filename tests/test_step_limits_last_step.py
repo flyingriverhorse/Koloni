@@ -5,12 +5,16 @@ the Orchestrator. However its last step goes, it ends as the stop says: failed, 
 
 import asyncio
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
+import pytest
+
 from app.agent import limits_mixin
-from app.agent.limits_mixin import LAST_STEP
+from app.agent.limits_mixin import LAST_STEP, ROLE_TOKENS, TRY_ANOTHER_WAY
+from app.agent.words import TEAM_STOPPED
 from app.config import load_settings
-from app.llm.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable, OwnStop
 from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import Gate
@@ -18,6 +22,7 @@ from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_b413 import GONE, fails, lead_heard
 from tests.test_chat_flow import text
+from tests.test_parallel import until
 from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_stuck import quiet, quiet_spell  # noqa: F401  (`quiet`: a fixture)
 from tests.test_team_requests_scenarios import agent
@@ -270,3 +275,88 @@ def test_a_session_that_says_nothing_more_ends_at_its_seconds(
     coder = agent(snap, "Coder")
     assert (coder["status"], coder["error"].startswith(signs.CIRCLING)) == ("failed", True), coder
     assert snap["runs"][0]["status"] == "completed"
+
+
+# --- review of 1 Dec: its last word is no step, no limit's stop, no card ------------------------
+
+
+@pytest.mark.parametrize("limit", ["the app's steps", "its role's tokens"])
+def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(
+    settings_env, project_dir, limit
+):
+    # (the guard stops it at its 10th call, its 10th step: its last word would be an 11th)
+    cli = Circling("ends")
+    with TestClient(
+        create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
+    ) as client:
+        client.headers["Origin"] = OWN["Origin"]
+        runner = client.app.state.runner
+        if limit == "the app's steps":
+            runner.settings = replace(runner.settings, max_steps=2 * signs.STOP_AT)
+        else:  # (its role's tokens spent by then: held as `_hold_to_role` holds a step)
+            held = runner._hold_to_role
+
+            def spent(ctx, taken):
+                if ctx.depth and taken is not None and taken >= 2 * signs.STOP_AT:
+                    raise OwnStop(ROLE_TOKENS.format(limit=1000, used=1000))
+                held(ctx, taken)
+
+            runner._hold_to_role = spent
+        cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+
+        def settled(snap):
+            pending = [q for q in snap["questions"] if q["status"] == "pending"]
+            coder = [a for a in snap["agents"] if a["name"] == "Coder"]
+            return pending or (coder and coder[0]["status"] in ("failed", "completed"))
+
+        snap = until(client, cid, settled, timeout=30)
+        coder = agent(snap, "Coder")
+        assert [q["question"] for q in snap["questions"] if q["status"] == "pending"] == []
+        assert coder["status"] == "failed" and coder["error"].startswith(signs.CIRCLING), coder
+        assert len(cli.results) == 2 * signs.STOP_AT and TOLD in cli.results[-1], cli.results
+        assert SAID in cli.lead_heard or not cli.lead_heard  # (its word, where the Lead is back)
+        until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=30)
+        assert len(cli.results) == 2 * signs.STOP_AT  # (no more work of it)
+
+
+def test_an_agent_of_a_team_the_user_stopped_takes_no_last_step(make_client, wait_run, project_dir):
+    held = Gate()
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder"), text("the Coder could not")],
+            "Coder": [*fails(2 * signs.STOP_AT - 1), held.step(step(GONE)), text("never said")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    held.wait_partial()  # (its 10th step: the one whose call the guard stops it at)
+    runner = client.app.state.runner
+    coder = next(c for c in runner._ctxs.values() if c.run_id == run_id and c.depth)
+    runner._halt(run_id, [coder.agent_id], TEAM_STOPPED)  # (what stop_team does)
+    held.release()
+    wait_run(client, cid, run_id, timeout=30)
+    assert len(of_the(model, "Coder")) == 2 * signs.STOP_AT and TOLD not in str(model.calls)
+    assert TRY_ANOTHER_WAY not in lead_heard(model)  # (B-373: no try-again advice after a halt)
+
+
+def test_the_users_stop_in_its_last_step_is_told_as_a_stop(make_client, wait_run, project_dir):
+    held = Gate()
+    client, model = make_client(
+        {
+            "Lead": [spawn("Coder"), text("the Coder could not")],
+            "Coder": [*fails(2 * signs.STOP_AT), held.step(text("never said"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    held.wait_partial()  # (its last step is under way)
+    runner = client.app.state.runner
+    coder = next(c for c in runner._ctxs.values() if c.run_id == run_id and c.depth)
+
+    async def stop():
+        return await runner.stop_agent(coder.agent_id)
+
+    assert client.portal.call(stop) is None
+    snap = wait_run(client, cid, run_id, timeout=30)
+    held.release()
+    assert agent(snap, "Coder")["status"] == "cancelled"
+    heard = lead_heard(model)
+    assert heard.startswith("Coder failed: stopped by the user") and TRY_ANOTHER_WAY not in heard

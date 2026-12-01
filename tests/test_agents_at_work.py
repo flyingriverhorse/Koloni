@@ -207,3 +207,31 @@ def test_an_agent_whose_model_writes_with_nothing_moving_is_said_so_too(
     assert lines[1].endswith("; nothing moved for 7 min"), lines
     held.release()
     wait_run(client, cid, run_id)
+
+
+def test_a_move_refreshes_the_stamp_also_once_its_clock_ended(client):
+    runner = client.app.state.runner
+    old = models.now() - timedelta(minutes=30)
+    runner._agent_stamps["x1"] = old  # (its clock ended without a stop: no timer left)
+    moved = SimpleNamespace(
+        agent_id="x1", run_id="r1", depth=1, answering=False, discussion=None, model=None
+    )
+    runner._agent_moved(moved)  # (a call of it brought something new)
+    assert runner._agent_stamps.pop("x1") != old
+
+
+def test_the_sign_stands_until_its_work_changes_something(client):
+    # (as the guard counts it: more reads alone - new ones too - do not clear it; "nothing moved
+    # for N min" says whether it is stuck now)
+    runner = client.app.state.runner
+    counts = signs.Counts()
+    for _ in range(signs.SIGN_AT):
+        counts.failed("read_file", '{"path": "gone.py"}', "error: gone")
+    for i in range(6):
+        assert counts.heard("read_file", f'{{"path": "f{i}.py"}}', f"text {i}", step=i)
+    runner._counts["s1"] = counts
+    with runner._factory() as session:
+        assert runner._at_work_marks(session, SimpleNamespace(id="s1")).startswith("; repeating: ")
+        counts.changed()  # (its work changed something: a file, a command that passed)
+        assert runner._at_work_marks(session, SimpleNamespace(id="s1")) == ""
+    runner._counts.pop("s1")

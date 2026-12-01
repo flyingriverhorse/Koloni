@@ -127,8 +127,9 @@ up where one may be picked. Last comes the rule:
 > Do not open the same job the same way again: give a narrower job, give it to another role or to a
 > stronger model (tier), or do it yourself.
 
-An agent that failed any other way - its provider, your **Stop**, the Orchestrator's `stop_agent`, a
-step limit - is reported as before, with no such line. Gone on with in a later turn, the Orchestrator
+An agent that failed any other way - its provider, your **Stop** (also during its last step, below),
+the Orchestrator's `stop_agent`, a Stop of its team, a step limit - is reported as before, with no
+such line. Gone on with in a later turn, the Orchestrator
 is told with its result: "Coder was stopped last time (…) - give it a narrower task, another role or
 a stronger model rather than the same task again."
 
@@ -142,13 +143,16 @@ the call that stopped it; a call it makes after that ends it, and is not run.
 
 - The step has 60 seconds. One that fails, runs out of time or says nothing leaves the report as it
   was; a call it asks for is not run.
-- It is not counted as a step. Its tokens count to its role's like any step's, and it is not taken
-  where its role's token limit or the message's is already reached.
-- However it goes, the agent ends failed, with the reason - never finished.
-- There is none after your **Stop**, the Orchestrator's `stop_agent`, a token or money limit, its
-  provider failing, the clock below (it ends the agent's work from outside), for a CLI working with
-  its own tools (nothing reaches it between its steps), or for the Orchestrator itself (its end is the
-  turn's).
+- It is not counted as a step, and no step limit holds it: stopped at its last step, the agent still
+  takes it, and no card offers it more steps. Its tokens count to its role's like any step's, and it
+  is not taken where its role's token limit or the message's is already reached.
+- However it goes - its word, its time running out, its provider failing, a limit met meanwhile -
+  the agent ends failed, with the loop guard's reason: never finished, never at a limit.
+- There is none after a **Stop** - of the agent (yours or the Orchestrator's `stop_agent`), of its
+  team, or of the turn -, a token or money limit, its provider failing, the clock below (it ends the
+  agent's work from outside), for a CLI working with its own tools (nothing reaches it between its
+  steps), or for the Orchestrator itself (its end is the turn's). A Stop during its last step ends it
+  as a Stop: its Orchestrator hears of your Stop, with no rule.
 
 #### A role stopped twice in a turn
 
@@ -157,25 +161,33 @@ the third time the Orchestrator opens that role (`spawn_agent`, or going on with
 opens an agent asks you, whatever Settings' **Opening a sub-agent** says, with the reason "Coder was
 stopped twice this turn for going round in circles or moving nothing. Open it again?".
 
-- **Open agent** opens it, and the count of that role starts again.
-- **Reject** turns it down, as any agent you turn down: the Orchestrator is told.
+- **Open agent** opens it, and the count of that role starts again - only a yes on this card does.
+- **Reject** turns it down, as any agent you turn down: the Orchestrator is told. Where the card also
+  names a provider paid per token, this no is not taken as your no to that provider.
 - The Orchestrator never answers this card for you - at **Full auto**, and while you're away from the
   chat, too.
 - In a job while you're away it is not opened: the Orchestrator is told "Coder was stopped twice this
   turn; it is not opened a third time while nobody is here. Do the rest yourself, or end and say what
   is not done and why."
 
-The steps of a team's recipe are not counted, and the count ends with the turn.
+Each stop counts once. The steps of a team's recipe and KOLONİ's own looks (a review, a try) are not
+counted, and the count ends with the turn.
 
 #### What the Orchestrator sees before that
 
-The Orchestrator's `agents_at_work` adds to an agent's line, only where it holds, what KOLONİ counted
-it repeating ("; repeating: read_file failed 3 times with the same arguments and the same error, …",
-until something of its work moves or the loop guard's word starts its counts again) and how long
-nothing of its work moved by its own clock, below ("; nothing moved for 6 min" - also while its
-model writes or it calls again, not while a command of it runs, a card of it waits or an agent it
-opened is at work). So it may step in with `message_agent` or `stop_agent` before KOLONİ stops it. A
-line with neither reads as before.
+The Orchestrator's `agents_at_work` adds to an agent's line, only where it holds:
+
+- what the loop guard counts it repeating, "; repeating: read_file failed 3 times with the same
+  arguments and the same error, …". It stands from the third repeat until the agent's work changes
+  something - a file of its own, a command that passes, a write, an agent it opens, a message it
+  sends - or the guard's word starts its counts again; more reads alone, new ones too, do not clear
+  it. Read it as "the guard is counting this";
+- how long nothing of its work moved by its own clock (below), "; nothing moved for 6 min" - also
+  while its model writes or it calls again, not while a command of it runs, a card of it waits or an
+  agent it opened is at work. This says whether it is stuck now.
+
+So it may step in with `message_agent` or `stop_agent` before KOLONİ stops it. A line with neither
+reads as before.
 
 #### When the Orchestrator goes round in circles
 
