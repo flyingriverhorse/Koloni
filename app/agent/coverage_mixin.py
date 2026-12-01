@@ -98,7 +98,7 @@ class CoverageMixin:
             made, output = await self._tests_of(ctx, run, held, until)
         finally:
             held.lines.pop((run.command, run.cwd), None)
-        # (0.1.11: a run with them cut at the app's Longest command - not at a watched turn's wait,
+        # (a run with them cut at the app's Longest command - not at a turn's own wait,
         # "not waited for" - may have been cut for them: once again without, at the same limit)
         slow = self._cut_at_limit(made)
         if slow or self._flags_to_blame(made, output):
@@ -220,7 +220,7 @@ class CoverageMixin:
                 )
             ]
         )
-        if too_large:  # (W4: never counted as run, nor as not run)
+        if too_large:  # (never counted as run, nor as not run)
             more = f" +{len(too_large) - 5} more" if len(too_large) > 5 else ""
             paths = ", ".join(too_large[:5]) + more
             rows.append(proof.row("coverage", "note", NOT_COUNTED.format(paths=paths), run.command))

@@ -351,7 +351,7 @@ class GitToolMixin:
     ) -> tuple[str, str]:
         """An action that may run, done: its call's status and what git said, its command's
         row closed, and the look at the project's standing files after it."""
-        # K-yazma-denetimi, as a command's: the project's standing files as they are before it,
+        # The same as for a command: the project's standing files as they are before it,
         # and after it what it wrote of them (a pull brings a remote's `.claude/settings.json`) is
         # put back until the user has said whether to keep it.
         await self._keeps_answered(ctx)

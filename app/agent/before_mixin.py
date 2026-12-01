@@ -53,7 +53,7 @@ log = logging.getLogger(__name__)
 FLAKY = "Flaky: {id} failed in the full run and passed alone (noted in this project's memory)"
 FLAKY_NOTE = "Failed in a full run and passed alone ({date}); seen {n} times"
 BEFORE = "{n} were failing before this turn, {m} new"
-# CL-336 M: a lint, format or type check failing only on files the turn did not change, each of
+# A lint, format or type check failing only on files the turn did not change, each of
 # its findings there on the old code too.
 LINT_BEFORE = "Were failing before this turn: {files} ({command})"
 AT_LAST = "{n} were failing at the last run ({when}), {m} now"
@@ -65,7 +65,7 @@ ASKS_AGAIN = "not re-run alone or on the old code: it would ask again"
 REGRESSION = "Regression: {id} passed at the last green run and fails now{by}"
 UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 EXCUSED = "{said} - the answer says why: “{why}”"
-# R (CL-345): fewer tests, or more skipped, that no change of the turn's could make - a test file
+# Fewer tests, or more skipped, that no change of the turn's could make - a test file
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
@@ -133,13 +133,13 @@ class BeforeMixin:
         tests are all one or the other drops out."""
         kept = []
         for run, output in failed:
-            if ci_commands.checks_files(run.command):  # (CL-336 M: its findings name files)
+            if ci_commands.checks_files(run.command):  # (its findings name files)
                 if not await self._lint_before(ctx, held, run, output):
                     kept.append((run, output))
                 continue
             named = proof_before.failed_ids(run.command, output)
             self._regressions(ctx, held, run, named)
-            # (Review: an id is what the run PRINTED - only a plain one goes on a line run unasked.)
+            # (An id is what the run PRINTED - only a plain one goes on a line run unasked.)
             ids = [one for one in named if proof_before.plain_id(one)]
             odd = self._unusual(held, run.command, named)
             if not ids or not self._may_rerun(ctx, held, run):
@@ -308,7 +308,7 @@ class BeforeMixin:
             key = _green_key(project.tests_green or {}, run)
             was = (project.tests_green or {}).get(key)
             said = proof_before.green_said(was, ran, skipped)
-            # (slice 3a: a green run carried from the command the Orchestrator renamed is no
+            # (a green run carried from the command the Orchestrator renamed is no
             # unchanged command's - its drop is the turn's: `FoundMixin._name_one`)
             fewer, skips = (
                 self._could_drop(session, ctx, held, run, was, ran)
@@ -316,7 +316,7 @@ class BeforeMixin:
                 else (True, True)
             )
             ours = [one for one in said if (skips if one.startswith("Skipped") else fewer)]
-            for one in (one for one in said if one not in ours):  # (R: the green state moves)
+            for one in (one for one in said if one not in ours):  # (the green state moves)
                 self._said_once(
                     held, proof.row("tests", "note", NOT_OURS.format(said=one), run.command)
                 )
@@ -651,7 +651,7 @@ class BeforeMixin:
         root = self.settings.runtime_root
         made = None
         try:
-            # (k-bakis-yeri: Fix it on held work - the old code is the project's, none of the held
+            # (Fix it on held work - the old code is the project's, none of the held
             # work in it: its own failure is never "failing before this turn")
             held = self._kept_work(ctx) is not None
             made = await asyncio.to_thread(
