@@ -449,7 +449,7 @@ def _files_on_record(changes: list[FileChange], state: str, note: str) -> list[d
 def _branch_files(
     copy: copies.Copy, look: dict, level: str, held: Mapping[str, str] | None = None
 ) -> dict[str, dict]:
-    """K-dal-takim: what a branch changed (`look`, `git.branch_look`'s) as a card shows a copy's
+    """What a branch changed (`look`, `git.branch_look`'s) as a card shows a copy's
     files: each with its diff from where the two parted - the first `MOST_BRANCH_DIFFS`, none
     of a secret (`git.branch_diffs`), and none of a file git does not diff as text. A file that
     waits for the user's word at this `level` as Take in has it - one that stands over later
@@ -503,17 +503,17 @@ def _branch_files(
 
 
 def _secret_forms(copy: copies.Copy, every: bool = True) -> list[bytes]:
-    """K-dal-takim: the secrets given in a branch copy's turn (`Copy.secrets`) - and, `every` (S1,
-    MEDIUM-2), all KOLONİ checks (`Copy.every_secret`) - as they are looked for in bytes: UTF-8 and
-    UTF-16-LE. Not `every`: what drops a branch whole (`_secret_branch_gone`) - the turn's alone."""
+    """The secrets given in a branch copy's turn (`Copy.secrets`) - and, with `every`, all KOLONİ
+    checks (`Copy.every_secret`) - as they are looked for in bytes: UTF-8 and UTF-16-LE. Not
+    `every`: what drops a branch whole (`_secret_branch_gone`) - the turn's alone."""
     known = copy.every_secret() if every else copy.secrets()
     return [form for one in known if one for form in (one.encode("utf-8"), one.encode("utf-16-le"))]
 
 
 def _secret_in(copy: copies.Copy, path: str, every: bool = False) -> bool:
-    """K-dal-takim: whether a file of a copy holds a secret given in its turn (`Copy.secrets`;
-    `every`: all KOLONİ checks - a branch's own commit, HIGH-1) as UTF-8 or UTF-16 bytes, in a file
-    of any text or none, or in its name (MEDIUM-3): it is not committed - git would keep it."""
+    """Whether a file of a copy holds a secret given in its turn (`Copy.secrets`; `every`: all
+    KOLONİ checks - a branch's own commit) as UTF-8 or UTF-16 bytes, in a file of any text or
+    none, or in its name: it is not committed - git would keep it."""
     place, forms = copy.here(path), _secret_forms(copy, every)
     try:
         data = place.read_bytes() if forms and place and place.is_file() else b""
@@ -523,7 +523,7 @@ def _secret_in(copy: copies.Copy, path: str, every: bool = False) -> bool:
 
 
 def kept_work(copy: copies.Copy, lead_id: str) -> list[tuple[proof.Change, str]]:
-    """k-bakis-yeri: a kept copy's work as Take in would bring it - each file it changes against
+    """A kept copy's work as Take in would bring it - each file it changes against
     the project, as its card shows it (`_merge_file`) - for the end check of the turn that goes on
     in it (Fix it on a "Not taken in" row): its change, where the tests run, and its diff. What
     Take in leaves out or refuses (`left_out`, a link out) is not in it; a secret file, one whose
@@ -566,7 +566,7 @@ def _fits(place: Path | None) -> bool:
 
 
 def _made_in(copy: copies.Copy | None, live: copies.Copy | None = None) -> list:
-    """B-322: of a line's records, only those made in this copy - not in a copy of the same
+    """Conditions that keep only the records of a line made in this copy - not in a copy of the same
     agent's kept for the user before this one was made, nor in `live`, the copy it works in
     now, where this is another (a kept one). Nothing to say of a copy loaded from disk.
     shortcut: two kept copies of one agent (a new copy that stopped too) are told apart by
@@ -759,7 +759,7 @@ def _kept_the_projects(one: dict) -> bool:
 
 
 def _root_changed(copy: copies.Copy, files: dict[str, dict]) -> bool:
-    """K-buyuk-proje: whether a copy of one part is about to change a file at the project
+    """Whether a copy of one part is about to change a file at the project
     root - one every part reads, which a check run in that copy alone does not vouch for.
     (A whole copy's check vouches for them; a root lockfile waits from any copy: `_root_lock`.)"""
     return copy.part is not None and any(
@@ -768,7 +768,7 @@ def _root_changed(copy: copies.Copy, files: dict[str, dict]) -> bool:
 
 
 def _root_lock(copy: copies.Copy, path: str) -> str | None:
-    """K-lead-folder: why a lockfile at the project root changed from a working copy - whole
+    """Why a lockfile at the project root changed from a working copy - whole
     or of one part - is taken only on the user's word (`ROOT_LOCKS`); None for any other file."""
     return ROOT_LOCK_ASKED.format(path=path) if path.casefold() in ROOT_LOCKS else None
 
@@ -828,12 +828,11 @@ def _show_kept(merge: Merge, fresh: dict[str, dict]) -> None:
 def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str], str | None]:
     """What the records say of a kept copy in the folder `held`, for one that does not
     say what it was made from (`copies.kept`): where its files are, the paths its
-    agents changed in it, and the part it was made for (K-buyuk-proje; None: the whole
-    project). The tree in its folder, where the agent's row or a card of
-    its says so; the folder itself - the layout before there were trees - where a card
-    says that and the agent is from before a copy's tree went on its row. None where
-    no record says which: what the folder holds does not, and such a copy is only to
-    discard."""
+    agents changed in it, and the part it was made for (None: the whole project). The tree in
+    its folder, where the agent's row or a card of its says so; the folder itself - the layout
+    before there were trees - where a card says that and the agent is from before a copy's tree
+    went on its row. None where no record says which: what the folder holds does not, and such
+    a copy is only to discard."""
     agent = session.get_one(Agent, agent_id)
     said = set(session.scalars(select(Merge.kept_in).where(Merge.agent_id == agent_id)))
     said.add((agent.copy or {}).get("tree"))
@@ -854,7 +853,7 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
 
 
 def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
-    """W-1: the branch a kept copy in the folder `held` is a worktree of, as its agent's record
+    """The branch a kept copy in the folder `held` is a worktree of, as its agent's record
     says - {"branch", "start", "snapshot", "tip"} - only where that record names this copy's tree
     (KOLONİ's own record: never the copy's `BASE_FILE`, which its agent can write). None for a copy
     of no branch, or one the record says nothing sure of."""
@@ -1020,11 +1019,11 @@ _KEPT_LOCK = threading.Lock()  # (it is counted in the threads `_put_back` runs 
 def _command_names(
     command: str, approved: bool, full_auto: bool
 ) -> tuple[set[str], frozenset[str]]:
-    """What a command lets stand at the one look just after it (K-yazma-denetimi), as paths
+    """What a command lets stand at the one look just after it, as paths
     and names for `_put_back`, where the user `approved` it: the standing name its card showed
     (`names_standing`) - of git's folder its config alone, never its hooks; `.git/config` where
     it is git's own that rewrites it as it works (`writes_git_config`), with `.gitmodules` for a
-    `git submodule` verb that writes it; and, at `full_auto` (K-fullauto-sorma), the `.pth`
+    `git submodule` verb that writes it; and, at `full_auto`, the `.pth`
     files a Python install alone adds - whether it ran was its approval's, and taken back they
     would leave it half undone (npm's runs its packages' own scripts; below Full auto those are
     a card that says the install made them). What any other git command changes there - a
@@ -1049,17 +1048,17 @@ def _put_back(
     keep_in: Path | None = None,
     stand: "Mapping[str, Written] | None" = None,
 ) -> tuple[list[Taken], set[str]]:
-    """K-yazma-denetimi: the project's standing files (`standing_files`) that differ from
+    """The project's standing files (`standing_files`) that differ from
     `before` are put back as they were - deleted, where there was none; and where there was a
     link, what is there instead is taken away, as KOLONİ makes no link - but for what the
     user's yes named: `paths` (casefolded), and for this one look `names` (of
     `NOT_WRITTEN_UNATTENDED`, anywhere in a path; "*.pth": an install's), and what KOLONİ itself
     wrote in `.koloni/` since `since`; and a path of `stand` (casefolded) while it holds what
-    others' recorded writes left there - by the bytes, never the path alone (S6: a test run
+    others' recorded writes left there - by the bytes, never the path alone (a test run
     outliving its turn) - and, written over, put back to what the last of those left where that
     is known (else to before the run, as any other). What an agent - or the user, by hand -
-    wrote there is
-    kept in `keep_in` first, where it can be (`_keep_aside`). Returns what was put back - its
+    wrote there is kept in `keep_in` first, where it can be (`_keep_aside`). Returns what was
+    put back - its
     path, what it held (None: it was deleted), why it could not be (then it stands as it is),
     what is said of it - and the paths let stand; `before` is what is on disk now."""
     # K-koloni-klasor: git ignores an agent's scratch now - KOLONİ's own write, which this look lets
@@ -1103,7 +1102,7 @@ def _put_back(
 
 
 class Written(NamedTuple):
-    """What others' recorded writes left at a path while a test run went on (S6, `_put_back`'s
+    """What others' recorded writes left at a path while a test run went on (`_put_back`'s
     `stand`): the digest of each (None: no file); and what the last of them left - its bytes
     (None: no file) where `known`."""
 
@@ -1177,7 +1176,7 @@ def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
 
 def prune_commit_sides(runtime_root: Path, session) -> None:
     """Take away what was kept of taken files for their commit (`_keep_sides`: copies of the
-    project's files) where none is offered, nor will be by a kept card (L1): gone, or committed."""
+    project's files) where none is offered, nor will be by a kept card: gone, or committed."""
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "commit-sides").iterdir():
             m = session.get(Merge, folder.name)
@@ -1399,7 +1398,7 @@ def _recover_teams(session) -> None:
 
 
 def keep_turn(row: ConversationTeam) -> None:
-    """B-107: a chat team's row as it stands now, on the turn it is of (`Run.teams`): the chat's
+    """A chat team's row as it stands now, on the turn it is of (`Run.teams`): the chat's
     teams changed later, or the row run again, do not change how that turn is drawn."""
     session = object_session(row)
     run = session.get(Run, row.state["run_id"]) if session is not None and row.state else None
@@ -1513,7 +1512,7 @@ def _went_in(changes: list[FileChange]) -> dict[str, tuple[int, int] | str | Non
 
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
-    a command wrote is on no record (B-143)."""
+    a command wrote is on no record."""
     copies_of = session.scalars(
         select(Agent.copy)
         .join(Command, Command.agent_id == Agent.id)
@@ -1537,7 +1536,7 @@ def _in_the_project(went: dict[str, tuple[int, int] | str | None]) -> str:
 
 
 def landed(session, run_id: str) -> str | None:
-    """B-205: one line of where a turn's work is - in the project, sent as a pull request, waiting
+    """One line of where a turn's work is - in the project, sent as a pull request, waiting
     in Ready for you, or nowhere - from its file changes and merges. None for a turn that changed
     no file anywhere.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in
