@@ -120,12 +120,12 @@ class TryMixin:
         )
         ui = _big(held.changes)
         # (A look as the review is: where the turn's checks hold the review - Test and review, or
-        # a recipe's Checks step that sets it, S5c.)
+        # a recipe's Checks step that sets it.)
         if "review" not in held.checks.on or not (tools or ui):
             return None
         held.tried, rows, problems = True, [], []
         tried: list[Row] = []
-        if proof.still_failing(held.rows):  # (N: not one failing before this turn)
+        if proof.still_failing(held.rows):  # (not one failing before this turn)
             rows.append(proof.row("try", "note", NOT_TRIED.format(why=FAILING)))
         elif self._away_now(ctx):
             rows.append(proof.row("try", "note", NOT_TRIED.format(why=UNWATCHED)))
