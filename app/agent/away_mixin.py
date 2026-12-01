@@ -271,8 +271,14 @@ class AwayMixin(AwayBranchMixin):
                             "image": command.image,
                             "timeout": command.timeout_seconds,
                             "reason": command.asked_reason,
+                            # (and the list's card its judge looked at and called risky: K3's)
                             "judge": call.why_asked
-                            if call is not None and command.asked_reason == "judge"
+                            if call is not None
+                            and (
+                                command.asked_reason == "judge"
+                                or (judged := command.judged or {}).get("looked")
+                                and judged.get("verdict") == "risky"
+                            )
                             else None,
                             # (in a job's worktree git is there: `git commit` runs in it)
                             "needs_project": parked.needs_project(
@@ -510,7 +516,10 @@ class AwayMixin(AwayBranchMixin):
         project whichever side is chosen (K-54). (A To-do task's turn is its chat's, 0.1.8.)
         `plain` runs in `cwd` (run_command's), as `with_cwd` judges it. `scratch_of`: the
         folder the command runs in, where a delete only in its scratch is no harm to ask about
-        in a watched turn (B-336, `scratch_delete_only`); None, not a copy's nor a CLI's own."""
+        in a watched turn (B-336, `scratch_delete_only`); None, not a copy's nor a CLI's own.
+        A job's at Full auto (0.1.11, slice 4-D): of these, a plain delete or throw-away in its
+        own copy is put to Full auto's judge after (`RiskJudgeMixin._risk_takes`) - "fine" runs,
+        any other answer parks it; the rest of this list is parked as it is."""
         command = with_cwd(plain, cwd)
         if ctx.run_id in self._sides:
             # shortcut: not an install in a shell or a wrapper (`cmd /c npm i`), which
@@ -851,11 +860,16 @@ class AwayMixin(AwayBranchMixin):
             if command is None or command.tool_call_id is None:
                 return parked.GONE, "not_run"
             run_id, agent_id, call_id = command.run_id, command.agent_id, command.tool_call_id
-        seconds = row.data.get("timeout")
+        seconds, cap = row.data.get("timeout"), self.commands.longest(cid)
         args = {
             "command": row.what,
             "cwd": cwd,
-            **({"timeout_seconds": seconds} if isinstance(seconds, int) and seconds > 0 else {}),
+            # (held to today's longest, where there is one: a row parked under a longer one runs)
+            **(
+                {"timeout_seconds": min(seconds, cap or seconds)}
+                if isinstance(seconds, int) and seconds > 0
+                else {}
+            ),
         }
         try:
             # (a Python of the morning reads and writes no `__pycache__` of the copy's: one an agent

@@ -1,9 +1,10 @@
-"""try_changes_together (0.1.11): two or more agents' work not taken in yet, brought into a
-temporary copy of the project in the order given - file by file as Take in brings a copy's work
-(`bring`: a file two of them changed merged line by line with git's own merge, on what each copy was
-made from; the files Take in leaves out or refuses not brought) - and the tool's answer (`answer`:
-its first line `TOGETHER: <verdict>`, KOLONİ's own, then its lines fenced as data). Nothing here
-touches the database, the project or an agent's copy: it reads those, and writes the temporary copy
+"""The file work and the answer of try_changes_together.
+Two or more agents' work not taken in yet is brought into a temporary copy of the project in
+the order given - file by file as Take in brings a copy's work (`bring`: a file two of them
+changed merged line by line with git's own merge, on what each copy was made from; the files
+Take in leaves out or refuses not brought) - and the tool's answer is built (`answer`: its first
+line `TOGETHER: <verdict>`, KOLONİ's own, then its lines fenced as data). Nothing here touches
+the database, the project or an agent's copy: it reads those, and writes the temporary copy
 alone."""
 
 import hashlib
@@ -52,12 +53,15 @@ FAILED_TAIL = (
 
 
 class Clash(Exception):
-    """Why a file two sides changed does not go together: said, never resolved."""
+    """Why a file two sides changed does not go together, as the exception's message.
+    It is said to the Orchestrator, never resolved."""
 
 
 class Brought(NamedTuple):
-    """What of one agent's work went into the temporary copy: how many files, the paths Take in
-    would not take (not brought), and each clash - (path, who, why)."""
+    """What of one agent's work went into the temporary copy.
+    That is how many files, the paths held back (`held`: a file Take in refuses, one a link
+    leads out of in the agent's copy or the temporary one, or one holding a secret; files Take
+    in leaves out are skipped and not listed), and each clash - (path, who, why)."""
 
     files: int
     held: list[str]
@@ -67,10 +71,12 @@ class Brought(NamedTuple):
 def tried(
     project: Path, runtime_root: Path, name: str, line: list[tuple[str, copies.Copy]]
 ) -> tuple[copies.Copy, list[Brought]]:
-    """The temporary copy `name` of `project`, made as a working copy is (`copies.make`: outside
-    the project, its exclusions and caps), with each agent's work of `line` - (its name, its copy),
-    in that order - brought in (`bring`). TooBig or OSError where no copy can be made; the caller
-    removes it in any case. Blocking: for a thread."""
+    """The temporary copy `name` of `project` with the agents' work brought in, and what came of it.
+    The copy is made as a working copy is (`copies.make`: outside the project, its exclusions
+    and caps), then each agent's work of `line` - (its name, its copy), in that order - is
+    brought in (`bring`); the result is the copy and one `Brought` for each agent. TooBig or
+    OSError where no copy can be made; the caller removes it in any case. Blocking: for a
+    thread."""
     made, touched = copies.make(project, runtime_root, name), {}
     return made, [bring(made, copy, agent, touched) for agent, copy in line]
 
@@ -78,15 +84,17 @@ def tried(
 def bring(
     into: copies.Copy, copy: copies.Copy, name: str, touched: dict[str, list[str]]
 ) -> Brought:
-    """One agent's work not taken in - each file its copy changes against the project
-    (`Copy.changes`) - written into the temporary copy `into`. A file no agent before this one
-    changed goes in as Take in would take it: as the copy holds it where it is "ready", else merged
-    with the project's; one an earlier agent changed too (`touched`, by path - this one is added)
-    is merged with what it holds now (`_onto`). Not brought, as Take in would not take them: what it
-    leaves out or refuses (a link out), a file whose secret was given on a card, one holding a
-    secret of the turn's. OSError for a file there that cannot be read (Take in would take it
-    whole): the pass is not complete. Nothing of the copy is changed: its base and names are read
-    as they are now (a live copy's, on its card)."""
+    """One agent's work not taken in, written into the temporary copy `into`.
+    The work is each file the agent's `copy` changes against the project (`Copy.changes`). A file
+    no agent before this one changed goes in as Take in would take it: as the copy holds it where
+    it is "ready", else merged with the project's; one an earlier agent changed too (`touched`,
+    by path - this one is added) is merged with what it holds now (`_onto`). A file where they do
+    not go together is a clash in the result, with who it is between: the agents that changed it,
+    in order, else this one and the project's own change since its copy was made. Not brought, as
+    Take in would not take them: what it leaves out or refuses (a link out), a file whose secret
+    was given on a card, one holding a secret of the turn's. OSError for a file there that cannot
+    be read (Take in would take it whole): the pass is not complete. Nothing of the copy is
+    changed: its base and names are read as they are now (a live copy's, on its card)."""
     base, names = dict(copy.base), dict(copy.names)
     files, held, clashes = 0, [], []
     for path, _kind, state in copy.changes(base, names):
@@ -128,8 +136,8 @@ def _secret(copy: copies.Copy, path: str) -> bool:
 
 
 def unbrought(line: list[tuple[str, Brought]]) -> list[str]:
-    """The agents none of whose work went into the temporary copy, and none clashed: a pass would
-    say nothing of them."""
+    """The names of the agents none of whose work went into the temporary copy, and none clashed.
+    A pass would say nothing of them."""
     return [name for name, got in line if not got.files and not got.clashes]
 
 
@@ -140,7 +148,9 @@ def _onto(
     (`mine`; None: no file), from what the agent's copy was made from (`was`, its bytes - None: not
     kept; `started`, its digest - None: no such file then) - as Take in's `_both_changed` merges a
     file the project changed too: git's own merge on the three, in a folder of the temporary copy's.
-    What the file then holds (None: no file); Clash where they do not go together."""
+    What the file then holds (None: no file); Clash where they do not go together. Nothing is
+    merged where both already hold the same, or where the temporary copy still holds what the
+    agent's copy was made from: the agent's file goes in as it is."""
     if mine == theirs:
         return mine
     if (hashlib.sha256(mine).hexdigest() if mine is not None else None) == started:
@@ -161,7 +171,8 @@ def _onto(
 
 
 def _text(data: bytes) -> bool:
-    """Whether a side is text a line merge is made of, as Take in's (`merge._side`)."""
+    """Whether a side is text a line merge is made of, as Take in's (`merge._side`): valid UTF-8
+    of at most `MAX_WRITE_BYTES`."""
     try:
         data.decode("utf-8")
     except UnicodeDecodeError:
@@ -170,7 +181,8 @@ def _text(data: bytes) -> bool:
 
 
 def _put(there: Path, here: Path, data: bytes | None) -> None:
-    """The temporary copy's file made `data` (None: gone), with the agent's file's run bits."""
+    """The temporary copy's file made `data` (None: gone), with the agent's file's run bits.
+    The folders it lies in are made where they are missing."""
     if data is None:
         there.unlink(missing_ok=True)
         return
@@ -191,7 +203,8 @@ def answer(
     then what each agent brought (names and paths an agent's words: one line each), each clash, the
     check rows and a `note`, fenced as data and marked where they read like orders; on red, what
     KOLONİ read of the failures (`read`: `failures.said`'s block, fenced there) and the end of the
-    failing output (`tail`, already cut), fenced and marked the same way - as the end gate's."""
+    failing output (`tail`, already cut), fenced and marked the same way - as the end gate's.
+    `read` is added only along with a `tail`."""
     lines = [WHERE]
     for name, got in line:
         lines.append(BROUGHT.format(name=name, n=got.files, s="s" * (got.files != 1)))

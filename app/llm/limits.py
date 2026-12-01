@@ -63,7 +63,7 @@ NOT_READ = "not read yet"
 # name is shown by that name, without a length.
 # (seven_day: seen with the real CLI on 11 Oct 2026, resetting when the weekly limit does.)
 CLAUDE_MINUTES = {"five_hour": 300, "seven_day": 10080}
-# Claude Code's windows that are not its plan's (seen 25 Oct 2026, B-61: the extra usage
+# Claude Code's windows that are not its plan's (seen 25 Oct 2026: the extra usage
 # beyond the plan, with no length): not shown, and nothing is stepped down by them.
 NOT_THE_PLANS = {"seven_day_overage_included"}
 FROM_RUNS = "its last run"
@@ -105,7 +105,7 @@ NAMES = {
     "agy_cli": "agy",
     "copilot_cli": "Copilot",
 }
-# K-claude-hesap: the kinds a provider may give a sign-in folder of its own, and where those are
+# The kinds a provider may give a sign-in folder of its own, and where those are
 # in the runtime (`cli_home`).
 SIGN_IN_KINDS = ("claude_cli", "codex_cli")
 CLI_HOMES = "cli-homes"
@@ -799,7 +799,7 @@ _LEAD = re.compile(
 # ("exceeded your current quota": OpenAI's documented wording, not measured here.)
 _CREDITS = re.compile(r"(?:your )?credit balance is too low|you exceeded your current quota")
 # (Codex's and Claude Code's own wording of a limit: not measured here.)
-# (Qoder's "You've reached your credit usage limit": seen in a live run, 25 Oct, B-88.)
+# (Qoder's "You've reached your credit usage limit": seen in a live run, 25 Oct.)
 _LIMIT = re.compile(
     r"you(?:'ve|’ve| have) (?:hit|reached) your (?:[\w-]+ ){0,2}limit"
     r"|(?:[\w-]+ )?limit reached|(?:rate|usage) limit"
@@ -845,7 +845,7 @@ def classify(exc: ModelUnavailable) -> tuple[str, datetime | None]:
     return "other", None
 
 
-# G3.1: a limit of a day or longer is not waited for. Its words, where no reading says its
+# A limit of a day or longer is not waited for. Its words, where no reading says its
 # length: as the providers' documents and live runs word them, not measured here.
 # (Not a bare "usage limit": Codex says it of its 5-hour window too.)
 _LONG = re.compile(r"\b(?:daily|weekly|monthly)\b|credit (?:usage )?limit|quota")
@@ -950,7 +950,7 @@ def plan_used(session: Session, provider: Provider) -> str | None:
         if w["used_percent"] is not None
         # Only the whole account's: a model's own week (Claude Code's `seven_day_opus`, ...)
         # holds back that model, not every pick on the plan. Copilot's premium requests are
-        # the whole account's too (B-314: its step-down share was never reached).
+        # the whole account's too (else its step-down share was never reached).
         and (w["name"] is None or w["name"] in CLAUDE_MINUTES or w["name"] == PREMIUM)
         # One read longer ago than the window lasts (a day where that is not known) says
         # nothing of now, reset time or none: a step down does not go on for ever on it.
@@ -1124,7 +1124,7 @@ class Limits:
             said.add(window["name"])
             windows[window["name"]] = window
             taken = True
-        # The user's Read now is read now, though it says nothing new (B-74: the card kept
+        # The user's Read now is read now, though it says nothing new (the card kept
         # "read 6 min ago, in its last run here" after it). A window it did not name keeps
         # when it was read (its own `read_at`): it is not read now.
         if taken or told.get("source") == SHORT_RUN:

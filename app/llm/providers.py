@@ -52,21 +52,21 @@ RETIRED = {
     "qoder_cli": "Qoder is no longer supported (0.1.8): KOLONİ does not run it any more. Pick "
     "another provider for what used it, then delete this one.",
 }
-# The CLIs KOLONİ gives images (and a video's frames) as they are, by their own image input
-# (slice 85c): Claude Code's image blocks, Codex's --image and localImage. The others have
+# The CLIs KOLONİ gives images (and a video's frames) as they are, by their own image input:
+# Claude Code's image blocks, Codex's --image and localImage. The others have
 # none KOLONİ can use: their agents are told of a picture, never shown it. No CLI is sent a
 # video as it is.
 IMAGE_CLIS = ("claude_cli", "codex_cli")
 # The CLIs that can run on a model server of the user's, by its address on the provider
-# (K-cli-llama, measured 27 Oct 2026); Copilot has one of its own way (`check_options`).
+# (measured 27 Oct 2026); Copilot has one of its own way (`check_options`).
 SERVER_CLIS = ("claude_cli", "codex_cli")
 # Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
 CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
-# 0.1.8 (the user, 24 Nov): agy - and since 0.1.10 Native - are offered only with Show
+# agy and Native are offered only with Show
 # experimental features on (Settings › How agents work; a Flag of this name, which the Models
 # page reads). A provider already set so runs as before, tagged Experimental; nothing here
 # refuses it - nor a new one by the API (`POST /api/providers` takes agy and Native with the
-# switch off, N6): the switch is what the page offers. shortcut: refuse a new one there (422)
+# switch off): the switch is what the page offers. shortcut: refuse a new one there (422)
 # if an API caller is to be held to it too - the tests' native providers then turn it on.
 EXPERIMENTAL_FLAG = "experimental_clis"
 # How each CLI can be run, the first being its default. A session needs the CLI's own
@@ -122,7 +122,7 @@ def per_token(provider: Provider) -> bool:
     return provider.kind not in CLI_KINDS and not is_local(provider.base_url) and not provider.plan
 
 
-# K-native-not: which of KOLONİ's rules nobody watches for a CLI at work with its own tools,
+# Which of KOLONİ's rules nobody watches for a CLI at work with its own tools,
 # said on its agent's node and window - only where its code skips the check. Empty where
 # every tool of its own is asked about (`AgentRunner._approve`): Claude Code's and native
 # agy's hooks, each of Copilot's requests.
@@ -310,9 +310,9 @@ MAX_MODEL_NOTE = 120
 # How strong the user says a model is, weakest first. A model with no tier is in no
 # automatic choice: it is only ever named.
 TIERS = ("fast", "balanced", "strongest")
-# What a model may take besides text, as models.dev names them (slice 85b).
+# What a model may take besides text, as models.dev names them.
 INPUTS = ("image", "video", "audio", "pdf")
-# Copilot's context window tiers, as its --help names them (CLI 1.0.103, K-copilot-baglam).
+# Copilot's context window tiers, as its --help names them (CLI 1.0.103).
 CONTEXTS = ("default", "long_context")
 # (Its auto's and fusion's routings: `model_session.ROUTINGS`.)
 
@@ -363,7 +363,7 @@ def check_guide(
         tier = model.get("tier")
         if tier not in (None, *TIERS):
             raise ValueError(f"a model's tier is one of: {', '.join(TIERS)}")
-        # Whether agents may pick it (slice 81a); the user still may, by hand.
+        # Whether agents may pick it; the user still may, by hand.
         agents = model.get("agents", True)
         if not isinstance(agents, bool):
             raise ValueError("a model's agents is true or false")
@@ -371,11 +371,11 @@ def check_guide(
         enabled = model.get("enabled")
         if enabled is not None and not isinstance(enabled, bool):
             raise ValueError("a model's enabled is true or false")
-        # What the user marked it to take besides text (slice 85b); None: not marked.
+        # What the user marked it to take besides text; None: not marked.
         takes = model.get("inputs")
         if takes is not None and not (isinstance(takes, list) and set(takes) <= set(INPUTS)):
             raise ValueError(f"a model's inputs are some of: {', '.join(INPUTS)}")
-        # K-copilot-baglam: GitHub's tier; on a model server of the user's own it means nothing.
+        # GitHub's tier; on a model server of the user's own it means nothing.
         context = model.get("context")
         if context not in (None, *CONTEXTS):
             raise ValueError(f"a model's context is one of: {', '.join(CONTEXTS)}")
@@ -907,7 +907,7 @@ class Providers:
 
             # A service's model takes the levels its catalogue (or the user's, catalog.local.json)
             # says: they are what is sent; and its window is the catalogue's, which its agents
-            # are compacted against (slice 59d); an update of either builds it anew (`client`).
+            # are compacted against; an update of either builds it anew (`client`).
             copy = models_dev.load(settings.runtime_root)
             told, said = catalog.facts(
                 provider.kind, provider.base_url, model_id or "", copy, provider.name
@@ -923,7 +923,7 @@ class Providers:
                 efforts_yours=said.get("efforts") == "you",
                 off_as=catalog.off_as(provider.kind, provider.base_url, model_id or "", copy),
             )
-            # Each answer's headers may say its rate limits (slice 73): the last are kept.
+            # Each answer's headers may say its rate limits: the last are kept.
             built_api.on_limits = partial(self.limits.api_said, account(provider))
             return built_api
         if provider.kind == "anthropic":
@@ -951,7 +951,7 @@ class Providers:
             )
         if provider.kind == "copilot_cli":
             build = CopilotNativeClient if provider.mode == "native" else CopilotSessionClient
-            # K-copilot-baglam: the tier comes only from the model's row, checked when it was
+            # The tier comes only from the model's row, checked when it was
             # saved (`check_guide`), and only on GitHub's account.
             # shortcut: KOLONİ's own window for a Copilot model (compaction, usage) is the
             # catalogue's one number whatever the tier (models.dev has none) until a native turn
@@ -967,7 +967,7 @@ class Providers:
                 options=provider.options or {},
                 context=None if provider.base_url else row.get("context"),
                 routing=None if provider.base_url else row.get("routing"),
-                # 0.1.8: natively its session is kept for the topic's next turn, in a home there.
+                # Natively its session is kept for the topic's next turn, in a home there.
                 **(  # pyrefly: ignore[bad-argument-type]  # (Copilot's own keywords)
                     {
                         "sessions": settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS,
@@ -978,7 +978,7 @@ class Providers:
                 ),
             )
             if build is CopilotNativeClient and not provider.base_url:
-                # 89l: on GitHub's plan its headless client says what is left of it.
+                # On GitHub's plan its headless client says what is left of it.
                 copilot.on_limits = partial(self.limits.copilot_said, account(provider))
             return copilot
         home = cli_home(settings.runtime_root, provider)  # (Claude Code's and Codex's only)
@@ -1013,7 +1013,7 @@ class Providers:
             # Claude Code says what is left of its plan in every run: the last is kept.
             built.on_limits = partial(self.limits.said, account(provider))
         elif provider.kind == "codex_cli" and not provider.base_url:
-            # So does Codex's app-server (slice 89a; a session too), in the words its read is
+            # So does Codex's app-server (a session too), in the words its read is
             # answered in.
             built.on_limits = partial(self.limits.codex_said, account(provider))
         return built

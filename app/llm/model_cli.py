@@ -57,7 +57,7 @@ STEP_SCHEMA = {
     },
 }
 
-# B-389 (R187, live): Codex step sent its patch as a command, it was refused, and it gave up.
+# Seen live: a Codex step sent its patch as a command, it was refused, and it gave up.
 # Told only to one given a write tool (`build_step_prompt`).
 PATCH_NOTE = (
     "To change a file, use KOLONİ's write_file / edit_file tools. A patch command "
@@ -100,7 +100,7 @@ MAX_LINE = 32_000
 MAX_SHIM_LINE = 8_000
 # A name that can be written on a command line as it is.
 PLAIN_NAME = re.compile(r"[A-Za-z0-9_-]+")
-# K-cli-llama: on a model server of the user's, the variables of a CLI's own sign-in it is
+# On a model server of the user's, the variables of a CLI's own sign-in it is
 # not given (they would be sent to that address), and the token Claude Code is given instead.
 # shortcut: a llama-server started with --api-key refuses this token; give the CLI that
 # server's key if one is set up so.
@@ -426,7 +426,7 @@ def levels_of(kind: str) -> tuple[str, ...] | None:
     return tuple(_LEVELS[kind].get("efforts") or ()) or None
 
 
-# B-404 (live, agy, 6 Nov 2026): a model whose name ends in its level refuses any level: "--model
+# Seen live with agy, 6 Nov 2026: a model whose name ends in its level refuses any level: "--model
 # gemini-3.8-flash-low conflicts with --effort=medium". It takes none, and none is sent.
 # Copilot's `auto` too (measured 7 Nov 2026, CLI 1.0.105, `-p`, on GitHub): Copilot picks the
 # model per request, and `--model auto --reasoning-effort medium` fails at once ('Model "auto"
@@ -469,18 +469,18 @@ class CliStepClient:
     compacts_itself = True
     # Whether something keeps its commands' writes to the folder it works in (Codex's sandbox;
     # Copilot's only once its own session says it has one, to its watch alone): where not, from a
-    # working copy its watch looks at the project after each of its commands (C2, `_Watch.unheld`).
+    # working copy its watch looks at the project after each of its commands (`_Watch.unheld`).
     commands_held = True
     # The secret variables of its own sign-in it is given (`_inherited`); None: it is given
     # every one - it runs no command of its own (KOLONİ's tools only). (An MCP server gets
     # less: `mcp_client._Starter`.)
     logins: frozenset[str] | None = None
-    # What its stderr says when its model tried a tool of its own that is off (B-387); None:
+    # What its stderr says when its model tried a tool of its own that is off; None:
     # not known.
     REFUSED: str | None = None
     # What else its line holds, said of a line too long for Windows (`_fits`).
     line_also = ""
-    # B-357: the most a command of its own may be at work, in seconds (Codex's: `_overdue`) - set
+    # The most a command of its own may be at work, in seconds (Codex's: `_overdue`) - set
     # as each run starts (`NativeMixin`): the app's Longest command and a minute; None: no limit.
     command_most: float | None = None
 
@@ -569,7 +569,7 @@ class CliStepClient:
         # Where its empty home is made there (KOLONİ's runtime; None: the system's temp).
         self._homes = homes
         self._home: Path | None = None
-        # K-claude-hesap: its own sign-in folder for KOLONİ (`limits.cli_home`), its settings
+        # Its own sign-in folder for KOLONİ (`limits.cli_home`), its settings
         # read there too (`self._env`); None: the user's own (~/.claude, ~/.codex).
         self.home = home
         if home is not None:
@@ -722,7 +722,7 @@ class CliStepClient:
             output_tokens,
             self._used(stdout),
             *self._cache(stdout),
-            # shortcut: read in the last ERRORS_KEPT of its stderr only (R182: ~90 bytes a line,
+            # shortcut: read in the last ERRORS_KEPT of its stderr only (4 Nov: ~90 bytes a line,
             # 27 at most in a step); look at each line as `complaints` reads it if a step is
             # seen to write more than that after its last refusal.
             own_tools_refused=bool(self.REFUSED and self.REFUSED in stderr),
@@ -930,9 +930,9 @@ class CliStepClient:
             job.terminate()
         if sys.platform != "win32" and (exited_now or process.returncode is None):
             # Its whole group (its own session, `_start`) - also once the CLI itself has
-            # exited or crashed, just now: what it started is still running (denetim-010
-            # #13). (The group's id is not given to another while one of the group is alive;
-            # once all are gone, long since, it may be another's - review M1.)
+            # exited or crashed, just now: what it started is still running.
+            # (The group's id is not given to another while one of the group is alive;
+            # once all are gone, long since, it may be another's.)
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(process.pid, signal.SIGKILL)
         if process.returncode is None:
@@ -1140,7 +1140,7 @@ class CodexCliClient(CliStepClient):
     # refused; measured 3 Nov 2026, codex-cli 0.164.0), KOLONİ keeps one list per CLI;
     # upgrade by taking models.dev's levels for the model it runs on, within the CLI's.
     efforts = levels_of("codex_cli")
-    # Measured 4 Nov 2026 (R185, gpt-6-luna): with these off `exec` made no web search, and
+    # Measured 4 Nov 2026 (gpt-6-luna): with these off `exec` made no web search, and
     # `-c web_search='disabled'` (`_arguments`) also drops `web__run` from the model's tools.
     # Without its code-mode host none of Codex's own tools can run: every attempt is
     # refused ("code-mode host is disabled"). The rest are switched off as well so that
@@ -1168,7 +1168,7 @@ class CodexCliClient(CliStepClient):
         "in_app_browser",
         "in_app_local_automation",
     )
-    # B-304: none of its own sub-agents, here and Native (`CodexNativeClient._native_arguments`).
+    # None of its own sub-agents, here and Native (`CodexNativeClient._native_arguments`).
     # Measured 27 Nov 2026 (Codex 0.172.0, app-server, gpt-6-luna): with `multi_agent` off (a
     # deprecated v1 switch: its models take multi-agent v2) it still opened one when asked - a
     # second thread, `collabAgentToolCall` items; with `agents.enabled=false` too it had no such
@@ -1177,7 +1177,7 @@ class CodexCliClient(CliStepClient):
     # it starts - drop it there then. Nor is it measured with `codex exec`: step by step (where no
     # tool of its own runs without its code-mode host anyway) and its search.
     NO_AGENTS = ("-c", "agents.enabled=false")
-    # Measured 4 Nov 2026 (R182): one stderr line for each refused attempt. (Not stdout's
+    # Measured 4 Nov 2026: one stderr line for each refused attempt. (Not stdout's
     # `error` item "Code Mode is unavailable because code-mode host is disabled", which every
     # run writes as it starts: no attempt.)
     REFUSED = "codex_core::tools::router: error=code-mode host is disabled"
@@ -1249,7 +1249,7 @@ class CodexCliClient(CliStepClient):
             if kind in ("error", "turn.failed"):
                 error = _dict(event.get("error")) or event
                 failure = _brief(str(error.get("message")))
-            # (An `error` item, as its startup's code-mode one, is no failure: B-387, `REFUSED`.)
+            # (An `error` item, as its startup's code-mode one, is no failure: `REFUSED`.)
             if kind == "item.completed" and item.get("type") == "agent_message":
                 answer = item.get("text")  # the last message is the answer
             if kind == "turn.completed" and isinstance(event.get("usage"), dict):

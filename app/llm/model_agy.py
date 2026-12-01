@@ -97,7 +97,7 @@ REACH_KOLONI = (
     "the job to another agent and returns its report). They are yours already: call them by "
     "these names, with no need to look for them first."
 )
-# B-317: reading only, it listed that folder with a command, refused there, and ended mute.
+# Reading only, it listed that folder with a command, refused there, and ended mute.
 DEFINED_IN = (
     " Should you want one's definition, it is <name>.json in {folder}: read it with "
     "your own file tool, never with a command."
@@ -115,7 +115,7 @@ HOW_NATIVE = (
 )
 
 SKIP_PERMISSIONS = "--dangerously-skip-permissions"
-# Its own tools, by what they do (as listed in the design; the others only look). 1.3.3's
+# Its own tools, by what they do (the others only look). 1.3.3's
 # hook named its write `write_file` (measured).
 AGY_RUNS = ("run_command",)
 # Input to a command at work: judged as a command of its own (its "Input").
@@ -194,15 +194,15 @@ AGY_WHOLE_WRITES = ("write_file", "write_to_file")
 # .cmd file there that agy runs as its hook.
 DOOR = "koloni-door.json"
 WRAPPER = "koloni-hook.cmd"
-# B-310: the first version KOLONİ's tools were measured to reach over MCP (`cli_surface`).
+# The first version KOLONİ's tools were measured to reach over MCP (`cli_surface`).
 BRIDGE_FROM = (1, 4, 9)
 # How its hook and its stream may name a tool of KOLONİ's server: one of these, then the tool.
-# shortcut: neither is measured (R103 called one reading only, with no hook and no stream kept):
+# shortcut: neither is measured (a live run called one reading only, no hook, no stream kept):
 # the hook's name of an MCP call, and its stream's step, are guessed - Gemini CLI's
 # mcp__<server>__<tool> and its permission rule's <server>/<tool>. A name not among them is a
 # card in words, and a step on record twice; measure it on a native run.
 KOLONIS_AS = (f"mcp__{SERVER}__", f"{SERVER}/")
-# B-318 (1.4.x, seen live): its one tool for a tool of any MCP server, and its listings of one.
+# Seen live on 1.4.x: its one tool for a tool of any MCP server, and its listings of one.
 WRAPS = "call_mcp_tool"
 LISTINGS = ("list_resources", "list_tools")
 # shortcut: how the wrapper and the listings name the server and the tool is not measured (the
@@ -215,11 +215,11 @@ KEYS = {
     **dict.fromkeys(("tool", "toolname", "name", "mcptool", "mcptoolname"), "tool"),
     **dict.fromkeys(("arguments", "args"), "arguments"),
 }
-# What KOLONİ says where agy ended its turn with no word after a step was refused (B-317).
+# What KOLONİ says where agy ended its turn with no word after a step was refused.
 NO_ANSWER = "KOLONİ: agy ended its turn without an answer, after it was refused {steps}."
 BY_AGY = "refused by agy"  # (its own words are not repeated: they hold the command line)
 # How long its bridge is waited for before it is given its task (as its hook is: `loaded`).
-# shortcut: that agy starts its MCP servers before it reads its prompt is R103's reading of
+# shortcut: that agy starts its MCP servers before it reads its prompt is a reading of
 # one headless run, not measured on a turn; if it starts them only once it has its task, every
 # run waits this long and runs the old way - measure it first.
 BRIDGE_SECONDS = 10.0
@@ -227,7 +227,7 @@ BRIDGE_NOT_STARTED = "agy did not start KOLONİ's bridge: running the old way"
 NOT_OFFERED = "it is not one of KOLONİ's tools given to this agent"
 # What no tool of agy's own can do: an agent offered one whose role does not run commands (a
 # Hive keeper, not a Lead: it does the work itself) is not run the old way. Nor, started
-# read-only for its role (B-301), one that writes only with KOLONİ's.
+# read-only for its role, one that writes only with KOLONİ's.
 NEEDS_KOLONI = frozenset(BACKLOG)
 WRITES_KOLONI = frozenset({"write_file", "edit_file"})
 # A step named as KOLONİ's own that KOLONİ's server never ran: another server of that name.
@@ -381,7 +381,7 @@ def asked_as(tool: str, args: dict) -> list[tuple[str, dict]] | str:
     file) or does not know it yet (it runs code or starts agents: `AGY_NOT_YET`)."""
     paths = _named(args, *AGY_PATHS)
     if tool in AGY_INERT or (tool in LISTINGS and _parts(args) == {"server": SERVER}):
-        return []  # (KOLONİ's server lists only what it offers: B-318)
+        return []  # (KOLONİ's server lists only what it offers)
     if tool == WRAPS or tool in LISTINGS:
         # Another server's: KOLONİ cannot tell what it would do, whatever path it names.
         return [(tool, {**args, "reason": UNKNOWN})]
@@ -390,10 +390,10 @@ def asked_as(tool: str, args: dict) -> list[tuple[str, dict]] | str:
     if tool in (*AGY_RUNS, AGY_INPUT):
         line = args.get("Input" if tool == AGY_INPUT else "CommandLine")
         cwd = _named(args, "cwd")[:1]
-        # (Review: two names end in "cwd" (`FakeCwd` before `Cwd`); which it runs in is unknown.)
+        # (Two names end in "cwd" (`FakeCwd` before `Cwd`); which it runs in is unknown.)
         if sum((WORDS.findall(key) or [""])[-1].lower() == "cwd" for key in args) > 1:
             return CANNOT_TELL
-        # (Its run_command's BypassSandbox, REA R18: a reason, so a card at every level.)
+        # (Its run_command's BypassSandbox: a reason, so a card at every level.)
         out = (
             {"reason": "it asks to run outside its sandbox"}
             if args.get("BypassSandbox") in (True, "true")
@@ -408,7 +408,7 @@ def asked_as(tool: str, args: dict) -> list[tuple[str, dict]] | str:
     if tool in AGY_LOOKS and AGY_LOOKS[tool] == "Read":
         return [("Read", {"file_path": path}) for path in paths] or CANNOT_TELL
     if tool in AGY_LOOKS and paths:
-        # (A search of a folder with a secret its glob could take is a card: `_approve`, 89b.)
+        # (A search of a folder with a secret its glob could take is a card: `_approve`.)
         held = next((value for key, value in args.items() if key.lower() == "includes"), None)
         return [
             (AGY_LOOKS[tool], {"path": path, **({"glob": held} if held else {})}) for path in paths
@@ -506,7 +506,7 @@ class AgyClient(CodexNativeClient):
     efforts = levels_of("agy_cli")
     # Nothing keeps what its commands write to the folder it works in (`agent._sandboxed`).
     sandboxed = False
-    # KOLONİ's tools over its bridge, in its home (B-310; not on an agy older than BRIDGE_FROM:
+    # KOLONİ's tools over its bridge, in its home (not on an agy older than BRIDGE_FROM:
     # `cli_surface.checked`), and this kind has a way of running that only reads.
     collaborates = True
     can_read_only = True
@@ -523,11 +523,11 @@ class AgyClient(CodexNativeClient):
     ):
         super().__init__(executable, model, timeout, **more)
         self.reads = reads
-        # B-404: a model whose name fixes its level (gemini-3.8-flash-low) takes none.
+        # A model whose name fixes its level (gemini-3.8-flash-low) takes none.
         self.level_named = level_in_name("agy_cli", model)
         if self.level_named:
             self.efforts = ()
-        # No secret variable, reading too (B-310: it has KOLONİ's tools and a server named in
+        # No secret variable, reading too (it has KOLONİ's tools and a server named in
         # its home; its sign-in: `_inherited`).
         self.logins = frozenset()
         self.asks = not reads  # natively, through its hook
@@ -535,8 +535,8 @@ class AgyClient(CodexNativeClient):
         # Natively a sub-agent is started in a working copy, as Codex is (seen with the real
         # CLI on 11 Oct 2026). Reading changes nothing: no copy.
         self.own_copy = not reads
-        # B-301: reading it is read-only for any role whose commands it need not run: it writes
-        # with KOLONİ's write tools over its bridge (B-310). Natively it writes, asked by its
+        # Reading it is read-only for any role whose commands it need not run: it writes
+        # with KOLONİ's write tools over its bridge. Natively it writes, asked by its
         # hook, in its own copy: left as it is.
         self.starts_read_only = reads
         # Nothing asks before it writes, and nothing is told of a write through a link:
@@ -544,8 +544,8 @@ class AgyClient(CodexNativeClient):
         self.links_in_copy = reads
 
     def _inherited(self, pass_env: str | None = None) -> dict[str, str]:
-        # Nothing of the user's own Gemini or Antigravity set-up reaches it (reading too, since
-        # B-310), as for Copilot: such a variable can name other settings than its home's (other
+        # Nothing of the user's own Gemini or Antigravity set-up reaches it (reading too),
+        # as for Copilot: such a variable can name other settings than its home's (other
         # MCP servers, other rules), or another account.
         # shortcut: none is kept for its sign-in (`logins`), which was measured to come from
         # the Windows vault (natively; reading, not yet on 1.4.9); keep one here (a
@@ -640,15 +640,15 @@ class AgyClient(CodexNativeClient):
         planted: dict[str, str] | None = None,
         skills: dict[str, str] | None = None,
         skills_told: str = "",
-        on_live: object = None,  # (agy has no door into its turn: never called, 89d)
-        # shortcut: 89g's roles as sub-agents of its own (`--agent`) are Claude Code's and
+        on_live: object = None,  # (agy has no door into its turn: never called)
+        # shortcut: roles as sub-agents of its own (`--agent`) are Claude Code's and
         # Copilot's only; offer them to agy once measured.
         inside: dict[str, dict] | None = None,
-        report_schema: dict | None = None,  # (never given to agy: `_hands_back`, 89p)
-        # shortcut: Stop on one of agy's own commands does not end its turn (B-357 was Codex's);
+        report_schema: dict | None = None,  # (never given to agy: `_hands_back`)
+        # shortcut: Stop on one of agy's own commands does not end its turn (Codex's: `on_end`);
         # end its bridge then too if one is seen to hang.
         on_end: object = None,
-        # shortcut (27): agy goes on in no session of its own - its resuming is not measured;
+        # shortcut: agy goes on in no session of its own - its resuming is not measured;
         # every turn is sent the whole conversation. Resume it once measured, as Claude Code.
         session: dict | None = None,
         level: str | None = None,
@@ -658,7 +658,7 @@ class AgyClient(CodexNativeClient):
         Started reading only (`reads`), no hook: its reading tools (web too) run unasked."""
         # shortcut: agy is not given `also` - no folder option of its is known (not tried against
         # the real CLI); it starts in the project alone. Give them once one is. Nor `denied`: its
-        # sandbox cannot write to the project (K-agy-bypass). Nor `skills` as its own (nor
+        # sandbox cannot write to the project. Nor `skills` as its own (nor
         # `skills_told`): they are in its instructions.
         # In a working copy, git there looks no higher than the copies' folder and runs no hook of
         # the repository (`git_env`); the secret variables the user passes (`pass_env`) go in too.
@@ -712,7 +712,7 @@ class AgyClient(CodexNativeClient):
                             },
                         )
                         return answer("deny", questions)
-                    # B-318: its own definition of a tool of KOLONİ's, read before it calls it.
+                    # Its own definition of a tool of KOLONİ's, read before it calls it.
                     questions = [
                         (kind, given)
                         for kind, given in questions
@@ -777,7 +777,7 @@ class AgyClient(CodexNativeClient):
 
         # Its hook's door: the one tool it calls is KOLONİ's approve; while it waits for an
         # answer (a card, for as long as the user thinks) agy is not silent.
-        # (Its own: since slice 89b no agent is offered approve.)
+        # (Its own: no agent is offered approve.)
         door = None if self.reads else ToolServer([DOOR_TOOL], asked, alone=False)
 
         async def counted(name: str, arguments: str) -> tuple[bool, str]:
@@ -793,8 +793,8 @@ class AgyClient(CodexNativeClient):
                 door.in_flight -= 1
                 door.last_reply = time.monotonic()
 
-        # B-304: its key serves one connection. shortcut: agy was seen to start it once, at its
-        # start (R103, reading); one that starts it again (a reconnect, a sub-agent of its own)
+        # Its key serves one connection. shortcut: agy was seen to start it once, at its
+        # start (reading only); one that starts it again (a reconnect, a sub-agent of its own)
         # ends the run, said why (`SECOND_BRIDGE`) - measure it on a long native run.
         bridge = ToolServer(tools or [], counted)
         if door is not None:
@@ -818,7 +818,7 @@ class AgyClient(CodexNativeClient):
                         )
                     )
                 ):
-                    # (B-315: a Hive keeper without them searched the files for 17 minutes.)
+                    # (A Hive keeper without them searched the files for 17 minutes.)
                     raise OwnStop(
                         f"{BRIDGE_NOT_STARTED.split(':')[0]}, and this agent's work "
                         f"needs KOLONİ's own tools ({', '.join(needs)}): it is not "
@@ -840,7 +840,7 @@ class AgyClient(CodexNativeClient):
             config.mkdir(parents=True)
             if bridged.offered:
                 # shortcut: the shape is Antigravity's documented mcpServers (as Claude Code's
-                # mcp.json), not the file `agy mcp add` wrote in R103, which was not kept; a
+                # mcp.json), not the file `agy mcp add` wrote in a live run, which was not kept; a
                 # wrong one is a run the old way (`ready`) - measure it live.
                 (config / "mcp_config.json").write_text(
                     json.dumps(
@@ -856,7 +856,7 @@ class AgyClient(CodexNativeClient):
                     encoding="utf-8",
                 )
                 # One rule for each tool it is offered, never a wildcard: reading only, these
-                # are all that a headless agy is let call (measured, R103).
+                # are all that a headless agy is let call (measured).
                 own = home / ".gemini" / "antigravity-cli"
                 own.mkdir(parents=True)
                 (own / "settings.json").write_text(
@@ -1080,9 +1080,9 @@ class AgyClient(CodexNativeClient):
         # reading only: the result says whether a command was denied. Each with the
         # record it is if one was, and what it is if not.
         waiting: list[tuple[dict, list[dict]]] = []
-        said_done: list[tuple[dict, list[dict]]] = []  # the same, said to be done (B-317)
+        said_done: list[tuple[dict, list[dict]]] = []  # the same, said to be done
         refusals = 0  # commands whose own error said they were refused
-        turned_down: list[str] = []  # each step it said it refused, "tool: by whom" (B-317)
+        turned_down: list[str] = []  # each step it said it refused, "tool: by whom"
         writing = False  # the answer being written has said a word
         held = ""  # the space an answer began with, until its first word comes
         answered = False  # the last thing it did was finish an answer
@@ -1221,10 +1221,10 @@ class AgyClient(CodexNativeClient):
                     }
                 ]
                 if self.reads and not failed:
-                    # B-317 (R110): agy 1.4.x put a command it refused reading only down as done.
+                    # Seen live: agy 1.4.x put a command it refused reading only down as done.
                     # Refused if its output begins with the measured words (what a command prints
                     # can hold them later), or its result's denied actions list it; else it ran.
-                    # shortcut: R110's stream was not kept, so this shape is a guess; capture
+                    # shortcut: that run's stream was not kept, so this shape is a guess; capture
                     # one and keep it in tests/agy_streams.
                     denied = {**closed("denied"), "error": {"message": output or NAMED_DENIED}}
                     if (
@@ -1298,8 +1298,8 @@ class AgyClient(CodexNativeClient):
 def _own_name(step: dict, name: str, index: object, numbered: bool, hooked: _Hooked | None) -> str:
     """The name a tool step is KOLONİ's tool by, if it is one."""
     if hooked is not None:
-        # Natively a wrapper is KOLONİ's tool only as its hook judged it at that step
-        # (B-318), never by what its stream says it was given; any other name is itself.
+        # Natively a wrapper is KOLONİ's tool only as its hook judged it at that step,
+        # never by what its stream says it was given; any other name is itself.
         return name if name != WRAPS else hooked.kolonis.get(f"agy_{index}", "") if numbered else ""
     # (shortcut: reading only there is no hook; that its stream gives the wrapper the parameters it
     # was given is not measured - if not, it is on record as agy's own call and not counted.)
@@ -1380,7 +1380,7 @@ def _settled(
         if _dict(action).get("action") == "command"
     )
     left, items = named - refusals, []
-    # Those that ended in an error first, as before B-317; those said to be done get what is left.
+    # Those that ended in an error first; those said to be done get what is left.
     for held in (waiting, said_done):
         refused = left >= len(held)
         left -= len(held) if refused else 0
@@ -1411,7 +1411,7 @@ def _ended(
         # No word came in deltas: the answer is the one the result carries.
         told.append({"type": "item.completed", "item": {"type": "agent_message", "text": response}})
     elif not spoke and (refused := [*turned_down, *(hooked.refused if hooked else [])]):
-        # One that is empty after a refusal is not left silent (B-317): KOLONİ says, in
+        # One that is empty after a refusal is not left silent: KOLONİ says, in
         # its own name, which tool was refused and by whom - with its own reason where
         # it refused, never agy's words (they hold the command line, a token in it).
         steps = "; ".join(

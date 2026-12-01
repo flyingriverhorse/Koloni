@@ -166,6 +166,13 @@ def _gate_open(mode: str, check: bool, judgement: dict | None, judge: bool, line
     return kind in ("risk", "said") or mode == "full_auto" and check
 
 
+def _same_tree(fine: bool, root: Path, seen: Path | None) -> None:
+    """A judge's "fine" that opened the gate on a harm (`fine`) holds for the tree it looked at
+    (`seen`) alone: where the command would run in another (a copy made anew), it does not start."""
+    if fine and seen is not None and root.resolve() != seen.resolve():
+        raise ToolError("it would run in another folder than Full auto's judge saw")
+
+
 def _refuses(judgement: dict | None, gate: bool) -> bool:
     """Whether the check refused a command, and that holds (`_gate_open`)."""
     return gate and judgement is not None and judgement["verdict"] == "refuse"
@@ -695,6 +702,7 @@ class CommandRunner:
         env: Mapping[str, str] | None = None,
         park: Callable[[str], Awaitable[str]] | None = None,
         held_into: list[str] | None = None,
+        seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
         where the command has its leave already (a skill's script the user lets run, the user's own
@@ -713,7 +721,8 @@ class CommandRunner:
         environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
         command. `park` (☾ Away): one asked is parked, not waited on - what it returns, the model is
         told. `held_into` (☾ Away's morning): the secrets held back go into it by name, not into the
-        result."""
+        result. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
+        (None: not made yet, and a judge's "fine" on a harm opens nothing)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
@@ -732,7 +741,8 @@ class CommandRunner:
             # (Judged with its cwd, `with_cwd`: `cwd=.koloni/tmp` and `.. ` reach out of it.)
             judged = with_cwd(planned.command, planned.cwd_rel)
             # (K3's R2: a "fine" holds where what it names is where it was, a push's branch too)
-            on = judge and (where is None and risk_judge.on_disk(ws.root, judged)) and not moved
+            seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
+            on = judge and seen is not None and risk_judge.on_disk(seen, judged) and not moved
             gate = _gate_open(conversation.permission_mode, check, judgement, on, judged)
             forbidden = _refuses(judgement, gate)
             if planned.keep_running and not forbidden:
@@ -860,6 +870,7 @@ class CommandRunner:
             if where is not None:
                 ws = await where()
                 planned = plan_command(ws, args, cap)
+                _same_tree(on and not asks and bool(harms(judged, False)), ws.root, seen)
         except ToolError as exc:  # its folder is not in the copy (one that is left out)
             self._set(
                 cid, command_id, status="failed_to_start", output=f"error: {exc}", ended_at=now()
