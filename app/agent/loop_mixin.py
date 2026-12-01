@@ -904,7 +904,7 @@ class LoopMixin:
                 return "completed", None
             await self._run_tools(ctx, info, message_id, result.tool_calls)
             if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
-                return end
+                return await self._last_step(ctx, info, end)  # (0.1.11: where it is due)
             taken += 1
         self._stopped_by_koloni(ctx)
         return "failed", self._given_limit(ctx)
@@ -992,6 +992,7 @@ class LoopMixin:
         transcript = _Transcript(self, ctx, held=True, opened=before)
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
+            self._last_word_over(last)  # (0.1.11: after its last step's word, a call ends it)
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])
             status, output = await self._run_from_cli(ctx, call_id, request)
@@ -1008,9 +1009,7 @@ class LoopMixin:
                 ]
             )
             if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
-                stop = SessionStop(end[1] or "")
-                stop.ended = end[0]
-                raise stop
+                output += self._last_word(ctx, end, last)  # (its end, where no last step is due)
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.
@@ -1019,9 +1018,9 @@ class LoopMixin:
                 + self._no_longer_given(ctx)
                 + self._heard_later.pop(ctx.agent_id, [])
             )
-            # B-382: near its limit it is told to report, as a step is (`_near_a_limit`) - each
-            # wording once: a session's tokens are known only at its end, so that one repeats.
-            near = "" if ctx.answering or ctx.discussion else self._near_a_limit(ctx)
+            # B-382: told near its limit to report, each wording once (`_near_a_limit`); not with
+            # its last step's word (0.1.11). Its tokens are known only at its end: that repeats.
+            near = "" if ctx.answering or ctx.discussion or last.end else self._near_a_limit(ctx)
             if near in told_near:
                 near = ""
             told_near.add(near)
@@ -1044,16 +1043,17 @@ class LoopMixin:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
             self._slow(ctx, arm=True)  # (K-yavas)
-            usage = await cast(CliSessionClient, self._model_of(ctx)).run_session(
-                info.model_id,
-                self._history(ctx, offered),
-                offered,
-                call_tool,
-                transcript.on_text,
-                transcript.of,
-                **({"effort": effort} if effort else {}),
-                on_live=lambda item: self._show_live(ctx, item),
-            )
+            async with self._last_word_bound(transcript) as last:  # (0.1.11: the last step)
+                usage = await cast(CliSessionClient, self._model_of(ctx)).run_session(
+                    info.model_id,
+                    self._history(ctx, offered),
+                    offered,
+                    call_tool,
+                    transcript.on_text,
+                    transcript.of,
+                    **({"effort": effort} if effort else {}),
+                    on_live=lambda item: self._show_live(ctx, item),
+                )
             self._slow_off(ctx)
             self._heard(ctx)  # (D2)
             ended = True
@@ -1088,7 +1088,7 @@ class LoopMixin:
                 self._steps_used[ctx.agent_id] = transcript.opened
             if not ended:
                 self._cut(ctx)  # it says what it spent only at its end
-        return "completed", None
+        return last.end or ("completed", None)  # (after its last step: the loop guard's stop)
 
     async def _model_step(
         self: "AgentRunner",

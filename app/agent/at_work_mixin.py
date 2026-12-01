@@ -11,7 +11,7 @@ import logging
 import time
 from collections import Counter
 from dataclasses import replace
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
@@ -155,6 +155,12 @@ class AtWorkMixin:
         self._word_spoken: dict[str, dict | None] = {}
         # C1: by turn, the messages left (`message_modes`) no turn of their receiver's took up yet.
         self._left: dict[str, set[str]] = {}
+        # 0.1.11 (`LimitsMixin`): the agents KOLONİ's loop guard or idle clock stopped, with why;
+        # by turn, how many of each role it so stopped (`_koloni_stop`); and since when nothing of
+        # each agent's work moved by its own clock (`_agent_moved`).
+        self._koloni_stopped: dict[str, str] = {}
+        self._stopped_roles: dict[str, Counter[str]] = {}
+        self._agent_stamps: dict[str, datetime] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
 
     def _at_work_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
@@ -450,9 +456,10 @@ class AtWorkMixin:
         if work is None:
             return STOP_ASKED.format(name=agent.name)
         why = self._stopped_one[agent_id] = failed or (LEADS_STOP if by is not None else USERS_STOP)
-        if failed is not None:  # (on record as KOLONİ's own stop: `_stopped_by_koloni`)
-            self._set_agent(cid, agent_id, stopped_by_koloni=True)
-        else:
+        if failed is not None:  # (on record as KOLONİ's own stop, marked and counted)
+            self._koloni_stop(cid, agent_id, failed)
+        else:  # (its end on record is no stop of KOLONİ's, if one came before: not marked)
+            self._koloni_stopped.pop(agent_id, None)
             self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
         work.cancel()
         if by is None and failed is None:
@@ -794,6 +801,7 @@ class AtWorkMixin:
         words no step read - a Stop, a failure, a turn that never came to its loop - each go on
         in a turn of their own (`_requeue`); a word about an agent its note was not read of is
         said in the chat. Never raises: the rest of the turn's end goes on."""
+        self._stopped_roles.pop(run_id, None)  # (the turn's count of stops: whatever fails below)
         try:
             # (Shut for good: a second Stop may leave the turn before it is on record as over.)
             # shortcut: a turn's id stays in the set for KOLONİ's life - drop it once the turn is
@@ -809,7 +817,7 @@ class AtWorkMixin:
             mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
             self._listening -= mine
             for agent_id in mine:
-                for kept in (self._stopped_one, self._seen_by, self._did):
+                for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
                     kept.pop(agent_id, None)
             if cid:
                 for _note, name, words in unread:
@@ -1358,6 +1366,7 @@ class AtWorkMixin:
             }
             # (explain_wait: what each waits for, from KOLONİ's records - never guessed)
             waits = {one.id: waits_for(session, one) for one in rows}
+            marks = {one.id: self._at_work_marks(session, one) for one in rows}
         if not rows:
             return AT_WORK_NONE
         later = {one[1] for one in self._later_work.get(ctx.run_id, ())}
@@ -1376,8 +1385,25 @@ class AtWorkMixin:
                     waits=waits[one.id] or "unknown",
                     said=_last_said(last.get(one.id)),
                 )
+                + marks[one.id]
             )
         return "\n".join(lines)
+
+    def _at_work_marks(self: "AgentRunner", session, one: Agent) -> str:
+        """agents_at_work (0.1.11): after an agent's line, only where true - the sign the loop guard
+        counts against it, while it stands in its counts (`signs.Counts`): from the third repeat
+        until its work changes something (a file of its own, a command that passes, a write, an
+        agent opened, a message sent) or the guard's word starts its counts again; more reads
+        alone, new ones too, do not clear it - and the minutes nothing of its work moved by its
+        own clock (`_idle_for`), which says whether it is stuck now."""
+        stand = [
+            getattr(of.get(one.id), "_standing", None) for of in (self._counts, self._own_counts)
+        ]
+        said = next((sign["text"].rstrip(".") for sign in stand if sign), "")
+        marks = f"; repeating: {said}" if said else ""
+        if minutes := self._idle_for(session, one.id):
+            marks += f"; nothing moved for {minutes} min"
+        return marks
 
 
 def _last_said(words: str | None) -> str:
