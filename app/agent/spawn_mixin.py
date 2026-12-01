@@ -55,6 +55,8 @@ from app.agent.words import (
     OUTRUN_TOLD,
     PAID_NO,
     PAID_SWITCH,
+    SECRET_IN_COPY,
+    SECRET_NOT_SHOWN,
     TEAM_STOPPED,
     TURN_ANSWERED,
     UNCHECKED,
@@ -78,6 +80,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.judge import injection
+from app.llm import raw
 from app.llm.limits import another_account, has_room
 from app.llm.limits import window as limit_window
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
@@ -2216,9 +2219,12 @@ class SpawnMixin:
             for path, _kind, _state in copy.changes(base, names):
                 if sum(map(len, said)) > MAX_REVIEW_DIFF:
                     break  # (past the cut: no more diffs made)
-                if one := _merge_file(copy, path, base):
+                if (one := _merge_file(copy, path, base)) and one["note"] == SECRET_IN_COPY:
+                    said.append(SECRET_NOT_SHOWN)
+                elif one:
                     said.append(one["diff"] or f"{one['path']}: {one['kind']}, no diff shown")
-            return "\n".join(said)
+            # (and of all KOLONİ knows now: a Fix it turn's copy is told no value given in it)
+            return raw.hidden("\n".join(said), copy.secrets())
 
         diff = await asyncio.to_thread(made)
         if not diff:
