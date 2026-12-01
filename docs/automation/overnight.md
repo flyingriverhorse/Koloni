@@ -230,13 +230,15 @@ every job:
   on a card, or any value with a secret's shape (`ghp_…`, `sk-…`, a password in an address) and the
   token or password it holds alone - is left out of that commit and stays in the job's worktree only;
   so is a file named as a secret, whatever it holds: `.env.sample`, `api_keys.json`, `token.txt`, a
-  data file in a `credentials` or `secrets` folder ([which names](../reference/known-limits.md#git)).
-  The job's chat and its push row say which ("· left out: conf.txt (a secret KOLONİ knows, or named as
-  one)"), and the rest of the work goes on. It stays out where an agent staged it itself (`git add`)
-  too: KOLONİ's commit holds only the files it records for the job, and whatever else is staged in
-  the worktree stays staged there, uncommitted - while a clash with your branch is being put
-  together there, KOLONİ takes such a file out of the index instead, leaves it in the folder as it
-  is, and commits the merge without it. A file an agent committed on the branch itself is on the
+  data file in a `credentials` or `secrets` folder ([which names](../reference/known-limits.md#git)),
+  and a file KOLONİ could not read to look for a secret (one held open by another program, say).
+  The job's chat and its push row say which ("· left out: conf.txt (a secret KOLONİ knows, not
+  readable, or named as one)"), and the rest of the work goes on. It stays out where an agent staged
+  it itself (`git add`) too: KOLONİ's commit holds only the files it records for the job, and
+  whatever else is staged in the worktree stays staged there, uncommitted - while a clash with your
+  branch is being put together there, KOLONİ takes such a file out of the index instead, leaves it
+  in the folder as it is, and commits the merge without it. A file an agent committed on the branch
+  itself is on the
   branch, not left out: the chat and the row do not call it left out, and **Run** refuses the push
   ("prov.txt on the branch holds a secret KOLONİ knows - take it off the branch first") - or, for one
   only named as a secret, asks first ("credentials.yaml on the branch is named as a secret (its agent

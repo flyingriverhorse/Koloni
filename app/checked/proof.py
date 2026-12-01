@@ -39,12 +39,12 @@ from app.workspace import in_scratch, is_secret, project_map, secret_in_project,
 
 # KOLONİ's own end-of-turn test run: its call's id starts so (`ProofMixin`).
 PROOF_CALL = "koloni_proof_"
-# The spawns of KOLONİ's own that only read (S3's Reviewer, S11's diagnosis): `PROOF_CALL` + kind.
+# The spawns of KOLONİ's own that only read (the Reviewer, the diagnosis): `PROOF_CALL` + kind.
 READ_ONLY_LOOKS = ("review", "diagnose")
 
 # Project.after_change, shown as Test and review ("check"), Tests only, Nothing.
 AFTER_CHANGE = ("check", "tests", "nothing")
-# Conversation.after_change (S10): None the app's; this chat's "off" or "on".
+# Conversation.after_change: None the app's; this chat's "off" or "on".
 CHAT_AFTER_CHANGE = ("off", "on")
 
 # By the file's name, casefolded (a name wins over an extension).
@@ -122,7 +122,7 @@ class TestRun(NamedTuple):
     command: str
     cwd: str
     yours: bool
-    # S8: a line of the project's CI workflows the user approved (said "from CI").
+    # A line of the project's CI workflows the user approved (said "from CI").
     ci: bool = False
     named: bool = False
 
@@ -178,9 +178,9 @@ class Change(NamedTuple):
     deleted: bool
     agent_id: str
     in_project: bool
-    # S2: whether it was there before the turn - one it made and deleted again is no removal.
+    # Whether it was there before the turn - one it made and deleted again is no removal.
     existed: bool = True
-    # k-onceki-1: in the project, with a newer change of it waiting in a copy - that agent's.
+    # In the project, with a newer change of it waiting in a copy - that agent's.
     waiting: str | None = None
 
 
@@ -222,7 +222,7 @@ def changes(
     return found
 
 
-# S2: the source files a test is asked for - a script of a language, by its extension.
+# The source files a test is asked for - a script of a language, by its extension.
 # shortcut: by the file's name alone, as `code_map.tested` reads tests (`FooTest.java` is no test
 # there: a Java change with only such a test is asked for one); read a language's own test
 # convention if that is met.
@@ -323,7 +323,7 @@ def turn_texts(
     return out
 
 
-# W4: difflib alone (autojunk off) grew past the square of a file's lines - 1 000 repeated lines
+# difflib alone (autojunk off) grew past the square of a file's lines - 1 000 repeated lines
 # 1.8 s, a 21 000-line file with every 40th line changed 127 s (measured). Lines found once on
 # each side anchor it first (patience); difflib compares only what lies between, at most
 # MOST_COMPARED line pairs in all (about 2 s at worst), and the whole scans at most
@@ -422,7 +422,7 @@ def _kept(session: Session, run_id: str) -> dict[str, list[FileChange]]:
     return rows
 
 
-# --- S3: the Reviewer at a turn's end -------------------------------------------------------
+# --- the Reviewer at a turn's end -------------------------------------------------------
 
 # A change this big is looked over (lines added and removed, files) - of code, config and
 # screens only: documents, slides, diagrams and data are not.
@@ -698,7 +698,7 @@ def touched_since(
     return sorted(found)
 
 
-# CL-329: a tracked file over this size is left as KOLONİ's own run left it (not read to keep).
+# A tracked file over this size is left as KOLONİ's own run left it (not read to keep).
 MOST_PUT_BACK = 2 * 1024 * 1024
 
 
@@ -927,14 +927,14 @@ def after_change_of(session: Session, conversation: Conversation, run: Run | Non
     return "check" if conversation.after_change == "on" and own == "nothing" else own
 
 
-# S5c (plan decision 16): what the end gate checks, part by part - the project's tests, the
-# Reviewer's look, each kind of work a turn wrote (`proof_kinds.WRITTEN`: S5b's pages, "ui";
-# 0.1.7's config files, shell scripts and code style and types, "config", "scripts" and
+# What the end gate checks, part by part - the project's tests, the
+# Reviewer's look, each kind of work a turn wrote (`proof_kinds.WRITTEN`: the pages, "ui";
+# the config files, shell scripts and code style and types, "config", "scripts" and
 # "style").
 PARTS = ("tests", "review", "docs", "diagram", "data", "slides", "ui", "config", "scripts", "style")
-# (On in a recipe's Checks step unless unticked: a row's graph from before has no such key.)
+# (On in a recipe's Checks step unless unticked: a row's graph from before 0.1.7 has no such key.)
 ON_UNLESS_UNTICKED = ("config", "scripts", "style")
-# 0.1.10 (the user's, 26 Nov): in a project's Check by kind of work, off unless ticked - Pages
+# In a project's Check by kind of work, off unless ticked - Pages
 # (KOLONİ's browser at three widths) and A test for the change (`TestAskMixin`). A project that
 # never changed them has no key for them, so it has them off; one ticked on keeps them.
 OFF_UNLESS_TICKED = ("ui", "test")
@@ -954,7 +954,7 @@ class Checks(NamedTuple):
     ask_test: bool = False
 
 
-# k-canli-016 (the user's): Until it passes - the work goes back while each round makes progress,
+# Until it passes - the work goes back while each round makes progress,
 # within the turn's token limit and KOLONİ's budget, and never more than this many times.
 UNTIL_CEILING = 20
 
@@ -1013,7 +1013,7 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
     for one, who in recipes:
         parts = set() if one is None else {p for p in PARTS if one.get(p, p in ON_UNLESS_UNTICKED)}
         asked = None if one is None else one.get("fix_rounds")
-        # (Review of S5c: only a recipe the user picked may lower the project's checks - one the
+        # (Only a recipe the user picked may lower the project's checks - one the
         # Orchestrator picked only adds to them, or it would switch its own checks off.)
         if one is not None and who == "user":
             on, most = on | parts, _more(most, _asked(asked, rounds))
@@ -1047,7 +1047,7 @@ def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> s
             Command.status.in_(("exited", "timed_out")),
             Command.started_at.is_not(None),
             Command.ended_at.is_not(None),
-            ledger.on_the_work(),  # (a run aside is no measure of the work's: S7's, a together run)
+            ledger.on_the_work(),  # (a run aside is no measure of the work's: pre-turn or together)
         )
         .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
     ):
@@ -1065,9 +1065,9 @@ def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> s
     return None
 
 
-# S11: why a stronger model's rounds were no pass - a test changed without leave, the Reviewer
+# Why a stronger model's rounds were no pass - a test changed without leave, the Reviewer
 # held or did not read the test change, the tests gave no verdict, or they still fail - and
-# (k-a11y-2) "kinds": a kind's check of the work still fails after the rounds.
+# "kinds": a kind's check of the work still fails after the rounds.
 Reason = Literal["touched", "held", "unread", "no_verdict", "still", "on_hold", "removed", "kinds"]
 
 
@@ -1079,22 +1079,22 @@ class Row(TypedDict):
     text: str
     command: str | None
     started_at: str | None
-    # S1b: what its runner's summary counted ({"passed", "failed", "skipped", "unit"}); None:
+    # What its runner's summary counted ({"passed", "failed", "skipped", "unit"}); None:
     # no count known (never made up).
     counts: dict | None
-    # S11: a "not_taken" row's kept copy (Take in anyway) and the stronger model's question
+    # A "not_taken" row's kept copy (Take in anyway) and the stronger model's question
     # (Fix it sends the user's answer to it).
     merge_id: NotRequired[str]
     question: NotRequired[str]
-    # S8: a "ci_offer" row's offer, by its name (`ci_commands.offer_id`): Run these approves it.
+    # A "ci_offer" row's offer, by its name (`ci_commands.offer_id`): Run these approves it.
     offer: NotRequired[str]
-    # S11: why a stronger model's rounds were no pass (`Reason`): Fix it's fixed sentence goes by
+    # Why a stronger model's rounds were no pass (`Reason`): Fix it's fixed sentence goes by
     # it, never by the row's text, which names what a model chose.
     reason: NotRequired[Reason]
-    # N: a failed "tests" row whose every failure was failing before this turn, or flaky (S7, a
-    # lint's CL-336 M) - said, not sent back: no gate waits on it (`still_failing`).
+    # A failed "tests" row whose every failure was failing before this turn, or flaky (a run
+    # before it, a lint's findings) - said, not sent back: no gate waits on it (`still_failing`).
     before: NotRequired[bool]
-    # Slice 1 (spec §4.6): `tests_row`'s run is the user's own (`yours or ci`); absent: not said.
+    # `tests_row`'s run is the user's own (`yours or ci`); absent: not said.
     own: NotRequired[bool]
 
 
@@ -1109,7 +1109,7 @@ NO_VERDICT = "Tests gave no verdict: {command} masks its exit"
 FAILED_ROW = "Tests failed: {command}{ci} - {summary}"
 RAN_NONE = "Tests ran none: {command} collected no test"
 TIMED_OUT = "Tests timed out after {minutes} min: {command}"
-# A turn the user watches waits at most so long for them (S1, until they can run on in the
+# A turn the user watches waits at most so long for them (until they can run on in the
 # background): stopped then, and said so - never passed or failed.
 NOT_WAITED = (
     "Tests not waited for: still running at {clock}, so KOLONİ stopped them rather "
@@ -1120,13 +1120,13 @@ NOT_RUN = "Tests not run: {why}"
 NOT_AGAIN = "Tests not run on the last change: {why}"
 NOT_STARTED = "Tests could not start: {first}"
 STOPPED = "Tests not finished: stopped"
-# Where the user sets a test command (0.1.7: Test before adding is gone from Checks and git): the
+# Where the user sets a test command: the
 # project map, its whole project's row ("./") or a part's - as the guide says it.
 SET_ONE = "set one on the project map, on the Project page: the whole project's row or a part's"
 NO_COMMAND = f"No test command: nothing was run ({SET_ONE})"
 NO_TESTS_ROW = "No tests: only documents, slides, diagrams or data changed"
 SENT_BACK = "Sent back to fix: {n} of {most} rounds"
-# k-canli-016: Until it passes - how far it came, and why the rounds stopped short of a pass.
+# Until it passes - how far it came, and why the rounds stopped short of a pass.
 SENT_BACK_UNTIL = "Sent back to fix: round {n} (until it passes, {first} failing → {now})"
 STOPPED_AFTER = "Stopped after round {n}: {why} - you decide (Fix it)"
 NO_PROGRESS = "no progress in two rounds"
@@ -1134,19 +1134,19 @@ AT_CEILING = "at most {most} rounds"
 TOKEN_LIMIT = "the turn's token limit"
 BUDGET = "KOLONİ's monthly budget"
 STILL_FAILING = "Still failing after {most} fix rounds: you decide (Fix it)"
-# R (CL-345): a whole suite's count against its last green run (`proof_before.green_said`) -
+# A whole suite's count against its last green run (`proof_before.green_said`) -
 # fewer tests, more skipped - the only failure left: said so, not as tests that fail.
 COUNT_ROWS = ("Tests went from ", "Skipped rose from ")
 STILL_FEWER = "Still fewer tests, or more skipped, after {most} fix rounds: you decide (Fix it)"
 RECIPE_SPENT = "Still failing after the recipe's fix rounds: you decide (Fix it)"
 WAITING = "Not in this run: {name}'s work waits in Ready for you"
-# N1: a turn that changed nothing after one whose checks still failed - those rows, carried.
+# A turn that changed nothing after one whose checks still failed - those rows, carried.
 UNCHANGED = "Still failing as last checked - this turn changed nothing"
 RUN_BY = "Tests passed: {command} - run by {who} after the last change"
 NOT_CHECKED = "Not checked: After a change is set to Nothing"
-# CL-321 Bulgu D: a turn whose only change a command made - no change of it on record.
+# A turn whose only change a command made - no change of it on record.
 UNRECORDED = "A command of this turn may have changed files KOLONİ did not record: {command}"
-# CL-329 (review): a tracked file changed while KOLONİ's own run went on - said; Put back is the
+# A tracked file changed while KOLONİ's own run went on - said; Put back is the
 # user's click (`ProofMixin.put_back_changed`), never KOLONİ's by itself.
 CHANGED_DURING = "Changed while KOLONİ's run of {command} went on: {files}"
 # ...and why one is not put back for good: changed again, not the project's, a secret file (of
@@ -1159,14 +1159,14 @@ MOST_TOUCHED = 5  # files it changed named, then "+N more"
 # A file's time against a command's start: what a file system rounds down (FAT: 2 s).
 MTIME_SLACK = 2.0
 OFF_FOR_CHAT = "Not checked: off for this chat"
-# S5c: a recipe's Checks step set to check nothing; its tests set off; its Fix rounds at 0.
+# A recipe's Checks step set to check nothing; its tests set off; its Fix rounds at 0.
 RECIPE_OFF = "Not checked: this recipe's Checks step checks nothing"
 TESTS_OFF = "Tests not checked: off in this recipe's Checks step"
 CHECK_ONLY = (
     "Checked only: this recipe's Checks step sends nothing back to fix - you decide (Fix it)"
 )
 LAST_RUN = "An agent ran {command} {when} the last change: {how}"
-# S2: the tests a turn added or changed; its Orchestrator's reason for none, where it was asked;
+# The tests a turn added or changed; its Orchestrator's reason for none, where it was asked;
 # a test it removed.
 NEW_TESTS = "New tests: {files}"
 NO_NEW_TEST = "No new test: the Orchestrator said “{line}”"
@@ -1341,13 +1341,13 @@ def checked_text(rows: list[Row]) -> str:
     return "\n".join(ICONS.get(one["state"], "– ") + one["text"] for one in rows)
 
 
-# --- S6: related tests first, the whole suite in the background; the machine's load ----------
+# --- related tests first, the whole suite in the background; the machine's load ----------
 
 # A whole suite that goes on after the answer (`running`): waiting for another of KOLONİ's runs
 # to end (no `started_at`), then running (`started_at` set: the page ticks its clock).
 FULL_QUEUED = "Full tests waiting for another test run to end: {command}"
 FULL_RUNNING = "Full tests running: {command}"
-# ...its run over, waiting on the user's answer on a file it wrote (CL-316: no clock counts then).
+# ...its run over, waiting on the user's answer on a file it wrote (no clock counts then).
 FULL_ON_CARD = "Full tests waiting for your answer on a file the tests wrote: {command}"
 FULL_HELD = "Full tests not run: the related tests fail"
 SUPERSEDED = "Tests not finished: the project changed, and a newer run took their place"
@@ -1425,8 +1425,8 @@ def changed_since(
         return False
     # (Not KOLONİ's own test runs - another suite of the same turn, say: they change nothing the
     # tests read, and a standing file they write is put back as they end. Nor its read-only looks
-    # - the Reviewer's (a read, or the approved test command: decision 6) and S11's diagnosis.
-    # S11's fixer, though KOLONİ opened it, writes: its commands count.)
+    # - the Reviewer's (a read, or the approved test command) and a stronger model's diagnosis.
+    # Its fixer, though KOLONİ opened it, writes: its commands count.)
     proofs = ledger.calls_named(PROOF_CALL)
     reads = select(ToolCall.id).where(
         or_(

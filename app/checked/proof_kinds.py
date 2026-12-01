@@ -53,7 +53,7 @@ from app.workspace import Outside, Workspace, WorkspaceError, secret_in_project,
 log = logging.getLogger(__name__)
 
 # The kinds the app switches (`Project.check_kinds`) checked with no browser, each as Settings
-# says it; and S5b's pages (`check_pages`, "ui"), which need KOLONİ's own browser.
+# says it; and the pages (`check_pages`, "ui"), which need KOLONİ's own browser.
 KINDS = ("docs", "slides", "diagram", "data", "config", "scripts", "style")
 UI = "ui"
 WRITTEN = (*KINDS, UI)
@@ -78,7 +78,7 @@ NOT_CHECKED_FILE = "{path}: not checked: {why}"
 OUTSIDE = "{path}: not read - it is outside the project"
 BEFORE = " - so before this turn"
 MOST_BYTES = 8 * 2**20  # of a file read
-# Review of S5a: what a file inflates to - a zip's members, a draw.io file's compressed pages -
+# What a file inflates to - a zip's members, a draw.io file's compressed pages -
 # all of them together, each read no further than this (never by the size a zip SAYS it holds);
 # and the slides of a deck read.
 MOST_INFLATED = 8 * 2**20
@@ -818,15 +818,15 @@ def check_slides(
     return _each(ws, paths, "slides", one, before or {})
 
 
-# --- config (0.1.7): JSON, YAML and TOML parse; a few well-known files keep their shape ---------
+# --- config: JSON, YAML and TOML parse; a few well-known files keep their shape ---------
 
-# The files Config reads, by their ending (the user's rule: a kind by its file's ending) - other
+# The files Config reads, by their ending (a kind goes by its file's ending) - other
 # files `proof.kind_of` calls config (a Makefile, a lock file) are not its (`kinds_mixin._written`).
 CONFIG_FILES = (".json", ".yaml", ".yml", ".toml")
 # How deep a config file nests, at most, to be read - a parser recurses: a deeper one is no
 # config anyone writes. YAML and TOML are read in Python, slowly - TOML's dotted keys in time and
-# memory squared (review of Config): a bigger file is not read, nor more YAML in all a turn than
-# S8 reads of the CI's files.
+# memory squared: a bigger file is not read, nor more YAML in all a turn than
+# `ci_commands` reads of the CI's files.
 MOST_DEPTH = 100
 MOST_READ = ci_commands.MOST_BYTES
 MOST_YAML_ALL = ci_commands.MOST_ALL
@@ -841,7 +841,7 @@ _BRACKET = re.compile(r"[\[\]{}]")
 # file for a comment or a long string, in one match: never read again from each later quote,
 # which takes time squared. `re` holds the GIL: a slow one stops the whole server. Each repeat
 # is possessive: one that may give back keeps ~140 B of the matcher's stack a character - an
-# 8 MB string was a GB for a moment - review of k-config-q.)
+# 8 MB string was a GB for a moment.)
 _QUOTED = r'"(?:[^"\\\n]|\\.)*+(?:"|\\?(?:\n|\Z))'
 _JSON_STRING = re.compile(_QUOTED)
 # (A multi-line string ends as TOML ends it: its escaped quotes are its own, and it closes on its
@@ -1131,7 +1131,7 @@ def _secret(ws: Workspace, rel: str) -> bool:
         return secret_in_project(rel)
 
 
-# --- scripts (0.1.7): a shell script parses - read by its own shell, never run --------------------
+# --- scripts: a shell script parses - read by its own shell, never run --------------------
 
 SCRIPT_FILES = (".sh", ".bash", ".ps1", ".psm1")
 MOST_SCRIPTS = 20  # a turn
@@ -1143,14 +1143,14 @@ LOADS = "it may load a module or an assembly (it names `using` or Import-DscReso
 CRLF = "{path}: Windows line endings (CR LF) - bash on Linux will not run it as it is"
 NEEDS_7 = "it needs PowerShell 7"
 TYPE_UNREAD = "it uses a type of a module KOLONİ does not load"
-# U1: a `.sh` whose first line names another shell or language is not bash's to read (zsh, fish,
+# A `.sh` whose first line names another shell or language is not bash's to read (zsh, fish,
 # python ...): said. bash -n reads one with no such line, or sh, bash or dash - a POSIX sh script
 # parses in bash too, so `--posix` is not asked for.
 OTHER_SHELL = "its first line says it is a {name} script"
 # (a Windows path may hold spaces: to its `.exe`, else the line's end - `…\bin\bash -e`)
 _SHEBANG = re.compile(r"(?i)#![ \t]*([a-z]:[\\/].*?(?:\.exe(?=[ \t]|$)|$)|\S+)[ \t]*(.*)")
 _BASH_READS = frozenset({"sh", "bash", "dash"})
-# U2: what bash -n says with exit code 0 (a here-document ended by the file's end) is a warning.
+# What bash -n says with exit code 0 (a here-document ended by the file's end) is a warning.
 BASH_WARNS = "{at}: bash warns - {message}"
 # What a shell is started with: none of the user's variables (a BASH_ENV, say: `bash -n` does not
 # run its file - measured, Git's bash 5.2 - and it is not given one), and C, so that its
@@ -1162,7 +1162,7 @@ _BASH_SAID = re.compile(r": line (\d+): (.+)")
 # command line or in this script. Parsing runs nothing - measured 23 Nov 2026, pwsh 7.5 and 5.1:
 # a `using module`, `#requires`, a class's static member, a BEGIN block, `[ScriptBlock]::Create`
 # are not run - but its parser looks things up as it reads them: a `using assembly` DLL, and
-# (pwsh 7, review of k-scripts) an `Import-DscResource` module's files at any path. So it is
+# (pwsh 7) an `Import-DscResource` module's files at any path. So it is
 # never asked to find anything: each `using assembly` / `using module` statement (at a line's
 # start, or after a `;`, to the next `;`) is taken out, and each `#requires` line that names
 # modules or assemblies - the lines kept where they were, a lone CR a line's end as PowerShell
@@ -1171,7 +1171,7 @@ _BASH_SAID = re.compile(r": line (\d+): (.+)")
 # `Import-DscResource`, is not given to it at all (`LOADS`). Fail closed: an English "using" in a
 # comment or a string leaves a script unread, never a lookup made - the whole text is looked at,
 # none of it taken for a comment or a string first: no tokenizer of KOLONİ's is PowerShell's (one
-# was tried - 0.1.7's review: a `#` comment PowerShell ends at U+2028 hid an Import-DscResource
+# was tried: a `#` comment PowerShell ends at U+2028 hid an Import-DscResource
 # that pwsh 7 then looked up), and PowerShell's own tokenizer is its parser.
 _LINES = re.compile(r"\r\n|\r|\n")
 _RESOLVED = re.compile(
@@ -1492,7 +1492,7 @@ CHECKS: dict[str, Callable[..., list[Row]]] = {
 }
 
 
-# --- pages (S5b): KOLONİ's own headless browser, at a phone's, a tablet's and a desktop's width ---
+# --- pages: KOLONİ's own headless browser, at a phone's, a tablet's and a desktop's width ---
 
 PAGE_FILES = (".html", ".htm")
 # A change to these shows on a page only where something serves it: the preview of the chat.
@@ -1512,12 +1512,12 @@ OUTSIDE_ERRORS = (
     "machine, which KOLONİ's browser never opens: {first}"
 )
 WIDE = "{path}: wider than the screen at {widths} px"
-# Pages accessibility (0.1.7): the page as it loaded at each width, read by KOLONİ's browser
+# Pages accessibility: the page as it loaded at each width, read by KOLONİ's browser
 # (`Browser.access`) - an image with no text for it, a button, link or field with no name, a
 # text below WCAG 2's contrast for it: 4.5:1, 3:1 for large text (LARGE_PX, or LARGE_BOLD_PX at
 # BOLD) - its colour over the backgrounds under it up to the first opaque one (none: the white
 # of the page's canvas). Failed, as a console error is - but contrast: a warning, its ratio said,
-# never a fix round (the main session's decision: a colour is the page's design, its reading is
+# never a fix round (a colour is the page's design, its reading is
 # not sure enough to send work back for); text over an image or a gradient is not checked, and
 # said. Its words, an image's file name, a control's tag and id are the page's own: each cut to
 # MOST_SNIPPET, and sent back as data (`KINDS_TO_FIX`).
@@ -1547,7 +1547,7 @@ CUT_WHY = {
 A11Y_UNREAD = "{path}: accessibility not read at {widths} px"
 NO_BODY = "{path}: accessibility not read at {widths} px - the page has no body"
 NO_ROOT = "{path}: accessibility not read at {widths} px - the page has no root"
-# V1 (0.1.8): read SETTLE s after the page loaded, then AGAIN s later; a failing rule whose finding
+# Read SETTLE s after the page loaded, then AGAIN s later; a failing rule whose finding
 # differs between the two is not judged at that width (`_settled`) - a page still changing (one
 # drawn as its data comes) is neither sent back for what it had not drawn yet nor passed for what
 # it drew late; what both reads find fails, however the rest of the page moves.
@@ -1733,7 +1733,7 @@ def _by_count(errors: dict[int, list[str]]) -> list[tuple[list[str], list[int]]]
     return list(found.values())
 
 
-# --- pages accessibility (0.1.7) ----------------------------------------------------------------
+# --- pages accessibility ----------------------------------------------------------------
 
 # What one rule found at a width: how many, the first named, and of how many names those are.
 Found = tuple[int, tuple[str, ...], int]

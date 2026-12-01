@@ -122,7 +122,7 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
             raise HTTPException(422, "unknown provider")
         role.pick_from = picks
     if "models" in sent:
-        # K-rol-model-sirasi: in the user's order, the same pair once; empty is no list.
+        # In the user's order, the same pair once; empty is no list.
         listed = [
             {"provider_id": provider_id, "model_id": model_id}
             for provider_id, model_id in dict.fromkeys(
@@ -136,7 +136,7 @@ def apply_limits(session: Session, request: Request, role: Role, body) -> None:
         }
         if any(provider is None for provider in providers.values()):
             raise HTTPException(422, "unknown provider")
-        # B-330: judged as at run time (`team.guide`), where such an entry is passed over. One
+        # Judged as at run time (`team.guide`), where such an entry is passed over. One
         # switched off is kept, not refused: passed over until it is switched on again.
         on = [p for p in providers.values() if p and p.enabled is not False]
         if len(team.guide(on)) < len(on):
@@ -167,7 +167,7 @@ def apply_place(session: Session, request: Request, role: Role, body) -> None:
     command's an agent runs against the app's address; and the Lead and the Planner are
     never off."""
     sent = body.model_fields_set
-    # A team's lead is its team's (slice 63a): it keeps its kind, is in no team, and is on or off
+    # A team's lead is its team's: it keeps its kind, is in no team, and is on or off
     # with its team's switch. (Its form sends them unchanged.)
     if roles.is_team_lead(session, role) and (
         ("kind" in sent and body.kind not in (None, role.kind))
@@ -181,7 +181,7 @@ def apply_place(session: Session, request: Request, role: Role, body) -> None:
         if field in sent and (field != "kind" or body.kind is not None):
             if getattr(body, field) != getattr(role, field):
                 require_own_origin(request)
-                # A role's kind is one of the categories (slice 63b); a lead's, unchanged, is none.
+                # A role's kind is one of the categories; a lead's, unchanged, is none.
                 if field == "kind" and session.get(Category, body.kind) is None:
                     raise HTTPException(422, "unknown category")
             setattr(role, field, getattr(body, field))
@@ -194,7 +194,7 @@ def apply_place(session: Session, request: Request, role: Role, body) -> None:
         if role.builtin and role.name in roles.ALWAYS and not body.enabled:
             raise HTTPException(422, f"the {role.name} is always there: it cannot be off")
         role.enabled = body.enabled
-    # 89g: its work then runs inside a Lead, not stoppable alone - the user's to say, too.
+    # Its work then runs inside a Lead, not stoppable alone - the user's to say, too.
     if (
         "inside_cli" in sent
         and body.inside_cli is not None
@@ -540,7 +540,7 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
             on = shown_name(would.provider.name)
             cannot_step = None
             if only_in_project(client, role.tools):
-                # B-301: as a recipe's step it is moved to the next provider that can be one
+                # As a recipe's step it is moved to the next provider that can be one
                 # (`would_run`'s `step`), where there is one: said with where, and why.
                 stepped = would_run(session, role, conversation, step=request.app.state.providers)
                 cannot_step = ONLY_IN_THE_PROJECT.format(provider=on) + (
@@ -559,7 +559,7 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                     tier=cast(Tier | None, would.tier),
                     moved=would.moved,
                     pick_from=[entry.name for entry in would.pick_from],
-                    # (B-385: what the user does about a model closed to agents, in its words)
+                    # (what the user does about a model closed to agents, in its words)
                     cannot_run=str(would.refused)
                     if isinstance(would.refused, ClosedToAgents)
                     else would.refused.to_agent
@@ -657,7 +657,7 @@ def apply_skills(session: Session, request: Request, role: Role, body: RolePatch
             select(Skill.id, Skill.name).order_by(Skill.created_at, literal_column("skills.rowid"))
         ).all()
         kept = [name for _id, name in rows]
-        # (R125: a skill by its id too, as the Tools page lists it; the role keeps its name)
+        # (a skill by its id too, as the Tools page lists it; the role keeps its name)
         named = {id_: name for id_, name in rows}
         wanted = {named.get(said, said) for said in body.skills}
         if not wanted <= set(kept):
@@ -679,7 +679,7 @@ def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> Non
 
 # A role's words are its agents' instructions, its tools and model what they may use and run on:
 # the user's to change, from the app's own page - not a command's that an agent runs against
-# the app's address (0.1.11: the whole route, every field).
+# the app's address (the whole route, every field).
 @router.patch("/{role_id}", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
 def patch_role(
     role_id: str, body: RolePatch, request: Request, session: Session = Depends(get_session)
@@ -750,14 +750,14 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
     role.pick_from, role.max_steps, role.max_tokens = None, None, None
     role.effort, role.max_effort, role.context_window = None, None, None
     role.mcp = []  # as it came: with no server of the user's
-    role.skills = []  # nor any skill (slice 45: built-in roles come with none)
+    role.skills = []  # nor any skill (built-in roles come with none)
     role.inside_cli = False
     role.updated_at = now()
     session.commit()
     return role
 
 
-# --- an expert's knowledge (K-uzman), in a project: its Knowledge tab (K-bilgi: the knowledge
+# --- an expert's knowledge, in a project: its Knowledge tab (the knowledge
 # it uses in full there, `app.api.knowledge_page`) -----------------------------------------------
 
 

@@ -8,7 +8,7 @@ from app.memory import _like, search, words
 
 # A file's name or path in a title, by its ending: "docs/usage.md", "test_server.py".
 _FILE = re.compile(r"[\w./\\-]+\.[a-z]{1,5}\b", re.IGNORECASE)
-# ...and a project's well-known files by their name alone: "the README" is README.md (B-407).
+# ...and a project's well-known files by their name alone: "the README" is README.md.
 _KNOWN = re.compile(
     r"\b(readme|licen[cs]e|changelog|contributing|makefile|dockerfile)\b", re.IGNORECASE
 )

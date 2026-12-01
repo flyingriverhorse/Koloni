@@ -13,7 +13,7 @@ from app.toolbox.tools import ToolError
 
 MAX_NOTE_CHARS = 1500
 MAX_NOTES_PER_TURN = 40
-# G7: what each turn's Lead is given of the turn before, at most, in characters; the rest is
+# What each turn's Lead is given of the turn before, at most, in characters; the rest is
 # for read_notes.
 PUSHED_CHARS = 600
 PUSHED = (
@@ -97,7 +97,7 @@ def handed(name: str | None, relation: str, content: str, koloni: bool = False) 
         head = f"Note from {USER} on the shared notebook (written for every agent of this turn)"
     else:
         head = f"Note from {name} on the shared notebook ({relation})"
-        # Another agent's words may carry what it read elsewhere (93-A4) - not those of the
+        # Another agent's words may carry what it read elsewhere - not those of the
         # agent its reader works for, which are its word.
         if not relation.startswith(FROM_ABOVE.partition(";")[0]) and injection.scan(
             content, "agent"

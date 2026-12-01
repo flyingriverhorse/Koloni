@@ -14,7 +14,7 @@ SPEECH_STEPS = 6  # a speaker may look a few things up before it speaks
 # where the speakers' models report what they spend.)
 MAX_POST_CHARS = 1500
 CUT = " [the rest was cut]"
-# K-not-oda: who brings teams together.
+# Who brings teams together.
 NOT_BETWEEN = (
     "its members come from different teams ({teams}): a discussion between teams is opened "
     "by the Orchestrator or a team's coordinator. Ask your team's coordinator, or talk within "
@@ -99,7 +99,7 @@ def speaking_prompt(topic: str, others: list[str], said: str, number: int, most:
     )
 
 
-# How what a member keeps begins: it holds the user's words too, so it is never scanned (93-A4).
+# How what a member keeps begins: it holds the user's words too, so it is never scanned.
 MEMORY_HEAD = 'The discussion "'
 
 

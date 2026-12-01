@@ -194,7 +194,7 @@ async def start(
     if not content:
         raise HTTPException(422, "message is empty")
     sides, spends = _sides(session, request, conversation, body)
-    # As a message is (slice 55), and each side's provider is held to its limit (81c); this
+    # As a message is, and each side's provider is held to its limit; this
     # route is the user's own page already.
     over = over_budget(session, spends=spends)
     if over and not body.over_budget:

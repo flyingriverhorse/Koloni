@@ -90,9 +90,9 @@ def kept(line: str, folder: Path | None = None) -> bool:
     return is_plain(line) and _checks(line) and refused(line, folder) is None
 
 
-# CL-329 (the second session's probe): a lint, typecheck or test line is offered only as it
+# A lint, typecheck or test line is offered only as it
 # checks - by its tool's name, with no option that changes files, downloads, sends, never ends
-# or runs code of its own (`ruff check --fix .` from the CI changed a source file at KOLONİ's
+# or runs code of its own (`ruff check --fix .` from the CI once changed a source file at KOLONİ's
 # own end check).
 CHANGES = "not run: it changes files"
 DOWNLOADS = "not run: it downloads or installs"
@@ -355,7 +355,7 @@ def _skipped(
         return "not run: its shell is not a shell"
     if (cwd := _folder(step, defaults)) is None:
         return "not run: its working directory is not a folder of the project"
-    # (CL-329: a check in a form that changes files, downloads, never ends - `refused`)
+    # (a check in a form that changes files, downloads, never ends - `refused`)
     where = root / cwd if root is not None else None
     return next((said for one in lines if _checks(one) and (said := refused(one, where))), None)
 

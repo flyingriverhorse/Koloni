@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app.checked import ledger
 
-# A bug-fix turn, by the user's words (S7; or a Bugfix recipe of the turn).
+# A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
 BUGFIX = re.compile(
     r"\b(fix|bug|broken|regress\w*|crash\w*|error|hata\w*|düzelt\w*|bozuk|çök\w*)\b", re.IGNORECASE
 )
@@ -40,11 +40,11 @@ _NAMES_TESTS = re.compile(r"\b(?:test|skip|xfail)|\bspecs?\b", re.IGNORECASE)
 _SKIPS = re.compile(r"\b(?:skip|xfail)", re.IGNORECASE)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 MOST_SAID = 120  # characters of the sentence quoted
-# A test id KOLONİ runs again alone, unasked, from what a run PRINTED (review of S7): plain
+# A test id KOLONİ runs again alone, unasked, from what a run PRINTED: plain
 # characters only - letters of any alphabet (`test_düzelt`), digits, `_ - . / \ : [ ]`; none a
 # shell reads (`$ ( ) ; % ^ & | < >`, a backtick, a quote - PowerShell's curly ones too - a space).
 _PLAIN_ID = re.compile(r"[\w\-./\\:\[\]]{1,500}")
-# CL-336 M: a lint, format or type check's findings by the file each names where a finding
+# A lint, format or type check's findings by the file each names where a finding
 # starts - `path:3`, `path:3:1`, `path(3,1)` (ruff, flake8, pylint, mypy, tsc), ruff's / ty's
 # `--> path:3:1` (with the line above it), a path alone or after "would reformat" / "[warn]" (ruff
 # format, black, prettier; eslint's and pyright's file above its lines) and eslint's
@@ -54,7 +54,7 @@ _BARE = re.compile(
     r"^\s*(?:would reformat:?\s+|\[warn\]\s+)?([^\s:]+\.[A-Za-z0-9]{1,8})\s*$", re.IGNORECASE
 )
 _UNDER = re.compile(r"^\s+\d+:\d+\s")
-# (review of CL-336 M) ...and every other line that reads like a problem - an error, a warning, a
+# ...and every other line that reads like a problem - an error, a warning, a
 # failure, a code (`E501`, `TS5023`) - or names a file of the project anywhere (`mypy.ini: [mypy]:
 # Unrecognized option`); not a summary line, whose counts move with what was checked.
 _PROBLEM = re.compile(r"(?i:\b(?:error|errors|warning|failed|fatal)\b)|\b[A-Z]{1,6}\d{3,5}\b")

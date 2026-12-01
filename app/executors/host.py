@@ -18,21 +18,21 @@ from app.shell.commands import held_back
 from app.workspace import copies
 
 CHUNK = 4096
-# denetim-010 #5: on Windows a process is started suspended and runs only once it is in its
+# On Windows a process is started suspended and runs only once it is in its
 # job (`_job_for`): one put there after it started could start children first, outside it,
 # and they outlived Stop. (CREATE_SUSPENDED; Popen refuses creationflags off Windows.)
 SUSPENDED: dict = {"creationflags": 0x4} if sys.platform == "win32" else {}
 
 # Windows PowerShell writes program and cmdlet output in the OEM code page unless told
 # otherwise, which turns "ş" into "s" or "?". Ask for UTF-8 before anything runs.
-# B-324: 5.1 also reads a file without a BOM in the ANSI code page ("KÃ¼Ã§Ã¼k"), so files are
+# 5.1 also reads a file without a BOM in the ANSI code page ("KÃ¼Ã§Ã¼k"), so files are
 # read as UTF-8 - and written so too: read right but written in ANSI, "ş" comes back as "s"
 # (measured). The cost: Set-Content and Out-File (and `>`) start a file with a UTF-8 BOM (5.1
 # has no UTF-8 without one; before, Set-Content wrote ANSI and `>` UTF-16LE); Add-Content to a
 # file that is there adds none. A file in an ANSI code page (cp1252, cp1254) reads with U+FFFD
 # for its non-ASCII letters, and read, changed and written back it loses them (EF BF BD in
 # the file) - where the old round trip kept its bytes by chance.
-# K-pwsh: PowerShell 7 (`pwsh`) is preferred where it is. Measured (7.6.9): its console is
+# PowerShell 7 (`pwsh`) is preferred where it is. Measured (7.6.9): its console is
 # still ibm437 without the first line ("ş" printed as "s"), and with 'UTF8' its Set-Content,
 # Out-File, `>` and Add-Content all write without a BOM - the same prologue serves both.
 _PS_PROLOGUE = (
@@ -43,7 +43,7 @@ _PS_PROLOGUE = (
     "$PSDefaultParameterValues = @{'Get-Content:Encoding' = 'UTF8'; "
     "'Set-Content:Encoding' = 'UTF8'; 'Add-Content:Encoding' = 'UTF8'; "
     "'Out-File:Encoding' = 'UTF8'}\n"
-    # K-ps-nesne (R116): `gci | select name` printed only "\n". The whole -Command script is
+    # `gci | select name` once printed only "\n". The whole -Command script is
     # one pipeline into one Out-Default, whose table formatter holds objects with no
     # predefined view until that pipeline ends - and the epilogue's `exit` ends it before
     # then (measured 5.1 and 7.6.9: nothing even after a Start-Sleep; `gci` alone, with a
@@ -296,8 +296,8 @@ class HostExecutor:
         # (utf-8:surrogateescape, say).
         if not env.get("PYTHONIOENCODING", "").lower().startswith(("utf-8", "utf8")):
             env["PYTHONIOENCODING"] = "utf-8"
-        # Python buffers what it prints to a pipe: a server's "Serving on ..." never came
-        # and its preview waited for an address (B-351). A user's own setting is kept.
+        # Python buffers what it prints to a pipe: once a server's "Serving on ..." never came
+        # and its preview waited for an address. A user's own setting is kept.
         env.setdefault("PYTHONUNBUFFERED", "1")
         if copy is not None and copy_first:
             env["PYTHONPATH"] = copy_python_path(copy, env.get("PYTHONPATH"))
@@ -315,8 +315,8 @@ class HostExecutor:
                 env=env,
                 # Its own process group, so the whole tree can be signalled at once.
                 # shortcut: on POSIX nothing ends that group if KOLONİ itself is killed (-9,
-                # OOM; Windows has its kill-on-close job): a keep_running server lives on
-                # (denetim-010 #13). PR_SET_PDEATHSIG reaches only the shell, and needs
+                # OOM; Windows has its kill-on-close job): a keep_running server lives on.
+                # PR_SET_PDEATHSIG reaches only the shell, and needs
                 # preexec_fn; a sweep at the next start needs each command's pgid and start
                 # time kept (a pgid alone may be the user's own by then). Do the sweep if
                 # ghost servers are seen on Linux or macOS.

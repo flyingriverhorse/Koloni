@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api", tags=["undo"])
 # What a CLI did that KOLONİ noted and holds no change of: nothing on record to take back.
 NOTED = ("write_file", "edit_file", "delete_file", "files_changed")
 NOT_DISCARDED = "its working copy was not discarded; decide it on its card"
-# A change found in the project while a CLI worked in its copy may be the user's own (K-70-kimin).
+# A change found in the project while a CLI worked in its copy may be the user's own.
 BY_WHOM = (
     "who changed it is not known - it changed in the project while the CLI worked in "
     "its copy: undo it on its own row if it is the CLI's"
@@ -141,7 +141,7 @@ async def _undo(
     if any(run.status not in TERMINAL for run in runs):
         raise HTTPException(409, "a turn of these is still running or waiting to: stop it first")
     # A comparison's sides wait for the user's choice, which takes one in and throws the
-    # other away: undoing a side before that would race it (slice 54).
+    # other away: undoing a side before that would race it.
     open_sides = {run.compare_id for run in runs if run.compare_id}
     if open_sides and session.scalar(
         select(Compare.id).where(Compare.id.in_(open_sides), Compare.status == "open").limit(1)

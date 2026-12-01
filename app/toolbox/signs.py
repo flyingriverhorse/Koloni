@@ -20,7 +20,7 @@ import re
 
 SIGN_AT = 3  # the agent, the one who opened it and the user are told from here on
 STOP_AT = 5  # the same failure this often: told once, then stopped (`going_round`)
-# B-413: an agent's calls in a row that brought nothing new, which stop it -
+# An agent's calls in a row that brought nothing new, which stop it -
 # twice STOP_AT: it is told of a repeat from SIGN_AT on, and has calls left to change course.
 IDLE_STOP = 10
 # A message to one of the last this many it wrote to is no move.
@@ -31,11 +31,11 @@ IDLE = (
 )
 FAILED = "failed {count} times with the same arguments and the same error"
 SAME = "returned the same result {count} times with the same arguments"
-# 0.1.11: an agent's own message, written again with nothing new between (`Counts.said`).
+# An agent's own message, written again with nothing new between (`Counts.said`).
 SAID = "wrote the same message {count} times with nothing new between"
 # What a sign that stood before something moved is said with, from then on.
 EARLIER = "Earlier in its work: "
-# G4.2: edit_file failed this often on one file in the turn, whatever it was given.
+# edit_file failed this often on one file in the turn, whatever it was given.
 EDIT_MISSES = (
     "\n\n[KOLONİ: edit_file failed {count} times on {path} in this turn. Read the "
     "file again with read_file and copy its lines exactly, or write it whole with "
@@ -100,7 +100,7 @@ class Counts:
         self.stamp: tuple | None = None
         # path -> how often edit_file failed on it in the turn
         self._misses: dict[str, int] = {}
-        # B-413: (tool, arguments, what it said) of its calls since something last moved, and
+        # (tool, arguments, what it said) of its calls since something last moved, and
         # how many of its calls in a row were one of them; those of the step at hand (a key
         # counts once in one step: a fan-out of the same call is one); whom it wrote to last.
         self._heard: set[tuple[str, str, str]] = set()
@@ -110,7 +110,7 @@ class Counts:
         self._wrote_to: list[str] = []
         # The commands (their arguments) that failed and have not passed since.
         self._failing: set[str] = set()
-        # 0.1.11: its last message (its words, however spaced) and how often in a row it was
+        # Its last message (its words, however spaced) and how often in a row it was
         # written since something moved or a call brought something new (`said`).
         self._said: tuple[str, int] = ("", 0)
 

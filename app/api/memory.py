@@ -125,7 +125,7 @@ async def set_rules(
     """The user's standing rules for agents working in this project."""
     project = _project(session, project_id)
     try:
-        # Into the folder's .koloni/rules.md too (slice 86c), where what is in effect changes.
+        # Into the folder's .koloni/rules.md too, where what is in effect changes.
         if (tidy := kept.check_rules(body.rules)) != kept.rules_in_effect(project):
             koloni.save_rules(project.root_path, tidy)
         kept.change_rules(project, body.rules)
@@ -267,7 +267,7 @@ async def correct(
     )
 
 
-# --- New preferences from your words (suggest_preference, the user's setting, 28 Nov) ----------
+# --- New preferences from your words (suggest_preference, the user's setting) ----------
 
 
 class FromWordsOut(BaseModel):

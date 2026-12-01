@@ -28,7 +28,7 @@ def _tree_key(tree: Path) -> str:
     return os.path.normcase(os.path.realpath(tree))
 
 
-# H1: the trees of ☾ Away jobs on their branch (`no_push`), by `_tree_key` - this process's.
+# The trees of ☾ Away jobs on their branch (`no_push`), by `_tree_key` - this process's.
 _NO_PUSH: set[str] = set()
 # Every push URL starts with "": rewritten to a scheme git has no helper for, it fails; a fetch is
 # not rewritten (`pushInsteadOf` is push's alone). Measured with git 2.53 (25 Nov): a push to a
@@ -106,7 +106,7 @@ def exclude(project: Path, lines: Sequence[str]) -> None:
     said = git._said_or_refused(project, exe, None, "rev-parse", "--git-path", "info/exclude")
     path = Path(project, said.decode("utf-8", "surrogateescape").strip())
     try:
-        # (review: nor where `info/`, or git's folder, is a link or a junction to elsewhere)
+        # (nor where `info/`, or git's folder, is a link or a junction to elsewhere)
         for folder in (path.parent, path.parent.parent):
             real = os.path.join(os.path.realpath(folder.parent), folder.name)
             if os.path.normcase(os.path.realpath(folder)) != os.path.normcase(real):

@@ -504,7 +504,7 @@ _BLANK = (
 # Whatever is no letter between two letters: spaces of any kind (a tab, a no-break space) and
 # what has no width. Never given back once taken, so a long run of them is gone over once.
 _GAP = rf"[\s{_NO_WIDTH}{_BLANK}]*+"
-# ...on one line: a mark's "(" is put on the line of the words it stands before (B-406).
+# ...on one line: a mark's "(" is put on the line of the words it stands before.
 _LINE_GAP = rf"(?:[^\S\n\r\v\f\x1c-\x1e\x85\u2028\u2029]|[{_NO_WIDTH}{_BLANK}])*+"
 
 

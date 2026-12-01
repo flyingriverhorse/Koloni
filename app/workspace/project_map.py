@@ -38,7 +38,7 @@ MOST_DEEP, MOST_FOLDERS, MOST_SECONDS = 3, 5000, 2.0
 MOST_COUNTED = 1000
 # The map in the Lead's brief.
 MOST_BRIEF = 800
-# K-belge-haritasi: the folders whose documents a Lead is told of beside the root's, and how many.
+# The folders whose documents a Lead is told of beside the root's, and how many.
 DOCS = ("docs", "doc")
 MOST_DOCS, MOST_HEADING, HEAD_READ = 30, 80, 4096
 DOCS_HEAD = "Documents in the project — read one with read_file when the task needs it:"
@@ -160,7 +160,7 @@ def _scan(root: Path) -> tuple[dict[str, int], frozenset[str], dict]:
         big = True
     except OSError:
         big = False  # (as a copy would find out)
-    # A copy leaves out what git ignores only of a project too big to copy whole (K-kopya-git).
+    # A copy leaves out what git ignores only of a project too big to copy whole.
     top = sorted(rel for rel in ignored if rel.count("/") == 1)
     found = {
         "git": in_git,

@@ -154,7 +154,7 @@ DOCS = (
     "gnu.org",
     "creativecommons.org",
     "wikipedia.org",
-    # B-135: Lighthouse's "learn more" links (chrome-devtools-mcp): documentation too.
+    # Lighthouse's "learn more" links (chrome-devtools-mcp): documentation too.
     "amp.dev",
     "angular.io",
     "drupal.org",

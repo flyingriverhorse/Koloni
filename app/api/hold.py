@@ -30,7 +30,7 @@ NIGHT_STOPPED = "Stopped by you: Stop everything."
 WAIT_SECONDS = 10
 # shortcut: the list shows the newest 50 turns stopped; page it if a hold ever stops more.
 SHOWN = 50
-# R147: Resume lets go of what starts by itself; a turn it stopped goes on only by a message.
+# Resume lets go of what starts by itself; a turn it stopped goes on only by a message.
 STAY_STOPPED = "{n} stopped {turns} stopped - send a message to go on."
 
 
@@ -94,7 +94,7 @@ def _state(session: Session) -> dict:
         "running": session.scalar(
             select(func.count()).select_from(Run).where(Run.status.not_in(TERMINAL))
         ),
-        # (0.1.8: the projects with To-do tasks waiting in a chat's queue - they wait for Resume.)
+        # (the projects with To-do tasks waiting in a chat's queue - they wait for Resume.)
         "backlogs": sorted(
             {
                 name
@@ -132,7 +132,7 @@ async def stop_everything(request: Request, session: Session = Depends(get_sessi
         session.add(Flag(name=backlog.HOLD, value=now().isoformat()))
         session.commit()
     runner = request.app.state.runner
-    runner.stop_later()  # (S6: test runs gone on after their turns too)
+    runner.stop_later()  # (test runs gone on after their turns too)
     for night in session.scalars(select(AwayRun).where(AwayRun.status == "running")).all():
         away.stop(session, night, NIGHT_STOPPED, runner, ends=False)
         _told(request, night.project_id)

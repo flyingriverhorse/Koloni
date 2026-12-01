@@ -102,7 +102,7 @@ async def put_back_check(run_id: str, request: Request, session: Session = Depen
     click; KOLONİ never puts one back by itself). What was put back, and what not with why."""
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")
-    if request.app.state.runner.checking(run_id):  # (it may change them again: CL-336)
+    if request.app.state.runner.checking(run_id):  # (it may change them again)
         raise HTTPException(409, "a test run of this turn still goes on: put back once it ends")
     said = await asyncio.to_thread(request.app.state.runner.put_back_changed, run_id)
     if said is None:
@@ -113,7 +113,7 @@ async def put_back_check(run_id: str, request: Request, session: Session = Depen
 def stop(session: Session, request: Request, run: Run) -> None:
     """The user's Stop on a turn that has not ended (also Stop everything's, `app.api.hold`)."""
     runner = request.app.state.runner
-    # (§10: a going-on turn is "queued" while what the user said Run runs - that is cut too)
+    # (a going-on turn is "queued" while what the user said Run runs - that is cut too)
     if (run.status != "queued" or away.going_on(session, run)) and runner.cancel(run.id):
         return
     # Never started, or its task is gone (the server restarted): settle it here.
@@ -186,7 +186,7 @@ async def send_again(
     "/{run_id}/notes",
     response_model=BoardPostOut,
     status_code=201,
-    dependencies=[Depends(require_own_origin)],  # (0.1.10: it may go into a job's notebook)
+    dependencies=[Depends(require_own_origin)],  # (it may go into a job's notebook)
 )
 async def write_note(
     run_id: str, body: BoardPostIn, request: Request, session: Session = Depends(get_session)

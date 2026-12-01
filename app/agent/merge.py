@@ -220,9 +220,9 @@ def _merge_file(
     "shown": the digests of the two, of the very bytes the diff and the state were made from - Apply
     writes over nothing else. None for a file the copy does not change. Nothing is read through a
     link that leads out of the project or of the copy: such a file is "refused", and says so; so is
-    one that held a secret given in the turn when its copy was kept (`Copy.secret_held`), or whose
-    text holds one - UTF-8 text a change record can hold (at most MAX_WRITE_BYTES); its text is not
-    shown. `base`: as `Copy.state`.
+    one that held a secret given in the turn when its copy was kept (`Copy.secret_held`), or that
+    holds one now - as UTF-8 or UTF-16 bytes, in a file of any text or size, or in its name
+    (`_secret_in`); its diff is not made. `base`: as `Copy.state`.
 
     A file the project changed too is merged line by line where that can be done
     (`_both_changed`): "merged" where the two went together - its diff is then to the
@@ -238,12 +238,7 @@ def _merge_file(
         return None
     kind, state = found
     # (Its text is not shown, nor taken: it would be on record whole - slice 91.)
-    held = (
-        path in copy.secret_held
-        or is_text
-        and after is not None
-        and any(secret in after for secret in copy.secrets())
-    )
+    held = path in copy.secret_held or _secret_in(copy, path, seen=after)
     if held:
         state = "refused"
     diff = added = removed = None
@@ -512,17 +507,20 @@ def _secret_forms(copy: copies.Copy, every: bool = True) -> list[bytes]:
     return [form for one in known if one for form in (one.encode("utf-8"), one.encode("utf-16-le"))]
 
 
-def _secret_in(copy: copies.Copy, path: str, every: bool = False) -> bool:
+def _secret_in(copy: copies.Copy, path: str, every: bool = False, seen: str | None = None) -> bool:
     """Whether a file of a copy holds a secret given in its turn (`Copy.secrets`; `every`: all
-    KOLONİ checks - a branch's own commit) as UTF-8 or UTF-16 bytes, in a file of any text or none,
-    or in its name: it is not committed - git would keep it. False where the file cannot be read:
-    its name is then not looked at either."""
+    KOLONİ checks - a branch's own commit) as UTF-8 or UTF-16 bytes, in a file of any text or size
+    or none, or in its name: it is not taken in, nor committed - git would keep it. Its name, and
+    `seen` - its text as read already, to be shown or recorded -, are looked at first; a file that
+    cannot be read while there is a secret to look for holds one."""
     place, forms = copy.here(path), _secret_forms(copy, every)
+    if any(form in path.encode() or form in (seen or "").encode() for form in forms):
+        return True
     try:
         data = place.read_bytes() if forms and place and place.is_file() else b""
     except OSError:
-        return False
-    return any(form in data or form in path.encode() for form in forms)
+        return True  # (unread, it may hold one: held, as Take in fails closed)
+    return any(form in data for form in forms)
 
 
 def kept_work(copy: copies.Copy, lead_id: str) -> list[tuple[proof.Change, str]]:

@@ -64,8 +64,9 @@ PUSH_SECRET = "{files} on the branch holds a secret KOLONİ knows - take it off 
 # A file of a job's branch KOLONİ's commit left out (HIGH-1; W-1: one named as a secret too): it
 # stays in the job's worktree.
 LEFT_OUT = (
-    "KOLONİ: {files} left out of the branch's commit - it holds a secret KOLONİ knows, or is named "
-    "as one. It stays in the job's worktree only; the rest of the work is on the branch."
+    "KOLONİ: {files} left out of the branch's commit - it holds a secret KOLONİ knows, could not "
+    "be read to look for one, or is named as one. It stays in the job's worktree only; the rest "
+    "of the work is on the branch."
 )
 # Why one named as a secret is not committed (`_named_out`).
 NAMED_IN_COPY = "named as a secret: written in the job's worktree only, not committed"
