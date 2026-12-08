@@ -213,6 +213,8 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"evolve_rounds": 1},
         {"evolve_rounds": 7},
         {"evolve_rounds": "4"},
+        {"evolve_rounds": True},
+        {"evolve_rounds": 4.5},
         {"evolve_rounds": None},
         {"fix_rounds": 0},
         {"fix_rounds": 11},
@@ -338,6 +340,14 @@ def test_a_chat_with_no_folder_follows_the_app(make_client):
     wait_status(client, cid, "waiting_approval")
     # (the Orchestrator may answer it once it waited the app's 10 minutes)
     assert len(lead_timers(client.app.state.runner.call_later, 600.0)) == 1, clock.set
+
+
+@pytest.mark.parametrize("body", [{"candidates_most": 2}, {"evolve_rounds": 6}])
+def test_the_other_end_of_each_range_is_taken(client, body):
+    """`ONE_EACH` saves 5 Candidates and 2 rounds: the other end of each range is a value too."""
+    saved = client.patch("/api/settings", json=body, headers=OWN)
+    assert saved.status_code == 200, saved.text
+    assert client.get("/api/settings").json().items() >= body.items()
 
 
 @pytest.mark.parametrize("name", NULL_CLEARS)

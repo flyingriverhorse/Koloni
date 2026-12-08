@@ -501,6 +501,18 @@ test('Limits and money › More limits: Candidates at most and Evolve rounds are
   expect(most).toHaveValue('3')
   expect(rounds).toHaveValue('4')
   await openMore()
+  // (below each range too: 2 is the least of both)
+  for (const [field, range, kept] of [
+    [most, 'A whole number from 2 to 5.', '3'],
+    [rounds, 'A whole number from 2 to 6.', '4'],
+  ] as const) {
+    await userEvent.clear(field)
+    await userEvent.type(field, '1')
+    expect(screen.getByText(range)).toBeVisible()
+    expect(save()).toBeDisabled()
+    await userEvent.clear(field)
+    await userEvent.type(field, kept)
+  }
   await userEvent.clear(most)
   await userEvent.type(most, '6')
   expect(screen.getByText('A whole number from 2 to 5.')).toBeVisible()

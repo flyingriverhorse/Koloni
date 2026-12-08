@@ -34,7 +34,7 @@ its sections, always in this order:
 | **How agents work** | Who changes the files, the language agents answer in, the follow-up tasks; under **More**, when a long context is summarised, the Advisor model, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
 | **When the work is done** | What KOLONİ checks after a change, how far failing work goes back, the git commit; under **More**, the checks by kind of work and how many test runs go at once. |
-| **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, the unattended limits and the steps an agent may take. |
+| **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, the unattended limits and the steps an agent may take. |
 | **Memory and web** | Noting what the work found, and where a web search asks; under **More**, how much knowledge reads at most. |
 | **Notifications** | Desktop notifications and the day's summary. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
