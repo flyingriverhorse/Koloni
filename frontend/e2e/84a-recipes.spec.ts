@@ -14,6 +14,8 @@ const RECIPES = path.join(PROJECT_DIR, '.koloni', 'recipes')
 type Named = { id: string; name: string }
 
 test.afterEach(async ({ request }) => {
+  // (A ready recipe a test deleted and did not bring back, put back: the other specs run by them.)
+  expect((await request.post('/api/recipes/ready', { headers: OWN })).ok()).toBe(true)
   const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: Named[] }
   for (const recipe of recipes)
     if (recipe.name.startsWith(NAME) || recipe.name === DRAWN)
@@ -87,6 +89,21 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Copy it' }).click()
     await expect(page.getByLabel('Recipe’s name')).toHaveValue('Feature copy')
     await expect(page.getByRole('button', { name: '+ Step' })).toBeEnabled()
+
+    // A ready one deleted too, asked again first, then brought back as KOLONİ draws it (every spec shares this server: it
+    // must come back).
+    const reviewOnly = page.getByRole('button', { name: /^Review only/ })
+    await reviewOnly.click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page.getByText(/^Delete Review only\?.* You can bring it back under the list\.$/)).toBeVisible()
+    await page.getByRole('button', { name: 'Delete recipe' }).click()
+    await expect(reviewOnly).toHaveCount(0)
+    await page.getByRole('button', { name: 'Bring back the ready recipes (Review only)' }).click()
+    await expect(page.getByText('Brought back: Review only.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Bring back the ready recipes/ })).toHaveCount(0)
+    await reviewOnly.click()
+    await expect(page.getByLabel('Recipe’s name')).toBeDisabled()
+    await expect(page.getByRole('button', { name: /^Security review/ })).toBeVisible()
 
     // A new one: a step no arrow reaches is said at the step, by the server.
     await page.getByRole('button', { name: '+ Draw a new recipe' }).click()
