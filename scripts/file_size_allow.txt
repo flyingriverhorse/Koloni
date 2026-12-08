@@ -17,7 +17,6 @@
 1984 app/checked/proof_kinds.py
 4644 app/shapes/schemas.py
 1641 app/toolbox/tools.py
-1520 frontend/src/agents/RecipesTab.tsx
 2579 frontend/src/chat/MessageList.test.tsx
 1634 frontend/src/chat/MessageList.tsx
 2108 frontend/src/state/store.ts

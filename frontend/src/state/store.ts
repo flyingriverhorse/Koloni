@@ -1403,7 +1403,6 @@ export const useApp = create<AppStore>()((set, get) => {
             body,
           ),
 
-    // (A team whose default it was has none now: the teams are read again.)
     async deleteRecipe(recipe) {
       await api.delete(
         recipe.project_id
@@ -1412,6 +1411,7 @@ export const useApp = create<AppStore>()((set, get) => {
       )
       await get().loadRoles()
     },
+    bringBackRecipes: () => api.post<string[]>('/recipes/ready', {}).finally(() => get().loadRoles()),
 
     draftRecipe: text => api.post<RecipeDraft>('/recipes/draft', { text, conversation_id: openChatId(get()) }),
 
