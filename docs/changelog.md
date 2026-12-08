@@ -663,7 +663,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: work that was open when KOLONİ stopped is marked interrupted, and nothing is run again by itself ([docs](use/ready.md#when-a-turn-ends-stops-or-koloni-restarts)).
 - **Chat**: while you're away, the Orchestrator plans jobs on a card; each runs in its own copy after your **Start**, and you decide what comes in when you are back ([docs](automation/overnight.md)).
 - **Chat**: work while you're away has a stop time and a spend limit only if you set them; the project's monthly budget still holds.
-- **Chat**: **Compare** sends one message to two models side by side, and you keep the work of one ([docs](use/compare.md)).
+- **Chat**: **Compare** sends one message to two models side by side, and you keep the work of one ([docs](use/candidates.md#compare-is-gone)).
 - **Chat**: attach files, screenshots and videos (sent as frames), and save attachments into the project ([docs](use/attachments.md)).
 - **Chat**: a long context is summarised past **Summarise a long context at (%)**, for API models and most CLI modes; the **context** button shows how full it is, with **Compact now** ([docs](use/chat-and-canvas.md#the-context-button)).
 - **Chat**: slash commands of your own, a command palette on Ctrl+K, and an agent's dev server shown as a preview, on this machine only ([docs](use/command-palette.md)).

@@ -13,7 +13,7 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 | two or more agents to build one thing at the same time | **sub-agents**, or a recipe step **All at once** | each works on its own part, then the work is taken in | each agent's calls |
 | agents to think a question through, with nothing changed | **a discussion** | agents talk in rounds and nobody writes anything | each speaker's whole work so far is sent again at each step, so tokens grow faster than the talk |
 | the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command, and the best goes on | each candidate in each round, plus the measure runs |
-| two models' answers side by side | **Compare** | one message goes to two models, and you keep one's work | two runs of the message |
+| the same message tried several ways, from the chat | **Candidates** (`/candidates`, `/evolve`, or More) | the Orchestrator picks the role and has 2 to 5 of it try your message, each in its own copy, and the best goes on | each candidate's work |
 | several jobs done while you are away | **☾ Away** | your To-do tasks run one at a time, each in its own copy, and you decide when you're back what comes in | each job, within the spend limit you set, if any |
 | a list of tasks worked through in order | **To-do** | ticked tasks wait in a chat's queue and run there one by one, each story in a topic of its own | each task's turn |
 

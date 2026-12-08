@@ -20,6 +20,11 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.12
 
+**Compare is gone** from under More and from the `/` menu (`/compare`), and `POST
+/api/conversations/{id}/compare` with it. Comparisons made before still show in their chats and an open one
+can still be decided. A command of your own may now be named `compare`; `candidates` and `evolve` are the
+message box's own. To try a task several ways: [Candidates from the chat](../use/candidates.md).
+
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
 | Migration | What it does to your data |

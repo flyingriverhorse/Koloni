@@ -8,7 +8,13 @@ How to write an entry (every release looks the same):
 - One version heading: `## [X.Y.Z] - YYYY-MM-DD`. Unreleased work goes under `## [Unreleased]` and
   moves under the version when it is tagged. Versions follow Semantic Versioning (semver.org).
 - Inside a version, only these sections, always in this order, and only the ones that have entries:
-  ### Added · ### Changed · ### Fixed · ### Security · ### Removed · ### Deprecated
+  ### Added · 
+- **Chat**: Candidates and Evolve from the chat - write `/candidates` or `/evolve` before your message (or press **Candidates** or **Evolve** under **More**) and the Orchestrator tries it several ways: it picks the role, how many (2 up to **Candidates at most**; a number you type, as in `/candidates 3 …`, is kept) and the models; each works in a copy of its own, the best goes on to **Take in**. `/evolve` goes round after round, up to **Evolve rounds**, until one scores 80. It never starts by itself ([docs](docs/use/candidates.md)).
+
+### Changed · 
+- **Chat**: Compare is gone from under **More** and from the `/` menu - Candidates from the chat try a task several ways instead ([docs](docs/use/candidates.md#compare-is-gone)). Comparisons you made before still show in their chats, and an open one can still be decided; a command of your own may now be named `compare`.
+
+### Fixed · ### Security · ### Removed · ### Deprecated
 - One line per entry: `- **Area**: what the user can now do or will notice, in plain words.`
   Area is the page or part the user knows: Canvas, Chat, Ready, To-do, Agents, Models, Tools, Memory,
   Knowledge, Usage, Settings, CLIs, Workspace, Install, Docs.
@@ -678,7 +684,7 @@ How to write an entry (every release looks the same):
 - **Chat**: work that was open when KOLONİ stopped is marked interrupted, and nothing is run again by itself ([docs](docs/use/ready.md#when-a-turn-ends-stops-or-koloni-restarts)).
 - **Chat**: while you're away, the Orchestrator plans jobs on a card; each runs in its own copy after your **Start**, and you decide what comes in when you are back ([docs](docs/automation/overnight.md)).
 - **Chat**: work while you're away has a stop time and a spend limit only if you set them; the project's monthly budget still holds.
-- **Chat**: **Compare** sends one message to two models side by side, and you keep the work of one ([docs](docs/use/compare.md)).
+- **Chat**: **Compare** sends one message to two models side by side, and you keep the work of one ([docs](docs/use/candidates.md#compare-is-gone)).
 - **Chat**: attach files, screenshots and videos (sent as frames), and save attachments into the project ([docs](docs/use/attachments.md)).
 - **Chat**: a long context is summarised past **Summarise a long context at (%)**, for API models and most CLI modes; the **context** button shows how full it is, with **Compact now** ([docs](docs/use/chat-and-canvas.md#the-context-button)).
 - **Chat**: slash commands of your own, a command palette on Ctrl+K, and an agent's dev server shown as a preview, on this machine only ([docs](docs/use/command-palette.md)).

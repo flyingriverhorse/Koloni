@@ -68,8 +68,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 - **Agents and teams**: roles, teams with stages (Plan → Build → Check → Write & keep up) - three ready
   ones, Web app, Quality and Docs, and the Orchestrator opens any built-in role the work needs beside
-  them -, recipes (draw, copy, or describe in a sentence), discussions, Compare (one message to two
-  models, each in its own copy); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
+  them -, recipes (draw, copy, or describe in a sentence), discussions, Candidates from the chat
+  (`/candidates`: the Orchestrator has a role try your message several ways, each in its own copy, and the
+  best goes on); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
   turn you can be asked in, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [Step limits](docs/agents/step-limits.md)
 - **Talk while agents work**: **Send now** puts your message into the turn at work and the
   Orchestrator answers it there; it can open agents in the background and stop one; **Stop** on one

@@ -61,9 +61,14 @@ KOLONİ's own words, as they appear on screen.
   measurement, a push, a pull request or a merge you asked for gets a card that quotes you instead, one
   click. See [Permission levels](../use/permissions.md#check-what-i-said-first).
 
+**Candidates (from the chat)**
+: `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
+  Orchestrator picks a role and has 2 to 5 of it try the task, each in its own working copy; the best goes
+  on. A number you type is kept. See [Candidates from the chat](../use/candidates.md).
+
 **Compare**
-: **Compare…** under **More** next to the message box. One message goes to two models side by
-  side, each in its own working copy. Nothing reaches your project until you keep one.
+: Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
+  use [Candidates](../use/candidates.md) to try a task several ways.
 
 **Coordinator**
 : A team's own lead, shown as "*Team* coordinator". It runs its team's stages and reports to the

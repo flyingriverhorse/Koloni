@@ -80,7 +80,7 @@ unread and how many things wait for you.
   lists the levels, each with a line on what it does, and the **Plan first** switch - see
   [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan first is on, the level
   reads, say, "Auto-edit · plan"), **Auto-read**, **Dictate** and **Send**.
-- Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (Compare) and, at the right,
+- Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (**Candidates** and **Evolve**, which put `/candidates` or `/evolve` in the box) and, at the right,
   how many things wait elsewhere ("2 more wait elsewhere"), which opens Ready for you.
 - No settings under the box (0.1.11): each of a chat's own is set where it is used
   ([a chat's own settings](../settings.md#this-chat)) - its teams with
@@ -92,8 +92,8 @@ unread and how many things wait for you.
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
   row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name
   ("Ask", "Auto-edit", "Full auto").
-- Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/compare`, a role's
-  name to hand it a task, and your own commands (Settings › How agents work › More).
+- Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/candidates` and `/evolve`
+  ([Candidates from the chat](candidates.md)), a role's name to hand it a task, and your own commands (Settings › How agents work › More).
 
 ### What the chat shows
 
