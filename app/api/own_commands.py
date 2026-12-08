@@ -20,7 +20,7 @@ OWN = [Depends(require_own_origin)]
 
 # The box's own commands: a saved one would
 # never be reached.
-RESERVED = frozenset({"new", "stop", "model", "mode", "plan", "compare"})
+RESERVED = frozenset({"new", "stop", "model", "mode", "plan", "compare", "candidates", "evolve"})
 NAME = re.compile(r"[^\s/]{1,40}")
 
 
