@@ -41,8 +41,10 @@ KOLONİ's own words, as they appear on screen.
   **Merge** or **Open pull request**. See [Branches](../use/workspace.md#branches).
 
 **Candidates**
-: A recipe step given to several agents at once, each in its own working copy. Each one's work is
-  scored from 0 to 100 by the project's **Measure command**, and the best one is kept.
+: Attached to a recipe step (**+ Candidates**): the step's job given to 2 to 5 agents of its role at once,
+  each in its own working copy. Each one's work is scored from 0 to 100 by the project's **Measure
+  command**, and the best one is kept. **Evolve** (**+ Evolve**) is Candidates round after round. Drawn
+  left of the step as a comb: one cell a candidate, one row a round.
 
 **Card**
 : A box in the chat that waits for your answer, for example "Run this command?" with
