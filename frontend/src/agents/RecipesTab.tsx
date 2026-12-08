@@ -80,6 +80,7 @@ import {
   waitFor,
 } from './recipeGraph'
 import { FIX_ROUNDS } from '../shell/sections/AfterChange'
+import { BringBack } from './BringBack'
 import { cannotOf } from './chart'
 import { RecipeHead } from './RecipeHead'
 import { Cannot } from './roleParts'
@@ -1158,9 +1159,6 @@ const notYet = (things: number) =>
 const whyOf = (list: Recipes | string | null) =>
   list && typeof list !== 'string' ? list.writer.why : 'The recipes are not read yet.'
 
-/** The ready recipes not here now, which "Bring back the ready recipes" puts back. */
-const goneOf = (list: Recipes | string | null) => (list && typeof list !== 'string' ? (list.ready_gone ?? []) : [])
-
 /** The note under "Or write it": whom it asks first, as the server names it ("Balanced: Local · qwen3"). */
 const noteOf = (list: Recipes | string | null) => {
   const asks = list && typeof list !== 'string' ? list.writer.asks : null
@@ -1183,13 +1181,12 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
   const [said, setSaid] = useState<string | null>(null)
   const [sentence, setSentence] = useState('')
   const [writing, setWriting] = useState(false)
-  // The recipe just deleted, listed until the list is read again; what "Bring back" said.
-  const [gone, setGone] = useState<string | null>(null)
-  const [brought, setBrought] = useState<string | null>(null)
+  // The recipes deleted here, still listed until the list is read again.
+  const [gone, setGone] = useState<string[]>([])
   // Each recipe opened on a board of its own, seen from its top.
   const [opens, setOpens] = useState(0)
   // The first recipe on the board until one is chosen.
-  const first = recipes.find(recipe => recipeKey(recipe) !== gone)
+  const first = recipes.find(recipe => !gone.includes(recipeKey(recipe)))
   const draft = held ?? (first ? opened(first) : null)
   const chosen = held ? picked : first ? recipeKey(first) : null
 
@@ -1201,7 +1198,6 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
     setProblems({})
     setError(null)
     setSaid(saying)
-    setBrought(null)
     if (anew) setOpens(n => n + 1)
   }
   const readOnly = !!draft?.from?.ready
@@ -1270,26 +1266,16 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
     try {
       await actions.deleteRecipe(recipe)
       reload()
-      // (Never the one just deleted: the list still holds it until it is read again.)
-      const next = recipes.find(one => recipeKey(one) !== recipeKey(recipe))
-      setGone(recipeKey(recipe))
+      // (Never one deleted here: the list still holds them until it is read again.)
+      const left = [...gone, recipeKey(recipe)]
+      const next = recipes.find(one => !left.includes(recipeKey(one)))
+      setGone(left)
       if (next) open(opened(next), recipeKey(next), `${recipe.name} deleted.`)
       else setDraft(null)
     } catch (err) {
       setError(errorText(err))
     }
   }
-  const bringBack = async () => {
-    if (!actions) return
-    try {
-      const back = await actions.bringBackRecipes()
-      reload()
-      setBrought(back.length ? `Brought back: ${back.join(', ')}.` : 'Every ready recipe is here already.')
-    } catch (err) {
-      setBrought(errorText(err))
-    }
-  }
-  const readyGone = goneOf(list)
   const why = whyOf(list)
   const chosenPart = draft && part && kindOf(draft.graph, part) ? part : null
   const fromGraph = draft ? before(draft.graph, chosenPart ?? '') : []
@@ -1324,16 +1310,13 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
           </span>
         </button>
       ))}
-      {readyGone.length > 0 && (
-        <button type="button" className="btn btn-small" disabled={!actions} onClick={() => void bringBack()}>
-          Bring back the ready recipes ({readyGone.join(', ')})
-        </button>
-      )}
-      {brought && (
-        <span role="status" className="muted">
-          {brought}
-        </span>
-      )}
+      <BringBack
+        key={opens}
+        list={list}
+        bringBack={() => actions?.bringBackRecipes() ?? Promise.resolve([])}
+        reload={reload}
+        disabled={!actions}
+      />
       <button
         type="button"
         className="agents-add"
@@ -1394,7 +1377,7 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
           </div>
         )}
         <span role="status" className="muted provider-note recipe-status">
-          {readOnly ? 'A ready recipe: copy it to change it.' : said}
+          {[said, readOnly && 'A ready recipe: copy it to change it.'].filter(Boolean).join(' ')}
         </span>
         {/* The tools hang a new part after the chosen one (inside a chosen group); over the board, never on a part. */}
         <div className="recipe-tools" role="toolbar" aria-label="Draw">

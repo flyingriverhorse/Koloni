@@ -395,8 +395,9 @@ def change_recipe(
 def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
     """Delete a saved recipe, a ready one too (`bring_back` puts it back); no team or chat keeps
     it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
-    shortcut: a project's teams for a new chat and an away night's job keep naming it, and fall
-    back to the team's default unsaid; tell the user there if that is met."""
+    shortcut: a project's New chats' teams and an away night's job still name it and quietly run
+    the team's default; say so on the Project page and the night's card once a user is caught out
+    by it."""
     recipe = session.get(Recipe, recipe_id)
     if recipe is None:
         raise HTTPException(404, "recipe not found")

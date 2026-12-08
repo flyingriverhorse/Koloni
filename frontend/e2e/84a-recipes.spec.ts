@@ -14,8 +14,6 @@ const RECIPES = path.join(PROJECT_DIR, '.koloni', 'recipes')
 type Named = { id: string; name: string }
 
 test.afterEach(async ({ request }) => {
-  // (A ready recipe a test deleted and did not bring back, put back: the other specs run by them.)
-  expect((await request.post('/api/recipes/ready', { headers: OWN })).ok()).toBe(true)
   const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: Named[] }
   for (const recipe of recipes)
     if (recipe.name.startsWith(NAME) || recipe.name === DRAWN)
@@ -28,6 +26,9 @@ test.afterEach(async ({ request }) => {
   } catch {
     // not there, or not empty
   }
+  // (A ready recipe a test deleted and did not bring back, put back - last, so it never stops the rest: the other specs
+  // run by them.)
+  expect((await request.post('/api/recipes/ready', { headers: OWN })).ok()).toBe(true)
 })
 
 const lowContrast = async (page: Page) =>

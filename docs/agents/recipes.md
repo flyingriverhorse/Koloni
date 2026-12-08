@@ -36,6 +36,7 @@ recipe**, or **Cancel**. A recipe in use is deleted all the same:
 - a team that ran by it by default has no default recipe - its lead splits the work itself until you
   give it another;
 - a chat that picked it runs that team by the team's default recipe from then on;
+- a project's new chats, and an away night's job, that named it run that team by its default recipe too;
 - a turn already running by it finishes by the recipe as it started;
 - a chat that ran by it still shows what ran, its steps and agents, on its turns.
 

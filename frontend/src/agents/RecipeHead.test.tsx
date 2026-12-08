@@ -164,3 +164,55 @@ test('Bring back the ready recipes shows only when one is missing, names them, a
   expect(given.bringBackRecipes).toHaveBeenCalledTimes(1)
   expect(reload).toHaveBeenCalled()
 })
+
+test('Save recipe closes the question Delete asked; the question opens with Cancel in focus', () => {
+  const onDelete = head(MINE)
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+  fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
+  expect(screen.queryByText('Delete Mine?')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
+  expect(onDelete).not.toHaveBeenCalled()
+})
+
+test('the question names three teams that lose their default as “A, B and C”', () => {
+  render(
+    <RecipeHead
+      name="Feature"
+      from={FEATURE}
+      teams={[...TEAMS, team('qa', 'Quality', 'feature')]}
+      projectId={null}
+      inFolder={false}
+      onInFolder={vi.fn()}
+      onName={vi.fn()}
+      onDelete={vi.fn()}
+      onCopy={vi.fn()}
+      onSave={null}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(screen.getByText(/^Delete Feature\?/)).toHaveTextContent(
+    /^Delete Feature\? Web app, Art and Quality will have no default recipe\./,
+  )
+})
+
+test('two deletes before the list is read again never open a recipe already deleted', async () => {
+  const [a, b, c] = [recipe('a', 'Alpha'), recipe('b', 'Beta'), recipe('c', 'Gamma')]
+  const { given } = tab(listOf([a, b, c]))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete recipe' }))
+  await waitFor(() => expect(named()).toHaveValue('Beta'))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete recipe' }))
+  await waitFor(() => expect(named()).toHaveValue('Gamma'))
+  expect(given.deleteRecipe).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('status')).toHaveTextContent('Beta deleted.')
+})
+
+test('a recipe deleted with a ready one next says both: what went and that the ready one is copied to change it', async () => {
+  tab(listOf([MINE, FEATURE]))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete recipe' }))
+  await waitFor(() => expect(named()).toHaveValue('Feature'))
+  expect(screen.getByRole('status')).toHaveTextContent(/^Mine deleted\. A ready recipe: copy it to change it\.$/)
+})

@@ -4626,8 +4626,9 @@ export interface paths {
          * Delete Recipe
          * @description Delete a saved recipe, a ready one too (`bring_back` puts it back); no team or chat keeps
          *     it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
-         *     shortcut: a project's teams for a new chat and an away night's job keep naming it, and fall
-         *     back to the team's default unsaid; tell the user there if that is met.
+         *     shortcut: a project's New chats' teams and an away night's job still name it and quietly run
+         *     the team's default; say so on the Project page and the night's card once a user is caught out
+         *     by it.
          */
         delete: operations["delete_recipe_api_recipes__recipe_id__delete"];
         options?: never;

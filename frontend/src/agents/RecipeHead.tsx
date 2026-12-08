@@ -80,7 +80,8 @@ export function RecipeHead({
           <button type="button" className="btn btn-small btn-danger" onClick={() => onDelete(from)}>
             Delete recipe
           </button>
-          <button type="button" className="btn btn-small" onClick={() => setDeleting(false)}>
+          {/* (The Delete pressed is gone: the focus is here, not on the page.) */}
+          <button type="button" className="btn btn-small" autoFocus onClick={() => setDeleting(false)}>
             Cancel
           </button>
         </span>
@@ -95,7 +96,15 @@ export function RecipeHead({
         Copy it
       </button>
       {!readOnly && (
-        <button type="button" className="btn btn-small btn-primary" disabled={!onSave} onClick={() => onSave?.()}>
+        <button
+          type="button"
+          className="btn btn-small btn-primary"
+          disabled={!onSave}
+          onClick={() => {
+            setDeleting(false) // (saved, not deleted: the question goes)
+            onSave?.()
+          }}
+        >
           Save recipe
         </button>
       )}
