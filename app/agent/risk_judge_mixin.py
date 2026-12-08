@@ -92,8 +92,8 @@ CHANGED = "the program it runs changed while it was looked at"
 # A check's command that asks where no card can be put up (the Lead's own copy): not run, and said.
 NO_CALL_FOR_CARD = "it has no card of its own here"
 NO_CARD_SAID = (
-    "Take in's check did not run: its command asks on a card of its own, which cannot be shown "
-    "here - the work waits on its card for your word."
+    "Take in's check did not run - its command asks on a card of its own, which cannot be shown "
+    "here: Take in on the work's card takes it without that check, Discard leaves it out."
 )
 # (its "fine" was to words of yours that changed while it read them - asked once more)
 WORDS_MOVED_RISK = "you wrote while KOLONİ's judge was reading: asked again, and you wrote again"

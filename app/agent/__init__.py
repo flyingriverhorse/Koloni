@@ -4787,8 +4787,10 @@ class AgentRunner(
         moves its branch, or harms (`copy_reason`, `_branch_asks`, `_night_asks`) - is asked where
         `ask`; else by `gated`: "run" (the user's click is its leave), "ask" (on a card of its
         own, the reason on it - KOLONİ's check), "refuse" (not run). Not run, or declined on that
-        card: `_GateRefused`. And what it writes of the project's standing files unnamed is put
-        back (`_own_command_looked`).
+        card: `_GateRefused` - as where that card has no call to go under (`call_id` None: the
+        Lead's own copy, a recipe's at Ready for you), never run unasked so (`_card_on`); the
+        chat says why, and the work's own card is where the user decides. And what it writes of
+        the project's standing files unnamed is put back (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
         app's Longest command (None: that setting alone - no limit unless it is set); `where`: as
