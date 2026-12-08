@@ -16,8 +16,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 
 1. **The Orchestrator decides.** It picks the role the task needs, how many try it and their models. It
    may look around first. How many is 2 up to **Candidates at most** in Settings › Limits and money ›
-   **More limits** (3 unless you change it). A number you type (`/candidates 3 …`) is kept as it is,
-   whatever the Orchestrator would have chosen.
+   **More limits** (3 unless you change it). A number right after the command is how many
+   (`/candidates 3 fix it` asks for 3, so `/candidates 3 buttons overlap` does too): it is kept as it
+   is, whatever the Orchestrator would have chosen.
 2. **Each candidate works in a copy of its own.** KOLONİ opens the others beside the Orchestrator's own,
    each with the whole task. The line over the message box says what runs - "Candidates · 3 × Coder" - and
    the Canvas draws them in one frame, with its **Stop**. A candidate has no Stop of its own: the frame's
@@ -27,8 +28,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
    score goes on by itself; with no score at all, the card asks at every level.
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
-   decide later: the work waits for **Take in** or **Discard**. There is no **Ask for changes** on this
-   card - write a new message for more.
+   decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
+   sends the step back: the candidates are opened again with what you wrote - each answer so is another
+   round of agent runs.
 
 ## Evolve
 
@@ -55,19 +57,21 @@ The message is not sent, and the box says why:
 | in a chat with no project folder | each candidate works in a copy of the folder |
 | a number other than 2 to 5, or above **Candidates at most** | "You asked for 4: Settings › Limits and money allows 3 - change it there" |
 | where the chat's Orchestrator opens no agents | its role has no `spawn_agent` |
+| in a chat whose teams are run by their leads (two teams or more, their leads on) | where the role is in a team run by its lead, the lead opens the candidates - that comes next; until then send it as a plain message, or turn the leads off |
+| `/candidates` with no task after it (and no file added) | "Write the task after /candidates" |
 
 If you lower **Candidates at most** while the message waits in the queue, the lower number holds when it
 runs, and the Orchestrator is told so. Candidates start a turn of their own: sent while a turn is at work,
-the message waits for it (never **Send now**).
+the message waits for it - though the button still reads **Send now**, it goes after this turn.
 
 ## And the rest of the chat
 
 - **Not planned first**, even with [Plan first](plan-first.md) on.
-- The chat's own teams sit out that one turn and work again at your next message. The candidates may open
-  roles your chat's teams allow, as any turn's agents.
+- The chat's own teams sit out that one turn (none of them is run by a lead: that is refused) and work
+  again at your next message. The candidates are of a role your chat's teams allow, as any turn's agents.
 - The turn follows the chat's **After a change** switch, as a turn without a team does.
 - A CLI Orchestrator (Claude Code, Codex, Copilot, agy) gets the same: it opens them with its
-  `spawn_agent` call.
+  `spawn_agent` call. (Qoder is not run since 0.1.8.)
 
 ## Compare is gone
 

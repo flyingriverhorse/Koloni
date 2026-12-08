@@ -38,7 +38,7 @@ export interface SlashOn {
   startTopic: () => void
   model: boolean
   /** A message's Candidates: why they cannot be asked for here (null: they can), Settings' bounds to say. */
-  candidates: { off: string | null; most: number; rounds: number }
+  candidates: { off: string | null; most: number | null; rounds: number | null }
   planFirst: boolean
   onPlanFirst?: (on: boolean) => void
   /** Where the buttons it presses are. */
@@ -77,7 +77,10 @@ function builtIn(on: SlashOn, closed: string | null): SlashCommand[] {
 function wishes(on: SlashOn, closed: string | null): SlashCommand[] {
   const { off, most, rounds } = on.candidates
   const plan = on.planFirst ? '; not planned first, even with Plan first on' : ''
-  const runs = `(each is an agent run; at most ${most} - Settings › Limits and money)`
+  // (Settings not read yet: no number said rather than a wrong one)
+  const runs = most
+    ? `(each is an agent run; at most ${most} - Settings › Limits and money)`
+    : '(each is an agent run; Settings › Limits and money says how many at most)'
   return [
     {
       name: 'candidates',
@@ -87,7 +90,7 @@ function wishes(on: SlashOn, closed: string | null): SlashCommand[] {
     },
     {
       name: 'evolve',
-      what: `Try it several ways, round after round, up to ${rounds} rounds ${runs}${plan}`,
+      what: `Try it several ways, round after round${rounds ? `, up to ${rounds} rounds` : ''} ${runs}${plan}`,
       off: closed ?? off,
       fill: '/evolve ',
     },

@@ -12,7 +12,7 @@ import {
 import { waitingIn } from '../board/waiting'
 import { inProject } from '../changes/copies'
 import { currentTurn, turnOf, turnRows } from '../canvas/turns'
-import type { AppSettings, Project, Provider, Role } from '../api/types'
+import type { AppSettings, Project, Provider, Role, Team } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { saveSettings, useSettings } from '../state/settings'
 import { type ChatTab, useApp } from '../state/store'
@@ -30,7 +30,7 @@ import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
 import { ChatTodoQueue } from './TodoQueue'
-import { candidatesArgs } from './candidates'
+import { candidatesArgs, ledTeams } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
 import { type Checks, judgeWordsOf, type Start, startOf } from './levels'
 import { Earlier } from './Earlier'
@@ -578,6 +578,7 @@ export function ChatPanel() {
   const conv = useApp(s => s.conv)
   const providers = useApp(s => s.providers)
   const roles = useApp(s => s.roles)
+  const teams = useApp(s => s.teams)
   const turnId = useApp(s => s.turnId)
   const tab = useApp(s => s.chatTab)
   // The turn on screen: the one picked, else the newest - not the canvas's front (slice 107), so
@@ -661,7 +662,7 @@ export function ChatPanel() {
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         checks={checksOf(conv, project, appSettings)}
         location={location}
-        candidates={candidatesHere(conv, roles, appSettings)}
+        candidates={candidatesHere(conv, roles, appSettings, teams)}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.
         waits={{ count: elsewhere, onOpen: () => useApp.getState().showReady(true) }}
@@ -694,18 +695,22 @@ function wishOf(content: string) {
 
 /**
  * Where a message's Candidates may be asked for, and Settings' bounds to say: not in a plain chat (each works in a copy of
- * the folder), nor where the chat's Orchestrator opens no agents (the Lead role has no spawn_agent) - as the server
- * refuses them; what the page cannot know (a CLI that cannot open agents), the server's refusal says.
+ * the folder), nor where the chat's Orchestrator opens no agents (the Lead role has no spawn_agent), nor in a chat whose
+ * teams are run by their leads (theirs to open, not yet) - as the server refuses them; what the page cannot know (a CLI
+ * that cannot open agents), the server's refusal says. Settings not read yet: no number said.
  */
-function candidatesHere(conv: ConvState | null, roles: Role[], settings: AppSettings | null) {
+function candidatesHere(conv: ConvState | null, roles: Role[], settings: AppSettings | null, teams: Team[]) {
   const lead = roles.find(role => role.name === 'Lead')
+  const led = conv ? ledTeams(conv.conversation, teams) : []
   return {
     off: !conv?.conversation.project_id
       ? 'Candidates need a project folder: each works in a copy of it'
       : lead && !lead.tools.includes('spawn_agent')
         ? 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'
-        : null,
-    most: settings?.candidates_most ?? 3,
-    rounds: settings?.evolve_rounds ?? 4,
+        : led.length
+          ? `Candidates are not yet for a chat whose teams are run by their leads (${led.join(', ')}): each lead will open its own team’s - that comes next`
+          : null,
+    most: settings?.candidates_most ?? null,
+    rounds: settings?.evolve_rounds ?? null,
   }
 }

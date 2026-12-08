@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { ChatTeam, ChatTeamState, Question } from '../api/types'
+import { ApiError } from '../api/client'
+import type { ChatTeam, ChatTeamState, Question, Role, Team } from '../api/types'
 import { QuestionCard } from '../agents/QuestionCard'
 import { canStop } from '../canvas/agentStop'
 import { resetStoreForTests, useApp } from '../state/store'
@@ -49,15 +50,21 @@ test('candidatesArgs reads /candidates and /evolve, any case, a number after the
     expect(candidatesArgs(plain)).toBeNull()
 })
 
-test('a number outside 2 to 5, or above Settings’ Candidates at most, is said; none or one within, nothing', () => {
-  expect(candidatesWrong({ kind: 'candidates', most: 7 }, 5)).toBe('/candidates takes 2 to 5 - not 7')
-  expect(candidatesWrong({ kind: 'evolve', most: 1 }, 5)).toBe('/evolve takes 2 to 5 - not 1')
-  expect(candidatesWrong({ kind: 'candidates', most: 4 }, 3)).toBe(
+test('a number outside 2 to 5, above Settings’ Candidates at most, or no task is said; Settings not read: the server holds the bound', () => {
+  expect(candidatesWrong('/candidates 7 x', 5)).toBe('/candidates takes 2 to 5 - not 7')
+  expect(candidatesWrong('/evolve 1 x', 5)).toBe('/evolve takes 2 to 5 - not 1')
+  expect(candidatesWrong('/candidates 4 x', 3)).toBe(
     'You asked for 4: Settings › Limits and money allows 3 - change it there',
   )
-  expect(candidatesWrong({ kind: 'candidates', most: 3 }, 3)).toBeNull()
-  expect(candidatesWrong({ kind: 'candidates', most: null }, 3)).toBeNull()
-  expect(candidatesWrong(null, 3)).toBeNull()
+  expect(candidatesWrong('/candidates 4 x', null)).toBeNull()
+  expect(candidatesWrong('/candidates 3 x', 3)).toBeNull()
+  expect(candidatesWrong('/candidates fix it', 3)).toBeNull()
+  // A number right after the command is how many: the rest is the task - none, and it is said.
+  expect(candidatesWrong('/candidates 3', 3)).toBe('Write the task after /candidates')
+  expect(candidatesWrong('/Evolve  ', 3)).toBe('Write the task after /evolve')
+  expect(candidatesWrong('/candidates 3', 3, 1)).toBeNull() // (a file added says what to do)
+  expect(candidatesWrong('/candidates 3 buttons overlap', 3)).toBeNull()
+  expect(candidatesWrong('fix it', 3)).toBeNull()
 })
 
 // --- V2 / V3: the box ------------------------------------------------------------------------------------------------
@@ -126,8 +133,13 @@ test('the line over the box says the Candidates from the turn’s entry; a waiti
   expect(at([entry(drawn({ status: 'waiting', steps: [] }))])).toMatchObject({ tone: 'running' })
   expect((at([entry(drawn({ status: 'waiting', steps: [] }))]) as { what: string }).what).not.toMatch(/^Candidates ·/)
   expect(candidatesOf([entry(drawn({ status: 'waiting' }))])).toBeNull()
-  const evolve = drawn({ team: 'Evolve', steps: [step({ name: 'Evolve it', round: 1, best: 71 })] as never })
-  expect(candidatesLine(evolve)).toBe('Evolve · 3 × Coder · Round 2 · best 71 · target 80')
+  // Ended - stopped by its frame, taken in, failed: the line says what the Orchestrator does again.
+  for (const status of ['stopped', 'in', 'failed', 'ready'] as const)
+    expect((at([entry(drawn({ status }))]) as { what: string }).what).not.toMatch(/^Candidates ·/)
+  const evolve = (rounds?: number) =>
+    drawn({ team: 'Evolve', steps: [step({ name: 'Evolve it', round: 1, best: 71, rounds })] as never })
+  expect(candidatesLine(evolve(4))).toBe('Evolve · 3 × Coder · Round 2 of 4 · best 71 · target 80')
+  expect(candidatesLine(evolve())).toBe('Evolve · 3 × Coder · Round 2 · best 71 · target 80') // (an old turn: no total)
 })
 
 test('a candidate has no Stop of its own: its frame’s Stop stops them', () => {
@@ -140,9 +152,11 @@ test('a candidate has no Stop of its own: its frame’s Stop stops them', () => 
     })
   expect(canStop(state(null), coder)).toBe(true)
   expect(canStop(state([entry(drawn())]), coder)).toBe(false)
+  // A helper of the same turn, not one of the candidates, keeps its own Stop.
+  expect(canStop(state([entry(drawn({ agents: ['other'] }))]), coder)).toBe(true)
 })
 
-test('the Ready card of a message’s Candidates offers Take in, not Ask for changes; a recipe’s keeps it', () => {
+test('the Ready card of a message’s Candidates offers Ask for changes, as a recipe’s: the candidates go again', () => {
   const ready = {
     id: 'q',
     run_id: 'r',
@@ -153,11 +167,44 @@ test('the Ready card of a message’s Candidates offers Take in, not Ask for cha
     status: 'pending',
   } as unknown as Question
   useApp.setState({ conv: convState({ runs: [run('r', 'running', { teams: [entry(drawn({ status: 'ready' }))] })] }) })
-  const { unmount } = render(<QuestionCard question={ready} onAnswer={vi.fn()} />)
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Ask for changes' })).toBeNull()
-  unmount()
-  useApp.setState({ conv: convState({ runs: [run('r', 'running')] }) })
   render(<QuestionCard question={ready} onAnswer={vi.fn()} />)
+  expect(screen.getByRole('button', { name: 'Take in' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeVisible()
+})
+
+test('More and the menu: no number before Settings are read; off with why in a chat whose teams are run by their leads', async () => {
+  const lead = { id: 'Lead', name: 'Lead', tools: ['spawn_agent'] } as unknown as Role
+  const team = (id: string, name: string) => ({ id, name, lead_on: true }) as unknown as Team
+  const led = convState()
+  led.conversation = {
+    ...led.conversation,
+    project_id: 'p',
+    teams_mode: 'manual',
+    teams: [{ team_id: 'w' }, { team_id: 'd' }] as never,
+  }
+  useApp.setState({ conv: led, projectId: 'p', roles: [lead], teams: [team('w', 'Web app'), team('d', 'Docs')] })
+  const { ChatPanel } = await import('./ChatPanel')
+  render(<ChatPanel />)
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  expect(screen.getByRole('button', { name: 'Candidates' })).toHaveAttribute(
+    'title',
+    'Candidates are not yet for a chat whose teams are run by their leads (Web app, Docs): each lead will open its own team’s - that comes next',
+  )
+  const box = screen.getByLabelText('Message')
+  await userEvent.type(box, '/cand')
+  expect(hint('candidates')).toHaveTextContent('Settings › Limits and money says how many at most')
+  expect(hint('candidates')).not.toHaveTextContent(/at most \d/)
+})
+
+test('a /candidates message the server refuses (a chat with no folder) is said over the box and kept in it', async () => {
+  const send = vi
+    .fn()
+    .mockRejectedValue(new ApiError(422, 'Candidates need a project folder: each works in a copy of it'))
+  useApp.setState({ send, conv: convState(), projectId: 'p' })
+  const { ChatPanel } = await import('./ChatPanel')
+  render(<ChatPanel />)
+  const box = screen.getByLabelText('Message')
+  await userEvent.type(box, '/candidates fix it{Enter}')
+  expect(await screen.findByText('Candidates need a project folder: each works in a copy of it')).toBeVisible()
+  expect(box).toHaveValue('/candidates fix it')
 })

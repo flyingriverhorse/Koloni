@@ -11488,6 +11488,8 @@ export interface components {
             own_check: boolean;
             /** Round */
             round: number;
+            /** Rounds */
+            rounds?: number | null;
             /** Scores */
             scores?: string | null;
             /**

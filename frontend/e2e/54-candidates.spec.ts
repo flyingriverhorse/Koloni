@@ -45,16 +45,19 @@ for (const theme of ['light', 'dark'] as const)
     const card = chat.locator('.cmd-approval').filter({ hasText: 'Which candidate' })
     await expect(card).toBeVisible({ timeout: 40_000 })
     await expect(card).toContainText('Candidates: Try it 2 ways')
+    // The line over the box and the canvas's frame say what runs.
+    await expect(chat.locator('.composer-status')).toContainText('Candidates · 2 × Coder')
+    await expect(page.locator('.react-flow__node-team').filter({ hasText: 'Candidates' })).toHaveCount(1)
     await expect(page.locator('.react-flow__node-agent').filter({ hasText: /^Coder 2/ })).toHaveCount(1)
     expect(existsSync(FILE)).toBe(false)
     expect((await card.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     if (process.env.KOLONI_SHOTS) await shot(card, `54-candidates-pick-${theme}`)
     await card.getByRole('button', { name: /^Coder 2/ }).click()
 
-    // Teams' work is ready: Take in - no Ask for changes on a message's Candidates.
+    // Teams' work is ready: Take in - or Ask for changes, which opens the candidates again.
     const ready = chat.locator('.cmd-approval').filter({ hasText: "Teams' work is ready" })
     await expect(ready).toBeVisible({ timeout: 40_000 })
-    await expect(ready.getByRole('button', { name: 'Ask for changes' })).toHaveCount(0)
+    await expect(ready.getByRole('button', { name: 'Ask for changes' })).toBeVisible()
     expect((await ready.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     if (process.env.KOLONI_SHOTS) await shot(ready, `54-candidates-ready-${theme}`)
     await ready.getByRole('button', { name: 'Take in' }).click()

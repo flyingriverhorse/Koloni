@@ -87,7 +87,7 @@ interface Props {
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
   unseen?: string | null
   /** A message's Candidates (`/candidates`, `/evolve`, More): why not here (null: they may be asked for), Settings' bounds. */
-  candidates?: { off: string | null; most: number; rounds: number }
+  candidates?: { off: string | null; most: number | null; rounds: number | null }
   /** The Workspace window's button, at the end of the model's line (slice 42d). */
   workspace?: ReactNode
   /** What waits for you outside this chat (tek-ev §1): its count under the box, and what opens Ready for you. */
@@ -244,7 +244,7 @@ export function Composer({
     const content = role
       ? `Ask a sub-agent in the ${role.name} role to do this:${/^(```|~~~)/.test(task) ? '\n' : ' '}${task}`
       : draft.trim()
-    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now)
+    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
@@ -454,9 +454,8 @@ function useSave(conv: ConvState | null) {
  * A message's Candidates (`/candidates`, `/evolve`): a number the server would refuse, said here and nothing sent; and
  * whether it goes into the turn at work - never: Candidates start a turn of their own.
  */
-function wishIn(content: string, most: number, now: boolean) {
-  const wish = candidatesArgs(content)
-  return { wrong: candidatesWrong(wish, most), into: now && !wish }
+function wishIn(content: string, most: number | null, now: boolean, files: number) {
+  return { wrong: candidatesWrong(content, most, files), into: now && !candidatesArgs(content) }
 }
 
 /** Words or files to send, and nothing on its way (a send, a file going up, a video's frames). */
