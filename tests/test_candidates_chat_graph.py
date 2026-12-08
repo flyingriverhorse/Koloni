@@ -5,7 +5,8 @@ session."""
 import pytest
 from sqlalchemy import inspect
 
-from app.db.models import Run
+from app.agent import AgentRunner
+from app.db.models import ConversationTeam, Run, Team
 from app.shapes.schemas import ChatTeamOut
 from app.shapes.schemas_at_work import CandidatesWish
 from app.teams import candidates_chat, recipe_run
@@ -102,3 +103,13 @@ def test_a_turn_that_ends_late_never_takes_the_next_ones_candidates(make_client)
     runner._wish_ends("b" * 32, "c1")
     assert runner._wish_turns == {} and "b" * 32 not in runner._picked
     session.close()
+
+
+@pytest.mark.parametrize(("kind", "rounds"), [("evolve", 4), ("evolve", 6), ("candidates", None)])
+def test_the_strip_says_an_evolves_rounds_in_all(kind, rounds):
+    """Any Evolve's - a recipe's step with a loop to itself too: its loop's rounds and the first."""
+    graph = candidates_chat.graph_of("Coder", 3, kind, rounds or 4)
+    row = ConversationTeam(state={})
+    state = recipe_run.begin(graph, "r", "Tries", lambda s: [("Coder",)])
+    AgentRunner._save_row(row, Team(name="Web app"), state)
+    assert row.state["steps"][0]["rounds"] == rounds

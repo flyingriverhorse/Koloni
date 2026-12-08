@@ -188,6 +188,7 @@ def test_evolve_rounds_come_from_settings_and_go_round_while_under_the_target(
     state = drawn(snap, run_id)
     assert (state["status"], state["team"], state["recipe"]) == ("in", "Evolve", "Evolve"), state
     assert state["steps"][0]["name"] == "Evolve it" and state["steps"][0]["round"] == 1
+    assert state["steps"][0]["rounds"] == 2  # (in all: the page says "Round 2 of 2")
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 90
     graph = held(client, run_id)["graph"]
     assert graph["loops"] == [{"from": "try", "to": "try", "rounds": 1}]
