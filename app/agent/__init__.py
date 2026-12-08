@@ -6571,7 +6571,7 @@ class AgentRunner(
         """The chat's rows this agent runs in this turn (`_runs_it`)."""
         return [
             (row, team)
-            for row, team, lead in self._rows(session, ctx.cid)
+            for row, team, lead in self._rows_here(session, ctx)
             if self._runs_it(ctx, lead, self._live_state(row, ctx.run_id))
         ]
 

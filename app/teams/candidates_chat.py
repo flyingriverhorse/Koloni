@@ -54,6 +54,7 @@ WAYS_TWICE = "Candidates are open in this turn already: open {role} with spawn_a
 WAYS_BOUNDS = "ways is 2 to {most} (Settings › Limits)"
 WAYS_WRONG = "these candidates cannot run: {why} - give ways with a role that can"
 USERS_NUMBER = "The user asked for {n}: {n} are opened. "
+SETTINGS_NOW = "Settings › Limits allows {n} now: {n} are opened. "
 # The step not opened when the turn would end (`_not_run`): what to open.
 OPEN_WITH_WAYS = "the role the task needs, with ways (the user asked for candidates),"
 NO_PICK_HERE = "this message is the user's Candidates: open the role with spawn_agent and ways"

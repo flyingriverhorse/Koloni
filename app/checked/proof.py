@@ -916,11 +916,11 @@ def _rewritten_after(
 def after_change_of(session: Session, conversation: Conversation, run: Run | None = None) -> str:
     """The After a change in force for a turn of this chat: Settings' ("check", "tests", "nothing")
     unless the chat says otherwise - "off" (its switch off: nothing checked), or on: Settings', or
-    Test and review where that is Nothing. A recipe's turn (`run.teams`) follows Settings, never the
-    chat's switch (`checks_of` reads its recipe's own). A chat with no folder counts as Nothing (it
-    has no tests): only its switch on gives it Test and review."""
+    Test and review where that is Nothing. A recipe's turn (`run.teams`, not a message's Candidates:
+    no recipe of the user's, "wish") follows Settings, never the chat's switch. A chat with no
+    folder counts as Nothing (it has no tests): only its switch on gives it Test and review."""
     own = app_settings(session).after_change if conversation.project_id else "nothing"
-    if run is not None and run.teams:
+    if run is not None and any("wish" not in one for one in run.teams or []):
         return own
     if conversation.after_change == "off":
         return "off"

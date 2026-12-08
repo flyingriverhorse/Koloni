@@ -37,7 +37,7 @@ from app.shapes.schemas import RecipeGraph, RecipeStep, WhoCandidates
 from app.shell.commands import web_off_reason
 from app.teams import candidates_chat, evolve, recipe_run
 from app.teams.recipes import problems
-from app.teams.roles import effective_tools, find_agent_role
+from app.teams.roles import closed, effective_tools, find_agent_role
 from app.teams.team import quoted, would_run
 from app.toolbox.tools import ToolError
 from app.workspace import copies
@@ -594,8 +594,13 @@ class CandidatesMixin:
             role = find_agent_role(session, asked)
             if role is None:  # (as `problems` says it - a name the step could not even hold)
                 raise ToolError(candidates_chat.WAYS_WRONG.format(why=f"“{asked}” is no role here"))
+            # The chat's teams hold the role as in a plain turn: the wish is no way round them.
+            if shut := closed(role, self._door(session, ctx), self._names_past(session, ctx)):
+                raise ToolError(candidates_chat.WAYS_WRONG.format(why=shut))
+            # The user's number, held to Settings as they stand now (it may be lower than at send).
+            most = min(wanted, settings.candidates_most) if wanted else ways
             graph = candidates_chat.graph_of(
-                role.name, wanted or ways, one["wish"]["kind"], settings.evolve_rounds
+                role.name, most, one["wish"]["kind"], settings.evolve_rounds
             )
             wrong = [found["msg"] for found in problems(session, graph, self.providers)] + (
                 [] if role.enabled else [f"{graph.steps[0].name}: no role that is on to open"]
@@ -604,8 +609,15 @@ class CandidatesMixin:
                 raise ToolError(candidates_chat.WAYS_WRONG.format(why="; ".join(wrong)))
             candidates_chat.keep_graph(session, ctx.run_id, graph, message_id)
             session.commit()
-        if wanted is not None and wanted != ways:
-            self._ways_said[call_id] = (ctx.run_id, candidates_chat.USERS_NUMBER.format(n=wanted))
+        said = (
+            candidates_chat.SETTINGS_NOW.format(n=most)
+            if wanted and most < wanted
+            else candidates_chat.USERS_NUMBER.format(n=most)
+            if wanted and wanted != ways
+            else ""
+        )
+        if said:
+            self._ways_said[call_id] = (ctx.run_id, said)
         return rest
 
     def _candidates_at(

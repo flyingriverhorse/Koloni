@@ -306,6 +306,17 @@ class ChatRowsMixin:
         if candidates_chat.wish_of(run := session.get(Run, run_id)):
             self.bus.emit(cid, run_id, "run.updated", run_out(run))
 
+    def _rows_here(
+        self: "AgentRunner", session, ctx: Ctx
+    ) -> list[tuple[ConversationTeam, Team, Role | None]]:
+        """`_rows` for this agent's turn: a Candidates row only in the turn whose message asked
+        for it - never run by another turn of the chat, whatever `_wish_turns` holds."""
+        return [
+            one
+            for one in self._rows(session, ctx.cid)
+            if one[0].team_id != CANDIDATES_TEAM or one[0].id == ctx.run_id
+        ]
+
     def _rows_of_turn(
         self: "AgentRunner", session, cid: str, run_id: str
     ) -> list[tuple[ConversationTeam, Team, Role | None]]:

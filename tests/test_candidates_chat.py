@@ -366,7 +366,8 @@ def test_a_role_off_or_not_here_is_refused_with_problems_words(make_client, wait
     assert said["nobody"] == "error: " + candidates_chat.WAYS_WRONG.format(
         why="“Nobody” is no role here"
     )
-    assert "Try it 2 ways: no role that is on to open" in said["off"], said["off"]
+    # (as a plain turn says it: the door's own words)
+    assert "the Tester role is off: it is opened only when the user names it" in said["off"]
     assert not [a for a in snap["agents"] if a["depth"] > 0]
     assert not held(client, run_id).get("graph")  # (refused: `ways` may be given again)
 
