@@ -449,16 +449,6 @@ def test_a_level_that_is_none_of_the_three_is_refused(make_client, project_dir, 
     nothing_in(client, cid, model)
 
 
-def test_a_comparison_into_a_chat_above_the_level_shown_starts_nothing(make_client, project_dir):
-    client, model = make_client([])
-    cid = chat_at(client, project_dir, "full_auto")
-    sides = [{"provider_id": "a"}, {"provider_id": "b"}]
-    body = {"content": "hello", "sides": sides, "shown_level": "ask"}
-    started = client.post(f"/api/conversations/{cid}/compare", json=body, headers=OWN)
-    assert (started.status_code, started.json()["detail"]) == (409, ABOVE)
-    nothing_in(client, cid, model)
-
-
 def test_a_plan_approved_in_a_chat_raised_since_starts_no_work(make_client, wait_run, project_dir):
     client, model = make_client([text(PLAN)])
     cid = chat_at(client, project_dir, "ask")

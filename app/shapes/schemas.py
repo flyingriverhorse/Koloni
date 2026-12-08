@@ -614,31 +614,6 @@ class RunOut(Out):
     po: PoOut | None = None
 
 
-class CompareSideIn(BaseModel):
-    provider_id: str
-    # None: the provider's default model.
-    model_id: str | None = None
-
-
-class CompareIn(BaseModel):
-    """Ask the same message of two models side by side: exactly two `sides`."""
-
-    content: str
-    sides: list[CompareSideIn] = Field(min_length=2, max_length=2)
-    # The topic it goes on with, as a message's (`MessageIn`).
-    topic_id: str | None = None
-    new_topic: bool = False
-    # The user's word to start both sides though KOLONİ is over this month's budget.
-    over_budget: bool = False
-    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
-    shown_level: PermissionMode | None = None
-
-
-class CompareStarted(BaseModel):
-    compare_id: str
-    run_ids: list[str]
-
-
 class CompareChoice(BaseModel):
     run_id: str
 

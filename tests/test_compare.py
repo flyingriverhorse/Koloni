@@ -6,19 +6,19 @@ the backlog."""
 import asyncio
 import threading
 import time
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from app.api import compares
 from app.api.compares import cost_of
-from app.config import load_settings
 from app.db.models import BacklogTask, Compare
-from app.main import create_app
-from tests.fakes import ScriptedModel
-from tests.keyed import TestClient
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_compare_scenarios import ORIGIN, compared, ready, two  # noqa: F401  (the fixture)
+from tests.test_compare_scenarios import (  # noqa: F401  (the fixture)
+    ORIGIN,
+    compared,
+    ready,
+    seeded,
+    two,
+)
 from tests.test_copy_scenarios import seen
 from tests.test_mcp_scenarios import give, server
 from tests.test_spawn import call, step
@@ -88,29 +88,6 @@ def test_a_sides_changes_wait_for_the_choice_and_a_clash_is_left_to_the_user(two
     )
     assert taken.status_code == 200, taken.text
     assert (project_dir / "hello.py").read_text() == "print('alpha')\n"
-
-
-def test_a_refused_model_or_an_unknown_provider_starts_nothing(two, project_dir):  # noqa: F811
-    client, providers = two([], [])
-    client.patch(
-        f"/api/providers/{providers[1]['id']}",
-        json={"models": [{"name": "beta-1"}], "only_listed": True},
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    url = f"/api/conversations/{cid}/compare"
-    refused = client.post(
-        url,
-        json={
-            "content": "x",
-            "sides": [
-                {"provider_id": providers[0]["id"]},
-                {"provider_id": providers[1]["id"], "model_id": "beta-2"},
-            ],
-        },
-    )
-    assert refused.status_code == 422 and "beta-2 is not one of them" in refused.json()["detail"]
-    assert client.get(f"/api/conversations/{cid}").json()["runs"] == []
 
 
 def test_a_sides_cost_adds_up_the_priced_models_as_the_turns_summary_does():
@@ -239,45 +216,6 @@ def test_a_side_stopped_keeps_nothing_and_the_other_goes_on(two, project_dir):  
     assert client.get(f"/api/conversations/{cid}").json()["merges"] == []
 
 
-def test_a_cli_that_could_write_outside_its_copy_or_needs_full_auto_is_no_side(
-    settings_env, project_dir
-):
-    clients = {
-        "Alpha": ScriptedModel([]),
-        "Native": SimpleNamespace(native=True, own_copy=True),  # as Codex: needs Full auto
-        "Agy": SimpleNamespace(native=True, own_copy=True, sandboxed=False),
-    }
-    app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients=clients)
-    with TestClient(app, base_url="http://127.0.0.1:8790", headers=ORIGIN) as client:
-        ids = {
-            name: client.post(
-                "/api/providers",
-                json={"name": name, "kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"},
-            ).json()["id"]
-            for name in clients
-        }
-        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-
-        def start(name):
-            sides = [{"provider_id": ids["Alpha"]}, {"provider_id": ids[name]}]
-            return client.post(
-                f"/api/conversations/{cid}/compare", json={"content": "x", "sides": sides}
-            )
-
-        asked = start("Native")
-        assert (
-            asked.status_code == 422
-            and "Set the permission level to Full auto" in asked.json()["detail"]
-        )
-        agy = start("Agy")
-        assert (
-            agy.status_code == 422
-            and "cannot work in a side of a comparison" in agy.json()["detail"]
-        )
-        assert client.get(f"/api/conversations/{cid}").json()["runs"] == []
-
-
 def test_the_loser_is_only_thrown_away_where_the_choice_broke_off(two, project_dir):  # noqa: F811
     client, providers = two([write("a.txt", "a\n"), text("a")], [write("b.txt", "b\n"), text("b")])
     cid, started = compared(client, project_dir, providers)
@@ -322,23 +260,6 @@ def started_in(client, project_dir):
     return pid, cid
 
 
-def test_over_the_budget_a_comparison_waits_for_the_users_word_as_a_message_does(
-    two,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    client, providers = two([text("a")], [text("b")])
-    monkeypatch.setattr(compares, "over_budget", lambda session, **_: "over this month's budget")
-    _pid, cid = started_in(client, project_dir)
-    body = {"content": "x", "sides": [{"provider_id": p["id"]} for p in providers]}
-    refused = client.post(f"/api/conversations/{cid}/compare", json=body)
-    assert refused.status_code == 409 and "budget" in refused.json()["detail"]
-    assert client.get(f"/api/conversations/{cid}").json()["runs"] == []
-    going = client.post(f"/api/conversations/{cid}/compare", json={**body, "over_budget": True})
-    assert going.status_code == 201, going.text
-    ready(client, going.json()["compare_id"])
-
-
 def test_a_comparison_in_a_tasks_conversation_leaves_the_backlog_as_it_was(two, project_dir):  # noqa: F811
     client, providers = two([text("a")], [text("b")])
     runner = client.app.state.runner
@@ -352,42 +273,11 @@ def test_a_comparison_in_a_tasks_conversation_leaves_the_backlog_as_it_was(two, 
         task = session.get_one(BacklogTask, doing)
         task.status, task.conversation_id = "doing", cid
         session.commit()
-    body = {"content": "x", "sides": [{"provider_id": p["id"]} for p in providers]}
-    started = client.post(f"/api/conversations/{cid}/compare", json=body)
-    assert started.status_code == 201, started.text
-    ready(client, started.json()["compare_id"])
+    ready(client, seeded(client, cid, providers, "x")["compare_id"])
     tasks = {t["id"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
     assert (tasks[doing]["status"], tasks[doing]["conversation_id"]) == ("doing", cid)
     assert (tasks[todo]["status"], tasks[todo]["conversation_id"]) == ("todo", None)
     runner._assess.assert_not_awaited()
-
-
-def test_a_comparison_goes_on_with_the_topic_the_box_names(two, project_dir):  # noqa: F811
-    client, providers = two(
-        [text("a"), text("a2"), text("a3")], [text("b"), text("b2"), text("b3")]
-    )
-    cid, started = compared(client, project_dir, providers, content="first piece")
-    seen = ready(client, started["compare_id"])
-    client.post(
-        f"/api/compares/{started['compare_id']}/choose", json={"run_id": seen["sides"][0]["run_id"]}
-    )
-    first = client.get(f"/api/conversations/{cid}").json()["runs"][0]["topic_id"]
-    sides = [{"provider_id": p["id"]} for p in providers]
-
-    def topic_of(**where):
-        going = client.post(
-            f"/api/conversations/{cid}/compare", json={"content": "more", "sides": sides, **where}
-        )
-        assert going.status_code == 201, going.text
-        done = ready(client, going.json()["compare_id"])
-        client.post(f"/api/compares/{done['id']}/discard")
-        runs = {r["id"]: r for r in client.get(f"/api/conversations/{cid}").json()["runs"]}
-        return {runs[run_id]["topic_id"] for run_id in going.json()["run_ids"]}
-
-    fresh = topic_of(new_topic=True)
-    assert len(fresh) == 1 and first not in fresh  # both sides in one new topic
-    # named: the first one, not the topic the user was last in (the new one)
-    assert topic_of(topic_id=first) == {first}
 
 
 def test_discard_both_while_they_work_stops_them_and_keeps_nothing(two, project_dir):  # noqa: F811

@@ -1372,29 +1372,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{conversation_id}/compare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start
-         * @description The user's own, from the app's page: two models are set to work on their message. 422
-         *     for an empty message or a side that cannot be one; 409 where the chat is above the level the
-         *     box showed, for a chat with no folder, or where KOLONİ is over its monthly budget or a side's
-         *     provider over its limit (unless the request says `over_budget`).
-         */
-        post: operations["start_api_conversations__conversation_id__compare_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations/{conversation_id}/events": {
         parameters: {
             query?: never;
@@ -6899,6 +6876,21 @@ export interface components {
             provider_id: string;
         };
         /**
+         * CandidatesWish
+         * @description The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
+         *     and the models, and how many unless `most` - the user's own number, never changed by it.
+         *     Unknown fields are refused.
+         */
+        CandidatesWish: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "candidates" | "evolve";
+            /** Most */
+            most?: number | null;
+        };
+        /**
          * CatalogueFillIn
          * @description A provider not added yet, as the form has it so far.
          */
@@ -7324,30 +7316,6 @@ export interface components {
             /** Run Id */
             run_id: string;
         };
-        /**
-         * CompareIn
-         * @description Ask the same message of two models side by side: exactly two `sides`.
-         */
-        CompareIn: {
-            /** Content */
-            content: string;
-            /**
-             * New Topic
-             * @default false
-             */
-            new_topic: boolean;
-            /**
-             * Over Budget
-             * @default false
-             */
-            over_budget: boolean;
-            /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
-            /** Sides */
-            sides: components["schemas"]["CompareSideIn"][];
-            /** Topic Id */
-            topic_id?: string | null;
-        };
         /** CompareOut */
         CompareOut: {
             /** Chosen Run Id */
@@ -7363,13 +7331,6 @@ export interface components {
              * @enum {string}
              */
             status: "running" | "ready" | "chosen" | "discarded";
-        };
-        /** CompareSideIn */
-        CompareSideIn: {
-            /** Model Id */
-            model_id?: string | null;
-            /** Provider Id */
-            provider_id: string;
         };
         /** CompareSideOut */
         CompareSideOut: {
@@ -7400,13 +7361,6 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "waiting_approval" | "completed" | "failed" | "cancelled" | "interrupted";
-        };
-        /** CompareStarted */
-        CompareStarted: {
-            /** Compare Id */
-            compare_id: string;
-            /** Run Ids */
-            run_ids: string[];
         };
         /**
          * ConversationIn
@@ -10066,8 +10020,8 @@ export interface components {
         /**
          * MessageIn
          * @description A message the user sends to a chat: its `content` (empty only with attachments) and,
-         *     optionally, a spoken answer, the topic it goes on in, attachments, and whether to send it
-         *     into the turn at work (`now`).
+         *     optionally, a spoken answer, the topic it goes on in, attachments, whether to send it
+         *     into the turn at work (`now`), and the user's wish for candidates (`candidates`).
          */
         MessageIn: {
             /**
@@ -10075,6 +10029,7 @@ export interface components {
              * @default []
              */
             attachments: string[];
+            candidates?: components["schemas"]["CandidatesWish"] | null;
             /** Content */
             content: string;
             /**
@@ -15585,41 +15540,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttachmentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_api_conversations__conversation_id__compare_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CompareIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompareStarted"];
                 };
             };
             /** @description Validation Error */

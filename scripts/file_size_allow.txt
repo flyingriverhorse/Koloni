@@ -15,7 +15,7 @@
 2012 app/memory/__init__.py
 5709 app/llm/model_native.py
 1984 app/checked/proof_kinds.py
-4644 app/shapes/schemas.py
+4619 app/shapes/schemas.py
 1641 app/toolbox/tools.py
 2579 frontend/src/chat/MessageList.test.tsx
 1634 frontend/src/chat/MessageList.tsx

@@ -63,10 +63,15 @@ def test_a_command_is_saved_for_a_project_or_for_all(client, pid, project_dir):
 
 
 @pytest.mark.parametrize(
-    "name", ["new", "stop", "model", "mode", "plan", "compare", "Stop", "has space", ""]
+    "name",
+    ["new", "stop", "model", "mode", "plan", "candidates", "evolve", "Stop", "has space", ""],
 )
 def test_a_name_the_box_uses_or_no_name_is_refused(client, pid, name):
     assert make(client, name=name, description="x", template="x {args}").status_code == 422
+
+
+def test_compare_is_a_name_of_the_users_own_since_the_box_has_none(client, pid):
+    assert make(client, name="compare", description="x", template="x {args}").status_code == 201
 
 
 def test_the_same_name_twice_where_it_would_be_seen_is_refused(client, pid):
