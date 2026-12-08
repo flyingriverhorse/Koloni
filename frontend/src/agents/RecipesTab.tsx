@@ -2,8 +2,10 @@ import {
   Background,
   BackgroundVariant,
   BaseEdge,
+  type ConnectionLineComponentProps,
   type Edge,
   EdgeLabelRenderer,
+  getBezierPath,
   type EdgeProps,
   Handle,
   MarkerType,
@@ -38,7 +40,6 @@ import {
   type End,
   END_NAMES,
   GROUP_HEAD,
-  LOOP_ROOM,
   MARKS,
   START,
   type CandidatesWho,
@@ -52,6 +53,7 @@ import {
   branches,
   changeEnd,
   checksLine,
+  boardBounds,
   boardPlaces,
   checkedEnds,
   combId,
@@ -69,6 +71,7 @@ import {
   loopBack,
   loopCurve,
   loopOf,
+  joined,
   loopTargets,
   nameOf,
   place,
@@ -77,6 +80,7 @@ import {
   setLoop,
   stepRoles,
   summary,
+  takesDrop,
   targets,
   tidy,
   waitFor,
@@ -173,15 +177,37 @@ interface NodeData extends Record<string, unknown> {
   onPick: () => void
 }
 
-/** A group's step's comb: placed inside its group, from its corner. */
-const combGrouped = (graph: RecipeGraph, id: string) => !!graph.steps.find(step => combId(step.id) === id)?.group
-
 /** What no arrow leaves: an end. (The Checks step's way out to the end(s) is the board's own, never dragged from.) */
 const LAST = new Set<NodeData['kind']>(['end'])
 /** A group that goes on once its first branch is done says so on its way out - into the Checks step too, where it ends the recipe. */
 const firstDone = (graph: RecipeGraph, from: string) =>
   graph.groups.some(group => group.id === from && group.wait === 'first')
 const FIRST_DONE = { label: 'first done', labelStyle: { fill: 'var(--text)', fontSize: 'var(--text-meta)' } }
+
+/** A step's or group's sides: a loop back leaves and comes in on the right; a comb's knob is dropped on a step's left. */
+function SideHandles({ step }: { step: boolean }) {
+  return (
+    <>
+      {step && (
+        <Handle
+          type="target"
+          position={Position.Left}
+          id="attach-in"
+          className="recipe-attach-handle"
+          isConnectableStart={false}
+        />
+      )}
+      <Handle
+        type="target"
+        position={Position.Right}
+        id="loop-in"
+        className="recipe-loop-handle"
+        isConnectableStart={false}
+      />
+      <Handle type="source" position={Position.Right} id="loop-out" className="recipe-loop-handle" />
+    </>
+  )
+}
 
 /** A part of the drawing: its name, who does it, and what the server said keeps it from running. One button to choose it. */
 function RecipeNode({ id, data, width, height }: NodeProps<Node<NodeData>>) {
@@ -221,18 +247,7 @@ function RecipeNode({ id, data, width, height }: NodeProps<Node<NodeData>>) {
           />
         </>
       )}
-      {(kind === 'step' || kind === 'group') && (
-        <>
-          <Handle
-            type="target"
-            position={Position.Right}
-            id="loop-in"
-            className="recipe-loop-handle"
-            isConnectableStart={false}
-          />
-          <Handle type="source" position={Position.Right} id="loop-out" className="recipe-loop-handle" />
-        </>
-      )}
+      {(kind === 'step' || kind === 'group') && <SideHandles step={kind === 'step'} />}
       <button type="button" className="recipe-node-open" aria-pressed={data.chosen} onClick={data.onPick}>
         <span className="recipe-node-name">
           {data.title}
@@ -265,6 +280,21 @@ function LoopEdge({ sourceX, sourceY, targetX, targetY, markerEnd, label }: Edge
       </EdgeLabelRenderer>
     </>
   )
+}
+
+/** The line drawn while a handle is dragged: from a comb's knob dashed as its stem, else as React Flow draws it. */
+function DragLine({ fromX, fromY, toX, toY, fromPosition, toPosition, fromHandle }: ConnectionLineComponentProps) {
+  if (fromHandle.id === 'attach-out')
+    return <path className="recipe-stem recipe-drag-line" fill="none" d={`M${fromX},${fromY} L${toX},${toY}`} />
+  const [path] = getBezierPath({
+    sourceX: fromX,
+    sourceY: fromY,
+    sourcePosition: fromPosition,
+    targetX: toX,
+    targetY: toY,
+    targetPosition: toPosition,
+  })
+  return <path className="react-flow__connection-path" fill="none" d={path} />
 }
 
 const NODE_TYPES = { recipe: RecipeNode, comb: RecipeComb }
@@ -342,18 +372,11 @@ function Board(props: BoardProps) {
     ...graph.ends.map(end => end.id),
     CHECKS,
   ]
-  // (The combs left of their steps are in view too; an Evolve's loop to itself is its comb, not a curve right of the parts.)
-  const seen = [
-    ...order,
-    ...graph.steps.map(step => combId(step.id)).filter(id => !!places[id] && !combGrouped(graph, id)),
-  ]
+  // (The combs left of their steps are in view too.)
+  const { ids: seen, left, right, top, bottom } = boardBounds(graph, places)
   const loopsOut = graph.loops.filter(loop => loop.from !== loop.to)
   const width = useStore(state => state.width)
   const height = useStore(state => state.height)
-  const left = Math.min(...seen.map(id => places[id].x))
-  const right = Math.max(...seen.map(id => places[id].x + places[id].w)) + (loopsOut.length ? LOOP_ROOM : 0)
-  const top = Math.min(...seen.map(id => places[id].y))
-  const bottom = Math.max(...seen.map(id => places[id].y + places[id].h))
   // (Its own fit, not React Flow's: that one leaves out a loop's words right of the parts, cut off by a group's wide branches.)
   const zoom = Math.max(MIN_ZOOM, Math.min(1, (width - 2 * PAD) / (right - left), (height - 2 * PAD) / (bottom - top)))
   // The parts, the arrows that lay them out and the board's size: the view is set again only as one of them changes - never
@@ -375,13 +398,13 @@ function Board(props: BoardProps) {
     placed.current = [shape, size]
     void flow.setViewport({ x: (width - (left + right) * zoom) / 2, y: PAD - top * zoom, zoom })
   }, [zoom, left, right, top, width, height, flow, shape, size])
-  // (A loop only back to a part on the way there, as the panel offers: one dropped further down is no loop.)
-  const join = (from: string, to: string, handle: string | null) =>
-    handle !== 'loop-out'
-      ? connect(graph, from, to)
-      : loopTargets(graph, from).includes(to)
-        ? setLoop(graph, from, to)
-        : graph
+  // A connection let go: an arrow, a loop back, or a comb moved by its knob - then still chosen, on its new step.
+  const join = (from: string, to: string, handle: string | null) => {
+    const next = joined(graph, from, to, handle)
+    if (next === graph) return
+    onChange(next)
+    if (handle === 'attach-out') onChoose(combId(to))
+  }
   const data = (id: string): NodeData => {
     if (id === CHECKS)
       return {
@@ -533,7 +556,14 @@ function Board(props: BoardProps) {
         onChange(moved)
       }}
       // A handle dragged to another part: an arrow, or from the right side a loop back.
-      onConnect={({ source, target, sourceHandle }) => onChange(join(source, target, sourceHandle))}
+      onConnect={({ source, target, sourceHandle }) => join(source, target, sourceHandle)}
+      // A knob's drop only on a step that takes what is attached; other connections as before.
+      isValidConnection={one =>
+        one.sourceHandle === 'attach-out'
+          ? one.targetHandle === 'attach-in' && takesDrop(graph, one.source, one.target)
+          : true
+      }
+      connectionLineComponent={DragLine}
       // Let go anywhere on a part, not only on its handle: the arrow goes to that part (B-85: a drag missed the handle and drew nothing).
       onConnectEnd={(event, state) => {
         if (state.isValid || !state.fromNode || state.fromHandle?.type !== 'source') return
@@ -542,7 +572,7 @@ function Board(props: BoardProps) {
           .elementFromPoint(at.clientX, at.clientY)
           ?.closest('.react-flow__node')
           ?.getAttribute('data-id')
-        if (to && to !== state.fromNode.id) onChange(join(state.fromNode.id, to, state.fromHandle.id ?? null))
+        if (to && to !== state.fromNode.id) join(state.fromNode.id, to, state.fromHandle.id ?? null)
       }}
       // (A node React Flow sees no click on takes no pointer at all: its button would be under the pane.)
       onNodeClick={(_, node) => onChoose(node.id)}

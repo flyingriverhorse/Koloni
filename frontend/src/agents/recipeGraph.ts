@@ -603,7 +603,9 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   for (const row of lines) {
     const sizes = row.map(size)
     const width = sizes.reduce((sum, one) => sum + one.w, 0) + GAP * (row.length - 1)
-    let x = -width / 2
+    // Centred on its parts' own span: the first part's comb hangs out to its left, so a step keeps its column with one or
+    // without (the others' combs take their room between parts).
+    let x = -(width - lead(row[0])) / 2 - lead(row[0])
     row.forEach((id, at) => {
       // (The step itself at its box's right: its comb is placed from it, below.)
       places[id] = { x: x + lead(id), y, w: sizes[at].w - lead(id), h: sizes[at].h }
@@ -776,4 +778,43 @@ export function checksPlace(graph: RecipeGraph, places: Record<string, Place>): 
   ]
   const y = Math.max(...parts.map(id => places[id].y + places[id].h)) + 28
   return { x, y, w: STEP_W, h: STEP_H }
+}
+
+/** What the board keeps in view: every part, the Checks step and each comb outside a group (a group's are inside it). */
+export function boardBounds(graph: RecipeGraph, places: Record<string, Place>) {
+  const ids = [
+    START,
+    ...graph.steps.filter(step => !step.group).map(step => step.id),
+    ...graph.groups.map(group => group.id),
+    ...graph.ends.map(end => end.id),
+    CHECKS,
+    ...graph.steps.filter(step => !step.group && places[combId(step.id)]).map(step => combId(step.id)),
+  ].filter(id => places[id])
+  // (An Evolve's loop to itself is its comb: only a loop between two parts curves out to the right, its words beside it.)
+  const out = graph.loops.some(loop => loop.from !== loop.to)
+  return {
+    ids,
+    left: Math.min(...ids.map(id => places[id].x)),
+    right: Math.max(...ids.map(id => places[id].x + places[id].w)) + (out ? LOOP_ROOM : 0),
+    top: Math.min(...ids.map(id => places[id].y)),
+    bottom: Math.max(...ids.map(id => places[id].y + places[id].h)),
+  }
+}
+
+/** A connection let go on the board: an arrow, from the right side a loop back (only to a part on the way there), from a comb's
+ * knob its Candidates or Evolve moved onto that step. Anything else, the graph as it was. */
+export function joined(graph: RecipeGraph, from: string, to: string, handle: string | null): RecipeGraph {
+  if (handle === 'attach-out') {
+    const step = combStep(from)
+    return step ? moveAttached(graph, step, to) : graph
+  }
+  if (handle !== 'loop-out') return connect(graph, from, to)
+  return loopTargets(graph, from).includes(to) ? setLoop(graph, from, to) : graph
+}
+
+/** Whether a knob's drop may end on that step: one that takes what is attached, asked with it taken off where it is. */
+export function takesDrop(graph: RecipeGraph, from: string, to: string): boolean {
+  const step = combStep(from)
+  const was = step ? attachedOf(graph, step) : null
+  return !!step && !!was && step !== to && attachWhy(detach(graph, step), to, was.kind) === null
 }

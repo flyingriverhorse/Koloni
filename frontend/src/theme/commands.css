@@ -1803,6 +1803,12 @@ button.recipe-attached {
   transform: translate(0, -50%);
 }
 
+/* Where a comb's knob is dropped, a step's left side: unseen, the knob over it. */
+.react-flow__handle.recipe-attach-handle {
+  opacity: 0;
+  transform: translate(0, -50%);
+}
+
 /* A group's fork and join points (B-374): unseen, and never over its way out, which is dragged from. */
 .react-flow__handle.recipe-branch-handle {
   opacity: 0;

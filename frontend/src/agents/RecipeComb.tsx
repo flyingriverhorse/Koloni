@@ -87,8 +87,15 @@ export function RecipeComb({ id, data, width, height }: NodeProps<Node<CombData>
           ✕
         </button>
       )}
-      {/* shortcut: the knob is drawn and joined, not dragged yet; moving it by the knob comes with its drop on a step. */}
-      <Handle type="source" position={Position.Right} id="attach-out" className="recipe-knob" isConnectable={false} />
+      {/* The knob: dragged onto another step, what is attached moves there (not on a ready recipe). */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="attach-out"
+        className="recipe-knob"
+        isConnectable={!data.readOnly}
+        title={data.readOnly ? undefined : 'Drag to another step'}
+      />
     </div>
   )
 }

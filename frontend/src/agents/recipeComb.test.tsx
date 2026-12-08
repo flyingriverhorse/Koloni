@@ -3,7 +3,19 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { Recipe, RecipeGraph, Recipes, Role } from '../api/types'
 import { CELL_GAP, combShape, combSize, plateWords } from './combGeometry'
-import { attach, boardPlaces, combId, place, STEP_H, STEP_W, START } from './recipeGraph'
+import {
+  attach,
+  boardBounds,
+  boardPlaces,
+  combId,
+  joined,
+  moveAttached,
+  place,
+  STEP_H,
+  STEP_W,
+  START,
+  takesDrop,
+} from './recipeGraph'
 import { type RecipeActions, RecipesTab } from './RecipesTab'
 
 beforeEach(() => {
@@ -181,7 +193,7 @@ test('a ready recipe’s comb opens its panel; no ✕, and Delete takes nothing 
   expect(comb(/^Evolve on Try it/)).toBeInTheDocument()
 })
 
-test('the layout gives the comb its room: beside another part in a row, inside a group, at the board’s left edge; a dragged step takes it along', () => {
+test('the layout gives the comb its room: a step keeps its column, its comb hanging left and kept in view; beside another part in a row; inside a group; a dragged step takes it along', () => {
   const plain = boardPlaces(ROW)
   const tried = attach(ROW, 'b', 'candidates', 4)
   const five = {
@@ -204,8 +216,16 @@ test('the layout gives the comb its room: beside another part in a row, inside a
   expect([comb1.x, comb1.x + comb1.w]).toEqual([12, inGroup.g1.x])
   expect(inGroup.g2.x).toBeGreaterThanOrEqual(inGroup.g1.x + STEP_W + 34)
   // At the board's left edge: the leftmost thing drawn is the comb of the step furthest left.
-  const left = boardPlaces(attach(ROW, 'a', 'candidates', 4))
-  expect(Math.min(...Object.values(left).map(one => one.x))).toBe(left[combId('a')].x)
+  // The row's first step keeps its place: its comb hangs out to its left, and the board keeps it in view.
+  const lone = attach(ROW, 'a', 'candidates', 4)
+  const left = boardPlaces(lone)
+  expect([left.a.x, left.b.x, left[START].x]).toEqual([plain.a.x, plain.b.x, plain[START].x])
+  expect(left[combId('a')].x + left[combId('a')].w).toBe(left.a.x)
+  expect(boardBounds(lone, left).left).toBe(left[combId('a')].x)
+  expect(boardBounds(lone, left).ids).toContain(combId('a'))
+  const alone = { ...ROW, steps: ROW.steps.slice(0, 1), arrows: ROW.arrows.slice(0, 1), groups: [] }
+  const under = boardPlaces(attach(alone, 'a', 'evolve', 4))
+  expect(under.a.x + STEP_W / 2).toBe(under[START].x + under[START].w / 2)
   const dragged = boardPlaces(place(five, 'b', { x: 600, y: 300 }))
   expect(dragged[combId('b')]).toEqual({ x: 600 - w, y: 300 + STEP_H / 2 - h / 2, w, h })
   expect(boardPlaces(ROW)[combId('a')]).toBeUndefined()
@@ -232,4 +252,26 @@ test('an Evolve’s loop to itself is drawn as its comb: no loop edge; a loop be
   draw([recipe('Looped', looped)])
   await vi.waitFor(() => expect(document.querySelectorAll('.react-flow__edge.recipe-loop')).toHaveLength(1))
   expect(document.querySelector('.recipe-loop-label')).toHaveTextContent('back, at most 2 rounds')
+})
+
+test('a comb’s knob dropped on another step moves it there; on a step that cannot take it, or nothing, no change; a ready recipe’s knob is inert', () => {
+  const tried = attach(ROW, 'a', 'evolve', 4)
+  const moved = joined(tried, combId('a'), 'b', 'attach-out')
+  expect(moved).toStrictEqual(moveAttached(tried, 'a', 'b'))
+  expect(moved.loops).toStrictEqual([{ from: 'b', to: 'b', rounds: 3 }])
+  expect([takesDrop(tried, combId('a'), 'b'), takesDrop(tried, combId('a'), 'a')]).toEqual([true, false])
+  // An Evolve into a group, onto the group itself or onto no step: refused, as moved by the panel's On step.
+  for (const to of ['g1', 'g', 'end', 'nothing']) {
+    expect(takesDrop(tried, combId('a'), to)).toBe(false)
+    expect(joined(tried, combId('a'), to, 'attach-out')).toBe(tried)
+  }
+  expect(joined(tried, 'a', 'b', 'attach-out')).toBe(tried)
+  draw([recipe('Rounds', EVOLVE), recipe('Ready', EVOLVE, true)])
+  const knob = () => document.querySelector('.recipe-knob') as HTMLElement
+  expect(knob()).toHaveClass('connectable')
+  expect(knob()).toHaveAttribute('title', 'Drag to another step')
+  expect(document.querySelector('[data-handleid="attach-in"][data-nodeid="try"]')).not.toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^Ready/ }))
+  expect(knob()).not.toHaveClass('connectable')
+  expect(knob()).not.toHaveAttribute('title')
 })
