@@ -2902,14 +2902,14 @@ class RecipeOut(BaseModel):
 
 
 class RecipeWriter(BaseModel):
-    # Why "Or write it" cannot ask a model now; None: it can.
-    why: str | None
-    # Whom it asks first ("Balanced: Local · qwen3"); None where it cannot ask.
-    asks: str | None = None
+    why: str | None  # why "Or write it" cannot ask a model now; None: it can
+    asks: str | None = None  # whom it asks first ("Balanced: Local · qwen3"); None: it cannot
 
 
 class RecipesOut(BaseModel):
     recipes: list[RecipeOut]
+    # The ready recipes not here now (deleted): "Bring back the ready recipes" puts them back.
+    ready_gone: list[str] = []
     # The folder's recipe files that are not read, each with why.
     broken: list[str]
     writer: RecipeWriter

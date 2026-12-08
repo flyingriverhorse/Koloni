@@ -1,7 +1,8 @@
 # Recipe cookbook
 
-The ready recipes KOLONİ comes with. Ready recipes cannot be changed; press **Copy it** on the Recipes tab
-to make your own from one. "Review" means the step is done only when it has no findings. An **in** end
+The ready recipes KOLONİ comes with. Ready recipes cannot be changed, but can be deleted and brought back
+([Deleting a recipe](recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)); press **Copy it** on
+the Recipes tab to make your own from one. "Review" means the step is done only when it has no findings. An **in** end
 takes the work into the project (on the **Teams' work is ready** card); a **report** end tells you what was
 found. **Agents** is how many agents a run opens, as the Recipes tab counts them: the fewest where no
 review finds a problem, the most where every loop goes back all its rounds. The Orchestrator and what

@@ -21,6 +21,14 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Added
+
+- **Recipes**: every recipe can be deleted on the Recipes tab, the ready ones too - **Delete** over the board asks again first and names the teams that lose their default recipe ("Delete Feature? Web app will have no default recipe. You can bring it back under the list."). A turn running by it finishes as it started, and a chat that ran by it still shows what ran. **Bring back the ready recipes**, under the list while one is missing, puts back each ready recipe drawn as today's KOLONİ draws it, and gives Web app, Quality and Docs their own default again where they have none; it never changes a recipe that is there ([docs](docs/agents/recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)).
+
+### Changed
+
+- **Recipes**: a ready recipe is still copied, never changed, but deleting one is no longer refused; Delete is a button now, not a small link ([docs](docs/agents/recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)).
+
 ### Fixed
 
 - **Recipes**: the board drew the locked **Checks** step and an end not joined yet on top of each other - a new recipe after **+ Ask me** with nothing chosen showed "Checks" and "Ask me, then in" in one spot, their words over each other; now the Checks step has its own row and an end no arrow comes to yet is drawn under it, where the recipe will end; nor is it drawn on steps whose arrows go round with nothing leading to them, nor - before any end - on a side branch that goes on to the last step: it stands below every part ([docs](docs/agents/recipes.md#the-checks-step)).

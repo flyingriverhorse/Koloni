@@ -4586,6 +4586,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recipes/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back Ready
+         * @description Bring back each ready recipe whose name is free, drawn as today; the names (none: nothing
+         *     was missing).
+         */
+        post: operations["bring_back_ready_api_recipes_ready_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recipes/{recipe_id}": {
         parameters: {
             query?: never;
@@ -4603,7 +4624,11 @@ export interface paths {
         post?: never;
         /**
          * Delete Recipe
-         * @description Delete a saved recipe; no team or chat keeps it as its recipe.
+         * @description Delete a saved recipe, a ready one too (`bring_back` puts it back); no team or chat keeps
+         *     it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
+         *     shortcut: a project's New chats' teams and an away night's job still name it and quietly run
+         *     the team's default; say so on the Project page and the night's card once a user is caught out
+         *     by it.
          */
         delete: operations["delete_recipe_api_recipes__recipe_id__delete"];
         options?: never;
@@ -11555,6 +11580,11 @@ export interface components {
         RecipesOut: {
             /** Broken */
             broken: string[];
+            /**
+             * Ready Gone
+             * @default []
+             */
+            ready_gone: string[];
             /** Recipes */
             recipes: components["schemas"]["RecipeOut"][];
             writer: components["schemas"]["RecipeWriter"];
@@ -20988,6 +21018,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_ready_api_recipes_ready_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };

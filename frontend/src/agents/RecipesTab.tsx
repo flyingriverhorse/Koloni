@@ -80,7 +80,9 @@ import {
   waitFor,
 } from './recipeGraph'
 import { FIX_ROUNDS } from '../shell/sections/AfterChange'
+import { BringBack } from './BringBack'
 import { cannotOf } from './chart'
+import { RecipeHead } from './RecipeHead'
 import { Cannot } from './roleParts'
 
 /** What reads, saves and drafts a recipe (the store's methods, by their names). Each throws ApiError. */
@@ -93,7 +95,10 @@ export interface RecipeActions {
     body: { name: string; graph: RecipeGraph },
     projectId: string | null,
   ) => Promise<Recipe>
+  /** Each deletes or brings back a recipe and reads the teams again: their default recipes change. */
   deleteRecipe: (recipe: Recipe) => Promise<void>
+  /** The ready recipes not here put back, drawn as today: their names. */
+  bringBackRecipes: () => Promise<string[]>
   /** The Lead's model asked once to draw a sentence as a recipe: nothing is saved. */
   draftRecipe: (text: string) => Promise<RecipeDraft>
 }
@@ -1176,11 +1181,12 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
   const [said, setSaid] = useState<string | null>(null)
   const [sentence, setSentence] = useState('')
   const [writing, setWriting] = useState(false)
-  const [deleting, setDeleting] = useState(false)
+  // The recipes deleted here, still listed until the list is read again.
+  const [gone, setGone] = useState<string[]>([])
   // Each recipe opened on a board of its own, seen from its top.
   const [opens, setOpens] = useState(0)
   // The first recipe on the board until one is chosen.
-  const first = recipes[0]
+  const first = recipes.find(recipe => !gone.includes(recipeKey(recipe)))
   const draft = held ?? (first ? opened(first) : null)
   const chosen = held ? picked : first ? recipeKey(first) : null
 
@@ -1192,7 +1198,6 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
     setProblems({})
     setError(null)
     setSaid(saying)
-    setDeleting(false)
     if (anew) setOpens(n => n + 1)
   }
   const readOnly = !!draft?.from?.ready
@@ -1261,7 +1266,12 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
     try {
       await actions.deleteRecipe(recipe)
       reload()
-      if (first) open(opened(first), recipeKey(first), `${recipe.name} deleted.`)
+      // (Never one deleted here: the list still holds them until it is read again.)
+      const left = [...gone, recipeKey(recipe)]
+      const next = recipes.find(one => !left.includes(recipeKey(one)))
+      setGone(left)
+      if (next) open(opened(next), recipeKey(next), `${recipe.name} deleted.`)
+      else setDraft(null)
     } catch (err) {
       setError(errorText(err))
     }
@@ -1300,6 +1310,13 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
           </span>
         </button>
       ))}
+      <BringBack
+        key={opens}
+        list={list}
+        bringBack={() => actions?.bringBackRecipes() ?? Promise.resolve([])}
+        reload={reload}
+        disabled={!actions}
+      />
       <button
         type="button"
         className="agents-add"
@@ -1331,90 +1348,36 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
     </div>
   )
 
-  /** Over the board: its name, where a new one is kept, Delete (said again first), Copy it and Save recipe. */
-  const head = (draft: Draft) => (
-    <div className="recipe-head">
-      <input
-        className="input recipe-name"
-        aria-label="Recipe’s name"
-        maxLength={60}
-        value={draft.name}
-        disabled={readOnly}
-        onChange={e => setDraft({ ...draft, name: e.target.value })}
-      />
-      {draft.from === null && projectId && (
-        <select
-          className="input"
-          aria-label="Where it is kept"
-          value={inFolder ? 'folder' : 'koloni'}
-          onChange={e => setInFolder(e.target.value === 'folder')}
-        >
-          <option value="koloni">Kept in KOLONİ, for every folder</option>
-          <option value="folder">Kept in this folder’s .koloni/recipes (in git)</option>
-        </select>
-      )}
-      <span className="grow" />
-      {/* Said again before it goes (as a team is): a team that runs by it loses its default. */}
-      {draft.from && !draft.from.ready && deleting ? (
-        <span className="agents-new-team">
-          <span>
-            Delete {draft.from.name}?{' '}
-            {draft.from.project_id
-              ? 'Its file in .koloni/recipes goes too.'
-              : 'A team that runs by it will have no default recipe.'}
-          </span>
-          <button
-            type="button"
-            className="btn btn-small btn-danger"
-            onClick={() => draft.from && void deleteIt(draft.from)}
-          >
-            Delete recipe
-          </button>
-          <button type="button" className="btn btn-small" onClick={() => setDeleting(false)}>
-            Cancel
-          </button>
-        </span>
-      ) : (
-        draft.from &&
-        !draft.from.ready && (
-          <button type="button" className="link-btn" onClick={() => setDeleting(true)}>
-            Delete
-          </button>
-        )
-      )}
-      <button
-        type="button"
-        className="btn btn-small"
-        onClick={() =>
-          open(
-            { name: `${draft.name} copy`, graph: draft.graph, from: null },
-            null,
-            readOnly ? 'A copy of a ready recipe: yours to change.' : null,
-          )
-        }
-      >
-        Copy it
-      </button>
-      {!readOnly && (
-        <button type="button" className="btn btn-small btn-primary" disabled={!actions} onClick={() => void save()}>
-          Save recipe
-        </button>
-      )}
-    </div>
-  )
-
   /** The chosen recipe: its head, what was refused, how it stands, the tools and the drawing. */
   const board = () =>
     draft && (
       <>
-        {head(draft)}
+        <RecipeHead
+          key={opens}
+          name={draft.name}
+          from={draft.from}
+          teams={teams}
+          projectId={projectId}
+          inFolder={inFolder}
+          onInFolder={setInFolder}
+          onName={name => setDraft({ ...draft, name })}
+          onDelete={recipe => void deleteIt(recipe)}
+          onCopy={() =>
+            open(
+              { name: `${draft.name} copy`, graph: draft.graph, from: null },
+              null,
+              readOnly ? 'A copy of a ready recipe: yours to change.' : null,
+            )
+          }
+          onSave={actions ? () => void save() : null}
+        />
         {error && (
           <div role="alert" className="alert">
             {error}
           </div>
         )}
         <span role="status" className="muted provider-note recipe-status">
-          {readOnly ? 'A ready recipe: copy it to change it.' : said}
+          {[said, readOnly && 'A ready recipe: copy it to change it.'].filter(Boolean).join(' ')}
         </span>
         {/* The tools hang a new part after the chosen one (inside a chosen group); over the board, never on a part. */}
         <div className="recipe-tools" role="toolbar" aria-label="Draw">

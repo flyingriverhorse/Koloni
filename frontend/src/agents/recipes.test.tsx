@@ -84,13 +84,14 @@ const FEATURE: Recipe = {
     loops: [{ from: 'g', to: 'build', rounds: 2 }],
   },
 }
-const list: Recipes = { recipes: [FEATURE], broken: [], writer: { why: null } }
+const list: Recipes = { recipes: [FEATURE], ready_gone: [], broken: [], writer: { why: null } }
 
 function actions(more: Partial<RecipeActions> = {}): RecipeActions {
   return {
     recipes: vi.fn().mockResolvedValue(list),
     saveRecipe: vi.fn(async (_recipe, body) => ({ id: 'mine', ready: false, project_id: null, file: null, ...body })),
     deleteRecipe: vi.fn().mockResolvedValue(undefined),
+    bringBackRecipes: vi.fn().mockResolvedValue([]),
     draftRecipe: vi.fn(),
     ...more,
   }
@@ -793,12 +794,12 @@ test('steps at the same time: a group from the toolbar, a step moved into it fro
   expect(within(panel()).getByLabelText('At the same time as')).toHaveDisplayValue('no: on its own')
 })
 
-test('a recipe of yours is deleted only once you say so again: a team that ran by it has no default then', async () => {
+test('a recipe of yours is deleted only once you say so again', async () => {
   const mine: Recipe = { ...FEATURE, id: 'mine', name: 'Mine', ready: false }
   const given = draw(actions(), { ...list, recipes: [FEATURE, mine] })
   fireEvent.click(screen.getByRole('button', { name: /^Mine/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-  expect(screen.getByText(/Delete Mine\? A team that runs by it will have no default recipe/)).toBeVisible()
+  expect(screen.getByText('Delete Mine?')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(given.deleteRecipe).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -966,7 +967,7 @@ test('a list not read says why, with nothing drawn and no part; with nothing to 
   expect(screen.getByRole('button', { name: 'Save recipe' })).toBeDisabled()
 })
 
-test('whose each recipe is; a ready one says so with no Delete; its copy may be kept in the folder and its Loop back waits for a part before; a folder’s says its file goes; Make it a recipe waits', async () => {
+test('whose each recipe is; a ready one says so, with Delete but no Save; its copy may be kept in the folder and its Loop back waits for a part before; a folder’s says its file goes; Make it a recipe waits', async () => {
   // (How many agents a run opens, as the server counted the drawing: the fewest–the most; none where it could not count.)
   const ready: Recipe = { ...FEATURE, agents: { least: 3, most: 9 } }
   const mine: Recipe = { ...FEATURE, id: 'mine', name: 'Mine', ready: false, agents: { least: 1, most: 1 } }
@@ -996,6 +997,7 @@ test('whose each recipe is; a ready one says so with no Delete; its copy may be 
       teams={teams}
       list={{
         recipes: [ready, mine, folder],
+        ready_gone: [],
         broken: ['bad.json: not a recipe'],
         writer: { why: null, asks: 'Balanced: Fast · deep' },
       }}
@@ -1021,7 +1023,9 @@ test('whose each recipe is; a ready one says so with no Delete; its copy may be 
     ),
   ).toHaveClass('muted', 'recipe-note')
   expect(screen.getByRole('status')).toHaveTextContent(/^A ready recipe: copy it to change it\.$/)
-  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Save recipe' })).toBeNull()
+  expect(screen.getByLabelText('Recipe’s name')).toBeDisabled()
   expect(screen.queryByLabelText('Where it is kept')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Copy it' }))
   expect(screen.getByRole('status')).toHaveTextContent(/^A copy of a ready recipe: yours to change\.$/)

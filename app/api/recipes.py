@@ -1,7 +1,7 @@
-"""Recipes: KOLONİ's own, the three ready ones among them, and a folder's own in its
+"""Recipes: KOLONİ's own, the ready ones among them, and a folder's own in its
 `.koloni/recipes/`. Each is saved only when it can run (`app.recipes.problems`), only from the
-app's own page; a ready one is copied, never changed. "Or write it" asks a balanced model (else
-the Lead's) once for a draft and saves nothing."""
+app's own page; a ready one is copied, never changed, and may be deleted and brought back.
+"Or write it" asks a balanced model (else the Lead's) once for a draft and saves nothing."""
 
 from pathlib import Path as FsPath
 from time import monotonic
@@ -89,7 +89,8 @@ def _checked(session: Session, body: RecipeIn, request: Request) -> dict:
 
 
 def _recipe(session: Session, recipe_id: str) -> Recipe:
-    """The saved recipe row to change, or 404; 409 for a ready one: save a copy to change it."""
+    """The saved recipe row to change, or 404; 409 for a ready one: save a copy to change it
+    (a ready one may be deleted: `delete_recipe` does not ask this)."""
     recipe = session.get(Recipe, recipe_id)
     if recipe is None:
         raise HTTPException(404, "recipe not found")
@@ -357,6 +358,7 @@ def list_recipes(
     )
     return RecipesOut(
         recipes=found,
+        ready_gone=recipes.ready_gone(session),
         broken=broken,
         writer={
             "why": can if isinstance(can, str) else None,
@@ -391,8 +393,14 @@ def change_recipe(
 
 @router.delete("/api/recipes/{recipe_id}", status_code=204, dependencies=OWN)
 def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
-    """Delete a saved recipe; no team or chat keeps it as its recipe."""
-    recipe = _recipe(session, recipe_id)
+    """Delete a saved recipe, a ready one too (`bring_back` puts it back); no team or chat keeps
+    it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
+    shortcut: a project's New chats' teams and an away night's job still name it and quietly run
+    the team's default; say so on the Project page and the night's card once a user is caught out
+    by it."""
+    recipe = session.get(Recipe, recipe_id)
+    if recipe is None:
+        raise HTTPException(404, "recipe not found")
     # (As the foreign key would: said here too, whatever the connection's settings.)
     session.execute(
         update(Team).where(Team.default_recipe_id == recipe.id).values(default_recipe_id=None)
@@ -405,6 +413,13 @@ def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
     session.delete(recipe)
     session.commit()
     return Response(status_code=204)
+
+
+@router.post("/api/recipes/ready", response_model=list[str], dependencies=OWN)
+def bring_back_ready(session: Session = Depends(get_session)):
+    """Bring back each ready recipe whose name is free, drawn as today; the names (none: nothing
+    was missing)."""
+    return recipes.bring_back(session)
 
 
 def _in_folder(project: Project, file: str, body: RecipeIn | None) -> None:

@@ -711,9 +711,10 @@ test('a team’s default is one of KOLONİ’s recipes; Recipes says what one is
   const ours: Recipe = { id: 'feature', name: 'Feature', ready: true, project_id: null, file: null, graph }
   const folders: Recipe = { id: 'f1', name: 'Folder fix', ready: false, project_id: 'p', file: 'fix.json', graph }
   const recipeActions: RecipeActions = {
-    recipes: vi.fn().mockResolvedValue({ recipes: [ours, folders], broken: [], writer: { why: null } }),
+    recipes: vi.fn().mockResolvedValue({ recipes: [ours, folders], ready_gone: [], broken: [], writer: { why: null } }),
     saveRecipe: vi.fn(),
     deleteRecipe: vi.fn(),
+    bringBackRecipes: vi.fn(),
     draftRecipe: vi.fn(),
   }
   const history = {

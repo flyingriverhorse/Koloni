@@ -14,12 +14,14 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable, Iterable
+from copy import deepcopy
+from pathlib import Path
 
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import Provider, Team
+from app.db.models import Provider, Recipe, Team
 from app.llm.providers import Providers, list_providers
 from app.shapes.schemas import (
     RecipeEnd,
@@ -49,6 +51,15 @@ NOT_IN_A_COPY = (
 )
 # How `problems`' parts say what they found: at a node's id (None: the whole recipe), and what.
 Say = Callable[[str | None, str], None]
+# The ready recipes as today's KOLONİ draws them, in the order it first made them: what "Bring
+# back the ready recipes" puts back. The migrations keep their own copies; a test keeps the two
+# equal (`test_the_ready_catalogue_is_what_the_migrations_draw`), so a migration that redraws a
+# ready recipe redraws it here too.
+READY: dict[str, dict] = json.loads(
+    Path(__file__).with_name("ready_recipes.json").read_text("utf-8")
+)
+# The ready teams' own recipes (0093, 0098, 0103), given again where the team has none.
+READY_DEFAULTS = {"Web app": "Feature", "Quality": "Quality check", "Docs": "Docs"}
 
 
 def model_refused(
@@ -565,3 +576,34 @@ def _read(text: str) -> RecipeIn:
         first = exc.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
         raise ValueError(f"{where and f'{where}: '}{first['msg']}"[:300]) from None
+
+
+def ready_gone(session: Session) -> list[str]:
+    """The ready recipes not here now, in the catalogue's order: no recipe has the name (compared
+    case-insensitively, as a name is one recipe's)."""
+    taken = set(session.scalars(select(func.lower(Recipe.name))))
+    return [name for name in READY if name.lower() not in taken]
+
+
+def bring_back(session: Session) -> list[str]:
+    """Each ready recipe whose name is free, drawn as today; a ready team (0093's: one of the first
+    ever made) with no default recipe gets its own again. Nothing there is changed. The names put
+    back."""
+    back = {
+        name: Recipe(name=name, ready=True, graph=deepcopy(READY[name]))
+        for name in ready_gone(session)
+    }
+    session.add_all(back.values())
+    session.flush()
+    first = select(func.min(Team.created_at)).scalar_subquery()
+    for team, name in READY_DEFAULTS.items():
+        if name in back:
+            session.execute(
+                update(Team)
+                .where(
+                    Team.name == team, Team.created_at == first, Team.default_recipe_id.is_(None)
+                )
+                .values(default_recipe_id=back[name].id)
+            )
+    session.commit()
+    return list(back)

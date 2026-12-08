@@ -26,6 +26,26 @@ Recipes are on the Agents page, tab **Recipes**.
 The ready recipes include Feature, Bugfix, Review only, Integration, Quality check, Model change,
 Pipeline change, Infra change, Docs, Research, Spec, Analysis, Upkeep and Evolve.
 
+## Deleting a recipe, and bringing the ready ones back
+
+Every saved recipe has **Delete** over the board - a ready one, one of yours, and a folder's. It asks
+again first, naming what goes with it: "Delete Feature? Web app will have no default recipe. You can
+bring it back under the list." (a folder's: "Its file in .koloni/recipes goes too."). Press **Delete
+recipe**, or **Cancel**. A recipe in use is deleted all the same:
+
+- a team that ran by it by default has no default recipe - its lead splits the work itself until you
+  give it another;
+- a chat that picked it runs that team by the team's default recipe from then on;
+- a project's new chats, and an away night's job, that named it run that team by its default recipe too;
+- a turn already running by it finishes by the recipe as it started;
+- a chat that ran by it still shows what ran, its steps and agents, on its turns.
+
+A ready recipe still cannot be changed (copy it), but it can be deleted. While one is missing, the
+list has **Bring back the ready recipes (Feature, Evolve)** under it. It puts back each one, drawn as
+today's KOLONİ draws it, and gives Web app, Quality and Docs their own default again (Feature, Quality
+check, Docs) where they have none. It never changes a recipe that is there: where one of your own
+recipes has a ready recipe's name, that ready one is not brought back.
+
 Each recipe in the list, and in the chat's recipe picker, says how many agents a run of it opens,
 counted from its drawing: "Feature · 3–7 agents" - the fewest where no review finds a problem (a
 step that runs only on a problem left out), the most where every loop goes back all its rounds. A
