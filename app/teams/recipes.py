@@ -659,19 +659,19 @@ def bring_back(
 ) -> tuple[list[str], dict[str, str]]:
     """Each ready recipe of `names` (None: all) whose name is free, drawn as today; a ready team
     (0093's: one of the first ever made) with no default recipe gets its own again. Nothing there
-    is changed. The names added, and each one of `names` already taken, with why in a sentence."""
+    is changed. The names added, and each one not added with why in a sentence: one your own
+    recipe's name holds, and with `names` one already here too."""
     gone = ready_gone(session)
-    asked = list(dict.fromkeys(gone if names is None else names))
+    asked = list(dict.fromkeys(READY if names is None else names))
     skipped = {}
     for name in (one for one in asked if one not in gone):
         mine = session.scalars(
             select(Recipe.name).where(func.lower(Recipe.name) == name.lower(), ~Recipe.ready)
         ).first()
-        skipped[name] = (
-            f"{name} is not added: your own recipe “{mine}” has that name."
-            if mine
-            else f"{name} is here already."
-        )
+        if mine:
+            skipped[name] = f"{name} is not added: your own recipe “{mine}” has that name."
+        elif names is not None:
+            skipped[name] = f"{name} is here already."
     back = {
         name: Recipe(name=name, ready=True, graph=deepcopy(READY[name]))
         for name in asked

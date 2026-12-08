@@ -254,8 +254,10 @@ def test_bring_back_leaves_a_name_that_is_yours(make_client):
     assert mine.status_code == 201, mine.text
     # (Not offered: the name is the user's recipe now.)
     assert gone(client) == OTHERS
+    # Add all: every other one added, and this one said - the ready ones here already are not.
     back = client.post("/api/recipes/ready", headers=OWN)
-    assert (back.status_code, back.json()) == (200, {"added": OTHERS, "skipped": {}})
+    said = "Evolve is not added: your own recipe “evolve” has that name."
+    assert (back.status_code, back.json()) == (200, {"added": OTHERS, "skipped": {"Evolve": said}})
     kept = by_name(client)
     assert "Evolve" not in kept
     assert (kept["evolve"]["id"], kept["evolve"]["ready"], kept["evolve"]["graph"]) == (

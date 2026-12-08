@@ -53,7 +53,8 @@ A ready recipe still cannot be changed (copy it), but it can be deleted. A delet
 others in **More ready recipes** under the list - one you deleted and one you never had are the same
 there. **Add** puts it back, drawn as today's KOLONİ draws it, and gives Web app, Quality and Docs their
 own default again (Feature, Quality check, Docs) where they have none. It never changes a recipe that
-is there: where one of your own recipes has a ready recipe's name, that ready one is not offered.
+is there: where one of your own recipes has a ready recipe's name, that ready one is not offered, and
+**Add all** says so ("Evolve is not added: your own recipe “evolve” has that name.").
 
 Each recipe in the list, and in the chat's recipe picker, says how many agents a run of it opens,
 counted from its drawing: "Feature · 3–7 agents" - the fewest where no review finds a problem (a
