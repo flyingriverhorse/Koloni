@@ -538,7 +538,8 @@ DRAW = (
     "learned; none: the step is passed). "
     '"done_when" is "done", or "no_findings" for a review. "if_fails" is "ask" or "stop". '
     '"ask_me": true where the user approves the step\'s work before it goes on. Steps that '
-    'run at the same time share a group ("group": its id); arrows go to and from the group, '
+    'run at the same time share a group ("group": its id; others leave it out); arrows go to '
+    "and from the group, "
     'never from a step in it. The first arrow is from "start", the user\'s message. "then" '
     'is "in" (ask the user, then take the change into the project) or "report" (tell the '
     "user what was found). A loop goes from a review back to the step that fixes, at most "
@@ -546,15 +547,16 @@ DRAW = (
     'Coder") is one of "loops", with its rounds. Candidates and Evolve go only where the '
     'sentence asks for them in some words, in any language ("try it 3 ways and keep the '
     'best", "candidates", "evolve", "round after round until it scores 90"), never unasked: '
-    "each candidate is an agent the user pays for. They go on the step that does the work - "
-    "asked for on a review, on the step whose work it reviews. Candidates: that step's "
+    "each candidate is an agent the user pays for. They go on the step that does the work. "
+    "Candidates: that step's "
     '"who" is {"candidates": a role\'s name, "most": 2 to 5 (2 where none is said), '
     '"models": "auto"} - that many agents of the role each do the whole work their own '
     'way, and the best goes on (a role\'s "most" is each on a part). Evolve: its "who" is '
     '{"candidates": a role\'s name, "most": 2 to 5 (3 where none is said), "target": 0 to '
     '100 (80 where none is said), "models": "auto"}, and one of "loops" goes from the step '
-    'to itself, {"from": its id, "to": its id, "rounds": the times it goes round again - '
-    '"up to 4 rounds" is 3; none said, the number given below}: round after round from the '
+    'to itself, {"from": its id, "to": its id, "rounds": one less than the rounds asked for '
+    '- "3 rounds" is 2, "up to 4 rounds" is 3; none said, the number given below}: round '
+    "after round from the "
     'best so far, until one scores the target. A "who" with "role" is neither: "target" '
     'goes only with "candidates". A step with either has "done_when": "done" and no other '
     "loop from it; an Evolve is in no group, and a group has one step of candidates at most "

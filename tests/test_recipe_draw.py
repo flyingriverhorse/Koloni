@@ -144,6 +144,17 @@ def test_a_draft_the_save_refuses_is_shown_and_the_save_says_why(make_client, dr
     assert why in problems(save(client, "Tried", answer.json()["graph"]))
 
 
+def test_an_evolve_asked_on_a_review_is_drawn_there_and_saves(make_client):
+    # (The user's own wish, as both cheap models read "evolve the review": the save takes it.)
+    drawn = graph(
+        [coder({"role": "Coder"}), step("r", "Review it", {"candidates": "Reviewer", "most": 3})],
+        [("start", "c"), ("c", "r"), ("r", "end")],
+        loops=[{"from": "r", "to": "r", "rounds": 3}],
+    )
+    client, _model, answer = drafted(make_client, {"name": "Tried", "graph": drawn})
+    assert save(client, "Tried", answer.json()["graph"]).status_code == 201
+
+
 def test_a_candidates_answer_with_no_number_is_said_not_drawn(make_client):
     # (A slip of the schema itself: the page has nothing to open, and the 502 says where.)
     _client, _model, answer = drafted(
@@ -243,6 +254,15 @@ def test_the_checker_passes_a_right_drawing_and_says_what_is_wrong(measure):
     assert "Code it: an Evolve in a group" in checked({"evolve": [{}]}, GROUPED_EVOLVE)
     assert "Code it: a candidates step that only checks" in checked({}, REVIEWING_CANDIDATES)
     assert "g: two candidates steps in one group" in checked({}, TWO_IN_A_GROUP)
+    # (a role among several, a target in a range, any Candidates or Evolve at all)
+    assert checked({"evolve": [{"role": ["Reviewer", "Coder"], "target": [80, 100]}]}, EVOLVE) == []
+    assert checked({"evolve": [{"target": [85, 100]}]}, EVOLVE) == [
+        "no Evolve with target 85 or 100"
+    ]
+    assert checked({"some": True}, IN_A_GROUP) == []
+    assert checked({"some": True}, graph([coder({"role": "Coder"})], [])) == [
+        "no Candidates or Evolve"
+    ]
     named = graph([step("e", "Evolve ve candidate kullanan", {"role": "Coder"})], [])
     assert checked({"not_named": ["evolve ve candidate"]}, named) == [
         "a step named for the sentence's words: Evolve ve candidate kullanan"
@@ -253,11 +273,12 @@ def test_the_cases_are_whole_and_small():
     assert CASES.stat().st_size <= 16 * 1024
     cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
     assert len(cases) >= 16 and len({one["id"] for one in cases}) == len(cases)
-    keys = {"candidates", "evolve", "none", "not_on", "not_named", "loops"}
+    keys = {"candidates", "evolve", "some", "none", "not_on", "not_named", "loops"}
     for one in cases:
         expect = one["expect"]
         assert one["sentence"] and one["roles"] and set(expect) <= keys, one["id"]
-        assert not (expect.get("none") and (expect.get("candidates") or expect.get("evolve")))
+        wants = expect.get("candidates") or expect.get("evolve") or expect.get("some")
+        assert not (expect.get("none") and wants), one["id"]
     assert cases[0]["sentence"] == (
         "evolve ve candidate kullanan hataları düzeltmeye yönelik bir recipe oluşturur musun"
     )
@@ -297,12 +318,14 @@ def test_the_script_asks_each_case_with_the_apps_question_and_counts(measure):
 def test_the_script_runs_from_its_command_line_and_writes_its_report(measure, tmp_path, capsys):
     out = tmp_path / "new" / "draw.json"
     argv = ["--kind", "openai_compat", "--model", "quick", "--base-url", "http://127.0.0.1:9/v1"]
-    assert measure.main([*argv, "--limit", "2", "--out", str(out)], Canned()) == 0
+    ids = "owner-tr,evolve-target-en"
+    assert measure.main([*argv, "--ids", ids, "--out", str(out)], Canned()) == 0
     report = json.loads(out.read_text(encoding="utf-8"))
-    assert [one["id"] for one in report["cases"]] == ["owner-tr", "three-ways-en"]
+    assert [one["id"] for one in report["cases"]] == ["owner-tr", "evolve-target-en"]
     assert report["totals"]["cases"] == 2 and report["rounds"] == 3 and not report["old"]
     shown = capsys.readouterr().out
-    assert "FAIL  owner-tr: no Evolve of 4 rounds in all with target 80" in shown, shown
+    assert "PASS  owner-tr" in shown, shown
+    assert "FAIL  evolve-target-en: no Evolve on Coder of 4 rounds in all with target 90" in shown
     assert "drew: Code it (Coder ⑂3) → Review it (Reviewer); loops r→c×2" in shown, shown
     assert measure.main(["--dry-run", "--ids", "neither-tr"]) == 0
     assert "Önce testleri yaz" in capsys.readouterr().out

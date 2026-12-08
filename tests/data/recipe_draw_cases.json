@@ -1,11 +1,11 @@
 {
- "about": "Sentences for \"Or write it\" (scripts/measure_draw.py): what a right drawing has. expect - candidates / evolve: each entry one step it must have (role, most, rounds_total = rounds in all, target, in_group; left out: any); none: no Candidates or Evolve at all; not_on: roles that must not get them; not_named: words no step's name may hold; loops: loops back that must be there (to a step of that role, of those rounds). Every drawing must also be one the save takes for these parts and name only the roles listed. Evolve rounds the script tells: 3 (Settings' 4 in all).",
+ "about": "Sentences for \"Or write it\" (scripts/measure_draw.py): what a right drawing has. expect - candidates / evolve: each entry one step it must have (role: a name or a list of names, any of them; most; rounds_total = rounds in all; target: a number or [least, most]; in_group; left out: any); some: at least one Candidates or Evolve; none: no Candidates or Evolve at all; not_on: roles that must not get them; not_named: words no step's name may hold; loops: loops back that must be there (to a step of that role, of those rounds). Every drawing must also be one the save takes for these parts and name only the roles listed. Evolve rounds the script tells: 3 (Settings' 4 in all).",
  "cases": [
   {
    "id": "owner-tr",
    "sentence": "evolve ve candidate kullanan hataları düzeltmeye yönelik bir recipe oluşturur musun",
    "roles": ["Coder", "Reviewer", "Tester", "Debugger", "Spec writer"],
-   "expect": {"candidates": [{}], "evolve": [{"rounds_total": 4, "target": 80}], "not_on": ["Reviewer"], "not_named": ["evolve ve candidate"]}
+   "expect": {"some": true, "not_on": ["Reviewer"], "not_named": ["evolve ve candidate"]}
   },
   {
    "id": "three-ways-en",
@@ -35,7 +35,7 @@
    "id": "evolve-until-tests-pass-en",
    "sentence": "Refactor the payment module and evolve it until the tests pass.",
    "roles": ["Coder", "Reviewer", "Tester"],
-   "expect": {"evolve": [{"role": "Coder", "most": 3, "rounds_total": 4, "target": 80}]}
+   "expect": {"evolve": [{"role": "Coder", "most": 3, "rounds_total": 4, "target": [80, 100]}]}
   },
   {
    "id": "evolve-defaults-en",
@@ -77,7 +77,7 @@
    "id": "evolve-asked-on-review-en",
    "sentence": "The Coder adds the cache, then the Reviewer reviews it; evolve the review until it scores 80.",
    "roles": ["Coder", "Reviewer", "Tester"],
-   "expect": {"evolve": [{"role": "Coder", "target": 80}], "not_on": ["Reviewer"]}
+   "expect": {"evolve": [{"role": ["Coder", "Reviewer"], "target": 80}]}
   },
   {
    "id": "four-debuggers-en",

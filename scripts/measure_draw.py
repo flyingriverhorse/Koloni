@@ -102,11 +102,19 @@ def _role(step) -> str:
 
 
 def _fits(step, want: dict, rounds: int | None) -> bool:
-    who = step.who
+    """Whether a step of Candidates or Evolve is the one `want` describes: "role" a name or a
+    list of names any of which fits, "target" a number or [least, most]."""
+    who, roles = step.who, want.get("role", _role(step))
+    low, high = (
+        (want["target"],) * 2
+        if isinstance(want.get("target"), int)
+        else want.get("target", [0, 100])
+    )
     return (
-        want.get("role", _role(step)).lower() == _role(step).lower()
+        _role(step).lower()
+        in {one.lower() for one in ([roles] if isinstance(roles, str) else roles)}
         and want.get("most", who.most) == who.most
-        and want.get("target", who.target) == who.target
+        and ("target" not in want or who.target is not None and low <= who.target <= high)
         and want.get("rounds_total", rounds) == rounds
         and want.get("in_group", step.group is not None) == (step.group is not None)
     )
@@ -119,7 +127,11 @@ def _said(want: dict) -> str:
         "rounds_total": "of {} rounds in all",
         "target": "with target {}",
     }
-    said = [form.format(want[key]) for key, form in parts.items() if key in want]
+    said = [
+        form.format(" or ".join(map(str, want[key])) if isinstance(want[key], list) else want[key])
+        for key, form in parts.items()
+        if key in want
+    ]
     if "in_group" in want:
         said.append("in a group" if want["in_group"] else "in no group")
     return "".join(f" {one}" for one in said)
@@ -163,6 +175,8 @@ def check(case: dict, recipe: RecipeIn) -> list[str]:
         for want in expect.get(kind.lower(), []):
             if not any(_fits(s, want, (rounds.get(s.id) or 0) + 1) for s in among):
                 why.append(f"no {kind}{_said(want)}")
+    if expect.get("some") and not tried:
+        why.append("no Candidates or Evolve")
     if expect.get("none") and tried:
         why.append(f"candidates or Evolve drawn unasked: {', '.join(_role(s) for s in tried)}")
     off = {one.lower() for one in expect.get("not_on", [])}
