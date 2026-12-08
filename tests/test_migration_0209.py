@@ -1,4 +1,4 @@
-"""Migration 0209 (R2, 0.1.12): five ready recipes by default. Each of the other nine goes where it
+"""Migration 0209: five ready recipes by default, so the list stays short. Each of the other nine goes where it
 is untouched - still ready, its graph as KOLONİ drew it - and nothing names it; one a team, a
 chat, a turn's record, a project's new chats or an away night's job names stays, and so does one
 the user changed. The five stay. Going back changes nothing."""
@@ -6,6 +6,8 @@ the user changed. The five stay. Going back changes nothing."""
 import importlib.util
 import json
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -23,6 +25,7 @@ from app.db.models import (
     Team,
 )
 from app.teams.recipes import KEPT, READY
+from tests.conftest import scaled
 from tests.test_migration_0002 import _config
 
 # Read off the migration itself: it is renumbered when the slices are merged.
@@ -76,12 +79,13 @@ def _team(session) -> Team:
     return team
 
 
-def test_at_0208_the_ready_recipes_are_the_catalogues_and_the_nine_are_known(tmp_path):
+def test_at_0208_the_nine_are_the_catalogues_and_known_as_drawn(tmp_path):
     # The catalogue's nine are no longer on a fresh install: here they are still tied to what the
-    # migrations drew, and to the drawings 0209 knows as untouched.
+    # migrations drew, and to the drawings 0209 knows as untouched. (The five are tied to the
+    # catalogue at head: `test_recipes_scenarios.test_the_ready_catalogue_is_what_the_migrations_draw`.)
     db, _cfg = _before(tmp_path)
     drawn = _ready(db)
-    assert drawn == READY
+    assert {name: drawn[name] for name in NINE} == {name: READY[name] for name in NINE}
     assert set(_migration.AS_DRAWN) == NINE and len(NINE) == 9
     assert {name: _migration.digest(drawn[name]) for name in NINE} == _migration.AS_DRAWN
 
@@ -89,11 +93,83 @@ def test_at_0208_the_ready_recipes_are_the_catalogues_and_the_nine_are_known(tmp
 def test_untouched_and_unnamed_go_the_five_stay_and_going_back_changes_nothing(tmp_path):
     db, cfg = _before(tmp_path)
     command.upgrade(cfg, "0209")
-    after = _ready(db)
-    assert set(after) == set(KEPT)
-    assert after == {name: READY[name] for name in KEPT}
+    assert set(_ready(db)) == set(KEPT)
     command.downgrade(cfg, _migration.down_revision)
     assert set(_ready(db)) == set(KEPT)
+
+
+def _every_kind(session, _ids):
+    # (A row of each kind that names no recipe: with each readable, the nine go.)
+    project, chat = _chat(session)
+    team = _team(session)
+    session.add(
+        ConversationTeam(conversation_id=chat.id, team_id=team.id, picked_by="lead", position=0)
+    )
+    session.add(Run(conversation_id=chat.id, teams=[]))
+    session.add(AwayRun(project_id=project.id, conversation_id=chat.id, run_id="r", jobs=[]))
+
+
+# Values the app never writes, each in a cell 0209 reads to decide.
+UNREADABLE = {
+    "malformed text": ("conversation_teams", "state", "{not json"),
+    "an empty string": ("away_runs", "jobs", ""),
+    "a list where a dict is expected": ("conversation_teams", "state", '["x"]'),
+    "a recipe_id that is a list": ("projects", "teams", '[{"team_id": "t", "recipe_id": ["a"]}]'),
+    "a JSON number": ("runs", "teams", "5"),
+    "a nine's graph that is not JSON": ("recipes", "graph", "{not json"),
+}
+
+
+@pytest.mark.parametrize("kind", list(UNREADABLE))
+def test_a_value_that_cannot_be_read_deletes_nothing_and_the_upgrade_goes_on(tmp_path, kind):
+    db, cfg = _before(tmp_path)
+    _with(db, _every_kind)
+    table, column, value = UNREADABLE[kind]
+    with sqlite3.connect(db) as conn:
+        where = " WHERE name = 'Spec'" if table == "recipes" else ""
+        conn.execute(f"UPDATE {table} SET {column} = ?{where}", (value,))  # noqa: S608
+    command.upgrade(cfg, "0209")
+    with sqlite3.connect(db) as conn:
+        ready = {name for (name,) in conn.execute("SELECT name FROM recipes WHERE ready = 1")}
+    assert ready == set(READY), kind
+
+
+def test_the_same_rows_readable_let_the_nine_go(tmp_path):
+    # (The control of the case above: only the unreadable value keeps them.)
+    db, cfg = _before(tmp_path)
+    _with(db, _every_kind)
+    command.upgrade(cfg, "0209")
+    assert set(_ready(db)) == set(KEPT)
+
+
+# Run in a child process with a time limit (the rule for a bomb-like probe): 0208's database is
+# copied to it, and it upgrades that copy with 3000-deep nesting (6 KB) in a project's teams.
+DEEP = """
+import sqlite3, sys
+from pathlib import Path
+from alembic import command
+from tests.test_migration_0002 import _config
+db = Path(sys.argv[1])
+with sqlite3.connect(db) as conn:
+    conn.execute("UPDATE projects SET teams = ?", ("[" * 3000 + "]" * 3000,))
+command.upgrade(_config(db), "0209")
+with sqlite3.connect(db) as conn:
+    print(conn.execute("SELECT COUNT(*) FROM recipes WHERE ready = 1").fetchone()[0])
+"""
+
+
+def test_nesting_thousands_deep_deletes_nothing_and_the_upgrade_goes_on(tmp_path):
+    db, _cfg = _before(tmp_path)
+    _with(db, _every_kind)
+    done = subprocess.run(
+        [sys.executable, "-c", DEEP, str(db)],
+        cwd=Path(__file__).parents[1],
+        capture_output=True,
+        text=True,
+        timeout=scaled(120),
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.split() == [str(len(READY))], done.stdout
 
 
 def _default(session, ids):

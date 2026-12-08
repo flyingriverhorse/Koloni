@@ -1,4 +1,5 @@
-"""Five ready recipes by default: Feature, Quality check, Docs, Bugfix and Evolve (R2, 0.1.12)
+"""Five ready recipes by default, so the list stays short: Feature, Quality check, Docs, Bugfix and
+Evolve (0.1.12)
 
 The other nine ready recipes go where they are untouched and nothing names them: still ready, the
 graph still as KOLONİ drew it (compared as data), and no team's default, no chat's team row or a
@@ -7,6 +8,10 @@ run), no project's teams for new chats (`projects.teams`) and no away night's jo
 (`away_runs.jobs`, by name) naming it. One the user changed, or that anything names, stays. A
 fresh install runs this too: it ends with the five. Recipes › More ready recipes adds any of the
 nine again, drawn as today.
+
+Where any value read to decide (a team row list, a job list, a run's state, one of the nine's
+graphs, an id or a name in them) cannot be read as the shape expected, nothing is deleted at all:
+a doubt never deletes, and never stops the upgrade.
 
 Going back undoes nothing: More ready recipes puts them back.
 
@@ -46,16 +51,30 @@ def digest(graph) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _data(value):
-    return json.loads(value) if isinstance(value, str) else value
+class Unreadable(Exception):
+    """A value read to decide is not the shape expected: `upgrade` then deletes nothing."""
+
+
+def _shaped(value, *shapes: type):
+    """`value` if it is one of `shapes`, else `Unreadable`."""
+    if not isinstance(value, shapes):
+        raise Unreadable
+    return value
+
+
+def _cell(value, *shapes: type):
+    """A JSON cell read (the driver may give it as text or already read), one of `shapes`."""
+    try:
+        return _shaped(json.loads(value) if isinstance(value, str) else value, *shapes)
+    except (ValueError, RecursionError) as exc:
+        raise Unreadable from exc
 
 
 def _rows(bind, sql: str) -> list[dict]:
-    """The dicts of each JSON list the query reads (a value of another shape names nothing)."""
+    """The rows of each JSON list the query reads, each a dict."""
     found = []
     for (value,) in bind.execute(sa.text(sql)):
-        rows = _data(value)
-        found += [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+        found += [_shaped(row, dict) for row in _cell(value, list)]
     return found
 
 
@@ -68,22 +87,40 @@ def _named(bind) -> tuple[set, set]:
     for recipe_id, state in bind.execute(
         sa.text("SELECT recipe_id, state FROM conversation_teams")
     ):
-        rows.append({"recipe_id": recipe_id, "state": _data(state)})
-    ids |= {row.get("recipe_id") for row in rows}
-    names = [row["state"].get("recipe") for row in rows if isinstance(row.get("state"), dict)]
-    names += [job.get("recipe") for job in _rows(bind, "SELECT jobs FROM away_runs")]
-    return ids, {name.lower() for name in names if isinstance(name, str)}
+        rows.append({"recipe_id": recipe_id, "state": _cell(state, dict, type(None))})
+    texts = (str, type(None))
+    states = [_shaped(row.get("state"), dict, type(None)) or {} for row in rows]
+    ids |= {_shaped(row.get("recipe_id"), *texts) for row in rows}
+    names = [_shaped(state.get("recipe"), *texts) for state in states]
+    jobs = _rows(bind, "SELECT jobs FROM away_runs")
+    names += [_shaped(job.get("recipe"), *texts) for job in jobs]
+    return ids, {name.lower() for name in names if name}
+
+
+def _untouched(name: str, graph) -> bool:
+    """One of the nine, its graph as `AS_DRAWN` holds it."""
+    if name not in AS_DRAWN:
+        return False
+    try:
+        return digest(_cell(graph, dict)) == AS_DRAWN[name]
+    except RecursionError as exc:
+        raise Unreadable from exc
 
 
 def upgrade() -> None:
     bind = op.get_bind()
-    ids, names = _named(bind)
-    for id_, name, graph in bind.execute(
-        sa.text("SELECT id, name, graph FROM recipes WHERE ready = 1")
-    ).fetchall():
-        untouched = name in AS_DRAWN and digest(_data(graph)) == AS_DRAWN[name]
-        if untouched and id_ not in ids and name.lower() not in names:
-            bind.execute(sa.text("DELETE FROM recipes WHERE id = :id"), {"id": id_})
+    ready = bind.execute(sa.text("SELECT id, name, graph FROM recipes WHERE ready = 1")).fetchall()
+    try:
+        ids, names = _named(bind)
+        going = [
+            id_
+            for id_, name, graph in ready
+            if _untouched(name, graph) and id_ not in ids and name.lower() not in names
+        ]
+    except Unreadable:
+        return  # (a doubt never deletes: every ready recipe stays)
+    for id_ in going:
+        bind.execute(sa.text("DELETE FROM recipes WHERE id = :id"), {"id": id_})
 
 
 def downgrade() -> None:

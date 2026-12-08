@@ -34,6 +34,7 @@ from app.shapes.schemas import (
     RecipeDraftOut,
     RecipeGraph,
     RecipeIn,
+    RecipeName,
     RecipeOut,
     RecipesOut,
 )
@@ -423,7 +424,7 @@ def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
 
 class ReadyIn(BaseModel):
     # The ready recipes to add, by name; None: each one not here.
-    names: list[str] | None = Field(None, max_length=len(recipes.READY))
+    names: list[RecipeName] | None = Field(None, max_length=len(recipes.READY))
 
 
 class ReadyAdded(BaseModel):

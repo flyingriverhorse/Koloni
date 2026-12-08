@@ -125,7 +125,7 @@ def test_the_five_ready_recipes_come_first_and_hold(make_client):
     client, _ = make_client([])
     recipes = listed(client)["recipes"]
     names = ["Feature", "Bugfix", "Quality check", "Docs", "Evolve"]
-    assert [r["name"] for r in recipes[:6]] == names  # (no other ready one: R2, 0209)
+    assert [r["name"] for r in recipes[:6]] == names  # (no other: 0209 keeps the list short)
     assert all(r["ready"] and r["project_id"] is None for r in recipes[:5])
     feature = recipes[0]["graph"]
     # The spec, the build, its UI review - at most two rounds of fixes - and ask me (T3, 0195: its
@@ -213,6 +213,8 @@ def test_ready_recipes_are_added_by_name_and_each_one_not_added_is_said(make_cli
     # Each drawn as it would be added, with no id: the list's summary words for it.
     assert offered["Spec"]["graph"] == kept_recipes.READY["Spec"]
     assert (offered["Spec"]["id"], offered["Spec"]["ready"]) == ("", True)
+    # (Review only reports what it found and changes nothing.)
+    assert [end["then"] for end in offered["Review only"]["graph"]["ends"]] == ["report"]
 
     def add(*names):
         return client.post("/api/recipes/ready", json={"names": list(names)}, headers=OWN)
@@ -236,6 +238,9 @@ def test_ready_recipes_are_added_by_name_and_each_one_not_added_is_said(make_cli
     unknown = add("Analysis", "Nope")
     assert unknown.status_code == 422 and "Nope" in unknown.json()["detail"], unknown.text
     assert "Analysis" in gone(client)
+    # A name longer than any recipe's: refused by the shape, before any lookup.
+    long = add("x" * 61)
+    assert long.status_code == 422 and "recipe's name" in long.text, long.text
     # One the user's own recipe holds: skipped, and said.
     assert save(client, "analysis", SMALL).status_code == 201
     held = add("Analysis")
