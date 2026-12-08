@@ -154,20 +154,24 @@ def test_a_ready_recipe_is_copied_never_changed_but_may_be_deleted(make_client):
 def test_ready_recipes_are_brought_back_drawn_as_today(make_client):
     client, _ = make_client([])
     before = by_name(client)
-    for name in ("Evolve", "Docs", "Feature"):
+    for name in ("Evolve", "Docs", "Feature", "Quality check"):
         assert client.delete(f"/api/recipes/{before[name]['id']}", headers=OWN).status_code == 204
     # Docs' default chosen again by the user before the ready one is back: it stays theirs.
     docs = teams_of(client)["Docs"]
-    patched = client.patch(
-        f"/api/teams/{docs['id']}", json={"default_recipe_id": before["Bugfix"]["id"]}, headers=OWN
-    )
-    assert patched.status_code == 200, patched.text
+
+    def docs_runs_by(recipe_id):
+        patched = client.patch(
+            f"/api/teams/{docs['id']}", json={"default_recipe_id": recipe_id}, headers=OWN
+        )
+        assert patched.status_code == 200, patched.text
+
+    docs_runs_by(before["Bugfix"]["id"])
     # (The catalogue's order: the order KOLONİ first made them in.)
-    assert listed(client)["ready_gone"] == ["Feature", "Docs", "Evolve"]
+    assert listed(client)["ready_gone"] == ["Feature", "Quality check", "Docs", "Evolve"]
     assert client.post("/api/recipes/ready").status_code == 403
     back = client.post("/api/recipes/ready", headers=OWN)
     assert back.status_code == 200, back.text
-    assert back.json() == ["Feature", "Docs", "Evolve"]
+    assert back.json() == ["Feature", "Quality check", "Docs", "Evolve"]
     now = by_name(client)
     for name in back.json():
         assert now[name]["ready"] and now[name]["graph"] == before[name]["graph"], name
@@ -177,12 +181,17 @@ def test_ready_recipes_are_brought_back_drawn_as_today(make_client):
             assert (row.ready, row.graph) == (True, kept_recipes.READY[name]), name
     teams = teams_of(client)
     assert teams["Web app"]["default_recipe_id"] == now["Feature"]["id"]
+    assert teams["Quality"]["default_recipe_id"] == now["Quality check"]["id"]
     assert teams["Docs"]["default_recipe_id"] == before["Bugfix"]["id"]
-    assert teams["Quality"]["default_recipe_id"] == before["Quality check"]["id"]
     assert listed(client)["ready_gone"] == []
     again = client.post("/api/recipes/ready", headers=OWN)
     assert (again.status_code, again.json()) == (200, [])
     assert by_name(client)["Feature"]["id"] == now["Feature"]["id"]
+    # Docs with no default, its ready recipe gone and back: Docs runs by it again.
+    docs_runs_by(None)
+    assert client.delete(f"/api/recipes/{now['Docs']['id']}", headers=OWN).status_code == 204
+    assert client.post("/api/recipes/ready", headers=OWN).json() == ["Docs"]
+    assert teams_of(client)["Docs"]["default_recipe_id"] == by_name(client)["Docs"]["id"]
 
 
 def test_bring_back_leaves_a_name_that_is_yours(make_client):
