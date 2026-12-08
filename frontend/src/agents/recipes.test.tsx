@@ -1319,7 +1319,15 @@ function onEachOther(graph: RecipeGraph): string[] {
     ...pairs(ids),
     ...graph.groups.flatMap(group => {
       const inside = graph.steps.filter(one => one.group === group.id)
-      const out = combs(inside).filter(id => places[id].x < 0 || places[id].x + places[id].w > places[group.id].w)
+      const box = places[group.id]
+      const out = combs(inside).filter(id => places[id].x < 0 || places[id].x + places[id].w > box.w)
+      // (Each comb where React Flow draws a group's child: kept inside the group, even over its step.)
+      for (const id of combs(inside))
+        places[id] = {
+          ...places[id],
+          x: Math.min(Math.max(places[id].x, 0), box.w - places[id].w),
+          y: Math.min(Math.max(places[id].y, 0), box.h - places[id].h),
+        }
       return [...pairs([...inside.map(one => one.id), ...combs(inside)]), ...out.map(id => `${id}/${group.id}`)]
     }),
   ]
@@ -1396,6 +1404,10 @@ test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an 
     'Candidates 5 on a step beside another in a row': changeStep(addStep(one, START)[0], first, { who: FIVE }),
     'Evolve 5 × 6 on the step under another Evolve 5 × 6': combed(addStep(one, first)[0], true),
     'a group’s two branches, one with Candidates 5': changeStep(grouped, grouped.steps[0].id, { who: FIVE }),
+    'a group’s step with Candidates dragged to x 0': {
+      ...grouped,
+      steps: grouped.steps.map((one, at) => (at ? one : { ...one, who: FIVE, pos: { x: 0, y: 72 } })),
+    },
     'a dragged step with a comb next to one that is not': place(
       changeStep(addStep(one, START)[0], first, { who: FIVE }),
       first,

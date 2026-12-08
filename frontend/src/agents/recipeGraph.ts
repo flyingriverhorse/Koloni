@@ -521,7 +521,8 @@ export type Pos = NonNullable<RecipeStep['pos']>
 
 /** A part dragged to `pos` (a group's step: from its group's corner), kept with the recipe; null: the board places it again. */
 export function place(graph: RecipeGraph, id: string, pos: Pos | null): RecipeGraph {
-  const at = <T extends { id: string }>(one: T) => (one.id === id ? { ...one, pos } : one)
+  const kept = roomy(graph, id, pos)
+  const at = <T extends { id: string }>(one: T) => (one.id === id ? { ...one, pos: kept } : one)
   return { ...graph, steps: graph.steps.map(at), groups: graph.groups.map(at), ends: graph.ends.map(at) }
 }
 
@@ -632,10 +633,17 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   // shortcut: a group keeps the size the board gives it, so its steps move only a little inside it; size a group by its steps'
   // places if people want to arrange inside one.
   for (const one of [...graph.steps, ...graph.groups, ...graph.ends])
-    if (one.pos && places[one.id]) places[one.id] = { ...places[one.id], ...one.pos }
+    if (one.pos && places[one.id]) places[one.id] = { ...places[one.id], ...roomy(graph, one.id, one.pos) }
   placeCombs(graph, places)
   if (places[CHECKS]) checksOverEnds(graph, places)
   return places
+}
+
+/** A group's step with a comb keeps the comb's room on its left inside the group: React Flow keeps a group's child inside
+ * it, so a comb pushed past the group's edge would be drawn over its step. */
+function roomy(graph: RecipeGraph, id: string, pos: Pos | null): Pos | null {
+  const room = stepOf(graph, id)?.group ? combWidth(graph, id) : 0
+  return pos && room ? { ...pos, x: Math.max(pos.x, GROUP_PAD + room) } : pos
 }
 
 /** How wide a step's comb is; 0 with nothing attached. */
@@ -790,16 +798,21 @@ export function boardBounds(graph: RecipeGraph, places: Record<string, Place>) {
     CHECKS,
     ...graph.steps.filter(step => !step.group && places[combId(step.id)]).map(step => combId(step.id)),
   ].filter(id => places[id])
-  // (An Evolve's loop to itself is its comb: only a loop between two parts curves out to the right, its words beside it.)
-  const out = graph.loops.some(loop => loop.from !== loop.to)
   return {
     ids,
+    // (What refits the view: the parts, and each comb's size - more candidates or rounds make it bigger.)
+    key: ids.map(id => (id.startsWith('comb:') ? `${id}:${places[id].w}x${places[id].h}` : id)).join(' '),
     left: Math.min(...ids.map(id => places[id].x)),
-    right: Math.max(...ids.map(id => places[id].x + places[id].w)) + (out ? LOOP_ROOM : 0),
+    right: Math.max(...ids.map(id => places[id].x + places[id].w)) + (drawnLoops(graph).length ? LOOP_ROOM : 0),
     top: Math.min(...ids.map(id => places[id].y)),
     bottom: Math.max(...ids.map(id => places[id].y + places[id].h)),
   }
 }
+
+/** The loops drawn as curves right of the parts: every one but an Evolve's own, which is its comb. (A plain step's stored loop
+ * to itself, from an old or drafted graph, is drawn: its panel lists it to be taken off.) */
+export const drawnLoops = (graph: RecipeGraph) =>
+  graph.loops.filter(loop => !(loop.from === loop.to && attachedOf(graph, loop.from)?.kind === 'evolve'))
 
 /** A connection let go on the board: an arrow, from the right side a loop back (only to a part on the way there), from a comb's
  * knob its Candidates or Evolve moved onto that step. Anything else, the graph as it was. */

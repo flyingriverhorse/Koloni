@@ -94,10 +94,30 @@ for (const theme of ['light', 'dark'] as const)
     await page.getByRole('button', { name: '+ Evolve' }).click()
     const first = page.getByRole('complementary', { name: 'Evolve on New step' })
     await first.getByRole('combobox', { name: 'Rounds' }).selectOption({ label: 'up to 3 rounds' })
-    const knob = node('comb:s1').locator('.recipe-knob')
-    await expect(knob).toHaveAttribute('title', 'Drag to another step')
-    await knob.dragTo(node('s2'))
-    await expect(page.getByRole('complementary', { name: 'Evolve on New step 2' })).toBeVisible()
+    const knob = (id: string) => node(`comb:${id}`).locator('.recipe-knob')
+    // (A drop point is under its step's button, unseen: React Flow takes the drop by where the pointer is let go.)
+    const POINT = { force: true }
+    const on = (name: string) => page.getByRole('complementary', { name: `Evolve on ${name}` })
+    await expect(knob('s1')).toHaveAttribute('title', 'Drag to another step')
+    // While its knob is dragged, the step that can take it is outlined; let go on that step's body, it moves there.
+    const body = await node('s2').boundingBox()
+    await knob('s1').hover()
+    await page.mouse.down()
+    await page.mouse.move(body!.x + body!.width / 2, body!.y + body!.height / 2, { steps: 8 })
+    await expect(node('s2').locator('.recipe-node')).toHaveClass(/recipe-node-drop/)
+    await expect(node('s1').locator('.recipe-node')).not.toHaveClass(/recipe-node-drop/)
+    await page.mouse.up()
+    await expect(on('New step 2')).toBeVisible()
+    await expect(node('comb:s1')).toHaveCount(0)
+    // Let go on the first step's own drop point, its left side: back there.
+    await knob('s2').dragTo(node('s1').locator('[data-handleid="attach-in"]'), POINT)
+    await expect(on('New step')).toBeVisible()
+    // An arrow dragged onto that drop point moves nothing (and adds no arrow: there is one already).
+    await node('s1').locator('[data-handleid="out"]').dragTo(node('s2').locator('[data-handleid="attach-in"]'), POINT)
+    await expect(node('comb:s1')).toHaveCount(1)
+    // The knob let go on the second step's way in, its top, moves it there and draws no arrow.
+    await knob('s1').dragTo(node('s2').locator('[data-handleid="in"]'), POINT)
+    await expect(on('New step 2')).toBeVisible()
     await expect(node('comb:s1')).toHaveCount(0)
     await page.getByRole('button', { name: '+ Ask me' }).click()
     const drawn = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/api/recipes'))
@@ -108,5 +128,10 @@ for (const theme of ['light', 'dark'] as const)
       { candidates: 'Coder', most: 3, target: 80, models: 'auto' },
     ])
     expect(graph.loops).toEqual([{ from: 's2', to: 's2', rounds: 2 }])
+    expect(graph.arrows).toEqual([
+      { from: 'start', to: 's1' },
+      { from: 's1', to: 's2' },
+      { from: 's2', to: 'end1' },
+    ])
     await expect(list.getByRole('button', { name: new RegExp(`^${DRAWN}`) })).toBeVisible()
   })

@@ -6,7 +6,7 @@ import type { Attached } from './recipeGraph'
  * 0,0), so the board lays it out as a part and the tests measure it.
  */
 
-export const PLATE_W = 150
+export const PLATE_W = 156
 export const PLATE_H = 46
 export const PLATE_GAP = 4
 export const STEM = 16

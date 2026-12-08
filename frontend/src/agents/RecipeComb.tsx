@@ -26,7 +26,7 @@ const WORD: Record<AttachedKind, string> = { candidates: 'Candidates', evolve: '
  * ✕ while chosen, or Delete on it, takes it off.
  */
 export function RecipeComb({ id, data, width, height }: NodeProps<Node<CombData>>) {
-  // Its knob read again as the comb grows or shrinks with how many and rounds (as a part's handles, B-85).
+  // Its knob read again as the comb grows or shrinks with how many and rounds: React Flow reads a handle's place only when told.
   const handlesChanged = useUpdateNodeInternals()
   useEffect(() => handlesChanged(id), [handlesChanged, id, width, height])
   const shape = combShape(data.most, data.rounds)

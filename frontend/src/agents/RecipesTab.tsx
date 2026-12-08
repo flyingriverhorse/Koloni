@@ -55,6 +55,7 @@ import {
   checksLine,
   boardBounds,
   boardPlaces,
+  drawnLoops,
   checkedEnds,
   combId,
   combStep,
@@ -174,8 +175,23 @@ interface NodeData extends Record<string, unknown> {
   /** A step of a group: its arrows only join its group's steps into branches (K-tarif-kol); its group's go in and out. */
   inGroup: boolean
   chosen: boolean
+  /** A comb's knob is being dragged and this step can take it. */
+  drop?: boolean
   onPick: () => void
 }
+
+/** A part's classes: its kind, chosen, what the server said, what stands in its way, and a knob's drop it can take. */
+const nodeClass = (data: NodeData) =>
+  [
+    'recipe-node',
+    `recipe-${data.kind}`,
+    data.chosen && 'recipe-node-chosen',
+    data.problem && 'recipe-node-problem',
+    data.warn && 'recipe-node-warned',
+    data.drop && 'recipe-node-drop',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 /** What no arrow leaves: an end. (The Checks step's way out to the end(s) is the board's own, never dragged from.) */
 const LAST = new Set<NodeData['kind']>(['end'])
@@ -217,9 +233,7 @@ function RecipeNode({ id, data, width, height }: NodeProps<Node<NodeData>>) {
   const handlesChanged = useUpdateNodeInternals()
   useEffect(() => handlesChanged(id), [handlesChanged, id, inGroup, width, height])
   return (
-    <div
-      className={`recipe-node recipe-${kind}${data.chosen ? ' recipe-node-chosen' : ''}${data.problem ? ' recipe-node-problem' : ''}${data.warn ? ' recipe-node-warned' : ''}`}
-    >
+    <div className={nodeClass(data)}>
       {/* An arrow is drawn from where it leaves only (B-85: one drawn from the right side's target went the wrong way); the
           loop's source over its target there, to be taken. */}
       {kind !== 'start' && <Handle type="target" position={Position.Top} id="in" isConnectableStart={false} />}
@@ -351,6 +365,8 @@ function combNodes(
         measured: { width: at.w, height: at.h },
         draggable: false,
         selectable: false,
+        // (Over its step, which comes after it for Tab: the knob sits half on the step's left edge.)
+        zIndex: 1,
         data,
       },
     ]
@@ -373,8 +389,10 @@ function Board(props: BoardProps) {
     CHECKS,
   ]
   // (The combs left of their steps are in view too.)
-  const { ids: seen, left, right, top, bottom } = boardBounds(graph, places)
-  const loopsOut = graph.loops.filter(loop => loop.from !== loop.to)
+  const { key, left, right, top, bottom } = boardBounds(graph, places)
+  const loopsOut = drawnLoops(graph)
+  // The comb whose knob is being dragged: the steps that can take it are outlined.
+  const [dragging, setDragging] = useState<string | null>(null)
   const width = useStore(state => state.width)
   const height = useStore(state => state.height)
   // (Its own fit, not React Flow's: that one leaves out a loop's words right of the parts, cut off by a group's wide branches.)
@@ -384,7 +402,7 @@ function Board(props: BoardProps) {
   // next Save, re-centred a drawing dragged aside).
   // shortcut: after a drag a board made smaller (the window) does not fit the drawing again till a part is added or Tidy up;
   // refit on a size that cuts parts off if that is missed.
-  const shape = `${seen.join(' ')} ${graph.arrows.map(arrow => `${arrow.from}>${arrow.to}`).join(' ')} ${graph.loops.length}`
+  const shape = `${key} ${graph.arrows.map(arrow => `${arrow.from}>${arrow.to}`).join(' ')} ${graph.loops.length}`
   const size = `${width}x${height}`
   const placed = useRef<[string, string] | null>(null)
   const dragged = useRef(false)
@@ -430,6 +448,7 @@ function Board(props: BoardProps) {
         [...(step ? stepCannot(step.who, teams, roles, models) : []), ...(problems[id] ?? [])].join(' · ') || undefined,
       inGroup: !!step?.group,
       chosen: chosen === id,
+      drop: !!dragging && takesDrop(graph, dragging, id),
       onPick: () => onChoose(id),
     }
   }
@@ -454,7 +473,9 @@ function Board(props: BoardProps) {
     draggable: !readOnly && node.id !== START && node.id !== CHECKS,
     selectable: false,
   }))
-  nodes.push(...combNodes(graph, places, roles, props))
+  // Each comb right before its step: Tab reaches it, then its step (a group's still after the group, its parent).
+  const combs = combNodes(graph, places, roles, props)
+  const drawn = nodes.flatMap(node => [...combs.filter(one => one.id === combId(node.id)), node])
   const ends = new Set(graph.ends.map(end => end.id))
   const edges: Edge[] = [
     // (By place in the list: two arrows alike, which the server refuses, are still two edges.)
@@ -532,7 +553,7 @@ function Board(props: BoardProps) {
   ]
   return (
     <ReactFlow
-      nodes={nodes}
+      nodes={drawn}
       edges={edges}
       nodeTypes={NODE_TYPES}
       edgeTypes={EDGE_TYPES}
@@ -565,7 +586,9 @@ function Board(props: BoardProps) {
       }
       connectionLineComponent={DragLine}
       // Let go anywhere on a part, not only on its handle: the arrow goes to that part (B-85: a drag missed the handle and drew nothing).
+      onConnectStart={(_, start) => setDragging(start.handleId === 'attach-out' ? start.nodeId : null)}
       onConnectEnd={(event, state) => {
+        setDragging(null)
         if (state.isValid || !state.fromNode || state.fromHandle?.type !== 'source') return
         const at = 'changedTouches' in event ? event.changedTouches[0] : event
         const to = document

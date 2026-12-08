@@ -1711,6 +1711,12 @@ fieldset.choice > label .choice-note,
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* While a comb's knob is dragged: the steps that can take it. */
+.recipe-node-drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
 .recipe-node-problem {
   border-color: var(--warn);
 }

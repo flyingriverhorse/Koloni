@@ -8,6 +8,7 @@ import {
   boardBounds,
   boardPlaces,
   combId,
+  drawnLoops,
   joined,
   moveAttached,
   place,
@@ -161,10 +162,13 @@ test('the comb is reached by Tab and opened by Enter or a click; ✕ and Delete 
   const user = userEvent.setup()
   const given = draw([recipe('Rounds', EVOLVE), recipe('One round', ONE_ROUND)])
   const evolve = comb(/^Evolve on Try it/)
-  // From its step, Tab goes on through the board's parts to it.
-  screen.getByRole('button', { name: /^Try it/ }).focus()
-  for (let n = 0; n < 8 && document.activeElement !== evolve; n++) await user.tab()
+  // From the part before its step, one Tab reaches the comb, the next its step.
+  screen.getByRole('button', { name: /^Your message/ }).focus()
+  await user.tab()
   expect(document.activeElement).toBe(evolve)
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Try it/ }))
+  evolve.focus()
   await user.keyboard('{Enter}')
   expect(attached()).toHaveAccessibleName('Evolve on Try it')
   expect(evolve).toHaveAttribute('aria-pressed', 'true')
@@ -266,6 +270,10 @@ test('a comb’s knob dropped on another step moves it there; on a step that can
     expect(joined(tried, combId('a'), to, 'attach-out')).toBe(tried)
   }
   expect(joined(tried, 'a', 'b', 'attach-out')).toBe(tried)
+  // An arrow or a loop let go on a comb is no arrow and no loop: a comb is no part of the way.
+  const both = attach(tried, 'b', 'candidates', 4)
+  expect(joined(both, 'start', combId('b'), 'out')).toBe(both)
+  expect(joined(both, 'b', combId('a'), 'loop-out')).toBe(both)
   draw([recipe('Rounds', EVOLVE), recipe('Ready', EVOLVE, true)])
   const knob = () => document.querySelector('.recipe-knob') as HTMLElement
   expect(knob()).toHaveClass('connectable')
@@ -274,4 +282,42 @@ test('a comb’s knob dropped on another step moves it there; on a step that can
   fireEvent.click(screen.getByRole('button', { name: /^Ready/ }))
   expect(knob()).not.toHaveClass('connectable')
   expect(knob()).not.toHaveAttribute('title')
+})
+
+test('a group’s step dragged left keeps its comb’s room in the group, stored so', () => {
+  const tried = attach(ROW, 'g1', 'candidates', 4)
+  const { w } = combSize(2, 1)
+  const dragged = place(tried, 'g1', { x: 0, y: 72 })
+  expect(dragged.steps.find(one => one.id === 'g1')?.pos).toEqual({ x: 12 + w, y: 72 })
+  // (A position stored before, as a file may hold it: laid out with the same room.)
+  const raw = { ...tried, steps: tried.steps.map(one => (one.id === 'g1' ? { ...one, pos: { x: 0, y: 72 } } : one)) }
+  const places = boardPlaces(raw)
+  expect([places[combId('g1')].x, places.g1.x]).toEqual([12, 12 + w])
+  // A plain group step moves where it is dragged, as before.
+  expect(place(ROW, 'g1', { x: 0, y: 72 }).steps.find(one => one.id === 'g1')?.pos).toEqual({ x: 0, y: 72 })
+})
+
+test('an Evolve’s own loop is its comb; a plain step’s stored loop to itself is drawn, to be seen and taken off', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50)
+  onTestFinished(() => {
+    vi.restoreAllMocks()
+  })
+  const plain = one({ role: 'Coder' }, [{ from: 'try', to: 'try', rounds: 2 }])
+  expect(drawnLoops(plain)).toEqual(plain.loops)
+  expect(drawnLoops(EVOLVE)).toEqual([])
+  expect(boardBounds(plain, boardPlaces(plain)).right).toBeGreaterThan(boardBounds(EVOLVE, boardPlaces(EVOLVE)).right)
+  draw([recipe('Plain', plain)])
+  await vi.waitFor(() => expect(document.querySelectorAll('.react-flow__edge.recipe-loop')).toHaveLength(1))
+})
+
+test('the board fits the drawing again as a comb grows: its size is in what the view is set by', () => {
+  const two = attach(ROW, 'a', 'candidates', 4)
+  const five = {
+    ...two,
+    steps: two.steps.map(one => (one.id === 'a' ? { ...one, who: { ...one.who, most: 5 } } : one)),
+  } as RecipeGraph
+  const key = (graph: RecipeGraph) => boardBounds(graph, boardPlaces(graph)).key
+  expect(key(two)).not.toBe(key(five))
+  expect(key(two)).toContain(`${combId('a')}:${combSize(2, 1).w}x${combSize(2, 1).h}`)
 })
