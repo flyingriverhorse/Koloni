@@ -74,6 +74,7 @@ from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
+from app.teams.candidates_chat import WAYS_PROPERTY
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import ToolError, parse_arguments
@@ -165,6 +166,11 @@ class AtWorkMixin:
         self._koloni_stopped: dict[str, str] = {}
         self._stopped_roles: dict[str, Counter[str]] = {}
         self._agent_stamps: dict[str, datetime] = {}
+        # The chat -> its turn whose message asked for candidates, while it runs
+        # (`ChatRowsMixin._wish_begins`); a `ways` call -> its turn, and what its opener is told of
+        # the user's number (`_ways_taken`).
+        self._wish_turns: dict[str, str] = {}
+        self._ways_said: dict[str, tuple[str, str]] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
 
     def _at_work_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
@@ -173,7 +179,8 @@ class AtWorkMixin:
         stop_agent, agents_at_work and the Orchestrator's own tools (`_lead_offered`) for the
         Orchestrator at its own work that may open agents (`_at_work_open`) - a CLI's too, over
         MCP; and, for the same agent as `background`, run_command's `background` and
-        `quiet_minutes` where command_output and stop_command are its (`_serving_not`)."""
+        `quiet_minutes` where command_output and stop_command are its (`_serving_not`); and in a
+        turn whose message asked for candidates, spawn_agent's `ways` (`_wish_open`)."""
         if self._background_offered(ctx):
             for one in (s["function"] for s in schemas):
                 if one["name"] == "spawn_agent":
@@ -188,6 +195,11 @@ class AtWorkMixin:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
                 run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
+        if self._wish_open(ctx):  # (a CLI's too: only `ways` opens the user's candidates)
+            told = self._wish_told(ctx)
+            for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
+                spawn["parameters"]["properties"]["ways"] = dict(WAYS_PROPERTY)
+                spawn["description"] += f"\nNow: {told}." if told else ""
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Whether this run_command runs in the background (`_command_later`): asked with

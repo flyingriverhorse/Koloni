@@ -9,8 +9,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
+from app.agent.ctx import Ctx
 from app.agent.merge import keep_turn
-from app.db.models import Conversation, ConversationTeam, Recipe, Role, RoleTeam, Team
+from app.db.models import Conversation, ConversationTeam, Recipe, Role, RoleTeam, Run, Team
+from app.db.settings_models import app_settings
 from app.memory import knowledge, knows
 from app.shapes.schemas import (
     RecipeGraph,
@@ -20,8 +22,9 @@ from app.shapes.schemas import (
     WhoRole,
     WhoTeam,
 )
-from app.shapes.serialize import conversation_out
-from app.teams import evolve, recipe_run
+from app.shapes.serialize import conversation_out, run_out
+from app.teams import candidates_chat, evolve, recipe_run
+from app.teams.candidates_chat import CANDIDATES_TEAM
 from app.teams.roles import find_agent_role, stage_roles, team_roles, title_of
 
 if TYPE_CHECKING:
@@ -37,7 +40,9 @@ class ChatRowsMixin:
     def _recipe_of(session, row: ConversationTeam, team: Team) -> tuple[str, RecipeGraph] | None:
         """What a row runs by, as it is saved now: its recipe, else its team's default; None:
         neither, or the user's No recipe. A run under way goes by its own copy of
-        it (`recipe_run.begin`)."""
+        it (`recipe_run.begin`). The Candidates a message asked for: their step, on the turn."""
+        if row.team_id == CANDIDATES_TEAM:
+            return candidates_chat.recipe_of(session, row)
         recipe = (
             None
             if row.no_recipe
@@ -147,7 +152,18 @@ class ChatRowsMixin:
         self: "AgentRunner", session, cid: str
     ) -> list[tuple[ConversationTeam, Team, Role | None]]:
         """The chat's rows, each with its team and - beside another team, its lead on - the lead
-        that runs it (None: the Orchestrator runs it); none where the chat uses no teams."""
+        that runs it (None: the Orchestrator runs it); none where the chat uses no teams. While a
+        turn whose message asked for candidates runs, its Candidates row alone, whatever the chat's
+        teams: they sit out that turn (`_wish_turns`)."""
+        turn = self._wish_turns.get(cid)
+        if turn and (wish := candidates_chat.row_of(session, cid, turn)):
+            return [(*wish, None)]
+        return self._own_rows(session, cid)
+
+    def _own_rows(
+        self: "AgentRunner", session, cid: str
+    ) -> list[tuple[ConversationTeam, Team, Role | None]]:
+        """`_rows` of the chat's own teams."""
         conversation = session.get_one(Conversation, cid)
         if conversation.teams_mode == "none":
             return []
@@ -189,9 +205,10 @@ class ChatRowsMixin:
         return f"{title}" + (f" (the role {role!r})" if title != role else "") + f" {what}"
 
     @staticmethod
-    def _save_row(row: ConversationTeam, team: Team, state: dict) -> None:
+    def _save_row(row: ConversationTeam, team: Team, state: dict, session=None) -> None:
         """A row's state on record, with what the canvas shows of it: its team's name and its
-        recipe's steps, skipped, done, now or next (`ChatTeamState`)."""
+        recipe's steps, skipped, done, now or next (`ChatTeamState`). The Candidates row, on its
+        turn's entry (`session`: the caller's, which commits)."""
         graph = recipe_run.graph_of(state)
         over = state["status"] in (recipe_run.IN, recipe_run.DONE)
         state["team"] = team.name
@@ -262,19 +279,99 @@ class ChatRowsMixin:
         # (A new value: a JSON column sees no change made in place.)
         row.state = json.loads(json.dumps(state))
         keep_turn(row)
+        if session is not None:
+            candidates_chat.save(session, row)
 
     def _change_rows(self: "AgentRunner", cid: str, run_id: str, how: Callable[..., bool]) -> None:
         """Each row of the chat run in this turn, as a copy `how` may change: one it says it
-        changed is saved, and the chat's page is told."""
+        changed is saved, and the chat's page is told. A turn's Candidates row is found by the
+        turn, after it too (Take in, Discard)."""
         with self._factory() as session:
             changed = False
-            for row, team, lead in self._rows(session, cid):
+            for row, team, lead in self._rows_of_turn(session, cid, run_id):
                 state = self._live_state(row, run_id)
                 if state is not None and how(row, team, lead, state):
-                    self._save_row(row, team, state)
+                    self._save_row(row, team, state, session)
                     changed = True
-            if not changed:
-                return
-            session.commit()
-            payload = conversation_out(session.get_one(Conversation, cid))
-        self.bus.emit(cid, None, "conversation.updated", payload)
+            if changed:
+                self._rows_changed(session, cid, run_id)
+
+    def _rows_changed(self: "AgentRunner", session, cid: str, run_id: str) -> None:
+        """The rows saved in `session`, committed, and the chat's page told - the turn's too where
+        its message asked for candidates: the page draws those from the turn (`Run.teams`)."""
+        session.commit()
+        self.bus.emit(
+            cid, None, "conversation.updated", conversation_out(session.get_one(Conversation, cid))
+        )
+        if candidates_chat.wish_of(run := session.get(Run, run_id)):
+            self.bus.emit(cid, run_id, "run.updated", run_out(run))
+
+    def _rows_of_turn(
+        self: "AgentRunner", session, cid: str, run_id: str
+    ) -> list[tuple[ConversationTeam, Team, Role | None]]:
+        """The rows of turn `run_id`, during it or after: its Candidates row alone where its message
+        asked for candidates, else the chat's own (`_own_rows`)."""
+        wish = candidates_chat.row_of(session, cid, run_id)
+        return [(*wish, None)] if wish else self._own_rows(session, cid)
+
+    # --- the Candidates a message asked for -----------------------------------------------
+
+    def _wish_begins(self: "AgentRunner", run: Run, cid: str) -> None:
+        """A turn starts: where its message asked for candidates, the chat's rows are its
+        Candidates row alone till it ends, and its Orchestrator is held to open them (`_picked`, as
+        a pick of teams is: `_not_run`). Any other turn takes the chat's own rows back - set at each
+        start, as the turn before may not have ended yet (`_wish_ends`)."""
+        if candidates_chat.wish_of(run):
+            self._wish_turns[cid] = run.id
+            self._picked.add(run.id)
+        else:
+            self._wish_turns.pop(cid, None)
+
+    def _wish_ends(self: "AgentRunner", run_id: str, cid: str | None) -> None:
+        """`_forget_turn`: the turn's picks let go, and its Candidates - unless a later turn of the
+        chat has begun meanwhile."""
+        self._picked.discard(run_id)
+        if cid is not None and self._wish_turns.get(cid) == run_id:
+            del self._wish_turns[cid]
+        for call_id in [key for key, (turn, _said) in self._ways_said.items() if turn == run_id]:
+            del self._ways_said[call_id]
+
+    def _wish_turn(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether this agent's turn is one whose message asked for candidates."""
+        return self._wish_turns.get(ctx.cid) == ctx.run_id
+
+    def _wish_open(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether spawn_agent's `ways` is this agent's: the Orchestrator at its own work, in a turn
+        whose message asked for candidates (`_wish_turn`) - never a sub-agent, an answer, a
+        discussion, nor another turn."""
+        return self._wish_turn(ctx) and self._at_work_open(ctx)
+
+    def _wish_told(self: "AgentRunner", ctx: Ctx) -> str:
+        """What spawn_agent says of the user's wish till the candidates are opened; "" after."""
+        with self._factory() as session:
+            one = candidates_chat.wish_of(session.get(Run, ctx.run_id))
+            if one is None or one.get("graph"):
+                return ""
+            settings = app_settings(session)
+            most, rounds = settings.candidates_most, settings.evolve_rounds
+        n = one["wish"]["most"]
+        return candidates_chat.WISH_TOLD.format(
+            how=candidates_chat.EVOLVE_HOW.format(
+                rounds=rounds, target=candidates_chat.EVOLVE_TARGET
+            )
+            if one["wish"]["kind"] == "evolve"
+            else "/candidates",
+            count=f" = {n}, the user's number" if n else f" = how many, 2 to {most}",
+        )
+
+    def _to_open(self: "AgentRunner", session, row: ConversationTeam, roles: list[str]) -> str:
+        """What `_not_run` says to open of a row no lead runs: one of its team's roles - for the
+        Candidates a message asked for, the role with `ways`, or their step's role once opened."""
+        if row.team_id != CANDIDATES_TEAM:
+            return f"one of its roles ({', '.join(roles)})"
+        found = candidates_chat.recipe_of(session, row)
+        return (
+            candidates_chat.OPEN_WITH_WAYS
+            if found is None
+            else f"{recipe_run.role_of(found[1].steps[0])} (the user's candidates)"
+        )

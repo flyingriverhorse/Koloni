@@ -30,11 +30,13 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.db.settings_models import app_settings
 from app.llm.model_client import ToolCallRequest
 from app.llm.providers import per_token
-from app.shapes.schemas import RecipeStep, WhoCandidates
+from app.shapes.schemas import RecipeGraph, RecipeStep, WhoCandidates
 from app.shell.commands import web_off_reason
-from app.teams import evolve, recipe_run
+from app.teams import candidates_chat, evolve, recipe_run
+from app.teams.recipes import problems
 from app.teams.roles import effective_tools, find_agent_role
 from app.teams.team import quoted, would_run
 from app.toolbox.tools import ToolError
@@ -492,6 +494,7 @@ class CandidatesMixin:
         such a call, a later or KOLONİ's own call, or none missing.
         shortcut: a CLI's spawn_agent calls come one at a time: its first is topped up and a later
         one of its own finds no place left; count a CLI's calls by its session if that is felt."""
+        _turn, users = self._ways_said.pop(call_id, ("", ""))  # (`_ways_taken`)
         wanted = " ".join(str(args.get("role") or "").split()).casefold()
         if not wanted or not self._gives_slots(ctx):
             return None
@@ -547,13 +550,63 @@ class CandidatesMixin:
                 ]
                 for one, (entry, model) in zip(more, free, strict=False):
                     one.update(provider=entry.name, model=model, why=OTHER_CANDIDATE_MODEL)
-            return CANDIDATES_BESIDE.format(
+            return users + CANDIDATES_BESIDE.format(
                 step=step.name,
                 most=who.most,
                 opened=here + len(asked),
                 more=missing,
                 role=args.get("role"),
             ), more
+
+    def _ways_taken(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> dict:
+        """A spawn_agent call's `ways`: the Orchestrator opens the candidates the user's message
+        asked for (`candidates_chat`) - taken only in such a turn, from the Orchestrator at its own
+        work (`_wish_open`), once a turn. Their step is built - the call's role; how many, the
+        user's number where they gave one, else `ways` (2 to Settings' Candidates at most) - checked
+        as a recipe is (`problems`) and kept on the turn; from there it runs as a recipe's step of
+        candidates does, KOLONİ opening the others beside this call (`_candidates_beside`). A call
+        of the same reply with `ways` too is one of them. The arguments, without `ways`; any call
+        without it, as they are. ToolError, nothing opened: not such a turn, a second time, out of
+        bounds, or a step that would not run."""
+        ways = args.get("ways")
+        if ways is None:
+            return args
+        if not self._wish_open(ctx):
+            raise ToolError(candidates_chat.WAYS_NOT_HERE)
+        rest = {key: value for key, value in args.items() if key != "ways"}
+        with self._factory() as session:
+            one = candidates_chat.wish_of(session.get_one(Run, ctx.run_id)) or {}
+            message_id = session.get_one(ToolCall, call_id).message_id
+            if one.get("graph"):
+                if one.get("opened_in") == message_id:
+                    return rest  # (one more of them, asked for in the same reply)
+                step = RecipeGraph.model_validate(one["graph"]).steps[0]
+                raise ToolError(candidates_chat.WAYS_TWICE.format(role=recipe_run.role_of(step)))
+            settings = app_settings(session)
+            wanted = one["wish"]["most"]
+            if wanted is None and (
+                isinstance(ways, bool)
+                or not isinstance(ways, int)
+                or not 2 <= ways <= settings.candidates_most
+            ):
+                raise ToolError(candidates_chat.WAYS_BOUNDS.format(most=settings.candidates_most))
+            asked = " ".join(str(args.get("role") or "").split())
+            role = find_agent_role(session, asked)
+            if role is None:  # (as `problems` says it - a name the step could not even hold)
+                raise ToolError(candidates_chat.WAYS_WRONG.format(why=f"“{asked}” is no role here"))
+            graph = candidates_chat.graph_of(
+                role.name, wanted or ways, one["wish"]["kind"], settings.evolve_rounds
+            )
+            wrong = [found["msg"] for found in problems(session, graph, self.providers)] + (
+                [] if role.enabled else [f"{graph.steps[0].name}: no role that is on to open"]
+            )
+            if wrong:
+                raise ToolError(candidates_chat.WAYS_WRONG.format(why="; ".join(wrong)))
+            candidates_chat.keep_graph(session, ctx.run_id, graph, message_id)
+            session.commit()
+        if wanted is not None and wanted != ways:
+            self._ways_said[call_id] = (ctx.run_id, candidates_chat.USERS_NUMBER.format(n=wanted))
+        return rest
 
     def _candidates_at(
         self: "AgentRunner", session, ctx: Ctx, call_id: str, wanted: str

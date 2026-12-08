@@ -1881,6 +1881,7 @@ class AgentRunner(
                 session.refresh(conversation)
                 gone_out = conversation_out(conversation)
             cid = t.cid = conversation.id
+            self._wish_begins(run, cid)  # (the Candidates its message asked for)
             if project is not None and app_settings(session).canary:
                 # Made up for this turn alone, shaped like a real key.
                 self._canaries[run_id] = f"sk-koloni-canary-{uuid.uuid4().hex}"
@@ -2188,7 +2189,7 @@ class AgentRunner(
             self._beside.pop(agent_id, None)
             self._paid_asked.pop(agent_id, None)
             self._try_agents.pop(agent_id, None)  # (the live try's Tester)
-        self._picked.discard(run_id)
+        self._wish_ends(run_id, cid)  # (its picks, and its Candidates)
         self._answered.discard(run_id)
         self._pick_names.pop(run_id, None)
         self._round_scores.pop(run_id, None)
@@ -5928,7 +5929,7 @@ class AgentRunner(
         """The rest of `_run_call`'s tools, in its order: a name an earlier one takes is not
         looked at here (the same goes for each part after this one)."""
         if request.name == "spawn_agent":
-            status, output = await self._spawn(ctx, call_id, args)
+            status, output = await self._spawn(ctx, call_id, self._ways_taken(ctx, call_id, args))
         elif request.name == "create_role":
             status, output = await self._create_role(ctx, call_id, args)
         elif request.name == LEARN:
@@ -6405,9 +6406,7 @@ class AgentRunner(
                 lead and self._without_its_work(session, ctx.run_id, lead.name)
             ):
                 continue
-            left.append(
-                (row, team, lead.name if lead else (f"one of its roles ({', '.join(roles)})"))
-            )
+            left.append((row, team, lead.name if lead else self._to_open(session, row, roles)))
         return left
 
     def _left_to_do(self, ctx: Ctx) -> str | None:
@@ -6448,7 +6447,7 @@ class AgentRunner(
                 conversation = session.get_one(Conversation, ctx.cid)
                 if (
                     conversation.teams_mode == "lead"
-                    and not conversation.teams
+                    and not (conversation.teams or self._wish_turn(ctx))
                     and (self._worked(session, ctx.run_id))
                     and not told["no team"]
                 ):
@@ -6873,7 +6872,7 @@ class AgentRunner(
             # (The user's Ask for changes words, a turn ended before their part ran again: kept
             # for it, and given its agents once this run is there - `_spawn_one`.)
             carried = self._carried(session, row, found, ctx.run_id)
-            self._save_row(row, team, {**state, **carried})
+            self._save_row(row, team, {**state, **carried}, session)
             if carried:  # (to the Orchestrator as the user's own, not as KOLONİ's claim of them)
                 _part, words, name = carried["carried"]
                 self._users_card(ctx, f"an earlier turn, for {name}", f"Ask for changes: {words}")
@@ -6909,13 +6908,7 @@ class AgentRunner(
                     if c.run_id == ctx.run_id and not c.depth
                 ),
             )
-            session.commit()
-            self.bus.emit(
-                ctx.cid,
-                None,
-                "conversation.updated",
-                conversation_out(session.get_one(Conversation, ctx.cid)),
-            )
+            self._rows_changed(session, ctx.cid, ctx.run_id)
 
     def _lead_asks_not(self, ctx: Ctx) -> str | None:
         """Why a team's lead's ask_user is refused - a recipe of its runs, and where it is

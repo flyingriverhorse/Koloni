@@ -52,6 +52,7 @@ WAYS_NOT_HERE = (
 )
 WAYS_TWICE = "Candidates are open in this turn already: open {role} with spawn_agent, without ways"
 WAYS_BOUNDS = "ways is 2 to {most} (Settings › Limits)"
+WAYS_WRONG = "these candidates cannot run: {why} - give ways with a role that can"
 USERS_NUMBER = "The user asked for {n}: {n} are opened. "
 # The step not opened when the turn would end (`_not_run`): what to open.
 OPEN_WITH_WAYS = "the role the task needs, with ways (the user asked for candidates),"
@@ -148,10 +149,14 @@ def _write(run: Run, changed: dict) -> None:
     ]
 
 
-def keep_graph(session: Session, run_id: str, graph: RecipeGraph) -> None:
+def keep_graph(session: Session, run_id: str, graph: RecipeGraph, message_id: str) -> None:
     """The step the Orchestrator opened, on the turn's entry: it is what the row runs by from
-    here (`recipe_of`), and the sign that `ways` was given in this turn."""
-    _write(session.get_one(Run, run_id), {"graph": graph.model_dump(mode="json", by_alias=True)})
+    here (`recipe_of`), and the sign that `ways` was given in this turn - in the reply
+    `message_id`, whose other calls with `ways` are more of them. Not committed."""
+    _write(
+        session.get_one(Run, run_id),
+        {"graph": graph.model_dump(mode="json", by_alias=True), "opened_in": message_id},
+    )
 
 
 def save(session: Session, row: ConversationTeam) -> None:

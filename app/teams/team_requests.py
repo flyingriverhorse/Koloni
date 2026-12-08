@@ -34,6 +34,7 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
+from app.teams.candidates_chat import CANDIDATES_TEAM
 from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, _fn
@@ -90,6 +91,7 @@ def schemas(runner: "AgentRunner", session, ctx: "Ctx") -> list[dict]:
         or ctx.discussion
         or not getattr(ctx.model, "collaborates", True)
         or (not runner._rows(session, ctx.cid))
+        or runner._wish_turn(ctx)  # (the user's candidates: no team to share with, each a copy)
     ):
         return []
     found = [
@@ -444,7 +446,7 @@ def write_shared(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
         turn = turn_of(session, ctx.run_id)
         others = [(team.id, team.name) for _row, team, _lead in runner._rows(session, ctx.cid)]
     why = shared.may(folder, mine, ctx.agent_id in runner._leads, others)
-    if why or mine is None:
+    if why or mine is None or mine[0] == CANDIDATES_TEAM:  # (candidates write in their own copies)
         raise ToolError(why or "only an agent of a team writes in the shared folder")
     team = mine[1]
     try:

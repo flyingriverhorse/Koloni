@@ -594,7 +594,7 @@ class RecordMixin:
                 for agent in agents
                 if agent.depth and agent.status in ("failed", "cancelled", "interrupted")
             ]
-            for row, team, _lead in self._rows(session, cid):
+            for row, team, _lead in self._rows_of_turn(session, cid, run_id):  # (it has ended)
                 state = row.state or {}
                 if state.get("run_id") != run_id or state.get("status") == recipe_run.WAITING:
                     continue
