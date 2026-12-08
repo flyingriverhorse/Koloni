@@ -49,6 +49,8 @@ CHECK_CUT_SHORT = "it was cut short before it ended"
 
 MAX_PATHS_TOLD = 20
 
+CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
+
 AGENT_TERMINAL = frozenset({"completed", "failed", "cancelled", "rejected", "interrupted"})
 # How a file of a working copy stands while it can still be taken into the project.
 OPEN = ("ready", "merged", "conflict")
