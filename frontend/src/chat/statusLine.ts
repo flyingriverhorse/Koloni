@@ -4,6 +4,7 @@ import type { Away, Team } from '../api/types'
 import { activityOf } from '../canvas/deriveGraph'
 import { turnTokens } from '../shell/tokens'
 import { activeRun, type ConvState } from '../state/applyEvent'
+import { candidatesLine, candidatesOf } from './candidates'
 import { leadQuestion } from './chatLine'
 import { testsRunningSince } from './checked'
 
@@ -58,7 +59,13 @@ function chatStatus(
   if (conv && leadQuestion(conv)) return { tone: 'asks', who, queued }
   if (!conv || !run) return { tone: 'ready', who, queued, tests: conv && testsRunningSince(conv) }
   // (Before its Orchestrator is on record, the turn waits for its model.)
-  const what = lead?.run_id === run.id ? activityOf(lead, run, conv, teams) : 'Waiting for the model…'
+  // A message's Candidates at work: what they are, as the canvas frames them ("Candidates · 3 × Coder").
+  const wish = candidatesOf(run.teams)
+  const what = wish
+    ? candidatesLine(wish.state)
+    : lead?.run_id === run.id
+      ? activityOf(lead, run, conv, teams)
+      : 'Waiting for the model…'
   return {
     tone: 'running',
     what,

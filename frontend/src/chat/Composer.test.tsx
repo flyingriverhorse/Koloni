@@ -318,7 +318,7 @@ test('/ at the start opens the commands above the box; in the middle it is plain
   await userEvent.type(box, '/')
   expect(box).toHaveAttribute('aria-haspopup', 'listbox')
   expect(box).toHaveAttribute('aria-controls', menu()!.id)
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/compare'])
+  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/candidates', '/evolve'])
   // each says what it does; the first is the one Enter takes
   expect(option(/^\/stop/)).toHaveTextContent('Stop the work in progress')
   expect(box).toHaveAttribute('aria-activedescendant', within(menu()!).getAllByRole('option')[0].id)
@@ -424,7 +424,17 @@ test('/<role> task: a chip with its sign; the message asks the Lead to hand the 
   const box = screen.getByRole('textbox', { name: 'Message' })
   await userEvent.type(box, '/')
   // every role but the Lead's, which the message goes to anyway
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/compare', '/Coder', '/Security reviewer'])
+  expect(names()).toEqual([
+    '/new',
+    '/stop',
+    '/model',
+    '/mode',
+    '/plan',
+    '/candidates',
+    '/evolve',
+    '/Coder',
+    '/Security reviewer',
+  ])
   await userEvent.type(box, 'cod{Tab}')
   const chip = screen.getByText('/Coder')
   expect(chip).toHaveClass('tag', 'tag-accent')
@@ -515,7 +525,7 @@ test('a role of the user named as a command is not a second command of that name
   useApp.setState({ roles: roles('Stop', 'New', 'Coder') })
   render(<Composer {...props} running />)
   await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), '/')
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/compare', '/Coder'])
+  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/candidates', '/evolve', '/Coder'])
 })
 
 // --- plan first (slice 49) ---------------------------------------------------------------------
@@ -577,7 +587,17 @@ test('own commands are listed under the built-ins, with their line', async () =>
   useApp.setState({ roles: roles('Coder'), ownCommands: [own('test-yaz', 'Write tests for {args}')] })
   render(<Composer {...props} />)
   await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), '/')
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/compare', '/Coder', '/test-yaz'])
+  expect(names()).toEqual([
+    '/new',
+    '/stop',
+    '/model',
+    '/mode',
+    '/plan',
+    '/candidates',
+    '/evolve',
+    '/Coder',
+    '/test-yaz',
+  ])
   expect(option(/^\/test-yaz/)).toHaveTextContent("test-yaz's line")
 })
 
@@ -631,7 +651,7 @@ test('an own command named like a role is not offered: the role’s chip is mean
   useApp.setState({ roles: roles('Coder'), ownCommands: [own('coder', 'x'), own('tidy', 'y')] })
   render(<Composer {...props} />)
   await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), '/')
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/compare', '/Coder', '/tidy'])
+  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/candidates', '/evolve', '/Coder', '/tidy'])
 })
 
 test('with no line of its own, the menu shows the text’s first line, cut at 80', async () => {

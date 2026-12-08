@@ -62,7 +62,7 @@ def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_ru
     above = send(client, cid, wish={"kind": "candidates", "most": 4})
     assert (above.status_code, above.json()["detail"]) == (
         422,
-        "You asked for 4: Settings › Limits allows 3 - change it there",
+        "You asked for 4: Settings › Limits and money allows 3 - change it there",
     )
     for wrong in (1, 6, "3", True, 3.5):  # (the field's own bounds: 2 to 5, a whole number)
         assert send(client, cid, wish={"kind": "candidates", "most": wrong}).status_code == 422
@@ -84,7 +84,7 @@ def test_the_turn_holds_the_wish_and_the_page_sees_it_waiting(make_client, wait_
     run = posted.json()["run"]
     (entry,) = run["teams"]
     assert entry["team_id"] == candidates_chat.CANDIDATES_TEAM
-    assert (entry["state"]["status"], entry["state"]["team"]) == ("waiting", "Candidates")
+    assert (entry["state"]["status"], entry["state"]["team"]) == ("waiting", "Evolve")
     assert "wish" not in entry  # (the page is given what it draws: `ChatTeamOut`)
     wait_run(client, cid, run["id"])
     assert held(client, run["id"])["wish"] == {"kind": "evolve", "most": 2}

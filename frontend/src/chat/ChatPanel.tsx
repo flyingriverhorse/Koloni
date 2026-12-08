@@ -30,7 +30,7 @@ import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
 import { ChatTodoQueue } from './TodoQueue'
-import type { Second } from './Compare'
+import { candidatesArgs } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
 import { type Checks, judgeWordsOf, type Start, startOf } from './levels'
 import { Earlier } from './Earlier'
@@ -596,7 +596,7 @@ export function ChatPanel() {
   const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
   // Its level, Plan first and model; before the first chat, what Settings say a new one starts with (slice 4).
   const start = startOf(conv?.conversation, appSettings)
-  const { chosen, first } = chosenOf(providers, start)
+  const { chosen } = chosenOf(providers, start)
   const waits = conv ? waitingCards(conv) : 0
   // What waits for you anywhere but here: To-do, Memory, the night, other chats (tek-ev decision 2).
   const ready = useReady()
@@ -641,6 +641,8 @@ export function ChatPanel() {
             ...(overBudget && { over_budget: true }),
             ...files,
             ...(now && { now: true }),
+            // (Read from what was typed, on this page only: the server never reads it from the text.)
+            ...wishOf(content),
           })
           // Writing into a trigger's topic was chosen for that one message.
           setInto(null)
@@ -659,7 +661,7 @@ export function ChatPanel() {
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         checks={checksOf(conv, project, appSettings)}
         location={location}
-        compare={compareOf(providers, first, topicOf, () => setInto(null))}
+        candidates={candidatesHere(conv, roles, appSettings)}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.
         waits={{ count: elsewhere, onOpen: () => useApp.getState().showReady(true) }}
@@ -684,16 +686,26 @@ function spokenOf() {
   return { spoken: { language, ...(style.trim() ? { style: style.trim() } : {}) } }
 }
 
-/** Compare (slice 54): the message to two models side by side, the conversation's first; none without a provider. */
-function compareOf(providers: Provider[], first: string, topicOf: (fresh: boolean) => object, done: () => void) {
-  if (providers.length === 0) return undefined
+/** The wish a message's `/candidates` or `/evolve` asks for, as the field the server takes; {} for any other message. */
+function wishOf(content: string) {
+  const wish = candidatesArgs(content)
+  return wish ? { candidates: wish } : {}
+}
+
+/**
+ * Where a message's Candidates may be asked for, and Settings' bounds to say: not in a plain chat (each works in a copy of
+ * the folder), nor where the chat's Orchestrator opens no agents (the Lead role has no spawn_agent) - as the server
+ * refuses them; what the page cannot know (a CLI that cannot open agents), the server's refusal says.
+ */
+function candidatesHere(conv: ConvState | null, roles: Role[], settings: AppSettings | null) {
+  const lead = roles.find(role => role.name === 'Lead')
   return {
-    providers,
-    first,
-    onCompare: async (content: string, second: Second, fresh: boolean, overBudget?: boolean) => {
-      await useApp.getState().compare(content, second, { ...topicOf(fresh), ...(overBudget && { over_budget: true }) })
-      done()
-    },
-    onModels: useApp.getState().providerModels,
+    off: !conv?.conversation.project_id
+      ? 'Candidates need a project folder: each works in a copy of it'
+      : lead && !lead.tools.includes('spawn_agent')
+        ? 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'
+        : null,
+    most: settings?.candidates_most ?? 3,
+    rounds: settings?.evolve_rounds ?? 4,
   }
 }

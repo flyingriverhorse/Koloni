@@ -12,8 +12,7 @@ import {
   useState,
 } from 'react'
 import { errorText, overWhat } from '../api/client'
-import type { PermissionMode, Provider } from '../api/types'
-import type { LoadModels } from '../models/ModelNameInput'
+import type { PermissionMode } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
@@ -23,7 +22,7 @@ import { stopReading } from '../voice/voice'
 import { AttachMenu, Chips } from './Attach'
 import { linksIn, MAX_BYTES, sizeText } from './attachments'
 import { leadQuestion } from './chatLine'
-import { Compare, type Second } from './Compare'
+import { candidatesArgs, candidatesWrong } from './candidates'
 import { ComposerStatus } from './ComposerStatus'
 import { asCode } from './pastedCode'
 import { type Checks, type JudgeWords, RUNS_UNASKED } from './levels'
@@ -87,13 +86,8 @@ interface Props {
   model?: ReactNode
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
   unseen?: string | null
-  /** Send the message to two models side by side (slice 54): the conversation's (`first`) and one chosen under More. */
-  compare?: {
-    providers: Provider[]
-    first: string
-    onCompare: (content: string, second: Second, fresh: boolean, overBudget?: boolean) => Promise<void>
-    onModels?: LoadModels
-  }
+  /** A message's Candidates (`/candidates`, `/evolve`, More): why not here (null: they may be asked for), Settings' bounds. */
+  candidates?: { off: string | null; most: number; rounds: number }
   /** The Workspace window's button, at the end of the model's line (slice 42d). */
   workspace?: ReactNode
   /** What waits for you outside this chat (tek-ev §1): its count under the box, and what opens Ready for you. */
@@ -158,7 +152,7 @@ export function Composer({
   location = 'host',
   model,
   unseen = null,
-  compare,
+  candidates = { off: null, most: 3, rounds: 4 },
   workspace,
   waits,
   topic = null,
@@ -170,8 +164,8 @@ export function Composer({
   const [error, setError] = useState<string | null>(null)
   // The server said KOLONİ is over this month's budget: the message waits for the user's word, kept in the box.
   // (Kept by the draft's key: another conversation's message is not the one asked about.)
-  // A comparison asked about is sent again by `again`; a message, by `send`, as the box holds it then.
-  const [over, setOver] = useState<{ key: string; said: string; again?: () => Promise<void> } | null>(null)
+  // The message is sent again by `send`, as the box holds it then.
+  const [over, setOver] = useState<{ key: string; said: string } | null>(null)
   // The drafts (their chats) whose message is on its way: another chat's box is not held by one.
   const [sending, setSending] = useState<string[]>([])
   const input = useRef<HTMLTextAreaElement>(null)
@@ -193,7 +187,7 @@ export function Composer({
     fresh,
     startTopic: () => setFreshIn(scope),
     model: Boolean(model),
-    compare: Boolean(compare),
+    candidates,
     planFirst,
     onPlanFirst: planFirstSet,
     row,
@@ -250,6 +244,8 @@ export function Composer({
     const content = role
       ? `Ask a sub-agent in the ${role.name} role to do this:${/^(```|~~~)/.test(task) ? '\n' : ' '}${task}`
       : draft.trim()
+    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now)
+    if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
     setSending(was => [...was, from])
@@ -258,7 +254,7 @@ export function Composer({
     setQueued(null)
     try {
       const added = files.length ? { attachments: files.map(one => one.id), save_to_project: save } : undefined
-      const why = await sendWith(onSend, content, fresh, overBudget, added, now)
+      const why = await sendWith(onSend, content, fresh, overBudget, added, into)
       if (typeof why === 'string') setQueued({ key: from, said: `Queued: ${why}` })
       // Only what was sent is cleared: words written meanwhile stay. (The files go with their message.)
       if (useApp.getState().drafts[from] === draft) useApp.getState().setDraft(from, '')
@@ -270,30 +266,6 @@ export function Composer({
       else setError(errorText(err))
     } finally {
       setSending(was => was.filter(one => one !== from))
-    }
-  }
-
-  // Compare (slice 54), asked about the budget as a message is: the same card, then sent again with the word.
-  async function compareOn(content: string, second: Second, overBudget = false) {
-    const from = key
-    try {
-      // To the topic the line names, as a message (B-09: it went on with the last one).
-      await (overBudget ? compare!.onCompare(content, second, fresh, true) : compare!.onCompare(content, second, fresh))
-      // What was sent is cleared from the box: words written there meanwhile stay.
-      if (useApp.getState().drafts[from] === content) useApp.getState().setDraft(from, '')
-      setFreshIn(null)
-    } catch (err) {
-      const said = overBudget ? null : overWhat(err)
-      if (!said) throw err
-      setOver({
-        key: from,
-        said,
-        again: async () => {
-          setOver(null)
-          setError(null)
-          await compareOn(content, second, true).catch(again => setError(errorText(again)))
-        },
-      })
     }
   }
 
@@ -343,7 +315,7 @@ export function Composer({
         error={error}
         budget={over?.key === key ? over : null}
         asked={over}
-        onGoOn={() => void (over?.again ? over.again() : send(true))}
+        onGoOn={() => void send(true)}
         onCancel={() => {
           setOver(null)
           input.current?.focus()
@@ -439,17 +411,13 @@ export function Composer({
           other={topic === 'new' || !fresh ? other : null}
           waits={waits}
         >
-          {compare && (
-            <span className="composer-compare">
-              <Compare
-                providers={compare.providers}
-                first={compare.first}
-                content={draft}
-                onCompare={(content, second) => compareOn(content, second)}
-                onModels={compare.onModels}
-              />
-            </span>
-          )}
+          <Wishes
+            off={candidates.off}
+            onFill={fill => {
+              setDraft(fill)
+              input.current?.focus()
+            }}
+          />
         </ComposerBelow>
       </div>
     </div>
@@ -480,6 +448,15 @@ function useSave(conv: ConvState | null) {
     setSaves(was => ({ ...was, [saveKey]: on }))
   }
   return { save, setSave }
+}
+
+/**
+ * A message's Candidates (`/candidates`, `/evolve`): a number the server would refuse, said here and nothing sent; and
+ * whether it goes into the turn at work - never: Candidates start a turn of their own.
+ */
+function wishIn(content: string, most: number, now: boolean) {
+  const wish = candidatesArgs(content)
+  return { wrong: candidatesWrong(wish, most), into: now && !wish }
 }
 
 /** Words or files to send, and nothing on its way (a send, a file going up, a video's frames). */
@@ -826,8 +803,8 @@ function ComposerBar(p: {
 }
 
 /**
- * Under the box, quiet words (0.1.5): Workspace first, New topic, the other place a message could go, More - Work
- * together and Compare -, and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
+ * Under the box, quiet words (0.1.5): Workspace first, New topic, the other place a message could go, More - Candidates
+ * and Evolve -, and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
  * where they are used, and ⚙ beside the folder button opens the Project page.)
  */
 function ComposerBelow(p: {
@@ -915,7 +892,7 @@ function Waits({ waits }: { waits?: Props['waits'] }) {
 }
 
 /**
- * What else can be done with a message, folded under one button: Work together, Compare. Each opens its own panel over the
+ * What else can be done with a message, folded under one button: Candidates and Evolve. Each opens its own panel over the
  * row; Esc there closes that panel, and the next Esc, the button or a click elsewhere
  * closes More, the focus back on its button - unless a panel in it stays open, keeping a
  * change not saved. (Hidden, not gone: a form half written in it stays.)
@@ -968,5 +945,28 @@ function More({ children }: { children: ReactNode }) {
         {children}
       </div>
     </div>
+  )
+}
+
+/**
+ * More's Candidates and Evolve: each puts its command in the box (`/candidates `, `/evolve `), the task written after it -
+ * as the `/` menu does; off with why where a message's Candidates cannot be asked for.
+ */
+function Wishes({ off, onFill }: { off: string | null; onFill: (fill: string) => void }) {
+  return (
+    <span className="composer-wishes">
+      {(['Candidates', 'Evolve'] as const).map(name => (
+        <button
+          key={name}
+          type="button"
+          className="btn btn-small"
+          disabled={off !== null}
+          title={off ?? `${name}: write the task after /${name.toLowerCase()} and send`}
+          onClick={() => onFill(`/${name.toLowerCase()} `)}
+        >
+          {name}
+        </button>
+      ))}
+    </span>
   )
 }

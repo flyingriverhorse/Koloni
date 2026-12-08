@@ -19,13 +19,15 @@ from app.teams import recipe_run
 # The entry's team: none of the user's (a team's id is 32 hex characters: never this).
 CANDIDATES_TEAM = "koloni-candidates"
 TEAM_NAME = "Candidates"
+# What the canvas, the line over the box and Ready for you call it, by the wish.
+NAMES = {"candidates": TEAM_NAME, "evolve": "Evolve"}
 EVOLVE_TARGET = 80
 STEP = "try"
 
 # Refused at send, before anything is written (the field fans out agent runs).
 NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
 NOT_NOW = "Candidates start a turn of their own: send it without Send now"
-ABOVE_SETTINGS = "You asked for {n}: Settings › Limits allows {most} - change it there"
+ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most} - change it there"
 NO_SPAWN = "Candidates need an Orchestrator that opens agents: this chat's has no spawn_agent"
 
 # What the Orchestrator is told, and why its `ways` is refused.
@@ -51,10 +53,10 @@ WAYS_NOT_HERE = (
     "/evolve): open one agent without it"
 )
 WAYS_TWICE = "Candidates are open in this turn already: open {role} with spawn_agent, without ways"
-WAYS_BOUNDS = "ways is 2 to {most} (Settings › Limits)"
+WAYS_BOUNDS = "ways is 2 to {most} (Settings › Limits and money)"
 WAYS_WRONG = "these candidates cannot run: {why} - give ways with a role that can"
 USERS_NUMBER = "The user asked for {n}: {n} are opened. "
-SETTINGS_NOW = "Settings › Limits allows {n} now: {n} are opened. "
+SETTINGS_NOW = "Settings › Limits and money allows {n} now: {n} are opened. "
 # The step not opened when the turn would end (`_not_run`): what to open.
 OPEN_WITH_WAYS = "the role the task needs, with ways (the user asked for candidates),"
 NO_PICK_HERE = "this message is the user's Candidates: open the role with spawn_agent and ways"
@@ -68,7 +70,12 @@ def entry(run_id: str, wish: CandidatesWish) -> dict:
         "no_recipe": False,
         "picked_by": "user",
         "why": None,
-        "state": {"run_id": run_id, "team": TEAM_NAME, "recipe": "", "status": recipe_run.WAITING},
+        "state": {
+            "run_id": run_id,
+            "team": NAMES[wish.kind],
+            "recipe": "",
+            "status": recipe_run.WAITING,
+        },
         "wish": wish.model_dump(),
     }
 
@@ -108,8 +115,7 @@ def recipe_of(session: Session, row: ConversationTeam) -> tuple[str, RecipeGraph
     one = wish_of(session.get(Run, row.id))
     if one is None or not one.get("graph"):
         return None
-    name = "Evolve" if one["wish"]["kind"] == "evolve" else TEAM_NAME
-    return name, RecipeGraph.model_validate(one["graph"])
+    return NAMES[one["wish"]["kind"]], RecipeGraph.model_validate(one["graph"])
 
 
 def row_of(session: Session, cid: str, run_id: str) -> tuple[ConversationTeam, Team] | None:
@@ -133,7 +139,7 @@ def row_of(session: Session, cid: str, run_id: str) -> tuple[ConversationTeam, T
     )
     team = Team(
         id=CANDIDATES_TEAM,
-        name=TEAM_NAME,
+        name=NAMES[one["wish"]["kind"]],
         lead_role_id=None,
         lead_on=False,
         lead_may_pick=False,

@@ -4,7 +4,8 @@ import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
-import { READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
+import { CANDIDATES_TEAM } from '../chat/candidates'
+import { isReadyCard, READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
   question: Question
@@ -15,6 +16,17 @@ interface Props {
 
 /** A recipe's card's option (Ask me, Ready for you) that takes the user's words with it (B-114). */
 const CHANGES = 'Ask for changes'
+
+/**
+ * A card's options as offered: the Ready for you of a message's Candidates offers no Ask for changes - Take in, or the
+ * turn's end leaves the work for Take in or Discard; the user writes a new message for more.
+ */
+function useOptions(question: Question): string[] {
+  const candidates = useApp(s =>
+    s.conv?.runs.find(run => run.id === question.run_id)?.teams?.some(row => row.team_id === CANDIDATES_TEAM),
+  )
+  return candidates && isReadyCard(question) ? question.options.filter(one => one !== CHANGES) : question.options
+}
 
 /**
  * KOLONİ's own cards' titles, by the first of their options - words KOLONİ sets, never an agent or a tool (app/agent).
@@ -85,6 +97,7 @@ function QuestionHead({ question, line }: Pick<Props, 'question' | 'line'>) {
  * asks what to change - optional - and sends it with it.
  */
 export function QuestionCard({ question, onAnswer, line }: Props) {
+  const options = useOptions(question)
   const [draft, setDraft] = useState('')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -111,9 +124,9 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   return (
     <form className={`cmd-approval${line ? ' question-line' : ''}`} onSubmit={submit}>
       <QuestionHead question={question} line={line} />
-      {question.options.length > 0 && (
+      {options.length > 0 && (
         <div className="question-options">
-          {question.options.map(option => (
+          {options.map(option => (
             <button
               key={option}
               type="button"

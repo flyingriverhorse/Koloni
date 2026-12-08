@@ -23,7 +23,7 @@ export interface SlashCommand {
 }
 
 /** The commands' names: a role of one of these names is left out, not shown as a second one. */
-const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'compare']
+const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'candidates', 'evolve']
 
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
@@ -37,7 +37,8 @@ export interface SlashOn {
   fresh: boolean
   startTopic: () => void
   model: boolean
-  compare: boolean
+  /** A message's Candidates: why they cannot be asked for here (null: they can), Settings' bounds to say. */
+  candidates: { off: string | null; most: number; rounds: number }
   planFirst: boolean
   onPlanFirst?: (on: boolean) => void
   /** Where the buttons it presses are. */
@@ -68,11 +69,27 @@ function builtIn(on: SlashOn, closed: string | null): SlashCommand[] {
       off: on.onPlanFirst ? null : 'there is no conversation to set it on',
       run: () => on.onPlanFirst?.(!on.planFirst),
     },
+    ...wishes(on, closed),
+  ]
+}
+
+/** `/candidates` and `/evolve`: each puts its name in the box, the task written after it (and a number, the user's own). */
+function wishes(on: SlashOn, closed: string | null): SlashCommand[] {
+  const { off, most, rounds } = on.candidates
+  const plan = on.planFirst ? '; not planned first, even with Plan first on' : ''
+  const runs = `(each is an agent run; at most ${most} - Settings › Limits and money)`
+  return [
     {
-      name: 'compare',
-      what: 'Send the message to two models side by side',
-      off: closed ?? (on.compare ? null : 'there is no model to compare with yet'),
-      press: ['.composer-more > button', '.composer-compare button'],
+      name: 'candidates',
+      what: `Try it several ways - the Orchestrator picks the role and the models; the best one goes on ${runs}${plan}`,
+      off: closed ?? off,
+      fill: '/candidates ',
+    },
+    {
+      name: 'evolve',
+      what: `Try it several ways, round after round, up to ${rounds} rounds ${runs}${plan}`,
+      off: closed ?? off,
+      fill: '/evolve ',
     },
   ]
 }

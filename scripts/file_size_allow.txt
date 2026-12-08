@@ -19,7 +19,7 @@
 1641 app/toolbox/tools.py
 2579 frontend/src/chat/MessageList.test.tsx
 1634 frontend/src/chat/MessageList.tsx
-2108 frontend/src/state/store.ts
+2092 frontend/src/state/store.ts
 
 # tests/
 2392 tests/test_agy_agent.py

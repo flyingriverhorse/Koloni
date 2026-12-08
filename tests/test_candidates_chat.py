@@ -186,7 +186,7 @@ def test_evolve_rounds_come_from_settings_and_go_round_while_under_the_target(
     run_id = sent(client, cid, "/evolve make it long", {"kind": "evolve", "most": None})
     snap = wait_run(client, cid, run_id, timeout=120)
     state = drawn(snap, run_id)
-    assert (state["status"], state["recipe"]) == ("in", "Evolve"), state
+    assert (state["status"], state["team"], state["recipe"]) == ("in", "Evolve", "Evolve"), state
     assert state["steps"][0]["name"] == "Evolve it" and state["steps"][0]["round"] == 1
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 90
     graph = held(client, run_id)["graph"]
@@ -339,7 +339,7 @@ def test_without_a_number_the_orchestrator_chooses_within_settings_at_most(
     snap = wait_run(client, cid, run_id, timeout=90)
     four = next(t for t in spawns(snap) if t["provider_call_id"] == "four")
     assert four["result"] == "error: " + candidates_chat.WAYS_BOUNDS.format(most=3)
-    assert four["result"] == "error: ways is 2 to 3 (Settings › Limits)"
+    assert four["result"] == "error: ways is 2 to 3 (Settings › Limits and money)"
     assert len([a for a in snap["agents"] if a["depth"] > 0]) == 3
     assert held(client, run_id)["graph"]["steps"][0]["who"]["most"] == 3
 
@@ -635,8 +635,9 @@ def test_no_team_row_is_made_and_no_team_list_changes(make_client, wait_run, pro
     with client.app.state.runner._factory() as session:
         assert session.get(Team, candidates_chat.CANDIDATES_TEAM) is None
         assert session.scalars(select(ConversationTeam)).all() == []
+    # (History lists the user's teams and recipes: a message's Candidates are neither)
     history = client.get("/api/roles/history").json()
-    assert "Candidates" in json.dumps(history["teams"]), history["teams"]
+    assert "Candidates" not in json.dumps([history["teams"], history["recipes"]]), history
 
 
 def test_the_candidates_have_no_shared_folder_and_no_you_picked_no_team_line(

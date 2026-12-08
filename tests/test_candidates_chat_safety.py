@@ -211,7 +211,7 @@ def test_the_users_number_is_held_to_settings_as_they_stand_when_the_step_opens(
     assert opened(snap, run_id) == ["Coder", "Coder 2"]
     (call_,) = [t for t in spawns(snap) if t["provider_call_id"] == "c1"]
     assert candidates_chat.SETTINGS_NOW.format(n=2) in call_["result"], call_["result"]
-    assert "Settings › Limits allows 2 now: 2 are opened." in call_["result"]
+    assert "Settings › Limits and money allows 2 now: 2 are opened." in call_["result"]
 
 
 # --- what nothing else may do ------------------------------------------------------------------
