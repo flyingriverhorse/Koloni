@@ -6,12 +6,13 @@ as a recipe's step of candidates does. The turn's Run holds it all (`Run.teams`)
 of the chat's."""
 
 import json
+import time
 
 from sqlalchemy import select
 
 from app.db.models import ConversationTeam, Run, Team
 from app.teams import candidates_chat, recipe_run
-from tests.conftest import Gate
+from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -516,6 +517,10 @@ def test_take_in_and_discard_after_the_turn_find_the_candidates_row(
         state["why"] = "moved on after the turn"
         return True
 
+    # The turn let go of its Candidates as it ended (its `finally` may come just after its status).
+    deadline = time.monotonic() + scaled(10)
+    while runner._wish_turns and time.monotonic() < deadline:
+        time.sleep(0.05)
     assert runner._wish_turns == {}
     runner._change_rows(cid, run_id, how)
     assert seen == ["koloni-candidates"]
