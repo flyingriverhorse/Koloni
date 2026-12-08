@@ -22,6 +22,9 @@ Recipes are on the Agents page, tab **Recipes**.
   model it tried, each with why, and how to fix it ("No model answered: Local · qwen3 (not
   running). Start Local on the Models page, give a model a tier there, or pick a model in the
   chat."). The model draws the recipe in the editor; nothing is saved until you save it.
+  The sentence may ask for [Candidates or Evolve](#candidates) on a step ("Coder, then Reviewer; let
+  3 coders try it and keep the best", "evolve the code until it scores 90"): they are drawn only when
+  asked, on the step that does the work, with the usual numbers where the sentence gives none.
 
 The ready recipes include Feature, Bugfix, Review only, Integration, Quality check, Model change,
 Pipeline change, Infra change, Docs, Research, Spec, Analysis, Upkeep and Evolve.
