@@ -1185,4 +1185,17 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(page.getByRole('complementary', { name: 'Recipe part Checks' })).toBeVisible()
     await picture(page, 'recipe-checks-step')
   })
+
+  test('the recipe editor: Evolve attached to a step - its comb chosen, its panel open', async ({ page }) => {
+    await openFreshConversation(page)
+    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await page.getByRole('tab', { name: 'Recipes' }).click()
+    await page
+      .locator('.recipe-list')
+      .getByRole('button', { name: /^Evolve/ })
+      .click()
+    await page.getByRole('button', { name: /^Evolve on Try it three ways:/ }).click()
+    await expect(page.getByRole('complementary', { name: 'Evolve on Try it three ways' })).toBeVisible()
+    await picture(page, 'recipe-evolve-attached')
+  })
 })

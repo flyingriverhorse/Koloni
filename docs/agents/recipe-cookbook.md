@@ -24,7 +24,7 @@ KOLONİ's own checks open at the end (a reviewer, the agents of a fix round) com
 | **Spec** | Break it into tasks (Hive keeper) → Write the spec (Spec writer) | — | report | 2–2 |
 | **Analysis** | Analyse the data (Data analyst) → Review the analysis (Reviewer, review) | — | report | 2–2 |
 | **Upkeep** | Update the dependencies (Dependency keeper) → Run the tests (Tester, review) → Find and fix the cause (Debugger, only if a problem was found) | fix → tests, 2 rounds | in | 2–7 |
-| **Evolve** | Try it three ways (3 Coders as candidates, target score 80) | try again, 3 rounds | in | 3–12 |
+| **Evolve** | Try it three ways (Evolve attached: 3 Coders as candidates a round, target score 80) | its own rounds: up to 4 in all | in | 3–12 |
 
 ## Which team runs which
 

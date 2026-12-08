@@ -14,6 +14,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Changed
 
 - **Recipes**: a ready recipe is still copied, never changed, but deleting one is no longer refused; Delete is a button now, not a small link ([docs](agents/recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)).
+- **Recipes**: Candidates and Evolve are attached to a step in the recipe editor - choose a step and press **+ Candidates** or **+ Evolve**; it is drawn left of the step as a comb (one cell a candidate, one row a round), opened by a click, moved by dragging its knob onto another step (or **On step**) and taken off with **✕**. A step's **Who** no longer lists Candidates, and a new Evolve's rounds start from Settings' **Evolve rounds**. Recipes made before open the same way, and nothing in a recipe or its file changes ([docs](agents/recipes.md#candidates)).
 
 ### Fixed
 

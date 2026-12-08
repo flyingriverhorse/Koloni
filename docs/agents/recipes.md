@@ -56,15 +56,17 @@ one-step recipe says "1 agent", and a turn of it may open several more.
 
 ## The parts of a recipe
 
-The toolbar adds parts to the drawing: **+ Step**, **+ All at once**, **+ Loop back** and **+ Ask me**. **Tidy up** lays the drawing out again.
+The toolbar adds parts to the drawing: **+ Step**, **+ All at once**, **+ Candidates**, **+ Evolve**, **+ Loop back** and **+ Ask me**. **+ Candidates** and **+ Evolve** attach to the chosen step ([Candidates](#candidates)). **Tidy up** lays the drawing out again.
 
 **A step** says who does it:
 
 - **The Orchestrator picks**;
 - **The team's experts**;
 - **A role**, with **At most** 1 to 5 agents;
-- **Candidates (the best one goes on)** (see below);
 - **A team's stages**.
+
+A step of one role can have [Candidates or Evolve](#candidates) attached to it. Its **Who** then lists
+the roles only, and another role keeps how many and their models.
 
 A step can also have **Done when**, **Only if the step before found a problem**, **If it fails**
 (ask me or stop), and **Ask me to approve its work before it goes on**. That last one gives a card with
@@ -184,15 +186,47 @@ At **Full auto**, the work is taken in without the card, unless a team failed or
 
 ## Candidates
 
-A step whose **Who** is **Candidates (the best one goes on)** gives the same job to 2 to 5 agents.
-Each works in its own working copy. For their models choose **Auto, the Orchestrator picks**, **Same model** or
-**I pick each**.
+**Candidates** give a step's job to 2 to 5 agents of its role, each in its own working copy; the best
+one's work goes on. **Evolve** is Candidates round after round: each round's best is kept until a later
+one beats it. Both are attached to a step - the step stays a plain step of its role.
+
+Choose a step and press **+ Candidates** or **+ Evolve** in the toolbar. It is drawn left of its step as
+a comb: one cell a candidate, one row a round, and a plate with its words ("Candidates · 3 candidates ·
+best one goes on", "Evolve · 3 candidates a round · up to 4 rounds · target 80"). A new Candidates has 2
+candidates; a new Evolve has 3, a target of 80 and the rounds of Settings' **Evolve rounds**
+([Settings](../settings.md)).
+
+![The ready Evolve in the editor: its step Try it three ways with Evolve attached, drawn left of it as a comb of 3 cells across and 4 rows with its plate "Evolve, 3 candidates a round, up to 4 rounds, target 80"; the comb chosen, and its panel on the right with How many, Models, Rounds (up to 4 rounds, as in Settings), Target 80 (only with a measure command) and On step](../images/recipe-evolve-attached.png)
+
+Click the comb (or the step's **Attached** row) to open its panel:
+
+- **How many**: 2 to 5 candidates;
+- **Models**: **Auto, the Orchestrator picks**, **Same model** or **I pick each** (a provider and model for each);
+- Evolve only: **Rounds**, up to 2 to 6 rounds in all, the first one too ("as in Settings" where it is
+  Settings' number), and **Target** (0 to 100; empty: every round runs);
+- **On step**: move it to another step;
+- **Take it off**: the step is a plain step of its role again.
+
+To move it, drag the knob at the end of its stem onto another step, or choose the step in **On step**.
+To take it off, press **✕** on the chosen comb, **Delete** on it, or **Take it off** in its panel.
+
+A step cannot take one, and the tool says why, where:
+
+- it is not one role's (choose its role in **Who** first);
+- it only checks (**Done when** no finding is left): attach it to the step that does the work;
+- it has one already, or it loops back to itself;
+- for Evolve, it is in an **All at once** group (its rounds go round on their own), or it loops back already;
+- for Candidates in a group, the group has one already, or goes on once the first branch is done.
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
 a command whose last line of output is a number from 0 to 100. A card then lists the scores and asks
 which candidate's work goes on. At Full auto the best score goes on by itself.
 
-With a **Target** (0 to 100) and a loop, the step is tried again while the best score is below the
-target, and a new result replaces the kept one only if it scores higher. The ready recipe **Evolve**
-works this way: three Coders try the job, each their own way. With no measure command there is no
-score to compare, so the step runs one round only, and its card says so.
+An Evolve tries again while the best score is below its target, and a new result replaces the kept one
+only if it scores higher. The ready recipe **Evolve** works this way: three Coders try the job, each their
+own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
+only, and its card says so.
+
+A recipe made before this opens the same way: a step of candidates shows its comb, and one that went
+round itself shows an Evolve. Nothing in a recipe or its file changes: Evolve is still kept as a step of
+candidates with a loop to itself ([Formats](../reference/formats.md)).

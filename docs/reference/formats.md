@@ -40,7 +40,9 @@ hand. A file KOLONİ cannot read is listed with the reason.
       each role;
     - `{"experts": "all"}` (or `"stale"`, `"learned"`): the team's experts;
     - `{"candidates": "Coder", "most": 3, "target": 80, "models": "auto"}`: 2 to 5 candidates;
-      `models` is `"auto"`, `"same"`, or a list of `{"provider_id", "model_id"}`.
+      `models` is `"auto"`, `"same"`, or a list of `{"provider_id", "model_id"}`. The editor draws it as
+      Candidates attached to a step of that role; with a loop to itself (`{"from": "x", "to": "x", "rounds": 3}`,
+      times back, so 4 rounds in all) as Evolve.
 - **groups** (at most 20): `id`, `name`, `pos`, `wait` (`all` or `first`). Steps join a group by its id.
 - **ends** (at most 10): `id`, `then` (`in`: take the work in; `report`: say what was found).
 - **arrows** (at most 200): `{"from", "to"}`.
