@@ -1,7 +1,7 @@
 """How an agent opens sub-agents (`SpawnMixin`): spawn_agent and its checks, the cards before one
 opens (kept work, a paid model, the opening card), a sub-agent's whole run (`_run_child`), those
 KOLONİ opens beside (leads, a group, candidates, a branch's next step), going on with an agent of
-an earlier turn, and what the opener is told of how it ended."""
+an earlier turn, and what the opener is told of how it ended (candidates: `candidates_mixin`)."""
 
 import asyncio
 import contextlib

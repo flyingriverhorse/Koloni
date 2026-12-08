@@ -30,6 +30,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `context_mixin`: the history a step is sent, compaction and summaries, what a turn found.
   - `loop_mixin`: opening an agent, its step loop and model step, a CLI session, tool calls.
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run, leads beside.
+  - `candidates_mixin`: a step of Candidates - the ones opened beside, models, measure, pick.
   - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
   - the end gate: `proof_mixin`, `proof_later_mixin`, `found_mixin`, `before_mixin`,
     `coverage_mixin`, `review_mixin`, `try_mixin`, `test_ask_mixin`, `kinds_mixin`,
