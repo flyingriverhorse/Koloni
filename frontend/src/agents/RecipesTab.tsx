@@ -42,12 +42,12 @@ import {
   MARKS,
   START,
   type CandidatesWho,
+  type Place,
   type Who,
   addEnd,
   addGroup,
   addStep,
   attachedOf,
-  attachedWords,
   before,
   branches,
   changeEnd,
@@ -56,6 +56,7 @@ import {
   checkedEnds,
   combId,
   combStep,
+  detach,
   changeStep,
   connect,
   disconnect,
@@ -83,6 +84,8 @@ import {
 import { AttachedPanel, AttachTools } from './AttachedPanel'
 import { BringBack } from './BringBack'
 import { cannotOf } from './chart'
+import { attachedWords } from './combGeometry'
+import { type CombData, RecipeComb } from './RecipeComb'
 import { ChecksPanel } from './RecipeChecksPanel'
 import { RecipeHead } from './RecipeHead'
 import { Cannot } from './roleParts'
@@ -170,11 +173,8 @@ interface NodeData extends Record<string, unknown> {
   onPick: () => void
 }
 
-/** What is attached to a step, as its card says it: " · ⑂ Candidates · 3". */
-function attachedSub(graph: RecipeGraph, id: string): string {
-  const tried = attachedOf(graph, id)
-  return tried ? ` · ${MARKS[tried.kind]} ${attachedWords(tried).join(' · ')}` : ''
-}
+/** A group's step's comb: placed inside its group, from its corner. */
+const combGrouped = (graph: RecipeGraph, id: string) => !!graph.steps.find(step => combId(step.id) === id)?.group
 
 /** What no arrow leaves: an end. (The Checks step's way out to the end(s) is the board's own, never dragged from.) */
 const LAST = new Set<NodeData['kind']>(['end'])
@@ -267,7 +267,7 @@ function LoopEdge({ sourceX, sourceY, targetX, targetY, markerEnd, label }: Edge
   )
 }
 
-const NODE_TYPES = { recipe: RecipeNode }
+const NODE_TYPES = { recipe: RecipeNode, comb: RecipeComb }
 const EDGE_TYPES = { loop: LoopEdge }
 const PAD = 16
 // (Under React Flow's 0.5: ten steps one under another fit a board tidied up, B-108.)
@@ -279,14 +279,57 @@ interface BoardProps {
   teams: Team[]
   models?: Record<string, RoleModel>
   chosen: string | null
+  /** The step whose Candidates or Evolve is chosen. */
+  comb: string | null
   problems: Record<string, string[]>
   readOnly: boolean
   onChoose: (id: string | null) => void
   onChange: (graph: RecipeGraph) => void
 }
 
+/** Each step's Candidates or Evolve as a part of its own, left of its step (a group's step's inside its group, as the step). */
+function combNodes(
+  graph: RecipeGraph,
+  places: Record<string, Place>,
+  roles: Role[],
+  props: BoardProps,
+): Node<CombData>[] {
+  return graph.steps.flatMap(step => {
+    const tried = attachedOf(graph, step.id)
+    const at = places[combId(step.id)]
+    if (!tried || !at || (step.group && !places[step.group])) return []
+    const data: CombData = {
+      ...tried,
+      step: step.name,
+      chosen: props.comb === step.id,
+      warn: !roles.some(role => role.name === tried.role),
+      readOnly: props.readOnly,
+      onPick: () => props.onChoose(combId(step.id)),
+      onTakeOff: () => {
+        props.onChange(detach(graph, step.id))
+        props.onChoose(step.id)
+      },
+    }
+    return [
+      {
+        id: combId(step.id),
+        type: 'comb',
+        ...(step.group && { parentId: step.group, extent: 'parent' as const }),
+        position: at,
+        width: at.w,
+        height: at.h,
+        measured: { width: at.w, height: at.h },
+        draggable: false,
+        selectable: false,
+        data,
+      },
+    ]
+  })
+}
+
 /** The drawing on a board of its own (not the live canvas): parts where the user dragged them, else laid out by themselves, arrows down, loops back in red. */
-function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoose, onChange }: BoardProps) {
+function Board(props: BoardProps) {
+  const { draft, roles, teams, models, chosen, problems, readOnly, onChoose, onChange } = props
   const { graph } = draft
   const flow = useReactFlow()
   // S5c, k-sira-016: the Checks step between the last step(s) and the end(s) - drawn by the board, never dragged.
@@ -299,12 +342,18 @@ function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoo
     ...graph.ends.map(end => end.id),
     CHECKS,
   ]
+  // (The combs left of their steps are in view too; an Evolve's loop to itself is its comb, not a curve right of the parts.)
+  const seen = [
+    ...order,
+    ...graph.steps.map(step => combId(step.id)).filter(id => !!places[id] && !combGrouped(graph, id)),
+  ]
+  const loopsOut = graph.loops.filter(loop => loop.from !== loop.to)
   const width = useStore(state => state.width)
   const height = useStore(state => state.height)
-  const left = Math.min(...order.map(id => places[id].x))
-  const right = Math.max(...order.map(id => places[id].x + places[id].w)) + (graph.loops.length ? LOOP_ROOM : 0)
-  const top = Math.min(...order.map(id => places[id].y))
-  const bottom = Math.max(...order.map(id => places[id].y + places[id].h))
+  const left = Math.min(...seen.map(id => places[id].x))
+  const right = Math.max(...seen.map(id => places[id].x + places[id].w)) + (loopsOut.length ? LOOP_ROOM : 0)
+  const top = Math.min(...seen.map(id => places[id].y))
+  const bottom = Math.max(...seen.map(id => places[id].y + places[id].h))
   // (Its own fit, not React Flow's: that one leaves out a loop's words right of the parts, cut off by a group's wide branches.)
   const zoom = Math.max(MIN_ZOOM, Math.min(1, (width - 2 * PAD) / (right - left), (height - 2 * PAD) / (bottom - top)))
   // The parts, the arrows that lay them out and the board's size: the view is set again only as one of them changes - never
@@ -312,7 +361,7 @@ function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoo
   // next Save, re-centred a drawing dragged aside).
   // shortcut: after a drag a board made smaller (the window) does not fit the drawing again till a part is added or Tidy up;
   // refit on a size that cuts parts off if that is missed.
-  const shape = `${order.join(' ')} ${graph.arrows.map(arrow => `${arrow.from}>${arrow.to}`).join(' ')} ${graph.loops.length}`
+  const shape = `${seen.join(' ')} ${graph.arrows.map(arrow => `${arrow.from}>${arrow.to}`).join(' ')} ${graph.loops.length}`
   const size = `${width}x${height}`
   const placed = useRef<[string, string] | null>(null)
   const dragged = useRef(false)
@@ -351,7 +400,7 @@ function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoo
       title: nameOf(graph, id),
       chip,
       sub: step
-        ? `${sub}${attachedSub(graph, id)}${step.ask_me ? ' · ask me to approve it' : ''}${step.when ? ' · only if the step before found a problem' : ''}`
+        ? `${sub}${step.ask_me ? ' · ask me to approve it' : ''}${step.when ? ' · only if the step before found a problem' : ''}`
         : sub,
       problem: problems[id]?.join(' · '),
       warn:
@@ -370,7 +419,7 @@ function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoo
     height: places[id].h,
     measured: { width: places[id].w, height: places[id].h },
   })
-  const nodes: Node<NodeData>[] = [
+  const nodes: Node[] = [
     ...order.map(id => ({ id, ...sized(id) })),
     ...graph.steps
       .filter(step => step.group && places[step.group])
@@ -382,6 +431,7 @@ function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoo
     draggable: !readOnly && node.id !== START && node.id !== CHECKS,
     selectable: false,
   }))
+  nodes.push(...combNodes(graph, places, roles, props))
   const ends = new Set(graph.ends.map(end => end.id))
   const edges: Edge[] = [
     // (By place in the list: two arrows alike, which the server refuses, are still two edges.)
@@ -443,7 +493,7 @@ function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoo
       className: 'recipe-checks-edge',
       markerEnd: { type: MarkerType.ArrowClosed },
     })),
-    ...graph.loops.map((loop, at) => ({
+    ...loopsOut.map((loop, at) => ({
       id: `l${at}`,
       source: loop.from,
       target: loop.to,
@@ -1212,6 +1262,7 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
               teams={teams}
               models={models}
               chosen={part === CHECKS ? CHECKS : chosenPart}
+              comb={combed}
               problems={problems}
               readOnly={readOnly}
               onChoose={setPart}

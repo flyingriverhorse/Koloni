@@ -1,4 +1,5 @@
 import type { Recipe, RecipeGraph, RecipeStep, Role, Team } from '../api/types'
+import { attachedWords, combSize } from './combGeometry'
 
 /**
  * A recipe's drawing as the board changes it (slice 84a): pure functions of the graph the server keeps, each giving a new one. What
@@ -288,14 +289,6 @@ export function changeAttached(
   }
 }
 
-/** Its words, as the list, the step's panel and the comb say them: ["Candidates", "3"], ["Evolve", "3 candidates a round",
- * "up to 4 rounds", "target 80"] (a Candidates' stored target is not said: it is not shown). */
-export function attachedWords(a: Attached): string[] {
-  if (a.kind === 'candidates') return ['Candidates', `${a.most}`]
-  const target = a.target != null ? [`target ${a.target}`] : []
-  return ['Evolve', `${a.most} candidates a round`, `up to ${a.rounds} rounds`, ...target]
-}
-
 /** The attached thing's own pseudo part id, as `CHECKS` is one; and back to its step. */
 export const combId = (stepId: string) => `comb:${stepId}`
 export const combStep = (id: string | null) => (id?.startsWith('comb:') ? id.slice(5) : null)
@@ -576,16 +569,27 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   // shortcut: a group's branches all in one row, so one of many makes the board zoom out (four: 0.77 in a 1024 px window); wrap
   // its columns if a wide group is too small to read.
   const inGroups = Object.fromEntries(graph.groups.map(group => [group.id, branches(graph, group.id)]))
+  // A step with Candidates or Evolve is laid out as one box with its comb, the comb at its left: rows, their middle and the
+  // gap between parts count it, in a group too (a branch as wide as its widest comb and step).
+  const lead = (id: string) => combWidth(graph, id)
+  const columns = (group: string) => inGroups[group].map(line => Math.max(0, ...line.map(lead)) + STEP_W)
   const size = (id: string) => {
     const kind = kindOf(graph, id)
     if (kind === 'group') {
-      const [across, down] = [Math.max(1, inGroups[id].length), Math.max(1, ...inGroups[id].map(line => line.length))]
+      const widths = columns(id)
+      const down = Math.max(1, ...inGroups[id].map(line => line.length))
       return {
-        w: across * STEP_W + (across - 1) * GAP + 2 * GROUP_PAD,
+        w:
+          Math.max(
+            STEP_W,
+            widths.reduce((sum, one) => sum + one, 0),
+          ) +
+          (Math.max(1, widths.length) - 1) * GAP +
+          2 * GROUP_PAD,
         h: GROUP_HEAD + 2 * FAN + down * STEP_H + (down - 1) * LINK,
       }
     }
-    return kind === 'step' || id === CHECKS ? { w: STEP_W, h: STEP_H } : { w: 160, h: 40 }
+    return kind === 'step' || id === CHECKS ? { w: lead(id) + STEP_W, h: STEP_H } : { w: 160, h: 40 }
   }
   const places: Record<string, Place> = {}
   let y = 0
@@ -601,31 +605,53 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
     const width = sizes.reduce((sum, one) => sum + one.w, 0) + GAP * (row.length - 1)
     let x = -width / 2
     row.forEach((id, at) => {
-      places[id] = { x, y, ...sizes[at] }
+      // (The step itself at its box's right: its comb is placed from it, below.)
+      places[id] = { x: x + lead(id), y, w: sizes[at].w - lead(id), h: sizes[at].h }
       x += sizes[at].w + GAP
     })
     y += Math.max(...sizes.map(one => one.h)) + 28
   }
   // A group's branches side by side in it, each one's steps one under another (where React Flow draws a child: from its group's corner).
-  for (const group of graph.groups)
+  for (const group of graph.groups) {
+    const widths = columns(group.id)
     inGroups[group.id].forEach((line, across) =>
       line.forEach(
         (id, down) =>
           (places[id] = {
-            x: GROUP_PAD + across * (STEP_W + GAP),
+            x: GROUP_PAD + widths.slice(0, across + 1).reduce((sum, one) => sum + one, 0) + across * GAP - STEP_W,
             y: GROUP_HEAD + FAN + down * (STEP_H + LINK),
             w: STEP_W,
             h: STEP_H,
           }),
       ),
     )
+  }
   // (A step of a group that is not drawn has no place: it is not on the board.)
   // shortcut: a group keeps the size the board gives it, so its steps move only a little inside it; size a group by its steps'
   // places if people want to arrange inside one.
   for (const one of [...graph.steps, ...graph.groups, ...graph.ends])
     if (one.pos && places[one.id]) places[one.id] = { ...places[one.id], ...one.pos }
+  placeCombs(graph, places)
   if (places[CHECKS]) checksOverEnds(graph, places)
   return places
+}
+
+/** How wide a step's comb is; 0 with nothing attached. */
+function combWidth(graph: RecipeGraph, id: string): number {
+  const tried = attachedOf(graph, id)
+  return tried ? combSize(tried.most, tried.rounds).w : 0
+}
+
+/** Each comb left of its step, touching it, centred on its middle - after a dragged step's place, so the comb goes with it (a
+ * group's step's: from its group's corner, as the step's). */
+function placeCombs(graph: RecipeGraph, places: Record<string, Place>) {
+  for (const step of graph.steps) {
+    const tried = attachedOf(graph, step.id)
+    const at = places[step.id]
+    if (!tried || !at) continue
+    const { w, h } = combSize(tried.most, tried.rounds)
+    places[combId(step.id)] = { x: at.x - w, y: at.y + STEP_H / 2 - h / 2, w, h }
+  }
 }
 
 /**

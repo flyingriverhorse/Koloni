@@ -11,6 +11,7 @@ import {
   CHECKS as CHECKS_STEP,
   changeStep,
   checksLine,
+  combId,
   connect,
   emptyGraph,
   lastParts,
@@ -535,7 +536,7 @@ test('K-evrim: + Candidates attaches 2 to 5 of the step’s role, said on its ca
       .map(one => one.textContent),
   ).toEqual(['2 candidates', '3 candidates', '4 candidates', '5 candidates'])
   fireEvent.change(most, { target: { value: '3' } })
-  expect(part(/^Build it/)).toHaveTextContent('Coder · ⑂ Candidates · 3')
+  expect(part(/^Candidates on Build it: 3 candidates, best one goes on$/)).toBeInTheDocument()
   // (With it chosen, a new part hangs after its step.)
   fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
   fireEvent.click(part(/^Build it/))
@@ -1292,25 +1293,48 @@ test('k-sira-016: a saved recipe is drawn the new way - its arrow to the end goe
 
 // k-tahta-ust-uste: the Checks step was drawn on an end not joined yet (a new recipe, "+ Ask me" with nothing chosen) ---------------
 
-/** The board's parts (a group's steps aside: placed inside their group) that are drawn on one another, as "a/b" pairs. */
+/** The board's parts that are drawn on one another, as "a/b" pairs - a step's comb a part too; a group's steps and combs among
+ * themselves, placed inside it (and a comb out of its group, "comb/group"). */
 function onEachOther(graph: RecipeGraph): string[] {
   const places = boardPlaces(graph)
+  const combs = (steps: RecipeGraph['steps']) => steps.map(one => combId(one.id)).filter(id => places[id])
   const ids = [
     START,
     ...graph.steps.filter(one => !one.group).map(one => one.id),
     ...graph.groups.map(one => one.id),
     ...graph.ends.map(one => one.id),
     CHECKS_STEP,
+    ...combs(graph.steps.filter(one => !one.group)),
   ]
   const meet = (a: (typeof places)[string], b: (typeof places)[string]) =>
     a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-  return ids.flatMap((a, at) =>
-    ids
-      .slice(at + 1)
-      .filter(b => meet(places[a], places[b]))
-      .map(b => `${a}/${b}`),
-  )
+  const pairs = (list: string[]) =>
+    list.flatMap((a, at) =>
+      list
+        .slice(at + 1)
+        .filter(b => meet(places[a], places[b]))
+        .map(b => `${a}/${b}`),
+    )
+  return [
+    ...pairs(ids),
+    ...graph.groups.flatMap(group => {
+      const inside = graph.steps.filter(one => one.group === group.id)
+      const out = combs(inside).filter(id => places[id].x < 0 || places[id].x + places[id].w > places[group.id].w)
+      return [...pairs([...inside.map(one => one.id), ...combs(inside)]), ...out.map(id => `${id}/${group.id}`)]
+    }),
+  ]
 }
+
+const FIVE = { candidates: 'Coder', most: 5, models: 'auto' as const }
+/** Every step with the widest comb (Candidates 5), or the tallest (Evolve 5 × 6; a group's step Candidates 5: none in a group). */
+const combed = (graph: RecipeGraph, tall: boolean): RecipeGraph => ({
+  ...graph,
+  steps: graph.steps.map(one => ({ ...one, who: FIVE })),
+  loops: [
+    ...graph.loops,
+    ...(tall ? graph.steps.filter(one => !one.group).map(one => ({ from: one.id, to: one.id, rounds: 5 })) : []),
+  ],
+})
 
 /** A side branch that goes on to the step the start leads to: that step is the last part, the branch's parts lower than it. */
 function lowerThanTheLast(): Record<string, RecipeGraph> {
@@ -1369,6 +1393,14 @@ test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an 
     'steps that go round, as a model may draw them': round,
     'steps that go round and an end not joined': addEnd(round, null)[0],
     ...lowerThanTheLast(),
+    'Candidates 5 on a step beside another in a row': changeStep(addStep(one, START)[0], first, { who: FIVE }),
+    'Evolve 5 × 6 on the step under another Evolve 5 × 6': combed(addStep(one, first)[0], true),
+    'a group’s two branches, one with Candidates 5': changeStep(grouped, grouped.steps[0].id, { who: FIVE }),
+    'a dragged step with a comb next to one that is not': place(
+      changeStep(addStep(one, START)[0], first, { who: FIVE }),
+      first,
+      { x: -500, y: 78 },
+    ),
     Feature: FEATURE.graph,
     Checks: CHECKS.graph,
   }
@@ -1399,7 +1431,9 @@ test('k-tahta-ust-uste: every board the toolbar and arrows can draw, up to three
     const graph = todo.pop() as RecipeGraph
     if (seen.has(key(graph))) continue
     seen.add(key(graph))
-    if (onEachOther(graph).length) stacked.push(`${onEachOther(graph)} :: ${key(graph)}`)
+    // (Twice more, every step with the widest comb, then the tallest: layout reads how many and rounds, not who.)
+    for (const drawn of [graph, combed(graph, false), combed(graph, true)])
+      if (onEachOther(drawn).length) stacked.push(`${onEachOther(drawn)} :: ${key(drawn)}`)
     const ids = [
       ...graph.steps.map(one => one.id),
       ...graph.groups.map(one => one.id),
