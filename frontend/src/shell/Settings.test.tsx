@@ -465,7 +465,7 @@ test('Limits and money: the monthly budget and a job’s budget up front, every 
   const more = folded()
   expect(shownMore()).toHaveAttribute('aria-expanded', 'false')
   await vi.waitFor(() => expect(screen.getByLabelText('Steps an agent may take')).toBeEnabled())
-  expect(shownMore()).toHaveTextContent(/^More limits · 8 settings, all at their defaults$/)
+  expect(shownMore()).toHaveTextContent(/^More limits · 10 settings, all at their defaults$/)
   for (const label of ['Monthly budget', 'Stop the work on a message over this many tokens'])
     expect(screen.getByLabelText(label).closest('.set-more-rows'), label).toBeNull()
   for (const label of [
@@ -474,6 +474,8 @@ test('Limits and money: the monthly budget and a job’s budget up front, every 
     'Sub-agent levels',
     'Sub-agents per request',
     'A discussion’s tokens, at most',
+    'Candidates at most',
+    'Evolve rounds',
     'Stuck after this many minutes with no progress',
     'An unattended turn runs at most (hours)',
     'Steps an agent may take',
@@ -485,7 +487,39 @@ test('Limits and money: the monthly budget and a job’s budget up front, every 
   act(() => useSettings.setState({ settings: { ...appSettings, spawn_max_parallel: 4 } }))
   render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
-  expect(shownMore()).toHaveTextContent('More limits · 8 settings, 1 yours: Agents at the same time 4')
+  expect(shownMore()).toHaveTextContent('More limits · 10 settings, 1 yours: Agents at the same time 4')
+})
+
+test('Limits and money › More limits: Candidates at most and Evolve rounds are shown as saved, held to their ranges, sent only when changed, and said on More limits while closed where not their default', async () => {
+  server()
+  const patch = vi
+    .spyOn(api, 'patch')
+    .mockImplementation(async (_path, body) => ({ ...useSettings.getState().settings, ...(body as object) }) as never)
+  const { unmount } = render(<Settings {...base} project={null} picked={LIMITS} />)
+  const most = await screen.findByLabelText('Candidates at most')
+  const rounds = screen.getByLabelText('Evolve rounds')
+  expect(most).toHaveValue('3')
+  expect(rounds).toHaveValue('4')
+  await openMore()
+  await userEvent.clear(most)
+  await userEvent.type(most, '6')
+  expect(screen.getByText('A whole number from 2 to 5.')).toBeVisible()
+  expect(save()).toBeDisabled()
+  await userEvent.clear(most)
+  await userEvent.type(most, '5')
+  await userEvent.clear(rounds)
+  await userEvent.type(rounds, '7')
+  expect(screen.getByText('A whole number from 2 to 6.')).toBeVisible()
+  expect(save()).toBeDisabled()
+  await userEvent.clear(rounds)
+  await userEvent.type(rounds, '6')
+  await userEvent.click(save())
+  expect(patch).toHaveBeenLastCalledWith('/settings', { candidates_most: 5, evolve_rounds: 6 })
+  unmount()
+  act(() => useSettings.setState({ settings: { ...appSettings, candidates_most: 2, evolve_rounds: 5 } }))
+  render(<Settings {...base} project={project} />)
+  await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
+  expect(shownMore()).toHaveTextContent('More limits · 10 settings, 2 yours: Candidates at most 2, Evolve rounds 5')
 })
 
 test('a value under More limits that cannot be saved keeps it open - the field that says why stays in sight while Save is off; fixed, it closes again (N7)', async () => {
@@ -564,7 +598,7 @@ test('what The app’s Agents had (0.1.11) is in the section it belongs to, the 
   await userEvent.clear(steps)
   await userEvent.type(steps, '40')
   expect(screen.getByRole('status')).toHaveTextContent('1 change not saved: Steps an agent may take')
-  expect(shownMore()).toHaveTextContent('More limits · 8 settings, all at their defaults')
+  expect(shownMore()).toHaveTextContent('More limits · 10 settings, all at their defaults')
 })
 
 test('the step limit’s note opens Continue’s extra steps in the Project page’s window, where the open chat has a folder; a plain chat’s says where they are', async () => {

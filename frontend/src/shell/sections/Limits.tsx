@@ -20,6 +20,7 @@ import {
 } from './part'
 import { moneySaid } from './said'
 import { USUAL } from './usual'
+import { WaysRows } from './WaysRows'
 
 /** What so many levels allow: "Orchestrator → sub-agent → its own sub-agent" for 2. */
 function levelsChain(levels: number): string {
@@ -29,7 +30,7 @@ function levelsChain(levels: number): string {
 
 /** A number as typed, and what of it can be sent: undefined for anything that cannot. `shown`: what the section's
  *  sentence says - what is typed, or what is saved while what is typed cannot be sent. */
-interface Field<T> {
+export interface Field<T> {
   text: string
   set: Setter<string>
   value: T
@@ -59,9 +60,9 @@ function useField<T>(start: string, read: (text: string) => T, usual: unknown): 
 /**
  * Settings › Limits and money (This project's before 0.1.11): what a month may cost in all of KOLONİ and a job's budget
  * up front; under More limits (closed unless asked open, each time with a new count) how many agents, a discussion's
- * tokens, how long work nobody watches may go and the steps an agent may take (The app's Agents before 0.1.11).
- * (Continue's steps are each project's: the Project page's `useContinueSteps`; `inProject`: the open chat has one, its
- * page a link away.)
+ * tokens, Candidates at most and Evolve rounds, how long work nobody watches may go and the steps an agent may take
+ * (The app's Agents before 0.1.11). (Continue's steps are each project's: the Project page's `useContinueSteps`;
+ * `inProject`: the open chat has one, its page a link away.)
  */
 export function useLimits(
   settings: AppSettings,
@@ -101,7 +102,9 @@ export function useLimits(
     },
     USUAL.monthly_budget,
   )
-  const fields = [most, parallel, depth, per, turn, talk, budget]
+  const ways = useField(String(settings.candidates_most), text => within(text, 2, 5), USUAL.candidates_most)
+  const rounds = useField(String(settings.evolve_rounds), text => within(text, 2, 6), USUAL.evolve_rounds)
+  const fields = [most, parallel, depth, per, turn, talk, budget, ways, rounds]
   const patch: AppSettingsPatch = {
     ...sent('max_agents', most.value, settings.max_agents),
     ...sent('spawn_max_parallel', parallel.value, settings.spawn_max_parallel),
@@ -110,6 +113,8 @@ export function useLimits(
     ...sent('turn_token_limit', turn.value, settings.turn_token_limit),
     ...sent('discussion_budget', talk.value, settings.discussion_budget),
     ...sent('monthly_budget', budget.value, settings.monthly_budget),
+    ...sent('candidates_most', ways.value, settings.candidates_most),
+    ...sent('evolve_rounds', rounds.value, settings.evolve_rounds),
   }
   // (Anything under More limits not at its default: said on it while it is closed.)
   const usual: [Field<unknown>, number | null, string][] = [
@@ -118,6 +123,8 @@ export function useLimits(
     [depth, 2, 'Sub-agent levels'],
     [per, 6, 'Sub-agents per request'],
     [talk, null, 'A discussion’s tokens'],
+    [ways, USUAL.candidates_most, 'Candidates at most'],
+    [rounds, USUAL.evolve_rounds, 'Evolve rounds'],
   ]
   const { stuck, ceiling, steps } = rows
   const flags = [stuck, ceiling, steps]
@@ -144,6 +151,7 @@ export function useLimits(
       >
         <AgentLimits most={most} parallel={parallel} depth={depth} per={per} />
         <TalkRow talk={talk} />
+        <WaysRows ways={ways} rounds={rounds} />
         <WholeRow setting={stuck} />
         <WholeRow setting={ceiling} />
         <WholeRow setting={steps} also={<ContinueNote inProject={inProject} />} />
