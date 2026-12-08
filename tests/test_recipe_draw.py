@@ -149,7 +149,63 @@ def test_a_candidates_answer_with_no_number_is_said_not_drawn(make_client):
     _client, _model, answer = drafted(
         make_client, {"name": "x", "graph": graph([coder({"candidates": "Coder"})], [])}
     )
-    assert answer.status_code == 502 and "not a recipe" in answer.json()["detail"], answer.text
+    assert answer.status_code == 502, answer.text
+    assert answer.json()["detail"] == (
+        "the model's answer is not a recipe: Step “Code it”: its Who, as Candidates: most: Field "
+        "required. Asking again may help."
+    )
+
+
+def haikus(name, sid, target):
+    """Claude Code haiku's answers of 8 Dec 2026 (measure_draw, evolve-until-tests-pass-en and
+    evolve-numbers-tr): an Evolve's Who written as a role's - their first step as it said it."""
+    return {
+        "name": "x",
+        "graph": graph(
+            [step(sid, name, {"role": "Coder", "most": 3, "target": target})],
+            [("start", sid), (sid, "end")],
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "sid", "target"),
+    [
+        ("Refactor the payment module", "refactor", 80),
+        ("Evolve search page code for speed", "speed_search", 90),
+    ],
+)
+def test_an_evolve_written_as_a_roles_who_is_said_in_the_users_words(
+    make_client, name, sid, target
+):
+    # (It was "graph.steps.0.who.WhoRole.target: Extra inputs are not permitted".)
+    _client, _model, answer = drafted(make_client, haikus(name, sid, target))
+    assert answer.status_code == 502, answer.text
+    assert answer.json()["detail"] == (
+        f"the model's answer is not a recipe: Step “{name}”: “target” and “models” go only with "
+        "“candidates” (Candidates or Evolve), never with “role”. Asking again may help."
+    )
+
+
+def test_a_who_of_no_kind_is_said_by_the_kind_it_comes_nearest_and_other_faults_as_before():
+    from app.teams.recipes import drafted as read
+
+    def said(who, **more):
+        with pytest.raises(ValueError) as raised:
+            read(json.dumps({"name": "x", "graph": graph([step("c", "Code it", who, **more)], [])}))
+        return str(raised.value)
+
+    assert said({"candidates": "Coder", "most": 7}) == (
+        "Step “Code it”: its Who, as Candidates: most: Input should be less than or equal to 5"
+    )
+    assert said({"role": "Coder", "models": "auto"}).endswith("never with “role”")
+    assert (
+        said({"team": 3})
+        == "Step “Code it”: its Who, as Team: team: Input should be a valid string"
+    )
+    assert said({"role": "Coder"}, done_when="maybe") == (
+        "graph.steps.0.done_when: Input should be 'done' or 'no_findings'"
+    )
 
 
 # --- scripts/measure_draw.py's checker ----------------------------------------------------------
