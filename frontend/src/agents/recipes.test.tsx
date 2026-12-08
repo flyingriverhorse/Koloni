@@ -1276,3 +1276,73 @@ test('k-sira-016: a saved recipe is drawn the new way - its arrow to the end goe
   expect(document.querySelector('.react-flow__edge[data-id="a2"]')).toBeNull()
   expect(document.querySelector('.react-flow__edge[data-id="a1"]')).not.toBeNull()
 })
+
+// k-tahta-ust-uste: the Checks step was drawn on an end not joined yet (a new recipe, "+ Ask me" with nothing chosen) ---------------
+
+/** The board's parts (a group's steps aside: placed inside their group) that are drawn on one another, as "a/b" pairs. */
+function onEachOther(graph: RecipeGraph): string[] {
+  const places = boardPlaces(graph)
+  const ids = [
+    START,
+    ...graph.steps.filter(one => !one.group).map(one => one.id),
+    ...graph.groups.map(one => one.id),
+    ...graph.ends.map(one => one.id),
+    CHECKS_STEP,
+  ]
+  const meet = (a: (typeof places)[string], b: (typeof places)[string]) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  return ids.flatMap((a, at) =>
+    ids
+      .slice(at + 1)
+      .filter(b => meet(places[a], places[b]))
+      .map(b => `${a}/${b}`),
+  )
+}
+
+test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an end not joined yet goes under the Checks step', () => {
+  const [one, first] = addStep(emptyGraph(), START)
+  const [loneEnd, end] = addEnd(emptyGraph(), null)
+  const [joined, joinedEnd] = addEnd(emptyGraph(), START)
+  const [grouped, group] = addGroup(emptyGraph(), START)
+  const round: RecipeGraph = {
+    ...emptyGraph(),
+    steps: [step('a', 'Build it'), step('b', 'Test it')],
+    arrows: [
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'a' },
+    ],
+  }
+  const states: Record<string, RecipeGraph> = {
+    'an empty recipe': emptyGraph(),
+    'a new recipe, + Ask me with nothing chosen': loneEnd,
+    '+ Ask me with the start chosen': joined,
+    '+ Ask me twice, the second with the first end chosen': addEnd(joined, joinedEnd)[0],
+    'two ends, neither joined': addEnd(loneEnd, null)[0],
+    'a step, then an end joined to it': addEnd(one, first)[0],
+    'a step, then an end not joined': addEnd(one, null)[0],
+    'a step not joined and an end not joined': addEnd(addStep(emptyGraph(), null)[0], null)[0],
+    'a group last, an end not joined': addEnd(grouped, null)[0],
+    'a group last, an end joined to it': addEnd(grouped, group)[0],
+    'an end not joined, dragged': place(loneEnd, end, { x: 300, y: 300 }),
+    'a step, an end joined to it and one not joined': addEnd(addEnd(one, first)[0], null)[0],
+    'five ends, none joined': [1, 2, 3, 4].reduce(graph => addEnd(graph, null)[0], loneEnd),
+    'two steps not joined, one after the other, and an end not joined': addEnd(
+      addStep(...addStep(emptyGraph(), null))[0],
+      null,
+    )[0],
+    'steps that go round, as a model may draw them': round,
+    'steps that go round and an end not joined': addEnd(round, null)[0],
+    Feature: FEATURE.graph,
+    Checks: CHECKS.graph,
+  }
+  const stacked = Object.fromEntries(
+    Object.entries(states)
+      .map(([name, graph]) => [name, onEachOther(graph)] as const)
+      .filter(([, pairs]) => pairs.length),
+  )
+  expect(stacked).toEqual({})
+  // An end not joined yet is where the recipe will end: under the Checks step, the Checks step under the start.
+  expect(above(loneEnd, START, CHECKS_STEP) && above(loneEnd, CHECKS_STEP, end)).toBe(true)
+  // Dragged, it keeps its place and the Checks step goes over it, as over an end joined.
+  expect(above(states['an end not joined, dragged'], CHECKS_STEP, end)).toBe(true)
+})
