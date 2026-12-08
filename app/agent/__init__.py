@@ -4813,10 +4813,8 @@ class AgentRunner(
         if why and not asks and gated != "run":
             raise _GateRefused(f"{why} - not run unasked")
         own = call_id
-        if asks and not ask:
-            # (The check's record is its agent's spawn call: its card is a call of its own.)
-            with self._factory() as session:
-                message_id = session.get_one(ToolCall, call_id).message_id
+        if asks and (not ask or not call_id):  # (a call of its own, under its agent's spawn call)
+            message_id = self._card_on(ctx, call_id, why)
             request = ToolCallRequest(
                 f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})
             )

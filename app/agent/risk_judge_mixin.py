@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import judge
 from app.agent.cards import _answer
-from app.agent.ctx import Ctx
+from app.agent.ctx import Ctx, _GateRefused
 from app.checked import ledger, proof, proof_style
 from app.db.judge_models import JudgeAllowed
 from app.db.models import (
@@ -89,6 +89,12 @@ NOT_ASKED_LINE = (
     "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
 )
 CHANGED = "the program it runs changed while it was looked at"
+# A check's command that asks where no card can be put up (the Lead's own copy): not run, and said.
+NO_CALL_FOR_CARD = "it has no card of its own here"
+NO_CARD_SAID = (
+    "Take in's check did not run: its command asks on a card of its own, which cannot be shown "
+    "here - the work waits on its card for your word."
+)
 # (its "fine" was to words of yours that changed while it read them - asked once more)
 WORDS_MOVED_RISK = "you wrote while KOLONİ's judge was reading: asked again, and you wrote again"
 LATE = "it did not answer in time"
@@ -565,6 +571,17 @@ class _Seen(NamedTuple):
 class RiskJudgeMixin:
     """The part of `AgentRunner` that asks Full auto's judge whether a command is risky
     (`_risk_judged`)."""
+
+    def _card_on(self: "AgentRunner", ctx: Ctx, call_id: str | None, why: str) -> str:
+        """The message a card of KOLONİ's own run goes under (`_run_in_copy`): its agent's spawn
+        call's. The Lead has none - its own copy, a recipe's at Ready for you: the command is not
+        run, never unasked (`_GateRefused`), and the chat says so."""
+        with self._factory() as session:
+            call = session.get(ToolCall, call_id) if call_id else None
+            if call is not None:
+                return call.message_id
+        self._koloni_line(ctx.cid, ctx.run_id, NO_CARD_SAID)
+        raise _GateRefused(f"{NO_CALL_FOR_CARD} - {why}")
 
     async def _tests_judged(
         self: "AgentRunner", ctx: Ctx, run: proof.TestRun, line: str, root: Path
