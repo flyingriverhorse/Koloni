@@ -17,7 +17,7 @@ SCRIPT = Path(__file__).parent.parent / "scripts" / "measure_draw.py"
 CASES = Path(__file__).parent / "data" / "recipe_draw_cases.json"
 REVIEW = {"role": "Reviewer"}
 # (the loop's rounds to write: Settings' rounds in all less the first)
-ROUNDS = 'An Evolve\'s "rounds" where the sentence says none: {}'
+ROUNDS = 'Where the sentence names no rounds for an Evolve: {} rounds in all, so "rounds": {}'
 
 
 def coder(who):
@@ -66,11 +66,11 @@ def test_the_question_tells_candidates_and_evolve_and_the_settings_rounds(make_c
         assert told in system and told in question, told
     # (the old rules stay: a role's "most", a review's loop back)
     assert '"most": 2 to 5' in system and "each loop the sentence names" in system
-    assert ROUNDS.format(3) in question  # (Settings' 4, in all)
+    assert ROUNDS.format(4, 3) in question  # (Settings' 4)
     patched = client.patch("/api/settings", json={"evolve_rounds": 6}, headers=OWN)
     assert patched.status_code == 200, patched.text
     assert client.post("/api/recipes/draft", json={"text": "evolve it"}, headers=OWN).is_success
-    assert ROUNDS.format(5) in model.calls[1][1]["content"]
+    assert ROUNDS.format(6, 5) in model.calls[1][1]["content"]
 
 
 @pytest.mark.parametrize("drawn", [CANDIDATES, EVOLVE, IN_A_GROUP], ids=["cand", "evolve", "group"])
@@ -310,7 +310,7 @@ def test_the_script_asks_each_case_with_the_apps_question_and_counts(measure):
     assert rows[1]["why"] == ["candidates or Evolve drawn unasked: Coder"]
     system, question = canned.asked[0]
     assert system["role"] == "system" and "from the step to itself" in system["content"]
-    assert ROUNDS.format(3) in question["content"]
+    assert ROUNDS.format(4, 3) in question["content"]
     assert "evolve it" in question["content"]
     assert measure.totals(rows) == {"cases": 2, "passed": 1, "failed": 1, "errors": 0}
 
