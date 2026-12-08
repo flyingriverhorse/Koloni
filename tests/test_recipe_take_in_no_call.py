@@ -124,18 +124,16 @@ def test_a_second_take_in_from_the_chat_leaves_one_card_and_no_failed_turn(
 ):
     client, cid, run_id, marker = ready(make_client, project_dir, tmp_path, "auto_edit")
     merge, _snap = waits(client, cid)
-    # (the user says it again in the chat while the work's card waits)
+    # (the user says it again in the chat while the work's card waits: a turn queued after it)
     again = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "Take in"}, headers=OWN
     )
-    assert again.status_code in (200, 201, 202), again.text
+    assert again.status_code == 201 and again.json()["run"]["status"] == "queued", again.text
     yes = client.post(f"/api/merges/{merge['id']}/approve", headers=OWN)
     assert yes.status_code == 200, yes.text
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    for one in snap["runs"]:
-        if one["status"] not in ("completed", "failed"):
-            snap = wait_run(client, cid, one["id"], timeout=LONG)
-    assert [r["status"] for r in snap["runs"] if r["status"] == "failed"] == [], snap["runs"]
+    wait_run(client, cid, run_id, timeout=LONG)
+    snap = wait_run(client, cid, again.json()["run"]["id"], timeout=LONG)
+    assert [r["status"] for r in snap["runs"]] == ["completed", "completed"], snap["runs"]
     # (one card of the work, taken in - no second one kept beside it)
     assert [m["status"] for m in snap["merges"]] == ["applied"], snap["merges"]
     assert (project_dir / "a.py").read_bytes() == b"a\n" and not marker.exists()
