@@ -4,10 +4,10 @@
 # list only gets shorter: never add a file to it - split the file.
 
 # app/, frontend/src/, scripts/
-9793 app/agent/__init__.py
+9436 app/agent/__init__.py
 2236 app/agent/context_mixin.py
 1598 app/agent/merge.py
-3128 app/agent/spawn_mixin.py
+2929 app/agent/spawn_mixin.py
 1696 app/toolbox/browser.py
 6548 app/shell/commands.py
 1695 app/db/models.py

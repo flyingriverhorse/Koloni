@@ -77,6 +77,20 @@ from app.agent.away_mixin import AwayMixin
 from app.agent.away_mixin import branch_held as branch_held
 from app.agent.before_mixin import BeforeMixin
 from app.agent.browser_mixin import BrowserMixin
+from app.agent.candidates_mixin import BEST_SO_FAR as BEST_SO_FAR
+from app.agent.candidates_mixin import CANDIDATE_KEPT as CANDIDATE_KEPT
+from app.agent.candidates_mixin import CANDIDATE_STOPPED as CANDIDATE_STOPPED
+from app.agent.candidates_mixin import CANDIDATES_WATCHED as CANDIDATES_WATCHED
+from app.agent.candidates_mixin import IN_A_CANDIDATE as IN_A_CANDIDATE
+from app.agent.candidates_mixin import KEPT_WORK as KEPT_WORK
+from app.agent.candidates_mixin import MEASURE_AS_IS as MEASURE_AS_IS
+from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
+from app.agent.candidates_mixin import NO_CANDIDATE_COPY as NO_CANDIDATE_COPY
+from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
+from app.agent.candidates_mixin import NOT_BROUGHT as NOT_BROUGHT
+from app.agent.candidates_mixin import PICK_CARD as PICK_CARD
+from app.agent.candidates_mixin import PICKED_UNSCORED as PICKED_UNSCORED
+from app.agent.candidates_mixin import CandidatesMixin
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
 from app.agent.cards import (
     _at_a_step_limit,
@@ -283,6 +297,7 @@ from app.agent.words import (
     CANARY_STOPPED,
     CHANGE_REJECTED,
     CHECK_CUT_SHORT,
+    CHECK_LEFT,
     GO_ON_AT,
     HANDED,
     HANDS_CODE_REFUSED,
@@ -560,43 +575,6 @@ NO_RECIPE_COPY = (
     "this project could not be copied ({why}): a recipe needs a copy, so that "
     "nothing lands in the project before the user's Take in"
 )
-# A candidate works in a copy of its own, seeded from the recipe's; what it is told of it;
-# why one has no score.
-NO_CANDIDATE_COPY = (
-    "a candidate works in a copy of its own, and this one's could not be made "
-    "({why}): it did not start"
-)
-IN_A_CANDIDATE = (
-    "it is yours alone: KOLONİ measures your work there when you finish, and the "
-    "best candidate's copy goes on in the recipe - the others' are thrown away"
-)
-# `python -B measure.py` is not the measure command, and once was asked about.
-# shortcut: told with its first tool result (`_told_of_copy`), so a first act that is the measure
-# still gets a card; put it in the candidate's task if that is seen.
-MEASURE_AS_IS = (
-    ". To measure it yourself, run the project's measure command exactly as "
-    "written, adding no flags: `{command}`"
-)
-NO_MEASURE = recipe_run.NO_MEASURE  # (and so one round only: `recipe_run.ONE_ROUND`)
-CANDIDATE_KEPT = "a candidate's work its turn ended before a pick"
-CANDIDATES_WATCHED = (
-    "{step}: candidates need the user watching and the recipe's own copy - "
-    "not in a job while the user is away, a turn on a branch of its own, or a "
-    "comparison"
-)
-NOT_BROUGHT = (
-    "Not brought into the recipe's copy from {name}'s: {files} - changed there since "
-    "the candidates began; the recipe's own are kept."
-)
-CANDIDATE_STOPPED = "stopped before its end"
-PICK_CARD = "{team}: {step}: {table}. Which candidate's work goes on?"
-# The best is kept - a later round's pick goes on only where it beats it.
-BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one picked scores higher."
-KEPT_WORK = "No one beat {score}: {name}'s work stays in the recipe's copy and goes on."
-PICKED_UNSCORED = (
-    "{name} was picked, but it has no score; the best so far, {score} ({best}'s), stays in the work"
-)
-MEASURE_TAIL = 10  # (lines)
 LEADS_RUN = (
     "this chat's teams are run by their leads ({leads}): open only those the user's "
     f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
@@ -899,7 +877,6 @@ KEPT_THE_PROJECTS = "the project's own file was kept: the user chose it"
 # The project's check command, run in the copy on what is about to be taken: as long as any command
 # may run (`CommandRunner.longest`), and this much of the end of what it wrote goes on the card.
 CHECK_TAIL = 4000
-CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
 # ...and where the copy could not be read for its own tests (the copy is kept, as any unread one).
 OWN_UNREAD = "its own tests not run: the working copy could not be read ({why})"
 # pytest's exit 5, vitest's or jest's "No test files found" with --passWithNoTests: nothing ran.
@@ -1146,6 +1123,7 @@ class AgentRunner(
     ChecksToolMixin,
     AtWorkMixin,
     LeadToolsMixin,
+    CandidatesMixin,
 ):
     """Runs one turn (a Run) per asyncio task: its lead agent and any sub-agents."""
 
@@ -7905,327 +7883,6 @@ class AgentRunner(
                 if role.enabled and role.kind == "check" and role.name.casefold() not in wrote
             ]
 
-    def _pick_card(
-        self, run_id: str, team: str, step: RecipeStep, state: dict, full: bool
-    ) -> tuple[str, list[str]]:
-        """The card a step of candidates waits on, all of them done: their scores, best first,
-        and as options those that finished - those with a score alone where one has, then Stop.
-        At Full auto with a score, KOLONİ's own word: the best (`_step_over`). With none, a card
-        at every level - at Full auto the Orchestrator answers it, with its reason (the card's
-        kind is "card"). Its names are kept for the word (`_pick_names`)."""
-        here = [e["agent"] for e in recipe_run.at_work(state) if e["step"] == step.id]
-        names = {agent: self._name_of(agent) for agent in here}
-        held = state.get("scores", {})
-        scores = {names[a]: (held.get(a) or {}).get("score") for a in here}
-        why = {names[a]: (held.get(a) or {}).get("why") for a in here}
-        models = {names[a]: (held.get(a) or {}).get("model") for a in here}
-        done = [a for a in here if (e := recipe_run.entry_of(state, a)) and e["ok"]]
-        ranked = [name for name in evolve.best(scores) if name in {names[a] for a in done}]
-        scored = [name for name in ranked if scores[name] is not None]
-        self._pick_names[run_id] = {names[a]: a for a in done}
-        top = state.get("kept_best", {}).get(state["at"])
-        unopened = state.get("unopened", {}).pop(step.id, [])
-        self._round_scores[run_id] = (
-            scores,
-            why,
-            state["rounds"].get(state["at"], 0) + 1,
-            state["recipe"],
-            top,
-            models,
-            unopened,
-        )
-        text = PICK_CARD.format(
-            team=team,
-            step=step.name,
-            table=evolve.table(scores, why, models)
-            + "".join(f". {one.rstrip('.')}" for one in unopened),
-        )
-        if top is not None:  # (a pick that does not beat it is not taken - said here)
-            text += " " + BEST_SO_FAR.format(
-                score="no score" if top["score"] is None else f"{top['score']:g}", name=top["name"]
-            )
-        if NO_MEASURE in why.values() and recipe_run.goes_round(state):
-            text += " " + recipe_run.ONE_ROUND
-        return (text, scored[:1]) if full and scored else (text, [*(scored or ranked), "Stop"])
-
-    async def _pick(self, ctx: Ctx, winner: str, candidates: list[str]) -> str:
-        """A step's candidate is picked: what it changed in its copy since it was seeded is
-        brought into the recipe's copy (`copies.bring`), where the rest of the recipe and its
-        Take in work - the recipe's copy stays as it is, with what the Orchestrator or another
-        team does there meanwhile; a file of theirs changed since is not written over, and that
-        is said (returned). Then every candidate's copy goes: the losers' with their records
-        closed (`_drop_copy`), the winner's by its folder alone - its records stand for its work,
-        now in the recipe's copy - and the files it held are free. A pick that does not beat
-        the work kept from a round before (`evolve.beats`) is not brought: that work is in
-        the recipe's copy already and stays; every candidate's copy goes, and that is said - but
-        a winner with no score keeps its copy, set aside for the user to take in or throw away."""
-        # The round's lessons, for the agents after it in the turn - a next round's candidates
-        # too - and a later turn's lead (`_noted_for_team`): a note of KOLONİ's own.
-        scores, why, round_no, recipe, top, models, unopened = self._round_scores.pop(
-            ctx.run_id, ({}, {}, 1, "", None, {}, [])
-        )
-        stays = None if evolve.beats(scores.get(self._name_of(winner)), top) else top
-
-        def note() -> None:
-            with self._factory() as session:
-                said = dict(
-                    session.execute(
-                        select(Agent.name, Agent.report).where(Agent.id.in_(candidates))
-                    )
-                    .tuples()
-                    .all()
-                )
-            with contextlib.suppress(ToolError):  # (a full notebook: the round goes on)
-                self._write_note(
-                    ctx.run_id,
-                    ctx.cid,
-                    None,
-                    evolve.lessons(
-                        scores,
-                        why,
-                        self._name_of(winner),
-                        said,
-                        round_no,
-                        recipe,
-                        stays,
-                        models,
-                        unopened,
-                    ),
-                    koloni=True,
-                )
-
-        held = "no score" if stays is None or stays["score"] is None else f"{stays['score']:g}"
-        # (A pick with no score that does not go on - all of the round had none - is still the
-        # user's or the Orchestrator's word: its copy is kept for the user, not thrown away.)
-        unscored = stays is not None and scores.get(self._name_of(winner)) is None
-        for one in candidates:
-            if one != winner or (stays is not None and not unscored):
-                self._drop_copy(one)  # (while it is a candidate still: its own line's)
-        if stays is not None:
-            self._seeded.pop(winner, None)
-            unpicked = PICKED_UNSCORED.format(
-                name=self._name_of(winner), score=held, best=stays["name"]
-            )
-            if unscored:
-                self._set_aside(winner, unpicked, await self._look_aside(winner))
-            note()
-            return KEPT_WORK.format(score=held, name=stays["name"]) + (
-                f" {unpicked}: its copy is kept for the user to take in or throw away."
-                if unscored
-                else " This round's copies are gone."
-            )
-        copy = self._copies.get(winner)
-        into = self._copies.get(self._recipe_copy[ctx.run_id])
-        mine, was = self._seeded.pop(winner, ({}, {}))
-        if copy is None or into is None:  # (none: it never started - `_candidate_copy`)
-            return ""
-        moved = await asyncio.to_thread(copy.moved_since, mine)
-        left = await asyncio.to_thread(copies.bring, copy, into, moved, was)
-        self._candidates.discard(winner)  # (its line's records are the recipe's from here)
-        if left:
-            with self._factory() as session:
-                for change in session.scalars(
-                    select(FileChange).where(
-                        FileChange.agent_id == winner,
-                        FileChange.status == "in_copy",
-                        FileChange.path.in_(left),
-                    )
-                ):
-                    change.status, change.decided_at = "discarded", now()
-                session.commit()
-        self._copies.pop(winner, None)
-        self._copying.pop(winner, None)
-        copies.forget(self.settings.runtime_root, copy.name)
-        with contextlib.suppress(OSError, ValueError):
-            copies.remove(self.settings.runtime_root, copy.name)
-        self._release(winner)
-        self._set_agent(ctx.cid, winner, copy={"state": "parent"})
-        note()
-        return NOT_BROUGHT.format(name=self._name_of(winner), files=_few(left)) if left else ""
-
-    async def _candidate_copy(self, child: Ctx) -> str | None:
-        """A candidate's own copy, made before it starts and seeded from the recipe's
-        (`copies.seed`). Why it cannot start, where it cannot have one: a candidate never works
-        in the project, nor in a copy without the steps before."""
-        if child.agent_id not in self._candidates or child.agent_id in self._copies:
-            return None  # (made already: it goes on, as moved to another model)
-        copy = await self._working_copy(child, child.agent_id)
-        source = self._copies.get(self._recipe_copy.get(child.run_id, ""))
-        failed = (
-            None
-            if copy is None or source is None
-            else await asyncio.to_thread(copies.seed, copy, source)
-        )
-        if copy is None or source is None or failed:
-            self._drop_copy(child.agent_id)
-            return NO_CANDIDATE_COPY.format(
-                why=f"{_few(failed)} could not be copied into it"
-                if failed
-                else "the project could not be copied"
-            )
-        self._seeded[child.agent_id] = await asyncio.to_thread(
-            lambda: (copy.snapshot()[0], source.snapshot()[0])
-        )
-        return None
-
-    async def _measure(self, child: Ctx) -> dict:
-        """A candidate that finished, scored: the project's measure command run in its own copy
-        - KOLONİ's call, on the candidate's record - asked about as any command of its own is
-        (`self.commands.run`'s card, the level, the rules; never in the project). What it writes
-        there is put back, as the check's is (`_check`). Returns its score (None: none), the line
-        it was read from, its exit code, why there is none, and its last lines.
-        shortcut: a candidate may change in its copy what the command reads (a test, the
-        measure script) and so print 100 - as an agent may with its tests for the check; read
-        the command's files from the project if that is ever seen.
-        shortcut: `Command.output` keeps the first 1 MiB - a measure that prints more loses its
-        last line, and so its score."""
-        with self._factory() as session:
-            command = session.get_one(
-                Project, session.get_one(Conversation, child.cid).project_id
-            ).measure_command
-            message_id = session.scalar(
-                select(Message.id)
-                .where(Message.agent_id == child.agent_id, Message.role == "assistant")
-                .order_by(Message.created_at.desc())
-                .limit(1)
-            )
-        copy = self._copies.get(child.agent_id)
-        if not command or copy is None or message_id is None:
-            return {
-                "score": None,
-                "line": None,
-                "exit_code": None,
-                "why": NO_MEASURE if not command else "it has no copy of its own",
-            }
-        if off := web_off_reason(command, self._off()):
-            return {"score": None, "line": None, "exit_code": None, "why": off}
-        moved = await asyncio.to_thread(lambda: [path for path, _kind, _state in copy.changes()])
-        was, held = await asyncio.to_thread(copy.snapshot, moved)
-        async with self._measure_once(child, command, moved) as once:
-            request = ToolCallRequest(
-                f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})
-            )
-            ((call_id, _payload),) = self._record_calls(child, message_id, [request])
-            self._set_call(child.cid, call_id, status="running", started_at=now())
-            try:
-                code, output, said, ended = await self._run_in_copy(
-                    child, copy.workspace(), command, call_id, ask=True, once=once
-                )
-            except ToolError as exc:
-                code, output, said, ended = None, "", f"error: {exc}", None
-        touched = await asyncio.to_thread(copy.moved_since, was)
-        if stuck := copy.put_back(touched, was, held):
-            said += f"\n\n{CHECK_LEFT.format(files=', '.join(stuck[:MAX_PATHS_TOLD]))}"
-        if touched:
-            with contextlib.suppress(OSError):
-                copy.save()
-        self._set_call(
-            child.cid,
-            call_id,
-            status="denied" if ended == "rejected" else "failed" if code is None else "succeeded",
-            result=said,
-            ended_at=now(),
-        )
-        score = evolve.score_of(output) if code == 0 else None
-        line = next((one.strip() for one in reversed(output.splitlines()) if one.strip()), None)
-        why = (
-            None
-            if score is not None
-            else "no number"
-            if code == 0
-            else f"the measure command failed (exit code {code})"
-            if code is not None
-            else "the measure command was declined"
-            if ended == "rejected"
-            else said.partition("\n")[0].removeprefix("error: ")
-        )
-        # (Its last lines, for a next round's candidates - `MEASURED_SO_FAR`.)
-        tail = "\n".join(output.rstrip().splitlines()[-MEASURE_TAIL:])[-MEASURE_TAIL * 150 :]
-        return {
-            "score": score,
-            "line": line and line[:200],
-            "exit_code": code,
-            "why": why,
-            "tail": tail or None,
-        }
-
-    @contextlib.asynccontextmanager
-    async def _measure_once(self, ctx: Ctx, command: str, moved: list[str]):
-        """One card for the measure a run - KOLONİ's of each candidate, and a candidate's own run
-        of it (once seen: 85 cards in a run). Gives the `once` its run takes (`self.commands.run`):
-        a measure that would be asked while another is waits for that word, its place free -
-        after a yes it is not asked again (the user's yes alone, never a gate that asks every
-        time). None where its copy differs from the project in a file the command names -
-        "measure.py", "-m measure", "-m tools.measure" (`moved`) - by the candidate, a step before
-        it, or a round's winner: the yes was for the script as the project has it, and it is asked
-        again (over-asking is fine).
-        shortcut: by design the candidates' own code runs under the measure, as it does under
-        the project's own test command (`project_map.own_test`): after one yes in a run, later
-        candidates' code in that run runs too - and a module the script imports is not looked
-        at; ask each time if a candidate is seen steering the measure through its code."""
-        once = (
-            None
-            if evolve.names_one(command, moved)
-            else (self._measure_yes.setdefault(ctx.run_id, set()))
-        )
-        while (
-            once is not None
-            and command.strip() not in once
-            and (asking := self._measure_asking.get(ctx.run_id)) is not None
-        ):
-            async with self._handing_over(ctx):
-                await asyncio.shield(asking)
-        mine = None
-        if once is not None and command.strip() not in once and not self._full_auto(ctx):
-            mine = self._measure_asking[ctx.run_id] = asyncio.get_running_loop().create_future()
-        try:
-            yield once
-        finally:
-            if mine is not None:  # (said or not: the next asks itself where it was no yes)
-                self._measure_asking.pop(ctx.run_id, None)
-                mine.set_result("")
-
-    def _measure_as_is(self, ctx: Ctx) -> str:
-        """`MEASURE_AS_IS` with the project's measure command; "" with none."""
-        with self._factory() as session:
-            measure = session.get_one(
-                Project, session.get_one(Conversation, ctx.cid).project_id
-            ).measure_command
-        return MEASURE_AS_IS.format(command=measure.strip()) if measure and measure.strip() else ""
-
-    async def _own_measure(
-        self, ctx: Ctx, owner: str | None, command: str, cwd: str
-    ) -> list[str] | None:
-        """A candidate's own run of the project's measure command - its exact text, at its copy's
-        root or its part's folder (where its commands run), not in a night's job: what its copy
-        changed (`_measure_once`); None: not such a run, asked as any
-        command is - nor where its copy has a new file, which the measure could import first
-        (a `json.py`, `sitecustomize.py`, `conftest.py`) and so run unasked again and again.
-        shortcut: by its text alone - `python measure.py` and `python ./measure.py` are two;
-        match them as one if candidates are seen running it otherwise.
-        shortcut: a planted `__pycache__/*.pyc` is not in `changes()` (`copies.NOT_COPIED`), nor
-        is an edit to a file the script imports looked at; ask each time if that is seen."""
-        copy = self._copies.get(owner or "")
-        if (
-            owner not in self._candidates
-            or copy is None
-            or cwd not in (".", ctx.part or ".")
-            or ctx.run_id in self._away_jobs
-        ):
-            return None
-        with self._factory() as session:
-            measure = session.get_one(
-                Project, session.get_one(Conversation, ctx.cid).project_id
-            ).measure_command
-        if not measure or measure.strip() != command:
-            return None
-        changes = await asyncio.to_thread(copy.changes)
-        return (
-            None
-            if any(kind == "new" for _path, kind, _state in changes)
-            else [path for path, _kind, _state in changes]
-        )
-
     async def _ask_row(
         self,
         ctx: Ctx,
@@ -8395,20 +8052,6 @@ class AgentRunner(
         if found is not None:
             self._set_agent(ctx.cid, child.agent_id, findings=found)
         return gone, found, f"\n\n{gone[1]}{_hand_on(found)}"
-
-    async def _pick_taken(
-        self, ctx: Ctx, child: Ctx, word: str | None, options: list[str]
-    ) -> tuple[dict[str, str], str]:
-        """The names a pick's card kept (`_pick_card`), and - one of them the word - what
-        `_pick` says was left out."""
-        more = ""
-        picks = self._pick_names.pop(child.run_id, {})
-        if word in picks and word in options:
-            if left := await self._pick(ctx, picks[word], list(picks.values())):
-                more = f"\n\n{left}"
-        elif picks and word not in (None, "Stop"):
-            self._pick_names[child.run_id] = picks  # (asked again)
-        return picks, more
 
     async def _step_over(self, ctx: Ctx, child: Ctx, first: Callable[[dict, dict], None]) -> str:
         """A sub-agent of a row's step is done: the row moves on - back along a loop, to the
