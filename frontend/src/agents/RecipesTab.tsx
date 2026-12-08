@@ -18,7 +18,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, errorText } from '../api/client'
+import { errorText } from '../api/client'
 import type {
   CandidateModel,
   Provider,
@@ -34,9 +34,7 @@ import type {
 import { type LoadModels, ModelNameInput } from '../models/ModelNameInput'
 import {
   agentsLine,
-  CHECK_PARTS,
   CHECKS,
-  type Checks,
   type End,
   END_NAMES,
   GROUP_HEAD,
@@ -49,7 +47,6 @@ import {
   before,
   branches,
   candidatesLine,
-  roundsChosen,
   changeEnd,
   checksLine,
   boardPlaces,
@@ -67,9 +64,7 @@ import {
   loopOf,
   loopTargets,
   nameOf,
-  ownChecks,
   place,
-  setChecks,
   remove,
   renameGroup,
   setLoop,
@@ -79,11 +74,12 @@ import {
   tidy,
   waitFor,
 } from './recipeGraph'
-import { FIX_ROUNDS } from '../shell/sections/AfterChange'
 import { BringBack } from './BringBack'
 import { cannotOf } from './chart'
+import { ChecksPanel } from './RecipeChecksPanel'
 import { RecipeHead } from './RecipeHead'
 import { Cannot } from './roleParts'
+import { byPart, notYet, refusedOf } from './recipeRefused'
 
 /** What reads, saves and drafts a recipe (the store's methods, by their names). Each throws ApiError. */
 export interface RecipeActions {
@@ -551,82 +547,6 @@ function whoShapes(step: RecipeStep | undefined) {
   // K-evrim-model: the user's model for each candidate, from the providers agents may use.
   const picks = candidates && Array.isArray(candidates.models) ? candidates.models : null
   return { one, candidates, picks }
-}
-
-/**
- * S5c (plan decision 16): the recipe's Checks step - locked, always its last: what KOLONİ checks before its work is done. It follows
- * Settings' After a change unless set for this recipe: each part on or off, and its Fix rounds (0: check only).
- */
-function ChecksPanel({
-  graph,
-  readOnly,
-  onChange,
-}: {
-  graph: RecipeGraph
-  readOnly: boolean
-  onChange: (graph: RecipeGraph) => void
-}) {
-  const checks = graph.checks ?? null
-  const set = (next: Checks | null) => onChange(setChecks(graph, next))
-  return (
-    <aside className="role-panel recipe-panel" aria-label="Recipe part Checks">
-      <h3>Checks - the end of this recipe</h3>
-      <div className="muted">
-        What KOLONİ checks before this recipe’s work is done. Always the step before the end: it can’t be removed.
-      </div>
-      <fieldset className="recipe-rows" disabled={readOnly}>
-        <label className="recipe-check">
-          <input type="radio" name="recipe-checks" checked={!checks} onChange={() => set(null)} />
-          <span>
-            Follow Settings
-            <small className="muted">
-              {' '}
-              After a change in Settings › When the work is done: Test and review, Tests only or Nothing
-            </small>
-          </span>
-        </label>
-        <label className="recipe-check">
-          <input type="radio" name="recipe-checks" checked={!!checks} onChange={() => set(checks ?? ownChecks())} />
-          <span>Set for this recipe</span>
-        </label>
-        {checks && (
-          <>
-            {CHECK_PARTS.map(([part, name, said]) => (
-              <label key={part} className="recipe-check recipe-check-part">
-                <input
-                  type="checkbox"
-                  checked={checks[part]}
-                  onChange={e => set({ ...checks, [part]: e.target.checked })}
-                />
-                <span>
-                  {name}
-                  <small className="muted"> {said}</small>
-                </span>
-              </label>
-            ))}
-            <label className="recipe-row">
-              <span className="muted">Fix rounds</span>
-              <select
-                className="input"
-                aria-label="Fix rounds"
-                value={checks.fix_rounds ?? ''}
-                onChange={e => set({ ...checks, fix_rounds: roundsChosen(e.target.value) })}
-              >
-                <option value="">Settings’</option>
-                <option value="until">until it passes</option>
-                <option value="0">0 - check only</option>
-                {FIX_ROUNDS.map(n => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-      </fieldset>
-    </aside>
-  )
 }
 
 /** The chosen part: who does it, what it gets, when it is done, what happens when it fails, where it goes on and loops back. */
@@ -1103,57 +1023,6 @@ interface Props {
   providers?: Provider[]
   onModels?: LoadModels
 }
-
-/** A refused save, read: `at` what is said at a part, `whole` what is said of the recipe as a whole. */
-function refusedOf(err: unknown, drawn: RecipeGraph) {
-  // The server says what keeps it from running, at the part it is about: shown there. What the request's own check refused (an
-  // empty name, B-108) is said in its words too - not as "graph.steps.0.name: Value error, …".
-  const said =
-    err instanceof ApiError && Array.isArray(err.raw)
-      ? (err.raw as { at?: string | null; msg?: string; loc?: unknown[] }[])
-      : []
-  const plain = (msg: unknown) => {
-    const words = String(msg ?? '').replace(/^Value error, /, '')
-    return words.charAt(0).toUpperCase() + words.slice(1)
-  }
-  const raw = said.map(one => {
-    const [body, graph, list, index, field] = one.loc ?? []
-    if (body === 'body' && graph === 'name') return { at: null, msg: plain(one.msg) }
-    const of =
-      body === 'body' && graph === 'graph' && (list === 'steps' || list === 'groups')
-        ? drawn[list][index as number]
-        : undefined
-    if (!of) return one
-    // (A Who is one of four shapes, and the check says each it is not: one line for them all.)
-    return {
-      at: of.id,
-      msg: field === 'who' ? 'Who does it is not one the board draws: choose it again' : plain(one.msg),
-    }
-  })
-  const at = raw.filter(one => typeof one.at === 'string')
-  // (Anything else the check refused is said where the request names it.)
-  const whole = [
-    ...new Set(
-      raw
-        .filter(one => !one.at)
-        .map(one =>
-          'at' in one ? String(one.msg) : `${(one.loc ?? []).filter(part => part !== 'body').join('.')}: ${one.msg}`,
-        ),
-    ),
-  ]
-  return { at, whole }
-}
-
-/** What a refused save says of each part, by the part's id: each thing once. */
-function byPart(at: ReturnType<typeof refusedOf>['at']) {
-  const found: Record<string, string[]> = {}
-  for (const one of at)
-    if (!found[one.at as string]?.includes(String(one.msg))) (found[one.at as string] ??= []).push(String(one.msg))
-  return found
-}
-
-const notYet = (things: number) =>
-  `It cannot run yet: ${things === 1 ? 'one part says why' : `${things} things to change, each at its part`}.`
 
 /** Why "Make it a recipe" cannot ask: what the server says, or that the list is not read yet; null when it can. */
 const whyOf = (list: Recipes | string | null) =>
