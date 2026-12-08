@@ -18,6 +18,14 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.1.12
+
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+
+| Migration | What it does to your data |
+|---|---|
+| 0208 | **Candidates at most** and **Evolve rounds** (Settings › Limits and money › More limits) join `app_settings` at 3 and 4. Going back drops them: what you set there is lost. |
+
 ### 0.1.11
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
