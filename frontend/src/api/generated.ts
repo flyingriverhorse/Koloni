@@ -4597,8 +4597,8 @@ export interface paths {
         put?: never;
         /**
          * Bring Back Ready
-         * @description Bring back each ready recipe whose name is free, drawn as today; the names (none: nothing
-         *     was missing).
+         * @description Add the ready recipes named (none named: each not here) whose name is free, drawn as today;
+         *     422 for a name that is no ready recipe.
          */
         post: operations["bring_back_ready_api_recipes_ready_post"];
         delete?: never;
@@ -4624,7 +4624,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Recipe
-         * @description Delete a saved recipe, a ready one too (`bring_back` puts it back); no team or chat keeps
+         * @description Delete a saved recipe, a ready one too (`bring_back` adds it again); no team or chat keeps
          *     it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
          *     shortcut: a project's New chats' teams and an away night's job still name it and quietly run
          *     the team's default; say so on the Project page and the night's card once a user is caught out
@@ -11282,6 +11282,20 @@ export interface components {
             /** More */
             more: boolean;
         };
+        /** ReadyAdded */
+        ReadyAdded: {
+            /** Added */
+            added: string[];
+            /** Skipped */
+            skipped: {
+                [key: string]: string;
+            };
+        };
+        /** ReadyIn */
+        ReadyIn: {
+            /** Names */
+            names?: string[] | null;
+        };
         /** RecipeAgents */
         RecipeAgents: {
             /** Least */
@@ -11592,7 +11606,7 @@ export interface components {
              * Ready Gone
              * @default []
              */
-            ready_gone: string[];
+            ready_gone: components["schemas"]["RecipeOut"][];
             /** Recipes */
             recipes: components["schemas"]["RecipeOut"][];
             writer: components["schemas"]["RecipeWriter"];
@@ -21037,7 +21051,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReadyIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -21045,7 +21063,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string[];
+                    "application/json": components["schemas"]["ReadyAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

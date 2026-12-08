@@ -34,6 +34,7 @@ from app.agent import recover_interrupted
 from app.db.models import ConversationTeam, Team
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable
+from tests.conftest import ready_recipe as recipe_named
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
@@ -104,10 +105,6 @@ def small_feature(client, rounds=1):
             groups=[{"id": "reviews", "name": "Reviews"}],
         ),
     )
-
-
-def recipe_named(client, name):
-    return next(r for r in client.get("/api/recipes").json()["recipes"] if r["name"] == name)
 
 
 def one_step(client, name, role):

@@ -1,13 +1,13 @@
 """Recipes: KOLONİ's own, the ready ones among them, and a folder's own in its
 `.koloni/recipes/`. Each is saved only when it can run (`app.recipes.problems`), only from the
-app's own page; a ready one is copied, never changed, and may be deleted and brought back.
+app's own page; a ready one is copied, never changed, and may be deleted and added again.
 "Or write it" asks a balanced model (else the Lead's) once for a draft and saves nothing."""
 
 from pathlib import Path as FsPath
 from time import monotonic
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,7 @@ from app.shapes.schemas import (
     RecipeDraftOut,
     RecipeGraph,
     RecipeIn,
+    RecipeName,
     RecipeOut,
     RecipesOut,
 )
@@ -65,6 +66,12 @@ def _out(recipe: Recipe) -> RecipeOut:
     return RecipeOut(
         id=recipe.id, name=recipe.name, ready=recipe.ready, graph=graph, agents=agents_of(graph)
     )
+
+
+def _ready(name: str) -> RecipeOut:
+    """A ready recipe not here, drawn as it would be added: no row, so no id."""
+    graph = RecipeGraph.model_validate(recipes.READY[name])
+    return RecipeOut(id="", name=name, ready=True, graph=graph, agents=agents_of(graph))
 
 
 def _checked(session: Session, body: RecipeIn, request: Request) -> dict:
@@ -358,7 +365,7 @@ def list_recipes(
     )
     return RecipesOut(
         recipes=found,
-        ready_gone=recipes.ready_gone(session),
+        ready_gone=[_ready(name) for name in recipes.ready_gone(session)],
         broken=broken,
         writer={
             "why": can if isinstance(can, str) else None,
@@ -393,7 +400,7 @@ def change_recipe(
 
 @router.delete("/api/recipes/{recipe_id}", status_code=204, dependencies=OWN)
 def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
-    """Delete a saved recipe, a ready one too (`bring_back` puts it back); no team or chat keeps
+    """Delete a saved recipe, a ready one too (`bring_back` adds it again); no team or chat keeps
     it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
     shortcut: a project's New chats' teams and an away night's job still name it and quietly run
     the team's default; say so on the Project page and the night's card once a user is caught out
@@ -415,11 +422,29 @@ def delete_recipe(recipe_id: str, session: Session = Depends(get_session)):
     return Response(status_code=204)
 
 
-@router.post("/api/recipes/ready", response_model=list[str], dependencies=OWN)
-def bring_back_ready(session: Session = Depends(get_session)):
-    """Bring back each ready recipe whose name is free, drawn as today; the names (none: nothing
-    was missing)."""
-    return recipes.bring_back(session)
+class ReadyIn(BaseModel):
+    # The ready recipes to add, by name; None: each one not here.
+    names: list[RecipeName] | None = Field(None, max_length=len(recipes.READY))
+
+
+class ReadyAdded(BaseModel):
+    added: list[str]
+    # Each name asked for that was not added: a sentence that says why.
+    skipped: dict[str, str]
+
+
+@router.post("/api/recipes/ready", response_model=ReadyAdded, dependencies=OWN)
+def bring_back_ready(body: ReadyIn | None = None, session: Session = Depends(get_session)):
+    """Add the ready recipes named (none named: each not here) whose name is free, drawn as today;
+    422 for a name that is no ready recipe."""
+    names = body.names if body else None
+    unknown = [name for name in names or [] if name not in recipes.READY]
+    if unknown:
+        raise HTTPException(
+            422, f"{', '.join(unknown)}: not a ready recipe. Ready: {', '.join(recipes.READY)}"
+        )
+    added, skipped = recipes.bring_back(session, names)
+    return ReadyAdded(added=added, skipped=skipped)
 
 
 def _in_folder(project: Project, file: str, body: RecipeIn | None) -> None:

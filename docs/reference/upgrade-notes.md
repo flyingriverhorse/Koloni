@@ -25,6 +25,7 @@ At its first start the database is upgraded by its migrations after KOLONİ copi
 | Migration | What it does to your data |
 |---|---|
 | 0208 | **Candidates at most** and **Evolve rounds** (Settings › Limits and money › More limits) join `app_settings` at 3 and 4. Going back drops them: what you set there is lost. |
+| 0209 | The Recipes list keeps five ready recipes: **Feature**, **Bugfix**, **Quality check**, **Docs** and **Evolve**. Each of the other nine (Review only, Integration, Model change, Pipeline change, Infra change, Research, Spec, Analysis, Upkeep) is taken out where it is still as KOLONİ made it and nothing names it. One stays where it is no longer as KOLONİ made it, a team runs by it by default, a chat picked it or ran by it, a project's new chats start with it, or an away night's job names it. Your own recipes are never touched. To get one back, open **More ready recipes** under the list and press **Add** (or **Add all**). Going back puts nothing back: add them there. |
 
 ### 0.1.11
 

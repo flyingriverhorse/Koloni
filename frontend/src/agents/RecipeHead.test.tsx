@@ -81,7 +81,7 @@ test('a ready recipe has a Delete button, asked again first: the teams that lose
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
   expect(
     screen.getByText(
-      'Delete Feature? Web app and Art will have no default recipe. You can bring it back under the list.',
+      'Delete Feature? Web app and Art will have no default recipe. You can add it again from More ready recipes.',
     ),
   ).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -116,12 +116,12 @@ function actions(more: Partial<RecipeActions> = {}): RecipeActions {
     recipes: vi.fn(),
     saveRecipe: vi.fn(),
     deleteRecipe: vi.fn().mockResolvedValue(undefined),
-    bringBackRecipes: vi.fn().mockResolvedValue(['Feature']),
+    bringBackRecipes: vi.fn().mockResolvedValue({ added: ['Feature'], skipped: {} }),
     draftRecipe: vi.fn(),
     ...more,
   }
 }
-const listOf = (recipes: Recipe[], gone: string[] = []): Recipes => ({
+const listOf = (recipes: Recipe[], gone: Recipe[] = []): Recipes => ({
   recipes,
   ready_gone: gone,
   broken: [],
@@ -153,15 +153,16 @@ test('deleting the first recipe opens the next one, never the deleted one; the l
   expect(screen.getByRole('button', { name: '+ Draw a new recipe' })).toBeVisible()
 })
 
-test('Bring back the ready recipes shows only when one is missing, names them, and says what came back', async () => {
+test('More ready recipes, under the list, shows only when one is missing, and adds through the store', async () => {
   tab(listOf([MINE]))
-  expect(screen.queryByRole('button', { name: /^Bring back/ })).toBeNull()
+  expect(screen.queryByText(/^More ready recipes/)).toBeNull()
   cleanup()
-  const { given, reload } = tab(listOf([MINE], ['Feature', 'Evolve']))
+  const { given, reload } = tab(listOf([MINE], [{ ...FEATURE, id: '' }]))
   const list = screen.getByLabelText('Recipes')
-  fireEvent.click(within(list).getByRole('button', { name: 'Bring back the ready recipes (Feature, Evolve)' }))
-  await waitFor(() => expect(within(list).getByRole('status')).toHaveTextContent('Brought back: Feature.'))
-  expect(given.bringBackRecipes).toHaveBeenCalledTimes(1)
+  fireEvent.click(within(list).getByText('More ready recipes (1)'))
+  fireEvent.click(within(list).getByRole('button', { name: 'Add Feature' }))
+  await waitFor(() => expect(within(list).getByRole('status')).toHaveTextContent('Added: Feature.'))
+  expect(given.bringBackRecipes).toHaveBeenCalledWith(['Feature'])
   expect(reload).toHaveBeenCalled()
 })
 

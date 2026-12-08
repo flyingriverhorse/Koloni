@@ -70,7 +70,8 @@ def test_a_users_choice_and_a_renamed_quality_are_left_alone_and_going_back_puts
 def test_going_back_puts_review_only_back_and_takes_quality_check_away(tmp_path):
     db = tmp_path / "fresh.db"
     cfg = _config(db)
-    command.upgrade(cfg, "head")
+    # (Not past 0208: 0209 takes the unnamed Review only out, and going back does not put it back.)
+    command.upgrade(cfg, "0208")
 
     command.downgrade(cfg, "0093")
 

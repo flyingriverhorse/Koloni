@@ -11,12 +11,14 @@ const NAME = 'Small 84a'
 const DRAWN = 'Spec then code'
 const TEAM = 'Game 84a'
 const RECIPES = path.join(PROJECT_DIR, '.koloni', 'recipes')
-type Named = { id: string; name: string }
+// The ready recipes a fresh install has (0209); the other nine are added from More ready recipes.
+const KEPT = ['Feature', 'Bugfix', 'Quality check', 'Docs', 'Evolve']
+type Named = { id: string; name: string; ready?: boolean }
 
 test.afterEach(async ({ request }) => {
   const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: Named[] }
   for (const recipe of recipes)
-    if (recipe.name.startsWith(NAME) || recipe.name === DRAWN)
+    if (recipe.name.startsWith(NAME) || recipe.name === DRAWN || (recipe.ready && !KEPT.includes(recipe.name)))
       expect((await request.delete(`/api/recipes/${recipe.id}`, { headers: OWN })).ok()).toBe(true)
   for (const team of (await (await request.get('/api/teams')).json()) as Named[])
     if (team.name === TEAM) expect((await request.delete(`/api/teams/${team.id}`, { headers: OWN })).ok()).toBe(true)
@@ -26,9 +28,9 @@ test.afterEach(async ({ request }) => {
   } catch {
     // not there, or not empty
   }
-  // (A ready recipe a test deleted and did not bring back, put back - last, so it never stops the rest: the other specs
-  // run by them.)
-  expect((await request.post('/api/recipes/ready', { headers: OWN })).ok()).toBe(true)
+  // (The ready ones as a fresh install has them: one of the five a test deleted put back, one it added taken away above -
+  // last, so it never stops the rest: the other specs run by them.)
+  expect((await request.post('/api/recipes/ready', { headers: OWN, data: { names: KEPT } })).ok()).toBe(true)
 })
 
 const lowContrast = async (page: Page) =>
@@ -91,20 +93,28 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByLabel('Recipe’s name')).toHaveValue('Feature copy')
     await expect(page.getByRole('button', { name: '+ Step' })).toBeEnabled()
 
-    // A ready one deleted too, asked again first, then brought back as KOLONİ draws it (every spec shares this server: it
-    // must come back).
+    // Five ready ones by default; the other nine folded under the list. One added, drawn as KOLONİ draws it, then deleted
+    // again - asked first (every spec shares this server: the list is left as it was).
     const reviewOnly = page.getByRole('button', { name: /^Review only/ })
-    await reviewOnly.click()
-    await page.getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(page.getByText(/^Delete Review only\?.* You can bring it back under the list\.$/)).toBeVisible()
-    await page.getByRole('button', { name: 'Delete recipe' }).click()
     await expect(reviewOnly).toHaveCount(0)
-    await page.getByRole('button', { name: 'Bring back the ready recipes (Review only)' }).click()
-    await expect(page.getByText('Brought back: Review only.')).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Bring back the ready recipes/ })).toHaveCount(0)
+    await page.getByText('More ready recipes (9)').click()
+    // (Each with the summary the list gives a recipe: its way and its agents.)
+    await expect(page.getByRole('listitem').filter({ hasText: /^Review only/ })).toContainText('· 3 agents')
+    expect(await lowContrast(page)).toEqual([]) // (opened, in both themes)
+    await page.getByRole('button', { name: 'Add Review only' }).click()
+    await expect(page.getByText('Added: Review only.')).toBeVisible()
+    await expect(page.getByText('More ready recipes (8)')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add Review only' })).toHaveCount(0)
     await reviewOnly.click()
     await expect(page.getByLabel('Recipe’s name')).toBeDisabled()
     await expect(page.getByRole('button', { name: /^Security review/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(
+      page.getByText(/^Delete Review only\?.* You can add it again from More ready recipes\.$/),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Delete recipe' }).click()
+    await expect(reviewOnly).toHaveCount(0)
+    await expect(page.getByText('More ready recipes (9)')).toBeVisible()
 
     // A new one: a step no arrow reaches is said at the step, by the server.
     await page.getByRole('button', { name: '+ Draw a new recipe' }).click()

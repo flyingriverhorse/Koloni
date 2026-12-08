@@ -5,6 +5,12 @@ import { OWN, contrasts, openFreshConversation, settled, setProject, putAppBack 
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
+// (Model change is not on a fresh install since 0209: added as More ready recipes adds it, then taken away again.)
+test.afterEach(async ({ request }) => {
+  const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: { id: string; name: string }[] }
+  for (const recipe of recipes.filter(one => one.name === 'Model change'))
+    expect((await request.delete(`/api/recipes/${recipe.id}`, { headers: OWN })).ok()).toBe(true)
+})
 
 // K-takim-duzen: the roles in seven categories on the Agents page - Data, ML and Ops after Build - and the ready recipe
 // Model change (the ML team's default until 0.1.10; a team's recipe in Manual now), run with the fake model: the Data
@@ -24,6 +30,8 @@ for (const theme of ['light', 'dark'] as const) {
     const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
       t => t.name === 'Web app',
     )
+    const added = await request.post('/api/recipes/ready', { headers: OWN, data: { names: ['Model change'] } })
+    expect(added.ok()).toBe(true)
     const recipes = (await (await request.get('/api/recipes')).json()) as { recipes: { id: string; name: string }[] }
     const modelChange = recipes.recipes.find(r => r.name === 'Model change')
     await setProject(page, { spawn_approval: 'never' })
