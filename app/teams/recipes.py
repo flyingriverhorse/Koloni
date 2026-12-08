@@ -61,6 +61,9 @@ Say = Callable[[str | None, str], None]
 READY: dict[str, dict] = json.loads(
     Path(__file__).with_name("ready_recipes.json").read_text("utf-8")
 )
+# The ready recipes a fresh install keeps (0209): the ready teams' three, Bugfix and Evolve - the
+# rest are added from More ready recipes, so the list stays short.
+KEPT = ("Feature", "Bugfix", "Quality check", "Docs", "Evolve")
 # The ready teams' own recipes (0093, 0098, 0103), given again where the team has none.
 READY_DEFAULTS = {"Web app": "Feature", "Quality": "Quality check", "Docs": "Docs"}
 
@@ -651,13 +654,28 @@ def ready_gone(session: Session) -> list[str]:
     return [name for name in READY if name.lower() not in taken]
 
 
-def bring_back(session: Session) -> list[str]:
-    """Each ready recipe whose name is free, drawn as today; a ready team (0093's: one of the first
-    ever made) with no default recipe gets its own again. Nothing there is changed. The names put
-    back."""
+def bring_back(
+    session: Session, names: list[str] | None = None
+) -> tuple[list[str], dict[str, str]]:
+    """Each ready recipe of `names` (None: all) whose name is free, drawn as today; a ready team
+    (0093's: one of the first ever made) with no default recipe gets its own again. Nothing there
+    is changed. The names added, and each one of `names` already taken, with why in a sentence."""
+    gone = ready_gone(session)
+    asked = list(dict.fromkeys(gone if names is None else names))
+    skipped = {}
+    for name in (one for one in asked if one not in gone):
+        mine = session.scalars(
+            select(Recipe.name).where(func.lower(Recipe.name) == name.lower(), ~Recipe.ready)
+        ).first()
+        skipped[name] = (
+            f"{name} is not added: your own recipe “{mine}” has that name."
+            if mine
+            else f"{name} is here already."
+        )
     back = {
         name: Recipe(name=name, ready=True, graph=deepcopy(READY[name]))
-        for name in ready_gone(session)
+        for name in asked
+        if name in gone
     }
     session.add_all(back.values())
     session.flush()
@@ -672,4 +690,4 @@ def bring_back(session: Session) -> list[str]:
                 .values(default_recipe_id=back[name].id)
             )
     session.commit()
-    return list(back)
+    return list(back), skipped

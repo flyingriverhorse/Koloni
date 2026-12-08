@@ -2908,8 +2908,8 @@ class RecipeWriter(BaseModel):
 
 class RecipesOut(BaseModel):
     recipes: list[RecipeOut]
-    # The ready recipes not here now (deleted): "Bring back the ready recipes" puts them back.
-    ready_gone: list[str] = []
+    # The ready recipes not here now, drawn (no id): More ready recipes lists them to add.
+    ready_gone: list[RecipeOut] = []
     # The folder's recipe files that are not read, each with why.
     broken: list[str]
     writer: RecipeWriter

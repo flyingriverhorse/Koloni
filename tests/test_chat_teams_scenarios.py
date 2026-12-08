@@ -22,6 +22,7 @@ Contract:
 - A project's `teams_mode` and `teams` (the same rows) are what its new chats start with.
 """
 
+from tests.conftest import ready_recipe as recipe
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, names, step
@@ -114,10 +115,6 @@ def no_recipe(client, *names):
             == 200
         )
     return teams_of(client)
-
-
-def recipe(client, name):
-    return next(r for r in client.get("/api/recipes").json()["recipes"] if r["name"] == name)
 
 
 def spawned(snap):
@@ -223,6 +220,7 @@ def test_the_lead_picks_teams_it_may_pick_with_a_reason_and_is_held_to_them(
         ]
     )
     teams = former(client, "DevOps")  # (a ready team until 0.1.10)
+    recipe(client, "Review only")  # (not on a fresh install since 0209: added first)
     assert (
         client.patch(
             f"/api/teams/{teams['DevOps']['id']}", json={"lead_may_pick": False}, headers=OWN

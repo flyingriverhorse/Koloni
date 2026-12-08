@@ -76,6 +76,17 @@ def set_settings(client, pid: str | None = None, **values) -> None:
         assert done.status_code == 200, done.text
 
 
+def ready_recipe(client, name: str) -> dict:
+    """Recipe `name` as the list gives it; a ready one a fresh install leaves out (0209 keeps five)
+    added first, as More ready recipes adds it."""
+    from app.teams.recipes import READY
+
+    if name in READY:
+        added = client.post("/api/recipes/ready", json={"names": [name]}, headers=OWN)
+        assert added.status_code == 200, added.text
+    return next(r for r in client.get("/api/recipes").json()["recipes"] if r["name"] == name)
+
+
 def named(client, root, command: str, folder: str = ".") -> str:
     """Slice 3b: `command` the test command the Orchestrator named for `folder` of the project
     at `root` (made where it is not yet) - kept as its naming keeps it (`FoundMixin._name_one`):

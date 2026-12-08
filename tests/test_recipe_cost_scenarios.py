@@ -15,7 +15,8 @@ import pytest
 from app.agent import review_mixin
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
-from tests.conftest import naming
+from app.teams.recipes import KEPT
+from tests.conftest import naming, ready_recipe
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, former, teams_of
@@ -69,10 +70,20 @@ def fixed(body="def calc(x):\n    return 1 / x if x else 0\n"):
     return [step(write("calc.py", body)), text("fixed")]
 
 
+def every_ready(client) -> dict:
+    """Each ready recipe as the list gives it, by name: the ones a fresh install leaves out (0209)
+    added first."""
+    assert client.post("/api/recipes/ready", headers=OWN).status_code == 200
+    return {r["name"]: r for r in listed(client)["recipes"] if r["ready"]}
+
+
 def test_every_ready_recipe_says_the_fewest_and_most_agents_it_opens(make_client):
     client, _model = make_client([])
-    ready = {r["name"]: r["agents"] for r in listed(client)["recipes"] if r["ready"]}
+    # (Those not here yet say theirs as More ready recipes lists them.)
+    gone = {r["name"]: r["agents"] for r in listed(client)["ready_gone"]}
+    ready = {name: r["agents"] for name, r in every_ready(client).items()}
     assert ready == {name: {"least": a, "most": b} for name, (a, b) in COUNTS.items()}
+    assert gone == {name: ready[name] for name in COUNTS if name not in KEPT}
 
 
 def test_least_counts_a_role_step_once_and_leaves_out_empty_slots_and_problem_steps():
@@ -190,7 +201,7 @@ def _at_its_end(drawn: dict) -> dict:
 
 def test_ask_for_changes_skips_a_done_reproduce_step_only(make_client):
     client, _model = make_client([])
-    ready = {r["name"]: r["graph"] for r in listed(client)["recipes"] if r["ready"]}
+    ready = {name: r["graph"] for name, r in every_ready(client).items()}
     # The thin Bugfix: back to Fix it, its failing test kept; again, the same.
     state = _at_its_end(ready["Bugfix"])
     assert recipe_run.back_to(state) == "Fix it" and state["done"] == ["reproduce"]
@@ -223,7 +234,7 @@ def test_a_thin_recipe_goes_back_to_its_build_and_koloni_s_round_keeps_its_round
     # same way back, does not - its review runs again, and findings once its loop ran out are the
     # user's (before 0195 each fix round gave the review group 2 rounds more).
     client, _model = make_client([])
-    ready = {r["name"]: r["graph"] for r in listed(client)["recipes"] if r["ready"]}
+    ready = {name: r["graph"] for name, r in every_ready(client).items()}
     # (Its review is none of KOLONİ's: a big or security-touching change still gets KOLONİ's look.)
     assert {s["who"].get("role") for s in ready[name]["steps"]}.isdisjoint(review_mixin.REVIEWERS)
     for anew in (True, False):
@@ -239,7 +250,7 @@ def test_integration_s_fix_round_goes_back_to_its_plan(make_client):
     # (Pinned, not changed - tarifler §3: its one loop goes to Plan, so a fix round of KOLONİ's
     # opens the Planner, the experts' check, the Coder and the Tester again.)
     client, _model = make_client([])
-    ready = {r["name"]: r["graph"] for r in listed(client)["recipes"] if r["ready"]}
+    ready = {name: r["graph"] for name, r in every_ready(client).items()}
     state = _at_its_end(ready["Integration"])
     assert recipe_run.back_to(state, anew=False) == "Plan" and state["done"] == ["learn"]
 
@@ -748,7 +759,7 @@ def test_upkeep_whose_fix_loop_ran_out_gets_no_fix_round_that_only_tests_again(
         },
         executor=ScriptedExecutor([FAILED] * 6),
     )
-    upkeep = next(r for r in listed(client)["recipes"] if r["name"] == "Upkeep")
+    upkeep = ready_recipe(client, "Upkeep")
     cid, run_id = begin(
         client,
         project_dir,

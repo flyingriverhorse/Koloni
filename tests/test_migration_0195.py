@@ -11,6 +11,7 @@ from alembic import command
 
 from app.shapes.schemas import RecipeGraph
 from app.teams.recipes import problems
+from tests.conftest import ready_recipe
 from tests.test_migration_0002 import _config
 
 NAMES = ("Feature", "Model change", "Pipeline change")
@@ -103,7 +104,7 @@ def test_a_changed_one_is_left_alone(tmp_path):
 def test_the_thin_ones_run(make_client):
     # (Saved as KOLONİ's page saves a recipe: nothing in it keeps it from running.)
     client, _model = make_client([])
-    ready = {r["name"]: r["graph"] for r in client.get("/api/recipes").json()["recipes"]}
+    ready = {name: ready_recipe(client, name)["graph"] for name in NAMES}
     with client.app.state.session_factory() as session:
         for name in NAMES:
             graph = RecipeGraph.model_validate(ready[name])
