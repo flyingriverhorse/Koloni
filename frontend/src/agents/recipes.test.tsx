@@ -1299,6 +1299,29 @@ function onEachOther(graph: RecipeGraph): string[] {
   )
 }
 
+/** A side branch that goes on to the step the start leads to: that step is the last part, the branch's parts lower than it. */
+function lowerThanTheLast(): Record<string, RecipeGraph> {
+  const [one, last] = addStep(emptyGraph(), START)
+  const [two, side] = addStep(one, START)
+  const [three, more] = addStep(two, side)
+  const [four, most] = addStep(three, more)
+  const [grouped, group] = addGroup(two, side)
+  const states = {
+    'a side branch on to the last part': connect(three, more, last),
+    'a longer side branch on to the last part': connect(four, most, last),
+    'a group lower than the last part': connect(grouped, group, last),
+  }
+  return {
+    ...states,
+    ...Object.fromEntries(
+      Object.entries(states).flatMap(([name, graph]) => [
+        [`${name}, an end joined`, addEnd(graph, last)[0]],
+        [`${name}, an end not joined`, addEnd(graph, null)[0]],
+      ]),
+    ),
+  }
+}
+
 test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an end not joined yet goes under the Checks step', () => {
   const [one, first] = addStep(emptyGraph(), START)
   const [loneEnd, end] = addEnd(emptyGraph(), null)
@@ -1332,6 +1355,7 @@ test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an 
     )[0],
     'steps that go round, as a model may draw them': round,
     'steps that go round and an end not joined': addEnd(round, null)[0],
+    ...lowerThanTheLast(),
     Feature: FEATURE.graph,
     Checks: CHECKS.graph,
   }
@@ -1345,4 +1369,37 @@ test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an 
   expect(above(loneEnd, START, CHECKS_STEP) && above(loneEnd, CHECKS_STEP, end)).toBe(true)
   // Dragged, it keeps its place and the Checks step goes over it, as over an end joined.
   expect(above(states['an end not joined, dragged'], CHECKS_STEP, end)).toBe(true)
+})
+
+test('k-tahta-ust-uste: every board the toolbar and arrows can draw, up to three steps and an end - no two parts on one another', () => {
+  // Every graph from an empty recipe by + Step, + At once, + Ask me (after each part, or nothing chosen) and each arrow the board
+  // lets be drawn; a loop is drawn beside the parts, not laid out. (~4300 boards; four steps or two ends grow it past a second.)
+  const key = (graph: RecipeGraph) =>
+    JSON.stringify([
+      graph.steps.map(one => one.group),
+      graph.ends.length,
+      graph.arrows.map(one => `${one.from}>${one.to}`).sort(),
+    ])
+  const seen = new Set<string>()
+  const stacked: string[] = []
+  for (const todo = [emptyGraph()]; todo.length;) {
+    const graph = todo.pop() as RecipeGraph
+    if (seen.has(key(graph))) continue
+    seen.add(key(graph))
+    if (onEachOther(graph).length) stacked.push(`${onEachOther(graph)} :: ${key(graph)}`)
+    const ids = [
+      ...graph.steps.map(one => one.id),
+      ...graph.groups.map(one => one.id),
+      ...graph.ends.map(one => one.id),
+    ]
+    const after = [null, START, ...ids]
+    todo.push(
+      ...(graph.steps.length < 3 ? after.map(at => addStep(graph, at)[0]) : []),
+      ...(graph.steps.length < 2 ? after.map(at => addGroup(graph, at)[0]) : []),
+      ...(graph.ends.length < 1 ? after.map(at => addEnd(graph, at)[0]) : []),
+      ...[START, ...ids].flatMap(from => targets(graph, from).map(to => connect(graph, from, to))),
+    )
+  }
+  expect(seen.size).toBeGreaterThan(4000)
+  expect(stacked).toEqual([])
 })

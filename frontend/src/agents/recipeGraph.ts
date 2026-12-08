@@ -599,12 +599,18 @@ export function boardPlaces(graph: RecipeGraph): Record<string, Place> {
 export const checkedEnds = (graph: RecipeGraph): string[] =>
   graph.ends.filter(end => graph.arrows.some(arrow => arrow.to === end.id)).map(end => end.id)
 
-/** Where the Checks step is drawn with no end and nothing not joined on the board: under its last part(s). */
+/** Where the Checks step is drawn with no end and nothing not joined on the board: under its last part(s), below every part. */
 export function checksPlace(graph: RecipeGraph, places: Record<string, Place>): Place {
   const last = lastParts(graph)
     .map(id => places[id])
     .filter(Boolean)
   const x = last.length ? Math.min(...last.map(one => one.x)) : 0
-  const y = last.length ? Math.max(...last.map(one => one.y + one.h)) + 28 : 0
+  // k-tahta-ust-uste: under its last part(s) alone, it was drawn on a part lower than them (a side branch on to one).
+  const parts = [
+    START,
+    ...graph.steps.filter(step => !step.group).map(step => step.id),
+    ...graph.groups.map(group => group.id),
+  ]
+  const y = Math.max(...parts.map(id => places[id].y + places[id].h)) + 28
   return { x, y, w: STEP_W, h: STEP_H }
 }

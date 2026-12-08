@@ -8,7 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
-- **Recipes**: the board drew the locked **Checks** step and an end not joined yet on top of each other - a new recipe after **+ Ask me** with nothing chosen showed "Checks" and "Ask me, then in" in one spot, their words over each other; now the Checks step has its own row and an end no arrow comes to yet is drawn under it, where the recipe will end; nor is it drawn on steps whose arrows go round with nothing leading to them ([docs](agents/recipes.md#the-checks-step)).
+- **Recipes**: the board drew the locked **Checks** step and an end not joined yet on top of each other - a new recipe after **+ Ask me** with nothing chosen showed "Checks" and "Ask me, then in" in one spot, their words over each other; now the Checks step has its own row and an end no arrow comes to yet is drawn under it, where the recipe will end; nor is it drawn on steps whose arrows go round with nothing leading to them, nor - before any end - on a side branch that goes on to the last step: it stands below every part ([docs](agents/recipes.md#the-checks-step)).
 
 ## [0.1.11] - 2026-12-01
 
