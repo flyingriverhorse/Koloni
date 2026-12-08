@@ -65,16 +65,18 @@ at a time, each in its own copy, until you are back. Leave KOLONİ running: clos
 
 ## The ready recipes
 
-KOLONİ comes with these recipes: **Feature**, **Bugfix**, **Review only**, **Integration**,
-**Quality check**, **Model change**, **Pipeline change**, **Infra change**, **Docs**, **Research**,
-**Spec**, **Analysis**, **Upkeep** and **Evolve**. The [Recipe cookbook](recipe-cookbook.md) lists each
-one's steps and which team runs it by default.
+The Recipes tab starts with five ready recipes: **Feature**, **Bugfix**, **Quality check**, **Docs**
+and **Evolve**. Nine more are a click away under its list, in **More ready recipes**: **Review only**,
+**Integration**, **Model change**, **Pipeline change**, **Infra change**, **Research**, **Spec**,
+**Analysis** and **Upkeep** - press **Add** beside one before you pick it. The
+[Recipe cookbook](recipe-cookbook.md) lists each one's steps and which team runs it by default.
 
 ## Keeping the cost down
 
 - Start small. A single agent that is not enough can still hand work on; a team that was too much has
   already spent.
-- **Review only** and **Research** report what they found and change nothing.
+- **Review only** and **Research** report what they found and change nothing (add them from **More ready
+  recipes** first).
 - A discussion has a budget: set it before you start.
 - Give roles a tier, so easy jobs go to a fast model. See [Tiers and Agents may use](../models/tiers.md)
   and [Keeping costs down](../money/cost.md).

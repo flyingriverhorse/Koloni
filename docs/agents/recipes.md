@@ -26,14 +26,20 @@ Recipes are on the Agents page, tab **Recipes**.
   3 coders try it and keep the best", "evolve the code until it scores 90"): they are drawn only when
   asked, on the step that does the work, with the usual numbers where the sentence gives none.
 
-The ready recipes include Feature, Bugfix, Review only, Integration, Quality check, Model change,
-Pipeline change, Infra change, Docs, Research, Spec, Analysis, Upkeep and Evolve.
+The list starts with five ready recipes: Feature, Bugfix, Quality check, Docs and Evolve. Nine more
+wait folded under the list, in **More ready recipes (9)**: Review only, Integration, Model change,
+Pipeline change, Infra change, Research, Spec, Analysis and Upkeep. Open it: each shows its steps and
+how many agents it opens, as the list does, with **Add** beside it; **Add all** at its foot adds every
+one. "Added: Spec." says what came; an added recipe is a ready one like the five - copied, never
+changed, deleted again if you like. The [Recipe cookbook](recipe-cookbook.md) describes all fourteen.
+An install upgraded to 0.1.12 keeps any of the nine that a team, a chat, a project or an away night
+names, or that is no longer as KOLONİ made it ([Upgrade notes](../reference/upgrade-notes.md)).
 
 ## Deleting a recipe, and bringing the ready ones back
 
 Every saved recipe has **Delete** over the board - a ready one, one of yours, and a folder's. It asks
 again first, naming what goes with it: "Delete Feature? Web app will have no default recipe. You can
-bring it back under the list." (a folder's: "Its file in .koloni/recipes goes too."). Press **Delete
+add it again from More ready recipes." (a folder's: "Its file in .koloni/recipes goes too."). Press **Delete
 recipe**, or **Cancel**. A recipe in use is deleted all the same:
 
 - a team that ran by it by default has no default recipe - its lead splits the work itself until you
@@ -43,11 +49,11 @@ recipe**, or **Cancel**. A recipe in use is deleted all the same:
 - a turn already running by it finishes by the recipe as it started;
 - a chat that ran by it still shows what ran, its steps and agents, on its turns.
 
-A ready recipe still cannot be changed (copy it), but it can be deleted. While one is missing, the
-list has **Bring back the ready recipes (Feature, Evolve)** under it. It puts back each one, drawn as
-today's KOLONİ draws it, and gives Web app, Quality and Docs their own default again (Feature, Quality
-check, Docs) where they have none. It never changes a recipe that is there: where one of your own
-recipes has a ready recipe's name, that ready one is not brought back.
+A ready recipe still cannot be changed (copy it), but it can be deleted. A deleted one joins the
+others in **More ready recipes** under the list - one you deleted and one you never had are the same
+there. **Add** puts it back, drawn as today's KOLONİ draws it, and gives Web app, Quality and Docs their
+own default again (Feature, Quality check, Docs) where they have none. It never changes a recipe that
+is there: where one of your own recipes has a ready recipe's name, that ready one is not offered.
 
 Each recipe in the list, and in the chat's recipe picker, says how many agents a run of it opens,
 counted from its drawing: "Feature · 3–7 agents" - the fewest where no review finds a problem (a
