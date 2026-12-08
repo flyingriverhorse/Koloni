@@ -1881,7 +1881,7 @@ class AgentRunner(
                 session.refresh(conversation)
                 gone_out = conversation_out(conversation)
             cid = t.cid = conversation.id
-            self._wish_begins(run, cid)  # (the Candidates its message asked for)
+            self._wish_begins(session, run, cid)  # (the Candidates its message asked for)
             if project is not None and app_settings(session).canary:
                 # Made up for this turn alone, shaped like a real key.
                 self._canaries[run_id] = f"sk-koloni-canary-{uuid.uuid4().hex}"

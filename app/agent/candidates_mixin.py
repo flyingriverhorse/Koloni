@@ -572,7 +572,7 @@ class CandidatesMixin:
         if ways is None:
             return args
         if not self._wish_open(ctx):
-            raise ToolError(candidates_chat.WAYS_NOT_HERE)
+            raise ToolError(self._no_ways(ctx))
         rest = {key: value for key, value in args.items() if key != "ways"}
         with self._factory() as session:
             one = candidates_chat.wish_of(session.get_one(Run, ctx.run_id)) or {}
@@ -619,6 +619,14 @@ class CandidatesMixin:
         if said:
             self._ways_said[call_id] = (ctx.run_id, said)
         return rest
+
+    def _no_ways(self: "AgentRunner", ctx: Ctx) -> str:
+        """Why `ways` is no call of this agent's: not such a turn - or, for the Orchestrator, one
+        whose message asked for candidates in a chat whose teams are run by their leads."""
+        with self._factory() as session:
+            wished = not ctx.depth and candidates_chat.wish_of(session.get(Run, ctx.run_id))
+            led = wished and candidates_chat.led(session, session.get(Conversation, ctx.cid))
+        return candidates_chat.WAYS_LEAD if led else candidates_chat.WAYS_NOT_HERE
 
     def _candidates_at(
         self: "AgentRunner", session, ctx: Ctx, call_id: str, wanted: str

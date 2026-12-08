@@ -84,15 +84,21 @@ def test_a_turn_that_ends_late_never_takes_the_next_ones_candidates(make_client)
     own Candidates only, and any turn's start sets the chat's anew (`_wish_begins`)."""
     client, _model = make_client({})
     runner = client.app.state.runner
+    session = runner._factory()  # (no chat "c1": a chat of no teams)
+
+    def begins(run, cid):
+        runner._wish_begins(session, run, cid)
+
     wish = Run(id="b" * 32, teams=[candidates_chat.entry("b" * 32, CandidatesWish(kind="evolve"))])
-    runner._wish_begins(Run(id="a" * 32, teams=None), "c1")
+    begins(Run(id="a" * 32, teams=None), "c1")
     assert runner._wish_turns == {}
-    runner._wish_begins(wish, "c1")
+    begins(wish, "c1")
     assert runner._wish_turns == {"c1": "b" * 32} and "b" * 32 in runner._picked
     runner._wish_ends("a" * 32, "c1")  # (the turn before, ending late)
     assert runner._wish_turns == {"c1": "b" * 32}
-    runner._wish_begins(Run(id="c" * 32, teams=None), "c1")  # (a plain one next)
+    begins(Run(id="c" * 32, teams=None), "c1")  # (a plain one next)
     assert runner._wish_turns == {}
-    runner._wish_begins(wish, "c1")
+    begins(wish, "c1")
     runner._wish_ends("b" * 32, "c1")
     assert runner._wish_turns == {} and "b" * 32 not in runner._picked
+    session.close()

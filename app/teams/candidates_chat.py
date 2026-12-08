@@ -11,7 +11,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import ConversationTeam, Run, Team
+from app.db.models import Conversation, ConversationTeam, Role, Run, Team
 from app.shapes.schemas import ChatTeamOut, RecipeGraph
 from app.shapes.schemas_at_work import CandidatesWish
 from app.teams import recipe_run
@@ -29,6 +29,15 @@ NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
 NOT_NOW = "Candidates start a turn of their own: send it without Send now"
 ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most} - change it there"
 NO_SPAWN = "Candidates need an Orchestrator that opens agents: this chat's has no spawn_agent"
+# A chat whose teams are run by their leads: a team's candidates are its lead's to open (not yet).
+LEADS_NOT_YET = (
+    "Candidates are not yet for a chat whose teams are run by their leads ({teams}): each lead "
+    "will open its own team's - that comes next. Send it as a plain message, or turn the leads off"
+)
+WAYS_LEAD = (
+    "this chat's teams are run by their leads: their roles' candidates are a lead's to open, which "
+    "is not here yet - give the task to the lead without ways, and tell the user so"
+)
 
 # What the Orchestrator is told, and why its `ways` is refused.
 WAYS_PROPERTY = {
@@ -60,6 +69,19 @@ SETTINGS_NOW = "Settings › Limits and money allows {n} now: {n} are opened. "
 # The step not opened when the turn would end (`_not_run`): what to open.
 OPEN_WITH_WAYS = "the role the task needs, with ways (the user asked for candidates),"
 NO_PICK_HERE = "this message is the user's Candidates: open the role with spawn_agent and ways"
+
+
+def led(session: Session, conversation: Conversation | None) -> list[str]:
+    """The chat's teams run by their leads, by name, as the runner reads them (`_own_rows`: two
+    teams or more, the team's lead on and there); none in a chat with no teams."""
+    if conversation is None or conversation.teams_mode == "none" or len(conversation.teams) < 2:
+        return []
+    teams = [session.get(Team, row.team_id) for row in conversation.teams]
+    return [
+        team.name
+        for team in teams
+        if team and team.lead_on and session.get(Role, team.lead_role_id or "") is not None
+    ]
 
 
 def entry(run_id: str, wish: CandidatesWish) -> dict:

@@ -229,6 +229,16 @@ class ChatRowsMixin:
                 ),
                 "branches": recipe_run.branch_strip(state, graph, part, shown),
                 "round": recipe_run.round_at(state, graph, part),
+                # (An Evolve's rounds in all: its loop to itself, and the first.)
+                "rounds": next(
+                    (
+                        (loop.rounds or 0) + 1
+                        for s in recipe_run.steps_of(graph, part)
+                        for loop in graph.loops
+                        if isinstance(s.who, WhoCandidates) and loop.from_ == loop.to == s.id
+                    ),
+                    None,
+                ),
                 "own_check": any(
                     s.id in state.get("own", ()) for s in recipe_run.steps_of(graph, part)
                 ),
@@ -327,12 +337,16 @@ class ChatRowsMixin:
 
     # --- the Candidates a message asked for -----------------------------------------------
 
-    def _wish_begins(self: "AgentRunner", run: Run, cid: str) -> None:
+    def _wish_begins(self: "AgentRunner", session, run: Run, cid: str) -> None:
         """A turn starts: where its message asked for candidates, the chat's rows are its
         Candidates row alone till it ends, and its Orchestrator is held to open them (`_picked`, as
-        a pick of teams is: `_not_run`). Any other turn takes the chat's own rows back - set at each
-        start, as the turn before may not have ended yet (`_wish_ends`)."""
-        if candidates_chat.wish_of(run):
+        a pick of teams is: `_not_run`) - not in a chat whose teams are run by their leads since it
+        was sent (`candidates_chat.led`): their leads hold, the turn is a plain one. Any other turn
+        takes the chat's own rows back - set at each start, as the turn before may not have ended
+        yet (`_wish_ends`)."""
+        if candidates_chat.wish_of(run) and not candidates_chat.led(
+            session, session.get(Conversation, cid)
+        ):
             self._wish_turns[cid] = run.id
             self._picked.add(run.id)
         else:
