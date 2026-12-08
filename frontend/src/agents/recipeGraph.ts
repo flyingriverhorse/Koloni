@@ -430,7 +430,7 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   const below = Math.max(0, ...Object.values(depth)) + 1
   for (const id of firsts) depth[id] = below
   walk(firsts)
-  if (checks) checksBeforeEnds(graph, depth)
+  if (checks) checksBeforeEnds(graph, depth, tops)
   // (Arrows that go round with no first part, as a model may draw them, and ends not joined yet: in a row at the bottom.)
   const last = Math.max(0, ...Object.values(depth)) + 1
   const rows: string[][] = []
@@ -494,9 +494,12 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
 /**
  * k-sira-016: the Checks step's row is the ends' - they go one row down - so the drawing reads last step(s) → Checks → end(s).
  * Derived as it is drawn: a recipe saved before (its ends where they were laid, or dragged) is drawn so too, nothing stored.
+ * With no end joined, what is not joined yet (an end, steps that go round) has the bottom row: the Checks step the row over it.
  */
-function checksBeforeEnds(graph: RecipeGraph, depth: Record<string, number>) {
+function checksBeforeEnds(graph: RecipeGraph, depth: Record<string, number>, tops: string[]) {
   const ends = graph.ends.filter(end => depth[end.id] !== undefined)
+  // k-tahta-ust-uste: under its last part(s) (`checksPlace`) it was drawn on that bottom row.
+  if (!ends.length && tops.some(id => depth[id] === undefined)) depth[CHECKS] = Math.max(...Object.values(depth)) + 1
   if (!ends.length) return
   depth[CHECKS] = Math.min(...ends.map(end => depth[end.id]))
   for (const end of ends) depth[end.id] += 1
@@ -585,7 +588,7 @@ export function lastParts(graph: RecipeGraph): string[] {
 
 /**
  * The board's places with the Checks step: before the recipe's end(s) - its own row, the ends under it (`layout`'s `checks`) - or,
- * with no end joined yet, under its last part(s).
+ * with no end and nothing not joined yet, under its last part(s).
  */
 export function boardPlaces(graph: RecipeGraph): Record<string, Place> {
   const laid = layout(graph, true)
@@ -596,12 +599,18 @@ export function boardPlaces(graph: RecipeGraph): Record<string, Place> {
 export const checkedEnds = (graph: RecipeGraph): string[] =>
   graph.ends.filter(end => graph.arrows.some(arrow => arrow.to === end.id)).map(end => end.id)
 
-/** Where the Checks step is drawn with no end joined: under its last part(s). */
+/** Where the Checks step is drawn with no end and nothing not joined on the board: under its last part(s), below every part. */
 export function checksPlace(graph: RecipeGraph, places: Record<string, Place>): Place {
   const last = lastParts(graph)
     .map(id => places[id])
     .filter(Boolean)
   const x = last.length ? Math.min(...last.map(one => one.x)) : 0
-  const y = last.length ? Math.max(...last.map(one => one.y + one.h)) + 28 : 0
+  // k-tahta-ust-uste: under its last part(s) alone, it was drawn on a part lower than them (a side branch on to one).
+  const parts = [
+    START,
+    ...graph.steps.filter(step => !step.group).map(step => step.id),
+    ...graph.groups.map(group => group.id),
+  ]
+  const y = Math.max(...parts.map(id => places[id].y + places[id].h)) + 28
   return { x, y, w: STEP_W, h: STEP_H }
 }

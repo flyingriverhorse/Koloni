@@ -106,7 +106,8 @@ problem now always runs: a group runs on no condition.
 Every recipe ends in a **Checks** step 🔒: what KOLONİ checks before the recipe's work is done
 ([What KOLONİ checked](../use/checked.md)). It stands between the step(s) that lead to the end and
 the end itself ("Ask me, then in", "Take in", "Tell me"): the arrows go last step → Checks → end,
-one Checks step before all of the ends, and it moves with them when you add or move a step. It cannot be
+one Checks step before all of the ends, and it moves with them when you add or move a step (an end
+no arrow comes to yet is drawn under it too, where the recipe will end). It cannot be
 removed or dragged. KOLONİ runs its checks first, on the work in the recipe's copy, and only then asks
 **Ready for you**: a fix round sends the recipe back to work, and work whose tests still fail after
 the rounds is never offered nor taken in.
