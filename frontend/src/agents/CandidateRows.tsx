@@ -4,7 +4,7 @@ import type { Who } from './recipeGraph'
 
 type Candidates = Extract<Who, { candidates: string }>
 
-/** A candidates step's rows: how many, the score that ends their rounds, and whose models they run on. */
+/** Candidates' rows: how many, and whose models they run on. */
 export function CandidateRows({
   who: candidates,
   onWho,
@@ -87,10 +87,10 @@ export function CandidateRows({
   return (
     <>
       <label className="recipe-row">
-        <span className="muted">At most</span>
+        <span className="muted">How many</span>
         <select
           className="input"
-          aria-label="At most candidates"
+          aria-label="How many candidates"
           value={candidates.most}
           onChange={e => {
             const most = Number(e.target.value)
@@ -108,25 +108,6 @@ export function CandidateRows({
             </option>
           ))}
         </select>
-      </label>
-      {/* Rounds (its loop to itself) stop once the picked one scores this much; empty: every round runs. */}
-      <label className="recipe-row">
-        <span className="muted">Target</span>
-        <input
-          className="input"
-          type="number"
-          min={0}
-          max={100}
-          aria-label="Target score"
-          placeholder="none: every round runs"
-          value={candidates.target ?? ''}
-          onChange={e =>
-            onWho({
-              ...candidates,
-              target: e.target.value === '' ? null : Math.min(100, Math.max(0, Math.round(Number(e.target.value)))),
-            })
-          }
-        />
       </label>
       {/* Whose the candidates' models are - the Lead's to pick (as nothing is said, "auto" is left out of the file), the role's, or yours. */}
       <label className="recipe-row">
@@ -154,6 +135,62 @@ export function CandidateRows({
         </select>
       </label>
       {picks && picksRow(picks)}
+    </>
+  )
+}
+
+/** An Evolve's own rows: its rounds in all (stored one fewer, as times back), and the score that ends them. */
+export function EvolveRows({
+  who: candidates,
+  onWho,
+  rounds,
+  onRounds,
+  usual,
+}: {
+  who: Candidates
+  onWho: (who: Who) => void
+  rounds: number
+  onRounds: (rounds: number) => void
+  /** Settings' Evolve rounds, where a new Evolve starts. */
+  usual: number
+}) {
+  return (
+    <>
+      <div className="recipe-row">
+        <span className="muted">Rounds</span>
+        <div className="recipe-nexts">
+          <select className="input" aria-label="Rounds" value={rounds} onChange={e => onRounds(Number(e.target.value))}>
+            {[2, 3, 4, 5, 6].map(n => (
+              <option key={n} value={n}>
+                up to {n} rounds
+              </option>
+            ))}
+          </select>
+          {rounds === usual && <span className="muted">as in Settings</span>}
+        </div>
+      </div>
+      {/* Its rounds stop once the picked one scores this much; empty: every round runs. */}
+      <div className="recipe-row">
+        <span className="muted">Target</span>
+        <div className="recipe-nexts">
+          <input
+            className="input"
+            type="number"
+            min={0}
+            max={100}
+            aria-label="Target score"
+            placeholder="none: every round runs"
+            value={candidates.target ?? ''}
+            onChange={e =>
+              onWho({
+                ...candidates,
+                target: e.target.value === '' ? null : Math.min(100, Math.max(0, Math.round(Number(e.target.value)))),
+              })
+            }
+          />
+          <span className="muted">Only with a measure command</span>
+        </div>
+      </div>
     </>
   )
 }

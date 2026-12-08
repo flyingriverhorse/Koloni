@@ -93,13 +93,12 @@ export function targets(graph: RecipeGraph, from: string): string[] {
   ].filter(id => !taken.has(id))
 }
 
-/** Where a loop from `from` may go back to: a step or group on the way to it - never inside its own group. */
+/** Where a loop from `from` may go back to: a step or group on the way to it - never inside its own group, never itself (an
+ * Evolve's loop to itself is made by + Evolve alone, and is its one loop: none other is offered it). */
 export function loopTargets(graph: RecipeGraph, from: string): string[] {
+  if (graph.loops.some(loop => isSelf(loop, from))) return []
   const back = ancestors(graph, from)
-  // K-evrim: a step of candidates goes round again itself, from the picked one's work.
-  const again = graph.steps.some(step => step.id === from && 'candidates' in step.who) ? [from] : []
   return [
-    ...again,
     ...graph.steps.filter(step => back.has(onTheWay(graph, step.id))).map(step => step.id),
     ...graph.groups.filter(group => back.has(group.id)).map(group => group.id),
   ]
@@ -162,9 +161,140 @@ export function addGroup(graph: RecipeGraph, after: string | null): [RecipeGraph
   return [goesOn(graph, after) ? connect(added, after, id) : added, id]
 }
 
-/** K-evrim: a step of candidates, as a card and a list say it: "Coder ×3 · target 80". */
-export const candidatesLine = (who: Extract<Who, { candidates: string }>) =>
-  `${who.candidates} ×${who.most}${who.target != null ? ` · target ${who.target}` : ''}`
+export type CandidatesWho = Extract<Who, { candidates: string }>
+export type AttachedKind = 'candidates' | 'evolve'
+/** Candidates or Evolve attached to a step, as its `who` and its loop to itself store them. */
+export interface Attached {
+  kind: AttachedKind
+  role: string
+  most: number
+  /** Rounds in all: 1 for Candidates, an Evolve's loop rounds + 1. */
+  rounds: number
+  /** As stored: absent, null or 0-100 (a Candidates' stored target is kept, never shown). */
+  target: number | null | undefined
+  models: CandidatesWho['models']
+}
+export const MARKS: Record<AttachedKind, string> = { candidates: '⑂', evolve: '↻' }
+
+const isSelf = (loop: RecipeGraph['loops'][number], id: string) => loop.from === id && loop.to === id
+/** An Evolve's stored loop rounds are times back (1-5): rounds in all less one. */
+const timesBack = (rounds: number) => Math.min(5, Math.max(1, Math.round(rounds) - 1))
+
+/** The one reading point: a step whose who has `candidates` - Evolve where its loop goes to itself. */
+export function attachedOf(graph: RecipeGraph, stepId: string): Attached | null {
+  const who = stepOf(graph, stepId)?.who
+  if (!who || !('candidates' in who)) return null
+  const loop = graph.loops.find(one => isSelf(one, stepId))
+  // (A stored loop with no limit, which the save refuses, shows as the least.)
+  const rounds = loop ? (loop.rounds ?? 1) + 1 : 1
+  return {
+    kind: loop ? 'evolve' : 'candidates',
+    role: who.candidates,
+    most: who.most,
+    rounds,
+    target: who.target,
+    models: who.models,
+  }
+}
+
+/** What keeps a step's Who from taking one: it has one, it is not one role's, or it only checks (the server's rules). */
+function whoWhy(step: RecipeStep): string | null {
+  if ('candidates' in step.who) return 'It has one already: take it off first'
+  if (!('role' in step.who)) return 'Candidates are of one role: choose the step’s role in Who first'
+  return step.done_when === 'no_findings' ? 'This step only checks: attach it to the step that does the work' : null
+}
+
+/** Why a step with Candidates may not be in that group (`recipes._candidate_groups`); null: it may. */
+export function groupWhy(graph: RecipeGraph, stepId: string, groupId: string): string | null {
+  if (graph.steps.some(one => one.group === groupId && one.id !== stepId && 'candidates' in one.who))
+    return 'A group has one step of candidates at most'
+  return graph.groups.find(one => one.id === groupId)?.wait === 'first'
+    ? 'A group with candidates waits for all its branches'
+    : null
+}
+
+/** An Evolve's loop is its rounds: not in a group (`recipes._loops`), nor where the step's one loop goes elsewhere. */
+const evolveWhy = (graph: RecipeGraph, step: RecipeStep) =>
+  step.group
+    ? 'Its rounds go round on their own, not in a group'
+    : graph.loops.some(loop => loop.from === step.id)
+      ? 'A step has one loop: its loop back would go - take it off first'
+      : null
+
+/** Why it may not be attached to that step now; null: it may (the toolbar, the panel's On step). A fork's ways are the save's to say. */
+export function attachWhy(graph: RecipeGraph, stepId: string | null, kind: AttachedKind): string | null {
+  const step = stepId === null ? undefined : stepOf(graph, stepId)
+  if (!step) return stepId === null ? 'Choose a step to attach it to' : 'Attach it to a step'
+  const why = whoWhy(step)
+  if (why || kind === 'evolve') return why ?? evolveWhy(graph, step)
+  return step.group ? groupWhy(graph, step.id, step.group) : null
+}
+
+/** Candidates or Evolve on a step of one role: Evolve with a target of 80 and its loop to itself, `rounds` in all. A role's own
+ * "At most" goes: the two cannot be one step. Where it may not go, the graph as it was. */
+export function attach(graph: RecipeGraph, stepId: string, kind: AttachedKind, rounds: number): RecipeGraph {
+  const who = stepOf(graph, stepId)?.who
+  if (attachWhy(graph, stepId, kind) || !who || !('role' in who)) return graph
+  if (kind === 'candidates')
+    return changeStep(graph, stepId, { who: { candidates: who.role, most: 2, models: 'auto' } })
+  const tried = changeStep(graph, stepId, { who: { candidates: who.role, most: 3, target: 80, models: 'auto' } })
+  return { ...tried, loops: [...tried.loops, { from: stepId, to: stepId, rounds: timesBack(rounds) }] }
+}
+
+/** Taken off: a plain step of its role, its loop to itself gone; everything else as it was. */
+export function detach(graph: RecipeGraph, stepId: string): RecipeGraph {
+  const was = attachedOf(graph, stepId)
+  if (!was) return graph
+  const plain = changeStep(graph, stepId, { who: { role: was.role } })
+  return { ...plain, loops: plain.loops.filter(loop => !isSelf(loop, stepId)) }
+}
+
+/** Onto another step, of that step's role: its numbers and target as stored, its loop where it stands among the loops. */
+export function moveAttached(graph: RecipeGraph, from: string, to: string): RecipeGraph {
+  const was = attachedOf(graph, from)
+  const onto = stepOf(graph, to)?.who
+  if (!was || from === to || attachWhy(detach(graph, from), to, was.kind) || !onto || !('role' in onto)) return graph
+  const who = { ...(stepOf(graph, from)?.who as CandidatesWho), candidates: onto.role }
+  return {
+    ...graph,
+    steps: graph.steps.map(step =>
+      step.id === from ? { ...step, who: { role: was.role } } : step.id === to ? { ...step, who } : step,
+    ),
+    loops: graph.loops.map(loop => (isSelf(loop, from) ? { ...loop, from: to, to } : loop)),
+  }
+}
+
+/** The attached panel's edits: How many (the picks past it cut, or the save is refused), Models, Target, an Evolve's Rounds in all. */
+export function changeAttached(
+  graph: RecipeGraph,
+  stepId: string,
+  change: Partial<Pick<Attached, 'most' | 'models' | 'target' | 'rounds'>>,
+): RecipeGraph {
+  const was = attachedOf(graph, stepId)
+  const who = stepOf(graph, stepId)?.who
+  if (!was || !who || !('candidates' in who)) return graph
+  const { rounds, ...rest } = change
+  const said = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined))
+  const changed: CandidatesWho = { ...who, ...said }
+  if (change.most !== undefined && Array.isArray(changed.models)) changed.models = changed.models.slice(0, change.most)
+  const next = Object.keys(said).length ? changeStep(graph, stepId, { who: changed }) : graph
+  if (rounds === undefined || was.kind !== 'evolve') return next
+  return {
+    ...next,
+    loops: next.loops.map(loop => (isSelf(loop, stepId) ? { ...loop, rounds: timesBack(rounds) } : loop)),
+  }
+}
+
+/** Its words, as the list and the step's panel say them: ["Evolve", "3 tries a round", "up to 4", "target 80"] (a Candidates'
+ * stored target is not said: it is not shown). */
+export function attachedWords(a: Attached): string[] {
+  if (a.kind === 'candidates') return ['Candidates', `${a.most} tries`]
+  return ['Evolve', `${a.most} tries a round`, `up to ${a.rounds}`, ...(a.target != null ? [`target ${a.target}`] : [])]
+}
+
+/** The attached thing's own pseudo part id, as `CHECKS` is one; and back to its step. */
+export const combId = (stepId: string) => `comb:${stepId}`
+export const combStep = (id: string | null) => (id?.startsWith('comb:') ? id.slice(5) : null)
 
 /** The roles a step's agents are of, by name - its role's, or its team's stages'. */
 export function stepRoles(who: Who, teams: Team[], roles: Role[]): string[] {
@@ -190,6 +320,8 @@ export function before(graph: RecipeGraph, id: string): string[] {
 
 /** A loop back from a step or group (a review) to the step before it, at most two rounds; none where nothing comes before it. */
 export function loopBack(graph: RecipeGraph, from: string): RecipeGraph {
+  // (An Evolve's one loop is its rounds: a loop back would replace it.)
+  if (graph.loops.some(loop => isSelf(loop, from))) return graph
   const back = before(graph, from).find(id => kindOf(graph, id) === 'step' || kindOf(graph, id) === 'group')
   return back ? setLoop(graph, from, back, ROUNDS) : graph
 }
@@ -274,13 +406,14 @@ export function gets(graph: RecipeGraph, id: string): string {
 export function summary(graph: RecipeGraph): string {
   const word = (id: string) => {
     const loop = loopOf(graph, id)
-    const who = stepOf(graph, id)?.who
+    const tried = attachedOf(graph, id)
     const name =
       kindOf(graph, id) === 'group'
         ? `${graph.steps.filter(step => step.group === id).length} at once`
         : nameOf(graph, id)
-    const named = who && 'candidates' in who ? `${name} · ${candidatesLine(who)}` : name
-    return loop?.rounds ? `${named} (≤${loop.rounds} rounds)` : named
+    const named = tried ? [name, ...attachedWords(tried)].join(' · ') : name
+    // (An Evolve's loop to itself is said as its rounds in all.)
+    return loop?.rounds && loop.to !== id ? `${named} (≤${loop.rounds} rounds)` : named
   }
   // (Not a group's arrows between its own steps: its branches.)
   const outer = graph.arrows.filter(

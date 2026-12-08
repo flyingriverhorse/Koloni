@@ -1772,6 +1772,16 @@ fieldset.choice > label .choice-note,
   font-weight: var(--weight-body);
 }
 
+/* A step's Attached row: its Candidates or Evolve as a chip that opens their own panel. */
+button.recipe-attached {
+  justify-self: start;
+  margin-left: 0;
+  padding: 1px 8px;
+  background: none;
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+
 .recipe-loop path {
   stroke: var(--warn);
   stroke-dasharray: 5 4;

@@ -31,6 +31,7 @@ import type {
   Team,
 } from '../api/types'
 import type { LoadModels } from '../models/ModelNameInput'
+import { useSettings } from '../state/settings'
 import {
   agentsLine,
   CHECKS,
@@ -38,24 +39,30 @@ import {
   END_NAMES,
   GROUP_HEAD,
   LOOP_ROOM,
+  MARKS,
   START,
+  type CandidatesWho,
   type Who,
   addEnd,
   addGroup,
   addStep,
+  attachedOf,
+  attachedWords,
   before,
   branches,
-  candidatesLine,
   changeEnd,
   checksLine,
   boardPlaces,
   checkedEnds,
+  combId,
+  combStep,
   changeStep,
   connect,
   disconnect,
   emptyGraph,
   gets,
   goesOn,
+  groupWhy,
   kindOf,
   lastParts,
   loopBack,
@@ -73,8 +80,8 @@ import {
   tidy,
   waitFor,
 } from './recipeGraph'
+import { AttachedPanel, AttachTools } from './AttachedPanel'
 import { BringBack } from './BringBack'
-import { CandidateRows } from './CandidateRows'
 import { cannotOf } from './chart'
 import { ChecksPanel } from './RecipeChecksPanel'
 import { RecipeHead } from './RecipeHead'
@@ -117,7 +124,7 @@ const whoValue = (who: Who) =>
       : 'role' in who
         ? `role:${who.role}`
         : 'candidates' in who
-          ? `candidates:${who.candidates}`
+          ? `role:${who.candidates}`
           : `team:${who.team}`
 const whoOf = (value: string): Who =>
   value === 'lead'
@@ -126,12 +133,10 @@ const whoOf = (value: string): Who =>
       ? { experts: value.slice(8) as Extract<Who, { experts: unknown }>['experts'] }
       : value.startsWith('role:')
         ? { role: value.slice(5) }
-        : value.startsWith('candidates:')
-          ? { candidates: value.slice(11), most: 2, models: 'auto' }
-          : { team: value.slice(5) }
+        : { team: value.slice(5) }
 const stagesOf = (team: Team | undefined) =>
   team?.stages.map(stage => stage.name).join(', then ') ?? 'no such team here'
-/** A step's chip and the line under its name: who does it. */
+/** A step's chip and the line under its name: who does it (with Candidates or Evolve on it, its role: what is attached says the rest). */
 const whoLine = (who: Who, teams: Team[]): [string, string] =>
   'experts' in who
     ? [
@@ -147,7 +152,7 @@ const whoLine = (who: Who, teams: Team[]): [string, string] =>
       : 'role' in who
         ? ['role', who.most ? `${who.role}, up to ${who.most}` : who.role]
         : 'candidates' in who
-          ? ['Candidates', candidatesLine(who)]
+          ? ['role', who.candidates]
           : ['team stages', `${who.team} → ${stagesOf(teams.find(team => team.name === who.team))}`]
 
 interface NodeData extends Record<string, unknown> {
@@ -163,6 +168,12 @@ interface NodeData extends Record<string, unknown> {
   inGroup: boolean
   chosen: boolean
   onPick: () => void
+}
+
+/** What is attached to a step, as its card says it: " · ⑂ 3 tries", " · ↻ 3 tries a round · up to 4 · target 80". */
+function attachedSub(graph: RecipeGraph, id: string): string {
+  const tried = attachedOf(graph, id)
+  return tried ? ` · ${MARKS[tried.kind]} ${attachedWords(tried).slice(1).join(' · ')}` : ''
 }
 
 /** What no arrow leaves: an end. (The Checks step's way out to the end(s) is the board's own, never dragged from.) */
@@ -340,7 +351,7 @@ function Board({ draft, roles, teams, models, chosen, problems, readOnly, onChoo
       title: nameOf(graph, id),
       chip,
       sub: step
-        ? `${sub}${step.ask_me ? ' · ask me to approve it' : ''}${step.when ? ' · only if the step before found a problem' : ''}`
+        ? `${sub}${attachedSub(graph, id)}${step.ask_me ? ' · ask me to approve it' : ''}${step.when ? ' · only if the step before found a problem' : ''}`
         : sub,
       problem: problems[id]?.join(' · '),
       warn:
@@ -504,8 +515,6 @@ interface PanelProps {
   onChange: (graph: RecipeGraph) => void
   onChoose: (id: string | null) => void
   models?: Record<string, RoleModel>
-  providers?: Provider[]
-  onModels?: LoadModels
 }
 
 /** What stands in the way of a step's agents where their roles run now (B-89): a role's, a team's stages'. */
@@ -536,7 +545,7 @@ const partSaid = (
 const knownWho = (who: string, roles: Role[], teams: Team[]) =>
   who === 'lead' ||
   who.startsWith('experts:') ||
-  roles.some(role => `role:${role.name}` === who || `candidates:${role.name}` === who) ||
+  roles.some(role => `role:${role.name}` === who) ||
   teams.some(team => `team:${team.name}` === who)
 
 /** A step's Who where it is one role's or candidates of a role. */
@@ -547,19 +556,7 @@ function whoShapes(step: RecipeStep | undefined) {
 }
 
 /** The chosen part: who does it, what it gets, when it is done, what happens when it fails, where it goes on and loops back. */
-function PartPanel({
-  graph,
-  id,
-  roles,
-  teams,
-  problems,
-  readOnly,
-  onChange,
-  onChoose,
-  models,
-  providers = [],
-  onModels,
-}: PanelProps) {
+function PartPanel({ graph, id, roles, teams, problems, readOnly, onChange, onChoose, models }: PanelProps) {
   const kind = kindOf(graph, id)
   const step = graph.steps.find(one => one.id === id)
   const group = graph.groups.find(one => one.id === id)
@@ -573,8 +570,31 @@ function PartPanel({
   const who = step ? whoValue(step.who) : 'lead'
   const known = knownWho(who, roles, teams)
   const { one, candidates } = whoShapes(step)
+  const tried = attachedOf(graph, id)
 
-  /** Any other step's Who: the Orchestrator, the team's experts, a role, candidates of a role, or a team's stages. */
+  const roleOptions = roles.map(role => (
+    <option key={role.id} value={`role:${role.name}`}>
+      {role.name}
+    </option>
+  ))
+  const unknown = !known && <option value={who}>{who.slice(who.indexOf(':') + 1)} (not here)</option>
+
+  /** A step with Candidates or Evolve on it is one role's: another keeps how many, the models and a target as they are. */
+  const attachedWhoRow = (on: CandidatesWho) => (
+    <label className="recipe-row">
+      <span className="muted">Who</span>
+      <select
+        className="input"
+        value={who}
+        onChange={e => change({ who: { ...on, candidates: e.target.value.slice(5) } })}
+      >
+        {unknown}
+        {roleOptions}
+      </select>
+    </label>
+  )
+
+  /** Any other step's Who: the Orchestrator, the team's experts, a role, or a team's stages. */
   const whoRow = () => (
     <label className="recipe-row">
       <span className="muted">Who</span>
@@ -585,22 +605,8 @@ function PartPanel({
           <option value="experts:stale">Those whose guide is old (they learn)</option>
           <option value="experts:learned">Those that have learned (none: skipped)</option>
         </optgroup>
-        {!known && <option value={who}>{who.slice(who.indexOf(':') + 1)} (not here)</option>}
-        <optgroup label="A role">
-          {roles.map(role => (
-            <option key={role.id} value={`role:${role.name}`}>
-              {role.name}
-            </option>
-          ))}
-        </optgroup>
-        {/* K-evrim: each does the whole step its own way, in a copy of its own; the measure command scores them. */}
-        <optgroup label="Candidates (the best one goes on)">
-          {roles.map(role => (
-            <option key={role.id} value={`candidates:${role.name}`}>
-              Candidates: {role.name}
-            </option>
-          ))}
-        </optgroup>
+        {unknown}
+        <optgroup label="A role">{roleOptions}</optgroup>
         <optgroup label="A team’s stages">
           {teams.map(team => (
             <option key={team.id} value={`team:${team.name}`}>
@@ -637,36 +643,64 @@ function PartPanel({
     </label>
   )
 
+  /** When it is done: its agents say so, or no finding is left (a review). */
+  const doneRow = (step: RecipeStep) => (
+    <label className="recipe-row">
+      <span className="muted">Done when</span>
+      <select
+        className="input"
+        value={step.done_when}
+        onChange={e => change({ done_when: e.target.value as RecipeStep['done_when'] })}
+      >
+        <option value="done">its agents say done</option>
+        <option value="no_findings">no finding is left (a review)</option>
+      </select>
+    </label>
+  )
+
+  /** The group it runs at the same time in; with Candidates on it, one whose rules take it (an Evolve is in none). */
+  const atOnceRow = (step: RecipeStep) => (
+    <label className="recipe-row">
+      <span className="muted">At once</span>
+      <select
+        className="input"
+        aria-label="At the same time as"
+        value={step.group ?? ''}
+        onChange={e => change({ group: e.target.value || null })}
+      >
+        <option value="">no: on its own</option>
+        {graph.groups.map(one => {
+          const why = tried && one.id !== step.group ? groupWhy(graph, id, one.id) : null
+          return (
+            <option key={one.id} value={one.id} disabled={!!why}>
+              in “{one.name}”{why ? ` (${why})` : ''}
+            </option>
+          )
+        })}
+      </select>
+    </label>
+  )
+
   /** A step's rows: who does it and how many, what it gets, when it is done, if it fails, and what it waits for. */
   const stepRows = (step: RecipeStep) => (
     <>
-      {whoRow()}
+      {candidates ? attachedWhoRow(candidates) : whoRow()}
       {one && mostRow(one)}
-      {candidates && (
-        <CandidateRows
-          who={candidates}
-          onWho={who => change({ who })}
-          providers={providers}
-          models={models}
-          onModels={onModels}
-        />
+      {tried && (
+        <div className="recipe-row">
+          <span className="muted">Attached</span>
+          <button type="button" className="recipe-chip recipe-attached" onClick={() => onChoose(combId(id))}>
+            {MARKS[tried.kind]} {attachedWords(tried).slice(0, 3).join(' · ')}
+          </button>
+        </div>
       )}
       <Cannot said={stepCannot(step.who, teams, roles, models)} />
       <div className="recipe-row">
         <span className="muted">Gets</span>
         <span>{gets(graph, id)}</span>
       </div>
-      <label className="recipe-row">
-        <span className="muted">Done when</span>
-        <select
-          className="input"
-          value={step.done_when}
-          onChange={e => change({ done_when: e.target.value as RecipeStep['done_when'] })}
-        >
-          <option value="done">its agents say done</option>
-          <option value="no_findings">no finding is left (a review)</option>
-        </select>
-      </label>
+      {/* (Candidates are done when their agents say so: the server takes no other.) */}
+      {!tried && doneRow(step)}
       <label className="recipe-row">
         <span className="muted">If it fails</span>
         <select
@@ -690,22 +724,7 @@ function PartPanel({
         />
         <span>Only if the step before found a problem</span>
       </label>
-      <label className="recipe-row">
-        <span className="muted">At once</span>
-        <select
-          className="input"
-          aria-label="At the same time as"
-          value={step.group ?? ''}
-          onChange={e => change({ group: e.target.value || null })}
-        >
-          <option value="">no: on its own</option>
-          {graph.groups.map(one => (
-            <option key={one.id} value={one.id}>
-              in “{one.name}”
-            </option>
-          ))}
-        </select>
-      </label>
+      {tried?.kind !== 'evolve' && atOnceRow(step)}
       <div className="recipe-row">
         <span className="muted">Tiers</span>
         <span className="muted">as each role’s rule (the Orchestrator picks within it)</span>
@@ -763,7 +782,7 @@ function PartPanel({
           {/* Back to a part on the way here; one drawn otherwise (a model's draft) is kept on show, the server says why. */}
           {[...new Set([...loopTargets(graph, id), ...(loop ? [loop.to] : [])])].map(back => (
             <option key={back} value={back}>
-              {back === id ? 'round again, from the picked one’s work' : `to ${nameOf(graph, back)}, with the findings`}
+              to {nameOf(graph, back)}, with the findings
             </option>
           ))}
         </select>
@@ -836,7 +855,7 @@ function PartPanel({
         </label>
       )}
       {goesOn(graph, id) && goesOnRow()}
-      {(step || group) && loopRow()}
+      {(step || group) && tried?.kind !== 'evolve' && loopRow()}
     </fieldset>
   )
 
@@ -886,6 +905,11 @@ interface Props {
   onModels?: LoadModels
 }
 
+/** Where the tools hang a new part: the chosen part, or the step whose Candidates or Evolve is chosen. */
+const anchorOf = (part: string | null) => combStep(part) ?? part
+/** A step whose one loop is its Evolve's rounds: no loop back is drawn from it. */
+const evolves = (graph: RecipeGraph, id: string | null) => !!id && attachedOf(graph, id)?.kind === 'evolve'
+
 /** Why "Make it a recipe" cannot ask: what the server says, or that the list is not read yet; null when it can. */
 const whyOf = (list: Recipes | string | null) =>
   list && typeof list !== 'string' ? list.writer.why : 'The recipes are not read yet.'
@@ -932,12 +956,14 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
     if (anew) setOpens(n => n + 1)
   }
   const readOnly = !!draft?.from?.ready
+  const usual = useSettings(s => s.settings?.evolve_rounds ?? 4)
+  const anchor = anchorOf(part)
   const change = (graph: RecipeGraph) => {
     if (!draft) return
     setDraft({ ...draft, graph })
     // B-196: what the server said of the part being changed was of it before: it goes, and "It cannot run yet" with the last of them.
-    if (part && problems[part]) {
-      const left = Object.fromEntries(Object.entries(problems).filter(([at]) => at !== part))
+    if (anchor && problems[anchor]) {
+      const left = Object.fromEntries(Object.entries(problems).filter(([at]) => at !== anchor))
       setProblems(left)
       if (Object.keys(left).length === 0) setError(said => (said?.startsWith('It cannot run yet') ? null : said))
     }
@@ -1008,8 +1034,10 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
     }
   }
   const why = whyOf(list)
-  const chosenPart = draft && part && kindOf(draft.graph, part) ? part : null
+  // (With what is attached to a step chosen, its step is where the tools hang a new part.)
+  const chosenPart = draft && anchor && kindOf(draft.graph, anchor) ? anchor : null
   const fromGraph = draft ? before(draft.graph, chosenPart ?? '') : []
+  const combed = combStep(part)
 
   /** The recipes on the left, ready ones and yours, a new one, and "Or write it". */
   const listPane = () => (
@@ -1128,13 +1156,26 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
           >
             + All at once
           </button>
+          <AttachTools
+            graph={draft.graph}
+            stepId={chosenPart}
+            readOnly={readOnly}
+            usual={usual}
+            onChange={change}
+            onChoose={setPart}
+          />
           <button
             type="button"
             className="recipe-tool"
-            title="From the chosen step back to the one before it, with its findings"
+            title={
+              evolves(draft.graph, chosenPart)
+                ? 'An Evolve step goes round by itself: its Rounds'
+                : 'From the chosen step back to the one before it, with its findings'
+            }
             disabled={
               readOnly ||
               !chosenPart ||
+              evolves(draft.graph, chosenPart) ||
               !fromGraph.some(id => kindOf(draft.graph, id) === 'step' || kindOf(draft.graph, id) === 'group')
             }
             onClick={() => chosenPart && change(loopBack(draft.graph, chosenPart))}
@@ -1182,7 +1223,19 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
 
   /** On the right: the chosen part, or what choosing one shows. */
   const side = () =>
-    draft && part === CHECKS ? (
+    draft && combed && attachedOf(draft.graph, combed) ? (
+      <AttachedPanel
+        graph={draft.graph}
+        stepId={combed}
+        readOnly={readOnly}
+        usual={usual}
+        onChange={change}
+        onChoose={setPart}
+        providers={providers}
+        models={models}
+        onModels={onModels}
+      />
+    ) : draft && part === CHECKS ? (
       <ChecksPanel graph={draft.graph} readOnly={readOnly} onChange={change} />
     ) : draft && chosenPart ? (
       <PartPanel
@@ -1195,8 +1248,6 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
         onChange={change}
         onChoose={setPart}
         models={models}
-        providers={providers}
-        onModels={onModels}
       />
     ) : (
       <aside className="role-panel recipe-panel" aria-label="Recipe part">
