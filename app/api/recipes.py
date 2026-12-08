@@ -548,7 +548,9 @@ async def draft_recipe(
     try:
         drawn = recipes.drafted(said)
     except ValueError as exc:
-        raise HTTPException(502, f"the model's answer is not a recipe: {exc}") from None
+        raise HTTPException(
+            502, f"the model's answer is not a recipe: {exc}. Asking again may help."
+        ) from None
     return RecipeDraftOut(
         name=drawn.name, graph=drawn.graph, provider_name=provider.name, model_id=model_id
     )

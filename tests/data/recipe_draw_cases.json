@@ -1,0 +1,113 @@
+{
+ "about": "Sentences for \"Or write it\" (scripts/measure_draw.py): what a right drawing has. expect - candidates / evolve: each entry one step it must have (role: a name or a list of names, any of them; most; rounds_total = rounds in all; target: a number or [least, most]; in_group; left out: any); some: at least one Candidates or Evolve; none: no Candidates or Evolve at all; not_on: roles that must not get them; not_named: words no step's name may hold; loops: loops back that must be there (to a step of that role, of those rounds). Every drawing must also be one the save takes for these parts and name only the roles listed. Evolve rounds the script tells: 3 (Settings' 4 in all).",
+ "cases": [
+  {
+   "id": "owner-tr",
+   "sentence": "evolve ve candidate kullanan hataları düzeltmeye yönelik bir recipe oluşturur musun",
+   "roles": ["Coder", "Reviewer", "Tester", "Debugger", "Spec writer"],
+   "expect": {"some": true, "not_on": ["Reviewer"], "not_named": ["evolve ve candidate"]}
+  },
+  {
+   "id": "three-ways-en",
+   "sentence": "Fix the login bug: let 3 coders try it each their own way and keep the best, then a review.",
+   "roles": ["Coder", "Reviewer", "Tester", "Debugger"],
+   "expect": {"candidates": [{"role": "Coder", "most": 3}], "not_on": ["Reviewer"]}
+  },
+  {
+   "id": "candidates-no-number-en",
+   "sentence": "Coder, then Reviewer. Run the coding step as candidates and keep the best one.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"candidates": [{"role": "Coder", "most": 2}], "not_on": ["Reviewer"]}
+  },
+  {
+   "id": "evolve-target-en",
+   "sentence": "Speed up the search page: evolve the code round after round until it scores 90.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"evolve": [{"role": "Coder", "target": 90, "rounds_total": 4}]}
+  },
+  {
+   "id": "evolve-all-numbers-en",
+   "sentence": "Make the parser faster: evolve it with 4 candidates a round, up to 5 rounds, target 85, then review it.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"evolve": [{"role": "Coder", "most": 4, "rounds_total": 5, "target": 85}], "not_on": ["Reviewer"]}
+  },
+  {
+   "id": "evolve-until-tests-pass-en",
+   "sentence": "Refactor the payment module and evolve it until the tests pass.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"evolve": [{"role": "Coder", "most": 3, "rounds_total": 4, "target": [80, 100]}]}
+  },
+  {
+   "id": "evolve-defaults-en",
+   "sentence": "Spec writer, then the Coder with Evolve, then the Reviewer.",
+   "roles": ["Coder", "Reviewer", "Spec writer"],
+   "expect": {"evolve": [{"role": "Coder", "most": 3, "rounds_total": 4, "target": 80}], "not_on": ["Reviewer", "Spec writer"]}
+  },
+  {
+   "id": "neither-en",
+   "sentence": "Write the spec, code it, test it and review it, with at most 2 rounds back to the Coder.",
+   "roles": ["Coder", "Reviewer", "Tester", "Spec writer"],
+   "expect": {"none": true, "loops": [{"to": "Coder", "rounds": 2}]}
+  },
+  {
+   "id": "candidates-table-subject-en",
+   "sentence": "Fix the bug in the candidates table, then have it reviewed.",
+   "roles": ["Coder", "Reviewer", "Tester", "Debugger"],
+   "expect": {"none": true}
+  },
+  {
+   "id": "two-coders-a-part-en",
+   "sentence": "Two coders at once, each on a part of the feature, then a review.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"none": true}
+  },
+  {
+   "id": "candidates-in-group-en",
+   "sentence": "At the same time: the Coder writes the feature as 3 candidates while the Tester writes its tests; then a review.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"candidates": [{"role": "Coder", "most": 3, "in_group": true}], "not_on": ["Reviewer", "Tester"]}
+  },
+  {
+   "id": "candidates-and-review-loop-en",
+   "sentence": "The Coder with 2 candidates, then the Reviewer, and up to 3 rounds back to the Coder when it finds problems.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"candidates": [{"role": "Coder", "most": 2}], "loops": [{"to": "Coder", "rounds": 3}], "not_on": ["Reviewer"]}
+  },
+  {
+   "id": "evolve-asked-on-review-en",
+   "sentence": "The Coder adds the cache, then the Reviewer reviews it; evolve the review until it scores 80.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"evolve": [{"role": ["Coder", "Reviewer"], "target": 80}]}
+  },
+  {
+   "id": "four-debuggers-en",
+   "sentence": "Track down the flaky test: 4 debuggers each try their own fix and the best one wins, then the tester runs the suite.",
+   "roles": ["Coder", "Reviewer", "Tester", "Debugger"],
+   "expect": {"candidates": [{"role": "Debugger", "most": 4}], "not_on": ["Tester"]}
+  },
+  {
+   "id": "candidates-no-number-tr",
+   "sentence": "Giriş hatasını düzelt: kodu birkaç aday olarak dene, en iyisini al, sonra gözden geçir.",
+   "roles": ["Coder", "Reviewer", "Tester", "Debugger"],
+   "expect": {"candidates": [{}], "not_on": ["Reviewer"]}
+  },
+  {
+   "id": "evolve-numbers-tr",
+   "sentence": "Arama sayfasını hızlandır: kodu evolve ile geliştir, en fazla 3 tur, hedef 90.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"evolve": [{"role": "Coder", "rounds_total": 3, "target": 90}]}
+  },
+  {
+   "id": "neither-tr",
+   "sentence": "Önce testleri yaz, sonra kodu yaz, en sonda gözden geçir.",
+   "roles": ["Coder", "Reviewer", "Tester"],
+   "expect": {"none": true}
+  },
+  {
+   "id": "evolve-button-subject-tr",
+   "sentence": "Tarif sayfasındaki Evolve düğmesinin hatasını düzelt, sonra test et.",
+   "roles": ["Coder", "Reviewer", "Tester", "Debugger"],
+   "expect": {"none": true}
+  }
+ ]
+}
