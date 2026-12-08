@@ -77,3 +77,22 @@ def test_the_row_is_never_one_of_a_sessions_and_its_saves_keep_the_wish_and_the_
         assert "graph" not in one["state"]  # (the page is given what it draws)
         assert row not in session
         session.rollback()
+
+
+def test_a_turn_that_ends_late_never_takes_the_next_ones_candidates(make_client):
+    """A turn's end (`_forget_turn`) may come after the chat's next turn began: it lets go of its
+    own Candidates only, and any turn's start sets the chat's anew (`_wish_begins`)."""
+    client, _model = make_client({})
+    runner = client.app.state.runner
+    wish = Run(id="b" * 32, teams=[candidates_chat.entry("b" * 32, CandidatesWish(kind="evolve"))])
+    runner._wish_begins(Run(id="a" * 32, teams=None), "c1")
+    assert runner._wish_turns == {}
+    runner._wish_begins(wish, "c1")
+    assert runner._wish_turns == {"c1": "b" * 32} and "b" * 32 in runner._picked
+    runner._wish_ends("a" * 32, "c1")  # (the turn before, ending late)
+    assert runner._wish_turns == {"c1": "b" * 32}
+    runner._wish_begins(Run(id="c" * 32, teams=None), "c1")  # (a plain one next)
+    assert runner._wish_turns == {}
+    runner._wish_begins(wish, "c1")
+    runner._wish_ends("b" * 32, "c1")
+    assert runner._wish_turns == {} and "b" * 32 not in runner._picked
