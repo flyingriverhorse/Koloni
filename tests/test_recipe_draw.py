@@ -330,3 +330,79 @@ def test_the_script_runs_from_its_command_line_and_writes_its_report(measure, tm
     assert measure.main(["--dry-run", "--ids", "neither-tr"]) == 0
     assert "Önce testleri yaz" in capsys.readouterr().out
     assert measure.main(["--dry-run", "--ids", "no-such"]) == 2
+
+
+# --- a Room step of before 0.1.10 beside a Who fault (the review of k-tarif-yaz) ------------------
+# Pydantic counts the steps after `without_rooms` made a Room step into several: the fault's step
+# is found among those, never by the index in the file's own list.
+
+ROOM = {"id": "r", "name": "Meet", "who": {"room": ["Coder", "Reviewer"]}}
+BAD_AFTER = {"id": "s", "name": "Speed it up", "who": {"role": "Coder", "target": 2}}
+TARGET_ONLY = "“target” and “models” go only with “candidates”"
+
+
+@pytest.mark.parametrize(
+    ("steps", "groups", "named"),
+    [
+        # (its roles' steps first: one too long is the fault, at an index the file has not)
+        ([{**ROOM, "who": {"room": ["Coder", "b" * 61]}}], [], "Step “Meet · bbb"),
+        ([ROOM, BAD_AFTER], [], "Step “Speed it up”: " + TARGET_ONLY),
+        # (an index the file has, at another step)
+        (
+            [
+                {**ROOM, "group": "g"},
+                BAD_AFTER,
+                {"id": "t", "name": "Test it", "who": {"role": "Tester"}},
+            ],
+            [{"id": "g", "name": "G"}],
+            "Step “Speed it up”: " + TARGET_ONLY,
+        ),
+    ],
+    ids=["in-the-room", "after-the-room", "wrong-step"],
+)
+def test_a_who_fault_beside_a_room_step_names_the_right_step(steps, groups, named):
+    from app.teams.recipes import drafted as read
+
+    with pytest.raises(ValueError) as raised:
+        read(json.dumps({"name": "x", "graph": {"steps": steps, "groups": groups}}))
+    assert str(raised.value).startswith(named), str(raised.value)
+
+
+def test_a_folders_room_era_file_with_a_who_fault_is_said_never_a_failure(make_client, project_dir):
+    from app.teams.recipes import folder_recipes
+
+    folder = project_dir / ".koloni" / "recipes"
+    folder.mkdir(parents=True)
+    drawn = {"name": "Old", "graph": graph([ROOM, BAD_AFTER], [("start", "r"), ("r", "s")])}
+    (folder / "old.json").write_text(json.dumps(drawn), encoding="utf-8")
+    found, broken = folder_recipes(str(project_dir))
+    assert found == [] and len(broken) == 1, broken
+    assert "is not read - it is not a recipe (Step “Speed it up”: " in broken[0], broken
+    # (the whole list answers, the file said under it)
+    client, _model = make_client([])
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    listed = client.get("/api/recipes", params={"project_id": pid})
+    assert listed.status_code == 200 and listed.json()["broken"] == broken, listed.text
+
+
+def test_a_drafted_room_step_beside_a_who_fault_is_a_502(make_client):
+    _client, _model, answer = drafted(
+        make_client, {"name": "x", "graph": graph([ROOM, BAD_AFTER], [])}
+    )
+    assert answer.status_code == 502, answer.text
+    assert "Step “Speed it up”: " + TARGET_ONLY in answer.json()["detail"]
+
+
+def test_a_fault_the_lookup_cannot_follow_keeps_the_old_words():
+    from app.teams.recipes import _who_fault
+
+    fault = [{"loc": ("graph", "steps", 3, "who", "WhoRole", "target"), "msg": "m"}]
+    # (no such step, no graph, steps not a list, a step not an object, text not JSON: never raised)
+    for answer in (
+        '{"graph": {"steps": []}}',
+        "{}",
+        '{"graph": {"steps": 5}}',
+        '{"graph": {"steps": [1, 2, 3, 4]}}',
+        "{",
+    ):
+        assert _who_fault(answer, fault) is None, answer

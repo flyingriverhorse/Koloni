@@ -34,7 +34,7 @@ How to write an entry (every release looks the same):
 ### Fixed
 
 - **Recipes**: the board drew the locked **Checks** step and an end not joined yet on top of each other - a new recipe after **+ Ask me** with nothing chosen showed "Checks" and "Ask me, then in" in one spot, their words over each other; now the Checks step has its own row and an end no arrow comes to yet is drawn under it, where the recipe will end; nor is it drawn on steps whose arrows go round with nothing leading to them, nor - before any end - on a side branch that goes on to the last step: it stands below every part ([docs](docs/agents/recipes.md#the-checks-step)).
-- **Recipes**: **Or write it** did not know Candidates or Evolve, so a sentence asking for them got neither (and "Evolve" was read as the work's subject); it now draws them on the step that does the work when the sentence asks, and never unasked; a drawing it cannot read names the step whose **Who** is wrong, in plain words.
+- **Recipes**: **Or write it** did not know Candidates or Evolve, so a sentence asking for them got neither (and "Evolve" was read as the work's subject); it now draws them on the step that does the work when the sentence asks, and never unasked; a drawing it cannot read says what is wrong with a step's **Who** in plain words where it can.
 
 ## [0.1.11] - 2026-12-01
 

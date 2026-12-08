@@ -16,6 +16,7 @@ import unicodedata
 from collections.abc import Callable, Iterable
 from copy import deepcopy
 from pathlib import Path
+from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
@@ -32,6 +33,7 @@ from app.shapes.schemas import (
     RecipeStep,
     WhoCandidates,
 )
+from app.teams.recipe_rooms import without_rooms
 from app.teams.roles import LEAD, find_agent_role, shown_name
 from app.teams.team import Entry, choose, guide, not_listed, only_in_project, quoted
 from app.workspace import koloni, project_files
@@ -554,8 +556,9 @@ DRAW = (
     'way, and the best goes on (a role\'s "most" is each on a part). Evolve: its "who" is '
     '{"candidates": a role\'s name, "most": 2 to 5 (3 where none is said), "target": 0 to '
     '100 (80 where none is said), "models": "auto"}, and one of "loops" goes from the step '
-    'to itself, {"from": its id, "to": its id, "rounds": one less than the rounds asked for '
-    '- "3 rounds" is 2, "up to 4 rounds" is 3; none said, the "rounds" given below, as it '
+    'to itself, {"from": its id, "to": its id, "rounds": one less than the rounds asked for, '
+    'at most 5 - "3 rounds" is 2, "up to 4 rounds" is 3, "1 round" is Candidates with no '
+    'loop; none said, the "rounds" given below, as it '
     'is}: round after round from the best so far, until one scores the target. A "who" with '
     '"role" is neither: "target" goes only with "candidates". A step with either has '
     '"done_when": "done" and no other loop from it;'
@@ -614,8 +617,14 @@ def _who_fault(text: str, errors: list) -> str | None:
     loc = errors[0]["loc"]
     if len(loc) < 5 or loc[:2] != ("graph", "steps") or loc[3] != "who":
         return None
-    step = json.loads(text.removeprefix("﻿"))["graph"]["steps"][loc[2]]
-    who = step.get("who") if isinstance(step, dict) else None
+    # (Pydantic counts the steps after `without_rooms` made a Room step several; any miss of the
+    # lookup keeps the old words, never another exception.)
+    try:
+        graph: Any = without_rooms(json.loads(text.removeprefix("﻿"))["graph"])
+        step = graph["steps"][loc[2]]
+        who = step["who"]
+    except (ValueError, LookupError, TypeError, RecursionError):
+        return None
     if not isinstance(who, dict):
         return None
     named = f"Step “{step.get('name') or step.get('id')}”"
