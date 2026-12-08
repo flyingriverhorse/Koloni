@@ -30,7 +30,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
    sends the step back: the candidates are opened again with what you wrote - each answer so is another
-   round of agent runs.
+   round of agent runs. KOLONİ's own end check does the same where it fails and a fix round is left: the
+   candidates run again with no word of yours, as a recipe's step of candidates does.
 
 ## Evolve
 
@@ -68,7 +69,11 @@ the message waits for it - though the button still reads **Send now**, it goes a
 
 - **Not planned first**, even with [Plan first](plan-first.md) on.
 - The chat's own teams sit out that one turn (none of them is run by a lead: that is refused) and work
-  again at your next message. The candidates are of a role your chat's teams allow, as any turn's agents.
+  again at your next message. Candidates are of a role this chat's teams hold (in a chat with no teams:
+  any role that is on); a role your message names that no team holds is not one of them - it is opened
+  as an ordinary helper, as in any turn.
+- If the chat's teams come to be run by their leads while the message waits, it runs as a plain one, and
+  the chat says so.
 - The turn follows the chat's **After a change** switch, as a turn without a team does.
 - A CLI Orchestrator (Claude Code, Codex, Copilot, agy) gets the same: it opens them with its
   `spawn_agent` call. (Qoder is not run since 0.1.8.)

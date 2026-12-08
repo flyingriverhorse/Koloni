@@ -34,6 +34,10 @@ LEADS_NOT_YET = (
     "Candidates are not yet for a chat whose teams are run by their leads ({teams}): each lead "
     "will open its own team's - that comes next. Send it as a plain message, or turn the leads off"
 )
+TURNED_PLAIN = (
+    "This chat's teams are run by their leads now: the message runs as a plain one - candidates "
+    "there are a lead's to open, which is not here yet."
+)
 WAYS_LEAD = (
     "this chat's teams are run by their leads: their roles' candidates are a lead's to open, which "
     "is not here yet - give the task to the lead without ways, and tell the user so"
@@ -100,6 +104,11 @@ def entry(run_id: str, wish: CandidatesWish) -> dict:
         },
         "wish": wish.model_dump(),
     }
+
+
+def without(run: Run) -> list[dict]:
+    """The Run's entries but its Candidates one (a wish turned plain holds none)."""
+    return [one for one in run.teams or [] if one["team_id"] != CANDIDATES_TEAM]
 
 
 def wish_of(run: Run | None) -> dict | None:

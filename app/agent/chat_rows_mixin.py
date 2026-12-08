@@ -340,13 +340,19 @@ class ChatRowsMixin:
     def _wish_begins(self: "AgentRunner", session, run: Run, cid: str) -> None:
         """A turn starts: where its message asked for candidates, the chat's rows are its
         Candidates row alone till it ends, and its Orchestrator is held to open them (`_picked`, as
-        a pick of teams is: `_not_run`) - not in a chat whose teams are run by their leads since it
-        was sent (`candidates_chat.led`): their leads hold, the turn is a plain one. Any other turn
-        takes the chat's own rows back - set at each start, as the turn before may not have ended
-        yet (`_wish_ends`)."""
-        if candidates_chat.wish_of(run) and not candidates_chat.led(
+        a pick of teams is: `_not_run`). In a chat whose teams are run by their leads since it was
+        sent (`candidates_chat.led`) the turn is a plain one: its entry is taken off, the chat told.
+        Any other turn takes the chat's own rows back - set at each start, as the turn
+        before may not have ended yet (`_wish_ends`)."""
+        led = candidates_chat.wish_of(run) and candidates_chat.led(
             session, session.get(Conversation, cid)
-        ):
+        )
+        if led:
+            run.teams = candidates_chat.without(run) or None
+            session.commit()
+            self._koloni_line(cid, run.id, candidates_chat.TURNED_PLAIN)
+            self.bus.emit(cid, run.id, "run.updated", run_out(run))
+        if candidates_chat.wish_of(run):
             self._wish_turns[cid] = run.id
             self._picked.add(run.id)
         else:

@@ -572,9 +572,11 @@ class CandidatesMixin:
         if ways is None:
             return args
         if not self._wish_open(ctx):
-            raise ToolError(self._no_ways(ctx))
+            raise ToolError(candidates_chat.WAYS_NOT_HERE)
         rest = {key: value for key, value in args.items() if key != "ways"}
         with self._factory() as session:
+            if candidates_chat.led(session, session.get(Conversation, ctx.cid)):
+                raise ToolError(candidates_chat.WAYS_LEAD)  # (led since the turn began)
             one = candidates_chat.wish_of(session.get_one(Run, ctx.run_id)) or {}
             message_id = session.get_one(ToolCall, call_id).message_id
             if one.get("graph"):
@@ -594,8 +596,9 @@ class CandidatesMixin:
             role = find_agent_role(session, asked)
             if role is None:  # (as `problems` says it - a name the step could not even hold)
                 raise ToolError(candidates_chat.WAYS_WRONG.format(why=f"“{asked}” is no role here"))
-            # The chat's teams hold the role as in a plain turn: the wish is no way round them.
-            if shut := closed(role, self._door(session, ctx), self._names_past(session, ctx)):
+            # Only a role the chat's teams hold - nothing the message names passes here (an agent's
+            # role of a like name, one made in an earlier turn): the wish is no way round them.
+            if shut := closed(role, self._door(session, ctx), frozenset()):
                 raise ToolError(candidates_chat.WAYS_WRONG.format(why=shut))
             # The user's number, held to Settings as they stand now (it may be lower than at send).
             most = min(wanted, settings.candidates_most) if wanted else ways
@@ -619,14 +622,6 @@ class CandidatesMixin:
         if said:
             self._ways_said[call_id] = (ctx.run_id, said)
         return rest
-
-    def _no_ways(self: "AgentRunner", ctx: Ctx) -> str:
-        """Why `ways` is no call of this agent's: not such a turn - or, for the Orchestrator, one
-        whose message asked for candidates in a chat whose teams are run by their leads."""
-        with self._factory() as session:
-            wished = not ctx.depth and candidates_chat.wish_of(session.get(Run, ctx.run_id))
-            led = wished and candidates_chat.led(session, session.get(Conversation, ctx.cid))
-        return candidates_chat.WAYS_LEAD if led else candidates_chat.WAYS_NOT_HERE
 
     def _candidates_at(
         self: "AgentRunner", session, ctx: Ctx, call_id: str, wanted: str
