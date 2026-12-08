@@ -1586,7 +1586,7 @@ fieldset.choice > label .choice-note,
   display: grid;
   gap: 8px;
   margin: 8px 0;
-  padding: 0;
+  padding: 0 0 0 11px; /* (its words in line with the recipe cards' words above) */
   list-style: none;
 }
 

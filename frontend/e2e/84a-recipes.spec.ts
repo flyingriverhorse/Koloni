@@ -100,6 +100,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByText('More ready recipes (9)').click()
     // (Each with the summary the list gives a recipe: its way and its agents.)
     await expect(page.getByRole('listitem').filter({ hasText: /^Review only/ })).toContainText('· 3 agents')
+    expect(await lowContrast(page)).toEqual([]) // (opened, in both themes)
     await page.getByRole('button', { name: 'Add Review only' }).click()
     await expect(page.getByText('Added: Review only.')).toBeVisible()
     await expect(page.getByText('More ready recipes (8)')).toBeVisible()
