@@ -90,7 +90,7 @@ import type {
 } from '../api/types'
 import type { RoleValues } from '../agents/AgentsPage'
 import type { RoleChange } from '../agents/RolePanel'
-import type { RecipeActions } from '../agents/RecipesTab'
+import type { ReadyAdded, RecipeActions } from '../agents/RecipesTab'
 import type { TeamActions } from '../agents/TeamsBoard'
 import type { MemoryActions } from '../memory/memoryActions'
 import type { CategoryActions } from '../agents/RoleLibrary'
@@ -1411,7 +1411,7 @@ export const useApp = create<AppStore>()((set, get) => {
       )
       await get().loadRoles()
     },
-    bringBackRecipes: () => api.post<string[]>('/recipes/ready', {}).finally(() => get().loadRoles()),
+    bringBackRecipes: names => api.post<ReadyAdded>('/recipes/ready', { names }).finally(() => get().loadRoles()),
 
     draftRecipe: text => api.post<RecipeDraft>('/recipes/draft', { text, conversation_id: openChatId(get()) }),
 

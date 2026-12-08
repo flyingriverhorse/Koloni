@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type {
   Provider,
+  ReadyAdded,
   Recipe,
   RecipeDraft,
   RecipeGraph,
@@ -87,11 +88,11 @@ import {
   waitFor,
 } from './recipeGraph'
 import { AttachedPanel, AttachTools } from './AttachedPanel'
-import { BringBack } from './BringBack'
 import { cannotOf } from './chart'
 import { attachedWords } from './combGeometry'
 import { type CombData, RecipeComb } from './RecipeComb'
 import { ChecksPanel } from './RecipeChecksPanel'
+import { MoreReadyRecipes } from './MoreReadyRecipes'
 import { RecipeHead } from './RecipeHead'
 import { Cannot } from './roleParts'
 import { byPart, notYet, refusedOf } from './recipeRefused'
@@ -106,13 +107,14 @@ export interface RecipeActions {
     body: { name: string; graph: RecipeGraph },
     projectId: string | null,
   ) => Promise<Recipe>
-  /** Each deletes or brings back a recipe and reads the teams again: their default recipes change. */
+  /** Each deletes or adds a recipe and reads the teams again: their default recipes change. */
   deleteRecipe: (recipe: Recipe) => Promise<void>
-  /** The ready recipes not here put back, drawn as today: their names. */
-  bringBackRecipes: () => Promise<string[]>
+  /** The ready recipes of these names (none: each one not here) added, drawn as today. */
+  bringBackRecipes: (names?: string[]) => Promise<ReadyAdded>
   /** The Lead's model asked once to draw a sentence as a recipe: nothing is saved. */
   draftRecipe: (text: string) => Promise<RecipeDraft>
 }
+export type { ReadyAdded }
 
 /** The recipe the board holds: a copy of one saved (`from`), or a new one not saved yet (`from` null). */
 interface Draft {
@@ -1173,10 +1175,10 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
           </span>
         </button>
       ))}
-      <BringBack
+      <MoreReadyRecipes
         key={opens}
         list={list}
-        bringBack={() => actions?.bringBackRecipes() ?? Promise.resolve([])}
+        add={names => actions?.bringBackRecipes(names) ?? Promise.resolve({ added: [], skipped: {} })}
         reload={reload}
         disabled={!actions}
       />

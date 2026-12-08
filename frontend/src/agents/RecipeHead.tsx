@@ -13,7 +13,7 @@ function askAgain(recipe: Recipe, teams: Team[]) {
     : losing.length
       ? `${joined(losing)} will have no default recipe.`
       : null
-  return [`Delete ${recipe.name}?`, what, recipe.ready ? 'You can bring it back under the list.' : null]
+  return [`Delete ${recipe.name}?`, what, recipe.ready ? 'You can add it again from More ready recipes.' : null]
     .filter(Boolean)
     .join(' ')
 }
