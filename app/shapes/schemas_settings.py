@@ -93,6 +93,10 @@ class AppSettingsOut(Out):
     spawn_max_depth: int
     spawn_max_agents: int
     discussion_budget: int | None
+    # The most candidates the Orchestrator may open when a chat asks for Candidates; a new
+    # Evolve's rounds in all. Nothing reads them yet: the chat's Candidates and + Evolve will.
+    candidates_most: int
+    evolve_rounds: int
     # Memory and web: a fast model asked after each turn that completed what it found; the user's
     # own SearXNG (None: none), what is tried after it; whether a search may be handed to agy.
     auto_notes: bool
@@ -169,6 +173,9 @@ class AppSettingsPatch(BaseModel):
     spawn_max_depth: int | None = Field(default=None, ge=1, le=4, strict=True)
     spawn_max_agents: int | None = Field(default=None, ge=1, le=20, strict=True)
     discussion_budget: int | None = Field(default=None, gt=0, le=2**53, strict=True)
+    candidates_most: int | None = Field(default=None, ge=2, le=5, strict=True)
+    # Rounds in all, the first one too.
+    evolve_rounds: int | None = Field(default=None, ge=2, le=6, strict=True)
     auto_notes: bool | None = None
     # Empty: none. An http or https address, without a user name or password (`web.settable`).
     search_url: str | None = Field(default=None, max_length=500)

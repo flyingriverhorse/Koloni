@@ -5927,6 +5927,8 @@ export interface components {
             away_minutes: number;
             /** Canary */
             canary: boolean;
+            /** Candidates Most */
+            candidates_most: number;
             /**
              * Check Kinds
              * @default {}
@@ -5940,6 +5942,8 @@ export interface components {
             discussion_budget: number | null;
             /** Disposable Deletes */
             disposable_deletes: boolean;
+            /** Evolve Rounds */
+            evolve_rounds: number;
             /** Fix Rounds */
             fix_rounds: number | null;
             /**
@@ -6049,6 +6053,8 @@ export interface components {
             away_minutes?: number | null;
             /** Canary */
             canary?: boolean | null;
+            /** Candidates Most */
+            candidates_most?: number | null;
             /** Check Kinds */
             check_kinds?: {
                 [key: string]: boolean;
@@ -6059,6 +6065,8 @@ export interface components {
             discussion_budget?: number | null;
             /** Disposable Deletes */
             disposable_deletes?: boolean | null;
+            /** Evolve Rounds */
+            evolve_rounds?: number | null;
             /** Fix Rounds */
             fix_rounds?: number | "until" | null;
             /** Full Auto Judge */

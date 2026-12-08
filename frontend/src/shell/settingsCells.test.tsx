@@ -91,6 +91,6 @@ test('a row kept by its own endpoint has no cell until its value is read: none i
     expect(screen.getByLabelText(label).closest('.set-row')!.querySelector('.cell'), label).toBeNull()
   // (and More says nothing of them yet)
   expect(screen.getByRole('button', { name: /^More limits/ })).toHaveAccessibleName(
-    'More limits · 8 settings, all at their defaults',
+    'More limits · 10 settings, all at their defaults',
   )
 })

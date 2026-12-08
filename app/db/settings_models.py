@@ -80,6 +80,11 @@ class AppSettings(Base):
     spawn_max_depth: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
     spawn_max_agents: Mapped[int] = mapped_column(Integer, default=6, server_default="6")
     discussion_budget: Mapped[int | None] = mapped_column(Integer, default=None)
+    # The most candidates the Orchestrator may open when a chat asks for Candidates (2 to 5), and
+    # a new Evolve's rounds in all (2 to 6; a recipe's part keeps its own). Read by the chat's
+    # Candidates and the editor's + Evolve, which come after these: nothing reads them yet.
+    candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
     # Memory and web: whether a fast model is asked, after each turn that completed, what it found
     # (a request KOLONİ makes itself, `AgentRunner._note_what_it_found`); the user's own SearXNG,
     # asked first by `web_search`, and what is tried after it ("builtin" or "cli"); whether a

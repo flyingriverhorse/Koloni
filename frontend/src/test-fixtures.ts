@@ -53,6 +53,8 @@ export const appSettings: AppSettings = {
   spawn_max_depth: 2,
   spawn_max_agents: 6,
   discussion_budget: null,
+  candidates_most: 3,
+  evolve_rounds: 4,
   auto_notes: false,
   search_url: null,
   search_order: 'builtin',

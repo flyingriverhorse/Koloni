@@ -9,6 +9,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Recipes**: every recipe can be deleted on the Recipes tab, the ready ones too - **Delete** over the board asks again first and names the teams that lose their default recipe ("Delete Feature? Web app will have no default recipe. You can bring it back under the list."). A turn running by it finishes as it started, and a chat that ran by it still shows what ran. **Bring back the ready recipes**, under the list while one is missing, puts back each ready recipe drawn as today's KOLONİ draws it, and gives Web app, Quality and Docs their own default again where they have none; it never changes a recipe that is there ([docs](agents/recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)).
+- **Settings**: **Candidates at most** (2 to 5, 3 unless you change it) and **Evolve rounds** (2 to 6 rounds in all, 4 unless you change it) under Limits and money › **More limits** - how many candidates the Orchestrator may open when you ask for Candidates in a chat, and where a new Evolve starts; each recipe's Evolve part keeps its own. Existing settings get 3 and 4 ([docs](settings.md#more-limits)).
 
 ### Changed
 
