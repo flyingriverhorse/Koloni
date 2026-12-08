@@ -225,7 +225,10 @@ const evolveWhy = (graph: RecipeGraph, step: RecipeStep) =>
 export function attachWhy(graph: RecipeGraph, stepId: string | null, kind: AttachedKind): string | null {
   const step = stepId === null ? undefined : stepOf(graph, stepId)
   if (!step) return stepId === null ? 'Choose a step to attach it to' : 'Attach it to a step'
-  const why = whoWhy(step)
+  // (A plain step that loops to itself, from an old or drafted graph, would read as an Evolve: `recipes._loops` refuses it.)
+  const why =
+    whoWhy(step) ??
+    (graph.loops.some(loop => isSelf(loop, step.id)) ? 'Its loop goes back to itself: take that loop off first' : null)
   if (why || kind === 'evolve') return why ?? evolveWhy(graph, step)
   return step.group ? groupWhy(graph, step.id, step.group) : null
 }
@@ -285,11 +288,12 @@ export function changeAttached(
   }
 }
 
-/** Its words, as the list and the step's panel say them: ["Evolve", "3 tries a round", "up to 4", "target 80"] (a Candidates'
- * stored target is not said: it is not shown). */
+/** Its words, as the list, the step's panel and the comb say them: ["Candidates", "3"], ["Evolve", "3 candidates a round",
+ * "up to 4 rounds", "target 80"] (a Candidates' stored target is not said: it is not shown). */
 export function attachedWords(a: Attached): string[] {
-  if (a.kind === 'candidates') return ['Candidates', `${a.most} tries`]
-  return ['Evolve', `${a.most} tries a round`, `up to ${a.rounds}`, ...(a.target != null ? [`target ${a.target}`] : [])]
+  if (a.kind === 'candidates') return ['Candidates', `${a.most}`]
+  const target = a.target != null ? [`target ${a.target}`] : []
+  return ['Evolve', `${a.most} candidates a round`, `up to ${a.rounds} rounds`, ...target]
 }
 
 /** The attached thing's own pseudo part id, as `CHECKS` is one; and back to its step. */

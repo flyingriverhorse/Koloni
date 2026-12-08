@@ -535,7 +535,7 @@ test('K-evrim: + Candidates attaches 2 to 5 of the step’s role, said on its ca
       .map(one => one.textContent),
   ).toEqual(['2 candidates', '3 candidates', '4 candidates', '5 candidates'])
   fireEvent.change(most, { target: { value: '3' } })
-  expect(part(/^Build it/)).toHaveTextContent('Coder · ⑂ 3 tries')
+  expect(part(/^Build it/)).toHaveTextContent('Coder · ⑂ Candidates · 3')
   // (With it chosen, a new part hangs after its step.)
   fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
   fireEvent.click(part(/^Build it/))
@@ -652,7 +652,7 @@ test('K-evrim-model: the candidates’ models are the Lead’s, the same, or you
     ],
   })
   fireEvent.click(part(/^Build it/))
-  fireEvent.click(within(panel()).getByRole('button', { name: /^⑂ Candidates/ }))
+  fireEvent.click(within(panel()).getByRole('button', { name: /^Candidates · / }))
   fireEvent.change(within(attached()).getByRole('combobox', { name: 'Models' }), { target: { value: 'same' } })
   expect(within(attached()).queryByRole('group', { name: 'Each candidate’s model' })).toBeNull()
 })

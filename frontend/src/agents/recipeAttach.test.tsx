@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import type { AppSettings, Provider, Recipe, RecipeGraph, Recipes, Role } from '../api/types'
 import { useSettings } from '../state/settings'
 import {
@@ -30,6 +31,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  // (Settings as a page has them before they are read: one test reads its own.)
+  useSettings.setState(useSettings.getInitialState(), true)
 })
 
 type Step = RecipeGraph['steps'][number]
@@ -162,7 +165,7 @@ test('an old graph opens with the thing attached and saves back the same: the re
   for (const [at, [name, graph, shows]] of cases.entries()) {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }))
     fireEvent.click(part(/^Try it/))
-    fireEvent.click(within(panel()).getByRole('button', { name: /^(⑂|↻) / }))
+    fireEvent.click(within(panel()).getByRole('button', { name: /^(Candidates|Evolve) · / }))
     expect(screen.getByRole('complementary', { name: shows })).toBeInTheDocument()
     expect(await saved(given, at)).toStrictEqual(graph)
   }
@@ -221,7 +224,7 @@ test('moving it there and back gives the graph it started from - its hidden targ
 test('a Candidates panel never shows nor writes a stored target', async () => {
   const given = draw([recipe('One round', ONE_ROUND)])
   fireEvent.click(part(/^Try it/))
-  fireEvent.click(within(panel()).getByRole('button', { name: /^⑂ Candidates/ }))
+  fireEvent.click(within(panel()).getByRole('button', { name: /^Candidates · / }))
   expect(within(attached()).queryByLabelText('Target score')).toBeNull()
   fireEvent.change(within(attached()).getByRole('combobox', { name: 'How many candidates' }), {
     target: { value: '3' },
@@ -286,6 +289,8 @@ test('attachedOf reads a step with who.candidates as Candidates, with a loop to 
 test('+ Candidates and + Evolve are off with why: nothing chosen, a group or an end, a step that only checks, not one role, one attached, Evolve in a group, a loop back already, a group’s second candidates', () => {
   const tried = withStep(LINE, 'g1', { who: { candidates: 'Coder', most: 2 } as Who })
   const first = { ...LINE, groups: [{ ...LINE.groups[0], wait: 'first' as const }] }
+  // (An old or drafted graph's plain step that loops to itself: Candidates on it would read as an Evolve.)
+  const selfLoop = { ...LINE, loops: [...LINE.loops, { from: 'a', to: 'a', rounds: 2 }] }
   const said = [
     attachWhy(LINE, null, 'candidates'),
     attachWhy(LINE, 'g', 'candidates'),
@@ -298,6 +303,8 @@ test('+ Candidates and + Evolve are off with why: nothing chosen, a group or an 
     attachWhy({ ...LINE, loops: [{ from: 'b', to: 'a', rounds: 2 }] }, 'b', 'evolve'),
     attachWhy(tried, 'g2', 'candidates'),
     attachWhy(first, 'g2', 'candidates'),
+    attachWhy(selfLoop, 'a', 'candidates'),
+    attachWhy(selfLoop, 'a', 'evolve'),
   ]
   expect(said).toStrictEqual([
     'Choose a step to attach it to',
@@ -311,7 +318,11 @@ test('+ Candidates and + Evolve are off with why: nothing chosen, a group or an 
     'A step has one loop: its loop back would go - take it off first',
     'A group has one step of candidates at most',
     'A group with candidates waits for all its branches',
+    'Its loop goes back to itself: take that loop off first',
+    'Its loop goes back to itself: take that loop off first',
   ])
+  const onto = withStep(selfLoop, 'b', { who: { candidates: 'Reviewer', most: 2 } as Who })
+  expect(moveAttached(onto, 'b', 'a')).toBe(onto)
   expect([attachWhy(LINE, 'a', 'evolve'), attachWhy(LINE, 'g1', 'candidates'), attachWhy(LINE, 'b', 'evolve')]).toEqual(
     [null, null, null],
   )
@@ -324,6 +335,12 @@ test('+ Candidates and + Evolve are off with why: nothing chosen, a group or an 
   fireEvent.click(part(/^Build it/))
   expect(tool('+ Candidates')).toBeEnabled()
   expect(tool('+ Candidates').title).toBe('Several agents of the step’s role try it, each in a copy; the best goes on')
+  // A role's own "At most" goes as they are attached: the title says so.
+  fireEvent.click(part(/^Tune it/))
+  expect(tool('+ Candidates').title).toBe(
+    'Several agents of the step’s role try it, each in a copy; the best goes on - its “At most 2 agents” goes',
+  )
+  expect(tool('+ Evolve').title).toMatch(/\(Settings\) - its “At most 2 agents” goes$/)
 })
 
 test('+ Evolve starts from Settings’ Evolve rounds; without settings read, from 4', async () => {
@@ -390,29 +407,29 @@ test('the step’s panel says what is attached; the attached panel: How many and
   fireEvent.click(part(/^Build it/))
   fireEvent.click(tool('+ Candidates'))
   expect(screen.getByRole('complementary', { name: 'Candidates on Build it' })).toHaveTextContent(
-    '⑂ Candidates on Build itBuild it is done 2 ways, each in a copy of its own; the best one goes on.',
+    '⑂ Candidates on Build itBuild it is done by 2 candidates, each in a copy of its own; the best one goes on.',
   )
   const labels = () =>
     within(attached())
       .getAllByRole('combobox')
-      .map(one => one.getAttribute('aria-label'))
+      .map(one => one.getAttribute('aria-label') ?? (one as HTMLSelectElement).labels?.[0]?.textContent)
   expect(labels()).toEqual(['How many candidates', 'Models', 'On step'])
-  expect(part(/^Build it/)).toHaveTextContent('Coder · ⑂ 2 tries')
+  expect(part(/^Build it/)).toHaveTextContent('Coder · ⑂ Candidates · 2')
   fireEvent.click(part(/^Build it/))
-  expect(within(panel()).getByRole('button', { name: '⑂ Candidates · 2 tries' })).toBeInTheDocument()
+  expect(within(panel()).getByRole('button', { name: 'Candidates · 2' })).toBeInTheDocument()
   for (const gone of ['Done when', 'At most of its role']) expect(within(panel()).queryByLabelText(gone)).toBeNull()
   // A Candidates step may be in a group, one whose wait and candidates allow it.
   expect(options(within(panel()).getByLabelText('At the same time as')).map(one => one.disabled)).toEqual([
     false,
     false,
   ])
-  fireEvent.click(within(panel()).getByRole('button', { name: '⑂ Candidates · 2 tries' }))
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Candidates · 2' }))
   fireEvent.click(within(attached()).getByRole('button', { name: 'Take it off' }))
   expect(panel()).toHaveAccessibleName('Recipe part Build it')
   fireEvent.click(tool('+ Evolve'))
   expect(attached()).toHaveAccessibleName('Evolve on Build it')
   expect(attached()).toHaveTextContent(
-    'Build it is done 3 ways each round, each in a copy of its own; the best one starts the next round.',
+    'Build it is done by 3 candidates each round, each in a copy of its own; the best one starts the next round.',
   )
   expect(labels()).toEqual(['How many candidates', 'Models', 'Rounds', 'On step'])
   const rounds = within(attached()).getByRole('combobox', { name: 'Rounds' })
@@ -426,7 +443,8 @@ test('the step’s panel says what is attached; the attached panel: How many and
   fireEvent.change(rounds, { target: { value: '5' } })
   expect(attached()).not.toHaveTextContent('as in Settings')
   expect(within(attached()).getByLabelText('Target score')).toHaveValue(80)
-  expect(attached()).toHaveTextContent('Only with a measure command')
+  expect(within(attached()).getByLabelText('Target score')).toHaveAccessibleDescription('Only with a measure command')
+  expect(within(attached()).getByText('Rounds').tagName).toBe('LABEL')
   fireEvent.change(within(attached()).getByLabelText('Target score'), { target: { value: '' } })
   // On step: the steps it may go to; one it may not, with why.
   const on = within(attached()).getByRole('combobox', { name: 'On step' })
@@ -440,7 +458,7 @@ test('the step’s panel says what is attached; the attached panel: How many and
   ])
   fireEvent.change(on, { target: { value: 'b' } })
   expect(attached()).toHaveAccessibleName('Evolve on Tune it')
-  expect(part(/^Tune it/)).toHaveTextContent('↻ 3 tries a round · up to 5')
+  expect(part(/^Tune it/)).toHaveTextContent('↻ Evolve · 3 candidates a round · up to 5 rounds')
   fireEvent.click(part(/^Tune it/))
   for (const gone of ['At the same time as', 'Loops back to']) expect(within(panel()).queryByLabelText(gone)).toBeNull()
   const graph = await saved(given)
@@ -451,14 +469,14 @@ test('the step’s panel says what is attached; the attached panel: How many and
   expect(graph.loops).toStrictEqual([...LINE.loops, { from: 'b', to: 'b', rounds: 4 }])
 })
 
-test('the list says what is attached: “Candidates · 2 tries”, “Evolve · 3 tries a round · up to 4 · target 80”', () => {
-  expect(summary(EVOLVE)).toBe('Try it · Evolve · 3 tries a round · up to 4 · target 80 → Ask me, then in')
-  expect(summary(ONE_ROUND)).toBe('Try it · Candidates · 2 tries → Ask me, then in')
+test('the list says what is attached: “Candidates · 2”, “Evolve · 3 candidates a round · up to 4 rounds · target 80”', () => {
+  expect(summary(EVOLVE)).toBe('Try it · Evolve · 3 candidates a round · up to 4 rounds · target 80 → Ask me, then in')
+  expect(summary(ONE_ROUND)).toBe('Try it · Candidates · 2 → Ask me, then in')
   expect(summary(changeAttached(KEPT, 'try', { target: null }))).toBe(
-    'Try it · Evolve · 2 tries a round · up to 3 → Ask me, then in',
+    'Try it · Evolve · 2 candidates a round · up to 3 rounds → Ask me, then in',
   )
   // (A loop between two parts still says its rounds.)
-  expect(summary(attach(LINE, 'a', 'candidates', 4))).toContain('Build it · Candidates · 2 tries →')
+  expect(summary(attach(LINE, 'a', 'candidates', 4))).toContain('Build it · Candidates · 2 →')
   expect(summary(LINE)).toContain('Review (≤2 rounds)')
 })
 
@@ -466,7 +484,24 @@ test('a ready recipe’s attached thing is shown, not changed', () => {
   draw([recipe('Evolve', EVOLVE, true)])
   fireEvent.click(part(/^Try it/))
   expect(tool('+ Candidates')).toBeDisabled()
-  fireEvent.click(within(panel()).getByRole('button', { name: /^↻ Evolve/ }))
+  // (Outside the panel's rows, which are off: a button in a disabled fieldset is off too.)
+  const chip = within(panel()).getByRole('button', { name: /^Evolve · / })
+  expect(chip).toBeEnabled()
+  fireEvent.click(chip)
   expect(within(attached()).getByRole('combobox', { name: 'Rounds' })).toBeDisabled()
   expect(within(attached()).queryByRole('button', { name: 'Take it off' })).toBeNull()
+})
+
+test('the save’s words on its step are shown in the attached panel too, its step lit', async () => {
+  const msg = 'Try it: candidate 1’s model: no provider “gone” here'
+  const given = {
+    ...actions(),
+    saveRecipe: vi.fn().mockRejectedValue(new ApiError(422, msg, [{ loc: ['body', 'graph'], msg, at: 'try' }])),
+  }
+  draw([recipe('Kept', KEPT)], given)
+  fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
+  await waitFor(() => expect(within(panel()).getByRole('alert')).toHaveTextContent(msg))
+  fireEvent.click(within(panel()).getByRole('button', { name: /^Evolve · / }))
+  expect(within(attached()).getByRole('alert')).toHaveTextContent(msg)
+  expect(part(/^Try it/)).toHaveAttribute('aria-pressed', 'true')
 })

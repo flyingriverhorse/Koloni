@@ -170,10 +170,10 @@ interface NodeData extends Record<string, unknown> {
   onPick: () => void
 }
 
-/** What is attached to a step, as its card says it: " · ⑂ 3 tries", " · ↻ 3 tries a round · up to 4 · target 80". */
+/** What is attached to a step, as its card says it: " · ⑂ Candidates · 3". */
 function attachedSub(graph: RecipeGraph, id: string): string {
   const tried = attachedOf(graph, id)
-  return tried ? ` · ${MARKS[tried.kind]} ${attachedWords(tried).slice(1).join(' · ')}` : ''
+  return tried ? ` · ${MARKS[tried.kind]} ${attachedWords(tried).join(' · ')}` : ''
 }
 
 /** What no arrow leaves: an end. (The Checks step's way out to the end(s) is the board's own, never dragged from.) */
@@ -686,14 +686,6 @@ function PartPanel({ graph, id, roles, teams, problems, readOnly, onChange, onCh
     <>
       {candidates ? attachedWhoRow(candidates) : whoRow()}
       {one && mostRow(one)}
-      {tried && (
-        <div className="recipe-row">
-          <span className="muted">Attached</span>
-          <button type="button" className="recipe-chip recipe-attached" onClick={() => onChoose(combId(id))}>
-            {MARKS[tried.kind]} {attachedWords(tried).slice(0, 3).join(' · ')}
-          </button>
-        </div>
-      )}
       <Cannot said={stepCannot(step.who, teams, roles, models)} />
       <div className="recipe-row">
         <span className="muted">Gets</span>
@@ -863,6 +855,15 @@ function PartPanel({ graph, id, roles, teams, problems, readOnly, onChange, onCh
     <aside className="role-panel recipe-panel" aria-label={`Recipe part ${name}`}>
       <h3>{name}</h3>
       <div className="muted">{partSaid(kind, at, graph, group)}</div>
+      {/* (Over its rows, which a ready recipe turns off: its Candidates or Evolve is still opened to be seen.) */}
+      {tried && (
+        <div className="recipe-row">
+          <span className="muted">Attached</span>
+          <button type="button" className="recipe-chip recipe-attached" onClick={() => onChoose(combId(id))}>
+            <span aria-hidden="true">{MARKS[tried.kind]}</span> {attachedWords(tried).slice(0, 3).join(' · ')}
+          </button>
+        </div>
+      )}
       {problems.length > 0 && (
         <ul role="alert" className="alert recipe-said">
           {problems.map(said => (
@@ -1227,6 +1228,7 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
       <AttachedPanel
         graph={draft.graph}
         stepId={combed}
+        problems={problems[combed] ?? []}
         readOnly={readOnly}
         usual={usual}
         onChange={change}

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { CandidateModel, Provider, RoleModel } from '../api/types'
 import { type LoadModels, ModelNameInput } from '../models/ModelNameInput'
 import type { Who } from './recipeGraph'
@@ -154,12 +155,15 @@ export function EvolveRows({
   /** Settings' Evolve rounds, where a new Evolve starts. */
   usual: number
 }) {
+  const id = useId()
   return (
     <>
       <div className="recipe-row">
-        <span className="muted">Rounds</span>
+        <label className="muted" htmlFor={`${id}-rounds`}>
+          Rounds
+        </label>
         <div className="recipe-nexts">
-          <select className="input" aria-label="Rounds" value={rounds} onChange={e => onRounds(Number(e.target.value))}>
+          <select id={`${id}-rounds`} className="input" value={rounds} onChange={e => onRounds(Number(e.target.value))}>
             {[2, 3, 4, 5, 6].map(n => (
               <option key={n} value={n}>
                 up to {n} rounds
@@ -171,14 +175,18 @@ export function EvolveRows({
       </div>
       {/* Its rounds stop once the picked one scores this much; empty: every round runs. */}
       <div className="recipe-row">
-        <span className="muted">Target</span>
+        <label className="muted" htmlFor={`${id}-target`}>
+          Target
+        </label>
         <div className="recipe-nexts">
           <input
+            id={`${id}-target`}
             className="input"
             type="number"
             min={0}
             max={100}
             aria-label="Target score"
+            aria-describedby={`${id}-measure`}
             placeholder="none: every round runs"
             value={candidates.target ?? ''}
             onChange={e =>
@@ -188,7 +196,9 @@ export function EvolveRows({
               })
             }
           />
-          <span className="muted">Only with a measure command</span>
+          <span id={`${id}-measure`} className="muted">
+            Only with a measure command
+          </span>
         </div>
       </div>
     </>

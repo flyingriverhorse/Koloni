@@ -22,6 +22,7 @@ const WORD: Record<AttachedKind, string> = { candidates: 'Candidates', evolve: '
 export function AttachedPanel({
   graph,
   stepId,
+  problems = [],
   readOnly,
   usual,
   onChange,
@@ -32,6 +33,8 @@ export function AttachedPanel({
 }: {
   graph: RecipeGraph
   stepId: string
+  /** What the save said at its step: about these numbers and models too. */
+  problems?: string[]
   readOnly: boolean
   /** Settings' Evolve rounds. */
   usual: number
@@ -51,13 +54,20 @@ export function AttachedPanel({
   return (
     <aside className="role-panel recipe-panel" aria-label={`${word} on ${name}`}>
       <h3>
-        {MARKS[was.kind]} {word} on {name}
+        <span aria-hidden="true">{MARKS[was.kind]}</span> {word} on {name}
       </h3>
       <div className="muted">
         {was.kind === 'evolve'
-          ? `${name} is done ${was.most} ways each round, each in a copy of its own; the best one starts the next round.`
-          : `${name} is done ${was.most} ways, each in a copy of its own; the best one goes on.`}
+          ? `${name} is done by ${was.most} candidates each round, each in a copy of its own; the best one starts the next round.`
+          : `${name} is done by ${was.most} candidates, each in a copy of its own; the best one goes on.`}
       </div>
+      {problems.length > 0 && (
+        <ul role="alert" className="alert recipe-said">
+          {problems.map(said => (
+            <li key={said}>{said}</li>
+          ))}
+        </ul>
+      )}
       <fieldset className="recipe-rows" disabled={readOnly}>
         <CandidateRows
           who={who}
@@ -135,6 +145,9 @@ export function AttachTools({
   onChange: (graph: RecipeGraph) => void
   onChoose: (id: string) => void
 }) {
+  const who = graph.steps.find(one => one.id === stepId)?.who
+  // (A role's own "At most" goes as they are attached: the two cannot be one step.)
+  const most = who && 'role' in who && (who.most ?? 1) > 1 ? ` - its “At most ${who.most} agents” goes` : ''
   return (['candidates', 'evolve'] as const).map(kind => {
     const why = attachWhy(graph, stepId, kind)
     return (
@@ -142,7 +155,7 @@ export function AttachTools({
         key={kind}
         type="button"
         className="recipe-tool"
-        title={why ?? TITLES[kind](usual)}
+        title={why ?? `${TITLES[kind](usual)}${most}`}
         disabled={readOnly || !!why}
         onClick={() => {
           if (stepId === null) return
