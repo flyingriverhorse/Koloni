@@ -1,0 +1,245 @@
+"""K-tarif-yaz (the owner's report, 8 Dec 2026): "Or write it" draws Candidates and Evolve where
+the sentence asks for them - the question tells their stored form and the app's Evolve rounds; a
+drawn one is read, given back to the page as drawn and saved; one the save refuses comes back and
+the save says why at its step. And `scripts/measure_draw.py`'s checker, on canned answers only."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from tests.test_chat_flow import text
+from tests.test_recipes_scenarios import OWN, graph, problems, save, step
+
+SCRIPT = Path(__file__).parent.parent / "scripts" / "measure_draw.py"
+
+CASES = Path(__file__).parent / "data" / "recipe_draw_cases.json"
+REVIEW = {"role": "Reviewer"}
+
+
+def coder(who):
+    return step("c", "Code it", who)
+
+
+def review(id="r"):
+    return step(id, "Review it", REVIEW, done_when="no_findings")
+
+
+# A Candidates step with a review loop back to it; an Evolve (no "models": absent is "auto");
+# Candidates on one branch of a group that waits for all.
+CANDIDATES = graph(
+    [coder({"candidates": "Coder", "most": 3, "models": "auto"}), review()],
+    [("start", "c"), ("c", "r"), ("r", "end")],
+    loops=[{"from": "r", "to": "c", "rounds": 2}],
+)
+EVOLVE = graph(
+    [coder({"candidates": "Coder", "most": 3, "target": 80}), review()],
+    [("start", "c"), ("c", "r"), ("r", "end")],
+    loops=[{"from": "c", "to": "c", "rounds": 3}],
+)
+IN_A_GROUP = graph(
+    [
+        {**coder({"candidates": "Coder", "most": 2}), "group": "g"},
+        {**step("t", "Write tests", {"role": "Tester"}), "group": "g"},
+        review(),
+    ],
+    [("start", "g"), ("g", "r"), ("r", "end")],
+    groups=[{"id": "g", "name": "Code and tests"}],
+)
+
+
+def drafted(make_client, answer, sentence="try it three ways and keep the best"):
+    client, model = make_client([text(json.dumps(answer))])
+    drawn = client.post("/api/recipes/draft", json={"text": sentence}, headers=OWN)
+    return client, model, drawn
+
+
+def test_the_question_tells_candidates_and_evolve_and_the_settings_rounds(make_client):
+    answer = text(json.dumps({"name": "x", "graph": EVOLVE}))
+    client, model = make_client([answer, answer])
+    assert client.post("/api/recipes/draft", json={"text": "evolve it"}, headers=OWN).is_success
+    system, question = (said["content"] for said in model.calls[0])
+    for told in ('{"candidates": a role', '"target": 0 to 100', "from the step to itself"):
+        assert told in system and told in question, told
+    # (the old rules stay: a role's "most", a review's loop back)
+    assert '"most": 2 to 5' in system and "each loop the sentence names" in system
+    assert "Evolve rounds where the sentence says none: 3" in question  # (Settings' 4, in all)
+    patched = client.patch("/api/settings", json={"evolve_rounds": 6}, headers=OWN)
+    assert patched.status_code == 200, patched.text
+    assert client.post("/api/recipes/draft", json={"text": "evolve it"}, headers=OWN).is_success
+    assert "Evolve rounds where the sentence says none: 5" in model.calls[1][1]["content"]
+
+
+@pytest.mark.parametrize("drawn", [CANDIDATES, EVOLVE, IN_A_GROUP], ids=["cand", "evolve", "group"])
+def test_a_drawn_candidates_or_evolve_comes_back_as_drawn_and_saves(make_client, drawn):
+    client, _model, answer = drafted(make_client, {"name": "Tried", "graph": drawn})
+    assert answer.status_code == 200, answer.text
+    back = answer.json()["graph"]
+    # ("auto" is left out of what is given back, and an absent target is null: the page's comb)
+    assert [one["who"] for one in back["steps"]] == [
+        {"target": None, **{k: v for k, v in one["who"].items() if k != "models"}}
+        if "candidates" in one["who"]
+        else one["who"]
+        for one in drawn["steps"]
+    ]
+    assert back["loops"] == drawn["loops"]
+    saved = save(client, "Tried", back)
+    assert saved.status_code == 201, saved.text
+
+
+def test_the_old_answers_read_as_before(make_client):
+    old = graph(
+        [coder({"role": "Coder", "most": 2}), review()],
+        [("start", "c"), ("c", "r"), ("r", "end")],
+        loops=[{"from": "r", "to": "c", "rounds": 2}],
+    )
+    client, _model, answer = drafted(make_client, {"name": "Old", "graph": old}, "two coders")
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["graph"]["steps"][0]["who"] == {"role": "Coder", "most": 2}
+    assert save(client, "Old", answer.json()["graph"]).status_code == 201
+
+
+GROUPED_EVOLVE = graph(
+    [
+        {**coder({"candidates": "Coder", "most": 3, "target": 80}), "group": "g"},
+        {**step("t", "Write tests", {"role": "Tester"}), "group": "g"},
+    ],
+    [("start", "g"), ("g", "end")],
+    loops=[{"from": "c", "to": "c", "rounds": 3}],
+    groups=[{"id": "g", "name": "Code and tests"}],
+)
+REVIEWING_CANDIDATES = graph(
+    [{**coder({"candidates": "Reviewer", "most": 2}), "done_when": "no_findings"}],
+    [("start", "c"), ("c", "end")],
+)
+TWO_IN_A_GROUP = graph(
+    [
+        {**coder({"candidates": "Coder", "most": 2}), "group": "g"},
+        {**step("t", "Write tests", {"candidates": "Tester", "most": 2}), "group": "g"},
+    ],
+    [("start", "g"), ("g", "end")],
+    groups=[{"id": "g", "name": "Code and tests"}],
+)
+
+
+@pytest.mark.parametrize(
+    ("drawn", "why"),
+    [
+        (GROUPED_EVOLVE, ("c", "Code it: its rounds go round on their own, not in a group")),
+        (
+            REVIEWING_CANDIDATES,
+            ("c", "Code it: candidates do the work; a review is a step of its own"),
+        ),
+        (TWO_IN_A_GROUP, ("g", "Code and tests: a group has one step of candidates at most")),
+    ],
+    ids=["evolve-in-group", "reviewing-candidates", "two-in-a-group"],
+)
+def test_a_draft_the_save_refuses_is_shown_and_the_save_says_why(make_client, drawn, why):
+    # (Never thrown away: the board opens it unsaved, and Save shows the server's words at its part.)
+    client, _model, answer = drafted(make_client, {"name": "Tried", "graph": drawn})
+    assert answer.status_code == 200, answer.text
+    assert why in problems(save(client, "Tried", answer.json()["graph"]))
+
+
+def test_a_candidates_answer_with_no_number_is_said_not_drawn(make_client):
+    # (A slip of the schema itself: the page has nothing to open, and the 502 says where.)
+    _client, _model, answer = drafted(
+        make_client, {"name": "x", "graph": graph([coder({"candidates": "Coder"})], [])}
+    )
+    assert answer.status_code == 502 and "not a recipe" in answer.json()["detail"], answer.text
+
+
+# --- scripts/measure_draw.py's checker ----------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def measure():
+    spec = importlib.util.spec_from_file_location("measure_draw", SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_checker_passes_a_right_drawing_and_says_what_is_wrong(measure):
+    from app.shapes.schemas import RecipeIn
+
+    def checked(expect, drawn):
+        case = {"sentence": "s", "roles": ["Coder", "Reviewer", "Tester"], "expect": expect}
+        return measure.check(case, RecipeIn.model_validate({"name": "x", "graph": drawn}))
+
+    assert checked({"candidates": [{"role": "Coder", "most": 3}]}, CANDIDATES) == []
+    assert checked({"evolve": [{"role": "coder", "rounds_total": 4, "target": 80}]}, EVOLVE) == []
+    assert checked({"none": True}, graph([coder({"role": "Coder", "most": 2})], [])) == []
+    assert checked({"candidates": [{"role": "Coder"}]}, IN_A_GROUP) == []
+    assert checked({"none": True}, CANDIDATES) == ["candidates or Evolve drawn unasked: Coder"]
+    assert checked({"evolve": [{"role": "Coder"}]}, CANDIDATES) == ["no Evolve on Coder"]
+    assert checked({"candidates": [{"role": "Coder"}]}, EVOLVE) == ["no Candidates on Coder"]
+    assert checked({"evolve": [{"rounds_total": 5}]}, EVOLVE) == ["no Evolve of 5 rounds in all"]
+    assert checked({"candidates": [{"most": 2}]}, CANDIDATES) == ["no Candidates of 2"]
+    assert checked({"evolve": [{"role": "Coder"}], "not_on": ["Reviewer"]}, EVOLVE) == []
+    on_review = graph([coder({"candidates": "Reviewer", "most": 2}), review()], [])
+    assert "Candidates or Evolve on Reviewer" in checked({"not_on": ["Reviewer"]}, on_review)
+    # (a drawing the save would refuse is no pass, whatever it holds)
+    assert "Code it: an Evolve in a group" in checked({"evolve": [{}]}, GROUPED_EVOLVE)
+    assert "Code it: a candidates step that only checks" in checked({}, REVIEWING_CANDIDATES)
+    assert "g: two candidates steps in one group" in checked({}, TWO_IN_A_GROUP)
+    named = graph([step("e", "Evolve ve candidate kullanan", {"role": "Coder"})], [])
+    assert checked({"not_named": ["evolve ve candidate"]}, named) == [
+        "a step named for the sentence's words: Evolve ve candidate kullanan"
+    ]
+
+
+def test_the_cases_are_whole_and_small():
+    assert CASES.stat().st_size <= 16 * 1024
+    cases = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    assert len(cases) >= 16 and len({one["id"] for one in cases}) == len(cases)
+    keys = {"candidates", "evolve", "none", "not_on", "not_named", "loops"}
+    for one in cases:
+        expect = one["expect"]
+        assert one["sentence"] and one["roles"] and set(expect) <= keys, one["id"]
+        assert not (expect.get("none") and (expect.get("candidates") or expect.get("evolve")))
+    assert cases[0]["sentence"] == (
+        "evolve ve candidate kullanan hataları düzeltmeye yönelik bir recipe oluşturur musun"
+    )
+
+
+def test_the_script_asks_each_case_with_the_apps_question_and_counts(measure):
+    from app.llm.model_client import StepResult
+
+    class Canned:
+        def __init__(self):
+            self.asked = []
+
+        async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
+            self.asked.append(messages)
+            said = {
+                "name": "x",
+                "graph": EVOLVE if "evolve it" in messages[1]["content"] else CANDIDATES,
+            }
+            return StepResult(json.dumps(said), [], 30, 10, model="m")
+
+    canned = Canned()
+    cases = [
+        {
+            "id": "e",
+            "sentence": "evolve it",
+            "roles": ["Coder", "Reviewer"],
+            "expect": {"evolve": [{}]},
+        },
+        {
+            "id": "n",
+            "sentence": "just code it",
+            "roles": ["Coder", "Reviewer"],
+            "expect": {"none": True},
+        },
+    ]
+    rows = measure.run(cases, canned, "m", rounds=3)
+    assert [(row["id"], row["pass"]) for row in rows] == [("e", True), ("n", False)]
+    assert rows[1]["why"] == ["candidates or Evolve drawn unasked: Coder"]
+    system, question = canned.asked[0]
+    assert system["role"] == "system" and "from the step to itself" in system["content"]
+    assert "Evolve rounds where the sentence says none: 3" in question["content"]
+    assert "evolve it" in question["content"]
+    assert measure.totals(rows) == {"cases": 2, "passed": 1, "failed": 1, "errors": 0}
