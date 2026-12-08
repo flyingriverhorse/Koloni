@@ -5,13 +5,21 @@ comparison, nor the runtime that ran its sides - so these stay true once both ar
 
 import hashlib
 import os
+import time
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import select
 
+from app.config import load_settings
 from app.db.models import Agent, Compare, FileChange, Merge, Message, Run, Topic, now
+from app.main import create_app
 from app.workspace import copies
+from tests.conftest import scaled
+from tests.fakes import ScriptedModel
+from tests.keyed import TestClient
 from tests.test_chat_flow import text
+from tests.test_copy_scenarios import seen
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 ASKED = "make greeting.txt"
@@ -82,7 +90,9 @@ def _side(session, client, project_dir, cid, topic_id, compare_id, side, card) -
     )
     if card is None:
         return run.id
-    one = {"path": "greeting.txt", "kind": "new", "state": "ready"}
+    was = project_dir / "greeting.txt"  # (there already: the side changed it, from what it was)
+    before = was.read_bytes() if was.exists() else None
+    one = {"path": "greeting.txt", "kind": "new" if before is None else "changed", "state": "ready"}
     kept_in = None
     if card == "kept":
         made = _kept_copy(client, project_dir, lead.id, data)
@@ -101,7 +111,9 @@ def _side(session, client, project_dir, cid, topic_id, compare_id, side, card) -
                 run_id=run.id,
                 agent_id=lead.id,
                 path="greeting.txt",
-                kind="create",
+                kind="create" if before is None else "modify",
+                before_content=before and before.decode(),
+                before_sha=before and hashlib.sha256(before).hexdigest(),
                 after_content=data.decode(),
                 after_sha=hashlib.sha256(data).hexdigest(),
                 status="in_copy" if card == "kept" else card,
@@ -322,3 +334,123 @@ def test_the_record_counts_old_comparisons_chosen(make_client, project_dir):
     rows = {row["model_id"]: row for row in client.get("/api/record").json()["rows"]}
     assert rows["alpha-1"]["compared"] == {"chosen": 0, "not_chosen": 2}
     assert rows["beta-1"]["compared"] == {"chosen": 1, "not_chosen": 1}
+
+
+NOTE = '[{"text": "The greeting is spelled merhaba.", "about": "greeting"}]'
+
+
+@pytest.fixture
+def beta_notes(settings_env):
+    """An app whose provider "Beta" (the chosen side's) is its fast model too: the one asked for
+    notes. Returns the client and Beta's model."""
+    beta = ScriptedModel([text(NOTE)], model_id="beta-1")
+    app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients={"Beta": beta})
+    with TestClient(app, base_url="http://127.0.0.1:8790", headers=ORIGIN) as client:
+        made = client.post(
+            "/api/providers",
+            json={
+                "name": "Beta",
+                "kind": "openai_compat",
+                "base_url": "http://127.0.0.1:9/v1",
+                "model_id": "beta-1",
+            },
+        ).json()
+        fast = {"for_agents": True, "models": [{"name": "beta-1", "tier": "fast"}]}
+        assert client.patch(f"/api/providers/{made['id']}", json=fast).status_code == 200
+        yield client, beta
+
+
+def test_the_chosen_side_of_an_old_comparison_is_noted_at_the_choice(beta_notes, project_dir):
+    client, beta = beta_notes
+    compare_id, _cid, (_alpha, chosen) = seeded(client, project_dir)
+    pid = client.get("/api/projects").json()[0]["id"]
+    assert client.patch(f"/api/projects/{pid}", json={"auto_notes": True}).status_code == 200
+    assert client.get(f"/api/projects/{pid}/memory").json()["journal"] == []
+    picked = client.post(f"/api/compares/{compare_id}/choose", json={"run_id": chosen})
+    assert picked.status_code == 200, picked.text
+    deadline = time.monotonic() + scaled(5)
+    while not (journal := client.get(f"/api/projects/{pid}/memory").json()["journal"]):
+        assert time.monotonic() < deadline, client.get(f"/api/projects/{pid}").json()
+        time.sleep(0.02)
+    assert [note["text"] for note in journal] == ["The greeting is spelled merhaba."]
+    asked = "\n".join(str(m.get("content")) for m in beta.calls[-1])
+    assert "Beta made it." in asked and "Alpha made it." not in asked
+    assert 'Files changed in the turn: "greeting.txt"' in asked  # taken in before it is asked
+
+
+def test_a_clash_at_the_choice_of_an_old_comparison_leaves_the_chosen_card_kept(
+    make_client, project_dir
+):
+    client, _model = make_client([])
+    (project_dir / "greeting.txt").write_bytes(b"hi\n")  # what both sides' copies started from
+    compare_id, cid, (alpha, beta) = seeded(client, project_dir)
+    (project_dir / "greeting.txt").write_bytes(b"mine\n")  # the user's own, meanwhile
+    chosen = client.post(
+        f"/api/compares/{compare_id}/choose", json={"run_id": alpha}, headers=ORIGIN
+    )
+    assert chosen.status_code == 200, chosen.text
+    assert chosen.json()["status"] == "chosen"
+    sides = {side["run_id"]: side["kept"] for side in chosen.json()["sides"]}
+    assert sides == {alpha: True, beta: False}  # the chosen side's card waits still
+    assert (project_dir / "greeting.txt").read_bytes() == b"mine\n"  # nothing chosen for the user
+    after = merges_of(client, cid)
+    assert after[beta]["status"] == "rejected"
+    left = after[alpha]
+    assert left["status"] == "kept" and left["files"][0]["state"] == "conflict", left
+    # ...decided on its own card, as any kept copy's.
+    taken = client.post(
+        f"/api/merges/{left['id']}/approve",
+        json={"choices": {"greeting.txt": "agent"}, "shown": seen(left)},
+        headers=ORIGIN,
+    )
+    assert taken.status_code == 200, taken.text
+    assert (project_dir / "greeting.txt").read_bytes() == b"alpha\n"
+
+
+def test_an_old_comparison_is_not_chosen_while_a_side_still_runs(make_client, project_dir):
+    client, _model = make_client([])
+    compare_id, cid, (alpha, beta) = seeded(client, project_dir, cards=(None, "kept"))
+    with client.app.state.session_factory() as session:  # (no turn of it at work: a row only)
+        run = session.get_one(Run, alpha)
+        run.status, run.ended_at = "running", None
+        session.commit()
+    refused = client.post(
+        f"/api/compares/{compare_id}/choose", json={"run_id": beta}, headers=ORIGIN
+    )
+    assert refused.status_code == 409, refused.text
+    assert "both sides have to end first" in refused.json()["detail"]
+    seen_now = client.get(f"/api/compares/{compare_id}").json()
+    assert (seen_now["status"], seen_now["chosen_run_id"]) == ("running", None)
+    assert {side["run_id"]: side["status"] for side in seen_now["sides"]} == {
+        alpha: "running",
+        beta: "completed",
+    }
+    assert merges_of(client, cid)[beta]["status"] == "kept"
+    assert not (project_dir / "greeting.txt").exists()
+
+
+def test_an_old_open_comparisons_turns_are_among_those_that_still_wait(make_client, project_dir):
+    """A long chat's first page (`?turns=`) holds every older turn that still waits for the
+    user (`conversations._waits_in`): an open comparison's sides, though they changed nothing."""
+    client, _model = make_client([])
+    compare_id, cid, (alpha, beta) = seeded(client, project_dir, cards=(None, None))
+    with client.app.state.session_factory() as session:  # a later turn, made after them
+        later = Run(conversation_id=cid, status="completed", started_at=now(), ended_at=now())
+        session.add(later)
+        session.flush()
+        session.add(Message(conversation_id=cid, run_id=later.id, role="user", content="later"))
+        session.commit()
+        later_id = later.id
+
+    def page():
+        snap = client.get(f"/api/conversations/{cid}", params={"turns": 1}).json()
+        return {r["id"] for r in snap["runs"]}, snap["older"], snap["messages"]
+
+    runs, older, messages = page()
+    assert (runs, older) == ({alpha, beta, later_id}, 2)  # (older: the two before the page)
+    assert sorted(m["content"] for m in messages if m["role"] == "user") == sorted(
+        [ASKED, ASKED, "later"]
+    )
+    assert client.post(f"/api/compares/{compare_id}/discard", headers=ORIGIN).status_code == 200
+    runs, older, _messages = page()
+    assert (runs, older) == ({later_id}, 2)  # decided: nothing of it waits any more
