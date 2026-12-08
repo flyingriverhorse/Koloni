@@ -16,6 +16,8 @@ SCRIPT = Path(__file__).parent.parent / "scripts" / "measure_draw.py"
 
 CASES = Path(__file__).parent / "data" / "recipe_draw_cases.json"
 REVIEW = {"role": "Reviewer"}
+# (the loop's rounds to write: Settings' rounds in all less the first)
+ROUNDS = 'An Evolve\'s "rounds" where the sentence says none: {}'
 
 
 def coder(who):
@@ -64,11 +66,11 @@ def test_the_question_tells_candidates_and_evolve_and_the_settings_rounds(make_c
         assert told in system and told in question, told
     # (the old rules stay: a role's "most", a review's loop back)
     assert '"most": 2 to 5' in system and "each loop the sentence names" in system
-    assert "Evolve rounds where the sentence says none: 3" in question  # (Settings' 4, in all)
+    assert ROUNDS.format(3) in question  # (Settings' 4, in all)
     patched = client.patch("/api/settings", json={"evolve_rounds": 6}, headers=OWN)
     assert patched.status_code == 200, patched.text
     assert client.post("/api/recipes/draft", json={"text": "evolve it"}, headers=OWN).is_success
-    assert "Evolve rounds where the sentence says none: 5" in model.calls[1][1]["content"]
+    assert ROUNDS.format(5) in model.calls[1][1]["content"]
 
 
 @pytest.mark.parametrize("drawn", [CANDIDATES, EVOLVE, IN_A_GROUP], ids=["cand", "evolve", "group"])
@@ -205,41 +207,47 @@ def test_the_cases_are_whole_and_small():
     )
 
 
+class Canned:
+    """A model that draws an Evolve for "evolve it", else a Candidates step: each ask kept."""
+
+    def __init__(self):
+        self.asked = []
+
+    async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
+        from app.llm.model_client import StepResult
+
+        self.asked.append(messages)
+        drawn = EVOLVE if "evolve it" in messages[1]["content"] else CANDIDATES
+        return StepResult(json.dumps({"name": "x", "graph": drawn}), [], 30, 10, model="m")
+
+
 def test_the_script_asks_each_case_with_the_apps_question_and_counts(measure):
-    from app.llm.model_client import StepResult
-
-    class Canned:
-        def __init__(self):
-            self.asked = []
-
-        async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
-            self.asked.append(messages)
-            said = {
-                "name": "x",
-                "graph": EVOLVE if "evolve it" in messages[1]["content"] else CANDIDATES,
-            }
-            return StepResult(json.dumps(said), [], 30, 10, model="m")
-
     canned = Canned()
+    roles = ["Coder", "Reviewer"]
     cases = [
-        {
-            "id": "e",
-            "sentence": "evolve it",
-            "roles": ["Coder", "Reviewer"],
-            "expect": {"evolve": [{}]},
-        },
-        {
-            "id": "n",
-            "sentence": "just code it",
-            "roles": ["Coder", "Reviewer"],
-            "expect": {"none": True},
-        },
+        {"id": "e", "sentence": "evolve it", "roles": roles, "expect": {"evolve": [{}]}},
+        {"id": "n", "sentence": "just code it", "roles": roles, "expect": {"none": True}},
     ]
     rows = measure.run(cases, canned, "m", rounds=3)
     assert [(row["id"], row["pass"]) for row in rows] == [("e", True), ("n", False)]
     assert rows[1]["why"] == ["candidates or Evolve drawn unasked: Coder"]
     system, question = canned.asked[0]
     assert system["role"] == "system" and "from the step to itself" in system["content"]
-    assert "Evolve rounds where the sentence says none: 3" in question["content"]
+    assert ROUNDS.format(3) in question["content"]
     assert "evolve it" in question["content"]
     assert measure.totals(rows) == {"cases": 2, "passed": 1, "failed": 1, "errors": 0}
+
+
+def test_the_script_runs_from_its_command_line_and_writes_its_report(measure, tmp_path, capsys):
+    out = tmp_path / "new" / "draw.json"
+    argv = ["--kind", "openai_compat", "--model", "quick", "--base-url", "http://127.0.0.1:9/v1"]
+    assert measure.main([*argv, "--limit", "2", "--out", str(out)], Canned()) == 0
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert [one["id"] for one in report["cases"]] == ["owner-tr", "three-ways-en"]
+    assert report["totals"]["cases"] == 2 and report["rounds"] == 3 and not report["old"]
+    shown = capsys.readouterr().out
+    assert "FAIL  owner-tr: no Evolve of 4 rounds in all with target 80" in shown, shown
+    assert "drew: Code it (Coder ⑂3) → Review it (Reviewer); loops r→c×2" in shown, shown
+    assert measure.main(["--dry-run", "--ids", "neither-tr"]) == 0
+    assert "Önce testleri yaz" in capsys.readouterr().out
+    assert measure.main(["--dry-run", "--ids", "no-such"]) == 2

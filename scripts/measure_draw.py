@@ -40,7 +40,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+sys.path.insert(0, str(ROOT))
+sys.path.append(str(ROOT / "scripts"))  # (measure_judge, after all else)
 
 from measure_judge import client_of, provider_of  # noqa: E402
 
@@ -300,6 +301,8 @@ def main(argv: list[str] | None = None, override=None) -> int:
     provider = provider_of(args)
     if provider.api_key:
         raw.use(lambda: [provider.api_key])  # (masked wherever it is written)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)  # (before the calls are spent)
     with tempfile.TemporaryDirectory(prefix="koloni-measure-", ignore_cleanup_errors=True) as tmp:
         try:
             client = client_of(provider, args.model, Path(tmp), override)
