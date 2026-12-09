@@ -12,6 +12,8 @@ the command in the box for you).
 
 There is no dialog: the message is sent as you typed it, and it reads so in the chat.
 
+![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
+
 ## What happens
 
 1. **The Orchestrator decides.** It picks the role the task needs, how many try it and their models. It
@@ -31,6 +33,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped
    there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
    later turn never takes one of them in for you, not even at Full auto.
+
+   ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) · Coder 2 (Local): no score (no measure command). Which candidate's work goes on?" with the buttons Coder, Coder 2 and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
    sends the step back: the candidates are opened again with what you wrote - each answer so is another
