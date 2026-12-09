@@ -26,6 +26,7 @@ test('no line runs behind a card - nor behind its own ends, past where it meets 
     ['the Orchestrator alone', plain(), {}],
     ['a Docs writer', plain(true), {}],
     ['a fix round', fixRound(), {}],
+    ['the Orchestrator and a Docs writer both changed files', plain(true, true), {}],
   ] as const) {
     const drawn = await drawScene(state, folds)
     expect(drawn.edges.length, name).toBeGreaterThan(1)
@@ -81,6 +82,7 @@ test('a turn with no recipe: Checks is joined to whose work it checked, and show
     ['the Orchestrator alone', plain(), ['agent:r']],
     ['a Docs writer', plain(true), ['agent:dw']],
     ['a fix round', fixRound(), ['agent:c1']],
+    ['both changed files', plain(true, true), ['agent:r', 'agent:dw']],
   ] as const) {
     const { edges } = await drawScene(state)
     expect(

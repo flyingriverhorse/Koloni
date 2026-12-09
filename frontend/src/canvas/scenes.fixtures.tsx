@@ -8,6 +8,7 @@ import {
   conversation,
   convState,
   fileChange,
+  note,
   run,
   toolCall,
   userMessage,
@@ -84,13 +85,20 @@ const team = (
 const po = { provider_name: null, model_id: 'haiku', heard: true, proposed: 0, dropped: [], dropped_more: 0 }
 const over = (more: Partial<ConvState['runs'][number]> = {}) => [run('r', 'completed', { po, ...more } as never)]
 
-/** A plain turn: the Orchestrator alone (picture 2), or with a Docs writer it opened that changed a file (pictures 3, 4). */
-export const plain = (writer = false) =>
+/**
+ * A plain turn: the Orchestrator alone (picture 2), or with a Docs writer it opened that changed a file and noted something
+ * (pictures 3, 4) - `both`: the Orchestrator changed one too.
+ */
+export const plain = (writer = false, both = false) =>
   convState({
     runs: over(),
     agents: [agent('r', 'completed'), ...(writer ? [sub('dw', 'Docs writer')] : [])],
     toolCalls: [proof('p', 1)],
-    fileChanges: [fileChange('f', 'r', { agent_id: writer ? 'dw' : 'r' })],
+    fileChanges: [
+      fileChange('f', 'r', { agent_id: writer ? 'dw' : 'r' }),
+      ...(both ? [fileChange('g', 'r', { path: 'src/b.py' })] : []),
+    ],
+    boardPosts: writer ? [note('n1', 'r', { agent_id: 'dw', content: 'Added the delivery times' })] : [],
     messages: [userMessage('r', 'a slow counter'), checked([TESTS, line('note', 'No review: a small change')])],
   })
 
@@ -131,6 +139,8 @@ export function fixRound() {
       fileChange('fc', 'r', { agent_id: 'c1', path: 'report.py' }),
       fileChange('ff', 'r', { agent_id: 'f1', path: 'report.py' }),
     ],
+    // (Its notebook card right of the Coder: the box's arrow went under it.)
+    boardPosts: [note('n1', 'r', { agent_id: 'c1', content: 'Customer report in report.py' })],
     messages: [
       userMessage('r', 'a customers report'),
       checked(
@@ -199,6 +209,11 @@ export function quality() {
       sub('dbg', 'Debugger', 'ql'),
       sub('rv', 'Reviewer', 'ql', 'running'),
       sub('sr', 'Security reviewer', 'ql', 'running'),
+    ],
+    // (The team's card at its frame's top right, and Everyone's beside the Orchestrator.)
+    boardPosts: [
+      note('n1', 'r', { agent_id: 'rv', team_id: 'qa', team: 'Quality', content: 'For later review' }),
+      note('n2', 'r', { agent_id: 'r', everyone: true, content: 'KOLONİ auto-closed it' }),
     ],
     messages: [userMessage('r', 'make it pass')],
   })
