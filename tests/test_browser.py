@@ -466,6 +466,31 @@ async def test_the_real_chrome_marks_what_is_in_view_and_a_mark_clicks_where_its
 
 @REAL
 @pytest.mark.anyio
+async def test_the_real_chrome_clicks_far_words_on_a_page_that_scrolls_smoothly(tmp_path):
+    """A page's scroll-behavior: smooth glided them into view after their box was read - the one
+    before (y 3008 in a 720 px window, measured), and the click went nowhere."""
+    page = tmp_path / "proj" / "smooth.html"
+    page.parent.mkdir()
+    gap = "<div style='height: 3000px'></div>"
+    page.write_text(
+        "<!doctype html><html style='scroll-behavior: smooth'><head><title>Smooth</title></head>"
+        f"<body>{gap}<button onclick=\"document.title = 'far'\">Far</button>{gap}"
+        f"<button id='down' onclick=\"document.title = 'down'\">Down</button>{gap}</body></html>",
+        encoding="utf-8",
+    )
+    one = await _real(tmp_path)
+    try:
+        await one.open(page.resolve().as_uri())
+        await one.click_at(*await one.point(None, "Far", None, None))
+        assert await one._eval(browser._TITLE_JS) == "far"
+        await one.click_at(*await one.point("#down", None, None, None))
+        assert await one._eval(browser._TITLE_JS) == "down"
+    finally:
+        await one.close()
+
+
+@REAL
+@pytest.mark.anyio
 async def test_the_real_chrome_refuses_a_meta_refresh_to_an_outside_file_and_to_dot_env(tmp_path):
     """Security review 1: measured loading ~/.claude's credentials and .env before."""
     project = tmp_path / "proj"
