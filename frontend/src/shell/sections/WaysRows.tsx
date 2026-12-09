@@ -3,7 +3,7 @@ import type { Field } from './Limits'
 import { Row } from './part'
 
 /** Under More limits: how many Candidates a chat's Orchestrator may open, and where a new Evolve's rounds start. The
- *  recipe editor's + Evolve reads the rounds; the chat's Candidates and /evolve come after them. (A file of its own:
+ *  recipe editor's + Evolve and the chat's /evolve read the rounds; the chat's Candidates the most. (A file of its own:
  *  Limits.tsx exports a hook, and a component beside it would be one more fast-refresh warning.) */
 export function WaysRows({ ways, rounds }: { ways: Field<number | undefined>; rounds: Field<number | undefined> }) {
   return (

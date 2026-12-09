@@ -40,9 +40,9 @@ from app.teams.roles import (
     LEAD_TOOLS,
     STAGES,
     effective_tools,
-    find_role,
     is_team_lead,
     list_roles,
+    name_taken,
 )
 from app.teams.team import CONVERSATION
 
@@ -132,7 +132,7 @@ def _free(session: Session, name: str, team: Team | None = None) -> None:
     if other is not None and other is not team:
         raise HTTPException(409, f"there is already a team named {other.name}")
     # Its lead is named after it, and a role is opened by its name.
-    lead = find_role(session, f"{name} lead")
+    lead = name_taken(session, f"{name} lead")
     if lead is not None and (team is None or lead.id != team.lead_role_id):
         raise HTTPException(
             409, f"there is already a role named {lead.name}, the name of this team's lead"

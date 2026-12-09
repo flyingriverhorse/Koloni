@@ -46,6 +46,7 @@ from app.db.models import (
     Message,
     Project,
     Question,
+    Role,
     Run,
     Story,
     ToolCall,
@@ -55,6 +56,7 @@ from app.db.models import (
     now,
     project_of,
 )
+from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_native import forget_session
 from app.memory import project_notes
@@ -94,6 +96,8 @@ from app.shapes.serialize import (
     web_request_out,
 )
 from app.shell.commands import rules_here, search_reason, web_rules_here
+from app.teams import candidates_chat
+from app.teams.roles import ALL_TOOLS, LEAD, tools_off
 from app.teams.team import quoted
 from app.todo import backlog, topics
 from app.todo.topics import title_from
@@ -1218,10 +1222,42 @@ def _users_turn(
         content,
         spoken=body.spoken.model_dump(exclude_none=True) if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
-        # approved plan never plan first - nor a plain chat, with no project to plan in.
-        plan_turn=conversation.plan_first and project is not None,
+        # approved plan never plan first - nor a plain chat, with no project to plan in, nor a
+        # message that asked for candidates (their pick is the user's look before the work).
+        plan_turn=conversation.plan_first and project is not None and body.candidates is None,
     )
+    if body.candidates is not None:  # (the turn holds it: `candidates_chat`)
+        run.teams = [candidates_chat.entry(run.id, body.candidates)]
     return run, message, None, why
+
+
+def _wish_refused(
+    request: Request, session: Session, conversation: Conversation, body: MessageIn
+) -> None:
+    """A message that asks for candidates fans out agent runs: taken only from the app's own page
+    (never read from its text: `body.candidates`), in a chat with a folder, as a turn of its own,
+    with no more than Settings' Candidates at most, for an Orchestrator that opens agents. 403 or
+    422, before anything is written."""
+    wish = body.candidates
+    if wish is None:
+        return
+    require_own_origin(request)
+    most = app_settings(session).candidates_most
+    lead = session.scalar(select(Role).where(Role.name == LEAD))
+    why = (
+        candidates_chat.NEEDS_A_FOLDER
+        if project_of(session, conversation) is None
+        else candidates_chat.NOT_NOW
+        if body.now
+        else candidates_chat.ABOVE_SETTINGS.format(n=wish.most, most=most)
+        if wish.most is not None and wish.most > most
+        else candidates_chat.NO_SPAWN
+        if "spawn_agent" not in (lead.tools if lead else ALL_TOOLS)
+        or "spawn_agent" in tools_off(session)
+        else None
+    )
+    if why:
+        raise HTTPException(422, why)
 
 
 @router.post(
@@ -1248,6 +1284,7 @@ async def post_message(
     conversation = _conversation(session, conversation_id)
     own = from_own_page(request, conversation.permission_mode)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)
+    _wish_refused(request, session, conversation, body)
     content = body.content.strip()
     # The files added to it: this conversation's, and not on a message already.
     added = session.scalars(

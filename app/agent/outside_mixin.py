@@ -40,6 +40,7 @@ from app.memory import knows
 from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import new_web_rule, web_rules_here
+from app.teams.candidates_chat import NO_PICK_HERE
 from app.teams.roles import LEAD, find_role, pickable
 from app.teams.team import quoted
 from app.toolbox import web
@@ -884,6 +885,8 @@ class OutsideMixin:
             or (not getattr(ctx.model, "collaborates", True))
         ):
             return "pick_teams is the Orchestrator's, at its own work"
+        if self._wish_turn(ctx):  # (the chat's teams sit out this turn: `_rows`)
+            return NO_PICK_HERE
         if conversation.teams_mode == "manual":
             return (
                 "this chat's teams are the user's (Manual): they are the teams you may use - "

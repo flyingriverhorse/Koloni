@@ -93,8 +93,8 @@ class AppSettingsOut(Out):
     spawn_max_depth: int
     spawn_max_agents: int
     discussion_budget: int | None
-    # The most candidates the Orchestrator may open when a chat asks for Candidates; a new
-    # Evolve's rounds in all. Nothing reads them yet: the chat's Candidates and + Evolve will.
+    # The most candidates the Orchestrator may open when a chat asks for Candidates (and a number
+    # the user types may ask); an Evolve's rounds in all.
     candidates_most: int
     evolve_rounds: int
     # Memory and web: a fast model asked after each turn that completed what it found; the user's

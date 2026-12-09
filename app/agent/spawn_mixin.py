@@ -697,17 +697,17 @@ class SpawnMixin:
     @staticmethod
     def _named(session, run_id: str) -> frozenset[str]:
         """The roles the user's own message of a turn names, which are opened though they are off or
-        out of the chat's teams: only where that message came from the app's own page
-        (`Run.by_user`) - not a plan's or a task's, nor one an agent posted with a command."""
-        if not session.get_one(Run, run_id).by_user:
-            return frozenset()
-        said = session.scalar(
-            select(Message.content)
+        out of the chat's teams: only where it came from the app's own page (`Run.by_user`) - not a
+        plan's or a task's, nor an agent's; a role an agent made after it is not one it names."""
+        said, at = session.execute(
+            select(Message.content, Message.created_at)
             .where(Message.run_id == run_id, Message.role == "user")
             .order_by(Message.created_at)
-            .limit(1)
-        )
-        return names_said(session.scalars(select(Role.name)), said)
+        ).first() or (None, None)
+        if at is None or not session.get_one(Run, run_id).by_user:  # (no message: none named)
+            return frozenset()
+        made = Role.created_by_agent.is_(False) | (Role.created_at < at)  # (a tie: not named)
+        return names_said(session.scalars(select(Role.name).where(made)), said)
 
     def _kept_recipes(self: "AgentRunner", session, ctx: Ctx) -> str:
         """What the Orchestrator is told (`_history_lead`) of an earlier turn's recipe whose work

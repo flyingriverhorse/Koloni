@@ -4,7 +4,7 @@
 # list only gets shorter: never add a file to it - split the file.
 
 # app/, frontend/src/, scripts/
-9437 app/agent/__init__.py
+9174 app/agent/__init__.py
 2236 app/agent/context_mixin.py
 1598 app/agent/merge.py
 2929 app/agent/spawn_mixin.py
@@ -15,11 +15,11 @@
 2012 app/memory/__init__.py
 5709 app/llm/model_native.py
 1984 app/checked/proof_kinds.py
-4644 app/shapes/schemas.py
+4619 app/shapes/schemas.py
 1641 app/toolbox/tools.py
 2579 frontend/src/chat/MessageList.test.tsx
 1634 frontend/src/chat/MessageList.tsx
-2108 frontend/src/state/store.ts
+2092 frontend/src/state/store.ts
 
 # tests/
 2392 tests/test_agy_agent.py

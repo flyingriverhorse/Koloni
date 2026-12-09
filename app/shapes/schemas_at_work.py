@@ -1,6 +1,8 @@
 """What the user says to a turn and its agents while they work: a message (`MessageIn`, with
 what is asked of its spoken answer) and a word to one agent (`TellIn`)."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.shapes.schemas import MessageOut, PermissionMode, RunOut
@@ -19,10 +21,20 @@ class SpokenIn(BaseModel):
     style: str | None = Field(None, max_length=300)
 
 
+class CandidatesWish(BaseModel):
+    """The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
+    and the models, and how many unless `most` - the user's own number, never changed by it.
+    Unknown fields are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["candidates", "evolve"]
+    most: int | None = Field(None, ge=2, le=5, strict=True)
+
+
 class MessageIn(BaseModel):
     """A message the user sends to a chat: its `content` (empty only with attachments) and,
-    optionally, a spoken answer, the topic it goes on in, attachments, and whether to send it
-    into the turn at work (`now`)."""
+    optionally, a spoken answer, the topic it goes on in, attachments, whether to send it
+    into the turn at work (`now`), and the user's wish for candidates (`candidates`)."""
 
     content: str
     # Asked for: the lead ends its answer with a line to say aloud, taken off into `spoken`.
@@ -42,6 +54,8 @@ class MessageIn(BaseModel):
     now: bool = False
     # The level the page's box showed as Send was pressed: a chat above it takes nothing (409).
     shown_level: PermissionMode | None = None
+    # The app's own page only (it fans out agent runs): the turn's Orchestrator opens candidates.
+    candidates: CandidatesWish | None = None
 
 
 class PostMessageOut(BaseModel):

@@ -138,8 +138,9 @@ class RecipePart(BaseModel):
     name: str
     # skipped: left when its runner ended the run there.
     state: Literal["done", "now", "next", "skipped"]
-    # How many times its loops came back to it.
+    # How many times its loops came back to it; of how many rounds in all, an Evolve's (else None).
     round: int
+    rounds: int | None = None
     # A review its writer checks, as the user said, or nobody was there to ask ("Who checks?").
     own_check: bool = False
     # The names of its steps the user's choice on a card left out.
@@ -154,8 +155,7 @@ class RecipePart(BaseModel):
     best: float | None = None
     # ... its target, where its rounds ended below it (the best went on); None: not so.
     missed: int | None = None
-    # This round's candidates measured so far, best first, each with its model -
-    # "Coder 2 (gpt-luna): 85 · Coder (sonnet): 61"; None: none yet.
+    # This round's measured candidates, best first, with models ("Coder 2 (luna): 85"); None: none.
     scores: str | None = None
     # A group's branches, each its steps in order; None: no group.
     branches: list[list[RecipeBranchStep]] | None = None
@@ -612,31 +612,6 @@ class RunOut(Out):
     teams: list[ChatTeamOut] | None = None
     # The Scout's request after the turn; None where it was not asked.
     po: PoOut | None = None
-
-
-class CompareSideIn(BaseModel):
-    provider_id: str
-    # None: the provider's default model.
-    model_id: str | None = None
-
-
-class CompareIn(BaseModel):
-    """Ask the same message of two models side by side: exactly two `sides`."""
-
-    content: str
-    sides: list[CompareSideIn] = Field(min_length=2, max_length=2)
-    # The topic it goes on with, as a message's (`MessageIn`).
-    topic_id: str | None = None
-    new_topic: bool = False
-    # The user's word to start both sides though KOLONİ is over this month's budget.
-    over_budget: bool = False
-    # The level the page's box showed as the user acted: a chat above it starts nothing (409).
-    shown_level: PermissionMode | None = None
-
-
-class CompareStarted(BaseModel):
-    compare_id: str
-    run_ids: list[str]
 
 
 class CompareChoice(BaseModel):

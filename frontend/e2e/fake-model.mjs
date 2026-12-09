@@ -536,6 +536,33 @@ function nextStep(all, tools = [], model = '') {
       ['a', 'b'].map(one => [`cev2-${rounds}${one}`, 'spawn_agent', { role: 'Coder', task: 'Write ev2.py, ev2' }]),
     )
   }
+  // ...in a chat run by its leads: the team's lead, told the user asked for candidates, opens the Coder once (KOLONİ
+  // the other beside it), then answers.
+  if (
+    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /The user asked for candidates:[^]*c1e/.test(String(m.content)))
+  )
+    return messages.some(m => m.tool_calls?.length)
+      ? say('Opened the candidates.')
+      : toolCall('cc1el', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e' })
+  // Candidates from the chat: a candidate writes its c1e.py, then says so.
+  if (
+    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    /, c1e\b/.test(String(messages[1]?.content))
+  )
+    return last.role === 'user'
+      ? toolCall(`cc1ew${messages.length}`, 'write_file', { path: 'c1e.py', content: 'x'.repeat(messages.length) })
+      : say('Wrote c1e.py.')
+  // ...and its Orchestrator: offered `ways` (the user's /candidates), it opens two Coders with it, then answers. A plain
+  // turn of the same words is offered no `ways` and opens one Coder without it.
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /try it, c1e/.test(String(m.content)))
+  ) {
+    if (messages.some(m => m.tool_calls?.length)) return say('Tried it two ways.')
+    const ways = tools.find(tool => tool.function?.name === 'spawn_agent')?.function?.parameters?.properties?.ways
+    return toolCall('cc1e', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', ...(ways && { ways: 2 }) })
+  }
   // K-rol-cogul: a Coder of a step of at most two, on its part - done at once.
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, rc$/.test(String(messages[1]?.content)))
     return say('Done.')
@@ -804,9 +831,6 @@ function nextStep(all, tools = [], model = '') {
     // Slice 91: the Lead asks for a key by its name; given, its command prints it (hidden).
     if (/give the stripe key, 91/i.test(last.content))
       return toolCall('c910', 'ask_secret', { name: 'STRIPE_API_KEY', why: 'to charge the test card' })
-    // Slice 54: one message to two models, each in its own copy: each writes the greeting its own way.
-    if (/compare the greeting/i.test(last.content))
-      return toolCall('c540', 'write_file', { path: 'greeting54.txt', content: `hello from ${model}\n` })
     // ☾ Away, park and continue (§10): told the user goes to sleep, the Lead puts one check on To-do and offers to go
     // away; its job asks to run a command, which KOLONİ parks for the morning; after the user's Run, it goes on.
     if (/going to sleep, park/i.test(last.content)) {
@@ -1120,12 +1144,6 @@ function nextStep(all, tools = [], model = '') {
   }
   if (/write the folder rules, 86c/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'The rules are written.' : 'The rules were not written.')
-  }
-  if (
-    messages.some(m => m.role === 'user' && /compare the greeting/i.test(String(m.content))) &&
-    result.startsWith('applied')
-  ) {
-    return say(`Wrote the greeting as ${model}.`)
   }
   if (/write three files, k-dosya-grubu/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote three files.')

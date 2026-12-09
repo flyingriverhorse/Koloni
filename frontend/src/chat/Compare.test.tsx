@@ -1,11 +1,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ApiError } from '../api/client'
 import type { Compare, CompareSide, Merge, Provider } from '../api/types'
 import { resetStoreForTests } from '../state/store'
 import { assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
-import { Composer } from './Composer'
 import { MessageList } from './MessageList'
 
 afterEach(() => resetStoreForTests())
@@ -34,66 +32,6 @@ const provider = (id: string, name: string): Provider => ({
   updated_at: 't',
 })
 const providers = [provider('pa', 'Alpha'), provider('pb', 'Beta')]
-
-const composer = (onCompare: () => Promise<void>) => (
-  <Composer
-    running={false}
-    permissionMode="ask"
-    onSend={vi.fn()}
-    onStop={vi.fn()}
-    onPermissionMode={vi.fn()}
-    compare={{ providers, first: 'Alpha · alpha-1', onCompare }}
-  />
-)
-
-test('Compare under More takes the message in the box to a second model, and clears the box', async () => {
-  const onCompare = vi.fn().mockResolvedValue(undefined)
-  render(composer(onCompare))
-  const box = screen.getByRole('textbox', { name: 'Message' })
-  await userEvent.type(box, 'make greeting.txt')
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Compare…' }))
-  const form = screen.getByRole('form', { name: 'Compare two models' })
-  expect(within(form).getByText('First: Alpha · alpha-1')).toBeInTheDocument()
-  expect(within(form).getByRole('button', { name: 'Compare' })).toBeDisabled() // no second model yet
-  await userEvent.selectOptions(within(form).getByLabelText('Second model’s provider'), 'Beta')
-  await userEvent.click(within(form).getByRole('button', { name: 'Compare' }))
-  expect(onCompare).toHaveBeenCalledWith('make greeting.txt', { provider_id: 'pb', model_id: null }, false)
-  expect(box).toHaveValue('')
-  expect(screen.queryByRole('form', { name: 'Compare two models' })).not.toBeInTheDocument()
-})
-
-test('/compare opens it, the message written there; what the server refuses is said in it', async () => {
-  const onCompare = vi.fn().mockRejectedValue(new Error('Beta runs only with the models listed for it'))
-  render(composer(onCompare))
-  await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), '/compare{Enter}')
-  const form = screen.getByRole('form', { name: 'Compare two models' })
-  await userEvent.type(within(form).getByLabelText('Message'), 'hi')
-  await userEvent.selectOptions(within(form).getByLabelText('Second model’s provider'), 'Beta')
-  await userEvent.click(within(form).getByRole('button', { name: 'Compare' }))
-  expect(within(form).getByRole('alert')).toHaveTextContent('listed for it')
-})
-
-test('over the budget, the message box’s card asks; Go on anyway compares again with the word', async () => {
-  const onCompare = vi
-    .fn()
-    .mockRejectedValueOnce(new ApiError(409, "KOLONİ is over this month's budget: say to go on over it"))
-    .mockResolvedValue(undefined)
-  render(composer(onCompare))
-  const box = screen.getByRole('textbox', { name: 'Message' })
-  await userEvent.type(box, 'make greeting.txt')
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Compare…' }))
-  const form = screen.getByRole('form', { name: 'Compare two models' })
-  await userEvent.selectOptions(within(form).getByLabelText('Second model’s provider'), 'Beta')
-  await userEvent.click(within(form).getByRole('button', { name: 'Compare' }))
-  const card = screen.getByRole('group', { name: 'Over this month’s budget' })
-  expect(box).toHaveValue('make greeting.txt') // nothing sent yet
-  await userEvent.click(within(card).getByRole('button', { name: 'Go on anyway' }))
-  expect(onCompare).toHaveBeenLastCalledWith('make greeting.txt', { provider_id: 'pb', model_id: null }, false, true)
-  expect(box).toHaveValue('')
-  expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).not.toBeInTheDocument()
-})
 
 const side = (
   runId: string,
@@ -238,28 +176,6 @@ test('a side that failed says why; one that left nothing is not offered; what wa
   render(view({ ...state, merges: [kept('ma', 'a')] }))
   expect(await screen.findByRole('status')).toHaveTextContent('Not all of it could be taken yet: decide on its card.')
   expect(screen.queryByText(/work was taken/)).not.toBeInTheDocument()
-})
-
-test('a comparison goes to a new topic when the box’s line says so, as a message does', async () => {
-  const onCompare = vi.fn().mockResolvedValue(undefined)
-  render(
-    <Composer
-      running={false}
-      permissionMode="ask"
-      topic="new"
-      onSend={vi.fn()}
-      onStop={vi.fn()}
-      onPermissionMode={vi.fn()}
-      compare={{ providers, first: 'Alpha · alpha-1', onCompare }}
-    />,
-  )
-  await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'go')
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Compare…' }))
-  const form = screen.getByRole('form', { name: 'Compare two models' })
-  await userEvent.selectOptions(within(form).getByLabelText('Second model’s provider'), 'Beta')
-  await userEvent.click(within(form).getByRole('button', { name: 'Compare' }))
-  expect(onCompare).toHaveBeenCalledWith('go', { provider_id: 'pb', model_id: null }, true)
 })
 
 test('while they work both can be thrown away; a side in two currencies says each', async () => {

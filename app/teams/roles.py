@@ -1,6 +1,7 @@
 """Roles: what an agent is for and which tools it may use."""
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -680,17 +681,52 @@ def expert_tools(tools: list[str], knowledge: object) -> list[str]:
     return tools
 
 
+def name_key(name: str) -> str:
+    """What a role's name reads as, for telling whether another's is taken (`name_taken`): its
+    spacing tidied (never `plain_name`, which raises on what a model may spell), then NFKC (a
+    full-width or decomposed letter is the plain one), casefold (case, and "ſ", "ß", "ﬁ"), NFKC
+    again (what casefold leaves decomposed), and the Turkish dotted and dotless i read as "i"
+    (casefold keeps "İ" and "ı" apart from "i", a regular expression's IGNORECASE does not)."""
+    folded = unicodedata.normalize("NFKC", " ".join(name.split()))
+    folded = unicodedata.normalize("NFKC", folded.casefold())
+    return folded.replace("̇", "").replace("ı", "i")
+
+
+def name_taken(session: Session, name: str) -> Role | None:
+    """The role whose name reads as `name` - its casefold or its `name_key` the same - so no
+    two roles are told apart by case or a look-alike letter alone; None: the name is free.
+    shortcut: two makers of one name in the same instant both find it free (the unique index is
+    on the exact name); add a unique `name_key` column if that is ever seen."""
+    wanted, key = " ".join(name.split()).casefold(), name_key(name)
+    return next(
+        (
+            role
+            for role in session.scalars(
+                select(Role).order_by(Role.created_at, literal_column("roles.rowid"))
+            )
+            if role.name.casefold() == wanted or name_key(role.name) == key
+        ),
+        None,
+    )
+
+
 def find_role(session: Session, name: str) -> Role | None:
-    """The role with this name, whatever its case - or, for a name from before names were
-    checked, the role that is shown by this name."""
-    found = session.scalar(select(Role).where(func.lower(Role.name) == name.lower()))
-    if found is not None:
-        return found
+    """The role with this name, whatever its case (casefold - never coarser: what is opened by
+    it is compared casefolded from there on) - or, for a name from before names were checked,
+    the role that is shown by this name. Two of one casefold (a database from before
+    `name_taken`): neither."""
+    wanted = " ".join(name.split()).casefold()
+    found = [
+        id_
+        for id_, held in session.execute(select(Role.id, Role.name))
+        if " ".join(held.split()).casefold() == wanted  # (spacing as names are kept since)
+    ]
+    if found:
+        return session.get(Role, found[0]) if len(found) == 1 else None
     shown = [
         role
         for role in session.scalars(select(Role))
-        if role.name != shown_name(role.name)
-        and shown_name(role.name).casefold() == name.casefold()
+        if role.name != shown_name(role.name) and shown_name(role.name).casefold() == wanted
     ]
     # Two old names that read alike: there is no telling which is meant, and neither
     # is opened in the other's place.
@@ -893,12 +929,12 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
 
 def seed_builtin_roles(session: Session) -> None:
     """Add any built-in role that is missing; existing ones are left as the user has them -
-    also a role of the user's own that has a built-in one's name, whatever its case (a
-    role is opened by its name: `find_role`). One that is added joins the ready teams that
+    also a role of the user's own whose name reads as a built-in one's (`name_key`: a role is
+    opened by its name, `find_role`). One that is added joins the ready teams that
     hold it, where they are still there - never a team of the user's own by such a name."""
     # (a built-in that bears BUILT_IN is there too: never added again beside it)
     existing = {
-        (_BUILT_IN.sub("", name) if builtin else name).casefold()
+        name_key(_BUILT_IN.sub("", name) if builtin else name)
         for name, builtin in session.execute(select(Role.name, Role.builtin))
     }
     # (Migration 0093's rule: the ready teams are the first ever made, 0103's given their time.)
@@ -907,7 +943,7 @@ def seed_builtin_roles(session: Session) -> None:
         team.name: team for team in session.scalars(select(Team).where(Team.created_at == first))
     }
     for name, spec in BUILTIN_ROLES.items():
-        if name.casefold() not in existing:
+        if name_key(name) not in existing:
             session.add(
                 Role(
                     name=name,
