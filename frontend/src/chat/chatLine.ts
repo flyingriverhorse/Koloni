@@ -67,6 +67,9 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
   return firstLine(answerLast(inChat.filter(m => m.role !== 'landed' && m.role !== 'checked')).at(-1)?.content ?? '')
 }
 
+// KOLONİ's line on a whole suite that failed after the answer (`proof_later_mixin.LATE_FAILED`): news after it, under it.
+export const LATE_FAILED = 'The full tests finished after the answer and failed: '
+
 /** R178: KOLONİ's lines that came right after a Lead's answer ("Tester was not opened this turn.") stand just above it, so
  * the answer stays the turn's last word - read with it, not under it (or on the closed chat's line) in its place. */
 export function answerLast(messages: Message[]): Message[] {
@@ -74,7 +77,14 @@ export function answerLast(messages: Message[]): Message[] {
   // (Each swap carries the answer one line on: past every KOLONİ line after it, theirs in their order.)
   for (let i = 1; i < out.length; i++) {
     const [answer, note] = [out[i - 1], out[i]]
-    if (note.role === 'koloni' && answer.role === 'assistant' && answer.content && answer.run_id === note.run_id) {
+    const late = note.content.startsWith(LATE_FAILED)
+    if (
+      note.role === 'koloni' &&
+      !late &&
+      answer.role === 'assistant' &&
+      answer.content &&
+      answer.run_id === note.run_id
+    ) {
       ;[out[i - 1], out[i]] = [note, answer]
     }
   }

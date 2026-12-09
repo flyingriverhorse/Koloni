@@ -1,7 +1,16 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
 import { agent, assistantMessage, command, convState, fileChange, question, run, userMessage } from '../test-fixtures'
-import { isLeadAsk, latestOf, leadQuestion, leadQuestions, storedWidth, waitingCards } from './chatLine'
+import {
+  answerLast,
+  isLeadAsk,
+  LATE_FAILED,
+  latestOf,
+  leadQuestion,
+  leadQuestions,
+  storedWidth,
+  waitingCards,
+} from './chatLine'
 
 test('the closed chat’s line is the Lead’s answer, not KOLONİ’s line said after it', () => {
   // R178: "Tester was not opened this turn." took the summary's place.
@@ -21,6 +30,18 @@ test('the closed chat’s line is the Lead’s answer, not KOLONİ’s line said
     agent_id: null,
   }
   expect(latestOf(convState({ runs: [run('r', 'completed')] }), [...said, landed])).toBe('All done.')
+})
+
+test('KOLONİ’s line on full tests that failed after the answer stays under it', () => {
+  const answer = assistantMessage('m', 'r', 'All done.')
+  const koloni = (id: string, content: string) => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni' as const,
+    agent_id: null,
+  })
+  const late = koloni('k2', `${LATE_FAILED}\`pytest -q\` - 65 passed, 17 failed. Nothing was sent back to fix.`)
+  const before = koloni('k1', 'Tester was not opened this turn.')
+  expect(answerLast([answer, before, late]).map(m => m.id)).toEqual(['k1', 'm', 'k2'])
 })
 
 test('latestOf ignores checked', () => {

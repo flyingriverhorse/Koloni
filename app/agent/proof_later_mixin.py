@@ -1,9 +1,12 @@
 """The end check's test runs that do not hold the chat on the whole suite - `ProofLaterMixin`. At
 the end of a watched turn the tests related to the changed files run first (`proof_related`): the
 answer waits for those, and a failure goes back to the agent like any failed check. Then the
-whole suite starts, and where it is not over soon it goes on after the answer, as a pull
-request's CI does: its row under the report (Checked) says "Full tests running" and is written
-again when it ends (`_checked_update`). A failure then offers Fix it; nothing starts by itself. A
+whole suite starts. The answer waits for it too where its last whole run by KOLONİ in the project
+took at most SHORT_SUITE_SECONDS (`last_whole_took`): a short suite is the answer's check, and a
+failure goes back like any other. Else - or where it runs longer this time - it goes on after the
+answer, as a pull request's CI does: its row under the report (Checked) says "Full tests running"
+and is written again when it ends (`_checked_update`). A failure then offers Fix it, and one line
+of KOLONİ's in the chat says so (`LATE_FAILED`); nothing starts by itself. A
 turn nobody waits on (an Away job's, a To-do task's) and work in a copy (a branch turn's: taken
 in or set aside under the run) wait for the whole suite to end. Every one of KOLONİ's test runs
 at a turn's end is a task of its own (`Check`): the user may stop it ("Stop this check",
@@ -25,9 +28,9 @@ from sqlalchemy import literal_column, select
 
 from app.agent.ctx import Ctx
 from app.agent.merge import Written, _digest
-from app.checked import proof, proof_related
+from app.checked import ledger, proof, proof_related, test_found
 from app.checked.proof import Row, TestRun
-from app.db.models import Command, Conversation, FileChange, Merge, Message, Run, now
+from app.db.models import Command, Conversation, FileChange, Merge, Message, Run, ToolCall, now
 from app.shapes.serialize import message_out
 
 if TYPE_CHECKING:
@@ -37,9 +40,21 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 # How long the answer waits for a whole suite where no related tests ran first: one over by then
-# is said and sent back; one still running goes on after the answer. (After related
-# tests, none: they were the answer's check.)
+# is said and sent back; one still running goes on after the answer. (After related tests that
+# passed, none - they were the answer's check - unless the suite is known short: below.)
 DETACH_SECONDS = 60
+# A whole suite whose last whole run by KOLONİ in the project took at most this long is waited for
+# after related tests that passed - at most that and SHORT_MARGIN_SECONDS more: one slower this
+# time goes on after the answer as a long one does. (Live: a 6 s suite never waited for.)
+SHORT_SUITE_SECONDS = 30
+SHORT_MARGIN_SECONDS = 10
+# KOLONİ's line in the chat where a whole suite gone on after the answer failed: the command as
+# KOLONİ ran it (`ledger._short`: one line, cut, its backticks made quotes) and the counts its own
+# parser read - nothing of the output's own words.
+LATE_FAILED = (
+    "The full tests finished after the answer and failed: `{command}`{counts}. Nothing was sent "
+    "back to fix: you decide (Fix it under Checked)."
+)
 YOU_STOPPED = "you stopped the check"
 BY_YOU = "{what} stopped by you at {clock} - not checked"
 BY_YOU_EARLY = "{what} stopped by you before they started - not checked"
@@ -56,6 +71,44 @@ WORKERS_ENV = "PYTEST_XDIST_AUTO_NUM_WORKERS"
 def _future() -> asyncio.Future:
     """A new future on the running loop."""
     return asyncio.get_running_loop().create_future()
+
+
+def last_whole_took(session, project_id: str, command: str, cwd: str) -> float | None:
+    """How long, in seconds, the newest ended run of `command` in folder `cwd` of the project took
+    that KOLONİ's own end check started (its call `PROOF_CALL…`, not run aside: never an agent's
+    run_command of the same line - and never the related tests, a line of their own) - a failure
+    counts as its time all the same. None: none on record, or the newest did not end by itself
+    (stopped, timed out, taken over by a newer run: its time says nothing of the suite's)."""
+    wanted = proof._folded(command)
+    for one in session.scalars(
+        select(Command)
+        .join(ToolCall, ToolCall.id == Command.tool_call_id)
+        .join(Run, Run.id == Command.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(
+            Conversation.project_id == project_id,
+            Command.cwd == cwd,
+            Command.origin == "koloni",
+            Command.ended_at.is_not(None),
+            ToolCall.provider_call_id.startswith(proof.PROOF_CALL, autoescape=True),
+            ledger.on_the_work(),
+        )
+        .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
+    ):
+        if proof._known_as(session, one) == wanted:  # (a coverage line: by what it was built from)
+            ended, started = one.ended_at, one.started_at
+            if one.status != "exited" or started is None or ended is None:
+                return None
+            return (ended - started).total_seconds()
+    return None
+
+
+def late_failed(command: str, ended: Row) -> str:
+    """KOLONİ's line in the chat for a whole suite that failed after the answer: the command it
+    ran, and the counts its own parser read ("12 passed, 3 failed"; none where it read none)."""
+    counts = ended.get("counts")
+    said = proof._counted(test_found.Counts(**counts)) if counts else None
+    return LATE_FAILED.format(command=ledger._short(command), counts=f" - {said}" if said else "")
 
 
 class Slots:
@@ -190,8 +243,8 @@ class ProofLaterMixin:
         project that went on over an older state of the project is ended first, and the related
         tests run first (`_related_first`): where one fails, only those come back and a row says
         the whole suite is held; else the whole suite runs, and it stops holding the answer at
-        once after related tests that passed, else after DETACH_SECONDS. Where the user stopped
-        the check, each run is a row of "not run"."""
+        once after related tests that passed - unless it is known short (`_short_until`) - else
+        after DETACH_SECONDS. Where the user stopped the check, each run is a row of "not run"."""
         # (a hand-off waits for its verdict; run_checks, for its answer)
         later = self._may_go_on(ctx) and not (held.judging or held.asked_call)
         project_id, mine = self._project_id(ctx), {(run.command, run.cwd) for run in runs}
@@ -211,13 +264,27 @@ class ProofLaterMixin:
             made, output = (
                 self._unrun(run)
                 if held.stopped
-                else await self._covered_tests(ctx, run, held, until)
+                else await self._covered_tests(
+                    ctx, run, held, self._short_until(ctx, held, run) if quick else until
+                )
             )  # (coverage on the whole suite only)
             held.rows.append(made)
             held.rows += self._coverage_rows(held, run)
             if made["state"] == "failed":
                 failed.append((run, output))
         return failed
+
+    def _short_until(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun) -> float:
+        """When the answer stops waiting for a whole suite after related tests that passed
+        (`time.monotonic()`): where its last whole run by KOLONİ here took at most
+        SHORT_SUITE_SECONDS (`last_whole_took`), that and SHORT_MARGIN_SECONDS from now - never
+        past the pass's own wait (`held.until`); else now: it goes on after the answer at once."""
+        project_id = self._project_id(ctx)
+        with self._factory() as session:
+            took = last_whole_took(session, project_id, run.command, run.cwd)
+        wait = SHORT_SUITE_SECONDS + SHORT_MARGIN_SECONDS
+        until = time.monotonic() + (wait if took is not None and took <= SHORT_SUITE_SECONDS else 0)
+        return until if held.until is None else min(until, held.until)
 
     async def _related_first(
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
@@ -500,6 +567,8 @@ class ProofLaterMixin:
             try:
                 held.rows.extend(more)  # (its Checked section not yet written: there)
                 self._checked_update(check, made, ended, *more)
+                if ended["state"] == "failed":  # (stopped, taken over, timed out: not "failed")
+                    self._koloni_line(check.cid, check.run_id, late_failed(check.command, ended))
             except Exception as exc:  # (a row of KOLONİ's fails nothing)
                 log.warning("run %s: the tests gone on after it not said: %r", check.run_id, exc)
 
