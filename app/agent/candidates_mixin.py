@@ -11,7 +11,7 @@ import json
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, select
 
 from app.agent.cards import _role_asked
 from app.agent.ctx import Ctx
@@ -22,9 +22,11 @@ from app.db.models import (
     Conversation,
     ConversationTeam,
     FileChange,
+    Merge,
     Message,
     Project,
     Provider,
+    Run,
     ToolCall,
     now,
 )
@@ -635,3 +637,23 @@ class CandidatesMixin:
             (pick.provider_id, pick.model_id or (provider.default_model if provider else None)),
             users,
         )
+
+    @staticmethod
+    def _kept_offerable(session, run_ids: set[str]) -> ColumnElement[bool]:
+        """Of these turns' kept copies, those a later turn's kept-work card may offer (`_ask_kept`,
+        answered by the Orchestrator at Full auto): none of an agent a recipe's step opened. A
+        step's agent works in the recipe's one copy - but a candidate, in one of its own whose work
+        goes on only by its step's pick or the user's own Take in on its card: one that failed,
+        one no pick brought on, a pick stopped or cut. Read from each turn's rows as that turn kept
+        them (`Run.teams`' `passes`, on record since 0.1.0), which no pick, later run of the row,
+        change of the chat's teams or restart takes back.
+        shortcut: every step's agent is left out, not a candidate alone; narrow to steps of
+        candidates (marked on the pass) if a plain step's agent is ever given a copy of its own."""
+        opened = {
+            agent
+            for teams in session.scalars(select(Run.teams).where(Run.id.in_(run_ids)))
+            for one in teams or []
+            for done in (one.get("state") or {}).get("passes", [])
+            for agent in done["agents"]
+        }
+        return and_(Merge.run_id.in_(run_ids), Merge.agent_id.not_in(opened))

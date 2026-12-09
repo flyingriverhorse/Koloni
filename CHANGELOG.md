@@ -42,6 +42,10 @@ How to write an entry (every release looks the same):
 - **Tools**: on a page that scrolls smoothly, an agent's browser click on words or an element further down missed - it went where they were before the page glided to them, and the page took no click; now they are scrolled to at once and clicked where they are.
 - **Models**: when Copilot refused the chat's model as its turn started - also one its account's own list names - the chat said "GitHub Copilot CLI reported an error: Execution failed: Model "…" is not available." and the model stayed on; now it says "Copilot can't use … on your account: pick another model", as when Copilot refuses it at the start, and switches that model off on the Copilot provider's **Models** tab with why ([docs](docs/troubleshooting.md)).
 
+### Security
+
+- **Recipes**: a later turn could take a candidate's work into the project that no pick had chosen and nothing had checked (in 0.1.11 and before). When the Orchestrator opened a team's lead again, its card "Web app: an earlier turn's work waits as a kept copy … Take it in and go on" also offered the own copy of a candidate of a step of candidates that no pick brought on - one whose model failed after it wrote a file, or each one after **Stop** on the pick card or a turn stopped there - and at **Full auto** the Orchestrator answers that card itself. Now that card never offers a candidate's copy, whatever happened to its row since (a later turn, a change of the chat's teams, a restart): a candidate's work goes in only by its step's pick, or by your own **Take in** on its card, which stays in Ready for you with **Discard** ([docs](docs/agents/recipes.md#candidates)).
+
 ## [0.1.11] - 2026-12-01
 
 ### Added

@@ -1076,7 +1076,7 @@ class SpawnMixin:
                 select(Merge.id, Merge.run_id, Agent.role_name, Agent.status)
                 .outerjoin(Agent, Agent.id == Merge.agent_id)
                 .where(
-                    Merge.run_id.in_({state["run_id"] for _t, state, _a in rows}),
+                    self._kept_offerable(session, {state["run_id"] for _t, state, _a in rows}),
                     Merge.status == "interrupted",
                     Merge.kept_in.is_not(None),
                 )

@@ -236,7 +236,9 @@ A step cannot take one, and the tool says why, where:
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
 a command whose last line of output is a number from 0 to 100. A card then lists the scores and asks
-which candidate's work goes on. At Full auto the best score goes on by itself.
+which candidate's work goes on. At Full auto the best score goes on by itself. A candidate's copy no pick
+brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
+[Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
 
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
 only if it scores higher. The ready recipe **Evolve** works this way: three Coders try the job, each their
