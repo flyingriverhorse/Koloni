@@ -617,7 +617,7 @@ end check first failed: where a fix round put a file of the turn's change back e
 before your request - by a change on record or by a command - that pass is no pass, whatever its
 tests say: "Not a pass: a fix round put `shop/pricing.py` back as it was before your request - you
 decide" (with "(a command did it, with no record of the change)" where a command did it), the
-same line under the Orchestrator's answer, and no round or stronger tier after it. **KOLONİ takes
+same line after "After the answer above: " under the Orchestrator's answer, and no round or stronger tier after it. **KOLONİ takes
 nothing back by itself**: the round's change stands where it is, and its own Undo, on its card, is
 yours. Fix it on that line asks for your change again. Work in a copy of its own is not taken in.
 This is a net, not a guarantee. It does not see a change undone only in part (the old value back
@@ -1419,7 +1419,7 @@ the Orchestrator's window, whose record holds the runs.
 | – Test changed: `why` | The stronger model changed a test, quoting your request. The Reviewer reads it, whatever the change's size. |
 | – `model` said test-wrong without the request's words: nothing more is changed - you decide. Its question: “…” | The stronger model holds the code right but quoted nothing you typed: no code is changed to make the old tests pass, and no stronger tier is tried. |
 | ✗ You asked that the tests be left alone: they still fail, and no fix round was started - you decide (Fix it) | Your message asked that the tests be left alone: nothing is changed. **Fix it** asks the Orchestrator why each test fails and what it would do, changing nothing yet ([A stronger model](#a-stronger-model)). |
-| ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own Undo. Work in a copy of its own adds ", and the work stays out of the project". The same line stands under the answer. |
+| ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own Undo. Work in a copy of its own adds ", and the work stays out of the project". Under the answer it reads "After the answer above: Not a pass: …". |
 | – Not checked for an undo of your request: `why` | KOLONİ's look for a fix round that undid your change could not be made. It is said, never taken for a pass. |
 | ✗ Not a pass: `model` changed a test without leave (`files`) | Its diagnosis was not test-wrong, yet it changed or deleted a test - or what says which tests run: a `conftest.py`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`, `package.json`, a Vitest, Vite, Jest, Karma, Mocha or Playwright config: the tests passing then is no pass, and the work stays as failing. **Fix it** asks for the fix, saying why in KOLONİ's own words (never the file names or output a model chose). `pytest.toml` and `.pytest.ini` count, and a Vitest workspace. |
 | ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE: the work stays as failing. |

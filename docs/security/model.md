@@ -28,7 +28,7 @@ way, and where that ends.
   to its model's provider, and with web tools on (a GET at Full auto runs unasked) it can leave the
   machine from there: a file the judge wrongly calls fine can be sent on. The judge sees the path, a
   search's pattern, your words and the agent's earlier tool calls - never the file, nor why the agent
-  wants it. Secrets by name, your credential folders, KOLONİ's own and the system's places stay never
+  wants it. Secrets by name, your credential folders, KOLONİ's own runtime and code and the system's places stay never
   opened; a change outside, where programs keep their data (dot-folders in your home, `AppData`,
   `~/Library`, `~/.config`, …), another user's home, another project's `.koloni/`, the working copies
   KOLONİ makes in your user-data folder, a file holding a key, a folder too wide to judge and a turn
