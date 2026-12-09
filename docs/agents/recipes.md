@@ -243,8 +243,15 @@ held against it. A card
 then lists, for each candidate, its score and KOLONİ's words on it - "Coder (Local): 70 - related tests
 passed: 2; 1 file, +4 −0" - and asks which candidate's work goes on. "tests not run (…)" is not known, never
 passed; flags such as *deleted a test* or *changed a test file* are said beside it (see
-[Candidates from the chat](../use/candidates.md#what-happens)). The words are only said for now: the
-score decides, as before. At Full auto the best score goes on by itself. A candidate's copy no pick
+[Candidates from the chat](../use/candidates.md#what-happens)). **KOLONİ's gate** puts out of the pick
+a candidate that did not finish, changed nothing, or has new failures against the start; the rest are
+ordered by code - an own time-out or failures not checked against the start last, then the score, a
+whole pass with no flag, no flag, the smaller change, the first opened - and the card says KOLONİ's pick
+and why ("KOLONİ's pick: Coder 2, because its change is the smaller"); its buttons are those that
+passed, the pick first. At Full auto a pick with no flag goes on with no card; a flagged one never wins
+alone - the Orchestrator answers the card. Where none passes, Evolve's next round starts (or the work
+kept goes on); else nothing goes in, and the one with the fewest new failures can be held for you. A
+candidate whose work was picked takes no more messages. A candidate's copy no pick
 brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
 [Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
 

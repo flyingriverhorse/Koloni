@@ -57,8 +57,42 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    not know - the suite is slow and none of its tests is related to the change, the run went past the
    end check's wait (*timed out*), or you turned its card down (*not allowed*) - never that they passed.
    A test's name is what the candidate's code printed: it is shown only where it is plain (letters,
-   digits and `_ . - [ ] / :`), quoted and cut - else "(a name held back)". For now the words are only said: who goes on is decided as before, by the score. At Full
-   auto the best score goes on by itself; with no score at all, the card asks at every level. A candidate whose work
+   digits and `_ . - [ ] / :`), quoted and cut - else "(a name held back)".
+
+   **KOLONİ's gate.** A candidate is *out* - never a button, never picked - where it did not finish
+   (stopped or failed), changed nothing, or its tests fail where they passed at the start (*new*
+   failures); the card says so: "Coder 3 is out: it changed nothing". The rest are put in an order,
+   by code, from these facts and the score alone - never from anything a candidate wrote:
+
+   1. a candidate whose own tests timed out in its copy (where they did not at the start - a suite
+      that times out at the start too is slow by itself, and says nothing of anyone), or whose
+      failures could not be checked against the start, goes below the others, whatever its score: a
+      hanger that finishes first leaves the others "the round's test time is used up";
+   2. the higher score (none lowest);
+   3. tests that passed - the whole suite, not *related tests* alone - and no flag: a pass is what the
+      candidate's own code printed, so with a flag it counts as not known;
+   4. no flag over a flag;
+   5. (a judge's word, in a later version);
+   6. the smaller change (code lines, test files not counted);
+   7. the one opened first.
+
+   The card says **KOLONİ's pick** and why, in its own words: "KOLONİ's pick: Coder 2, because Coder
+   is flagged and it is not". The buttons are the candidates that passed, KOLONİ's pick first, then
+   **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
+
+   **At Full auto** there is no card where KOLONİ's pick has no flag: its work goes on, and the step's
+   result in the chat (KOLONİ's word on the card) says who and why. Where every candidate that passed is flagged (or has no
+   evidence), the card comes all the same, and the Orchestrator answers it with its reason - only one
+   of the card's buttons is taken; anything else waits for you.
+
+   **Where none passes**, Evolve with a round left starts the next round from the work as it was (no
+   card), and work kept from an earlier round goes on. Otherwise nothing goes into the project: the
+   card offers **Take nothing in, hold the closest** - the one with the fewest new failures waits for
+   you at [Ready for you](ready.md), the others' copies go - or **Stop**; at Full auto KOLONİ says the
+   first by itself. A candidate whose work was picked takes no more messages ("its work was picked:
+   open a new agent for more"): the work picked does not change after the pick. A candidate that was
+   not opened is said on the card - with its reason where the reason is yours (a model you chose
+   cannot be had, you declined it), else only "Coder 3 was not opened". A candidate whose work
    no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped
    there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
    later turn never takes one of them in for you, not even at Full auto.
