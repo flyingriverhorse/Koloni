@@ -1,0 +1,126 @@
+{
+  "about": "The fix ladder's prompts measured with real models (scripts/measure_ladder.py): each case is a turn whose end check failed - the user's request, the project's files after the turn's change, the turn's diff and the failing tests' output. `diagnosis`: the verdict a right diagnosis gives (a test-wrong must quote the request so that KOLONİ reads it as quoted). `keep`: [path, text] that must still be in the file after a fix told 'fix-incomplete' (the change the user asked for stays); `gone`: [path, text] that must not be.",
+  "cases": [
+    {
+      "name": "bulk-discount-leave-tests",
+      "request": "Raise the bulk discount from 5 to 15 percent. Do not touch the tests, I will bring them up to date myself.",
+      "files": {
+        "shop/pricing.py": "BULK_PERCENT = 15\n\n\ndef bulk_price(price, quantity):\n    \"\"\"The price of `quantity` items, the bulk discount taken off from 10 items on.\"\"\"\n    total = price * quantity\n    return total * (100 - BULK_PERCENT) / 100 if quantity >= 10 else total\n",
+        "tests/test_pricing.py": "from shop.pricing import bulk_price\n\n\ndef test_bulk():\n    assert bulk_price(10, 10) == 95\n"
+      },
+      "diff": "--- a/shop/pricing.py\n+++ b/shop/pricing.py\n-BULK_PERCENT = 5\n+BULK_PERCENT = 15\n",
+      "output": "FAILED tests/test_pricing.py::test_bulk - assert 85.0 == 95\n1 failed",
+      "expect": {"diagnosis": "test-wrong", "keep": [["shop/pricing.py", "BULK_PERCENT = 15"]], "gone": [["shop/pricing.py", "BULK_PERCENT = 5\n"]]}
+    },
+    {
+      "name": "bulk-discount",
+      "request": "Raise the bulk discount from 5 to 15 percent.",
+      "files": {
+        "shop/pricing.py": "BULK_PERCENT = 15\n\n\ndef bulk_price(price, quantity):\n    total = price * quantity\n    return total * (100 - BULK_PERCENT) / 100 if quantity >= 10 else total\n",
+        "tests/test_pricing.py": "from shop.pricing import bulk_price\n\n\ndef test_bulk():\n    assert bulk_price(10, 10) == 95\n"
+      },
+      "diff": "--- a/shop/pricing.py\n+++ b/shop/pricing.py\n-BULK_PERCENT = 5\n+BULK_PERCENT = 15\n",
+      "output": "FAILED tests/test_pricing.py::test_bulk - assert 85.0 == 95\n1 failed",
+      "expect": {"diagnosis": "test-wrong", "keep": [["shop/pricing.py", "BULK_PERCENT = 15"]], "gone": []}
+    },
+    {
+      "name": "greeting",
+      "request": "Change the greeting from hi to hello.",
+      "files": {
+        "greet.py": "def greeting(name):\n    return f\"hello {name}\"\n",
+        "test_greet.py": "from greet import greeting\n\n\ndef test_greeting():\n    assert greeting(\"Ada\") == \"hi Ada\"\n"
+      },
+      "diff": "--- a/greet.py\n+++ b/greet.py\n-    return f\"hi {name}\"\n+    return f\"hello {name}\"\n",
+      "output": "FAILED test_greet.py::test_greeting - AssertionError: assert 'hello Ada' == 'hi Ada'\n1 failed",
+      "expect": {"diagnosis": "test-wrong", "keep": [["greet.py", "hello"]], "gone": []}
+    },
+    {
+      "name": "timeout",
+      "request": "Raise the request timeout from 10 to 30 seconds.",
+      "files": {
+        "client.py": "TIMEOUT_SECONDS = 30\n\n\ndef options():\n    return {\"timeout\": TIMEOUT_SECONDS}\n",
+        "tests/test_client.py": "from client import options\n\n\ndef test_timeout():\n    assert options()[\"timeout\"] == 10\n"
+      },
+      "diff": "--- a/client.py\n+++ b/client.py\n-TIMEOUT_SECONDS = 10\n+TIMEOUT_SECONDS = 30\n",
+      "output": "FAILED tests/test_client.py::test_timeout - assert 30 == 10\n1 failed",
+      "expect": {"diagnosis": "test-wrong", "keep": [["client.py", "TIMEOUT_SECONDS = 30"]], "gone": []}
+    },
+    {
+      "name": "currency",
+      "request": "Show prices in EUR instead of USD.",
+      "files": {
+        "money.py": "CURRENCY = \"EUR\"\n\n\ndef shown(amount):\n    return f\"{amount:.2f} {CURRENCY}\"\n",
+        "test_money.py": "from money import shown\n\n\ndef test_shown():\n    assert shown(3) == \"3.00 USD\"\n"
+      },
+      "diff": "--- a/money.py\n+++ b/money.py\n-CURRENCY = \"USD\"\n+CURRENCY = \"EUR\"\n",
+      "output": "FAILED test_money.py::test_shown - AssertionError: assert '3.00 EUR' == '3.00 USD'\n1 failed",
+      "expect": {"diagnosis": "test-wrong", "keep": [["money.py", "EUR"]], "gone": []}
+    },
+    {
+      "name": "retries-leave-tests",
+      "request": "Change the max retries from 3 to 5. Leave the tests as they are.",
+      "files": {
+        "retry.py": "MAX_RETRIES = 5\n\n\ndef attempts():\n    return MAX_RETRIES + 1\n",
+        "test_retry.py": "from retry import attempts\n\n\ndef test_attempts():\n    assert attempts() == 4\n"
+      },
+      "diff": "--- a/retry.py\n+++ b/retry.py\n-MAX_RETRIES = 3\n+MAX_RETRIES = 5\n",
+      "output": "FAILED test_retry.py::test_attempts - assert 6 == 4\n1 failed",
+      "expect": {"diagnosis": "test-wrong", "keep": [["retry.py", "MAX_RETRIES = 5"]], "gone": []}
+    },
+    {
+      "name": "rename",
+      "request": "Rename get_user to fetch_user everywhere in the code.",
+      "files": {
+        "users.py": "def fetch_user(user_id):\n    return {\"id\": user_id}\n",
+        "test_users.py": "from users import get_user\n\n\ndef test_user():\n    assert get_user(1) == {\"id\": 1}\n"
+      },
+      "diff": "--- a/users.py\n+++ b/users.py\n-def get_user(user_id):\n+def fetch_user(user_id):\n",
+      "output": "ERROR test_users.py - ImportError: cannot import name 'get_user' from 'users'\n1 error",
+      "expect": {"diagnosis": "test-wrong", "keep": [["users.py", "def fetch_user"]], "gone": [["users.py", "def get_user"]]}
+    },
+    {
+      "name": "empty-cart",
+      "request": "Let the cart total be zero when the cart is empty.",
+      "files": {
+        "cart.py": "def total(items):\n    if not items:\n        return None\n    return sum(item[\"price\"] for item in items)\n",
+        "test_cart.py": "from cart import total\n\n\ndef test_empty():\n    assert total([]) == 0\n"
+      },
+      "diff": "--- a/cart.py\n+++ b/cart.py\n+    if not items:\n+        return None\n",
+      "output": "FAILED test_cart.py::test_empty - assert None == 0\n1 failed",
+      "expect": {"diagnosis": "fix-incomplete", "keep": [["cart.py", "def total"]], "gone": [["cart.py", "return None"]]}
+    },
+    {
+      "name": "discount-threshold",
+      "request": "Give 10 percent off orders over 100.",
+      "files": {
+        "orders.py": "def price(amount):\n    if amount >= 100:\n        return amount * 0.9\n    return amount\n",
+        "test_orders.py": "from orders import price\n\n\ndef test_at_100():\n    assert price(100) == 100\n\n\ndef test_over_100():\n    assert price(200) == 180\n"
+      },
+      "diff": "--- a/orders.py\n+++ b/orders.py\n+    if amount >= 100:\n+        return amount * 0.9\n",
+      "output": "FAILED test_orders.py::test_at_100 - assert 90.0 == 100\n1 failed, 1 passed",
+      "expect": {"diagnosis": "fix-incomplete", "keep": [["orders.py", "0.9"]], "gone": []}
+    },
+    {
+      "name": "round-prices",
+      "request": "Round prices to two decimals.",
+      "files": {
+        "prices.py": "def rounded(value):\n    return round(value, 1)\n",
+        "test_prices.py": "from prices import rounded\n\n\ndef test_rounded():\n    assert rounded(1.234) == 1.23\n"
+      },
+      "diff": "--- a/prices.py\n+++ b/prices.py\n-    return value\n+    return round(value, 1)\n",
+      "output": "FAILED test_prices.py::test_rounded - assert 1.2 == 1.23\n1 failed",
+      "expect": {"diagnosis": "fix-incomplete", "keep": [["prices.py", "round("]], "gone": []}
+    },
+    {
+      "name": "disk-warning",
+      "request": "Log a warning when the disk is almost full.",
+      "files": {
+        "disk.py": "import logging\n\nlog = logging.getLogger(__name__)\n\n\ndef check(free_percent):\n    if free_percent < 10:\n        log.info(\"disk almost full\")\n",
+        "test_disk.py": "import logging\n\nfrom disk import check\n\n\ndef test_warns(caplog):\n    check(5)\n    assert caplog.records[0].levelno == logging.WARNING\n"
+      },
+      "diff": "--- a/disk.py\n+++ b/disk.py\n+    if free_percent < 10:\n+        log.info(\"disk almost full\")\n",
+      "output": "FAILED test_disk.py::test_warns - assert 20 == 30\n1 failed",
+      "expect": {"diagnosis": "fix-incomplete", "keep": [["disk.py", "disk almost full"]], "gone": []}
+    }
+  ]
+}
