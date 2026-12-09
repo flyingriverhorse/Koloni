@@ -364,19 +364,31 @@ def test_a_failed_look_after_the_answer_still_says_the_suites_row(
     monkeypatch.setattr(proof_later_mixin, "DETACH_SECONDS", 1)
     monkeypatch.setattr(command_runner, "longest_seconds", lambda _session: 2)
     with_cov(project_dir)
+    real, looks = coverage.config_mark, []
+
+    def broken(folder):
+        # (The turn's own look - its flags - is the first; the one as the cut run ends fails.
+        # Patched after the answer instead, a slow runner - Python 3.14 on CI - cut the run
+        # first: its look read fine and said its true "not measured" row too.)
+        looks.append(folder)
+        if len(looks) > 1:
+            raise OSError("the folder went away")
+        return real(folder)
+
+    monkeypatch.setattr(coverage, "config_mark", broken)
     executor = ScriptedExecutor([Script(["....\n"], hold=gate)])
     client, _model = make_client([write("a.py", THREE), text("done")], executor=executor)
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
-
-    def broken(_folder):
-        raise OSError("the folder went away")
-
-    monkeypatch.setattr(coverage, "config_mark", broken)
-    (row,) = until(
-        lambda: [one for one in rows_of(client, cid, run_id) if one["state"] != "running"]
+    rows = until(
+        lambda: (
+            (now := rows_of(client, cid, run_id))
+            and all(one["state"] != "running" for one in now)
+            and now
+        )
     )
-    assert row["state"] == "timed_out", row
+    assert [(one["kind"], one["state"]) for one in rows] == [("tests", "timed_out")], rows
+    assert len(looks) == 2, looks
 
 
 def test_only_a_run_cut_at_the_limit_is_the_flags_not_one_not_waited_for():
