@@ -240,8 +240,8 @@ lines its end check would run for that change, asked about as the end check asks
 with no card; one the Orchestrator named, on its card once a turn), one run at a time; where that needs
 no card, a failure is run again on the work the round started from, and one that fails there too is not
 held against it. A card
-then lists, for each candidate, its score and KOLONİ's words on it - "Coder (Local): 70 - tests passed:
-2; 1 file, +4 −0" - and asks which candidate's work goes on. "tests not run (…)" is not known, never
+then lists, for each candidate, its score and KOLONİ's words on it - "Coder (Local): 70 - related tests
+passed: 2; 1 file, +4 −0" - and asks which candidate's work goes on. "tests not run (…)" is not known, never
 passed; flags such as *deleted a test* or *changed a test file* are said beside it (see
 [Candidates from the chat](../use/candidates.md#what-happens)). The words are only said for now: the
 score decides, as before. At Full auto the best score goes on by itself. A candidate's copy no pick
