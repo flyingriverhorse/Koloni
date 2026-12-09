@@ -23,6 +23,19 @@ way, and where that ends.
   finds risky on a card (since 0.1.11 the default), or refuses it where you chose **Refuse and go on**.
   It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
   then it runs. Use Full auto only for work you are ready to let run.
+- Since 0.1.12, at Full auto in a chat you watch, the judge also decides an agent's read **outside the
+  project** - a file read, a folder listed or searched - in place of its card. What an agent reads goes
+  to its model's provider, and with web tools on (a GET at Full auto runs unasked) it can leave the
+  machine from there: a file the judge wrongly calls fine can be sent on. The judge sees the path, a
+  search's pattern, your words and the agent's earlier tool calls - never the file, nor why the agent
+  wants it. Secrets by name, your credential folders, KOLONİ's own and the system's places stay never
+  opened; a change outside, where programs keep their data (dot-folders in your home, `AppData`,
+  `~/Library`, `~/.config`, …), another user's home, another project's `.koloni/`, a file holding a key,
+  a folder too wide to judge and a turn nobody watches stay cards
+  ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
+  read outside, Check what I said first, the Orchestrator's answer for you on a card and the
+  candidates' judge read an answer only where it is the JSON object alone: one an answer quotes -
+  planted in a path, a command or a diff - is no verdict.
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.
 
@@ -224,7 +237,14 @@ of these is a wall: a script in the job reaches your repository as you could. Se
   are kept, KOLONİ itself and the system's folders.
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
   KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent.
-- Files outside the project ask on a **Read outside the project?** card.
+- Files outside the project ask on a **Read outside the project?** card. Since 0.1.12, at **Full auto**
+  a read there (a file read, a folder listed or searched) goes to
+  [Full auto's judge](../use/permissions.md#a-read-outside-the-project) instead: its "fine" reads with
+  no card, listed under Decided for you; its "risky", or no answer, is the card. A change there, a
+  command run there, where programs keep their data, another user's home, another project's
+  `.koloni/`, a file that holds a key, a folder too wide to judge (a home folder or one right in it, a
+  drive's root or one right in it, what holds the project) and a CLI's settings stay cards at every
+  level; the places above stay never opened.
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.

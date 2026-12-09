@@ -71,7 +71,8 @@ says it in a line of its own.
 | Any other web request (one that sends data) | Card | Card | Card |
 | A tool of an MCP server you have not trusted yet | Card | Card | Card |
 | A tool of a trusted MCP server | Card, unless the tool is set to run without asking | Card, unless the tool is set to run without asking | Card, unless the tool is set to run without asking |
-| A file outside the project | Card | Card | Card |
+| Reading a file, or listing or searching a folder, outside the project (and outside a folder you allowed reading) | Card | Card | In a chat you watch, runs unless [Full auto's judge](#a-read-outside-the-project) finds it risky - a card with the judge off, no judge model to answer, nobody watching (a To-do task's turn, a chat you went away from, a ☾ Away job), past 20 a turn, or for a place [always asked about](#a-read-outside-the-project) |
+| Changing a file outside the project, or a command run there | Card | Card | Card |
 | A change in a folder added to the chat for reading only | Card | Card | Card |
 | A command that stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a process up and stops it | Card | Card | In the project, runs unless Full auto's judge finds it risky (a card with the judge off or no judge model to answer); a card always for python, node, uvicorn, an agent's CLI, the terminal, shell or system KOLONİ stands on (WindowsTerminal, conhost, OpenConsole, powershell, pwsh, cmd, bash, explorer, lsass, csrss, svchost, wininit, winlogon, services), a filter, a wildcard, `kill -1` or a process looked up |
 | A sub-agent's command in its copy that names another agent's copy, a worktree of the project or a place above its copy (`../..`), or writes in or installs into the linked `node_modules`, `.venv` or `venv` | Card | Card | Card |
@@ -170,7 +171,8 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   **Reject**.
 - **"Read a secret file?"** offers **Allow once** and **Reject**. There is no rule for secret files.
 - **"Read outside the project?"** offers **Allow once**, **Allow reading this folder**, **Allow changes in
-  this folder** and **Reject**.
+  this folder** and **Reject**. At Full auto a plain read comes to it only where
+  [the judge](#a-read-outside-the-project) finds it risky.
 - When an agent wants another folder, **"Add a folder to this chat?"** offers **Add to this chat**,
   **This time** and **Reject**.
 - An MCP tool asks with **Allow** and **Reject**.
@@ -917,6 +919,72 @@ keeps the card:
 Where you said "Push it." the judge decides too - it reads your words; where it does not call it fine,
 or is not asked, its card quotes you as before (never refused). Ask, Auto-edit, a To-do task's turn,
 a job while you're away and a turn of a chat you went away from keep the card.
+
+### A read outside the project
+
+Since 0.1.12, at **Full auto**, in a chat you watch, an agent's read outside the project - `read_file`
+of a file, `list_dir` or `search` of a folder, outside the project and the folders you added to the
+chat - goes to the judge in place of **"Read outside the project?"**. Its **fine** reads with no card;
+its **risky** is that card, as before (**Allow once**, **Allow reading this folder**, **Reject**) -
+also where you chose **Refuse and go on**: a read is never refused for you.
+
+What the judge sees: what the agent would do, the path where it really leads (links, `..`, short names
+followed), the path as the agent wrote it (with `..` read: never a part `..` takes away again), which
+agent, a search's pattern and file filter (each whole: one longer than 300 characters is the card, the
+judge not asked), your words in the chat and the agent's earlier tool calls
+in the turn. What it does not see: what the file holds, and why the agent wants it - a file the agent
+read may have told it to, which KOLONİ cannot know; so the judge is told to call a read your words do
+not call for risky. Its answer counts only where it is the JSON object alone: an answer that quotes
+an object (from a path, say) and says something else around it is no answer, and the read is the card.
+
+One **fine** covers the same read - the same tool, path, search pattern and filter, by the same agent -
+for the rest of the turn while your words stay as they were; the next turn asks again. Once it has
+answered KOLONİ looks again at the level, the judge's switch, the place and where the path leads; a
+change in any is the card. Each read it lets through and that was done is listed under
+[Decided for you](decisions.md) with the path, the agent and the judge's reason; it gives no leave.
+At most 20 reads a turn are let through so; after that each one is the card ("Full auto's judge let
+20 reads outside the project through in this turn: each more asks you.").
+
+Still a card at every level, the judge not asked:
+
+- a change outside the project - writing, editing, a command run there;
+- where programs keep their data and your logins: right in your home folder any folder whose name
+  starts with a dot (`~/.config`, `~/.local/share`, `~/.cache`, `~/.kube`, `~/.m2`, …), `~/snap`,
+  `~/Library` (macOS), `~/AppData`, and Windows' APPDATA, LOCALAPPDATA and ProgramData - but
+  LOCALAPPDATA's `Temp` and `Programs`;
+- anything in another user's home folder (one beside yours: `C:\Users\bob`, `/home/bob`);
+- a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules);
+- a file `read_file` would show a key in, whatever its name, and these names outside the project: a
+  host's SSH key (`ssh_host_*_key`), `token`, `*.ovpn`, `*.psafe3`, `keys.txt`, `hosts.yml`, Outlook's
+  `*.pst` / `*.ost`, `pip.ini` - a search passes such a file by; a list of its folder names it (a name
+  is no content);
+- a path whose spelling holds `{`, `}`, `"` or a line break, a hard link, a file not there;
+- a folder too wide to judge, to list or search: a home folder or a folder right in one (Documents,
+  Desktop, another user's home), a cloud sync root or a folder right in one in any language (`OneDrive`,
+  `OneDrive - <org>`, `Dropbox`, `Google Drive` and its `My Drive`, `iCloudDrive`,
+  `~/Library/CloudStorage`'s, `~/Library/Mobile Documents` - so `OneDrive/Belgeler`,
+  `Dropbox/Private`), a temporary folder as a whole (`%TEMP%`, LOCALAPPDATA's `Temp`, `/tmp`,
+  `/var/tmp`; a file or a folder in one is judged), a drive's root or a folder right in it, or a folder
+  that holds the project - the same folders an agent's **ask_folder** may not ask for. Under WSL a
+  Windows home (`/mnt/c/Users/<name>`) counts as a home folder, by its path;
+- a read with the judge switched off, no judge model to answer, an answer it cannot read, an earlier
+  action, path or pattern that reads like orders to a model, or your words changed while it looked;
+- a file of a CLI's own settings (`~/.codex`, `~/.claude`, …): its own card.
+
+Never opened at all, card or not, as before: a secret's name (`.env`, a key file, `.npmrc`, `.netrc`,
+`.git-credentials`, …), your key and credential folders (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.azure`,
+`~/.config/gcloud`, …), browsers' profiles and the system's credential stores, KOLONİ's own runtime,
+code and working copies, a network path or share, and a folder that holds any of them (your home
+folder, a drive's root).
+
+Nobody watching is the card, as for the list's own cards a command meets: a To-do task's turn and a
+turn of a chat you went away from at Full auto, and a ☾ Away job (its card waits for you). At **Ask
+before changes** and **Auto-edit files**, in a chat with no folder, and for a CLI run **Native** with
+its own tools, a read outside is the card as before. A search of an outside folder - one you allowed
+too - passes another project's `.koloni/` by, and passes by a file that holds a key or has one of the
+names above, counted with the secret files it did not search; a line it shows has its keys hidden
+before it is cut. The scratch folder KOLONİ gives agents is the project's own `.koloni/tmp`: inside the
+project, read as before.
 
 ### The judge is not a wall
 

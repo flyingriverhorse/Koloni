@@ -7808,7 +7808,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read";
             link: components["schemas"]["DecisionLink"];
             /** Options */
             options?: string[] | null;

@@ -24,7 +24,7 @@ class Decision(BaseModel):
 
     id: str  # "<kind>:<record id>"
     at: datetime
-    kind: Literal["answer", "command", "task", "spawn", "noted"]
+    kind: Literal["answer", "command", "task", "spawn", "noted", "read"]
     who: Literal["orchestrator", "judge", "your_words"]
     what: str
     # The question, the command or the task's title.
