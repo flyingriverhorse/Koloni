@@ -188,7 +188,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Recipe**
 : The drawn steps of a piece of work: who does each step, what runs at once, where it loops back
-  and how it ends. Recipes are on the Agents page.
+  and how it ends. Recipes are on the Agents page. Five ready ones are in the list; the others wait
+  under it in **More ready recipes**, each with **Add**. See [Recipes](../agents/recipes.md#making-a-recipe).
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own

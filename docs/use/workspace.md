@@ -128,7 +128,9 @@ agent finished, nothing clashes and the tests it wrote passed. See [Permission l
   the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
   level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it, and
   while you are away only where it is ordinary work. Where one is held, the card says why ("not run:
-  declined on its card - …"); there is no button to run it (since 0.1.11). One that wrote no test has none
+  declined on its card - …"); there is no button to run it (since 0.1.11). Where that card of its own
+  cannot be shown - **Take in** at a recipe's **Ready for you** - the line is not run: the chat says so,
+  and the work's own card takes it without that check ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)). One that wrote no test has none
   to run: "No tests of its own to run before it is added - KOLONİ's check at the turn's end runs every
   test." See [Checked](checked.md#when-the-tests-fail).
 - **Part of it taken**: a card can take some of its files and keep the rest - a file that changed since you
