@@ -5,6 +5,8 @@ the pick card, the strip and the round's note; kept on the row. Who wins does no
 The texts asserted are written out, not imported, so a change of them is seen."""
 
 import json
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -44,6 +46,15 @@ TWO = step(
     call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c1"),
     call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c2"),
 )
+
+
+@pytest.fixture(autouse=True)
+def _this_python_first(monkeypatch):
+    """KOLONİ runs `python -m pytest` in the copies through the shell, as the user's line says:
+    `python` is the one running these tests, which has pytest - on a CI runner the first on PATH
+    is the runner's own, with none (its runs said "it gave no verdict")."""
+    here = str(Path(sys.executable).parent)
+    monkeypatch.setenv("PATH", os.pathsep.join([here, os.environ.get("PATH", "")]))
 
 
 def scripts(first, second, more=()):
