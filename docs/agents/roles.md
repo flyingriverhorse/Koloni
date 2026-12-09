@@ -22,8 +22,9 @@ missing for each. No agent opens it: not by naming it in a message, a recipe ste
 instructions on its panel are your guidance on what matters when it compares; KOLONİ puts them in its
 own request, and the form of the answer stays KOLONİ's. With no model of its own it will be asked on
 Settings' **Judge model**. It arrives with the pick's judge in a later part of this release; until
-then the role is only listed. A role of your own already named Judge (in any case) keeps its name,
-and the built-in Judge is then not added.
+then the role is only listed. A role already named Judge (in any case) - yours or one an agent
+made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
+asks the built-in one.
 
 Two are named for KOLONİ's hive. The **Hive keeper** keeps the To-do list: it turns a goal into
 tasks, each with what makes it done, and puts them in order. The **Scout** keeps watch on the To-do
