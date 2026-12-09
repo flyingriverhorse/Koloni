@@ -20,6 +20,7 @@ from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
+from tests.test_k_paralel import results
 from tests.test_native_agent import _runs_of
 from tests.test_native_agent import native_app as native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
@@ -197,7 +198,7 @@ def test_given_up_inside_its_turn_it_opens_nothing_until_the_answer(
     # Its spawn_agent is refused with why; the question is still the user's.
     until(client, cid, lambda s: ("spawn_agent", "denied") in calls(s), timeout=30)
     snap = now_snap(client, cid)
-    (refused,) = [r["content"][0]["text"] for r in session_app.record()["results"]]
+    (refused,) = [r["content"][0]["text"] for r in results(session_app, 1)]
     assert refused == asks_open.STILL_OPEN
     assert [a["role_name"] for a in snap["agents"]] == ["Lead"]
     (question,) = snap["questions"]
@@ -367,4 +368,6 @@ def test_a_cli_orchestrator_asking_between_a_recipes_rounds_holds_them_till_the_
         client.post(f"/api/runs/{run_id}/cancel", headers=OWN)
     snap = wait_run(client, cid, run_id)
     assert len([a for a in snap["agents"] if a["role_name"] == "Coder"]) == opened
+    if opened == 1:  # (after the answer, the end check still tells it the next step once)
+        assert runs.read_text().split() == ["script", "later", "later"]
     assert snap["questions"][0]["status"] == "answered"
