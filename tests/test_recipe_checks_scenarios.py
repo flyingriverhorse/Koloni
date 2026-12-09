@@ -2457,6 +2457,7 @@ def test_the_kept_work_card_names_a_team_with_no_recipe_whose_own_kept_copy_it_t
     # B-154 (live): the card named Web app alone; Take it in and go on took in Docs' kept copy too. Kept in one
     # turn, as live; or Docs' in a later turn of the same topic; or Docs' kept in the first turn, Docs then run
     # again in a later one (the review, S3: its first copy was named and taken in as the Web app's).
+    from app.agent.merge import keep_turn
     from app.db.models import ConversationTeam, Merge
     from tests.test_chat_teams_scenarios import OWN
     from tests.test_recipe_ends_scenarios import SCRIPTS
@@ -2500,6 +2501,7 @@ def test_the_kept_work_card_names_a_team_with_no_recipe_whose_own_kept_copy_it_t
                         "run_id": between,
                         **({"agents": []} if apart_turn == "ran again then" else {}),
                     }
+                    keep_turn(one)  # (on that turn's record too, as every save of a row is)
             session.commit()
     later = client.post(
         f"/api/conversations/{cid}/messages", headers=OWN, json={"content": "devam et"}

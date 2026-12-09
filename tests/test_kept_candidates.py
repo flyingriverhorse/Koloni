@@ -45,6 +45,8 @@ class Phased:
         async def take(on_delta):
             left = self.phases[self.on]
             result = left.pop(0) if left else text("nothing more")
+            if callable(result):  # (a Gate's held step)
+                return await result(on_delta)
             await on_delta(result.content)
             return result
 
@@ -148,10 +150,13 @@ def kept_cards(snap, run_id):
 
 
 def passes(client, run_id):
-    """The agents the turn's rows opened for a step, as the turn kept them (`Run.teams`)."""
+    """The agents the turn's rows opened for a step, as the turn kept them (`Run.teams`: each
+    entry's `passes`, and those an earlier save of it carried, `step_agents`)."""
     with client.app.state.runner._factory() as session:
         teams = session.get_one(Run, run_id).teams or []
-    return {a for one in teams for p in (one["state"] or {}).get("passes", []) for a in p["agents"]}
+    return {
+        a for one in teams for p in (one["state"] or {}).get("passes", []) for a in p["agents"]
+    } | {a for one in teams for a in one.get("step_agents", [])}
 
 
 def names(snap, ids):
