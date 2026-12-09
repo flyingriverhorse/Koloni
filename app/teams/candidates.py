@@ -42,8 +42,10 @@ library's or `pytest` - which it binds only as `import pytest`, `mark` only as `
 mark`. Nothing in an added statement runs at definition (`_defined_safely`): decorators are marks
 with literal arguments, defaults literals, annotations literals or names, a class's bases `object`,
 an old class of the file or a name from the standard library or pytest, its body methods alike.
-Then the old tests are collected and run as at the start, before anything added runs: pytest runs a
-file's tests in its order, and an added test's body runs after them. So a test changed, removed,
+Then the tests that were there are collected as they were, and an appended test runs after them -
+except where it asks for a module- or session-wide PARAMETRISED fixture an old test also asks for:
+pytest groups tests by such a fixture and may run the appended one before a later old test (a limit
+below). An import's every parent module is read too (`_loads`). So a test changed, removed,
 reordered, redefined, rebound, deleted or decorated, a test put between old ones, a name added to
 an old import line, a method added to an old class, a fixture, `pytestmark`, `from x import *`,
 `from __future__`, an import of a new module, a default or a decorator's argument that is not a
@@ -55,7 +57,10 @@ right only under the test runner - an old test file's own imports run it, and an
 it (`from a import first`) may run its module's `__getattr__` -, or a NEW test file that
 patches the code (no flag reads either; the related run of the old tests does not run a new file);
 a run that does not keep a file's order - pytest-randomly reorders once it is installed, unasked,
-and nothing here reads what is installed: there an appended test may run first;
+and nothing here reads what is installed: there an appended test may run first; an appended test
+that asks for a module- or session-wide parametrised fixture an old test asks for, which pytest
+may run before a later old test (refusing shared fixtures would flag the honest test of such a
+project too);
 and, since the copies are sibling folders a candidate's code can reach, a file planted in another
 candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
 of these wins with no card unless its score is truly higher. A recipe's copy changed under the
@@ -390,12 +395,15 @@ def _old_of(tree: ast.Module, made: frozenset[str]) -> _Old:
 
 
 def _loads(node: ast.Import | ast.ImportFrom, alias: ast.alias) -> list[str]:
-    """The modules an import of `alias` may load: `from a import b` loads `a`, and `a.b` where
-    there is a module of that name."""
-    if isinstance(node, ast.Import):
-        return [alias.name]
-    base = "." * node.level + (node.module or "")
-    return [base, f"{base}.{alias.name}"]
+    """The modules an import of `alias` may load: each dotted prefix, the parents first -
+    `import a.sub.deep` runs `a`, `a.sub` and `a.sub.deep`; `from a.sub import b` those of `a.sub`,
+    and `a.sub.b` where there is a module of that name."""
+    if isinstance(node, ast.ImportFrom) and node.level:  # (the old file's: an added one is refused)
+        base = "." * node.level + (node.module or "")
+        return [base, f"{base}.{alias.name}"]
+    full = alias.name if isinstance(node, ast.Import) else f"{node.module}.{alias.name}"
+    parts = full.split(".")
+    return [".".join(parts[: at + 1]) for at in range(len(parts))]
 
 
 def _bound(alias: ast.alias) -> str:

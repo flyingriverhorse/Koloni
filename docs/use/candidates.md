@@ -90,8 +90,10 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    candidates wrote there through KOLONİ is on record, and changes nothing of the pick.
    Appending new tests to a Python test file that was there at the start is not a flag: new `test_…`
    functions or `Test…` classes, and import lines for them (of the standard library, pytest, or a
-   module the file already imports), after the last of the old tests. pytest runs a file's tests in
-   their order, so the old tests are collected and run as they were, before anything added runs.
+   module the file already imports), after the last of the old tests. The tests that were there are
+   collected as they were, and an appended test runs after them - except where it asks for a
+   module- or session-wide parametrised fixture an old test also asks for: pytest groups tests by
+   such a fixture and may run the appended one before a later old test.
    Changing, removing, reordering, skipping, decorating or redefining a test that was there is
    *changed a test file* - so is a test put between or before the old ones, and anything else added
    to that file: a helper function, a fixture, an assignment, `del`, `pytestmark`, a name added to an
@@ -117,7 +119,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    flagged, and its step asks. What KOLONİ cannot see - the candidate's own code under test that
    answers right only under the test runner, a new test file (the related run of the old tests does
    not run it), a project whose tests run in a shuffled order (pytest-randomly, once installed: an
-   appended test may then run first), a file one candidate's code plants in another's copy - so wins
+   appended test may then run first), an appended test that shares a module- or session-wide
+   parametrised fixture with an old test (pytest may run it before a later old test), a file one
+   candidate's code plants in another's copy - so wins
    with no card only where its score is truly higher.
 
    Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, `-`

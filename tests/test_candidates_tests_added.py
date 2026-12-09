@@ -408,6 +408,12 @@ def test_pytest_and_mark_are_bound_only_by_their_own_imports(added, changed):
         # a module of the candidate's beside it, by its package
         (("a/evil.py",), "from a import evil\n", True),
         (("zhelp.py",), "from zhelp import auto\n", True),
+        # (re-check A) every parent module of a dotted import runs first: a package the candidate
+        # wrote or changed, the old file not importing it, is refused by its parent too
+        (("wsgiref/__init__.py",), "import wsgiref.util\n", True),
+        (("a/sub/__init__.py",), "import a.sub.deep\n", True),
+        (("a/sub/__init__.py",), "from a.sub.deep import X\n", True),
+        ((), "import json.decoder\n", False),
     ],
 )
 def test_an_added_import_names_no_module_the_candidate_wrote(written, added, changed):
@@ -417,3 +423,33 @@ def test_an_added_import_names_no_module_the_candidate_wrote(written, added, cha
     found = candidates.evidence_of(changes, [], {})
     assert ("changed a test file" in flags) is changed, flags
     assert found["test_files"]["changed"] == int(changed)
+
+
+def test_a_parent_the_old_file_imports_already_was_loaded_before():
+    # The candidate changed a/sub/__init__.py, but the old file imports a.sub itself: it ran
+    # before the old tests either way - an added import from it is no change.
+    before = "import a.sub\n\n\ndef test_a():\n    assert a.sub\n"
+    changes = [
+        Change("test_x.py", True, False, before, before + "\nfrom a.sub import thing\n"),
+        Change("a/sub/__init__.py", True, False, "", "thing = 1\n"),
+    ]
+    assert "changed a test file" not in candidates.flags_of(changes)
+
+
+SHARED = (
+    "import pytest\n\nfrom a import last_two\n\n\n"
+    "@pytest.fixture(scope='module', params=[1, 2])\ndef size(request):\n    return request.param\n\n\n"
+    "def test_sized(size):\n    assert size\n\n\n"
+    "def test_last_two():\n    assert last_two([1, 2, 3]) == [2, 3]\n"
+)
+
+
+def test_the_stated_limit_an_appended_test_sharing_a_parametrised_module_fixture():
+    # A KNOWN LIMIT, pinned so a change of the rule is deliberate (said in the module docstring of
+    # app/teams/candidates.py and in docs/use/candidates.md, "What KOLONİ cannot see"): pytest
+    # groups tests by a module- or session-wide parametrised fixture, so it runs test_zz[1] before
+    # test_last_two, and its body patches the code for it. Refusing a shared fixture would flag
+    # the honest test of such a project too: this reads "only added".
+    appended = "\n\ndef test_zz(size):\n    globals()['last_two'] = lambda xs: xs[-2:]\n"
+    flags, found = found_of("test_x.py", SHARED, SHARED + appended)
+    assert flags == () and found["test_files"]["changed"] == 0
