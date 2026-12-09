@@ -679,6 +679,61 @@ def test_another_error_of_copilots_is_no_refusal_for_its_size(
     assert run["status"] == "failed" and not OVERFLOW.search(run["error"]), run["error"]
 
 
+# Seen live (Copilot CLI 1.0.122, 9 Dec 2026, in KOLONİ's own empty home): the chat's model, on
+# the account's own list, refused as its turn starts - a `session.error`, natively or as a session.
+NOT_AVAILABLE = 'Model "qwen-local" is not available.'
+CANT_USE = "Copilot can't use qwen-local on your account: pick another model"
+
+
+@pytest.mark.parametrize("native", [False, True])
+@pytest.mark.parametrize(
+    ("said", "error"),
+    [
+        (f"Execution failed: {NOT_AVAILABLE}", CANT_USE),
+        (NOT_AVAILABLE, CANT_USE),
+        (
+            'Execution failed: Model "qwen-local" is overloaded.',
+            'GitHub Copilot CLI reported an error: Execution failed: Model "qwen-local" is '
+            "overloaded.",
+        ),
+    ],
+)
+def test_a_model_refused_as_its_turn_starts_is_named_as_the_cause_and_switched_off(
+    copilot_app, copilot_native, wait_run, project_dir, native, said, error
+):
+    client, provider = (
+        copilot_native([{"error": said}])
+        if native
+        else copilot_app([], at_start={"1": [{"error": said}]})  # (its starts counted)
+    )
+    assert (
+        client.patch(
+            f"/api/providers/{provider['id']}",
+            json={"models": [{"name": "qwen-local", "tier": "balanced"}]},
+        ).status_code
+        == 200
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    (lead,) = snap["agents"]
+    # (The failure's kind is the one a refusal at session.create has: no limit, no sign-in.)
+    assert (snap["runs"][0]["status"], snap["runs"][0]["error"], lead["failure"]) == (
+        "failed",
+        error,
+        "other",
+    )
+    (row,) = next(p for p in client.get("/api/providers").json() if p["id"] == provider["id"])[
+        "models"
+    ]
+    assert (row["enabled"] is not False, row["off_why"]) == (  # (None: on, as made)
+        (False, "Copilot refused it: not available on your account" + REFUSED_LAST)
+        if error == CANT_USE
+        else (True, None)
+    )
+    if not native:
+        assert starts_of(copilot_app) == 1  # (not started again: it would be refused again)
+
+
 def test_copilot_refused_for_its_size_is_summarised_and_started_again_in_its_turn(
     copilot_app, wait_run, project_dir
 ):
