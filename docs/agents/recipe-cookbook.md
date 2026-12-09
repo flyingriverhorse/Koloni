@@ -1,7 +1,11 @@
 # Recipe cookbook
 
-The ready recipes KOLONİ comes with. Ready recipes cannot be changed; press **Copy it** on the Recipes tab
-to make your own from one. "Review" means the step is done only when it has no findings. An **in** end
+The ready recipes KOLONİ comes with. Five are in the Recipes tab's list from the start: **Feature**,
+**Bugfix**, **Quality check**, **Docs** and **Evolve**. The other nine wait under the list in **More
+ready recipes**: add one there (**Add**) before you pick it ([Making a recipe](recipes.md#making-a-recipe)).
+Ready recipes cannot be changed, but can be deleted and added again
+([Deleting a recipe](recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)); press **Copy it** on
+the Recipes tab to make your own from one. "Review" means the step is done only when it has no findings. An **in** end
 takes the work into the project (on the **Teams' work is ready** card); a **report** end tells you what was
 found. **Agents** is how many agents a run opens, as the Recipes tab counts them: the fewest where no
 review finds a problem, the most where every loop goes back all its rounds. The Orchestrator and what
@@ -23,7 +27,7 @@ KOLONİ's own checks open at the end (a reviewer, the agents of a fix round) com
 | **Spec** | Break it into tasks (Hive keeper) → Write the spec (Spec writer) | — | report | 2–2 |
 | **Analysis** | Analyse the data (Data analyst) → Review the analysis (Reviewer, review) | — | report | 2–2 |
 | **Upkeep** | Update the dependencies (Dependency keeper) → Run the tests (Tester, review) → Find and fix the cause (Debugger, only if a problem was found) | fix → tests, 2 rounds | in | 2–7 |
-| **Evolve** | Try it three ways (3 Coders as candidates, target score 80) | try again, 3 rounds | in | 3–12 |
+| **Evolve** | Try it three ways (Evolve attached: 3 Coders as candidates a round, target score 80) | its own rounds: up to 4 in all | in | 3–12 |
 
 ## Which team runs which
 
@@ -31,7 +35,8 @@ Each ready team has a ready recipe as its default: Web app runs **Feature**, Qua
 and Docs **Docs**. The other ready recipes are no ready team's default since 0.1.10: pick one for a
 team in **Teams for this chat** (**Manual**), or make it a team's **Default recipe** on the Agents
 page - **Bugfix** for a team with a Debugger, a Coder and a Tester, **Spec** for one with the Hive
-keeper and a Spec writer, and so on.
+keeper and a Spec writer, and so on. All but Bugfix and Evolve are added from **More ready recipes**
+first: until then no picker offers them.
 
 In Bugfix the Debugger only shows the bug: it writes a test that fails because of it, runs it and
 reports the failing output, and fixes nothing; the Coder's fix must make that test pass. Its Checks

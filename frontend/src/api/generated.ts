@@ -4586,6 +4586,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recipes/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring Back Ready
+         * @description Add the ready recipes named (none named: each not here) whose name is free, drawn as today;
+         *     422 for a name that is no ready recipe.
+         */
+        post: operations["bring_back_ready_api_recipes_ready_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recipes/{recipe_id}": {
         parameters: {
             query?: never;
@@ -4603,7 +4624,11 @@ export interface paths {
         post?: never;
         /**
          * Delete Recipe
-         * @description Delete a saved recipe; no team or chat keeps it as its recipe.
+         * @description Delete a saved recipe, a ready one too (`bring_back` adds it again); no team or chat keeps
+         *     it as its recipe - a chat's row runs by its team's default, a run under way by its own copy.
+         *     shortcut: a project's New chats' teams and an away night's job still name it and quietly run
+         *     the team's default; say so on the Project page and the night's card once a user is caught out
+         *     by it.
          */
         delete: operations["delete_recipe_api_recipes__recipe_id__delete"];
         options?: never;
@@ -5902,6 +5927,8 @@ export interface components {
             away_minutes: number;
             /** Canary */
             canary: boolean;
+            /** Candidates Most */
+            candidates_most: number;
             /**
              * Check Kinds
              * @default {}
@@ -5915,6 +5942,8 @@ export interface components {
             discussion_budget: number | null;
             /** Disposable Deletes */
             disposable_deletes: boolean;
+            /** Evolve Rounds */
+            evolve_rounds: number;
             /** Fix Rounds */
             fix_rounds: number | null;
             /**
@@ -6024,6 +6053,8 @@ export interface components {
             away_minutes?: number | null;
             /** Canary */
             canary?: boolean | null;
+            /** Candidates Most */
+            candidates_most?: number | null;
             /** Check Kinds */
             check_kinds?: {
                 [key: string]: boolean;
@@ -6034,6 +6065,8 @@ export interface components {
             discussion_budget?: number | null;
             /** Disposable Deletes */
             disposable_deletes?: boolean | null;
+            /** Evolve Rounds */
+            evolve_rounds?: number | null;
             /** Fix Rounds */
             fix_rounds?: number | "until" | null;
             /** Full Auto Judge */
@@ -11249,6 +11282,20 @@ export interface components {
             /** More */
             more: boolean;
         };
+        /** ReadyAdded */
+        ReadyAdded: {
+            /** Added */
+            added: string[];
+            /** Skipped */
+            skipped: {
+                [key: string]: string;
+            };
+        };
+        /** ReadyIn */
+        ReadyIn: {
+            /** Names */
+            names?: string[] | null;
+        };
         /** RecipeAgents */
         RecipeAgents: {
             /** Least */
@@ -11555,6 +11602,11 @@ export interface components {
         RecipesOut: {
             /** Broken */
             broken: string[];
+            /**
+             * Ready Gone
+             * @default []
+             */
+            ready_gone: components["schemas"]["RecipeOut"][];
             /** Recipes */
             recipes: components["schemas"]["RecipeOut"][];
             writer: components["schemas"]["RecipeWriter"];
@@ -20979,6 +21031,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_back_ready_api_recipes_ready_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReadyIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyAdded"];
                 };
             };
             /** @description Validation Error */

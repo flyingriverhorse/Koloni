@@ -15,7 +15,9 @@ Contract:
   project, its folder's `.koloni/recipes/*.json`; "writer" says why "Or write it" cannot ask
   the Lead's model (null: it can).
 - `POST /api/recipes`, `PUT` / `DELETE /api/recipes/{id}`: the user's, from the app's own page.
-  A ready one is neither changed nor deleted (409): it is copied. A name is one recipe's (409).
+  A ready one is never changed (409): it is copied; it may be deleted. A name is one recipe's
+  (409). `POST /api/recipes/ready` brings back each ready one whose name is free
+  (`ready_gone` on the list), drawn as today's catalogue (`app/teams/ready_recipes.json`).
 - Saved only when it holds: a start and an end, every step reached, a round limit on every
   loop, every Who an existing role or team or the Lead. A 422 says what, at which step
   (`detail`: [{"loc", "msg", "at": node id}]).
@@ -31,17 +33,19 @@ import json
 import sys
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, literal_column, select
 
 from app.db import models
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import looked_down
+from app.teams import recipes as kept_recipes
 
 if not hasattr(models, "Recipe"):  # written before the code: skipped until it exists
     pytest.skip("slice 84a is not built yet", allow_module_level=True)
 
 from tests.test_agent_writes import wait_status, write  # noqa: E402
 from tests.test_chat_flow import start_in_mode, text  # noqa: E402
+from tests.test_chat_teams_scenarios import teams_of  # noqa: E402
 from tests.test_outside_folders_scenarios import junction  # noqa: E402
 from tests.test_team import team  # noqa: E402, F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, tiered  # noqa: E402
@@ -108,35 +112,184 @@ def problems(answer):
 # --- ready recipes -------------------------------------------------------------------------------
 
 
-def test_three_ready_recipes_come_first_and_hold(make_client):
+def gone(client) -> list[str]:
+    """The ready recipes More ready recipes offers to add, in the catalogue's order."""
+    return [r["name"] for r in listed(client)["ready_gone"]]
+
+
+# The ready recipes a fresh install does not have (0209), in the catalogue's order.
+OTHERS = [name for name in kept_recipes.READY if name not in kept_recipes.KEPT]
+
+
+def test_the_five_ready_recipes_come_first_and_hold(make_client):
     client, _ = make_client([])
     recipes = listed(client)["recipes"]
-    assert [r["name"] for r in recipes[:3]] == ["Feature", "Bugfix", "Review only"]
-    assert all(r["ready"] and r["project_id"] is None for r in recipes[:3])
+    names = ["Feature", "Bugfix", "Quality check", "Docs", "Evolve"]
+    assert [r["name"] for r in recipes[:6]] == names  # (no other: 0209 keeps the list short)
+    assert all(r["ready"] and r["project_id"] is None for r in recipes[:5])
     feature = recipes[0]["graph"]
     # The spec, the build, its UI review - at most two rounds of fixes - and ask me (T3, 0195: its
     # other three reviews at once were KOLONİ's Checks' work again).
     assert [s["id"] for s in feature["steps"]] == ["spec", "build", "ui"] and not feature["groups"]
     assert [(loop["to"], loop["rounds"]) for loop in feature["loops"]] == [("build", 2)]
     assert [end["then"] for end in feature["ends"]] == ["in"]
-    review_only = recipes[2]["graph"]
-    assert [end["then"] for end in review_only["ends"]] == ["report"]
+    quality = recipes[2]["graph"]
+    assert [end["then"] for end in quality["ends"]] == ["report"]
     # Each one would be saved as it is: it passes the server's own check.
-    for ready in recipes[:3]:
+    for ready in recipes[:5]:
         copy = save(client, f"{ready['name']} copy", ready["graph"])
         assert copy.status_code == 201, copy.text
         assert copy.json()["ready"] is False
 
 
-def test_a_ready_recipe_is_copied_never_changed_or_deleted(make_client):
+def test_a_ready_recipe_is_copied_never_changed_but_may_be_deleted(make_client):
     client, _ = make_client([])
     feature = by_name(client)["Feature"]
     changed = client.put(
         f"/api/recipes/{feature['id']}", json={"name": "Feature", "graph": SMALL}, headers=OWN
     )
     assert changed.status_code == 409 and "copy" in changed.json()["detail"]
-    assert client.delete(f"/api/recipes/{feature['id']}", headers=OWN).status_code == 409
     assert by_name(client)["Feature"]["graph"] == feature["graph"]
+    assert gone(client) == OTHERS
+    assert teams_of(client)["Web app"]["default_recipe_id"] == feature["id"]
+    # Deleted as one of the user's is: from the app's own page, the team that ran by it has none.
+    assert client.delete(f"/api/recipes/{feature['id']}").status_code == 403
+    assert client.delete(f"/api/recipes/{feature['id']}", headers=OWN).status_code == 204
+    assert "Feature" not in by_name(client)
+    assert gone(client) == ["Feature", *OTHERS]
+    assert teams_of(client)["Web app"]["default_recipe_id"] is None
+    assert client.delete(f"/api/recipes/{feature['id']}", headers=OWN).status_code == 404
+
+
+def test_ready_recipes_are_brought_back_drawn_as_today(make_client):
+    client, _ = make_client([])
+    before = by_name(client)
+    for name in ("Evolve", "Docs", "Feature", "Quality check"):
+        assert client.delete(f"/api/recipes/{before[name]['id']}", headers=OWN).status_code == 204
+    # Docs' default chosen again by the user before the ready one is back: it stays theirs.
+    docs = teams_of(client)["Docs"]
+
+    def docs_runs_by(recipe_id):
+        patched = client.patch(
+            f"/api/teams/{docs['id']}", json={"default_recipe_id": recipe_id}, headers=OWN
+        )
+        assert patched.status_code == 200, patched.text
+
+    docs_runs_by(before["Bugfix"]["id"])
+    # (The catalogue's order: the order KOLONİ first made them in.)
+    every = [name for name in kept_recipes.READY if name != "Bugfix"]
+    assert gone(client) == every
+    assert client.post("/api/recipes/ready").status_code == 403
+    # No names: each one not here, the four deleted and the nine a fresh install leaves out.
+    back = client.post("/api/recipes/ready", headers=OWN)
+    assert back.status_code == 200, back.text
+    assert back.json() == {"added": every, "skipped": {}}
+    now = by_name(client)
+    for name in every:
+        assert now[name]["ready"], name
+        assert now[name]["graph"] == before.get(name, now[name])["graph"], name
+    with client.app.state.session_factory() as session:
+        for name in every:
+            row = session.scalars(select(models.Recipe).where(models.Recipe.name == name)).one()
+            assert (row.ready, row.graph) == (True, kept_recipes.READY[name]), name
+    teams = teams_of(client)
+    assert teams["Web app"]["default_recipe_id"] == now["Feature"]["id"]
+    assert teams["Quality"]["default_recipe_id"] == now["Quality check"]["id"]
+    assert teams["Docs"]["default_recipe_id"] == before["Bugfix"]["id"]
+    assert gone(client) == []
+    again = client.post("/api/recipes/ready", headers=OWN)
+    assert (again.status_code, again.json()) == (200, {"added": [], "skipped": {}})
+    assert by_name(client)["Feature"]["id"] == now["Feature"]["id"]
+    # Docs with no default, its ready recipe gone and back: Docs runs by it again.
+    docs_runs_by(None)
+    assert client.delete(f"/api/recipes/{now['Docs']['id']}", headers=OWN).status_code == 204
+    assert client.post("/api/recipes/ready", headers=OWN).json()["added"] == ["Docs"]
+    assert teams_of(client)["Docs"]["default_recipe_id"] == by_name(client)["Docs"]["id"]
+
+
+def test_ready_recipes_are_added_by_name_and_each_one_not_added_is_said(make_client):
+    client, _ = make_client([])
+    offered = {r["name"]: r for r in listed(client)["ready_gone"]}
+    # Each drawn as it would be added, with no id: the list's summary words for it.
+    assert offered["Spec"]["graph"] == kept_recipes.READY["Spec"]
+    assert (offered["Spec"]["id"], offered["Spec"]["ready"]) == ("", True)
+    # (Review only reports what it found and changes nothing.)
+    assert [end["then"] for end in offered["Review only"]["graph"]["ends"]] == ["report"]
+
+    def add(*names):
+        return client.post("/api/recipes/ready", json={"names": list(names)}, headers=OWN)
+
+    assert client.post("/api/recipes/ready", json={"names": ["Spec"]}).status_code == 403
+    one = add("Spec")
+    assert one.json() == {"added": ["Spec"], "skipped": {}}
+    spec = by_name(client)["Spec"]
+    assert (spec["ready"], spec["graph"], spec["agents"]) == (
+        True,
+        offered["Spec"]["graph"],
+        offered["Spec"]["agents"],
+    )
+    assert gone(client) == [name for name in OTHERS if name != "Spec"]
+    several = add("Upkeep", "Spec", "Research", "Upkeep")
+    assert several.json() == {
+        "added": ["Upkeep", "Research"],
+        "skipped": {"Spec": "Spec is here already."},
+    }
+    # A name no ready recipe has: refused, nothing added.
+    unknown = add("Analysis", "Nope")
+    assert unknown.status_code == 422 and "Nope" in unknown.json()["detail"], unknown.text
+    assert "Analysis" in gone(client)
+    # A name longer than any recipe's: refused by the shape, before any lookup.
+    long = add("x" * 61)
+    assert long.status_code == 422 and "recipe's name" in long.text, long.text
+    # One the user's own recipe holds: skipped, and said.
+    assert save(client, "analysis", SMALL).status_code == 201
+    held = add("Analysis")
+    assert held.json() == {
+        "added": [],
+        "skipped": {"Analysis": "Analysis is not added: your own recipe “analysis” has that name."},
+    }
+    assert not by_name(client)["analysis"]["ready"] and "Analysis" not in by_name(client)
+
+
+def test_bring_back_leaves_a_name_that_is_yours(make_client):
+    client, _ = make_client([])
+    evolve = by_name(client)["Evolve"]
+    assert client.delete(f"/api/recipes/{evolve['id']}", headers=OWN).status_code == 204
+    mine = save(client, "evolve", SMALL)
+    assert mine.status_code == 201, mine.text
+    # (Not offered: the name is the user's recipe now.)
+    assert gone(client) == OTHERS
+    # Add all: every other one added, and this one said - the ready ones here already are not.
+    back = client.post("/api/recipes/ready", headers=OWN)
+    said = "Evolve is not added: your own recipe “evolve” has that name."
+    assert (back.status_code, back.json()) == (200, {"added": OTHERS, "skipped": {"Evolve": said}})
+    kept = by_name(client)
+    assert "Evolve" not in kept
+    assert (kept["evolve"]["id"], kept["evolve"]["ready"], kept["evolve"]["graph"]) == (
+        mine.json()["id"],
+        False,
+        SMALL,
+    )
+
+
+def test_the_ready_catalogue_is_what_the_migrations_draw(make_client):
+    # A fresh install's ready recipes, as the migrations made them, are in the catalogue More ready
+    # recipes reads - name, order and graph - and are its five kept; a migration that redraws a
+    # ready recipe, or adds one, changes the catalogue too. The other names are those 0209 takes
+    # out: their graphs are tied to the migrations at 0208 (`test_migration_0209`).
+    client, _ = make_client([])
+    with client.app.state.session_factory() as session:
+        drawn = [
+            (row.name, row.graph)
+            for row in session.scalars(
+                select(models.Recipe)
+                .where(models.Recipe.ready)
+                .order_by(literal_column("recipes.rowid"))
+            )
+        ]
+    assert drawn == [(n, g) for n, g in kept_recipes.READY.items() if n in kept_recipes.KEPT]
+    assert {name for name, _graph in drawn} == set(kept_recipes.KEPT)
+    assert len(OTHERS) == 9
 
 
 # --- the user's recipes --------------------------------------------------------------------------

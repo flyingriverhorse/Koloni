@@ -1581,6 +1581,31 @@ fieldset.choice > label .choice-note,
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* More ready recipes, folded under the list: each ready one not here, its summary, and Add. */
+.recipe-more ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0 0 0 11px; /* (its words in line with the recipe cards' words above) */
+  list-style: none;
+}
+
+.recipe-more li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.recipe-more li > span {
+  display: grid;
+  gap: 2px;
+}
+
+.recipe-more .muted {
+  font-size: var(--text-meta);
+}
+
 .recipe-write {
   display: grid;
   gap: 6px;
@@ -1711,6 +1736,12 @@ fieldset.choice > label .choice-note,
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* While a comb's knob is dragged: the steps that can take it. */
+.recipe-node-drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
 .recipe-node-problem {
   border-color: var(--warn);
 }
@@ -1772,6 +1803,16 @@ fieldset.choice > label .choice-note,
   font-weight: var(--weight-body);
 }
 
+/* A step's Attached row: its Candidates or Evolve as a chip that opens their own panel. */
+button.recipe-attached {
+  justify-self: start;
+  margin-left: 0;
+  padding: 1px 8px;
+  background: none;
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+
 .recipe-loop path {
   stroke: var(--warn);
   stroke-dasharray: 5 4;
@@ -1793,10 +1834,133 @@ fieldset.choice > label .choice-note,
   transform: translate(0, -50%);
 }
 
+/* Where a comb's knob is dropped, a step's left side: unseen, the knob over it. */
+.react-flow__handle.recipe-attach-handle {
+  opacity: 0;
+  transform: translate(0, -50%);
+}
+
 /* A group's fork and join points (B-374): unseen, and never over its way out, which is dragged from. */
 .react-flow__handle.recipe-branch-handle {
   opacity: 0;
   pointer-events: none;
+}
+
+/* Candidates or Evolve left of its step: one cell a candidate, one row a round, the plate with its words, the dashed stem to
+   the knob on the step's left edge. Every colour is the theme's. */
+.recipe-comb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.recipe-comb > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.recipe-cell {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.4;
+}
+
+.recipe-plate {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.3;
+}
+
+.recipe-cell.on,
+.recipe-plate.on {
+  stroke-width: 2;
+}
+
+.recipe-comb-halo {
+  fill: var(--accent-soft);
+  stroke: none;
+}
+
+.recipe-plate-head {
+  fill: var(--accent);
+  font-size: var(--text-note);
+  font-weight: var(--weight-title);
+}
+
+.recipe-plate-line {
+  fill: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.recipe-stem {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.recipe-comb-warned .recipe-cell,
+.recipe-comb-warned .recipe-plate {
+  stroke: var(--warn);
+  stroke-dasharray: 3 2;
+}
+
+.recipe-comb-warned .recipe-plate-head,
+.recipe-comb-warned .recipe-plate-last {
+  fill: var(--warn);
+}
+
+.recipe-comb-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.recipe-comb-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.recipe-comb-off {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: var(--text-kicker);
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The knob, half over the step's edge: the stem ends on it. */
+.react-flow__handle.recipe-knob {
+  width: 9px;
+  height: 9px;
+  min-width: 0;
+  min-height: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.recipe-comb-chosen .react-flow__handle.recipe-knob {
+  width: 12px;
+  height: 12px;
+  background: var(--accent-fill);
+}
+
+.react-flow__handle.recipe-knob:hover {
+  box-shadow: 0 0 0 5px var(--accent-soft);
 }
 
 .role-panel.recipe-panel {

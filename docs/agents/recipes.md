@@ -22,9 +22,39 @@ Recipes are on the Agents page, tab **Recipes**.
   model it tried, each with why, and how to fix it ("No model answered: Local · qwen3 (not
   running). Start Local on the Models page, give a model a tier there, or pick a model in the
   chat."). The model draws the recipe in the editor; nothing is saved until you save it.
+  The sentence may ask for [Candidates or Evolve](#candidates) on a step ("Coder, then Reviewer; let
+  3 coders try it and keep the best", "evolve the code until it scores 90"): they are drawn only when
+  asked, on the step that does the work, with the usual numbers where the sentence gives none.
 
-The ready recipes include Feature, Bugfix, Review only, Integration, Quality check, Model change,
-Pipeline change, Infra change, Docs, Research, Spec, Analysis, Upkeep and Evolve.
+The list starts with five ready recipes: Feature, Bugfix, Quality check, Docs and Evolve. Nine more
+wait folded under the list, in **More ready recipes (9)**: Review only, Integration, Model change,
+Pipeline change, Infra change, Research, Spec, Analysis and Upkeep. Open it: each shows its steps and
+how many agents it opens, as the list does, with **Add** beside it; **Add all** at its foot adds every
+one. "Added: Spec." says what came; an added recipe is a ready one like the five - copied, never
+changed, deleted again if you like. The [Recipe cookbook](recipe-cookbook.md) describes all fourteen.
+An install upgraded to 0.1.12 keeps any of the nine that a team, a chat, a project or an away night
+names, or that is no longer as KOLONİ made it ([Upgrade notes](../reference/upgrade-notes.md)).
+
+## Deleting a recipe, and bringing the ready ones back
+
+Every saved recipe has **Delete** over the board - a ready one, one of yours, and a folder's. It asks
+again first, naming what goes with it: "Delete Feature? Web app will have no default recipe. You can
+add it again from More ready recipes." (a folder's: "Its file in .koloni/recipes goes too."). Press **Delete
+recipe**, or **Cancel**. A recipe in use is deleted all the same:
+
+- a team that ran by it by default has no default recipe - its lead splits the work itself until you
+  give it another;
+- a chat that picked it runs that team by the team's default recipe from then on;
+- a project's new chats, and an away night's job, that named it run that team by its default recipe too;
+- a turn already running by it finishes by the recipe as it started;
+- a chat that ran by it still shows what ran, its steps and agents, on its turns.
+
+A ready recipe still cannot be changed (copy it), but it can be deleted. A deleted one joins the
+others in **More ready recipes** under the list - one you deleted and one you never had are the same
+there. **Add** puts it back, drawn as today's KOLONİ draws it, and gives Web app, Quality and Docs their
+own default again (Feature, Quality check, Docs) where they have none. It never changes a recipe that
+is there: where one of your own recipes has a ready recipe's name, that ready one is not offered, and
+**Add all** says so ("Evolve is not added: your own recipe “evolve” has that name.").
 
 Each recipe in the list, and in the chat's recipe picker, says how many agents a run of it opens,
 counted from its drawing: "Feature · 3–7 agents" - the fewest where no review finds a problem (a
@@ -36,15 +66,17 @@ one-step recipe says "1 agent", and a turn of it may open several more.
 
 ## The parts of a recipe
 
-The toolbar adds parts to the drawing: **+ Step**, **+ All at once**, **+ Loop back** and **+ Ask me**. **Tidy up** lays the drawing out again.
+The toolbar adds parts to the drawing: **+ Step**, **+ All at once**, **+ Candidates**, **+ Evolve**, **+ Loop back** and **+ Ask me**. **+ Candidates** and **+ Evolve** attach to the chosen step ([Candidates](#candidates)). **Tidy up** lays the drawing out again.
 
 **A step** says who does it:
 
 - **The Orchestrator picks**;
 - **The team's experts**;
 - **A role**, with **At most** 1 to 5 agents;
-- **Candidates (the best one goes on)** (see below);
 - **A team's stages**.
+
+A step of one role can have [Candidates or Evolve](#candidates) attached to it. Its **Who** then lists
+the roles only, and another role keeps how many and their models.
 
 A step can also have **Done when**, **Only if the step before found a problem**, **If it fails**
 (ask me or stop), and **Ask me to approve its work before it goes on**. That last one gives a card with
@@ -106,7 +138,8 @@ problem now always runs: a group runs on no condition.
 Every recipe ends in a **Checks** step 🔒: what KOLONİ checks before the recipe's work is done
 ([What KOLONİ checked](../use/checked.md)). It stands between the step(s) that lead to the end and
 the end itself ("Ask me, then in", "Take in", "Tell me"): the arrows go last step → Checks → end,
-one Checks step before all of the ends, and it moves with them when you add or move a step. It cannot be
+one Checks step before all of the ends, and it moves with them when you add or move a step (an end
+no arrow comes to yet is drawn under it too, where the recipe will end). It cannot be
 removed or dragged. KOLONİ runs its checks first, on the work in the recipe's copy, and only then asks
 **Ready for you**: a fix round sends the recipe back to work, and work whose tests still fail after
 the rounds is never offered nor taken in.
@@ -154,6 +187,12 @@ recipe kept in the folder travels with the project, but only recipes kept in KOL
 The team works in one working copy, step by step, following the drawing. When the work reaches its
 end, the **Teams' work is ready** card asks whether to take it into the project: **Take in**,
 **Fix the findings** or **Ask for changes**. See [Ready and approval cards](../use/ready.md).
+Below Full auto, where the work wrote tests of its own and the project's test command is one the
+Orchestrator named, not yours, that command is not run after **Take in** - it runs only on a card of its
+own, and none can be shown there (at Full auto too, where its judge would ask): the chat says so, and the
+work waits on its own card ("not run: … - and no card can be shown here: make it your own test command on
+the project map …"), where **Take in** takes it without that check. To have it run, write it as your own
+test command on the project map (Project page › Tests and git).
 
 At **Full auto**, the work is taken in without the card, unless a team failed or a check was skipped.
 
@@ -163,15 +202,47 @@ At **Full auto**, the work is taken in without the card, unless a team failed or
 
 ## Candidates
 
-A step whose **Who** is **Candidates (the best one goes on)** gives the same job to 2 to 5 agents.
-Each works in its own working copy. For their models choose **Auto, the Orchestrator picks**, **Same model** or
-**I pick each**.
+**Candidates** give a step's job to 2 to 5 agents of its role, each in its own working copy; the best
+one's work goes on. **Evolve** is Candidates round after round: each round's best is kept until a later
+one beats it. Both are attached to a step - the step stays a plain step of its role.
+
+Choose a step and press **+ Candidates** or **+ Evolve** in the toolbar. It is drawn left of its step as
+a comb: one cell a candidate, one row a round, and a plate with its words ("Candidates · 3 candidates ·
+best one goes on", "Evolve · 3 candidates a round · up to 4 rounds · target 80"). A new Candidates has 2
+candidates; a new Evolve has 3, a target of 80 and the rounds of Settings' **Evolve rounds**
+([Settings](../settings.md)).
+
+![The ready Evolve in the editor: its step Try it three ways with Evolve attached, drawn left of it as a comb of 3 cells across and 4 rows with its plate "Evolve, 3 candidates a round, up to 4 rounds, target 80"; the comb chosen, and its panel on the right with How many, Models, Rounds (up to 4 rounds, as in Settings), Target 80 (only with a measure command) and On step](../images/recipe-evolve-attached.png)
+
+Click the comb (or the step's **Attached** row) to open its panel:
+
+- **How many**: 2 to 5 candidates;
+- **Models**: **Auto, the Orchestrator picks**, **Same model** or **I pick each** (a provider and model for each);
+- Evolve only: **Rounds**, up to 2 to 6 rounds in all, the first one too ("as in Settings" where it is
+  Settings' number), and **Target** (0 to 100; empty: every round runs);
+- **On step**: move it to another step;
+- **Take it off**: the step is a plain step of its role again.
+
+To move it, drag the knob at the end of its stem onto another step, or choose the step in **On step**.
+To take it off, press **✕** on the chosen comb, **Delete** on it, or **Take it off** in its panel.
+
+A step cannot take one, and the tool says why, where:
+
+- it is not one role's (choose its role in **Who** first);
+- it only checks (**Done when** no finding is left): attach it to the step that does the work;
+- it has one already, or it loops back to itself;
+- for Evolve, it is in an **All at once** group (its rounds go round on their own), or it loops back already;
+- for Candidates in a group, the group has one already, or goes on once the first branch is done.
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
 a command whose last line of output is a number from 0 to 100. A card then lists the scores and asks
 which candidate's work goes on. At Full auto the best score goes on by itself.
 
-With a **Target** (0 to 100) and a loop, the step is tried again while the best score is below the
-target, and a new result replaces the kept one only if it scores higher. The ready recipe **Evolve**
-works this way: three Coders try the job, each their own way. With no measure command there is no
-score to compare, so the step runs one round only, and its card says so.
+An Evolve tries again while the best score is below its target, and a new result replaces the kept one
+only if it scores higher. The ready recipe **Evolve** works this way: three Coders try the job, each their
+own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
+only, and its card says so.
+
+A recipe made before this opens the same way: a step of candidates shows its comb, and one that went
+round itself shows an Evolve. Nothing in a recipe or its file changes: Evolve is still kept as a step of
+candidates with a loop to itself ([Formats](../reference/formats.md)).

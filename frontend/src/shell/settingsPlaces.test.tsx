@@ -190,6 +190,8 @@ const WHERE: [string | RegExp, string][] = [
   ['Sub-agent levels', 'Limits and money'], // under More limits
   ['Sub-agents per request', 'Limits and money'], // under More limits
   ['A discussion’s tokens, at most', 'Limits and money'], // under More limits
+  ['Candidates at most', 'Limits and money'], // under More limits
+  ['Evolve rounds', 'Limits and money'], // under More limits
   ['Stuck after this many minutes with no progress', 'Limits and money'], // under More limits; # The app › Agents
   ['An unattended turn runs at most (hours)', 'Limits and money'], // under More limits; # The app › Agents
   ['Steps an agent may take', 'Limits and money'], // under More limits; # The app › Agents

@@ -82,6 +82,8 @@ export type RecipeStep = Schemas['RecipeStep']
 export type CandidateModel = Schemas['CandidateModel']
 /** The recipes, the folder's files that are not read, and why "Or write it" cannot ask now (null: it can). */
 export type Recipes = Schemas['RecipesOut']
+/** The ready recipes added by More ready recipes, and each asked for that was not, with why in a sentence. */
+export type ReadyAdded = Schemas['ReadyAdded']
 /** A model's draft of a recipe, saved nowhere. */
 export type RecipeDraft = Schemas['RecipeDraftOut']
 /** What the Agents page draws from the record: each role's last agent, and who is at work. */

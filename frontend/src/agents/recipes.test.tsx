@@ -11,6 +11,7 @@ import {
   CHECKS as CHECKS_STEP,
   changeStep,
   checksLine,
+  combId,
   connect,
   emptyGraph,
   lastParts,
@@ -84,13 +85,14 @@ const FEATURE: Recipe = {
     loops: [{ from: 'g', to: 'build', rounds: 2 }],
   },
 }
-const list: Recipes = { recipes: [FEATURE], broken: [], writer: { why: null } }
+const list: Recipes = { recipes: [FEATURE], ready_gone: [], broken: [], writer: { why: null } }
 
 function actions(more: Partial<RecipeActions> = {}): RecipeActions {
   return {
     recipes: vi.fn().mockResolvedValue(list),
     saveRecipe: vi.fn(async (_recipe, body) => ({ id: 'mine', ready: false, project_id: null, file: null, ...body })),
     deleteRecipe: vi.fn().mockResolvedValue(undefined),
+    bringBackRecipes: vi.fn().mockResolvedValue([]),
     draftRecipe: vi.fn(),
     ...more,
   }
@@ -102,6 +104,7 @@ const draw = (given = actions(), shown: Recipes = list) => {
 }
 const part = (name: RegExp) => screen.getByRole('button', { name })
 const panel = () => screen.getByRole('complementary', { name: /^Recipe part / })
+const attached = () => screen.getByRole('complementary', { name: /^(Candidates|Evolve) on / })
 
 // --- the drawing, as the board changes it -----------------------------------------------------------------------------------------
 
@@ -516,15 +519,16 @@ test('K-rol-cogul: a role’s step draws at most 1 to 5 of it, said on its card;
   expect(part(/^Build it/)).not.toHaveTextContent('up to')
 })
 
-test('K-evrim: a step of candidates of a role, 2 to 5 of them, said on its card and saved so', async () => {
+test('K-evrim: + Candidates attaches 2 to 5 of the step’s role, said on its card and saved so', async () => {
   const given = draw()
   fireEvent.click(screen.getByRole('button', { name: '+ Draw a new recipe' }))
   fireEvent.click(part(/^Your message/))
   fireEvent.click(screen.getByRole('button', { name: '+ Step' }))
   fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: 'Build it' } })
-  expect(within(panel()).queryByLabelText('At most candidates')).toBeNull()
-  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'candidates:Coder' } })
-  const most = within(panel()).getByRole('combobox', { name: 'At most candidates' })
+  expect(screen.getByRole('button', { name: '+ Candidates' })).toBeDisabled()
+  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'role:Coder' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ Candidates' }))
+  const most = within(attached()).getByRole('combobox', { name: 'How many candidates' })
   expect(most).toHaveValue('2')
   expect(
     within(most)
@@ -532,47 +536,46 @@ test('K-evrim: a step of candidates of a role, 2 to 5 of them, said on its card 
       .map(one => one.textContent),
   ).toEqual(['2 candidates', '3 candidates', '4 candidates', '5 candidates'])
   fireEvent.change(most, { target: { value: '3' } })
-  expect(part(/^Build it/)).toHaveTextContent('Candidates')
-  expect(part(/^Build it/)).toHaveTextContent('Coder ×3')
-  expect(within(panel()).queryByLabelText('At most of its role')).toBeNull()
+  expect(part(/^Candidates on Build it: 3 candidates, best one goes on$/)).toBeInTheDocument()
+  // (With it chosen, a new part hangs after its step.)
   fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(part(/^Build it/))
+  expect(within(panel()).queryByLabelText('At most of its role')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
   await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
   const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
   expect(body.graph.steps[0].who).toEqual({ candidates: 'Coder', most: 3, models: 'auto' })
+  expect(body.graph.arrows).toEqual([
+    { from: 'start', to: 's1' },
+    { from: 's1', to: 'end1' },
+  ])
 })
 
-test('K-evrim: a step of candidates has a target and may go round again itself; no other step may', async () => {
+test('K-evrim: + Evolve has its rounds in all and a target; no other step goes round itself', async () => {
   const given = draw()
   fireEvent.click(screen.getByRole('button', { name: '+ Draw a new recipe' }))
   fireEvent.click(part(/^Your message/))
   fireEvent.click(screen.getByRole('button', { name: '+ Step' }))
   fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: 'Build it' } })
   fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'role:Coder' } })
-  const loops = () =>
+  expect(
     within(within(panel()).getByLabelText('Loops back to'))
       .getAllByRole('option')
-      .map(one => one.textContent)
-  expect(loops()).not.toContain('round again, from the picked one’s work')
+      .map(one => one.textContent),
+  ).toEqual(['no loop'])
   expect(within(panel()).queryByLabelText('Target score')).toBeNull()
-  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'candidates:Coder' } })
-  expect(loops()).toContain('round again, from the picked one’s work')
-  fireEvent.change(within(panel()).getByLabelText('Target score'), { target: { value: '80' } })
-  const id = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls.length
-  fireEvent.change(within(panel()).getByLabelText('Loops back to'), {
-    target: {
-      value: within(within(panel()).getByLabelText('Loops back to'))
-        .getByText('round again, from the picked one’s work')
-        .getAttribute('value'),
-    },
-  })
-  fireEvent.change(within(panel()).getByRole('combobox', { name: 'At most' }), { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ Evolve' }))
+  expect(within(attached()).getByLabelText('Target score')).toHaveValue(80)
+  fireEvent.change(within(attached()).getByLabelText('Target score'), { target: { value: '85' } })
+  fireEvent.change(within(attached()).getByRole('combobox', { name: 'Rounds' }), { target: { value: '4' } })
   fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(part(/^Build it/))
+  expect(within(panel()).queryByLabelText('Loops back to')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
-  await waitFor(() => expect((given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls.length).toBe(id + 1))
-  const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[id]
+  await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
+  const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
   const build = body.graph.steps[0]
-  expect(build.who).toEqual({ candidates: 'Coder', most: 2, target: 80, models: 'auto' })
+  expect(build.who).toEqual({ candidates: 'Coder', most: 3, target: 85, models: 'auto' })
   expect(body.graph.loops).toEqual([{ from: build.id, to: build.id, rounds: 3 }])
 })
 
@@ -601,17 +604,18 @@ test('K-evrim-model: the candidates’ models are the Lead’s, the same, or you
   fireEvent.click(screen.getByRole('button', { name: '+ Step' }))
   fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: 'Build it' } })
   expect(within(panel()).queryByRole('combobox', { name: 'Models' })).toBeNull()
-  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'candidates:Coder' } })
-  const how = within(panel()).getByRole('combobox', { name: 'Models' })
+  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'role:Coder' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ Candidates' }))
+  const how = within(attached()).getByRole('combobox', { name: 'Models' })
   expect(how).toHaveValue('auto')
   expect(
     within(how)
       .getAllByRole('option')
       .map(one => one.textContent),
   ).toEqual(['Auto, the Orchestrator picks', 'Same model', 'I pick each'])
-  expect(within(panel()).queryByRole('group', { name: 'Each candidate’s model' })).toBeNull()
+  expect(within(attached()).queryByRole('group', { name: 'Each candidate’s model' })).toBeNull()
   fireEvent.change(how, { target: { value: 'each' } })
-  const each = () => within(panel()).getByRole('group', { name: 'Each candidate’s model' })
+  const each = () => within(attached()).getByRole('group', { name: 'Each candidate’s model' })
   // One picker each, its providers those agents may use; its models suggested by the provider's list.
   const first = within(each()).getByRole('combobox', { name: 'Candidate 1’s provider' })
   expect(
@@ -626,11 +630,15 @@ test('K-evrim-model: the candidates’ models are the Lead’s, the same, or you
   fireEvent.change(within(each()).getByRole('combobox', { name: 'Candidate 2’s provider' }), {
     target: { value: 'local' },
   })
-  // Up to as many as it takes: one past "At most" is cut as it goes down.
+  // Up to as many as it takes: one past "How many" is cut as it goes down.
   expect(within(each()).queryByRole('button', { name: '+ Candidate 3' })).toBeNull()
-  fireEvent.change(within(panel()).getByRole('combobox', { name: 'At most candidates' }), { target: { value: '3' } })
+  fireEvent.change(within(attached()).getByRole('combobox', { name: 'How many candidates' }), {
+    target: { value: '3' },
+  })
   fireEvent.click(within(each()).getByRole('button', { name: '+ Candidate 3' }))
-  fireEvent.change(within(panel()).getByRole('combobox', { name: 'At most candidates' }), { target: { value: '2' } })
+  fireEvent.change(within(attached()).getByRole('combobox', { name: 'How many candidates' }), {
+    target: { value: '2' },
+  })
   expect(within(each()).queryByLabelText('Candidate 3’s model')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
@@ -645,8 +653,9 @@ test('K-evrim-model: the candidates’ models are the Lead’s, the same, or you
     ],
   })
   fireEvent.click(part(/^Build it/))
-  fireEvent.change(within(panel()).getByRole('combobox', { name: 'Models' }), { target: { value: 'same' } })
-  expect(within(panel()).queryByRole('group', { name: 'Each candidate’s model' })).toBeNull()
+  fireEvent.click(within(panel()).getByRole('button', { name: /^Candidates · / }))
+  fireEvent.change(within(attached()).getByRole('combobox', { name: 'Models' }), { target: { value: 'same' } })
+  expect(within(attached()).queryByRole('group', { name: 'Each candidate’s model' })).toBeNull()
 })
 
 test('a part’s panel: If it fails, Ask me to approve, a candidate’s model taken off, a step removed, how it ends - saved as drawn', async () => {
@@ -670,9 +679,10 @@ test('a part’s panel: If it fails, Ask me to approve, a candidate’s model ta
   fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: 'Build it' } })
   fireEvent.change(within(panel()).getByLabelText('If it fails'), { target: { value: 'stop' } })
   fireEvent.click(within(panel()).getByRole('checkbox', { name: 'Ask me to approve its work before it goes on' }))
-  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'candidates:Coder' } })
-  fireEvent.change(within(panel()).getByRole('combobox', { name: 'Models' }), { target: { value: 'each' } })
-  const each = () => within(panel()).getByRole('group', { name: 'Each candidate’s model' })
+  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'role:Coder' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ Candidates' }))
+  fireEvent.change(within(attached()).getByRole('combobox', { name: 'Models' }), { target: { value: 'each' } })
+  const each = () => within(attached()).getByRole('group', { name: 'Each candidate’s model' })
   expect(within(each()).queryByRole('button', { name: 'Remove candidate 1’s model' })).toBeNull()
   fireEvent.click(within(each()).getByRole('button', { name: '+ Candidate 2' }))
   fireEvent.click(within(each()).getByRole('button', { name: 'Remove candidate 2’s model' }))
@@ -728,9 +738,10 @@ test('B-388: I pick each offers no provider whose agent of the role works in the
   fireEvent.click(screen.getByRole('button', { name: '+ Draw a new recipe' }))
   fireEvent.click(part(/^Your message/))
   fireEvent.click(screen.getByRole('button', { name: '+ Step' }))
-  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'candidates:Coder' } })
-  fireEvent.change(within(panel()).getByRole('combobox', { name: 'Models' }), { target: { value: 'each' } })
-  const first = within(panel()).getByRole('combobox', { name: 'Candidate 1’s provider' })
+  fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'role:Coder' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ Candidates' }))
+  fireEvent.change(within(attached()).getByRole('combobox', { name: 'Models' }), { target: { value: 'each' } })
+  const first = within(attached()).getByRole('combobox', { name: 'Candidate 1’s provider' })
   expect(first).toHaveValue('local') // (the first that can run in a copy)
   const [agy, local] = within(first).getAllByRole('option') as HTMLOptionElement[]
   expect([agy.textContent, agy.disabled]).toEqual(['agy (can’t run in a recipe’s copy)', true])
@@ -793,12 +804,12 @@ test('steps at the same time: a group from the toolbar, a step moved into it fro
   expect(within(panel()).getByLabelText('At the same time as')).toHaveDisplayValue('no: on its own')
 })
 
-test('a recipe of yours is deleted only once you say so again: a team that ran by it has no default then', async () => {
+test('a recipe of yours is deleted only once you say so again', async () => {
   const mine: Recipe = { ...FEATURE, id: 'mine', name: 'Mine', ready: false }
   const given = draw(actions(), { ...list, recipes: [FEATURE, mine] })
   fireEvent.click(screen.getByRole('button', { name: /^Mine/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-  expect(screen.getByText(/Delete Mine\? A team that runs by it will have no default recipe/)).toBeVisible()
+  expect(screen.getByText('Delete Mine?')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(given.deleteRecipe).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -966,7 +977,7 @@ test('a list not read says why, with nothing drawn and no part; with nothing to 
   expect(screen.getByRole('button', { name: 'Save recipe' })).toBeDisabled()
 })
 
-test('whose each recipe is; a ready one says so with no Delete; its copy may be kept in the folder and its Loop back waits for a part before; a folder’s says its file goes; Make it a recipe waits', async () => {
+test('whose each recipe is; a ready one says so, with Delete but no Save; its copy may be kept in the folder and its Loop back waits for a part before; a folder’s says its file goes; Make it a recipe waits', async () => {
   // (How many agents a run opens, as the server counted the drawing: the fewest–the most; none where it could not count.)
   const ready: Recipe = { ...FEATURE, agents: { least: 3, most: 9 } }
   const mine: Recipe = { ...FEATURE, id: 'mine', name: 'Mine', ready: false, agents: { least: 1, most: 1 } }
@@ -996,6 +1007,7 @@ test('whose each recipe is; a ready one says so with no Delete; its copy may be 
       teams={teams}
       list={{
         recipes: [ready, mine, folder],
+        ready_gone: [],
         broken: ['bad.json: not a recipe'],
         writer: { why: null, asks: 'Balanced: Fast · deep' },
       }}
@@ -1021,7 +1033,9 @@ test('whose each recipe is; a ready one says so with no Delete; its copy may be 
     ),
   ).toHaveClass('muted', 'recipe-note')
   expect(screen.getByRole('status')).toHaveTextContent(/^A ready recipe: copy it to change it\.$/)
-  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Save recipe' })).toBeNull()
+  expect(screen.getByLabelText('Recipe’s name')).toBeDisabled()
   expect(screen.queryByLabelText('Where it is kept')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Copy it' }))
   expect(screen.getByRole('status')).toHaveTextContent(/^A copy of a ready recipe: yours to change\.$/)
@@ -1275,4 +1289,176 @@ test('k-sira-016: a saved recipe is drawn the new way - its arrow to the end goe
   // (the saved arrow g → end is drawn through the Checks step, not as its own line)
   expect(document.querySelector('.react-flow__edge[data-id="a2"]')).toBeNull()
   expect(document.querySelector('.react-flow__edge[data-id="a1"]')).not.toBeNull()
+})
+
+// k-tahta-ust-uste: the Checks step was drawn on an end not joined yet (a new recipe, "+ Ask me" with nothing chosen) ---------------
+
+/** The board's parts that are drawn on one another, as "a/b" pairs - a step's comb a part too; a group's steps and combs among
+ * themselves, placed inside it (and a comb out of its group, "comb/group"). */
+function onEachOther(graph: RecipeGraph): string[] {
+  const places = boardPlaces(graph)
+  const combs = (steps: RecipeGraph['steps']) => steps.map(one => combId(one.id)).filter(id => places[id])
+  const ids = [
+    START,
+    ...graph.steps.filter(one => !one.group).map(one => one.id),
+    ...graph.groups.map(one => one.id),
+    ...graph.ends.map(one => one.id),
+    CHECKS_STEP,
+    ...combs(graph.steps.filter(one => !one.group)),
+  ]
+  const meet = (a: (typeof places)[string], b: (typeof places)[string]) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  const pairs = (list: string[]) =>
+    list.flatMap((a, at) =>
+      list
+        .slice(at + 1)
+        .filter(b => meet(places[a], places[b]))
+        .map(b => `${a}/${b}`),
+    )
+  return [
+    ...pairs(ids),
+    ...graph.groups.flatMap(group => {
+      const inside = graph.steps.filter(one => one.group === group.id)
+      const box = places[group.id]
+      const out = combs(inside).filter(id => places[id].x < 0 || places[id].x + places[id].w > box.w)
+      // (Each comb where React Flow draws a group's child: kept inside the group, even over its step.)
+      for (const id of combs(inside))
+        places[id] = {
+          ...places[id],
+          x: Math.min(Math.max(places[id].x, 0), box.w - places[id].w),
+          y: Math.min(Math.max(places[id].y, 0), box.h - places[id].h),
+        }
+      return [...pairs([...inside.map(one => one.id), ...combs(inside)]), ...out.map(id => `${id}/${group.id}`)]
+    }),
+  ]
+}
+
+const FIVE = { candidates: 'Coder', most: 5, models: 'auto' as const }
+/** Every step with the widest comb (Candidates 5), or the tallest (Evolve 5 × 6; a group's step Candidates 5: none in a group). */
+const combed = (graph: RecipeGraph, tall: boolean): RecipeGraph => ({
+  ...graph,
+  steps: graph.steps.map(one => ({ ...one, who: FIVE })),
+  loops: [
+    ...graph.loops,
+    ...(tall ? graph.steps.filter(one => !one.group).map(one => ({ from: one.id, to: one.id, rounds: 5 })) : []),
+  ],
+})
+
+/** A side branch that goes on to the step the start leads to: that step is the last part, the branch's parts lower than it. */
+function lowerThanTheLast(): Record<string, RecipeGraph> {
+  const [one, last] = addStep(emptyGraph(), START)
+  const [two, side] = addStep(one, START)
+  const [three, more] = addStep(two, side)
+  const [four, most] = addStep(three, more)
+  const [grouped, group] = addGroup(two, side)
+  const states = {
+    'a side branch on to the last part': connect(three, more, last),
+    'a longer side branch on to the last part': connect(four, most, last),
+    'a group lower than the last part': connect(grouped, group, last),
+  }
+  return {
+    ...states,
+    ...Object.fromEntries(
+      Object.entries(states).flatMap(([name, graph]) => [
+        [`${name}, an end joined`, addEnd(graph, last)[0]],
+        [`${name}, an end not joined`, addEnd(graph, null)[0]],
+      ]),
+    ),
+  }
+}
+
+test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an end not joined yet goes under the Checks step', () => {
+  const [one, first] = addStep(emptyGraph(), START)
+  const [loneEnd, end] = addEnd(emptyGraph(), null)
+  const [joined, joinedEnd] = addEnd(emptyGraph(), START)
+  const [grouped, group] = addGroup(emptyGraph(), START)
+  const round: RecipeGraph = {
+    ...emptyGraph(),
+    steps: [step('a', 'Build it'), step('b', 'Test it')],
+    arrows: [
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'a' },
+    ],
+  }
+  const states: Record<string, RecipeGraph> = {
+    'an empty recipe': emptyGraph(),
+    'a new recipe, + Ask me with nothing chosen': loneEnd,
+    '+ Ask me with the start chosen': joined,
+    '+ Ask me twice, the second with the first end chosen': addEnd(joined, joinedEnd)[0],
+    'two ends, neither joined': addEnd(loneEnd, null)[0],
+    'a step, then an end joined to it': addEnd(one, first)[0],
+    'a step, then an end not joined': addEnd(one, null)[0],
+    'a step not joined and an end not joined': addEnd(addStep(emptyGraph(), null)[0], null)[0],
+    'a group last, an end not joined': addEnd(grouped, null)[0],
+    'a group last, an end joined to it': addEnd(grouped, group)[0],
+    'an end not joined, dragged': place(loneEnd, end, { x: 300, y: 300 }),
+    'a step, an end joined to it and one not joined': addEnd(addEnd(one, first)[0], null)[0],
+    'five ends, none joined': [1, 2, 3, 4].reduce(graph => addEnd(graph, null)[0], loneEnd),
+    'two steps not joined, one after the other, and an end not joined': addEnd(
+      addStep(...addStep(emptyGraph(), null))[0],
+      null,
+    )[0],
+    'steps that go round, as a model may draw them': round,
+    'steps that go round and an end not joined': addEnd(round, null)[0],
+    ...lowerThanTheLast(),
+    'Candidates 5 on a step beside another in a row': changeStep(addStep(one, START)[0], first, { who: FIVE }),
+    'Evolve 5 × 6 on the step under another Evolve 5 × 6': combed(addStep(one, first)[0], true),
+    'a group’s two branches, one with Candidates 5': changeStep(grouped, grouped.steps[0].id, { who: FIVE }),
+    'a group’s step with Candidates dragged to x 0': {
+      ...grouped,
+      steps: grouped.steps.map((one, at) => (at ? one : { ...one, who: FIVE, pos: { x: 0, y: 72 } })),
+    },
+    'a dragged step with a comb next to one that is not': place(
+      changeStep(addStep(one, START)[0], first, { who: FIVE }),
+      first,
+      { x: -500, y: 78 },
+    ),
+    Feature: FEATURE.graph,
+    Checks: CHECKS.graph,
+  }
+  const stacked = Object.fromEntries(
+    Object.entries(states)
+      .map(([name, graph]) => [name, onEachOther(graph)] as const)
+      .filter(([, pairs]) => pairs.length),
+  )
+  expect(stacked).toEqual({})
+  // An end not joined yet is where the recipe will end: under the Checks step, the Checks step under the start.
+  expect(above(loneEnd, START, CHECKS_STEP) && above(loneEnd, CHECKS_STEP, end)).toBe(true)
+  // Dragged, it keeps its place and the Checks step goes over it, as over an end joined.
+  expect(above(states['an end not joined, dragged'], CHECKS_STEP, end)).toBe(true)
+})
+
+test('k-tahta-ust-uste: every board the toolbar and arrows can draw, up to three steps and an end - no two parts on one another', () => {
+  // Every graph from an empty recipe by + Step, + At once, + Ask me (after each part, or nothing chosen) and each arrow the board
+  // lets be drawn; a loop is drawn beside the parts, not laid out. (~4300 boards; four steps or two ends grow it past a second.)
+  const key = (graph: RecipeGraph) =>
+    JSON.stringify([
+      graph.steps.map(one => one.group),
+      graph.ends.length,
+      graph.arrows.map(one => `${one.from}>${one.to}`).sort(),
+    ])
+  const seen = new Set<string>()
+  const stacked: string[] = []
+  for (const todo = [emptyGraph()]; todo.length;) {
+    const graph = todo.pop() as RecipeGraph
+    if (seen.has(key(graph))) continue
+    seen.add(key(graph))
+    // (Twice more, every step with the widest comb, then the tallest: layout reads how many and rounds, not who.)
+    for (const drawn of [graph, combed(graph, false), combed(graph, true)])
+      if (onEachOther(drawn).length) stacked.push(`${onEachOther(drawn)} :: ${key(drawn)}`)
+    const ids = [
+      ...graph.steps.map(one => one.id),
+      ...graph.groups.map(one => one.id),
+      ...graph.ends.map(one => one.id),
+    ]
+    const after = [null, START, ...ids]
+    todo.push(
+      ...(graph.steps.length < 3 ? after.map(at => addStep(graph, at)[0]) : []),
+      ...(graph.steps.length < 2 ? after.map(at => addGroup(graph, at)[0]) : []),
+      ...(graph.ends.length < 1 ? after.map(at => addEnd(graph, at)[0]) : []),
+      ...[START, ...ids].flatMap(from => targets(graph, from).map(to => connect(graph, from, to))),
+    )
+  }
+  expect(seen.size).toBeGreaterThan(4000)
+  expect(stacked).toEqual([])
 })

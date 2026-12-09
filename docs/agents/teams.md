@@ -16,7 +16,8 @@ your own, and so does one you use:
 picked for a chat in **Manual**, kept for a project's new chats, or named by a recipe's step. Their
 roles all stay: put the ones you need in a team with **New team**, and give it the ready recipe of
 your choice (**Bugfix**, **Spec**, **Research**, **Analysis**, **Upkeep**, **Model change**,
-**Pipeline change** or **Infra change**) as its **Default recipe**. A chat the Orchestrator had picked
+**Pipeline change** or **Infra change**) as its **Default recipe** - all but Bugfix are added first
+from **More ready recipes**, under the Recipes tab's list ([Recipes](recipes.md#making-a-recipe)). A chat the Orchestrator had picked
 one of them for keeps its other teams; with none left, the Orchestrator picks again.
 
 Fourteen built-in roles are in none of the three: Architect, Database engineer, Performance engineer,

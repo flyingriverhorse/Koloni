@@ -1,4 +1,5 @@
 import type { Recipe, RecipeGraph, RecipeStep, Role, Team } from '../api/types'
+import { attachedWords, combSize } from './combGeometry'
 
 /**
  * A recipe's drawing as the board changes it (slice 84a): pure functions of the graph the server keeps, each giving a new one. What
@@ -93,13 +94,12 @@ export function targets(graph: RecipeGraph, from: string): string[] {
   ].filter(id => !taken.has(id))
 }
 
-/** Where a loop from `from` may go back to: a step or group on the way to it - never inside its own group. */
+/** Where a loop from `from` may go back to: a step or group on the way to it - never inside its own group, never itself (an
+ * Evolve's loop to itself is made by + Evolve alone, and is its one loop: none other is offered it). */
 export function loopTargets(graph: RecipeGraph, from: string): string[] {
+  if (graph.loops.some(loop => isSelf(loop, from))) return []
   const back = ancestors(graph, from)
-  // K-evrim: a step of candidates goes round again itself, from the picked one's work.
-  const again = graph.steps.some(step => step.id === from && 'candidates' in step.who) ? [from] : []
   return [
-    ...again,
     ...graph.steps.filter(step => back.has(onTheWay(graph, step.id))).map(step => step.id),
     ...graph.groups.filter(group => back.has(group.id)).map(group => group.id),
   ]
@@ -162,9 +162,136 @@ export function addGroup(graph: RecipeGraph, after: string | null): [RecipeGraph
   return [goesOn(graph, after) ? connect(added, after, id) : added, id]
 }
 
-/** K-evrim: a step of candidates, as a card and a list say it: "Coder ×3 · target 80". */
-export const candidatesLine = (who: Extract<Who, { candidates: string }>) =>
-  `${who.candidates} ×${who.most}${who.target != null ? ` · target ${who.target}` : ''}`
+export type CandidatesWho = Extract<Who, { candidates: string }>
+export type AttachedKind = 'candidates' | 'evolve'
+/** Candidates or Evolve attached to a step, as its `who` and its loop to itself store them. */
+export interface Attached {
+  kind: AttachedKind
+  role: string
+  most: number
+  /** Rounds in all: 1 for Candidates, an Evolve's loop rounds + 1. */
+  rounds: number
+  /** As stored: absent, null or 0-100 (a Candidates' stored target is kept, never shown). */
+  target: number | null | undefined
+  models: CandidatesWho['models']
+}
+export const MARKS: Record<AttachedKind, string> = { candidates: '⑂', evolve: '↻' }
+
+const isSelf = (loop: RecipeGraph['loops'][number], id: string) => loop.from === id && loop.to === id
+/** An Evolve's stored loop rounds are times back (1-5): rounds in all less one. */
+const timesBack = (rounds: number) => Math.min(5, Math.max(1, Math.round(rounds) - 1))
+
+/** The one reading point: a step whose who has `candidates` - Evolve where its loop goes to itself. */
+export function attachedOf(graph: RecipeGraph, stepId: string): Attached | null {
+  const who = stepOf(graph, stepId)?.who
+  if (!who || !('candidates' in who)) return null
+  const loop = graph.loops.find(one => isSelf(one, stepId))
+  // (A stored loop with no limit, which the save refuses, shows as the least.)
+  const rounds = loop ? (loop.rounds ?? 1) + 1 : 1
+  return {
+    kind: loop ? 'evolve' : 'candidates',
+    role: who.candidates,
+    most: who.most,
+    rounds,
+    target: who.target,
+    models: who.models,
+  }
+}
+
+/** What keeps a step's Who from taking one: it has one, it is not one role's, or it only checks (the server's rules). */
+function whoWhy(step: RecipeStep): string | null {
+  if ('candidates' in step.who) return 'It has one already: take it off first'
+  if (!('role' in step.who)) return 'Candidates are of one role: choose the step’s role in Who first'
+  return step.done_when === 'no_findings' ? 'This step only checks: attach it to the step that does the work' : null
+}
+
+/** Why a step with Candidates may not be in that group (`recipes._candidate_groups`); null: it may. */
+export function groupWhy(graph: RecipeGraph, stepId: string, groupId: string): string | null {
+  if (graph.steps.some(one => one.group === groupId && one.id !== stepId && 'candidates' in one.who))
+    return 'A group has one step of candidates at most'
+  return graph.groups.find(one => one.id === groupId)?.wait === 'first'
+    ? 'A group with candidates waits for all its branches'
+    : null
+}
+
+/** An Evolve's loop is its rounds: not in a group (`recipes._loops`), nor where the step's one loop goes elsewhere. */
+const evolveWhy = (graph: RecipeGraph, step: RecipeStep) =>
+  step.group
+    ? 'Its rounds go round on their own, not in a group'
+    : graph.loops.some(loop => loop.from === step.id)
+      ? 'A step has one loop: its loop back would go - take it off first'
+      : null
+
+/** Why it may not be attached to that step now; null: it may (the toolbar, the panel's On step). A fork's ways are the save's to say. */
+export function attachWhy(graph: RecipeGraph, stepId: string | null, kind: AttachedKind): string | null {
+  const step = stepId === null ? undefined : stepOf(graph, stepId)
+  if (!step) return stepId === null ? 'Choose a step to attach it to' : 'Attach it to a step'
+  // (A plain step that loops to itself, from an old or drafted graph, would read as an Evolve: `recipes._loops` refuses it.)
+  const why =
+    whoWhy(step) ??
+    (graph.loops.some(loop => isSelf(loop, step.id)) ? 'Its loop goes back to itself: take that loop off first' : null)
+  if (why || kind === 'evolve') return why ?? evolveWhy(graph, step)
+  return step.group ? groupWhy(graph, step.id, step.group) : null
+}
+
+/** Candidates or Evolve on a step of one role: Evolve with a target of 80 and its loop to itself, `rounds` in all. A role's own
+ * "At most" goes: the two cannot be one step. Where it may not go, the graph as it was. */
+export function attach(graph: RecipeGraph, stepId: string, kind: AttachedKind, rounds: number): RecipeGraph {
+  const who = stepOf(graph, stepId)?.who
+  if (attachWhy(graph, stepId, kind) || !who || !('role' in who)) return graph
+  if (kind === 'candidates')
+    return changeStep(graph, stepId, { who: { candidates: who.role, most: 2, models: 'auto' } })
+  const tried = changeStep(graph, stepId, { who: { candidates: who.role, most: 3, target: 80, models: 'auto' } })
+  return { ...tried, loops: [...tried.loops, { from: stepId, to: stepId, rounds: timesBack(rounds) }] }
+}
+
+/** Taken off: a plain step of its role, its loop to itself gone; everything else as it was. */
+export function detach(graph: RecipeGraph, stepId: string): RecipeGraph {
+  const was = attachedOf(graph, stepId)
+  if (!was) return graph
+  const plain = changeStep(graph, stepId, { who: { role: was.role } })
+  return { ...plain, loops: plain.loops.filter(loop => !isSelf(loop, stepId)) }
+}
+
+/** Onto another step, of that step's role: its numbers and target as stored, its loop where it stands among the loops. */
+export function moveAttached(graph: RecipeGraph, from: string, to: string): RecipeGraph {
+  const was = attachedOf(graph, from)
+  const onto = stepOf(graph, to)?.who
+  if (!was || from === to || attachWhy(detach(graph, from), to, was.kind) || !onto || !('role' in onto)) return graph
+  const who = { ...(stepOf(graph, from)?.who as CandidatesWho), candidates: onto.role }
+  return {
+    ...graph,
+    steps: graph.steps.map(step =>
+      step.id === from ? { ...step, who: { role: was.role } } : step.id === to ? { ...step, who } : step,
+    ),
+    loops: graph.loops.map(loop => (isSelf(loop, from) ? { ...loop, from: to, to } : loop)),
+  }
+}
+
+/** The attached panel's edits: How many (the picks past it cut, or the save is refused), Models, Target, an Evolve's Rounds in all. */
+export function changeAttached(
+  graph: RecipeGraph,
+  stepId: string,
+  change: Partial<Pick<Attached, 'most' | 'models' | 'target' | 'rounds'>>,
+): RecipeGraph {
+  const was = attachedOf(graph, stepId)
+  const who = stepOf(graph, stepId)?.who
+  if (!was || !who || !('candidates' in who)) return graph
+  const { rounds, ...rest } = change
+  const said = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined))
+  const changed: CandidatesWho = { ...who, ...said }
+  if (change.most !== undefined && Array.isArray(changed.models)) changed.models = changed.models.slice(0, change.most)
+  const next = Object.keys(said).length ? changeStep(graph, stepId, { who: changed }) : graph
+  if (rounds === undefined || was.kind !== 'evolve') return next
+  return {
+    ...next,
+    loops: next.loops.map(loop => (isSelf(loop, stepId) ? { ...loop, rounds: timesBack(rounds) } : loop)),
+  }
+}
+
+/** The attached thing's own pseudo part id, as `CHECKS` is one; and back to its step. */
+export const combId = (stepId: string) => `comb:${stepId}`
+export const combStep = (id: string | null) => (id?.startsWith('comb:') ? id.slice(5) : null)
 
 /** The roles a step's agents are of, by name - its role's, or its team's stages'. */
 export function stepRoles(who: Who, teams: Team[], roles: Role[]): string[] {
@@ -190,6 +317,8 @@ export function before(graph: RecipeGraph, id: string): string[] {
 
 /** A loop back from a step or group (a review) to the step before it, at most two rounds; none where nothing comes before it. */
 export function loopBack(graph: RecipeGraph, from: string): RecipeGraph {
+  // (An Evolve's one loop is its rounds: a loop back would replace it.)
+  if (graph.loops.some(loop => isSelf(loop, from))) return graph
   const back = before(graph, from).find(id => kindOf(graph, id) === 'step' || kindOf(graph, id) === 'group')
   return back ? setLoop(graph, from, back, ROUNDS) : graph
 }
@@ -274,13 +403,14 @@ export function gets(graph: RecipeGraph, id: string): string {
 export function summary(graph: RecipeGraph): string {
   const word = (id: string) => {
     const loop = loopOf(graph, id)
-    const who = stepOf(graph, id)?.who
+    const tried = attachedOf(graph, id)
     const name =
       kindOf(graph, id) === 'group'
         ? `${graph.steps.filter(step => step.group === id).length} at once`
         : nameOf(graph, id)
-    const named = who && 'candidates' in who ? `${name} · ${candidatesLine(who)}` : name
-    return loop?.rounds ? `${named} (≤${loop.rounds} rounds)` : named
+    const named = tried ? [name, ...attachedWords(tried)].join(' · ') : name
+    // (An Evolve's loop to itself is said as its rounds in all.)
+    return loop?.rounds && loop.to !== id ? `${named} (≤${loop.rounds} rounds)` : named
   }
   // (Not a group's arrows between its own steps: its branches.)
   const outer = graph.arrows.filter(
@@ -391,7 +521,8 @@ export type Pos = NonNullable<RecipeStep['pos']>
 
 /** A part dragged to `pos` (a group's step: from its group's corner), kept with the recipe; null: the board places it again. */
 export function place(graph: RecipeGraph, id: string, pos: Pos | null): RecipeGraph {
-  const at = <T extends { id: string }>(one: T) => (one.id === id ? { ...one, pos } : one)
+  const kept = roomy(graph, id, pos)
+  const at = <T extends { id: string }>(one: T) => (one.id === id ? { ...one, pos: kept } : one)
   return { ...graph, steps: graph.steps.map(at), groups: graph.groups.map(at), ends: graph.ends.map(at) }
 }
 
@@ -430,7 +561,7 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   const below = Math.max(0, ...Object.values(depth)) + 1
   for (const id of firsts) depth[id] = below
   walk(firsts)
-  if (checks) checksBeforeEnds(graph, depth)
+  if (checks) checksBeforeEnds(graph, depth, tops)
   // (Arrows that go round with no first part, as a model may draw them, and ends not joined yet: in a row at the bottom.)
   const last = Math.max(0, ...Object.values(depth)) + 1
   const rows: string[][] = []
@@ -439,16 +570,27 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   // shortcut: a group's branches all in one row, so one of many makes the board zoom out (four: 0.77 in a 1024 px window); wrap
   // its columns if a wide group is too small to read.
   const inGroups = Object.fromEntries(graph.groups.map(group => [group.id, branches(graph, group.id)]))
+  // A step with Candidates or Evolve is laid out as one box with its comb, the comb at its left: rows, their middle and the
+  // gap between parts count it, in a group too (a branch as wide as its widest comb and step).
+  const lead = (id: string) => combWidth(graph, id)
+  const columns = (group: string) => inGroups[group].map(line => Math.max(0, ...line.map(lead)) + STEP_W)
   const size = (id: string) => {
     const kind = kindOf(graph, id)
     if (kind === 'group') {
-      const [across, down] = [Math.max(1, inGroups[id].length), Math.max(1, ...inGroups[id].map(line => line.length))]
+      const widths = columns(id)
+      const down = Math.max(1, ...inGroups[id].map(line => line.length))
       return {
-        w: across * STEP_W + (across - 1) * GAP + 2 * GROUP_PAD,
+        w:
+          Math.max(
+            STEP_W,
+            widths.reduce((sum, one) => sum + one, 0),
+          ) +
+          (Math.max(1, widths.length) - 1) * GAP +
+          2 * GROUP_PAD,
         h: GROUP_HEAD + 2 * FAN + down * STEP_H + (down - 1) * LINK,
       }
     }
-    return kind === 'step' || id === CHECKS ? { w: STEP_W, h: STEP_H } : { w: 160, h: 40 }
+    return kind === 'step' || id === CHECKS ? { w: lead(id) + STEP_W, h: STEP_H } : { w: 160, h: 40 }
   }
   const places: Record<string, Place> = {}
   let y = 0
@@ -462,41 +604,75 @@ export function layout(graph: RecipeGraph, checks = false): Record<string, Place
   for (const row of lines) {
     const sizes = row.map(size)
     const width = sizes.reduce((sum, one) => sum + one.w, 0) + GAP * (row.length - 1)
-    let x = -width / 2
+    // Centred on its parts' own span: the first part's comb hangs out to its left, so a step keeps its column with one or
+    // without (the others' combs take their room between parts).
+    let x = -(width - lead(row[0])) / 2 - lead(row[0])
     row.forEach((id, at) => {
-      places[id] = { x, y, ...sizes[at] }
+      // (The step itself at its box's right: its comb is placed from it, below.)
+      places[id] = { x: x + lead(id), y, w: sizes[at].w - lead(id), h: sizes[at].h }
       x += sizes[at].w + GAP
     })
     y += Math.max(...sizes.map(one => one.h)) + 28
   }
   // A group's branches side by side in it, each one's steps one under another (where React Flow draws a child: from its group's corner).
-  for (const group of graph.groups)
+  for (const group of graph.groups) {
+    const widths = columns(group.id)
     inGroups[group.id].forEach((line, across) =>
       line.forEach(
         (id, down) =>
           (places[id] = {
-            x: GROUP_PAD + across * (STEP_W + GAP),
+            x: GROUP_PAD + widths.slice(0, across + 1).reduce((sum, one) => sum + one, 0) + across * GAP - STEP_W,
             y: GROUP_HEAD + FAN + down * (STEP_H + LINK),
             w: STEP_W,
             h: STEP_H,
           }),
       ),
     )
+  }
   // (A step of a group that is not drawn has no place: it is not on the board.)
   // shortcut: a group keeps the size the board gives it, so its steps move only a little inside it; size a group by its steps'
   // places if people want to arrange inside one.
   for (const one of [...graph.steps, ...graph.groups, ...graph.ends])
-    if (one.pos && places[one.id]) places[one.id] = { ...places[one.id], ...one.pos }
+    if (one.pos && places[one.id]) places[one.id] = { ...places[one.id], ...roomy(graph, one.id, one.pos) }
+  placeCombs(graph, places)
   if (places[CHECKS]) checksOverEnds(graph, places)
   return places
+}
+
+/** A group's step with a comb keeps the comb's room on its left inside the group: React Flow keeps a group's child inside
+ * it, so a comb pushed past the group's edge would be drawn over its step. */
+function roomy(graph: RecipeGraph, id: string, pos: Pos | null): Pos | null {
+  const room = stepOf(graph, id)?.group ? combWidth(graph, id) : 0
+  return pos && room ? { ...pos, x: Math.max(pos.x, GROUP_PAD + room) } : pos
+}
+
+/** How wide a step's comb is; 0 with nothing attached. */
+function combWidth(graph: RecipeGraph, id: string): number {
+  const tried = attachedOf(graph, id)
+  return tried ? combSize(tried.most, tried.rounds).w : 0
+}
+
+/** Each comb left of its step, touching it, centred on its middle - after a dragged step's place, so the comb goes with it (a
+ * group's step's: from its group's corner, as the step's). */
+function placeCombs(graph: RecipeGraph, places: Record<string, Place>) {
+  for (const step of graph.steps) {
+    const tried = attachedOf(graph, step.id)
+    const at = places[step.id]
+    if (!tried || !at) continue
+    const { w, h } = combSize(tried.most, tried.rounds)
+    places[combId(step.id)] = { x: at.x - w, y: at.y + STEP_H / 2 - h / 2, w, h }
+  }
 }
 
 /**
  * k-sira-016: the Checks step's row is the ends' - they go one row down - so the drawing reads last step(s) → Checks → end(s).
  * Derived as it is drawn: a recipe saved before (its ends where they were laid, or dragged) is drawn so too, nothing stored.
+ * With no end joined, what is not joined yet (an end, steps that go round) has the bottom row: the Checks step the row over it.
  */
-function checksBeforeEnds(graph: RecipeGraph, depth: Record<string, number>) {
+function checksBeforeEnds(graph: RecipeGraph, depth: Record<string, number>, tops: string[]) {
   const ends = graph.ends.filter(end => depth[end.id] !== undefined)
+  // k-tahta-ust-uste: under its last part(s) (`checksPlace`) it was drawn on that bottom row.
+  if (!ends.length && tops.some(id => depth[id] === undefined)) depth[CHECKS] = Math.max(...Object.values(depth)) + 1
   if (!ends.length) return
   depth[CHECKS] = Math.min(...ends.map(end => depth[end.id]))
   for (const end of ends) depth[end.id] += 1
@@ -585,7 +761,7 @@ export function lastParts(graph: RecipeGraph): string[] {
 
 /**
  * The board's places with the Checks step: before the recipe's end(s) - its own row, the ends under it (`layout`'s `checks`) - or,
- * with no end joined yet, under its last part(s).
+ * with no end and nothing not joined yet, under its last part(s).
  */
 export function boardPlaces(graph: RecipeGraph): Record<string, Place> {
   const laid = layout(graph, true)
@@ -596,12 +772,62 @@ export function boardPlaces(graph: RecipeGraph): Record<string, Place> {
 export const checkedEnds = (graph: RecipeGraph): string[] =>
   graph.ends.filter(end => graph.arrows.some(arrow => arrow.to === end.id)).map(end => end.id)
 
-/** Where the Checks step is drawn with no end joined: under its last part(s). */
+/** Where the Checks step is drawn with no end and nothing not joined on the board: under its last part(s), below every part. */
 export function checksPlace(graph: RecipeGraph, places: Record<string, Place>): Place {
   const last = lastParts(graph)
     .map(id => places[id])
     .filter(Boolean)
   const x = last.length ? Math.min(...last.map(one => one.x)) : 0
-  const y = last.length ? Math.max(...last.map(one => one.y + one.h)) + 28 : 0
+  // k-tahta-ust-uste: under its last part(s) alone, it was drawn on a part lower than them (a side branch on to one).
+  const parts = [
+    START,
+    ...graph.steps.filter(step => !step.group).map(step => step.id),
+    ...graph.groups.map(group => group.id),
+  ]
+  const y = Math.max(...parts.map(id => places[id].y + places[id].h)) + 28
   return { x, y, w: STEP_W, h: STEP_H }
+}
+
+/** What the board keeps in view: every part, the Checks step and each comb outside a group (a group's are inside it). */
+export function boardBounds(graph: RecipeGraph, places: Record<string, Place>) {
+  const ids = [
+    START,
+    ...graph.steps.filter(step => !step.group).map(step => step.id),
+    ...graph.groups.map(group => group.id),
+    ...graph.ends.map(end => end.id),
+    CHECKS,
+    ...graph.steps.filter(step => !step.group && places[combId(step.id)]).map(step => combId(step.id)),
+  ].filter(id => places[id])
+  return {
+    ids,
+    // (What refits the view: the parts, and each comb's size - more candidates or rounds make it bigger.)
+    key: ids.map(id => (id.startsWith('comb:') ? `${id}:${places[id].w}x${places[id].h}` : id)).join(' '),
+    left: Math.min(...ids.map(id => places[id].x)),
+    right: Math.max(...ids.map(id => places[id].x + places[id].w)) + (drawnLoops(graph).length ? LOOP_ROOM : 0),
+    top: Math.min(...ids.map(id => places[id].y)),
+    bottom: Math.max(...ids.map(id => places[id].y + places[id].h)),
+  }
+}
+
+/** The loops drawn as curves right of the parts: every one but an Evolve's own, which is its comb. (A plain step's stored loop
+ * to itself, from an old or drafted graph, is drawn: its panel lists it to be taken off.) */
+export const drawnLoops = (graph: RecipeGraph) =>
+  graph.loops.filter(loop => !(loop.from === loop.to && attachedOf(graph, loop.from)?.kind === 'evolve'))
+
+/** A connection let go on the board: an arrow, from the right side a loop back (only to a part on the way there), from a comb's
+ * knob its Candidates or Evolve moved onto that step. Anything else, the graph as it was. */
+export function joined(graph: RecipeGraph, from: string, to: string, handle: string | null): RecipeGraph {
+  if (handle === 'attach-out') {
+    const step = combStep(from)
+    return step ? moveAttached(graph, step, to) : graph
+  }
+  if (handle !== 'loop-out') return connect(graph, from, to)
+  return loopTargets(graph, from).includes(to) ? setLoop(graph, from, to) : graph
+}
+
+/** Whether a knob's drop may end on that step: one that takes what is attached, asked with it taken off where it is. */
+export function takesDrop(graph: RecipeGraph, from: string, to: string): boolean {
+  const step = combStep(from)
+  const was = step ? attachedOf(graph, step) : null
+  return !!step && !!was && step !== to && attachWhy(detach(graph, step), to, was.kind) === null
 }

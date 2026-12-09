@@ -313,8 +313,10 @@ it. **Close the story** runs KOLONİ's check on the branch - the tests its tasks
 is merged into yours, or sent as a pull request where the project's finished work goes so
 ([Branches](../use/workspace.md#branches)); it fails, the branch waits and the story's last task
 is stuck with why - **Fix it** goes on on the branch, then close it again. Close the story is your word to run that
-check at any level - but at **Full auto** a test line that is not yours and that Full auto's judge finds risky still
-waits on its card (or, where you chose **Refuse and go on**, is not run and the branch waits). It goes in by itself only at
+check at any level - but at **Full auto** a test line that is not yours and that Full auto's judge finds risky runs
+only on a card of its own, which Close the story cannot show: it is not run, the branch waits and the story stays
+open, saying why - make it your own test command on the project map (Project page › Tests and git), then close the
+story again (where you chose **Refuse and go on**, it is not run and the branch waits too). It goes in by itself only at
 **Full auto**, or where its check ran and passed; below that, a branch nothing tested waits on its **Merge**
 (or pull request) card in the chat, and **Discard** there keeps the branch and the story open. A branch
 holding a secret KOLONİ knows is held too, its last task stuck with why (KOLONİ looks at the files as the branch ends; a pull request sends its whole history, so a secret committed and removed on it still goes up). Where the branch cannot be opened -

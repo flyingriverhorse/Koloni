@@ -1223,7 +1223,11 @@ The Orchestrator's own box gets one line: "● checking…" while a run goes on,
 "✓ checked · related only" (the whole suite stopped or not run), "✗ still failing", "✗ on hold" (the
 tests passed, a Reviewer or the Tester holds) or "not checked". In a recipe's turn the box is the
 frame's last part - inside it, right of the recipe's steps; the Orchestrator's line reaches the
-frame at its door only. The frame keeps the recipe's own steps and its own loop (a Tester's
+frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
+worked - each candidate of an Evolve's last round, each agent of a step at once; not one that failed
+or was stopped - and the line on to **Ready for you** leaves from the box once its Checked section
+is written or the turn is over (none while it is still checking); another team's frame in the turn
+goes into the box and on with it. Folded, a frame's own line stands for it. The frame keeps the recipe's own steps and its own loop (a Tester's
 findings back to the Coder, a grey dashed line - KOLONİ's loop is red); KOLONİ's looks and the
 Coders of its send-back rounds are in the box ("Coder · fix ×2"). Where KOLONİ sent the work back
 for the tests alone, nothing looking, the loop's left end is the tests - "48 → 45 (3 removed)" ⇄
@@ -1234,7 +1238,7 @@ chat, the Orchestrator's box says "not checked · off for this chat"; off in the
 step, "not checked · off in the recipe’s Checks step"; in a project whose After a change is
 **Nothing**, it says nothing of it - the Checked section does.
 
-![A recipe's turn: the Orchestrator's line reaches the Web app frame at its door; in the frame the recipe's Coder, then, right of it with an arrow from it, the Checks · KOLONİ box - its Reviewer, MERGE, and check.py 2 passed at its foot - the frame's last part; the frame's line on to Ready for you](../images/checks-recipe.png)
+![A recipe's turn: the Orchestrator's line reaches the Web app frame at its door; in the frame the recipe's Coder, then, right of it with an arrow from it, the Checks · KOLONİ box - its Reviewer, MERGE, and check.py 2 passed at its foot - the frame's last part; the box's line on to Ready for you, out of its right side](../images/checks-recipe.png)
 
 ![A check at work: the Orchestrator's box says checking…, and the Checks node's ⋯ menu offers Stop this check, Off for this chat and Open its log](../images/checks-running.png)
 

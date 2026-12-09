@@ -12,7 +12,7 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 | a bigger piece of work, built, reviewed and tested | **a team** with a **recipe** | the recipe runs the steps in order, loops back on findings, and asks you where the recipe says (Feature: the spec, and the work at the end) | one agent per step, more for each loop (Feature: 3 to 7) |
 | two or more agents to build one thing at the same time | **sub-agents**, or a recipe step **All at once** | each works on its own part, then the work is taken in | each agent's calls |
 | agents to think a question through, with nothing changed | **a discussion** | agents talk in rounds and nobody writes anything | each speaker's whole work so far is sent again at each step, so tokens grow faster than the talk |
-| the best of several attempts | **Evolve**, or another recipe with **Candidates** | 2 to 5 agents try the same job, each is scored by your measure command, and the best goes on | each candidate in each round, plus the measure runs |
+| the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command, and the best goes on | each candidate in each round, plus the measure runs |
 | two models' answers side by side | **Compare** | one message goes to two models, and you keep one's work | two runs of the message |
 | several jobs done while you are away | **☾ Away** | your To-do tasks run one at a time, each in its own copy, and you decide when you're back what comes in | each job, within the spend limit you set, if any |
 | a list of tasks worked through in order | **To-do** | ticked tasks wait in a chat's queue and run there one by one, each story in a topic of its own | each task's turn |
@@ -65,16 +65,18 @@ at a time, each in its own copy, until you are back. Leave KOLONİ running: clos
 
 ## The ready recipes
 
-KOLONİ comes with these recipes: **Feature**, **Bugfix**, **Review only**, **Integration**,
-**Quality check**, **Model change**, **Pipeline change**, **Infra change**, **Docs**, **Research**,
-**Spec**, **Analysis**, **Upkeep** and **Evolve**. The [Recipe cookbook](recipe-cookbook.md) lists each
-one's steps and which team runs it by default.
+The Recipes tab starts with five ready recipes: **Feature**, **Bugfix**, **Quality check**, **Docs**
+and **Evolve**. Nine more are a click away under its list, in **More ready recipes**: **Review only**,
+**Integration**, **Model change**, **Pipeline change**, **Infra change**, **Research**, **Spec**,
+**Analysis** and **Upkeep** - press **Add** beside one before you pick it. The
+[Recipe cookbook](recipe-cookbook.md) lists each one's steps and which team runs it by default.
 
 ## Keeping the cost down
 
 - Start small. A single agent that is not enough can still hand work on; a team that was too much has
   already spent.
-- **Review only** and **Research** report what they found and change nothing.
+- **Review only** and **Research** report what they found and change nothing (add them from **More ready
+  recipes** first).
 - A discussion has a budget: set it before you start.
 - Give roles a tier, so easy jobs go to a fast model. See [Tiers and Agents may use](../models/tiers.md)
   and [Keeping costs down](../money/cost.md).

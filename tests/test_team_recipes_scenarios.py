@@ -54,11 +54,10 @@ def learned(root, topic, record=True):
 def recipes(client):
     """Each team of DEFAULTS by its default recipe - those ready until 0.1.10 made again
     (`former`)."""
+    teams = former(client, *(one for one in DEFAULTS if one in FORMER))
     every = {r["id"]: r for r in client.get("/api/recipes").json()["recipes"]}
     return {
-        team: every[found["default_recipe_id"]]
-        for team, found in former(client, *(one for one in DEFAULTS if one in FORMER)).items()
-        if team in DEFAULTS
+        team: every[found["default_recipe_id"]] for team, found in teams.items() if team in DEFAULTS
     }
 
 

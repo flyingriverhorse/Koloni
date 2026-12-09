@@ -90,18 +90,29 @@ function drawnEdges(all: GraphEdge[], nodes: GraphNode[], folded: Folded): Graph
   const drawn = new Set(nodes.map(n => n.id))
   // (A closed box of files as a folded round: its files' lines one line from it to each agent - 21 Nov.)
   const rounds = new Set(nodes.filter(n => n.kind === 'round' || n.kind === 'files').map(n => n.id))
+  const ready = new Set(nodes.filter(n => n.kind === 'ready').map(n => n.id))
   const edges: GraphEdge[] = []
   for (const e of all) {
     // (A copy: what is added up on it is not added to the graph it was folded from.)
-    if (drawn.has(e.source) && drawn.has(e.target)) edges.push({ ...e })
-    // A lane discussion's member in a folded frame: the frame, to light it.
-    else if (e.member && folded.has(e.source) && drawn.has(e.target))
-      edges.push({ ...e, id: `${e.id}@${folded.get(e.source)}`, source: folded.get(e.source)! })
+    const kept = drawn.has(e.source) && drawn.has(e.target) ? { ...e } : frameEnd(e, drawn, folded, ready)
+    if (kept) edges.push(kept)
     else if (e.messages) talkLine(e, e.messages, drawn, folded, edges)
     // An end in a folded round: the round's line - one line of a kind for each way, its findings added up.
     else if ([e.source, e.target].some(id => rounds.has(folded.get(id) ?? ''))) roundLine(e, drawn, folded, edges)
   }
   return edges
+}
+
+/**
+ * A line with an end in a folded frame drawn to the frame: a lane discussion's member (to light it) and its Checks' line to
+ * Ready for you from it; another frame's line into its Checks into it, whose line goes on to Ready. Null: none of those.
+ */
+function frameEnd(e: GraphEdge, drawn: Set<string>, folded: Folded, ready: Set<string>): GraphEdge | null {
+  if ((e.member || ready.has(e.target)) && folded.has(e.source) && drawn.has(e.target))
+    return { ...e, id: `${e.id}@${folded.get(e.source)}`, source: folded.get(e.source)! }
+  if (e.target.startsWith('checks:') && drawn.has(e.source) && folded.has(e.target))
+    return { ...e, id: `${e.id}@${folded.get(e.target)}`, target: folded.get(e.target)! }
+  return null
 }
 
 /** A line's two ends as drawn: each itself, or what it is hidden in (undefined: in nothing that is drawn). */
@@ -150,6 +161,14 @@ function roundLine(e: GraphEdge, drawn: Set<string>, folded: Folded, edges: Grap
       e.findings !== undefined && { findings: (same.findings ?? 0) + e.findings },
     )
 }
+
+/**
+ * Whether no line to Ready for you leaves a frame of the turn drawn by its own dot: KOLONİ's Checks carry it, or will once
+ * checked (folded while they run: nothing yet). Its dot is hidden then.
+ */
+export const noOut = (graph: Graph, frame: string) =>
+  graph.nodes.some(n => n.kind === 'ready') &&
+  !graph.edges.some(e => e.source === frame && graph.nodes.some(n => n.id === e.target && n.kind === 'ready'))
 
 /** Every group of the graph that has something inside, opened or closed. */
 export function foldAll(graph: Graph, open: boolean): Folds {

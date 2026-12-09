@@ -24,7 +24,7 @@ def test_recipes_come_ready_and_go_going_back(tmp_path):
             (AT,),
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0208")  # (0209 then keeps five of them: test_migration_0209)
 
     with sqlite3.connect(db) as conn:
         ready = conn.execute("SELECT name, ready, graph FROM recipes ORDER BY rowid").fetchall()

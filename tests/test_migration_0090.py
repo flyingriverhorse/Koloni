@@ -23,7 +23,7 @@ def test_roles_from_before_are_no_experts_and_integration_comes_ready(tmp_path):
             (AT, AT),
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0208")  # (0209 takes an unnamed Integration out: test_migration_0209)
 
     with sqlite3.connect(db) as conn:
         # (Since 0136 a role's knowledge is a row it uses: `knows`.)
