@@ -90,8 +90,9 @@ def schemas(runner: "AgentRunner", session, ctx: "Ctx") -> list[dict]:
         ctx.root is None
         or ctx.discussion
         or not getattr(ctx.model, "collaborates", True)
-        or (not runner._rows(session, ctx.cid))
-        or runner._wish_turn(ctx)  # (the user's candidates: no team to share with, each a copy)
+        or not (rows := runner._rows(session, ctx.cid))
+        # (the user's candidates alone in their turn: no team to share with, each a copy)
+        or rows[0][0].team_id == CANDIDATES_TEAM
     ):
         return []
     found = [

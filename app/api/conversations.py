@@ -1254,8 +1254,6 @@ def _wish_refused(
         else candidates_chat.NO_SPAWN
         if "spawn_agent" not in (lead.tools if lead else ALL_TOOLS)
         or "spawn_agent" in tools_off(session)
-        else candidates_chat.LEADS_NOT_YET.format(teams=", ".join(led))
-        if (led := candidates_chat.led(session, conversation))
         else None
     )
     if why:

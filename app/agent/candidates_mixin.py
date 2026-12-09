@@ -28,6 +28,7 @@ from app.db.models import (
     Provider,
     Role,
     Run,
+    Team,
     ToolCall,
     now,
 )
@@ -565,43 +566,38 @@ class CandidatesMixin:
         work (`_wish_open`), once a turn. Their step is built - the call's role; how many, the
         user's number where they gave one, else `ways` (2 to Settings' Candidates at most) - checked
         as a recipe is (`problems`) and kept on the turn; from there it runs as a recipe's step of
-        candidates does, KOLONİ opening the others beside this call (`_candidates_beside`). A call
-        of the same reply with `ways` too is one of them. The arguments, without `ways`; any call
-        without it, as they are. ToolError, nothing opened: not such a turn, a second time, out of
-        bounds, or a step that would not run."""
+        candidates does, KOLONİ opening the others beside the call that opens the role
+        (`_candidates_beside`). A call of the same reply with `ways` too is one of them. In a turn
+        whose chat a lead ran a team of as it began (`candidates_chat.is_led`) the step runs on the
+        row of the role's team (`_wish_row`), and where that team's lead is on the call becomes the
+        opening of that lead, told to open the role once - no lead is opened plainly before that
+        (`_wish_first`). The arguments, without `ways`; any call without it, as they are.
+        ToolError, nothing opened: not such a turn, a second time, out of bounds, or a step that
+        would not run."""
         ways = args.get("ways")
         if ways is None:
+            self._wish_first(ctx, call_id, args)
             return args
         if not self._wish_open(ctx):
             raise ToolError(candidates_chat.WAYS_NOT_HERE)
         rest = {key: value for key, value in args.items() if key != "ways"}
         with self._factory() as session:
-            if candidates_chat.led(session, session.get(Conversation, ctx.cid)):
-                raise ToolError(candidates_chat.WAYS_LEAD)  # (led since the turn began)
             one = candidates_chat.wish_of(session.get_one(Run, ctx.run_id)) or {}
+            led = candidates_chat.is_led(one)
+            if not led and candidates_chat.led(session, session.get(Conversation, ctx.cid)):
+                raise ToolError(candidates_chat.WAYS_LEAD)  # (led since the turn began)
             message_id = session.get_one(ToolCall, call_id).message_id
             if one.get("graph"):
                 if one.get("opened_in") == message_id:
                     return rest  # (one more of them, asked for in the same reply)
                 step = RecipeGraph.model_validate(one["graph"]).steps[0]
                 raise ToolError(candidates_chat.WAYS_TWICE.format(role=recipe_run.role_of(step)))
-            settings = app_settings(session)
             wanted = one["wish"]["most"]
-            if wanted is None and (
-                isinstance(ways, bool)
-                or not isinstance(ways, int)
-                or not 2 <= ways <= settings.candidates_most
-            ):
-                raise ToolError(candidates_chat.WAYS_BOUNDS.format(most=settings.candidates_most))
-            role = self._ways_role(session, ctx, " ".join(str(args.get("role") or "").split()))
-            # The user's number, held to Settings as they stand now (it may be lower than at send).
-            most = min(wanted, settings.candidates_most) if wanted else ways
-            graph = candidates_chat.graph_of(
-                role.name, most, one["wish"]["kind"], settings.evolve_rounds
+            role, most, graph = self._ways_step(session, ctx, one, ways, args)
+            team, lead, chosen = self._wish_row(session, ctx, role) if led else (None, None, "")
+            candidates_chat.keep_graph(
+                session, ctx.run_id, graph, message_id, team.id if team else None
             )
-            if wrong := [found["msg"] for found in problems(session, graph, self.providers)]:
-                raise ToolError(candidates_chat.WAYS_WRONG.format(why="; ".join(wrong)))
-            candidates_chat.keep_graph(session, ctx.run_id, graph, message_id)
             session.commit()
         said = (
             candidates_chat.SETTINGS_NOW.format(n=most)
@@ -609,10 +605,108 @@ class CandidatesMixin:
             else candidates_chat.USERS_NUMBER.format(n=most)
             if wanted and wanted != ways
             else ""
-        )
+        ) + chosen
+        if lead is not None:
+            # (The models it named were for the candidates: the lead opens on its own.)
+            kept = {k: v for k, v in rest.items() if k not in ("provider", "model", "tier", "why")}
+            task = quoted(str(args.get("task") or ""))
+            return kept | {
+                "role": lead.name,
+                "task": candidates_chat.LEAD_WISH_TASK.format(
+                    n=most, role=role.name, said=said, task=task
+                ),
+            }
         if said:
             self._ways_said[call_id] = (ctx.run_id, said)
         return rest
+
+    def _ways_step(
+        self: "AgentRunner", session, ctx: Ctx, one: dict, ways: int, args: dict
+    ) -> tuple[Role, int, RecipeGraph]:
+        """`ways`' role, how many, and the step they run by - the user's number held to Settings
+        as they stand now (it may be lower than at send). ToolError: none that would run."""
+        settings = app_settings(session)
+        wanted = one["wish"]["most"]
+        if wanted is None and (
+            isinstance(ways, bool)
+            or not isinstance(ways, int)
+            or not 2 <= ways <= settings.candidates_most
+        ):
+            raise ToolError(candidates_chat.WAYS_BOUNDS.format(most=settings.candidates_most))
+        role = self._ways_role(session, ctx, " ".join(str(args.get("role") or "").split()))
+        most = min(wanted, settings.candidates_most) if wanted else ways
+        graph = candidates_chat.graph_of(
+            role.name, most, one["wish"]["kind"], settings.evolve_rounds
+        )
+        if wrong := [found["msg"] for found in problems(session, graph, self.providers)]:
+            raise ToolError(candidates_chat.WAYS_WRONG.format(why="; ".join(wrong)))
+        return role, most, graph
+
+    def _wish_row(
+        self: "AgentRunner", session, ctx: Ctx, role: Role
+    ) -> tuple[Team, Role | None, str]:
+        """The team of the chat's row the candidates of `role` run on, in a turn a lead ran a team
+        of as it began: of the rows whose team holds the role (by the role itself, never its
+        name), one its lead runs first, then the chat's order - with its lead (None: the
+        Orchestrator opens them there), and what is said where another row holds the role too.
+        ToolError: none holds it now, or it is at work in this turn already (its own work would
+        be lost)."""
+        rows = self._own_rows(session, ctx.cid)
+        held = sorted(
+            [(row, team, lead) for row, team, lead in rows if team in role.teams],
+            key=lambda one: one[2] is None,
+        )
+        if not held:
+            names = ", ".join(team.name for _r, team, _l in rows) or "none now"
+            raise ToolError(candidates_chat.WAYS_NO_TEAM.format(role=role.name, teams=names))
+        row, team, lead = held[0]
+        if self._live_state(row, ctx.run_id) is not None:
+            raise ToolError(candidates_chat.WAYS_ROW_BUSY.format(team=team.name))
+        if len(held) == 1:
+            return team, lead, ""
+        why = (
+            candidates_chat.CHOSEN_LED
+            if lead is not None and held[-1][2] is None
+            else candidates_chat.CHOSEN_FIRST
+        )
+        teams = ", ".join(one.name for _r, one, _l in held)
+        return (
+            team,
+            lead,
+            candidates_chat.TEAM_CHOSEN.format(
+                role=role.name, teams=teams, team=team.name, why=why
+            ),
+        )
+
+    def _wish_first(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> None:
+        """In a turn whose chat a lead ran a team of as it began, the Orchestrator opens no lead
+        plainly before the user's candidates are opened (`WISH_FIRST`): that team's own work
+        would begin, its row be at work, and the wish be lost unsaid - nor, in the reply that
+        opened them, the lead that opens them a second time (`WISH_LEAD_TWICE`). The lead is
+        found as `_spawn_one` finds it, and told apart by the role itself."""
+        wanted = " ".join(str(args.get("role") or "").split())
+        if ctx.depth or not wanted or not self._wish_turn(ctx):
+            return
+        with self._factory() as session:
+            one = candidates_chat.wish_of(session.get(Run, ctx.run_id))
+            if one is None or not candidates_chat.is_led(one):
+                return
+            kept = one.get("graph")
+            if kept and one.get("opened_in") != session.get_one(ToolCall, call_id).message_id:
+                return  # (opened in an earlier reply: a lead is opened as in any turn)
+            role = find_agent_role(session, wanted) or self._team_lead(session, ctx, wanted)
+            team = next(
+                (
+                    team
+                    for _row, team, lead in self._own_rows(session, ctx.cid)
+                    if role is not None and lead is not None and lead.id == role.id
+                ),
+                None,
+            )
+            if team is not None and not kept:
+                raise ToolError(candidates_chat.WISH_FIRST)
+            if team is not None and team.id == one.get("row"):
+                raise ToolError(candidates_chat.WISH_LEAD_TWICE.format(lead=wanted))
 
     def _ways_role(self: "AgentRunner", session, ctx: Ctx, asked: str) -> Role:
         """The role `ways` opens candidates of: one that is on and, where the chat has teams, one

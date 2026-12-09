@@ -1,5 +1,6 @@
 """The Candidates a message asks for stay inside the chat's door: the role the Orchestrator gives
-with `ways` is held to the chat's teams (their leads sit out that one turn, as their rows do); the
+with `ways` is held to the chat's teams (where no lead runs one of them, they sit out that one turn;
+where one does, `test_candidates_led_scenarios`); the
 user's number to Settings as they stand when the step opens; another turn of the chat never runs
 them; the end check follows the chat's own switch; and no other maker of a turn carries the wish."""
 
@@ -18,18 +19,17 @@ from tests.test_candidates_chat import (
     coders,
     drawn,
     held,
-    offered,
-    send,
     sent,
     spawns,
     turn,
     ways,
 )
+from tests.test_candidates_led_scenarios import holds
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked, one_step, own_test
+from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import call, step
 
 WISH = {"kind": "candidates", "most": 2}
@@ -392,67 +392,6 @@ def set_leads(client, on):
         session.commit()
 
 
-def test_in_a_chat_whose_teams_are_run_by_their_leads_the_wish_is_refused_at_send(
-    make_client, project_dir
-):
-    client, _model = make_client({"Lead": [text("done")]})
-    cid = led_chat(client, project_dir)
-    refused = send(client, cid, wish=WISH)
-    assert refused.status_code == 422
-    assert refused.json()["detail"] == candidates_chat.LEADS_NOT_YET.format(teams="Web app, Docs")
-    assert client.get(f"/api/conversations/{cid}").json()["runs"] == []
-
-
-def test_a_wish_whose_chat_became_led_before_it_ran_is_a_plain_turn_the_leads_hold(
-    make_client, wait_run, project_dir
-):
-    """The leads hold as in a plain turn: the Orchestrator's own spawn_agent of a team's role, or
-    of a role the user named, gets the plain turn's answer; `ways` is not offered, and sent anyway
-    it says whose they are; nothing opens and the next plain turn is as before."""
-    gate = Gate()
-    client, model = make_client(
-        {
-            "Lead": [
-                gate.step(text("first")),
-                step(
-                    call("spawn_agent", {"role": "Coder", "task": "plain"}, "coder"),
-                    call("spawn_agent", {"role": "Free hand", "task": "named"}, "named"),
-                ),
-                step(ways(2, id="ways")),
-                *[text("done")] * 4,
-            ]
-        }
-    )
-    with client.app.state.runner._factory() as session:
-        session.add(Role(name="Free hand", tools=["read_file", "write_file"]))  # (in no team)
-        session.commit()
-    cid = led_chat(client, project_dir, lead_on=False)
-    first = sent(client, cid, "first")
-    gate.wait_partial()
-    wish = sent(client, cid, "do it with Free hand please", WISH)  # (taken: no lead runs yet)
-    set_leads(client, True)
-    gate.release()
-    wait_run(client, cid, first)
-    snap = wait_run(client, cid, wish, timeout=60)
-    said = {t["provider_call_id"]: t["result"] for t in spawns(snap)}
-    for plain in ("coder", "named"):
-        assert "this chat's teams are run by their leads" in said[plain], said[plain]
-    assert said["ways"] == f"error: {candidates_chat.WAYS_NOT_HERE}"  # (a plain turn now)
-    assert opened(snap, wish) == []
-    assert all("ways" not in one[0] for one in offered(model) if one)
-    # A plain turn through and through: no Candidates entry on its Run, the chat told why, and its
-    # rows are the chat's own (`_rows_of_turn`), which its turn moves on.
-    assert held(client, wish) is None
-    lines = [
-        m["content"] for m in snap["messages"] if m["run_id"] == wish and m["role"] == "koloni"
-    ]
-    assert candidates_chat.TURNED_PLAIN in lines, lines
-    runner = client.app.state.runner
-    with runner._factory() as session:
-        rows = runner._rows_of_turn(session, cid, wish)
-        assert sorted(team.name for _row, team, _lead in rows) == ["Docs", "Web app"]
-
-
 def test_a_team_whose_lead_is_off_leaves_the_candidates_to_the_orchestrator(
     make_client, wait_run, project_dir
 ):
@@ -461,6 +400,7 @@ def test_a_team_whose_lead_is_off_leaves_the_candidates_to_the_orchestrator(
     run_id = sent(client, cid, wish=WISH)
     snap = wait_run(client, cid, run_id, timeout=90)
     assert opened(snap, run_id) == ["Coder", "Coder 2"]
+    holds(client, run_id, False)
 
 
 # --- a role the Orchestrator makes is never one the user named ----------------------------------
@@ -469,10 +409,9 @@ MADE = step(call("create_role", {"name": "parser", "tools": ["read_file", "write
 
 
 @pytest.mark.parametrize(
-    # (a wish in a chat run by its leads is refused at send: `test_in_a_chat_whose_teams_...`)
     ("wish", "led"),
-    [(None, False), (WISH, False), (None, True)],
-    ids=["plain", "wish", "plain-led"],
+    [(None, False), (WISH, False), (None, True), (WISH, True)],
+    ids=["plain", "wish", "plain-led", "wish-led"],
 )
 def test_a_role_made_in_the_turn_named_after_a_word_of_the_message_is_not_the_users(
     make_client, wait_run, project_dir, wish, led
@@ -495,7 +434,7 @@ def test_a_role_made_in_the_turn_named_after_a_word_of_the_message_is_not_the_us
     assert spawned["status"] == "failed", spawned
     why = (
         "this chat's teams are run by their leads"
-        if led
+        if led and not wish
         else f"the parser role is in none of this chat's teams ({', '.join(names)})"
     )
     assert why in spawned["result"], spawned["result"]
@@ -641,82 +580,7 @@ def test_a_chat_led_after_the_wish_turn_began_refuses_ways_with_the_leads_words(
     (opening,) = [t for t in spawns(snap) if t["provider_call_id"] == "open"]
     assert opening["result"] == f"error: {candidates_chat.WAYS_LEAD}"
     assert opened(snap, run_id) == []
-
-
-def test_a_wish_turned_plain_in_a_led_chat_runs_its_teams_recipes_as_a_plain_turn(
-    make_client, wait_run, project_dir
-):
-    """A wish turned plain is a plain turn for the chat's rows too: the lead's recipe step holds
-    (a role out of its step refused), Ready for you is asked, Take in puts the work in, no row is
-    left running and no Candidates entry stays on the Run."""
-    gate = Gate()
-    client, _model = make_client(
-        {
-            "Lead": [
-                gate.step(text("first")),
-                step(call("spawn_agent", {"role": "Web app lead", "task": "the page"}, "l1")),
-                *[text("done")] * 3,
-            ],
-            "Web app lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "build a.py"}, "c")),
-                step(call("spawn_agent", {"role": "Tester", "task": "test it"}, "t")),
-                text("web done"),
-            ],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    own_test(client, project_dir)
-    ids = teams_of(client)
-    build = one_step(client, "Just build", "Coder")
-    words = one_step(client, "Just write", "Docs writer")
-    set_leads(client, False)
-    rows = [
-        {"team_id": ids["Web app"]["id"], "recipe_id": build["id"]},
-        {"team_id": ids["Docs"]["id"], "recipe_id": words["id"]},
-    ]
-    cid = chat(client, project_dir, mode="auto_edit", teams_mode="manual", teams=rows)
-    first = sent(client, cid, "first")
-    gate.wait_partial()
-    wish = sent(client, cid, "build the page", WISH)  # (taken: no lead runs yet)
-    set_leads(client, True)
-    gate.release()
-    wait_run(client, cid, first)
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
-    (tester,) = [t for t in spawns(snap) if t["provider_call_id"] == "t"]
-    assert tester["status"] == "failed", tester  # (the recipe's step holds the lead's door)
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, wish, timeout=60)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "a\n"
-    kept = turn(snap, wish)["teams"]
-    assert all(t["team_id"] != candidates_chat.CANDIDATES_TEAM for t in kept), kept
-    web = next(t for t in kept if t["team_id"] == ids["Web app"]["id"])
-    assert web["state"]["status"] == "in"
-    assert not [t for t in kept if t["state"]["status"] == "running"], kept
-    assert held(client, wish) is None
-
-
-def test_send_again_of_a_wish_in_a_chat_still_led_runs_it_as_a_plain_turn(
-    make_client, wait_run, project_dir
-):
-    gate = Gate()
-    client, _model = make_client({"Lead": [gate.step(text("first")), *[text("plain")] * 3]})
-    cid = led_chat(client, project_dir, lead_on=False)
-    first = sent(client, cid, "first")
-    gate.wait_partial()
-    wish = sent(client, cid, "fix it", WISH)
-    with client.app.state.runner._factory() as session:
-        session.get_one(Run, wish).status = "interrupted"  # (as a restart leaves a queued one)
-        session.commit()
-    set_leads(client, True)
-    gate.release()
-    wait_run(client, cid, first)
-    assert client.post(f"/api/runs/{wish}/send", json={}, headers=OWN).status_code == 200
-    snap = wait_run(client, cid, wish)
-    assert turn(snap, wish)["status"] == "completed" and held(client, wish) is None
-    lines = [
-        m["content"] for m in snap["messages"] if m["run_id"] == wish and m["role"] == "koloni"
-    ]
-    assert candidates_chat.TURNED_PLAIN in lines
+    holds(client, run_id, False)  # (its world as it began, whatever the chat is now)
 
 
 @pytest.mark.parametrize(
