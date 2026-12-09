@@ -246,10 +246,10 @@ from app.agent.spawn_mixin import _said_from_here as _said_from_here
 from app.agent.spawn_mixin import thin_task as thin_task
 from app.agent.story_branch_mixin import (
     STORY_BRANCH,
-    STORY_RED,
     STORY_SECRET,
     STORY_TURNED_DOWN,
     StoryBranchMixin,
+    story_red,
 )
 from app.agent.stronger_mixin import NOT_TAKEN_KEPT, StrongerMixin, held_said
 from app.agent.summary import COMPACT_FLAG as COMPACT_FLAG
@@ -3575,7 +3575,7 @@ class AgentRunner(
             if check:
                 check["checked"] = None  # (of the branch's commit, which does not move)
         if closing and not _check_lets(check):
-            red = STORY_RED.format(command=quoted((check or {}).get("command") or ""))
+            red = story_red(check)  # (or that it could not run: no card at Close the story)
             self._closed_red[ctx.run_id] = red
             return await self._branch_kept(ctx, copy, look, red)
         # (Close the story below Full auto: unasked only where its check ran and passed - else
@@ -3775,7 +3775,7 @@ class AgentRunner(
                 ended()
                 decision = "resolve"
             else:
-                merge_id = self._record_merge(ctx, merge_id, "pending", files, check, state)
+                merge_id = self._card_said(ctx, merge_id, files, check, state)
                 config_shown = config if state["note"] == PR_CONFIG else None
                 asks_shown = pr_asks if state["note"] == pr_asks else asks_shown
                 ended()
@@ -4292,7 +4292,7 @@ class AgentRunner(
                 return self._unread_kept(ctx, copy, files, check, merge_id, fault)
             if not left:
                 break
-            merge_id = self._record_merge(ctx, merge_id, "pending", files, check)
+            merge_id = self._card_said(ctx, merge_id, files, check)
             ended()
             future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
             self._merge_decisions[merge_id] = future
@@ -4787,8 +4787,10 @@ class AgentRunner(
         moves its branch, or harms (`copy_reason`, `_branch_asks`, `_night_asks`) - is asked where
         `ask`; else by `gated`: "run" (the user's click is its leave), "ask" (on a card of its
         own, the reason on it - KOLONİ's check), "refuse" (not run). Not run, or declined on that
-        card: `_GateRefused`. And what it writes of the project's standing files unnamed is put
-        back (`_own_command_looked`).
+        card: `_GateRefused` - as where that card has no call to go under (`call_id` None: the
+        Lead's own copy, a recipe's at Ready for you), never run unasked so (`_card_on`); the
+        work's card says why (`_card_said`), or Close the story (`story_red`). And what it writes of
+        the project's standing files unnamed is put back (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
         app's Longest command (None: that setting alone - no limit unless it is set); `where`: as
@@ -4813,10 +4815,8 @@ class AgentRunner(
         if why and not asks and gated != "run":
             raise _GateRefused(f"{why} - not run unasked")
         own = call_id
-        if asks and not ask:
-            # (The check's record is its agent's spawn call: its card is a call of its own.)
-            with self._factory() as session:
-                message_id = session.get_one(ToolCall, call_id).message_id
+        if asks and (not ask or not call_id):  # (a call of its own, under its agent's spawn call)
+            message_id = self._card_on(call_id, why)
             request = ToolCallRequest(
                 f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})
             )

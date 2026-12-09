@@ -187,6 +187,12 @@ recipe kept in the folder travels with the project, but only recipes kept in KOL
 The team works in one working copy, step by step, following the drawing. When the work reaches its
 end, the **Teams' work is ready** card asks whether to take it into the project: **Take in**,
 **Fix the findings** or **Ask for changes**. See [Ready and approval cards](../use/ready.md).
+Below Full auto, where the work wrote tests of its own and the project's test command is one the
+Orchestrator named, not yours, that command is not run after **Take in** - it runs only on a card of its
+own, and none can be shown there (at Full auto too, where its judge would ask): the chat says so, and the
+work waits on its own card ("not run: … - and no card can be shown here: make it your own test command on
+the project map …"), where **Take in** takes it without that check. To have it run, write it as your own
+test command on the project map (Project page › Tests and git).
 
 At **Full auto**, the work is taken in without the card, unless a team failed or a check was skipped.
 
