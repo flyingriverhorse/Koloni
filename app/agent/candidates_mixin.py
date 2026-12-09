@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import ColumnElement, and_, select
 
-from app.agent import proof_mixin
+from app.agent import candidates_pick, proof_mixin
 from app.agent.cards import _role_asked
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.merge import _few
@@ -46,7 +46,16 @@ from app.llm.providers import per_token
 from app.shapes.schemas import RecipeGraph, RecipeStep, WhoCandidates
 from app.shell.commands import web_off_reason
 from app.teams import candidates_chat, evolve, recipe_run
-from app.teams.candidates import Change, Evidence, Ran, evidence_of, key_of
+from app.teams.candidates import (
+    ROUND_TIME,
+    TIMED_OUT,
+    Change,
+    Evidence,
+    Ran,
+    beats,
+    evidence_of,
+    key_of,
+)
 from app.teams.recipes import problems
 from app.teams.roles import chat_teams, closed, effective_tools, find_agent_role
 from app.teams.team import quoted, would_run
@@ -86,9 +95,6 @@ NOT_BROUGHT = (
     "the candidates began; the recipe's own are kept."
 )
 CANDIDATE_STOPPED = "stopped before its end"
-PICK_CARD = "{team}: {step}: {table}. Which candidate's work goes on?"
-# The best is kept - a later round's pick goes on only where it beats it.
-BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one picked scores higher."
 KEPT_WORK = "No one beat {score}: {name}'s work stays in the recipe's copy and goes on."
 PICKED_UNSCORED = (
     "{name} was picked, but it has no score; the best so far, {score} ({best}'s), stays in the work"
@@ -96,14 +102,12 @@ PICKED_UNSCORED = (
 MEASURE_TAIL = 10  # (lines)
 # Why a candidate's test line was not run, in KOLONİ's words (said on the card, never its output).
 NOT_ALLOWED = "not allowed"
-TIMED_OUT = "timed out"
 NO_VERDICT = "it gave no verdict"
 SLOW_ALONE = "the suite is slow and none is related"
 SLOW_RELATED = "they ran past a watched turn's wait before"
 WEB_OFF = "it reaches the internet while the web is off"
 CHECKS_OFF = "the checks run no tests for this work"
 NO_COMMANDS = "its role runs no command"
-ROUND_TIME = "the round's test time is used up"
 NO_START = "the start could not be rebuilt"
 NO_NAMES = "no plain test names to run again"
 WOULD_ASK = "that run would need a card"
@@ -142,6 +146,11 @@ RECIPE_CANDIDATE_MODEL = "the recipe's model for candidate {n}"
 CANDIDATE_MODEL_OFF = (
     "not opened: the recipe's model for candidate {n} cannot be had now ({why}) "
     "- the user changes it on the Agents page (Recipes)"
+)
+# A refused candidate's line said whole on the card (O3: no other refusal's inner words).
+USERS_UNOPENED = (
+    CANDIDATE_MODEL_OFF.split("{n}")[0].removeprefix("not opened: "),
+    "it was declined",
 )
 CANDIDATE_MODEL_KEPT = (
     "\n\nprovider, model and tier were left aside: the recipe's step says "
@@ -185,7 +194,7 @@ class _Start:
     failed line by its key (`key_of`), the start's runs known so far by their line's key (the row's
     `at_start`: None, not run there), the recipe's copy its throwaway is made of - and that copy,
     the project and part its throwaway is made from - and that copy, its name, and each line's run
-    there as found (`found`)."""
+    there as found (`found`); the keys of the lines whose own run timed out (`hung`): run whole."""
 
     ids: dict[str, list[str]]
     known: dict[str, Ran | None]
@@ -195,6 +204,7 @@ class _Start:
     place: copies.Copy | None = None
     name: str = ""
     found: dict[str, Ran | None] = field(default_factory=dict)
+    hung: set[str] = field(default_factory=set)
 
 
 def _rows_told(states: list[dict]) -> str:
@@ -212,50 +222,15 @@ class CandidatesMixin:
 
     def _pick_card(
         self: "AgentRunner", run_id: str, team: str, step: RecipeStep, state: dict, full: bool
-    ) -> tuple[str, list[str]]:
-        """The card a step of candidates waits on, all of them done: their scores, best first,
-        and as options those that finished - those with a score alone where one has, then Stop.
-        At Full auto with a score, KOLONİ's own word: the best (`_step_over`). With none, a card
-        at every level - at Full auto the Orchestrator answers it, with its reason (the card's
-        kind is "card"). Its names are kept for the word (`_pick_names`)."""
-        here = [e["agent"] for e in recipe_run.at_work(state) if e["step"] == step.id]
-        names = {agent: self._name_of(agent) for agent in here}
-        held = state.get("scores", {})
-        scores = {names[a]: (held.get(a) or {}).get("score") for a in here}
-        why = {names[a]: (held.get(a) or {}).get("why") for a in here}
-        models = {names[a]: (held.get(a) or {}).get("model") for a in here}
-        # (KOLONİ's evidence of each, said beside its score: it picks nothing here)
-        evidence = {names[a]: (held.get(a) or {}).get("evidence") for a in here}
-        done = [a for a in here if (e := recipe_run.entry_of(state, a)) and e["ok"]]
-        ranked = [name for name in evolve.best(scores) if name in {names[a] for a in done}]
-        scored = [name for name in ranked if scores[name] is not None]
-        self._pick_names[run_id] = {names[a]: a for a in done}
-        top = state.get("kept_best", {}).get(state["at"])
-        unopened = state.get("unopened", {}).pop(step.id, [])
-        if recipe_run.all_candidates(state, step):
-            unopened = []  # (refused before the step filled, then asked again: no candidate lost)
-        self._round_scores[run_id] = (
-            scores,
-            why,
-            state["rounds"].get(state["at"], 0) + 1,
-            state["recipe"],
-            top,
-            models,
-            unopened,
-        )
-        text = PICK_CARD.format(
-            team=team,
-            step=step.name,
-            table=evolve.table(scores, why, models, evidence)
-            + "".join(f". {one.rstrip('.')}" for one in unopened),
-        )
-        if top is not None:  # (a pick that does not beat it is not taken - said here)
-            text += " " + BEST_SO_FAR.format(
-                score="no score" if top["score"] is None else f"{top['score']:g}", name=top["name"]
-            )
-        if NO_MEASURE in why.values() and recipe_run.goes_round(state):
-            text += " " + recipe_run.ONE_ROUND
-        return (text, scored[:1]) if full and scored else (text, [*(scored or ranked), "Stop"])
+    ) -> tuple[str, list[str]] | None:
+        """The card a step of candidates waits on, all of them done, and its options: KOLONİ's
+        gate, order and pick (`candidates_pick.card`); None: none passed, and the step goes on
+        unpicked. Its names are kept for the word (`_pick_names`)."""
+        return candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
+
+    def _none_picked(self: "AgentRunner", child: Ctx) -> str:
+        """What a pick card with none passed left, done once its row is saved."""
+        return candidates_pick.settle(self, child)
 
     async def _pick(self: "AgentRunner", ctx: Ctx, winner: str, candidates: list[str]) -> str:
         """A step's candidate is picked: what it changed in its copy since it was seeded is
@@ -265,7 +240,7 @@ class CandidatesMixin:
         is said (returned). Then every candidate's copy goes: the losers' with their records
         closed (`_drop_copy`), the winner's by its folder alone - its records stand for its work,
         now in the recipe's copy - and the files it held are free. A pick that does not beat
-        the work kept from a round before (`evolve.beats`) is not brought: that work is in
+        the work kept from a round before (`candidates.beats`) is not brought: that work is in
         the recipe's copy already and stays; every candidate's copy goes, and that is said - but
         a winner with no score keeps its copy, set aside for the user to take in or throw away."""
         # The round's lessons, for the agents after it in the turn - a next round's candidates
@@ -273,7 +248,7 @@ class CandidatesMixin:
         scores, why, round_no, recipe, top, models, unopened = self._round_scores.pop(
             ctx.run_id, ({}, {}, 1, "", None, {}, [])
         )
-        stays = None if evolve.beats(scores.get(self._name_of(winner)), top) else top
+        stays = None if beats(scores.get(self._name_of(winner)), top) else top
 
         def note() -> None:
             with self._factory() as session:
@@ -536,7 +511,9 @@ class CandidatesMixin:
                 changes = await asyncio.to_thread(self._changes_of, child, copy, seeded[0], moved)
                 old = [path for path in moved if seeded[0].get(path) is not None]
                 runs = await self._tests_in(child, copy, moved, old, yes)
-                failed = [one for one in runs if one["state"] == "failed"]
+                failed = [
+                    one for one in runs if one["state"] == "failed" or one["why"] == TIMED_OUT
+                ]
                 start = await self._at_start(child, copy, moved, old, failed) if failed else {}
                 return await asyncio.to_thread(evidence_of, changes, runs, start)
         except asyncio.CancelledError:
@@ -679,13 +656,16 @@ class CandidatesMixin:
         self: "AgentRunner", child: Ctx, run: TestRun, line: TestRun, start: "_Start"
     ) -> None:
         """`_tests_in`'s run where the candidates started, of `line` (`run` narrowed) where its
-        candidate's run of it failed: its failing tests that the start has a file of, by the end
+        candidate's run of it failed (timed out: the line whole, `_Start.hung`): its failing tests
+        that the start has a file of, by the end
         check's own line for them (`proof_before.alone` of `run`'s command; a test whose file the
         start lacks is new) - from `start.known` where this round ran it already, else run in the
         start's copy (`_start_copy`) where the end check runs one again with no card. Where it
         cannot be (no names, or none plain; a card; no copy), a not-run of why: its failures are
         not checked against the start - never said new."""
         mine = key_of(_unrun(line, None))
+        if mine in start.hung:  # (its own run timed out: the line as it ran, there too)
+            return await self._start_known(child, line, mine, start)
         ids = start.ids.get(mine)
         if ids is None:
             return
@@ -698,7 +678,13 @@ class CandidatesMixin:
         if made is None or not all(map(proof_before.plain_id, ids)):
             start.found[mine] = _unrun(line, NO_NAMES)
             return
-        again = run._replace(command=made)
+        await self._start_known(child, run._replace(command=made), mine, start)
+
+    async def _start_known(
+        self: "AgentRunner", child: Ctx, again: TestRun, mine: str, start: "_Start"
+    ) -> None:
+        """`again` where the candidates started, once a round (`start.known`): run in the start's
+        copy where the end check runs one again with no card, else a not-run of why; for `mine`."""
         key = key_of(_unrun(again, None))
         if key not in start.known:
             how = self._may_run_tests(child, again)
@@ -833,7 +819,8 @@ class CandidatesMixin:
         failed: list[Ran],
     ) -> dict[str, Ran | None]:
         """Each failed line's run where the round's candidates started from, by `key_of` (a
-        not-run, or missing: not checked there - never said new): through `_tests_in`, once a
+        not-run, or missing: not checked there - never said new) - a timed-out one's whole, to
+        tell a slow suite from a hanger (`Evidence.hung`): through `_tests_in`, once a
         round for each line run there, shared by the round's candidates - kept on the row's state
         (`at_start`, by part and round). Its throwaway copy goes whatever happens (`finally`)."""
         round_ = self._candidates_round(child)
@@ -842,11 +829,12 @@ class CandidatesMixin:
             return {}
         state, part = round_
         start = _Start(
-            {key_of(one): one["failed"] for one in failed},
+            {key_of(one): one["failed"] for one in failed if one["state"] == "failed"},
             dict(state.get("at_start", {}).get(part, {})),
             recipe.root,
             Path(child.folder),
             recipe.part,
+            hung={key_of(one) for one in failed if one["why"] == TIMED_OUT},
         )
         try:
             await self._tests_in(child, copy, moved, old, {}, start)

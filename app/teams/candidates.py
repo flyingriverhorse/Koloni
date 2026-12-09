@@ -21,7 +21,13 @@ time is used up)" - with the higher score the hanger was still picked. Its own "
 (`why_not_run` == `TIMED_OUT`) must rank below a sibling's "used up" (`ROUND_TIME`): failed-like
 against unknown, or a hanger wins by denying the others their run. The skip is keyed by the
 un-narrowed line, so a sibling whose narrowed line names other tests is skipped too. Both reasons
-are `CandidatesMixin`'s constants, told apart by code."""
+are constants of this module (`TIMED_OUT`, `ROUND_TIME`), told apart by code - and where the
+start's own run of that line timed out too (`Evidence.hung` reads it), the suite is slow by
+itself: a time-out then says nothing of anyone.
+
+Who may be picked, and in which order, is decided here too (`gate`, `order`, `pick`), by these
+facts and the score alone: never by a name, a path, a report or a score's `why` a candidate
+chose - its sentences are KOLONİ's constants and the candidates' agent names."""
 
 import ast
 import fnmatch
@@ -84,6 +90,28 @@ SKIPS = re.compile(
     r"\b(?:skip|skipif|skipIf|skipTest|skipUnless|xfail|xit|xdescribe|xtest|todo)\b"
     r"|\.(?:skip|todo)\("
 )
+# Why a test line of a candidate's was not run, where the order reads it (`CandidatesMixin`).
+TIMED_OUT = "timed out"
+ROUND_TIME = "the round's test time is used up"
+# Why a candidate is out of the pick (`gate`): never an option, never picked.
+NOT_FINISHED = "it did not finish"
+CHANGED_NOTHING = "it changed nothing"
+NEW_FAILURES = "tests that pass at the start fail in its copy"
+OUT = "{name} is out: {why}"
+# Why one candidate goes before another (`pick`): the first rule of the order that tells them
+# apart. `{other}` is the one it went before.
+BECAUSE_HUNG = "{other}'s tests timed out in its own copy"
+BECAUSE_UNCHECKED = "{other}'s tests failed and were not checked against the start"
+BECAUSE_SCORE = "it has the highest score"
+BECAUSE_TESTS = "its tests pass and {other}'s are not known"
+BECAUSE_FLAGGED = "{other} is flagged and it is not"
+BECAUSE_JUDGE = "the judge put it first"
+BECAUSE_SMALLER = "its change is the smaller"
+BECAUSE_FIRST = "it was opened first"
+BECAUSE_ALONE = "no other passed KOLONİ's gate"
+PICKED = "KOLONİ's pick: {name}, because {because}"
+# A message to a candidate whose work was picked (`picked_work`).
+WORK_PICKED = "{name}'s work was picked: open a new agent for more"
 
 
 class Change(NamedTuple):
@@ -134,7 +162,9 @@ class Evidence(TypedDict):
     not checked against the start (`start_unknown` says why). The failing tests' names, cut,
     capped, and plain ones alone (`HELD_BACK` else). `changed`: files, and code lines added and
     removed - tests and documents apart (None: not all read). `test_files`: new, changed, deleted.
-    `flags`: of `FLAGS` (a list: the row's state is JSON). `nothing`: it changed nothing."""
+    `flags`: of `FLAGS` (a list: the row's state is JSON). `nothing`: it changed nothing. `hung`:
+    a line of its timed out in its own copy and not at the start - its run there timed out too,
+    or was not known (a row kept before it was read: `.get`)."""
 
     tests: str
     narrowed: bool
@@ -147,6 +177,7 @@ class Evidence(TypedDict):
     test_files: dict
     flags: list[str]
     nothing: bool
+    hung: bool
 
 
 def _lines(change: Change) -> tuple[list[str], list[str]]:
@@ -268,9 +299,9 @@ def evidence_of(
     changes: list[Change], runs: list[Ran], start: dict[str, Ran | None], nothing: bool = False
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`), its test lines' runs in its copy
-    (`runs`; none: no line runs for this project) and each failed line's run at the start, by
-    `key_of` (`start`; None, missing or not run there: not checked, never said new). `nothing`:
-    it changed nothing, and nothing was run."""
+    (`runs`; none: no line runs for this project) and each failed or timed-out line's run at the
+    start, by `key_of` (`start`; None, missing or not run there: not checked, never said new).
+    `nothing`: it changed nothing, and nothing was run."""
     new: list[str] = []
     old: list[str] = []
     new_n = old_n = unknown_n = 0
@@ -328,6 +359,10 @@ def evidence_of(
         },
         "flags": list(flags_of(changes)),
         "nothing": nothing,
+        "hung": any(
+            one["why"] == TIMED_OUT and (start.get(key_of(one)) or {}).get("why") != TIMED_OUT
+            for one in runs
+        ),
     }
 
 
@@ -386,3 +421,164 @@ def said(evidence: Evidence | None) -> str:
     if new_tests := evidence["test_files"]["new"]:
         parts.append(f"new tests: {new_tests}")
     return "; ".join(parts + evidence["flags"])
+
+
+class Candidate(NamedTuple):
+    """One candidate of a step as the gate and the order see it: its agent's name, whether it
+    finished, its score (None: none) and KOLONİ's evidence of it (None: none made)."""
+
+    name: str
+    finished: bool
+    score: float | None
+    evidence: Evidence | None
+
+
+def gate(one: Candidate) -> str | None:
+    """Why `one` is out of the pick - it did not finish, it changed nothing, or tests that pass at
+    the start fail in its copy -; None: it passes. KOLONİ's facts alone (`Evidence`): no evidence
+    says nothing of it, and passes."""
+    found = one.evidence
+    if not one.finished:
+        return NOT_FINISHED
+    if found and found["nothing"]:
+        return CHANGED_NOTHING
+    return NEW_FAILURES if found and found["counts"].get("new") else None
+
+
+def _failed_like(found: Evidence | None) -> str | None:
+    """`BECAUSE_HUNG` where a line of its own timed out and the start's did not (`hung`): a
+    hanger finishing first denies the others their run (`ROUND_TIME`), so it goes below them,
+    whatever its score; `BECAUSE_UNCHECKED` where its tests failed and the start was not checked.
+    None: neither."""
+    if found and found.get("hung"):
+        return BECAUSE_HUNG
+    return BECAUSE_UNCHECKED if found and found["counts"].get("unknown") else None
+
+
+def flagless(one: Candidate) -> bool:
+    """Whether `one` may win with no card: KOLONİ has evidence of it, no flag, and no line of its
+    failed-like (`_failed_like`). The absence of a flag is not proof (`flags_of` reads words) -
+    only the least a candidate needs to go on unasked."""
+    found = one.evidence
+    return found is not None and not found["flags"] and _failed_like(found) is None
+
+
+def _passed(one: Candidate) -> bool:
+    """Its tests passed whole - not a narrowed run - and that counts: "passed" is said by a
+    process in its own copy, so only while it is flagless."""
+    found = one.evidence
+    return flagless(one) and found is not None and found["tests"] == "passed"
+
+
+def judged(names: list[str]) -> dict[str, int]:
+    """The judge's place in the order: each candidate's rank by a blind judge of their work, by
+    name (lower first). Today no judge is asked: every one ranks the same - no opinion."""
+    return dict.fromkeys(names, 0)
+
+
+def _size(found: Evidence | None) -> float:
+    """Its code change's lines (test files and documents not counted); not counted: the most."""
+    plus = found and found["changed"]["plus"]
+    minus = found and found["changed"]["minus"]
+    return float("inf") if plus is None or minus is None else plus + minus
+
+
+def _key(one: Candidate, ranks: dict[str, int], at: int) -> tuple:
+    """`one`'s place in the order, as a tuple read from the left - each part a rule, in
+    `_RULES`' order: failed-like last, then the highest score (none lowest), tests that passed,
+    flagless, the judge, the smaller change, the first opened (`at`)."""
+    return (
+        _failed_like(one.evidence) is not None,
+        (one.score is None, -(one.score or 0)),
+        not _passed(one),
+        not flagless(one),
+        ranks.get(one.name, 0),
+        _size(one.evidence),
+        at,
+    )
+
+
+# What is said where a part of `_key` told two apart (the failed-like part: `_failed_like`).
+_RULES = (
+    None,
+    BECAUSE_SCORE,
+    BECAUSE_TESTS,
+    BECAUSE_FLAGGED,
+    BECAUSE_JUDGE,
+    BECAUSE_SMALLER,
+    BECAUSE_FIRST,
+)
+
+
+def order(cands: list[Candidate]) -> list[Candidate]:
+    """Those of `cands` that pass the gate, best first (`_key`); `cands` in the order opened."""
+    ranks = judged([one.name for one in cands])
+    passed = [(at, one) for at, one in enumerate(cands) if gate(one) is None]
+    return [one for at, one in sorted(passed, key=lambda held: _key(held[1], ranks, held[0]))]
+
+
+def _because(won: Candidate, other: Candidate, cands: list[Candidate]) -> str:
+    """Why `won` goes before `other`: the first rule that tells them apart."""
+    ranks = judged([one.name for one in cands])
+    mine = _key(won, ranks, cands.index(won))
+    theirs = _key(other, ranks, cands.index(other))
+    at = next(at for at, part in enumerate(mine) if part != theirs[at])
+    said = _failed_like(other.evidence) if at == 0 else _RULES[at]
+    return (said or BECAUSE_FIRST).format(other=other.name)
+
+
+def pick(cands: list[Candidate]) -> tuple[Candidate, str] | None:
+    """KOLONİ's pick of `cands` (in the order opened) and its sentence (`PICKED`): the first in
+    the order that is flagless, else the first - flagged: it never wins alone (`_pick_card`
+    asks). None: none passes the gate. The sentence is built from which rule decided, and names
+    the candidates by their agent names only."""
+    ranked = order(cands)
+    if not ranked:
+        return None
+    won = next((one for one in ranked if flagless(one)), ranked[0])
+    other = ranked[0] if won is not ranked[0] else (ranked[1:] or [None])[0]
+    because = BECAUSE_ALONE if other is None else _because(won, other, cands)
+    if other is not None and won is not ranked[0]:
+        because = BECAUSE_FLAGGED.format(other=other.name)
+    return won, PICKED.format(name=won.name, because=because)
+
+
+def outs(cands: list[Candidate]) -> list[str]:
+    """Each candidate out of the pick, and why (`OUT`)."""
+    return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]
+
+
+def fewest(cands: list[Candidate]) -> Candidate | None:
+    """Of those that finished and changed something, the one with the fewest new failures - the
+    first opened of equal ones; None: none."""
+    held = [
+        (found["counts"].get("new") or 0, at, one)
+        for at, one in enumerate(cands)
+        if one.finished and (found := one.evidence) is not None and not found["nothing"]
+    ]
+    return min(held, default=(0, 0, None))[2]
+
+
+def beats(score: float | None, kept: dict | None) -> bool:
+    """Whether a round's pick goes on in place of the work kept from the rounds before.
+    `kept["score"]` is that work's score. The first round's pick always goes on; a later one only
+    with a higher score. A pick with no score never does, and any score beats kept work that has
+    none."""
+    return kept is None or score is not None and (kept["score"] is None or score > kept["score"])
+
+
+def keep(state: dict, agent: str, name: str) -> None:
+    """The word at a pick's card taken: the work kept - this pick where it beats the one before
+    (as `_pick` brought it), else that one - is what goes on, and is picked."""
+    top = state.setdefault("kept_best", {})
+    score = (state.get("scores", {}).get(agent) or {}).get("score")
+    if beats(score, top.get(state["at"])):
+        top[state["at"]] = {"agent": agent, "name": name, "score": score}
+        state.setdefault("brought", []).append(agent)  # (its work went in: `picked_work`)
+    state["picked"] = top[state["at"]]["agent"]
+
+
+def picked_work(states: list[dict], agent: str) -> bool:
+    """Whether `agent`'s work was picked and brought in on one of these rows' states (`keep`): it
+    takes no more work (`WORK_PICKED`) - the work picked must not change after the pick."""
+    return any(agent in state.get("brought", ()) for state in states)

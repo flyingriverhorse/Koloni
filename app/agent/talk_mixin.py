@@ -43,7 +43,7 @@ from app.shapes.serialize import board_post_out, message_out
 from app.shell import command_wait
 from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
-from app.teams import board, candidates_apart, recipe_run, team_requests
+from app.teams import board, candidates, candidates_apart, recipe_run, team_requests
 from app.teams.discussion import MEMORY_HEAD
 from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
 from app.teams.team import guide, quoted
@@ -605,6 +605,11 @@ class TalkMixin:
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
+        with self._factory() as session:  # (before `how`: leave and now are refused too)
+            rows = self._rows_of_turn(session, ctx.cid, ctx.run_id)
+            states = [self._live_state(row, ctx.run_id) or {} for row, _team, _lead in rows]
+        if candidates.picked_work(states, target.agent_id):
+            raise ToolError(candidates.WORK_PICKED.format(name=target.name))
         self._within_limit(ctx)
         if how != "reply":
             return await message_modes.left(
