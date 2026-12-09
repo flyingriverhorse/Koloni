@@ -89,8 +89,8 @@ class ChecksToolMixin(StatusToolMixin):
     def _checks_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent is offered run_checks: the Orchestrator at its own work in a
         project (depth 0, a project root, with run_command) - not a sub-agent, a plan (no
-        commands there), an answer, a discussion, a side of a comparison, nor a CLI that cannot
-        be handed KOLONİ's tools. The same all through a turn: its tools and words stay the
+        commands there), an answer, a discussion, nor a CLI that cannot be handed KOLONİ's
+        tools. The same all through a turn: its tools and words stay the
         prompt cache's prefix.
         shortcut: a CLI waits for a tool of KOLONİ's as long as its own limit says - 24 hours set
         for Claude Code and Codex; Copilot's, agy's and Qoder's not measured: a long test run may
@@ -100,7 +100,6 @@ class ChecksToolMixin(StatusToolMixin):
             and ctx.root
             and not ctx.answering
             and not ctx.discussion
-            and ctx.run_id not in self._sides
             and "run_command" in ctx.tools
             and getattr(ctx.model, "collaborates", True)
         )

@@ -430,9 +430,9 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     assert len(judge.calls) == 1 and executor.started == []
 
 
-@pytest.mark.parametrize("where", ["side", "gone from", "failed"])
+@pytest.mark.parametrize("where", ["gone from", "failed"])
 def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir, where):
-    # (a side of a comparison, a turn of the chat the user went away from, a look that failed)
+    # (a turn of the chat the user went away from, a look that failed)
     client, *_ = judging([], [], [])
     runner = client.app.state.runner
 
@@ -441,9 +441,7 @@ def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir, w
 
     monkeypatch.setattr("app.agent.risk_judge_mixin.ask_once", never)
     monkeypatch.setattr(runner, "_full_auto", lambda _ctx: True)
-    if where == "side":
-        monkeypatch.setitem(runner._sides, "r", "a")
-    elif where == "gone from":
+    if where == "gone from":
         monkeypatch.setattr("app.agent.risk_judge_mixin.away.gone_from", lambda *_: object())
     else:
         monkeypatch.setattr("app.agent.risk_judge_mixin.risk_judge.judges", never)

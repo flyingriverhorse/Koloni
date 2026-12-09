@@ -24,6 +24,8 @@ Only what needs your attention after an update; everything else is in the [Chang
 /api/conversations/{id}/compare` with it. Comparisons made before still show in their chats and an open one
 can still be decided. A command of your own may now be named `compare`; `candidates` and `evolve` are the
 message box's own. To try a task several ways: [Candidates from the chat](../use/candidates.md).
+A side of an old comparison that was cut off, or still waited in its chat's queue, is never run again: it
+shows as interrupted, and its comparison can still be chosen or discarded.
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 

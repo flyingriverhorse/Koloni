@@ -65,7 +65,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
 ## When it runs
 
 - After a turn in a project folder that changed a file. A turn that changed nothing, a plain
-  chat, a plan, and a side of a comparison get no Checked section - except a turn that changed
+  chat and a plan get no Checked section - except a turn that changed
   nothing right after one whose checks still failed: it says "Still failing as last checked - this
   turn changed nothing" with those failing lines, and **Fix it** stays under the newest turn (not
   once the turn they came from is undone - also after turns that said them again, and no Fix it
@@ -1073,7 +1073,7 @@ work or tells you. It never assumes the condition holds.
   own checks or its card are open; Ready for you does not start in the middle of one.
 - **Who has it:** the Orchestrator at its own work in a project - an API model's, and a CLI's
   working with its own tools, over KOLONİ's bridge, as its other KOLONİ tools. Not a sub-agent, a
-  plan, a side of a comparison, an answer to a message, nor a chat with no folder.
+  plan, an answer to a message, nor a chat with no folder.
 
 At **Full auto** a commit in the project runs without a card; a push still asks as the level says
 ([Permission levels](permissions.md)). In the Checks box's panel such a pass is "Round 1 · asked by

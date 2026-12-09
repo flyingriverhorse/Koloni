@@ -37,7 +37,7 @@ Models page is left as it is.
 | CLI | Choices (the first is the default) |
 |---|---|
 | Claude Code | One session per agent · One run per model step · Native ([experimental](#experimental-clis)) |
-| Codex | One session per agent · Native ([experimental](#experimental-clis)). As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: While you're away, recipe steps and comparisons. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
+| Codex | One session per agent · Native ([experimental](#experimental-clis)). As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: While you're away and recipe steps. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
 | Copilot | One session per agent · Native ([experimental](#experimental-clis)) |
 | agy ([experimental](#experimental-clis)) | Reads with its own tools · Native |
 

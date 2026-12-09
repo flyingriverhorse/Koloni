@@ -1944,7 +1944,7 @@ class SpawnMixin:
     def _offer_notes(self: "AgentRunner", ctx: Ctx) -> None:
         """As a turn completes, what it fixed and changed in docs/ joins the project's waiting "Add
         to Project notes?" offer (`project_notes.offer`), on a card under this turn (not a night's
-        job's, a plan's or a comparison's) - answered whenever the user likes, on the app's own
+        job's or a plan's) - answered whenever the user likes, on the app's own
         page: it never holds the turn, at any level (it adds to the project's knowledge: the user's
         call, never the Orchestrator's)."""
         made = project_id = None

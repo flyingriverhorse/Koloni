@@ -162,11 +162,6 @@ NOTHING_LEFT = (
     "shorter message, or use a model with a larger context window."
 )
 
-# A side of a comparison works only in a copy of its own.
-NO_COPY_FOR_A_SIDE = (
-    "the project could not be copied (too big, or a file of it could not be read): a side "
-    "of a comparison works only in a copy of its own, and changed nothing"
-)
 # A job of a night's run while the user is away (`app.nights.away`): its one copy.
 NO_COPY_FOR_A_JOB = (
     "the project could not be copied (too big, or a file of it could not be read): a job "
@@ -539,12 +534,6 @@ class LoopMixin:
             await self._take(ctx)
             self._still_allowed(ctx)
             if (
-                self._sides.get(run_id) == ctx.agent_id
-                and await self._working_copy(ctx, ctx.agent_id) is None
-            ):
-                # Made before its first step: a side that cannot be copied changes nothing.
-                return "failed", NO_COPY_FOR_A_SIDE
-            if (
                 self._away_jobs.get(run_id) == ctx.agent_id
                 and await self._working_copy(ctx, ctx.agent_id) is None
             ):
@@ -622,21 +611,24 @@ class LoopMixin:
             )
         return "\n".join(lines)
 
-    def _force_fail(self: "AgentRunner", run_id: str, error: str) -> str | None:
-        """Last resort: mark the run failed without relying on anything else working."""
+    def _force_fail(
+        self: "AgentRunner", run_id: str, error: str, status: str = "failed"
+    ) -> str | None:
+        """Last resort: mark the run failed (or `status`) without relying on anything else
+        working."""
         try:
             with self._factory() as session:
                 run = session.get(Run, run_id)
                 if run is None:
                     return None
                 if run.status not in TERMINAL:
-                    run.status, run.error, run.ended_at = "failed", error, now()
-                    backlog.turn_ended(session, run, "failed")
-                    away.turn_ended(session, run, "failed")
+                    run.status, run.error, run.ended_at = status, error, now()
+                    backlog.turn_ended(session, run, status)
+                    away.turn_ended(session, run, status)
                     session.commit()
                 cid, payload = run.conversation_id, run_out(run)
             self.bus.emit(cid, run_id, "run.finished", payload)
-            self._close_agents(run_id, cid, "failed", error)
+            self._close_agents(run_id, cid, status, error)
             return cid
         except Exception:
             return None

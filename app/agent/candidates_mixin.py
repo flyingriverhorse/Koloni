@@ -68,8 +68,7 @@ NO_MEASURE = recipe_run.NO_MEASURE  # (and so one round only: `recipe_run.ONE_RO
 CANDIDATE_KEPT = "a candidate's work its turn ended before a pick"
 CANDIDATES_WATCHED = (
     "{step}: candidates need the user watching and the recipe's own copy - "
-    "not in a job while the user is away, a turn on a branch of its own, or a "
-    "comparison"
+    "not in a job while the user is away or a turn on a branch of its own"
 )
 NOT_BROUGHT = (
     "Not brought into the recipe's copy from {name}'s: {files} - changed there since "

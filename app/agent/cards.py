@@ -192,7 +192,7 @@ def needs_full_auto(model: object, level: str) -> str | None:
 def outside_a_copy(model: object) -> bool:
     """Whether an agent on this model could change the project while it works in a copy: a
     CLI with tools of its own that is not started in one, or whose commands' writes are not
-    kept to it - one that only reads changes nothing. No side of a comparison runs on it."""
+    kept to it - one that only reads changes nothing. No job while the user is away runs on it."""
     return (
         bool(getattr(model, "native", False))
         and not getattr(model, "reads", False)

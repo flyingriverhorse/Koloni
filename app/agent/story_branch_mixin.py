@@ -110,11 +110,11 @@ class StoryBranchMixin:
         story's own is merged at its end as a team's branch is (`_merge_branch`). Not where git
         cannot hold one (no git, HEAD on no branch, no commit), nor where the Orchestrator is a
         CLI working in the project itself: the task works in the project, its agents held to
-        their claims. Nor in a plan, a side of a comparison or a night's job.
+        their claims. Nor in a plan or a night's job.
         shortcut: the user's own message in a story's topic works in the project, not on its
         branch; take it onto the branch if users expect the story's work there."""
         closing = run_id in self._closes_story
-        if not (t.on_branch and t.root) or t.planning or t.run_compare or t.job:
+        if not (t.on_branch and t.root) or t.planning or t.job:
             return
         if not closing and only_in_project(t.model, t.lead_tools):
             return

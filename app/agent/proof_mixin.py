@@ -273,20 +273,14 @@ class ProofMixin:
         self: "AgentRunner", ctx: Ctx, asked: bool = False
     ) -> tuple[Proof | None, str | None]:
         """One pass of the gate's steps, and what its first nudge says (None: none): only for an
-        Orchestrator's own work in a project (not an answer, a discussion, a side of a comparison)
+        Orchestrator's own work in a project (not an answer, a discussion)
         with something to check (`proof.checks_of`: After a change not Nothing nor off for this
         chat, or a recipe's Checks step; Fix it on held work checks at least the tests and the
         review, `proof.with_held`), after a turn whose changes are where the tests run, or a
         command's change on no record; (None, None) where no pass is due, or where Ready for you's
         pass checked the work as it is (`_checked_at_ready`). `asked` (run_checks): a pass of its
         own kind, with no ask for a test - its nudge is the answer's, never sent."""
-        if (
-            ctx.depth
-            or ctx.answering
-            or ctx.discussion
-            or ctx.root is None
-            or (ctx.run_id in self._sides)
-        ):
+        if ctx.depth or ctx.answering or ctx.discussion or ctx.root is None:
             return None, None
         if self._checked_at_ready(ctx):
             return None, None

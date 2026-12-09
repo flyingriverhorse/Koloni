@@ -312,8 +312,7 @@ def test_at_auto_edit_or_with_the_setting_off_the_judge_is_never_asked(
     assert asked["status"] == "proposed" and asked["judged"] is None and judge.calls == []
 
 
-@pytest.mark.parametrize("where", ["side", "night"])
-def test_the_gate_stands_aside_in_a_side_and_a_night_job(judging, monkeypatch, where):
+def test_the_gate_stands_aside_in_a_night_job(judging, monkeypatch):
     client, *_ = judging([], [], [])
     runner = client.app.state.runner
 
@@ -321,18 +320,14 @@ def test_the_gate_stands_aside_in_a_side_and_a_night_job(judging, monkeypatch, w
         raise AssertionError("the judge was asked")
 
     monkeypatch.setattr("app.agent.judge_mixin.ask_once", never)
-    if where == "side":
-        runner._sides["r"] = "a"
-    else:
-        runner._away_jobs["r"] = "a"
+    runner._away_jobs["r"] = "a"
     ctx = Ctx(run_id="r", cid="c", root=None, agent_id="a", role="Lead", tools=(), depth=0)
     try:
         assert client.portal.call(
             runner._judged, ctx, "rm -rf build", ".", "Deletes files or disks."
         ) == ("Deletes files or disks.", None)
     finally:
-        for kept in (runner._sides, runner._away_jobs):
-            kept.pop("r", None)
+        runner._away_jobs.pop("r", None)
 
 
 # --- One judge (§8): the check of your words is a question of Full auto's judge ---------------

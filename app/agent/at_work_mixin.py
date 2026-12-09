@@ -582,7 +582,7 @@ class AtWorkMixin:
 
     def _background_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent may open one in the background - the Orchestrator of an API
-        model at its own work (a plan turn and a comparison's side have no spawn_agent). A CLI's
+        model at its own work (a plan turn has no spawn_agent). A CLI's
         always goes on (`_cli_call`); one under the Orchestrator waits for its own."""
         return not (
             ctx.depth

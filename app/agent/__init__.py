@@ -287,7 +287,6 @@ from app.agent.talk_mixin import TURN_ENDING as TURN_ENDING
 from app.agent.talk_mixin import TalkMixin
 from app.agent.test_ask_mixin import TestAskMixin
 from app.agent.tiers_mixin import HOW_HARD as HOW_HARD
-from app.agent.tiers_mixin import OUTSIDE_A_COPY as OUTSIDE_A_COPY
 from app.agent.tiers_mixin import TiersMixin
 from app.agent.try_mixin import TryMixin
 from app.agent.words import (
@@ -342,7 +341,6 @@ from app.config import is_local
 from app.db.models import (
     Agent,
     Command,
-    Compare,
     Conversation,
     ConversationTeam,
     FileChange,
@@ -647,23 +645,6 @@ IN_A_JOB = (
 KEPT_AWAY = "kept for the user's Take in: the user is away"
 
 
-# Not given to a side of a comparison's Lead, and so to nobody under it: each
-# model does the work itself (no sub-agent or discussion on another model), and nothing of it
-# outlives the choice (no memory, role, skill, folder or backlog task).
-NOT_IN_A_SIDE = frozenset(
-    {
-        "spawn_agent",
-        "message_agent",
-        "discuss",
-        "remember",
-        "create_role",
-        "add_skill",
-        "ask_folder",
-        "add_task",
-        "change_task",
-        "assess_task",
-    }
-)
 # A plan turn's Lead may only read and look things up: a list of what it may
 # use, not of what it may not, so a tool added later is not in it unasked.
 PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall")
@@ -706,6 +687,10 @@ PLAN_DELEGATES = (
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
+# Nor a side of a comparison (`runs.compare_id`): none is made since 0.1.12 (`_old_side_turn`).
+OLD_SIDE_TURN = (
+    "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
+)
 # A CLI that would plan with tools of its own that act unasked, and cannot be started with
 # them off.
 NO_PLAN_ON = (
@@ -848,11 +833,6 @@ IN_A_RECIPE = (
     "the changes are taken into the project when the user says so, at the recipe's "
     "end; the recipe's other agents work in the same copy"
 )
-# In a side of a comparison.
-IN_A_SIDE = (
-    "your changes stay in your copy: the user compares your work with another model's and "
-    "takes one side's into the project"
-)
 TURNED_DOWN = (
     "the user discarded them - their decision, not an error: do not make these changes "
     "again yourself; ask what they would like instead"
@@ -986,7 +966,6 @@ class _LeadTurn:
     # Set once the turn has let go of everything: its lead's summary after it starts then.
     idle: asyncio.Event | None = None
     root: str | None = field(init=False)
-    run_compare: str | None = field(init=False)
     lead_tools: list[str] = field(init=False)
     planning: bool = field(init=False)
     job: bool = field(init=False)
@@ -1005,20 +984,19 @@ class _LeadTurn:
 
 def _sends_again(t: _LeadTurn) -> bool:
     """Whether the user watches this turn and could send its message again: a chat's own turn
-    on their message - not a plan, a side of a comparison, a To-do task's
-    turn or a night's job. Only such a turn is started again by itself after a refusal for
-    its size (`_loop_again`), or summarised for the next after one."""
-    return not (t.planning or t.run_compare or t.job or t.todo_turn)
+    on their message - not a plan, a To-do task's turn or a night's job. Only such a turn is
+    started again by itself after a refusal for its size (`_loop_again`), or summarised for the
+    next after one."""
+    return not (t.planning or t.job or t.todo_turn)
 
 
 def _summary_after(t: _LeadTurn, status: str, refused: bool) -> bool | None:
     """Whether a turn's lead is looked at for a summary after it (`_idle_after`): False past
     the threshold, after one that completed; True whatever its size, after one refused for
     its size - the next, sent the same history, would be refused the same way. None: not at
-    all - a plan; a side of a comparison, which may be thrown away (a chosen one's next turn
-    compacts); a turn that failed for another reason or was stopped; nor after a refusal in a
-    To-do task's turn or a night's job: nobody is there to send the message again."""
-    if t.planning or t.run_compare:
+    all - a plan; a turn that failed for another reason or was stopped; nor after a refusal in
+    a To-do task's turn or a night's job: nobody is there to send the message again."""
+    if t.planning:
         return None
     if status == "completed":
         return False
@@ -1429,9 +1407,6 @@ class AgentRunner(
         # and whether to start it): no second card for the same answer.
         self._mcp_asking: dict[str, dict[str, asyncio.Lock]] = {}
         self._mcp_said: dict[str, dict[str, tuple[dict, bool]]] = {}
-        # run id -> its lead, for a side of a comparison now running: every agent
-        # of it changes files in the lead's copy, which is kept for the user's choice.
-        self._sides: dict[str, str] = {}
         # run id -> its lead, for a turn of a job while the user is away: every
         # agent of it changes files in the lead's one copy, kept for the user's Take in; and
         # why such a turn was cut (a limit of the night, Stop all).
@@ -1781,7 +1756,7 @@ class AgentRunner(
     # --- one run -------------------------------------------------------------
 
     async def execute(self, run_id: str) -> None:
-        if not self._old_trigger_turn(run_id):
+        if not (self._old_trigger_turn(run_id) or self._old_side_turn(run_id)):
             await self._execute(run_id)
 
     async def _execute(self, run_id: str) -> None:
@@ -1796,7 +1771,7 @@ class AgentRunner(
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
-            if t.planning or t.run_compare or t.root is None or t.job:
+            if t.planning or t.root is None or t.job:
                 # No MCP server's tool either: such a tool may change anything (`_mcp`), and
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
@@ -1854,6 +1829,20 @@ class AgentRunner(
             self.start_next(cid)
         return True
 
+    def _old_side_turn(self, run_id: str) -> bool:
+        """Fail closed: a side of a comparison (`runs.compare_id`) - none is made since 0.1.12;
+        only a database from before, or written by hand, holds one not ended - ends interrupted,
+        as a restart leaves a side it cut off, before anything of it is opened, copied or asked
+        of a model; the chat's queue goes on. Its comparison is still decided by the user
+        (`app.api.compares`). One already ended is left as it is."""
+        with self._factory() as session:
+            run = session.get(Run, run_id)
+            if run is None or run.compare_id is None:
+                return False
+        if cid := self._force_fail(run_id, OLD_SIDE_TURN, "interrupted"):
+            self.start_next(cid)
+        return True
+
     def _lead_turn(self, run_id: str, t: _LeadTurn) -> tuple[Ctx, str]:
         """`execute`'s start: the turn's lead, its tools and model set up, opened."""
         with self._factory() as session:
@@ -1886,16 +1875,15 @@ class AgentRunner(
                 # Made up for this turn alone, shaped like a real key.
                 self._canaries[run_id] = f"sk-koloni-canary-{uuid.uuid4().hex}"
                 raw.read_again()
-            t.run_compare = run.compare_id
             lead, t.lead_tools, instructions, t.planning = self._lead_tools(
                 session, run, project, part_gone
             )
             # (Only while its night runs: a turn of its chat in the morning is the user's - but the
             # going-on turn after their decisions.)
-            t.job = not t.run_compare and away.job_turn(session, run)
+            t.job = away.job_turn(session, run)
             # (A To-do task's own turn - its brief, its fix round - not the user's
             # message in its chat.)
-            t.todo_turn = not t.run_compare and not t.job and run.task_id is not None
+            t.todo_turn = not t.job and run.task_id is not None
             # As the table of who uses what says it for the Lead: its tier too - in a To-do
             # task's turn too, which is its chat's.
             would = would_run(session, lead, conversation, tools=t.lead_tools)
@@ -1904,15 +1892,6 @@ class AgentRunner(
             # shortcut: the Lead's own move onto a provider paid per token is not asked
             # (PAID_SWITCH), only shown on the turn by this line; ask before the turn if felt.
             moved = would.moved if would.source == "tier" else None
-            if run.compare_id:
-                # A side runs on the model the user chose for it, whatever else is set.
-                side = next(
-                    one
-                    for one in session.get_one(Compare, run.compare_id).sides
-                    if one["run_id"] == run_id
-                )
-                t.provider = session.get_one(Provider, side["provider_id"])
-                wanted, moved = side["model_id"], None
             # A plan is written by the team's strongest model where there is one (one a
             # pick could open with the plan's tools), else the conversation's own.
             t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
@@ -1961,8 +1940,6 @@ class AgentRunner(
             ctx = self._ctxs[ctx.agent_id] = replace(ctx, part=part)
         if gone_out is not None:
             self.bus.emit(cid, None, "conversation.updated", gone_out)
-        if t.run_compare:
-            self._sides[run_id] = ctx.agent_id
         self._resume_held(ctx)  # (Fix it - the kept work's copy is this turn's)
         return ctx, cid
 
@@ -1993,18 +1970,7 @@ class AgentRunner(
             instructions = f"{instructions}\n\n{plan}".strip()
         if part_gone:
             instructions = f"{instructions}\n\n{PART_GONE.format(part=quoted(part_gone))}"
-        if run.compare_id:
-            lead_tools = [tool for tool in lead_tools if tool not in NOT_IN_A_SIDE]
         return lead, lead_tools, instructions, planning
-
-    async def _side_aside(self, ctx: Ctx, compare_id: str) -> None:
-        """A side of a comparison is over: its work set aside for the user's pick."""
-        found = await self._look_aside(ctx.agent_id)
-        # Not once both were thrown away meanwhile (nothing awaited since the look).
-        with self._factory() as session:
-            still = session.get_one(Compare, compare_id).status == "open"
-        if still:
-            self._set_aside(ctx.agent_id, found=found)
 
     async def _lead_taken(
         self, run_id: str, cid: str, t: _LeadTurn, ctx: Ctx, status: str, error: str | None
@@ -2026,8 +1992,6 @@ class AgentRunner(
             with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
                 if said := self._teams_not_opened(ctx):
                     self._koloni_line(cid, run_id, said)
-        if t.run_compare and status in ("completed", "failed"):
-            await self._side_aside(ctx, t.run_compare)
         await to_its_end(self._away_branch_end(ctx, status))  # (a job's, before it is kept)
         own = run_id in self._branch_runs or run_id in self._resumed  # (the Lead's own copy)
         if own and run_id in self._held_back:  # (never merged, nor taken in)
@@ -2068,7 +2032,7 @@ class AgentRunner(
         """The end of `execute`'s turn: put on record, then what is done after it."""
         # What the turn fixed and wrote in docs/, offered for the Project notes.
         # (Not a job's: its work waits aside for the morning, not in the project.)
-        if status == "completed" and not t.planning and not t.run_compare and not t.job and t.root:
+        if status == "completed" and not t.planning and not t.job and t.root:
             try:
                 self._offer_notes(ctx)
             except Exception as exc:  # (it fails nothing of the turn)
@@ -2088,10 +2052,10 @@ class AgentRunner(
             if full and t.idle is not None:
                 error = f"{error}{SUMMARISED_FOR_NEXT}"
         # What was checked at its end, under the answer (a night's job's too).
-        self._say_checked(cid, run_id, bool(t.root) and not (t.planning or t.run_compare), status)
+        self._say_checked(cid, run_id, bool(t.root) and not t.planning, status)
         # Where its work is, under the answer - before the turn is over, its copies kept.
-        # (Not of a plan, nor a side of a comparison or a night's job: their work waits aside.)
-        self._say_landed(cid, run_id, bool(t.root) and not (t.planning or t.run_compare or t.job))
+        # (Not of a plan, nor a night's job: its work waits aside.)
+        self._say_landed(cid, run_id, bool(t.root) and not (t.planning or t.job))
         reviewed = self._finish(run_id, cid, status, error)
         # After its end: a Stop meanwhile leaves nothing of the turn unfinished.
         try:
@@ -2102,10 +2066,7 @@ class AgentRunner(
             # After its end, which the user has seen by now: nothing waits for this.
             for task_id in reviewed:
                 await self._assess(ctx, task_id)
-            # (A side of a comparison has found nothing that stands: what it found goes
-            # into no journal the other side reads. The chosen one's is noted at the
-            # choice: `note_chosen`.)
-            if not (t.run_compare or run_id in self._closes_story):
+            if run_id not in self._closes_story:
                 await self._note_what_it_found(ctx)
                 # The Scout, once the turn has let go of everything (`_po_later`) - a To-do task's
                 # too; a night's job's waits for the user, undecided.
@@ -2222,7 +2183,6 @@ class AgentRunner(
         self._canaries.pop(run_id, None)
         for call_id in [c for c, (of, *_) in self._secret_asks.items() if of == run_id]:
             del self._secret_asks[call_id]  # (no card of it is answered any more)
-        self._sides.pop(run_id, None)
         self._branch_runs.pop(run_id, None)
         self._story_runs.pop(run_id, None)
         self._closes_story.pop(run_id, None)
@@ -2270,10 +2230,9 @@ class AgentRunner(
         the agents it works for that works in one (in a recipe, the turn's lead, in whose name the
         recipe's copy is kept). None for an agent that works in
         the project: the lead, and a CLI with tools of its own that is not started in a copy
-        (`only_in_project`). In a side of a comparison, every agent's is its lead: the side's
-        copy, kept for the user's choice - and so in a turn on a branch of its own
-        (`_branch_runs`), in a job while the user is away and in a turn Fix it started on
-        kept work: the lead's one copy. A candidate's line has the candidate's own copy.
+        (`only_in_project`). In a turn on a branch of its own (`_branch_runs`), in a job while
+        the user is away and in a turn Fix it started on kept work, every agent's is its lead:
+        the lead's one copy. A candidate's line has the candidate's own copy.
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
         # A candidate's line works in the candidate's own copy, first and always (none
@@ -2283,8 +2242,6 @@ class AgentRunner(
             if above.agent_id in self._candidates:
                 return above.agent_id
             above = self._ctxs.get(above.parent_id or "")
-        if ctx.run_id in self._sides:
-            return self._sides[ctx.run_id]
         if ctx.run_id in self._branch_runs:
             return self._branch_runs[ctx.run_id]
         if ctx.run_id in self._away_jobs:  # (its recipe's copy is its lead's too)
@@ -2406,15 +2363,13 @@ class AgentRunner(
         """Why this agent may not open one on a git branch of its own (spawn_agent's `on_branch`);
         None where it may - the Orchestrator of a turn not on a branch already, in a git
         repository's top folder with a commit, on a branch as the turn began (`_git_start`).
-        shortcut: not in a comparison, a recipe (nor for a lead that starts one: `_spawn_one`) or a
+        shortcut: not in a recipe (nor for a lead that starts one: `_spawn_one`) or a
         job while the user is away - each has a copy of its own kind; give them branches if teams
         there need them."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
         if ctx.run_id in self._branch_runs:
             return "this whole turn is on a branch of its own already: leave on_branch out"
-        if ctx.run_id in self._sides:
-            return "on_branch is not for a side of a comparison: the side has a copy of its own"
         if ctx.run_id in self._away_jobs:
             return "on_branch is not for a job while the user is away: it has a copy of its own"
         if self._in_a_recipe(ctx):
@@ -2707,9 +2662,7 @@ class AgentRunner(
         name = self._name_of(owner)
         mine = owner == ctx.agent_id
         taken = (
-            IN_A_SIDE
-            if ctx.run_id in self._sides
-            else IN_A_JOB
+            IN_A_JOB
             if ctx.run_id in self._away_jobs
             else IN_A_CANDIDATE + self._measure_as_is(ctx)
             if owner in self._candidates
@@ -5372,8 +5325,7 @@ class AgentRunner(
     def _lead_work(self, ctx: Ctx) -> str:
         """Who changes the files (the app's `lead_work`), for an Orchestrator that can hand work
         on: it may open sub-agents, in a project. Any other agent: "itself". Read each time: what
-        the user switches applies at the next step. (Never a side of a comparison's: it opens no
-        sub-agent, and the model compared does the work itself - `NOT_IN_A_SIDE`.)"""
+        the user switches applies at the next step."""
         # (Nor a plain chat's: it has no file to change.)
         if ctx.depth != 0 or "spawn_agent" not in ctx.tools or ctx.root is None:
             return "itself"
@@ -5691,9 +5643,9 @@ class AgentRunner(
         or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's own command's by
         default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and whether it goes
         without a card (`allowed`): the chat has a project, the app's settings allow them, it is at
-        Auto-edit or Full auto, and the turn is not a side of a comparison nor a job while the user
-        is away. None for no such delete, where the look fails, or where it runs is not known
-        (either None: a copy not made yet, a CLI's folder not known or its model's word)."""
+        Auto-edit or Full auto, and the turn is not a job while the user is away. None for no such
+        delete, where the look fails, or where it runs is not known (either None: a copy not made
+        yet, a CLI's folder not known or its model's word)."""
         if (
             root is None
             or cwd is None
@@ -5727,7 +5679,7 @@ class AgentRunner(
             project is not None
             and on
             and mode in ("auto_edit", "full_auto")
-            and not {ctx.run_id} & ({*self._sides} | {*self._away_jobs})
+            and ctx.run_id not in self._away_jobs
         )
         return {"what": what, "allowed": allowed}
 
@@ -6460,12 +6412,11 @@ class AgentRunner(
 
     def _holds_teams(self, session, ctx: Ctx) -> bool:
         """Whether this agent's turn is held to the chat's teams' work: it opens a step's agents
-        (`_gives_slots`), and is not an answer, a discussion, a plan turn, nor a side's turn."""
+        (`_gives_slots`), and is not an answer, a discussion, nor a plan turn."""
         return not (
             ctx.answering
             or ctx.discussion
             or not self._gives_slots(ctx)
-            or ctx.run_id in self._sides
             or session.get_one(Run, ctx.run_id).plan_turn
         )
 
@@ -6832,7 +6783,7 @@ class AgentRunner(
         """Before this agent opens one: each row it runs, and the row of a lead it opens, starts its
         recipe in this turn - refused with why where `problems` finds a fault now (such as a role or
         team renamed or deleted, a model a candidate cannot run on), a step no role that is on can
-        do, or a step of candidates in a night's job, a branch's turn or a comparison's side."""
+        do, or a step of candidates in a night's job or a branch's turn."""
         started = False
         for row, team in self._to_start(session, ctx, role):
             found = self._recipe_of(session, row, team)
@@ -6857,11 +6808,7 @@ class AgentRunner(
                     CANDIDATES_WATCHED.format(step=step.name)
                     for step in graph.steps
                     if isinstance(step.who, WhoCandidates)
-                    and (
-                        ctx.run_id in self._away_jobs
-                        or ctx.run_id in self._branch_runs
-                        or ctx.run_id in self._sides
-                    )
+                    and (ctx.run_id in self._away_jobs or ctx.run_id in self._branch_runs)
                 ]
             )
             if wrong:

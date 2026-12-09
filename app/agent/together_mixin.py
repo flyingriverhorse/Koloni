@@ -77,15 +77,10 @@ class TogetherMixin:
 
     def _together_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether try_changes_together is this agent's now: the Orchestrator of an API model at its
-        own work in a project, with commands, not a side of a comparison - while the work of two
+        own work in a project, with commands - while the work of two
         or more of its turn's agents waits for Take in and the project's one list holds a test run
         (`proof.test_runs`: no map is made, no model asked)."""
-        if not (
-            self._background_offered(ctx)
-            and ctx.root
-            and "run_command" in ctx.tools
-            and ctx.run_id not in self._sides
-        ):
+        if not (self._background_offered(ctx) and ctx.root and "run_command" in ctx.tools):
             return False
         with self._factory() as session:
             waiting = session.scalar(

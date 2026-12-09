@@ -282,7 +282,7 @@ def test_it_is_held_as_a_session_cli_not_as_one_with_tools_of_its_own():
     assert not AgentRunner._cannot_be_held(session, as_session)
     assert not works_with_own_tools(as_session)
     assert AgentRunner._cannot_be_held(native, as_native) and works_with_own_tools(as_native)
-    # A comparison's side, a night's job (`outside_a_copy`); any level, any role.
+    # A night's job (`outside_a_copy`); any level, any role.
     assert not outside_a_copy(session)
     assert needs_full_auto(session, "ask") is None
     assert not _needs_its_tools(session, ["read_file", "list_dir"])  # (no `looks_by_running`)

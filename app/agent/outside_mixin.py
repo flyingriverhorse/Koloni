@@ -351,14 +351,12 @@ class OutsideMixin:
         server, no command and no secret of one. None for a CLI that cannot be handed KOLONİ's
         tools (agy: `_native_work` says so); none in a project that runs its commands in Docker
         (the server would run on this machine, outside the container the user chose); none in a
-        turn taken to answer somebody, where an agent only reads; none in a side of a
-        comparison, which changes nothing outside its copy before the user's choice; none in a
-        job while the user is away; none in a chat with no project."""
+        turn taken to answer somebody, where an agent only reads; none in a job while the user is
+        away; none in a chat with no project."""
         if (
             not ctx.mcp
             or ctx.answering
             or not getattr(ctx.model, "collaborates", True)
-            or ctx.run_id in self._sides
             or ctx.run_id in self._away_jobs
         ):
             return {}
@@ -598,14 +596,11 @@ class OutsideMixin:
         for the project. The call is `pending` while it waits. What KOLONİ never opens
         is refused by the tool itself, nobody asked. A write of an agent that works in a
         copy (a sub-agent) is asked about every time: the copy has none
-        of these folders, and what is written there goes straight in. So is a command of
-        a side of a comparison: before the user's choice nothing of it goes outside its copy;
-        and a command in a copy of a job while the user is away."""
+        of these folders, and what is written there goes straight in. So is a command in a copy
+        of a job while the user is away."""
         # A change - a command too - goes unasked only into a folder to write in.
         changes = name in WRITE_TOOLS or name == "run_command"
-        apart = name in WRITE_TOOLS or (
-            name == "run_command" and (ctx.run_id in self._sides or ctx.run_id in self._away_jobs)
-        )
+        apart = name in WRITE_TOOLS or (name == "run_command" and ctx.run_id in self._away_jobs)
         listed = [] if self._copy_owner(ctx) and apart else self._also_in(ctx, write=changes)
         ws = Workspace(ws.root, ws.links, listed)
         path = args.get("cwd" if name == "run_command" else "path") or "."
@@ -881,7 +876,6 @@ class OutsideMixin:
             ctx.role != LEAD
             or ctx.depth
             or ctx.answering
-            or ctx.run_id in self._sides
             or (not getattr(ctx.model, "collaborates", True))
         ):
             return "pick_teams is the Orchestrator's, at its own work"
