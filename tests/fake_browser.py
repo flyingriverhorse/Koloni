@@ -421,6 +421,8 @@ def answer(method: str, params: dict) -> dict:
     elif method == "Page.createIsolatedWorld":
         result = {"executionContextId": 7}
     elif method == "Runtime.evaluate":
+        # (One that waits a frame: a wheel's scroll is in it.)
+        state["scroll"] += state.pop("held", 0.0) if params.get("awaitPromise") else 0.0
         result = {"result": {"value": evaluate(params["expression"])}}
     elif method == "Page.captureScreenshot":
         result = {"data": __import__("base64").b64encode(PNG).decode("ascii")}
@@ -439,7 +441,8 @@ def answer(method: str, params: dict) -> dict:
     elif method == "Input.insertText":
         state["typed"]["last"] = params["text"]
     elif method == "Input.dispatchMouseEvent" and params["type"] == "mouseWheel":
-        state["scroll"] += params["deltaY"]
+        # As Chrome's: the window moves at its next frame, not as the wheel is dispatched.
+        state["held"] = state.get("held", 0.0) + params["deltaY"]
     return result
 
 

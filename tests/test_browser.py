@@ -623,6 +623,22 @@ async def test_a_dropped_connection_ends_the_browser_at_once(fake, tmp_path):
         await one.close()
 
 
+@pytest.mark.anyio
+async def test_a_scroll_says_the_y_of_the_frame_that_moved_the_window(fake, tmp_path):
+    """CI (3.13, once): "the page is at y=0" after a scroll of 300 that did happen - read before
+    Chrome's next frame moved the window. The stand-in moves it only at that frame too."""
+    (tmp_path / "proj").mkdir()
+    one = browser.Browser(tmp_path / "scratch", "agent1")
+    command = browser.find_browser()
+    assert command is not None
+    await one.start(command, Workspace(str(tmp_path / "proj")), set())
+    try:
+        assert await one.scroll(300) == "scrolled +300; the page is at y=300.0"
+        assert await one.scroll(-100) == "scrolled -100; the page is at y=200.0"
+    finally:
+        await one.close()
+
+
 def test_after_a_drop_only_an_open_starts_a_new_browser(
     fake, served, make_client, wait_run, project_dir, monkeypatch
 ):
