@@ -11,6 +11,7 @@ import json
 import random
 import re
 import string
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import NamedTuple
@@ -37,11 +38,20 @@ MOST_DEPTH = 8
 NOT_TEXT = frozenset({"image", "pdf", "docx", "xlsx", "pptx"})
 # Of a candidate's evidence: so many items, each cut so; the rest counted.
 MOST_EVIDENCE, EVIDENCE_CHARS = 12, 200
-# The answer is the object alone, but for white space and one code fence: an object the model
-# only quotes (a candidate's diff can hold a whole answer) is never read as its own.
-WHOLE = re.compile(r"\ufeff?\s*(?:```\w*\s*)?(\{.*\})\s*(?:```)?\s*", re.DOTALL)
-# The longest a brief can be, at 26 candidates each at every cut (`test_a_brief_has_a_bound`).
-MOST_BRIEF = 1_400_000
+# The answer is the object alone, but for white space and one code fence (no language or
+# "json"): an object the model only quotes (a candidate's diff can hold a whole answer) is never
+# read as its own. One run of white space at each end, so no input makes it backtrack long.
+WHOLE = re.compile(
+    r"\ufeff?\s*(?:```(?:json)?\s*)?(\{.*\})\s*(?:```\s*)?", re.DOTALL | re.IGNORECASE
+)
+# Criteria (things scored apart): so many at most, each name so long - more is a caller's mistake.
+MOST_CRITERIA, CRITERION_CHARS = 8, 80
+# A longer run of backticks in agent text is made this long, so a fence is at most one more.
+MOST_TICKS = 8
+_TICKS = re.compile(f"`{{{MOST_TICKS + 1},}}")
+# Quotes that read as `"` to the eye: inside a quoted evidence item they would seem to end it.
+_QUOTES = "\uff02\u201c\u201d\u201e\u201f\u2033\u2036\u3003\u301d\u301e"
+_LOOK_ALIKE = str.maketrans(_QUOTES, "'" * len(_QUOTES))
 
 ASK = (
     "KOLONİ asks you to compare {count} candidates. Each was given the same task - the user's "
@@ -127,17 +137,25 @@ def _diff(files: Sequence[tuple[str, str]]) -> str:
     )
 
 
-def _cut(text: str) -> tuple[str, list[str]]:
-    """`text` cut at `DIFF_CHARS`, and KOLONİ's line that says so (none: not cut)."""
-    more = len(text) - DIFF_CHARS
-    return text[:DIFF_CHARS], [CUT.format(n=more)] if more > 0 else []
+def _plain(text: str) -> str:
+    """Text as a model is given it: what nobody sees (format characters: zero-width, bidi) left
+    out - so a secret split by one is whole again before it is masked -, any other character that
+    does not print a space; line breaks and tabs kept. Masked (`raw.hidden`)."""
+    seen = (ch for ch in text if unicodedata.category(ch) != "Cf")
+    return raw.hidden("".join(ch if ch.isprintable() or ch in "\n\t" else " " for ch in seen))
 
 
-def _data(head: str, text: str) -> list[str]:
-    """Agent-written text under its head: what does not print a space (line breaks and tabs
-    kept), masked, cut and fenced; KOLONİ's note and cut line stay outside the fence."""
-    text = "".join(ch if ch.isprintable() or ch in "\n\t" else " " for ch in text)
-    shown, cut = _cut(raw.hidden(text))  # (masked before the cut: no secret left half shown)
+def _cut(text: str, chars: int = DIFF_CHARS) -> tuple[str, list[str]]:
+    """`text` cut at `chars`, and KOLONİ's line that says so (none: not cut)."""
+    more = len(text) - chars
+    return text[:chars], [CUT.format(n=more)] if more > 0 else []
+
+
+def _data(head: str, text: str, chars: int) -> list[str]:
+    """Agent-written text under its head: plain (`_plain`: masked before the cut, so no secret is
+    left half shown), its long runs of backticks shortened, cut at `chars` and fenced; KOLONİ's
+    note and cut line stay outside the fence."""
+    shown, cut = _cut(_TICKS.sub("`" * MOST_TICKS, _plain(text)), chars)
     return [
         head,
         *([injection.NOTE] if injection.scan(shown, "agent") else []),
@@ -150,7 +168,7 @@ def _evidence(evidence: Sequence[str]) -> list[str]:
     """A candidate's evidence line: each item on one line, masked, cut, quoted - so no item
     passes for another or for KOLONİ's word -, at most `MOST_EVIDENCE`; KOLONİ's note before it
     where an item reads like orders."""
-    items = [raw.hidden(one_line(one))[:EVIDENCE_CHARS] for one in evidence]
+    items = [one_line(_plain(one)).translate(_LOOK_ALIKE)[:EVIDENCE_CHARS] for one in evidence]
     items = [one for one in items if one]
     said = "; ".join(map(quoted, items[:MOST_EVIDENCE])) or "none"
     if len(items) > MOST_EVIDENCE:
@@ -180,39 +198,61 @@ def brief(
     *,
     seed: int,
     reverse: bool = False,
+    chars: int = DIFF_CHARS,
 ) -> tuple[str, dict[str, str]]:
     """The one request the judge is asked, and which candidate (`Shown.who`) each letter is.
     The letters follow a shuffle fixed by `seed` (the caller draws one per ask: with a fixed one
     a candidate could know its letter from its place); `reverse` gives the same shuffle backwards
     (a second reading, whose first letter is the first's last). `criteria`: things scored apart
     (none: one score a letter). `guidance`: the Judge role's words, in one marked place after
-    KOLONİ's rules - the answer's form stays KOLONİ's. The request and the guidance are cut as a
-    diff is, so a brief is never longer than `MOST_BRIEF`. ValueError for no candidates, more
-    than 26, or two with one `who`."""
+    KOLONİ's rules - the answer's form stays KOLONİ's. `chars`: where each diff and plan is cut
+    (smaller, to fit the judge's window: `longest`); the request and the guidance are cut at
+    `DIFF_CHARS`, so a brief is never longer than `longest(len(shown), chars)`. ValueError for no
+    candidates, more than 26, two with one `who`, or more than `MOST_CRITERIA` criteria, or one
+    empty, longer than `CRITERION_CHARS` or with a character that does not print."""
     if not 0 < len(shown) <= 26 or len({one.who for one in shown}) != len(shown):
         raise ValueError("one to 26 candidates, each its own")
+    if len(criteria) > MOST_CRITERIA or not all(
+        0 < len(one) <= CRITERION_CHARS and one.isprintable() for one in criteria
+    ):
+        raise ValueError(
+            f"at most {MOST_CRITERIA} criteria, each 1 to {CRITERION_CHARS} characters"
+        )
     order = random.Random(seed).sample(range(len(shown)), len(shown))
     order = order[::-1] if reverse else order
     letters = string.ascii_uppercase[: len(shown)]
     on = ON.format(names=", ".join(map(quoted, criteria))) if criteria else ""
     parts = [ASK.format(count=len(shown), on=on)]
-    if guidance.strip():
-        said, cut = _cut(guidance.strip())
+    if guidance := _plain(guidance).strip():
+        said, cut = _cut(guidance)
         parts.append("\n".join([GUIDANCE.format(guidance=said), *cut]))
-    said, cut = _cut(request)
+    said, cut = _cut(_plain(request))
     parts += [FIXED, "\n".join([REQUEST.format(request=quoted(said)), *cut])]
     for letter, at in zip(letters, order, strict=True):
         one = shown[at]
         lines = [f"Candidate {letter}", *_evidence(one.evidence)]
-        lines += _data(CHANGE, _diff(one.files) or "(no change)")
+        lines += _data(CHANGE, _diff(one.files) or "(no change)", chars)
         if one.plan:
-            lines += _data(PLAN, one.plan)
+            lines += _data(PLAN, one.plan, chars)
         parts.append("\n".join(lines))
     each = (EACH_OF if criteria else "") + "a whole number from 0 to 100"
     parts.append(FORMAT.format(form=_form(letters, criteria), each=each))
     return "\n\n".join(parts), {
         letter: shown[at].who for letter, at in zip(letters, order, strict=True)
     }
+
+
+# What a brief holds at most besides its candidates (the rules and the form's words, criteria,
+# guidance and the request at their cuts, `"` written \" in it), and for each candidate besides
+# its diff's and plan's `chars` (heads, notes, fences, cut lines, the evidence line, its part of
+# the form): measured at the worst (`test_a_brief_has_a_bound_whatever_it_is_given`).
+FIXED_MOST, EACH_MOST = 30_000, 7_000
+
+
+def longest(count: int, chars: int = DIFF_CHARS) -> int:
+    """The most characters a brief of `count` candidates can have, each diff and plan cut at
+    `chars` (`brief`): for a caller fitting it to the judge model's window."""
+    return FIXED_MOST + count * (2 * chars + EACH_MOST)
 
 
 def _depth(text: str) -> int:

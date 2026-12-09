@@ -659,8 +659,10 @@ def title_of(role_name: str, team: str | None = None) -> str:
     return ORCHESTRATOR if role_name == LEAD else shown_name(role_name)
 
 
-def check_name(name: object) -> str:
-    """A role name with tidy spacing; raises ValueError saying what is wrong with it."""
+def check_name(name: object, keep: str = "") -> str:
+    """A role name with tidy spacing; raises ValueError saying what is wrong with it. A name
+    ending as a built-in's does beside another role's (`BUILT_IN`, "(built-in 2)") is KOLONİ's
+    own - refused, but for `keep`: the name the role already has."""
     if not isinstance(name, str) or not " ".join(name.split()):
         raise ValueError("name is empty")
     name = plain_name(name, "a role name")
@@ -669,6 +671,11 @@ def check_name(name: object) -> str:
     if name.casefold() in NOT_A_ROLE:
         # Agents are told who wrote a note or a message by name: no agent is "the user".
         raise ValueError(f"{name} cannot be a role's name: it would read as the user")
+    if name != keep and _BUILT_IN.search(name_key(name)):
+        raise ValueError(
+            f"{name} cannot be a role's name: an ending like \"(built-in)\" is KOLONİ's own, for "
+            "its built-in roles"
+        )
     return name
 
 
@@ -995,7 +1002,13 @@ def judge_role(session: Session) -> Role | None:
     """KOLONİ's own Judge, by its flag: never a role found by the name, which may be another's
     (`seed_builtin_roles`). None: there is none (not seeded yet)."""
     return next(
-        (r for r in session.scalars(select(Role).where(Role.builtin)) if builtin_name(r) == JUDGE),
+        (
+            r
+            for r in session.scalars(
+                select(Role).where(Role.builtin).order_by(Role.created_at, Role.id)
+            )
+            if builtin_name(r) == JUDGE
+        ),
         None,
     )
 

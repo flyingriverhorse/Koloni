@@ -170,8 +170,8 @@ def main(argv: list[str] | None = None, override=None) -> int:
         print(f"no such case: {args.ids}", file=sys.stderr)
         return 2
     if args.dry_run:
-        seed, first = cases[0]
-        print(f"{len(cases)} requests built; the first:\n\n{asked(first, seed, args.reverse)[0]}")
+        built = [asked(case, seed, args.reverse)[0] for seed, case in cases]
+        print(f"{len(built)} requests built; the first:\n\n{built[0]}")
         return 0
     provider = provider_of(args)
     if provider.api_key:

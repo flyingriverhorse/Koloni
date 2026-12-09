@@ -78,10 +78,10 @@ router = APIRouter(prefix="/api/roles", tags=["roles"])
 LIMITS = ("max_steps", "max_tokens", "effort", "max_effort", "context_window")
 
 
-def clean_name(name: str) -> str:
-    """A role's name, checked (422 says why not)."""
+def clean_name(name: str, keep: str = "") -> str:
+    """A role's name, checked (422 says why not); `keep`: the name the role has already."""
     try:
-        return roles.check_name(name)
+        return roles.check_name(name, keep)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
 
@@ -691,7 +691,7 @@ def patch_role(
     refused; 409 for a name already taken."""
     role = _role(session, role_id)
     check_core(role, body.tools, body.enabled)
-    if body.name is not None and clean_name(body.name) != role.name:
+    if body.name is not None and clean_name(body.name, role.name) != role.name:
         if role.builtin:
             raise HTTPException(422, "built-in roles keep their name")
         if roles.is_team_lead(session, role):

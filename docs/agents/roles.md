@@ -24,7 +24,8 @@ own request, and the form of the answer stays KOLONİ's. With no model of its ow
 Settings' **Judge model**. It arrives with the pick's judge in a later part of this release; until
 then the role is only listed. A role already named Judge (in any case) - yours or one an agent
 made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
-asks the built-in one.
+asks the built-in one. No role of yours or an agent's can be given a name that ends like that,
+"(built-in)" or "(built-in 2)": that ending is KOLONİ's own.
 
 Two are named for KOLONİ's hive. The **Hive keeper** keeps the To-do list: it turns a goal into
 tasks, each with what makes it done, and puts them in order. The **Scout** keeps watch on the To-do
