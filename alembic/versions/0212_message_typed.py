@@ -7,16 +7,16 @@ Nullable: a message from before, and every message the user wrote as it is, has 
 
 Going back drops it.
 
-Revision ID: 0211
-Revises: 0210
+Revision ID: 0212
+Revises: 0211
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0211"
-# (Written on the k-merdiven-istek branch; renumbered at its landing if another came first.)
-down_revision = "0210"
+revision = "0212"
+# (Written on the k-merdiven-istek branch; renumbered after k-disari-oku's 0211.)
+down_revision = "0211"
 branch_labels = None
 depends_on = None
 
