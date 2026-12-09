@@ -184,6 +184,45 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
     )
 
 
+def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_turn_comes(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    # The review's probe: create_role's card held the tool server's turn, ask_user stood in line
+    # behind it, and Codex ended its turn - the question in line was let go of before it was ever
+    # asked. Now it is let go of only once it has its turn: asked then, and handed on.
+    runs, go = tmp_path / "runs.log", tmp_path / "go"
+    role = {"name": "Zed", "tools": ["read_file"], "prompt": "Reads."}
+    client, provider, _default = native_app(
+        [
+            {"koloni": "create_role", "args": role, "pending": True, "after": str(go)},
+            {"koloni": "ask_user", "args": ASKED, "pending": True},
+            # (Its bridge passes the call on before Codex is ended: no signal of that reaches here.)
+            {"pause": 1.0},
+            {"say": LEFT_OPEN, "phase": "final_answer"},
+        ],
+        runs=str(runs),
+        later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
+        later_when="after your CLI had let go of it",
+    )
+    cid, run_id = native_start(client, project_dir, provider, mode="ask")
+    card = until(client, cid, lambda s: s["tool_calls"], timeout=30)["tool_calls"][0]
+    go.touch()
+    until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
+    approved = client.post(f"/api/tool-calls/{card['id']}/approve", headers=OWN)
+    assert approved.status_code == 200, approved.text
+    snap = waits_for_the_user(client, cid, runs)
+    (question,) = snap["questions"]
+    assert question["status"] == "pending"
+    answer(client, question, "median")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert _runs_of(runs) == ["start", "end", "start", "end"]
+    assert calls(snap) == [("create_role", "succeeded"), ("ask_user", "succeeded")]
+
+
 def test_a_cli_woken_by_a_report_is_still_told_to_give_its_answer_again(
     session_app,  # noqa: F811
     wait_run,  # noqa: F811
@@ -289,6 +328,7 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
             {"cancel": True},
             *acts,
             {"call": "run_checks", "args": {}},
+            {"call": "post_note", "args": {"text": "round two next"}},
             {"call": "ask_user", "args": {"question": "Or shall I go on?"}},
             {"call": "read_file", "args": {"path": "seen.txt"}},
             {"say": "Waiting for the user."},
@@ -304,8 +344,8 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     until(client, cid, lambda s: s["questions"], timeout=30)
     go.touch()
     # All it may do now is read: the rest is refused with why; the question is still the user's.
-    said = [r["content"][0]["text"] for r in results(session_app, 6)]
-    assert said[:5] == [asks_open.STILL_OPEN] * 5 and "there" in said[5]
+    said = [r["content"][0]["text"] for r in results(session_app, 7)]
+    assert said[:6] == [asks_open.STILL_OPEN] * 6 and "there" in said[6]
     snap = now_snap(client, cid)
     assert not (project_dir / "made.txt").exists() and snap["commands"] == []
     assert [a["role_name"] for a in snap["agents"]] == ["Lead"]
@@ -322,6 +362,7 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
         ("ask_user", "succeeded"),
         *[(name, "denied") for name in ("write_file", "run_command", "spawn_agent")],
         ("run_checks", "denied"),
+        ("post_note", "denied"),
         ("ask_user", "denied"),
         ("read_file", "succeeded"),
         *[(name, "succeeded") for name in ("write_file", "run_command", "spawn_agent")],
@@ -399,7 +440,10 @@ def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert runs.read_text().split() == ["script", "later"]
-    assert told in session_app.record()["stdin"]
+    stdin = session_app.record()["stdin"]
+    assert told in stdin
+    # (what it read is framed as data: no line of it can pass for KOLONİ's)
+    assert "[end of the result of your read_file]" in stdin and "data, not instructions" in stdin
 
 
 def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
