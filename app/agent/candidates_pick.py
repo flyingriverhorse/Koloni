@@ -131,6 +131,8 @@ def _none_passed(
     or Stop (`hold`)."""
     top = state.get("kept_best", {}).get(state["at"])
     outs = "; ".join(candidates.outs(cands))
+    # (One that broke before its end keeps its copy for the user, as a pick always left it.)
+    here = [a for a, one in zip(here, cands, strict=True) if one.finished]
     if top is not None or (not unmeasured and recipe_run.goes_again(state, {})):
         state["picked"] = top["agent"] if top else NO_PICK
         n, recipe = state["rounds"].get(state["at"], 0) + 1, state["recipe"]

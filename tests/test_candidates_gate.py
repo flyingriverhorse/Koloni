@@ -108,7 +108,12 @@ def test_the_gate(one, out):
             "A is flagged and it is not",
         ),
         ([c("A", 90, ev(flags=["x"])), c("B", 10)], "B", "A is flagged and it is not"),
-        ([Candidate("A", True, 90, None), c("B", 10)], "B", "A is flagged and it is not"),
+        ([Candidate("A", True, 90, None), c("B", 10)], "B", "KOLONİ has no evidence of A's work"),
+        (
+            [Candidate("A", True, None, None), c("B", found=ev("none"))],
+            "B",
+            "KOLONİ has no evidence of A's work",
+        ),
         # then the smaller change, then the first opened
         ([c("A", found=sized(9)), c("B", found=sized(2))], "B", "its change is the smaller"),
         ([c("A", found=sized(4)), c("B", found=sized(4))], "A", "it was opened first"),
@@ -133,6 +138,11 @@ def test_a_hanger_with_the_higher_score_goes_below_the_one_it_denied_a_run():
     unchecked = c("Coder 3", 99, ev("failed", unknown=1))
     assert pick([unchecked, denied])[1] == (
         "KOLONİ's pick: Coder 2, because Coder 3's tests failed and were not checked against the start"
+    )
+    # Three: the one it beat by more than the score is the one said.
+    third = c("Coder 3", 5, ev("not_run"))
+    assert pick([hanger, denied, third])[1] == (
+        "KOLONİ's pick: Coder 2, because Coder's tests timed out in its own copy"
     )
     # Only failed-like ones: the first of them, never flagless - a card at Full auto.
     alone = pick([hanger])
@@ -302,20 +312,34 @@ def test_row_3_full_auto_with_no_score_exactly_one_flagless(make_client, wait_ru
 def test_row_5_full_auto_only_flagged_is_the_orchestrators_card_bound_to_its_options(
     make_client, wait_run, project_dir
 ):
-    # Both flagged: no silent pick. The Orchestrator is asked, with its options; its answer outside
-    # them takes nothing - the card waits for the user, whose word is taken.
-    wrong = text(json.dumps({"answer": "Coder 9", "why": "its work reads well"}))
-    client, model = make_client(
-        {**scripts("x\n" + ORDERS, "ab\n" + ORDERS), "Lead": [TWO, wrong, text("done"), *FILL]}
+    # Two flagged, a third changed nothing (out): no silent pick. The Orchestrator is asked, with
+    # its options; its answer naming the one out takes nothing - the card waits for the user.
+    from tests.test_recipes_scenarios import graph
+    from tests.test_recipes_scenarios import step as part
+
+    three = graph(
+        [part("build", "Build it", {"candidates": "Coder", "most": 3})],
+        [("start", "build"), ("build", "end")],
     )
-    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None)
+    wrong = text(json.dumps({"answer": "Coder 3", "why": "its work reads well"}))
+    client, model = make_client(
+        {
+            **scripts("x\n" + ORDERS, "ab\n" + ORDERS),
+            "Coder 3": [text("nothing to change"), *FILL],
+            "Lead": [TWO, wrong, text("done"), *FILL],
+        }
+    )
+    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None, drawn=three)
     card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
+    assert "Coder 3 is out: it changed nothing." in card["question"], card["question"]
     assert "KOLONİ's pick: Coder, because it was opened first." in card["question"]
     assert card["options"] == ["Coder", "Coder 2", "Stop"]
-    told = until(client, cid, lambda _s: len(model.calls_of["Lead"]) >= 2, 30)
-    assert "Pick exactly one of the options" in str(model.calls_of["Lead"][1]), told
+    until(client, cid, lambda _s: len(model.calls_of["Lead"]) >= 2, 30)
+    assert "Pick exactly one of the options" in str(model.calls_of["Lead"][1])
     assert not (project_dir / "a.py").exists()
-    answer(client, asked(client.get(f"/api/conversations/{cid}").json()), "Coder 2")
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert asked(snap)["id"] == card["id"], asked(snap)  # (still waiting, for the user)
+    answer(client, asked(snap), "Coder 2")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert row(snap)["status"] == "in", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "ab\n" + ORDERS
@@ -414,7 +438,7 @@ def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
     plan["Coder 2"] = [held.step(plan["Coder 2"][0]), *plan["Coder 2"][1:]]
     client, _model = make_client(plan)
     cid, run_id = started(client, project_dir, "full_auto", test=line)
-    until(client, cid, lambda s: lines_run(client)[-1:] == [(line, "timed_out")], 90)
+    until(client, cid, lambda _s: (line, "timed_out") in lines_run(client), 90)
     held.release()
     snap = wait_run(client, cid, run_id, timeout=120)
     found = evidence(client, cid)
@@ -443,6 +467,9 @@ def test_a_message_asked_for_and_a_led_chat_take_the_same_gate_and_options(
     cid = world(client, project_dir, which)
     first = sent(client, cid, "/candidates build it", WISH)
     card, _met = through_cards(client, cid)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    whose = next(a["name"] for a in snap["agents"] if a["id"] == card["agent_id"])
+    assert whose == ("Web app lead" if which == "led" else "Lead")  # (the lead's card, led)
     won = card["options"][0]
     assert sorted(card["options"][:2]) == ["Coder", "Coder 2"] and card["options"][2:] == ["Stop"]
     assert f"KOLONİ's pick: {won}, because " in card["question"], card["question"]

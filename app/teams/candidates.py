@@ -105,6 +105,7 @@ BECAUSE_UNCHECKED = "{other}'s tests failed and were not checked against the sta
 BECAUSE_SCORE = "it has the highest score"
 BECAUSE_TESTS = "its tests pass and {other}'s are not known"
 BECAUSE_FLAGGED = "{other} is flagged and it is not"
+BECAUSE_UNKNOWN = "KOLONİ has no evidence of {other}'s work"
 BECAUSE_JUDGE = "the judge put it first"
 BECAUSE_SMALLER = "its change is the smaller"
 BECAUSE_FIRST = "it was opened first"
@@ -526,6 +527,8 @@ def _because(won: Candidate, other: Candidate, cands: list[Candidate]) -> str:
     theirs = _key(other, ranks, cands.index(other))
     at = next(at for at, part in enumerate(mine) if part != theirs[at])
     said = _failed_like(other.evidence) if at == 0 else _RULES[at]
+    if said is BECAUSE_FLAGGED and other.evidence is None:
+        said = BECAUSE_UNKNOWN
     return (said or BECAUSE_FIRST).format(other=other.name)
 
 
@@ -538,11 +541,22 @@ def pick(cands: list[Candidate]) -> tuple[Candidate, str] | None:
     if not ranked:
         return None
     won = next((one for one in ranked if flagless(one)), ranked[0])
-    other = ranked[0] if won is not ranked[0] else (ranked[1:] or [None])[0]
+    rest = [one for one in ranked if one is not won]
+    # Told against the one above it, else one below that scores higher (a failed-like one: "the
+    # highest score" would be false), else the next.
+    other = (
+        ranked[0]
+        if won is not ranked[0]
+        else next((one for one in rest if _scored(one) > _scored(won)), (rest or [None])[0])
+    )
     because = BECAUSE_ALONE if other is None else _because(won, other, cands)
     if other is not None and won is not ranked[0]:
-        because = BECAUSE_FLAGGED.format(other=other.name)
+        because = (BECAUSE_FLAGGED if other.evidence else BECAUSE_UNKNOWN).format(other=other.name)
     return won, PICKED.format(name=won.name, because=because)
+
+
+def _scored(one: Candidate) -> float:
+    return -1.0 if one.score is None else one.score
 
 
 def outs(cands: list[Candidate]) -> list[str]:
