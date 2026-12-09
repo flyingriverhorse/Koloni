@@ -114,6 +114,7 @@ EXPERT_MAY = (*READ, "ask_user", "message_agent", "discuss", *NOTEBOOK, *MEMORY)
 # then bears BUILT_IN after its name (migration 0174) - `builtin_name` reads it back.
 HIVE_KEEPER = "Hive keeper"
 SCOUT = "Scout"
+JUDGE = "Judge"
 BUILT_IN = " (built-in)"
 _BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where that was taken too)
 # What the two were named before 0.1.7 (case and spaces evened out): an agent reading older turns
@@ -604,6 +605,16 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         (*READ, *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
+    # Asked by KOLONİ in one request, never opened as an agent (`closed`): no tools; its words
+    # sit inside KOLONİ's fixed frame (`candidates_judge.brief`). Not "check": not one who checks.
+    JUDGE: RoleSpec(
+        "Compares candidates' work on the same task and scores each against the user's request.",
+        "Weigh what the user asked for first: a change that does all of it beats one that does "
+        "part of it well. A failing or missing test counts against a candidate; a shorter change "
+        "is better only where it does as much.",
+        (),
+        "plan",
+    ),
 }
 
 
@@ -876,13 +887,16 @@ def stage_order(session: Session, team: Team) -> str:
 def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
     be. It is off, or outside the chat's teams (`chat_teams`) - unless the user names it in
-    the turn's own message (`named`: `names_said`). The Lead and the Planner always may. While
+    the turn's own message (`named`: `names_said`). The Lead and the Planner always may, the
+    built-in Judge never (KOLONİ asks it, `candidates_judge`). While
     a recipe runs, its step's roles are the door (`Door.step`), whatever team they are in.
     Where the Lead decides, a built-in role outside its picks opens too (a role of the user's
     own keeps to them: its teams are the user's), and none only in teams it may not pick.
     shortcut: a CLI working with its own tools (Claude Code's Agent/Task) opens sub-agents of
     its own that never pass here: the chat's teams do not hold them; keep such a CLI from them
     while a chat has teams if that is met."""
+    if role.builtin and builtin_name(role) == JUDGE:  # (before a message naming it lets it in)
+        return f"the {role.name} role is asked by KOLONİ itself to compare candidates, never opened"
     if door.step is not None and role.builtin and role.name == LEAD:
         # Seen live: refused the Coder at the spec step, the Lead opened a "Lead 2" to write it.
         return f"{door.step[1]}: no Lead is opened under the Orchestrator while a recipe runs"
