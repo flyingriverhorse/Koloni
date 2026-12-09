@@ -137,6 +137,8 @@ class CandidatesMixin:
         self._pick_names[run_id] = {names[a]: a for a in done}
         top = state.get("kept_best", {}).get(state["at"])
         unopened = state.get("unopened", {}).pop(step.id, [])
+        if recipe_run.all_candidates(state, step):
+            unopened = []  # (refused before the step filled, then asked again: no candidate lost)
         self._round_scores[run_id] = (
             scores,
             why,
@@ -187,6 +189,14 @@ class CandidatesMixin:
                     .tuples()
                     .all()
                 )
+                # (Before the run moves on: whether a next round will run from the work kept.)
+                kept = winner if stays is None else stays["agent"]
+                again = any(
+                    recipe_run.goes_again(state, state.get("scores", {}).get(kept) or {})
+                    for row, _team, _lead in self._rows(session, ctx.cid)
+                    if (state := self._live_state(row, ctx.run_id))
+                    and recipe_run.entry_of(state, winner)
+                )
             with contextlib.suppress(ToolError):  # (a full notebook: the round goes on)
                 self._write_note(
                     ctx.run_id,
@@ -202,6 +212,7 @@ class CandidatesMixin:
                         stays,
                         models,
                         unopened,
+                        again,
                     ),
                     koloni=True,
                 )

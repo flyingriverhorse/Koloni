@@ -1361,8 +1361,8 @@ class SpawnMixin:
             if session.scalar(select(Agent.id).where(Agent.tool_call_id == call_id)):
                 return  # (opened: its end is on the card as any candidate's)
             found = self._candidates_at(session, ctx, call_id, wanted)
-            if found is None:
-                return
+            if found is None or recipe_run.all_candidates(found[1], found[2]):
+                return  # (one too many: the step has them all - no candidate is lost)
             row_id, step_id = found[0].id, found[2].id
         line = f"{args.get('role')} was not opened: {why.removeprefix('not opened: ')}"
 

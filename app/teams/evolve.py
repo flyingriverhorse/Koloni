@@ -76,6 +76,7 @@ def lessons(
     kept: dict | None = None,
     models: dict[str, str | None] | None = None,
     unopened: list[str] | None = None,
+    again: bool = True,
 ) -> str:
     """KOLONİ's note of a round of candidates, for those after it.
     It says whose work went on and how it scored, and each other candidate's score and the first
@@ -85,7 +86,9 @@ def lessons(
     by code. A candidate's line is its own words, quoted as data (KOLONİ's note is not scanned as it
     is handed on: `board.handed`); one that reads as an order to the agents after it is held back.
     `models` gives each candidate's model, said with its name. `unopened` is KOLONİ's own line on
-    each candidate that was never opened; each is added at the end."""
+    each candidate that was never opened; each is added at the end. `again`: a next round runs
+    (`recipe_run.goes_again`) - else it says only that the recipe goes on from the work kept (a
+    later step's loop back may still bring the step round)."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
@@ -113,14 +116,22 @@ def lessons(
         held = "no score" if kept["score"] is None else f"{kept['score']:g}"
         head = (
             f"{ROUND_RESULT}{round_no} of {recipe}: no one beat {held}; {kept['name']}'s "
-            "work stays - a next round starts from it again: beat its score, taking what "
-            "worked in these."
+            "work stays - "
+            + (
+                "a next round starts from it again: beat its score, taking what worked in these."
+                if again
+                else "the recipe goes on from it."
+            )
         )
     else:
         head = (
-            f"{ROUND_RESULT}{round_no} of {recipe}: {on(picked)} went on ({scored(picked)}); a "
-            "next round starts from its copy - beat its score, keeping what scored and "
-            "taking what worked in the others'."
+            f"{ROUND_RESULT}{round_no} of {recipe}: {on(picked)} went on ({scored(picked)}); "
+            + (
+                "a next round starts from its copy - beat its score, keeping what scored and "
+                "taking what worked in the others'."
+                if again
+                else "the recipe goes on from its work."
+            )
         )
     return (
         f"{head} Lessons, in each one's own words:"
