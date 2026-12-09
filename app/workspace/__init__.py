@@ -283,10 +283,7 @@ def _never_places() -> tuple[tuple[Path, str], ...]:
         "ProgramFiles(x86)",
         "ProgramW6432",
     )
-    from app.workspace import copies  # (it imports this module)
-
     environ = ("wsl" if _wsl() else "", *(os.environ.get(name, "") for name in names))
-    environ += (str(copies._user_data()),)
     # And Path.home()'s, where something made it another: more places, never fewer.
     homes = dict.fromkeys((str(_home()), str(Path.home())))
     return tuple(dict.fromkeys(found for home in homes for found in _places(home, environ)))
@@ -330,10 +327,7 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
     worked out once for the environment it is asked in."""
     from app.config import REPO_ROOT, load_settings, mcp_base  # (it imports nothing of ours)
 
-    home, (wsl, appdata, localdata, _runtime, system_root, *programs, data) = (
-        Path(home_name),
-        environ,
-    )
+    home, (wsl, appdata, localdata, _runtime, system_root, *programs) = Path(home_name), environ
     secret = "it holds the user's settings and secrets"
     places = [(home / name, CLI_PLACE.format(cli=cli)) for name, cli in CLI_HOMES.items()]
     places += [(home / name, secret) for name in HOME_SECRETS]
@@ -377,8 +371,6 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
     ]
     places += [(REPO_ROOT / "runtime", OWN_RECORD), (load_settings().runtime_root, OWN_RECORD)]
     places.append((mcp_base().parent, OWN_RECORD))  # where MCP servers start
-    # Where working copies are made when the runtime root is in a repository (`copies._both`)
-    places.append((Path(data) / "KOLONI", OWN_RECORD))
     # KOLONİ's own checkout: its code, the instructions its agents read, its settings and
     # keys (.env). A folder listed for agents may hold it, never open it.
     places.append((REPO_ROOT, OWN_CODE))
