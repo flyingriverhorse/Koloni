@@ -464,6 +464,59 @@ def test_the_row_begun_again_in_the_turn_keeps_its_candidates_apart(
     assert SIBLING not in said_to(model, "Coder 2")
 
 
+def test_a_candidate_opened_in_the_reply_that_picks_the_teams_again_is_kept_apart(
+    make_client, wait_run, project_dir
+):
+    """The Orchestrator opens the candidate and picks the teams again in one reply: nothing reads
+    the rule between - the step's candidates are kept as they are opened."""
+    held, after = Gate(), Gate()
+    both = step(
+        call("spawn_agent", {"role": "Coder", "task": "write a.py", "background": True}, "o1"),
+        call(
+            "pick_teams", {"teams": [{"team": "Web app", "recipe": "Try two", "why": "it"}]}, "p2"
+        ),
+    )
+    lead = Phased(one=[picked("p1"), both, after.step(text("done")), text("done")])
+    client, model = make_client(
+        {
+            "Lead": [lead.step() for _ in range(20)],
+            "Coder": [note(SIBLING, "n1"), step(write("b.py", "y", id="w1")), text("built")]
+            + [text("nothing more")] * 6,
+            "Coder 2": [held.step(step(write("a.py", "x" * 30, id="w2"))), reads("r2")]
+            + [text("built")]
+            + [text("nothing more")] * 6,
+        }
+    )
+    cid = lead_chat(client, project_dir)
+    first = kept_sent(client, cid, "build it")
+    assert after._partial_seen.wait(scaled(60)), "the Orchestrator never came past its second pick"
+    until(client, cid, done("n1"), timeout=60)
+    held.release()
+    until(client, cid, done("r2"), timeout=60)
+    after.release()
+    snap = wait_run(client, cid, first, timeout=90)
+    assert SIBLING not in result(snap, "r2")["result"]
+    assert SIBLING not in said_to(model, "Coder 2")
+
+
+def test_a_candidate_opened_in_a_failed_ones_place_is_kept_apart(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client(
+        {
+            "Lead": [TWO, spawn("Coder", "write a.py", "c3"), text("done")],
+            "Coder": [RuntimeError("its model broke")],
+            "Coder 2": [note(SIBLING, "n2"), step(write("a.py", "a longer one\n")), text("ok")],
+            "Coder 3": [reads("r3"), step(write("a.py", "x\n")), text("built")],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto", drawn=ONE)
+    snap = wait_run(client, cid, run_id, timeout=90)
+    assert result(snap, "r3")["status"] == "succeeded", result(snap, "r3")
+    assert SIBLING not in result(snap, "r3")["result"]
+    assert SIBLING not in said_to(model, "Coder 3")
+
+
 def test_a_plain_turn_reads_no_agents_for_the_rule(make_client, wait_run, project_dir, monkeypatch):
     """No step of candidates in the turn: the rule looks no further than its rows."""
     asked = []

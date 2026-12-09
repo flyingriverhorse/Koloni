@@ -1161,12 +1161,25 @@ class TalkMixin:
             (row.team_id, row.state or {})
             for row, _team, _lead in self._rows_of_turn(session, cid, run_id)
         ]
-        seen = self.__dict__.setdefault("_apart_seen", {}).setdefault(run_id, {})
-        groups = candidates_apart.grown(seen, candidates_apart.steps(rows, run_id))
+        groups = self._saw_candidates(rows, run_id)
         if not groups:
-            self.__dict__["_apart_seen"].pop(run_id, None)
             return [], {}
         return groups, self._turn_parents(session, run_id)
+
+    def _saw_candidates(self: "AgentRunner", rows: list[tuple[str, dict]], run_id: str) -> list:
+        """What is seen of the turn's steps of candidates in these rows (each its team's id and
+        its state), added to what was seen before (`_apart_seen`, the one place that holds it):
+        as each is opened (`_change_rows`) and as the rule is read. Kept only while the turn is
+        at work - a turn over, or one with none, holds nothing."""
+        held = self.__dict__.setdefault("_apart_seen", {})
+        live = any(one.run_id == run_id for one in self._ctxs.values())
+        groups = candidates_apart.grown(
+            held.setdefault(run_id, {}) if live else {},
+            candidates_apart.steps(rows, run_id),
+        )
+        if not groups:
+            held.pop(run_id, None)
+        return groups
 
     def _turn_parents(self: "AgentRunner", session, run_id: str) -> dict[str, str | None]:
         """Each agent of the turn by its id, with the agent that opened it."""
