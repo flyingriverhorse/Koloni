@@ -9,11 +9,16 @@ failures is held for the user (`hold`). Every name in these sentences is `candid
 import contextlib
 from typing import TYPE_CHECKING
 
+from sqlalchemy import literal_column, select
+
 from app.checked import proof
 from app.checked.proof import Row
+from app.db.models import FileChange, Run
 from app.shapes.schemas import RecipeStep
-from app.teams import candidates, evolve, recipe_run
+from app.teams import candidates, candidates_apart, evolve, recipe_run
 from app.toolbox.tools import ToolError
+from app.workspace import copies
+from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -230,17 +235,52 @@ async def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
 
 
 def _recipe_moved(runner: "AgentRunner", run_id: str, here: list[str]) -> list[str]:
-    """The files of the recipe's copy that are not as they were when each of the round's
-    candidates was seeded from it (`_seeded`): a candidate's own code can write there, and so can
-    the Orchestrator or another team - either way the pick is the card's. The file is not taken
-    out: what the card's answer brings in is as before.
-    shortcut: the copy is walked on the event loop, once a seed, at the card (as `_work_digest`
-    does); hand it to a thread if a large copy is felt."""
+    """The files of the recipe's copy that changed since any of `here` was seeded from it
+    (`_seeded`) in a way KOLONİ has no record of: the pick is then the card's (`card`), and a
+    failure is not checked against a start made of that copy (`CandidatesMixin._at_start`).
+    A path is on record - not moved - where the turn's last change of it on record
+    (`FileChange`, by its time) is by an agent that is no candidate of the turn nor a helper of
+    one (`candidates_apart.candidate_of`: another branch's agent, the Orchestrator, another team)
+    and the file holds what that change wrote (its `after_sha`, or gone where it deleted it). A
+    candidate's own code writing there is on no record (its tools write its own copy); one of
+    its records there, or a recorded file altered again off the record, still counts as moved.
+    The file is not taken out: what the card's answer brings in is as before.
+    shortcut: a candidate's code runs as the user does, so it could reach KOLONİ's own database
+    file and forge a record - as it could another candidate's copy - until candidates run kept
+    apart. shortcut: the copy is walked once a seed, where it is called (`card`: on the event
+    loop, as `_work_digest` does; `_at_start`: in a thread)."""
     recipe = runner._copies.get(runner._recipe_copy.get(run_id, ""))
     seeds = [runner._seeded[agent][1] for agent in here if agent in runner._seeded]
-    if recipe is None:
+    if recipe is None or not seeds:
         return []
-    return sorted({path for seed in seeds for path in recipe.moved_since(seed)})
+    moved = sorted({path for seed in seeds for path in recipe.moved_since(seed)})
+    if not moved:
+        return []
+    with runner._factory() as session:
+        run = session.get(Run, run_id)
+        groups, parents = (
+            runner._candidates_of_turn(session, run.conversation_id, run_id) if run else ([], {})
+        )
+        last = {
+            path: (agent, sha)
+            for path, agent, sha in session.execute(
+                select(FileChange.path, FileChange.agent_id, FileChange.after_sha)
+                .where(FileChange.run_id == run_id, FileChange.path.in_(moved))
+                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+            ).tuples()
+        }
+    held = set(here).union(*groups)
+    parents = parents or {}
+
+    def on_record(path: str) -> bool:
+        found = last.get(path)
+        if found is None or candidates_apart.candidate_of(found[0], held, parents) is not None:
+            return False
+        place = recipe.here(path)
+        now = copies.digest(place) if place is not None else None
+        return now == found[1] or (now is None and found[1] == DELETED_SHA)
+
+    return [path for path in moved if not on_record(path)]
 
 
 def _files(paths: list[str]) -> str:

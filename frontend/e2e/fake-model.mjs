@@ -512,13 +512,17 @@ function nextStep(all, tools = [], model = '') {
       : say(report)
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, qc\b/.test(String(messages[1]?.content)))
     return ranFirst('cqcr', NOTHING_QC)
-  // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py.
+  // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py; the
+  // second ("longer") a few characters more, so a score separates them and KOLONİ picks with no card (0.1.12: a tie is the card).
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
     /, ev2\b/.test(String(messages[1]?.content))
   ) {
     return last.role === 'user'
-      ? toolCall(`cev2w${messages.length}`, 'write_file', { path: 'ev2.py', content: 'x'.repeat(messages.length) })
+      ? toolCall(`cev2w${messages.length}`, 'write_file', {
+          path: 'ev2.py',
+          content: 'x'.repeat(messages.length + (/\(longer\)/.test(String(messages[1]?.content)) ? 3 : 0)),
+        })
       : say('Wrote ev2.py.')
   }
   if (
@@ -533,7 +537,11 @@ function nextStep(all, tools = [], model = '') {
         .some(m => m.role === 'tool' && /again/.test(String(m.content)))
     if (!again) return say('Evolved.')
     return toolCalls(
-      ['a', 'b'].map(one => [`cev2-${rounds}${one}`, 'spawn_agent', { role: 'Coder', task: 'Write ev2.py, ev2' }]),
+      ['a', 'b'].map(one => [
+        `cev2-${rounds}${one}`,
+        'spawn_agent',
+        { role: 'Coder', task: `Write ev2.py, ev2${one === 'b' ? ' (longer)' : ''}` },
+      ]),
     )
   }
   // ...in a chat run by its leads: the team's lead, told the user asked for candidates, opens the Coder once (KOLONİ
