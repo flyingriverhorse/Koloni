@@ -219,6 +219,62 @@ export function quality() {
   })
 }
 
+/** Picture 1's recipe finished and checked: its two reviews at once the last step, into Checks. */
+export function qualityDone() {
+  const state = quality()
+  const qa = structuredClone(state.conversation.teams[0])
+  qa.state.status = 'ready'
+  qa.state.steps = qa.state.steps.map(one => ({ ...one, state: one.state === 'next' ? 'next' : 'done' }))
+  return {
+    ...state,
+    conversation: { ...state.conversation, teams: [qa] },
+    runs: over({ teams: [qa] }),
+    agents: state.agents.map(one => ({ ...one, status: 'completed' as const })),
+    toolCalls: [proof('p', 1)],
+    messages: [...state.messages, checked([TESTS])],
+  }
+}
+
+/** Evolve's default: three candidates a round (the last round's third under the first two). */
+export function threeCandidates() {
+  const state = evolved()
+  const web = structuredClone(state.conversation.teams[0])
+  web.state.agents.push('c5')
+  web.state.passes[1].agents.push('c5')
+  return {
+    ...state,
+    conversation: { ...state.conversation, teams: [web] },
+    runs: over({ teams: [web] }),
+    agents: [...state.agents, sub('c5', 'Coder 5')],
+  }
+}
+
+/** A plain turn of `n` writers the Orchestrator opened one under the other, each with a change (`failed`: the second failed). */
+export function column(n = 4, failed = false) {
+  const ids = Array.from({ length: n }, (_, i) => `w${i}`)
+  return convState({
+    runs: over(),
+    agents: [
+      agent('r', 'completed'),
+      ...ids.map((id, i) => sub(id, `Writer ${i + 1}`, 'r', failed && i === 1 ? 'failed' : 'completed')),
+    ],
+    toolCalls: [proof('p', 1)],
+    fileChanges: ids.map((id, i) => fileChange(`f${i}`, 'r', { agent_id: id, path: `src/${i}.py` })),
+    boardPosts: ids.slice(0, 2).map((id, i) => note(`n${i}`, 'r', { agent_id: id, content: `note ${i}` })),
+    messages: [userMessage('r', 'write them'), checked([TESTS])],
+  })
+}
+
+/** A plain turn whose Docs writer opened a helper, and the helper changed the file. */
+export function helper() {
+  const state = plain(true)
+  return {
+    ...state,
+    agents: [...state.agents, sub('dw2', 'Helper', 'dw')],
+    fileChanges: [fileChange('f', 'r', { agent_id: 'dw2' })],
+  }
+}
+
 type Box = { id: string; kind: string; x: number; y: number; width: number; height: number; parent?: string }
 export type Drawn = { nodes: Box[]; edges: { id: string; source: string; target: string; d: string; cls: string }[] }
 

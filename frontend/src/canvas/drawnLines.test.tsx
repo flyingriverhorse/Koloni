@@ -2,8 +2,21 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph } from './foldGraph'
-import { checksInWays, crosses, layoutGraph, NODE_H, NODE_W } from './layout'
-import { drawScene, evolved, fixRound, plain, quality, underCards } from './scenes.fixtures'
+import { checksInWays, footOf } from './checksWays'
+import { crosses, frameLine, layoutGraph, NODE_H, NODE_W, TEAM_FOOT, wallsOf } from './layout'
+import {
+  column,
+  drawScene,
+  type Drawn,
+  evolved,
+  fixRound,
+  helper,
+  plain,
+  quality,
+  qualityDone,
+  threeCandidates,
+  underCards,
+} from './scenes.fixtures'
 
 type Box = { x: number; y: number; width: number; height: number }
 
@@ -27,7 +40,12 @@ test('no line runs behind a card - nor behind its own ends, past where it meets 
     ['a Docs writer', plain(true), {}],
     ['a fix round', fixRound(), {}],
     ['the Orchestrator and a Docs writer both changed files', plain(true, true), {}],
-  ] as const) {
+    ['three candidates', threeCandidates(), {}],
+    ['three candidates, their round opened', threeCandidates(), { 'round:team:r:web:build:0': true }],
+    ['a recipe finished, two reviews at once its last step', qualityDone(), {}],
+    ['four writers in a column', column(), {}],
+    ['a helper of the Docs writer changed the file', helper(), {}],
+  ] as [string, ReturnType<typeof evolved>, Record<string, boolean>][]) {
     const drawn = await drawScene(state, folds)
     expect(drawn.edges.length, name).toBeGreaterThan(1)
     found.push(...underCards(drawn).map(one => `${name}: ${one}`))
@@ -104,5 +122,239 @@ test('a turn with no recipe: Checks is joined to whose work it checked, and show
     expect(out?.classList.contains('found-handle'), name).toBe(true)
     cleanup()
     vi.restoreAllMocks()
+  }
+})
+
+/** A line's corners as drawn: [x, y] each. */
+const cornersOf = (d: string) => [...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])])
+
+/**
+ * The lines into Checks: those that start at a dot another line of their card already uses - where the Orchestrator's arrow
+ * ends, where a round's line comes in -, and whether they all come in on one last leg.
+ */
+function intoChecks({ edges }: Drawn) {
+  const into = edges.filter(e => e.target === 'checks:r')
+  const ends = edges.filter(e => e.target !== 'checks:r').flatMap(e => [cornersOf(e.d)[0], cornersOf(e.d).at(-1)!])
+  const shared = (p: number[]) => ends.some(q => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1)
+  // (The same last corner, come to the same way: on one leg in, one line over the other.)
+  const legIn = (c: number[][]) => [
+    c.at(-1),
+    Math.sign(c.at(-1)![0] - c.at(-2)![0]),
+    Math.sign(c.at(-1)![1] - c.at(-2)![1]),
+  ]
+  const last = new Set(into.map(e => JSON.stringify(legIn(cornersOf(e.d)))))
+  return {
+    lines: into.length,
+    atAnother: into.filter(e => shared(cornersOf(e.d)[0])).map(e => e.id),
+    lastLegs: last.size,
+  }
+}
+
+test('the review (9 Dec): no line into Checks leaves by a dot another line of its card uses, and all come in on one last leg', async () => {
+  for (const [name, state, lines] of [
+    ['Evolve', evolved(), 2],
+    ['three candidates', threeCandidates(), 3],
+    ['four writers in a column', column(), 4],
+    ['a helper of the Docs writer', helper(), 1],
+    ['the Orchestrator and a Docs writer both changed files', plain(true, true), 2],
+    ['a recipe finished, two reviews at once', qualityDone(), 2],
+  ] as [string, ReturnType<typeof evolved>, number][]) {
+    expect(intoChecks(await drawScene(state)), name).toEqual({ lines, atAnother: [], lastLegs: 1 })
+    cleanup()
+    vi.restoreAllMocks()
+  }
+})
+
+test('Checks dragged out of its frame: the candidates are still joined to it, round every card', () => {
+  const g = foldGraph(deriveGraph(evolved()), {})
+  const { positions, sizes } = layoutGraph(g.nodes, g.edges)
+  const at = (id: string) => ({ ...positions[id], ...(sizes[id] ?? { width: NODE_W, height: NODE_H }) })
+  const [box, frame] = [at('checks:r'), at('team:r:web')]
+  for (const moved of [
+    { ...box, x: frame.x + frame.width + 60, y: frame.y + frame.height + 60 },
+    { ...box, x: frame.x + 100, y: frame.y + frame.height + 80 },
+  ]) {
+    const rect = (id: string) => (id === 'checks:r' ? moved : at(id))
+    const ways = checksInWays(g.nodes, g.edges, rect, id => !!positions[id])
+    expect(ways.map(w => w.source).sort()).toEqual(['agent:c3', 'agent:c4'])
+    const cards = g.nodes.filter(n => !n.parent && n.kind !== 'team' && positions[n.id]).map(n => rect(n.id))
+    const inset = cards.map(b => ({ x: b.x + 1, y: b.y + 1, width: b.width - 2, height: b.height - 2 }))
+    for (const { points } of ways)
+      for (const [p, q] of points.slice(1).map((q, k) => [points[k], q]))
+        expect(crosses({ x1: p.x, y1: p.y, x2: q.x, y2: q.y }, inset)).toBe(false)
+  }
+})
+
+test('no line runs along or through a finished frame’s foot, where its done line is written', async () => {
+  for (const [name, state, folds] of [
+    ['Evolve', evolved(), {}],
+    ['Evolve, its round opened', evolved(), { 'round:team:r:web:build:0': true }],
+    ['a recipe finished', qualityDone(), {}],
+  ] as [string, ReturnType<typeof evolved>, Record<string, boolean>][]) {
+    const { nodes, edges } = await drawScene(state, folds)
+    const frame = nodes.find(n => n.kind === 'team')!
+    const foot = frame.y + frame.height - TEAM_FOOT
+    // (A point of a line in the foot, or less than half a gap over its rule.)
+    const low = edges.filter(e =>
+      cornersOf(e.d).some(([x, y]) => x > frame.x && x < frame.x + frame.width && y > foot - 6),
+    )
+    expect(
+      low.map(e => e.id),
+      name,
+    ).toEqual([])
+    cleanup()
+    vi.restoreAllMocks()
+  }
+})
+
+test('a turn with no recipe: an agent that failed, or whose change was undone, gets no arrow into Checks', async () => {
+  const failed = column(2, true)
+  const undone = column(2)
+  undone.fileChanges[1] = { ...undone.fileChanges[1], status: 'reverted' }
+  const nobody = column(1, false)
+  nobody.agents[1] = { ...nobody.agents[1], status: 'failed' }
+  for (const [name, state, from] of [
+    ['the second failed', failed, ['agent:w0']],
+    ['the second one’s change reverted', undone, ['agent:w0']],
+    // (No change of one that worked: as before, the Orchestrator's own agents that worked - none -, else the Orchestrator.)
+    ['the only writer failed', nobody, ['agent:r']],
+  ] as [string, ReturnType<typeof evolved>, string[]][]) {
+    const { edges } = await drawScene(state)
+    expect(
+      edges.filter(e => e.target === 'checks:r').map(e => e.source),
+      name,
+    ).toEqual(from)
+    cleanup()
+    vi.restoreAllMocks()
+  }
+})
+
+// The routed lines of a frame on d1aacb58 (the base of this branch), not into Checks: recorded from its `frameLine`.
+const BASE: [string, string, [number, number][]][] = [
+  [
+    'Evolve, its round opened',
+    'work:team:r:web>agent:c2',
+    [
+      [540, 38],
+      [552, 38],
+      [552, 120],
+      [812, 120],
+      [812, 162],
+      [828, 162],
+    ],
+  ],
+  [
+    'Evolve, its round opened',
+    'work:agent:c1>agent:c4',
+    [
+      [690, 202],
+      [690, 214],
+      [938, 214],
+      [938, 230],
+    ],
+  ],
+  [
+    'Evolve, its round opened',
+    'work:agent:c2>agent:c3',
+    [
+      [800, 246],
+      [812, 246],
+      [812, 162],
+      [828, 162],
+    ],
+  ],
+  [
+    'a recipe at work',
+    'work:agent:dbg>agent:rv',
+    [
+      [1628, 218],
+      [1698, 218],
+    ],
+  ],
+  [
+    'a recipe at work',
+    'work:agent:dbg>agent:sr',
+    [
+      [1628, 218],
+      [1686, 218],
+      [1686, 262],
+      [1930, 262],
+      [1930, 218],
+      [1946, 218],
+    ],
+  ],
+  [
+    'a recipe finished',
+    'work:agent:dbg>agent:rv',
+    [
+      [1628, 218],
+      [1698, 218],
+    ],
+  ],
+  [
+    'a recipe finished',
+    'work:agent:dbg>agent:sr',
+    [
+      [1628, 218],
+      [1686, 218],
+      [1686, 168],
+      [1930, 168],
+      [1930, 218],
+      [1946, 218],
+    ],
+  ],
+  [
+    'three candidates',
+    'work:agent:c1>agent:c5@round:team:r:web:build:0>agent:c5',
+    [
+      [814, 108],
+      [814, 198],
+      [800, 198],
+    ],
+  ],
+  [
+    'three candidates, their round opened',
+    'work:agent:c1>agent:c5',
+    [
+      [690, 202],
+      [690, 218],
+      [816, 218],
+      [816, 306],
+      [800, 306],
+    ],
+  ],
+]
+
+test('the review (9 Dec): the lanes down a narrow strip move no frame line to another way - each as on the base, within a gap', () => {
+  const scenes: Record<string, [ReturnType<typeof evolved>, Record<string, boolean>]> = {
+    'Evolve, its round opened': [evolved(), { 'round:team:r:web:build:0': true }],
+    'a recipe at work': [quality(), {}],
+    'a recipe finished': [qualityDone(), {}],
+    'three candidates': [threeCandidates(), {}],
+    'three candidates, their round opened': [threeCandidates(), { 'round:team:r:web:build:0': true }],
+  }
+  // (Which way each leg goes: right, left, down, up.)
+  const ways = (points: number[][]) =>
+    points
+      .slice(1)
+      .map((q, k) => (q[0] > points[k][0] ? 'R' : q[0] < points[k][0] ? 'L' : q[1] > points[k][1] ? 'D' : 'U'))
+  for (const [scene, id, base] of BASE) {
+    const [state, folds] = scenes[scene]
+    const g = foldGraph(deriveGraph(state), folds)
+    const { positions, sizes } = layoutGraph(g.nodes, g.edges)
+    const rect = (one: string) => ({ ...positions[one], ...(sizes[one] ?? { width: NODE_W, height: NODE_H }) })
+    const byId = new Map(g.nodes.map(n => [n.id, n]))
+    const e = g.edges.find(one => one.id === id)!
+    const frame = byId.get(e.target)!.team!
+    const cards = g.nodes.filter(n => !n.parent && n.kind !== 'team' && n.team === frame && positions[n.id])
+    const door = byId.get(e.source)?.kind === 'team'
+    const { points } = frameLine(e, rect, door, [
+      ...cards.map(n => rect(n.id)),
+      ...wallsOf(rect(frame), footOf(byId.get(frame))),
+    ])
+    const now = (points ?? []).map(p => [p.x, p.y])
+    expect(ways(now), `${scene}: ${id}`).toEqual(ways(base))
+    for (const [k, [x, y]] of now.entries())
+      expect(Math.abs(x - base[k][0]) + Math.abs(y - base[k][1]), `${scene}: ${id} at ${k}`).toBeLessThanOrEqual(12)
   }
 })
