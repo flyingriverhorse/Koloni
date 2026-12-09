@@ -609,7 +609,8 @@ def test_every_spelling_of_an_outside_path_is_judged_where_it_leads(
     assert made["status"] == "succeeded" and "outside notes" in made["result"]
     (prompt,) = asked_of(judge)
     shown = read_in(prompt)["path"]
-    assert same(shown, other / "notes.md") and "~" not in Path(shown).name
+    # (the same file: on macOS a path resolved keeps the case it was spelt in - its disk has none)
+    assert os.path.samefile(shown, other / "notes.md") and "~" not in Path(shown).name
     assert not Path(shown).name.endswith((".", " "))
 
 
@@ -1026,22 +1027,49 @@ def test_a_home_reached_through_a_link_is_the_home(tmp_path, project_dir, monkey
     )
 
 
-@pytest.mark.parametrize("shape", ["tests", "linux", "darwin"])
-def test_working_copies_in_the_users_data_folder_are_never_judged(
+USER_DATA = {
+    "tests": lambda tmp, home: tmp / "user-data",
+    "windows": lambda tmp, home: home / "AppData" / "Local",
+    "linux": lambda tmp, home: home / ".local" / "share",
+    "darwin": lambda tmp, home: home / "Library" / "Application Support",
+}
+
+
+@pytest.mark.parametrize("shape", list(USER_DATA))
+def test_working_copies_in_the_users_data_folder_are_a_card_never_judged(
     tmp_path, home, project_dir, monkeypatch, shape
 ):
-    # (F4: where copies are made when the runtime root is in a repository)
+    # (F4: where copies are made when the runtime root is in a repository - a read from outside one,
+    # a sibling candidate's, is never the judge's; the folder is KOLONİ's own, or programs' data)
     from app.workspace import copies
 
-    data = {
-        "tests": tmp_path / "user-data",
-        "linux": home / ".local" / "share",
-        "darwin": home / "Library" / "Application Support",
-    }[shape]
+    data = USER_DATA[shape](tmp_path, home)
     monkeypatch.setattr(copies, "_user_data", lambda: data)
     runtime = tmp_path / "runtime"
     made = copies._both(runtime)[1] / "c" / "a.py"
-    assert outside_read.kind_of(made, False, project_dir, runtime) == "never"
+    kind = outside_read.kind_of(made, False, project_dir, runtime)
+    assert kind in ("koloni", "app_data") and outside_read.decide(
+        "full_auto", "read_file", kind
+    ) == ("card")
+
+
+@pytest.mark.parametrize("shape", list(USER_DATA))
+def test_the_users_data_folder_is_no_place_never_opened_for_what_holds_it(
+    tmp_path, monkeypatch, shape
+):
+    # (CI, 0.1.12: listed among the places never opened, it made every folder that holds it - the
+    # tests' own beside their projects - "a folder that holds a secret file" for a search, refused
+    # a folder there, and held a copy's own work as KOLONİ's record)
+    from app.workspace import Workspace, copies, never
+
+    folder = tmp_path / "holder"
+    home = folder / "Users" / "me"
+    data = USER_DATA[shape](folder, home)
+    monkeypatch.setattr(copies, "_user_data", lambda: data)
+    assert (
+        never(folder) is None or "user-data" not in never(folder) and "KOLONI" not in never(folder)
+    )
+    assert not any("KOLONI" in one for one in Workspace(folder).koloni_places())
 
 
 def test_a_link_whose_name_holds_planted_signs_is_the_card_unasked(
@@ -1254,3 +1282,14 @@ def test_a_chat_the_user_went_away_from_is_nobody_watching(judging, project_dir,
     assert runner._outside_level(turn) == "full_auto"
     monkeypatch.setattr(away, "gone_from", lambda _session, _cid: object())
     assert runner._outside_level(turn) == "unwatched"
+
+
+def test_a_folder_beside_what_a_test_made_of_path_home_is_no_other_users_home(
+    tmp_path, project_dir, monkeypatch
+):
+    # (CI, 0.1.12: conftest's `Path.home()` is the test's own `home` beside its projects - counted
+    # as a home, every folder beside a project was "another user's home": ask_folder refused it)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "lib-home"))
+    shelf = tmp_path / "shelf"
+    assert not too_wide(shelf, project_dir)
+    assert not outside_read.app_data(shelf / "notes.md")

@@ -953,7 +953,8 @@ Still a card at every level, the judge not asked:
   `~/Library` (macOS), `~/AppData`, and Windows' APPDATA, LOCALAPPDATA and ProgramData - but
   LOCALAPPDATA's `Temp` and `Programs`;
 - anything in another user's home folder (one beside yours: `C:\Users\bob`, `/home/bob`);
-- a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules);
+- a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules),
+  and the working copies KOLONİ makes in your user-data folder (a candidate's sibling's, say);
 - a file `read_file` would show a key in, whatever its name, and these names outside the project: a
   host's SSH key (`ssh_host_*_key`), `token`, `*.ovpn`, `*.psafe3`, `keys.txt`, `hosts.yml`, Outlook's
   `*.pst` / `*.ost`, `pip.ini` - a search passes such a file by; a list of its folder names it (a name
@@ -974,7 +975,7 @@ Still a card at every level, the judge not asked:
 Never opened at all, card or not, as before: a secret's name (`.env`, a key file, `.npmrc`, `.netrc`,
 `.git-credentials`, …), your key and credential folders (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.azure`,
 `~/.config/gcloud`, …), browsers' profiles and the system's credential stores, KOLONİ's own runtime,
-code and working copies, a network path or share, and a folder that holds any of them (your home
+code, a network path or share, and a folder that holds any of them (your home
 folder, a drive's root).
 
 Nobody watching is the card, as for the list's own cards a command meets: a To-do task's turn and a

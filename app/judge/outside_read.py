@@ -5,6 +5,7 @@ no card, anything else is the card. This is its pure part: the one rule (`decide
 place a path is (`kind_of`, `app_data`, `too_wide`) and the judge's request (`prompt`). The gate is
 `OutsideMixin._outside_judged`."""
 
+import contextlib
 import json
 import os
 import re
@@ -14,7 +15,7 @@ from pathlib import Path, PurePath
 
 from app import judge
 from app.judge import risk_judge
-from app.workspace import _cased, _home, _name, far_or_device, is_secret, never
+from app.workspace import _cased, _home, _name, copies, far_or_device, is_secret, never
 
 READS = frozenset({"read_file", "list_dir", "search"})
 DOES = {"read_file": "read a file", "list_dir": "list a folder", "search": "search in a folder"}
@@ -86,17 +87,16 @@ def outside_secret(rel: str) -> bool:
 
 
 def homes(place: PurePath | None = None) -> list[PurePath]:
-    """The user's home folder as KOLONİ compares places (`_cased`): as the environment spells it,
-    where it really leads (a profile moved through a link), and `Path.home()`'s - more, never
-    fewer; and, for a `place` under WSL's Windows homes, its own (`/mnt/c/Users/<name>`)."""
+    """The user's home folder as KOLONİ compares places (`_cased`): as the environment spells it
+    (`workspace._home`, never what a test or a library made of `Path.home()`: its folder would be
+    taken for a folder of homes) and where it really leads (a profile moved through a link); and,
+    for a `place` under WSL's Windows homes, its own (`/mnt/c/Users/<name>`)."""
     found = [] if place is None else [one for one in (place, *place.parents) if _wsl_home(one)]
-    for home in (_home(), Path.home()):
-        found.append(home)
-        try:
-            found.append(home.resolve())
-        except (OSError, RuntimeError):
-            continue
-    return list(dict.fromkeys(_cased(home) for home in found))
+    home = _home()
+    found.append(home)
+    with contextlib.suppress(OSError, RuntimeError):
+        found.append(home.resolve())
+    return list(dict.fromkeys(_cased(one) for one in found))
 
 
 def _wsl_home(place: PurePath) -> bool:
@@ -185,10 +185,13 @@ def app_data(real: Path) -> bool:
         return True
     if any(_under(cased, root) for root in roots):
         return True
-    return any(
-        _under(cased, root) and not any(_under(cased, root / one) for one in LOCAL_OPEN)
-        for root in local
-    )
+    for root in local:
+        if _under(cased, root):
+            # (`Temp` and `Programs` by their names in any case: on Linux a path keeps its case)
+            first = cased.relative_to(_cased(root)).parts[:1]
+            if not first or first[0].casefold() not in LOCAL_OPEN:
+                return True
+    return False
 
 
 def odd(text: str) -> bool:
@@ -214,8 +217,12 @@ def kind_of(real: Path, folder: bool, project: Path, runtime: Path) -> str:
     if app_data(real):
         return "app_data"
     cased = _cased(real)
-    if any(_name(part) == ".koloni" for part in real.parts) or cased.is_relative_to(
-        _cased(runtime.resolve())
+    # (KOLONİ's working copies made in the user's data folder - `copies._both` - are its own: a
+    # read from outside one, a sibling copy's, is a card; `workspace.never` lists that folder on
+    # Windows only, under LOCALAPPDATA, and is no place for it: it would hold the copies' work)
+    kept = (runtime.resolve(), copies._user_data() / "KOLONI")
+    if any(_name(part) == ".koloni" for part in real.parts) or any(
+        _under(cased, one) for one in kept
     ):
         return "koloni"
     if folder and too_wide(real, project):
