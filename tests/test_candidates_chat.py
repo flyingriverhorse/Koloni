@@ -193,6 +193,18 @@ def test_evolve_rounds_come_from_settings_and_go_round_while_under_the_target(
     graph = held(client, run_id)["graph"]
     assert graph["loops"] == [{"from": "try", "to": "try", "rounds": 1}]
     assert graph["steps"][0]["who"]["target"] == candidates_chat.EVOLVE_TARGET == 80
+    # The round notes: a next round after the first (20, under the target), none after the last.
+    from app.db.models import BoardPost
+    from app.teams.evolve import ROUND_RESULT
+
+    with client.app.state.runner._factory() as session:
+        said = session.scalars(
+            select(BoardPost.content).where(
+                BoardPost.koloni, BoardPost.content.startswith(ROUND_RESULT)
+            )
+        ).all()
+    notes = {one.removeprefix(ROUND_RESULT).split(" ")[0]: one for one in said}
+    assert "a next round starts" in notes["1"] and "a next round" not in notes["2"], notes
 
 
 def test_evolve_with_no_measure_command_runs_one_round_and_says_why(

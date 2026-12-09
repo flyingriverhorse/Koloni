@@ -217,7 +217,7 @@ class CandidatesMixin:
                 kept = winner if stays is None else stays["agent"]
                 again = any(
                     recipe_run.goes_again(state, state.get("scores", {}).get(kept) or {})
-                    for row, _team, _lead in self._rows(session, ctx.cid)
+                    for row, _team, _lead in self._rows_of_turn(session, ctx.cid, ctx.run_id)
                     if (state := self._live_state(row, ctx.run_id))
                     and recipe_run.entry_of(state, winner)
                 )
