@@ -12,6 +12,7 @@ variable only (`SECRET_GIVEN`), hidden as every result is (`_run_call`)."""
 import asyncio
 import contextlib
 import json
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -40,8 +41,8 @@ RESTARTED = (
     "A question was closed unanswered as KOLONİ restarted - nothing was decided by it: {what}"
 )
 _ASKS = {"ask_user": "question", "ask_folder": "path", "ask_secret": "name"}
-# A question call's wait handed on (`held`), by the call's id (unique), until it ends.
-_LATER: dict[str, asyncio.Future] = {}
+# A question call's wait handed on (`held`), by the call's id (unique): its agent's, and it.
+_LATER: dict[str, tuple[str, asyncio.Future]] = {}
 
 
 def what(name: str, arguments: str) -> str:
@@ -90,18 +91,20 @@ async def held(
             with contextlib.suppress(Exception):
                 runner._at_work_again(ctx)
             raise
-        later = _LATER[call_id] = asyncio.ensure_future(_later(runner, ctx, call_id, request, work))
+        later = asyncio.ensure_future(_later(runner, ctx, call_id, request, work))
+        _LATER[call_id] = (ctx.agent_id, later)
         later.add_done_callback(lambda _done: _LATER.pop(call_id, None))
         runner._answers_out.setdefault(ctx.agent_id, []).append(later)
         raise
 
 
-def let_go(call_ids: list[str]) -> None:
-    """The waits of these calls handed on (`held`) end: their calls were closed - its CLI failed,
-    its turn stopped."""
-    for call_id in call_ids:
-        if (later := _LATER.pop(call_id, None)) is not None:
-            later.cancel()
+def let_go(call_ids: Collection[str] = (), agent_id: str | None = None) -> None:
+    """The waits handed on (`held`) of these calls - closed: its CLI failed, its turn stopped - or
+    of this agent, whose work is over, end; their questions are closed unanswered."""
+    for call_id in [
+        one for one, (agent, _) in _LATER.items() if agent == agent_id or one in call_ids
+    ]:
+        _LATER.pop(call_id)[1].cancel()
 
 
 async def _later(

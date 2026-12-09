@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import func, or_, select
 
 from app import memory as kept
+from app.agent import asks_open
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
@@ -795,6 +796,7 @@ class LoopMixin:
         later = []
         if not (ctx.answering or ctx.discussion):
             team_requests.drop(self, ctx)
+            asks_open.let_go(agent_id=ctx.agent_id)  # (its questions its CLI let go of: unread now)
             # Stopped, the sub-agents it did not wait for stop with it - and the Orchestrator's
             # however it ended: the turn's end comes next (its copies, its record), and
             # nobody above is left to read them. (A sub-opener that failed leaves them at
