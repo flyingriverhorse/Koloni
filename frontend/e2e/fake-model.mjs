@@ -536,6 +536,15 @@ function nextStep(all, tools = [], model = '') {
       ['a', 'b'].map(one => [`cev2-${rounds}${one}`, 'spawn_agent', { role: 'Coder', task: 'Write ev2.py, ev2' }]),
     )
   }
+  // ...in a chat run by its leads: the team's lead, told the user asked for candidates, opens the Coder once (KOLONİ
+  // the other beside it), then answers.
+  if (
+    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /The user asked for candidates:[^]*c1e/.test(String(m.content)))
+  )
+    return messages.some(m => m.tool_calls?.length)
+      ? say('Opened the candidates.')
+      : toolCall('cc1el', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e' })
   // Candidates from the chat: a candidate writes its c1e.py, then says so.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&

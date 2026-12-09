@@ -71,3 +71,42 @@ for (const theme of ['light', 'dark'] as const)
     await expect(messageBox(page)).toHaveValue('/evolve ')
     await messageBox(page).fill('')
   })
+
+test('in a chat run by its leads: /candidates 2 goes to the Coder’s team’s lead, whose pick card it is; Take in', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  rmSync(FILE, { force: true })
+  const cid = await openFreshConversation(page, { leadWrites: false })
+  const teams: { id: string; name: string; lead_on: boolean }[] = await (await page.request.get('/api/teams')).json()
+  const two = teams.filter(team => team.name === 'Web app' || team.name === 'Docs')
+  expect(two).toHaveLength(2)
+  try {
+    for (const team of two)
+      expect((await page.request.patch(`/api/teams/${team.id}`, { data: { lead_on: true }, headers: OWN })).ok()).toBe(
+        true,
+      )
+    const patched = await page.request.patch(`/api/conversations/${cid}`, {
+      data: { permission_mode: 'auto_edit', teams_mode: 'manual', teams: two.map(team => ({ team_id: team.id })) },
+      headers: OWN,
+    })
+    expect(patched.ok()).toBe(true)
+    const chat = page.getByRole('region', { name: 'Chat' })
+    // (Not off: a chat run by its leads takes them.)
+    await messageBox(page).fill('/candidates 2 try it, c1e')
+    await messageBox(page).press('Enter')
+
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Which candidate' })
+    await expect(card).toBeVisible({ timeout: 40_000 })
+    await expect(card).toContainText('Web app: Try it 2 ways')
+    await expect(chat.locator('.composer-status')).toContainText('Candidates · Web app · 2 × Coder')
+    await card.getByRole('button', { name: /^Coder 2/ }).click()
+    const ready = chat.locator('.cmd-approval').filter({ hasText: "Teams' work is ready" })
+    await expect(ready).toBeVisible({ timeout: 40_000 })
+    await ready.getByRole('button', { name: 'Take in' }).click()
+    await expect.poll(() => existsSync(FILE), { timeout: 20_000 }).toBe(true)
+  } finally {
+    for (const team of two)
+      await page.request.patch(`/api/teams/${team.id}`, { data: { lead_on: team.lead_on }, headers: OWN })
+  }
+})
