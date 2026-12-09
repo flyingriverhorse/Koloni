@@ -1292,3 +1292,42 @@ def round_at(state: dict, graph: RecipeGraph, part: str) -> int:
         and (back := part_of(graph, one.to)) in way
         and way.index(back) <= way.index(part) <= way.index(at)
     )
+
+
+def _opened_in(one: object) -> list | None:
+    """The agents one turn entry (`Run.teams`) records as opened for a step - its run's `passes`,
+    and `step_agents`, carried from that turn's earlier saves (`kept_on`); None where it cannot
+    be read."""
+    if not isinstance(one, dict):
+        return None
+    state = one.get("state")
+    if not isinstance(state, dict) or not state.get("run_id"):
+        return None
+    done, carried = state.get("passes", []), one.get("step_agents", [])
+    if not isinstance(done, list) or not isinstance(carried, list):
+        return None
+    if not all(isinstance(each, dict) and isinstance(each.get("agents"), list) for each in done):
+        return None
+    found = [*carried, *(agent for each in done for agent in each["agents"])]
+    return found if all(isinstance(agent, str) for agent in found) else None
+
+
+def kept_on(teams: list, kept: dict) -> list:
+    """A turn's entries (`Run.teams`) with `kept` in its team's place (`merge.keep_turn`), never
+    losing an agent an earlier save of that turn named for a step - a row begun anew in the turn
+    (the teams picked or saved again, a "waiting" row) names none -: they are carried in
+    `step_agents`, read by the kept-work card alone (`AgentRunner._kept_offerable`), where the
+    page draws `passes` as the row ran. One it could not read stays unreadable (`step_agents`)."""
+    gone = [one for one in teams if isinstance(one, dict) and one.get("team_id") == kept["team_id"]]
+    found = [_opened_in(one) for one in [*gone, kept]]
+    kept["step_agents"] = None if None in found else sorted({a for one in found for a in one or []})
+    return [kept if any(one is old for old in gone) else one for one in teams]
+
+
+def step_agents(teams: object) -> set[str] | None:
+    """Every agent a turn opened for a recipe's step, by its record (`Run.teams`); None where
+    that record is missing, empty or cannot be read in any entry."""
+    if not isinstance(teams, list) or not teams:
+        return None
+    found = [_opened_in(one) for one in teams]
+    return None if any(one is None for one in found) else {a for one in found for a in one or []}
