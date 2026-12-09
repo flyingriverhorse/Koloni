@@ -2,11 +2,12 @@
 Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's To-do proposals
 it took or turned down), by KOLONİ's judge (a command it refused, the agent going on) and by the
 user's own words (Check what I said first) - and the decisions the Orchestrator noted itself with
-note_decision (`NotedDecision`, the one table of the log's own, which that tool only adds to).
+note_decision (`NotedDecision`, the one table of the log's own, which that tool only adds to), and
+the reads outside the project Full auto's judge let through (`JudgedRead`, one by one).
 Read from the records that keep each of them: no model asked, and nothing writes here - no row is
-changed or hidden by an agent. The judge's "fine" is counted, not listed. Agents' and models'
-words are masked, cut and marked where they read like orders (`said`); they are shown, never
-given to an agent as orders.
+changed or hidden by an agent. The judge's "fine" on a command is counted, not listed. Agents' and
+models' words are masked, cut and marked where they read like orders (`said`); they are shown,
+never given to an agent as orders.
 shortcut: read from the records, a row leaves the log where its record changes - the user's own
 Change, and Change and redo, clear the Orchestrator's why (`app.api.questions.change`,
 `app.nights.redo`), and a task you turned down - one it added, by its row's Change; one it turned
@@ -25,6 +26,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.away_models import Parked
+from app.db.judge_models import JudgedRead
 from app.db.models import Agent, BacklogTask, Command, Conversation, Merge, Question, Run
 from app.db.turn_models import NotedDecision
 from app.judge import injection, whole
@@ -528,6 +530,7 @@ def of(
     cards = _cards(session, project_id, window, undo)
     noted = _noted(session, project_id, window)
     rows = [*cards, *commands, *_tasks(session, project_id, window), *noted]
+    rows += _reads(session, project_id, window)
     if unseen:  # (only what waits for your OK - before the cut: one of any age is found)
         rows = [row for row in rows if row[1] is False]
     rows.sort(key=lambda row: row[0], reverse=True)
@@ -571,4 +574,54 @@ def _noted_row(one: NotedDecision, cid: str, title: str) -> Decision:
         undo="change",
         undo_reason=None,
         seen=one.seen_at is not None,
+    )
+
+
+# What an agent did that the judge let through, as a row's sentence (`_reads`).
+READ_WHAT = {
+    "read_file": "Let {who} read a file outside the project without asking",
+    "list_dir": "Let {who} list a folder outside the project without asking",
+    "search": "Let {who} search a folder outside the project without asking",
+}
+
+
+def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
+    """The reads outside the project Full auto's judge let through: who read, where, and the
+    judge's sentence - each with no OK (seen None), nothing to undo."""
+    found = session.execute(
+        select(
+            JudgedRead, Agent.name, Agent.parent_agent_id, Run.conversation_id, Conversation.title
+        )
+        .join(Run, Run.id == JudgedRead.run_id)
+        .join(Agent, Agent.id == JudgedRead.agent_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(Conversation.project_id == project_id, *window(JudgedRead.created_at))
+    ).all()
+    # (the turn's own agent by what the user calls it; a sub-agent by its name)
+    return [
+        (
+            utc(one.created_at),
+            None,
+            partial(_read_row, one, name if parent else "Orchestrator", cid, title),
+        )
+        for one, name, parent, cid, title in found
+    ]
+
+
+def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
+    """A row of a read outside the project the judge let through."""
+    return Decision(
+        id=f"read:{one.id}",
+        at=utc(one.created_at),
+        kind="read",
+        who="judge",
+        what=READ_WHAT.get(one.action, READ_WHAT["read_file"]).format(who=who or "an agent"),
+        quote=said(one.path),
+        why=said(one.why),
+        conversation_id=cid,
+        chat=said(title),
+        link=DecisionLink(kind="agent", id=one.agent_id),
+        undo="none",
+        undo_reason="it was read",
+        seen=None,
     )

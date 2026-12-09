@@ -169,6 +169,10 @@ test('a path outside the project asks with a question for a title, and its no is
   expect(screen.queryByRole('button', { name: 'Deny' })).not.toBeInTheDocument()
   // (how far a yes reaches stays in sight)
   expect(folded(/lets this conversation read there from now on/)).toBeNull()
+  // (0.1.12: at Full auto a plain read is the judge's; a change and a secret are asked at every level)
+  expect(screen.getByText(/at Full auto a plain read is the judge's/)).toHaveTextContent(
+    /a change outside, and anything that looks like a secret, is asked at every level/,
+  )
 })
 
 test('cards that only tell are quiet - no honey edge - and those that ask are not', () => {

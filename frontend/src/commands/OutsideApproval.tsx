@@ -155,7 +155,8 @@ function PathAsked({ call, who, onDecide }: Props) {
         {reads
           ? '“Allow reading this folder” lets this conversation read there from now on; a change there is still asked about.'
           : '“Allow changes in this folder” lets this conversation work there from now on, at its permission level.'}{' '}
-        A path outside the project is asked about at every permission level.
+        A path outside the project is asked about: at Full auto a plain read is the judge's, and only what it finds
+        risky is asked; a change outside, and anything that looks like a secret, is asked at every level.
       </div>
       {error && (
         <div role="alert" className="alert">

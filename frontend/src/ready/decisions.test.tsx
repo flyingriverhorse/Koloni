@@ -431,3 +431,24 @@ test('what the store hears is made again only where an array it reads is another
   const decided = question('q2', 'r1', { status: 'answered', answer: 'Yes', lead_why: 'it is safe' })
   expect(heardOf(null, { ...conv, questions: [...questions, decided] })).toBe('q2')
 })
+
+test('a read outside the project the judge let through: its path as code, its reason, no OK and nothing to undo', async () => {
+  const read: Decision = {
+    ...ran,
+    id: 'read:x1',
+    kind: 'read',
+    who: 'judge',
+    what: 'Let Orchestrator read a file outside the project without asking',
+    quote: 'C:\\work\\other\\notes.md',
+    why: 'The user asked for the other project’s notes.',
+    link: { kind: 'agent', id: 'a1' },
+    undo_reason: 'it was read',
+    seen: null,
+  }
+  view({ rows: [read], judge_fine: 0 })
+  const row = await screen.findByRole('listitem')
+  expect(within(row).getByText('C:\\work\\other\\notes.md').tagName).toBe('CODE')
+  expect(row).toHaveTextContent('The user asked for the other project’s notes.')
+  expect(row).toHaveTextContent("can't be undone: it was read")
+  expect(within(row).queryByRole('button', { name: 'OK' })).toBeNull()
+})

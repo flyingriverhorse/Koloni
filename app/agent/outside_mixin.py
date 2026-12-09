@@ -6,6 +6,7 @@ reads, and which teams a turn picks.
 
 import asyncio
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -24,6 +25,7 @@ from app.agent.words import (
     SAME_MESSAGE,
     WEB_REJECTED,
 )
+from app.db.judge_models import JudgedRead
 from app.db.models import (
     AllowedWeb,
     Conversation,
@@ -36,13 +38,15 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.extensions import mcp_client
+from app.judge import outside_read, risk_judge
+from app.llm import raw
 from app.memory import knows
 from app.shapes.serialize import allowed_web_out, conversation_out, web_request_out
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import new_web_rule, web_rules_here
 from app.teams.candidates_chat import NO_PICK_HERE
 from app.teams.roles import LEAD, find_role, pickable
-from app.teams.team import quoted
+from app.teams.team import judge_chosen, judge_pick, quoted, would_run
 from app.toolbox import web
 from app.toolbox.tools import MAX_CHAT_TEAMS, MAX_QUESTION_CHARS, READ_TOOLS, WRITE_TOOLS, ToolError
 from app.workspace import (
@@ -61,6 +65,10 @@ from app.workspace import (
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
+log = logging.getLogger("app.agent")
+# The first word of a read's key in the turn's cache of the judge's words (`_read_asked`): none of
+# a command's keys starts with it.
+READ_KEY = "\x00outside read"
 # On the card of a plain chat's read by full path (`_plain_read`): what the user allows.
 PLAIN_CARD = "Only this, only now: this chat has no folder."
 
@@ -593,7 +601,9 @@ class OutsideMixin:
         """Where a file tool or a command may go: the project, the folders the project
         and the conversation also work in (read off the record each time) - and a path
         outside all of them once the user says so, at every level: Full auto is leave
-        for the project. The call is `pending` while it waits. What KOLONİ never opens
+        for the project. But at Full auto a read of a plain place outside is Full auto's
+        judge's: its "fine" reads with no card (`_outside_judged`). The call is `pending` while
+        it waits. What KOLONİ never opens
         is refused by the tool itself, nobody asked. A write of an agent that works in a
         copy (a sub-agent) is asked about every time: the copy has none
         of these folders, and what is written there goes straight in. So is a command in a copy
@@ -608,7 +618,7 @@ class OutsideMixin:
         try:
             target = ws.resolve(path)
         except Outside as exc:
-            folder = exc.folder
+            folder, real = exc.folder, exc.real
         except CliHome as exc:
             # A CLI's settings for the whole computer: one file, read or written
             # on the user's word each time, at every level - no "Allow this folder", no rule.
@@ -700,10 +710,137 @@ class OutsideMixin:
         self._not_the_store(path, folder)
         if Workspace(ctx.folder).is_own(folder):
             return await self._outside_own(ctx, call_id, ws, name, path)
+        return await self._outside_card(ctx, call_id, ws, (name, path, access), folder, real)
+
+    async def _outside_card(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        ws: Workspace,
+        asked: tuple[str, str, str],
+        folder: Path,
+        real: Path,
+    ) -> Workspace:
+        """`_outside`'s path outside everything listed (`asked`: the tool, the path as written and
+        what "Allow this folder" gives): the outside card - or, at Full auto, a read Full auto's
+        judge lets through (`_outside_judged`), for that call and where it really leads alone."""
+        name, path, access = asked
+        if await self._outside_judged(ctx, call_id, ws, name, path, real):
+            return Workspace(ws.root, ws.links, [*ws.also, real])
         await self._ask_outside(ctx, call_id, path, folder, access)
         # shortcut: "once" opens the path's whole folder for this one call - a search there
         # goes through all of it; hold it to the path alone if that is ever too much.
         return Workspace(ws.root, ws.links, [*ws.also, folder])
+
+    async def _outside_judged(
+        self: "AgentRunner", ctx: Ctx, call_id: str, ws: Workspace, name: str, path: str, real: Path
+    ) -> bool:
+        """Whether a path outside the project (`real`: where it really leads) goes on with no
+        card, by the one rule (`outside_read.decide`): at Full auto, a read of a plain place
+        (`_outside_kind`) that Full auto's judge calls fine (`_read_asked`) - kept for Decided
+        for you (`JudgedRead`), never as a leave: the next read is judged again. Anything else -
+        a change or a run, a place always asked about, another level, a ☾ Away job's turn, a
+        judge that says risky, is off or cannot be asked, whatever fails here but a Stop - is the
+        outside card, as before."""
+        if name not in outside_read.READS:
+            return False
+        try:
+            kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
+            if outside_read.decide(self._outside_level(ctx), name, kind) != "judge":
+                return False
+            record = await self._read_asked(ctx, name, path, real)
+            word = record["verdict"] if record else "unasked"
+            # (the level read again: it may have changed while the judge looked)
+            level = self._outside_level(ctx)
+            if record is None or outside_read.decide(level, name, kind, word) != "through":
+                return False
+            with self._factory() as session:
+                session.add(
+                    JudgedRead(
+                        run_id=ctx.run_id,
+                        agent_id=ctx.agent_id,
+                        tool_call_id=call_id,
+                        action=name,
+                        path=str(real),
+                        why=record["why"],
+                        model=record["model"],
+                    )
+                )
+                session.commit()
+            return True
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.warning("run %s: Full auto's judge failed on a read", ctx.run_id, exc_info=True)
+            return False
+
+    def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
+        """The turn's level for `outside_read.decide`: "away" in a ☾ Away job's, else its chat's
+        (as `_full_auto` reads it: a To-do task's turn at Full auto is at Full auto)."""
+        if ctx.run_id in self._away_jobs:
+            return "away"
+        with self._factory() as session:
+            return session.get_one(Conversation, ctx.cid).permission_mode
+
+    def _outside_kind(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, name: str, path: str, real: Path
+    ) -> str:
+        """What kind of place a read outside goes to (`outside_read.kind_of`) - and, a file to
+        read: "odd" where it is not there or is a hard link (the tool refuses one), "key" where
+        read_file would show a key in it (`_shows_a_key`: asked, as in the project). Blocking."""
+        kind = outside_read.kind_of(
+            real, real.is_dir(), Path(ctx.folder), self.settings.runtime_root
+        )
+        if kind != "plain" or name != "read_file":
+            return kind if os.path.lexists(real) else "odd"
+        if not real.is_file() or has_other_names(real):
+            return "odd"
+        granted = Workspace(ws.root, ws.links, [*ws.also, real])
+        return "key" if _shows_a_key(granted, path) else kind
+
+    async def _read_asked(
+        self: "AgentRunner", ctx: Ctx, name: str, path: str, real: Path
+    ) -> dict | None:
+        """Full auto's judge asked of a read outside (`outside_read.prompt`), with what its gate
+        uses for a command: the model it picks, the user's words, the agent's earlier actions
+        (masked), the turn's usage and its parser (`_risk_asks`, `risk_judge.verdict`). Its record
+        ({"verdict", "why", "model"}), kept for the turn by the path and the user's words; None -
+        a card - where it is switched off, cannot be asked, gives no answer that is read, or the
+        path or an earlier action reads like orders to a model (`risk_judge.risky_unasked`),
+        or the user's words changed while it looked."""
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, ctx.cid)
+            project = project_of(session, conversation)
+            if project is None or not app_settings(session).full_auto_judge:
+                return None
+            said, digest, _leave = self._words_read(session, ctx, project)
+            earlier = self._risk_earlier(session, ctx)
+            if risk_judge.risky_unasked(f"{path}\n{real}", None, earlier):
+                return None
+            key = (READ_KEY, name, str(real), digest)
+            cache = self._risk_cache.setdefault(ctx.run_id, {})
+            if isinstance(found := cache.get(key), dict):
+                return found
+            would = would_run(session, find_role(session, LEAD), conversation)
+            picked = judge_pick(session, would, self.providers, judge_chosen(session))
+            if picked is None or self._risk_no_room(session, ctx, picked, project):
+                return None
+            asking, mode = self._on(session, ctx, *picked)
+        read = {
+            "action": outside_read.DOES[name],
+            "path": raw.hidden(str(real)),
+            "as_written": raw.hidden(path),
+            "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+        }
+        got, _failed = await self._risk_asks(
+            ctx, asking, mode, outside_read.prompt(said, read, earlier)
+        )
+        if got is None or not self._words_still(ctx, digest):
+            return None
+        model = f"{asking.provider} · {asking.model_name}"
+        record = {**got, "why": raw.hidden(got["why"]), "model": model}
+        cache[key] = record
+        return record
 
     async def _outside_own(
         self: "AgentRunner", ctx: Ctx, call_id: str, ws: Workspace, name: str, path: str
