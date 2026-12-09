@@ -428,14 +428,10 @@ def test_the_chat_gone_away_from_keeps_its_card(judging, monkeypatch, project_di
     assert not runner._risk_takes(ctx_of(), "rm -rf build", ".", project_dir, FOUND, True)
 
 
-@pytest.mark.parametrize("where", ["todo", "side"])
-def test_a_todo_turn_and_a_side_are_unchanged(judging, monkeypatch, project_dir, where):
+def test_a_todo_turn_is_unchanged(judging, monkeypatch, project_dir):
     client, *_ = judging([], [], [])
     runner = gate(client, monkeypatch)
-    if where == "todo":
-        monkeypatch.setattr(runner, "_todo_turns", {"r"})
-    else:
-        monkeypatch.setitem(runner._sides, "r", "a")
+    monkeypatch.setattr(runner, "_todo_turns", {"r"})
     assert not runner._risk_takes(ctx_of(), "rm -rf build", ".", project_dir, FOUND, True)
 
 

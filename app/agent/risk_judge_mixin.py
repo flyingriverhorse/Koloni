@@ -755,7 +755,7 @@ class RiskJudgeMixin:
         user's words - its run runs, its refusal refuses and its ask, a condition of theirs or
         "ask me first", keeps the card) is Full auto's judge's to decide: each harm of the line
         one it takes (`risk_judge.judges`), where it runs a fact (`known`), in a turn the user
-        watches at Full auto - not a To-do task's, a side of a comparison, nor a turn of the chat
+        watches at Full auto - not a To-do task's, nor a turn of the chat
         they went away from (`away.gone_from`) -, and what it names on the disk where it is
         written (`risk_judge.on_disk`, under `root`). And a ☾ Away job's run at Full auto
         (`_away_full_auto`, its night or its going-on turn) - never for a push
@@ -772,7 +772,6 @@ class RiskJudgeMixin:
             and known
             and record is None
             and ctx.run_id not in self._todo_turns
-            and ctx.run_id not in self._sides
             and (push or risk_judge.judges(line, shell, unattended=job))
             and (self._full_auto(ctx) or job and self._in_its_copy(ctx, root))
             and (push or risk_judge.on_disk(root, line))

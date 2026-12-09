@@ -162,11 +162,6 @@ NOTHING_LEFT = (
     "shorter message, or use a model with a larger context window."
 )
 
-# A side of a comparison works only in a copy of its own.
-NO_COPY_FOR_A_SIDE = (
-    "the project could not be copied (too big, or a file of it could not be read): a side "
-    "of a comparison works only in a copy of its own, and changed nothing"
-)
 # A job of a night's run while the user is away (`app.nights.away`): its one copy.
 NO_COPY_FOR_A_JOB = (
     "the project could not be copied (too big, or a file of it could not be read): a job "
@@ -538,12 +533,6 @@ class LoopMixin:
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)
             self._still_allowed(ctx)
-            if (
-                self._sides.get(run_id) == ctx.agent_id
-                and await self._working_copy(ctx, ctx.agent_id) is None
-            ):
-                # Made before its first step: a side that cannot be copied changes nothing.
-                return "failed", NO_COPY_FOR_A_SIDE
             if (
                 self._away_jobs.get(run_id) == ctx.agent_id
                 and await self._working_copy(ctx, ctx.agent_id) is None

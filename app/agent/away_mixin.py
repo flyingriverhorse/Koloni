@@ -552,8 +552,7 @@ class AwayMixin(AwayBranchMixin):
         unasked that cannot be taken back, one that runs what is not seen through a shell or a
         wrapper (`runs_another`), or - in a copy with the project's dependency folders linked
         in - one that installs into the project's own or downloads a package to run it
-        (`installs`). In a side of a comparison, harm alone (a side is thrown away, a push is
-        not) and such an install: it stays in the project whichever side is chosen.
+        (`installs`).
         `plain` runs in `cwd` (run_command's), as `with_cwd` judges it. `scratch_of`: the
         folder the command runs in, where a delete only in its scratch is no harm to ask about
         in a turn the user watches; None, not a copy's nor a CLI's own.
@@ -567,11 +566,6 @@ class AwayMixin(AwayBranchMixin):
         card. A job's card is parked for the morning while its night runs (`_parker`); in its
         going-on turn it is the user's card."""
         command = with_cwd(plain, cwd)
-        if ctx.run_id in self._sides:
-            # shortcut: not an install in a shell or a wrapper (`cmd /c npm i`), which
-            # `runs_another` would catch only by asking about every one; look inside if seen.
-            copy = self._copies.get(self._sides[ctx.run_id])
-            return harms(command) or (installs(command) if copy is not None and copy.links else "")
         if ctx.run_id not in self._away_jobs:
             # (At Full auto an instruction file alone is no harm.)
             if scratch_delete_only(command, scratch_of):
@@ -660,8 +654,8 @@ class AwayMixin(AwayBranchMixin):
     def _no_away(self: "AgentRunner", session, ctx: Ctx) -> str | None:
         """Why this agent may not offer the user to go away; None: it may. Only the
         Orchestrator (`LEAD`) with the `add_task` tool, not answering a question nor in a
-        discussion, in a chat with a folder, in a turn that is no side of a comparison and no
-        job's (`_away_jobs`), and no plan turn (`Run.plan_turn`). The answer is the sentence
+        discussion, in a chat with a folder, in a turn that is no job's (`_away_jobs`), and no
+        plan turn (`Run.plan_turn`). The answer is the sentence
         its `offer_away` call is refused with."""
         if (
             ctx.role != LEAD
@@ -670,7 +664,6 @@ class AwayMixin(AwayBranchMixin):
             or ctx.discussion
             or ctx.root is None
             or "add_task" not in ctx.tools
-            or ctx.run_id in self._sides
             or ctx.run_id in self._away_jobs
         ):
             return "offer_away is the Orchestrator's, at a turn of the user's own"
