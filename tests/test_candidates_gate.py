@@ -19,6 +19,7 @@ from tests.test_candidates_evidence import (
     PYTEST,
     START,
     WHOLE,
+    _this_python_first,  # noqa: F401  (autouse: KOLONİ runs `python -m pytest` through the shell)
     check_py,
     evidence,
     lines_run,
