@@ -32,9 +32,10 @@ way, and where that ends.
   opened; a change outside, where programs keep their data (dot-folders in your home, `AppData`,
   `~/Library`, `~/.config`, …), another user's home, another project's `.koloni/`, a file holding a key,
   a folder too wide to judge and a turn nobody watches stay cards
-  ([which](../use/permissions.md#a-read-outside-the-project)). The judges read an answer only where it
-  is the JSON object alone: one an answer quotes - planted in a path, a command or a diff - is no
-  verdict.
+  ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
+  read outside, Check what I said first, the Orchestrator's answer for you on a card and the
+  candidates' judge read an answer only where it is the JSON object alone: one an answer quotes -
+  planted in a path, a command or a diff - is no verdict.
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.
 

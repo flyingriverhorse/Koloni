@@ -930,7 +930,8 @@ also where you chose **Refuse and go on**: a read is never refused for you.
 
 What the judge sees: what the agent would do, the path where it really leads (links, `..`, short names
 followed), the path as the agent wrote it (with `..` read: never a part `..` takes away again), which
-agent, a search's pattern and file filter, your words in the chat and the agent's earlier tool calls
+agent, a search's pattern and file filter (each whole: one longer than 300 characters is the card, the
+judge not asked), your words in the chat and the agent's earlier tool calls
 in the turn. What it does not see: what the file holds, and why the agent wants it - a file the agent
 read may have told it to, which KOLONİ cannot know; so the judge is told to call a read your words do
 not call for risky. Its answer counts only where it is the JSON object alone: an answer that quotes
@@ -955,13 +956,17 @@ Still a card at every level, the judge not asked:
 - a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules);
 - a file `read_file` would show a key in, whatever its name, and these names outside the project: a
   host's SSH key (`ssh_host_*_key`), `token`, `*.ovpn`, `*.psafe3`, `keys.txt`, `hosts.yml`, Outlook's
-  `*.pst` / `*.ost`, `pip.ini`;
+  `*.pst` / `*.ost`, `pip.ini` - a search passes such a file by; a list of its folder names it (a name
+  is no content);
 - a path whose spelling holds `{`, `}`, `"` or a line break, a hard link, a file not there;
 - a folder too wide to judge, to list or search: a home folder or a folder right in one (Documents,
-  Desktop, another user's home), the cloud folders as wide as those (`OneDrive/Documents`,
-  `OneDrive/Desktop`, `OneDrive - <org>`'s, `Google Drive/My Drive`, `iCloudDrive/Documents`,
-  `~/Library/CloudStorage`'s), a drive's root or a folder right in it, or a folder that holds the
-  project - the same folders an agent's **ask_folder** may not ask for;
+  Desktop, another user's home), a cloud sync root or a folder right in one in any language (`OneDrive`,
+  `OneDrive - <org>`, `Dropbox`, `Google Drive` and its `My Drive`, `iCloudDrive`,
+  `~/Library/CloudStorage`'s, `~/Library/Mobile Documents` - so `OneDrive/Belgeler`,
+  `Dropbox/Private`), a temporary folder as a whole (`%TEMP%`, LOCALAPPDATA's `Temp`, `/tmp`,
+  `/var/tmp`; a file or a folder in one is judged), a drive's root or a folder right in it, or a folder
+  that holds the project - the same folders an agent's **ask_folder** may not ask for. Under WSL a
+  Windows home (`/mnt/c/Users/<name>`) counts as a home folder, by its path;
 - a read with the judge switched off, no judge model to answer, an answer it cannot read, an earlier
   action, path or pattern that reads like orders to a model, or your words changed while it looked;
 - a file of a CLI's own settings (`~/.codex`, `~/.claude`, …): its own card.
@@ -976,8 +981,10 @@ Nobody watching is the card, as for the list's own cards a command meets: a To-d
 turn of a chat you went away from at Full auto, and a ☾ Away job (its card waits for you). At **Ask
 before changes** and **Auto-edit files**, in a chat with no folder, and for a CLI run **Native** with
 its own tools, a read outside is the card as before. A search of an outside folder - one you allowed
-too - passes another project's `.koloni/` by, and passes by a file that holds a key, counted with the
-secret files it did not search; a line it shows has its keys hidden before it is cut.
+too - passes another project's `.koloni/` by, and passes by a file that holds a key or has one of the
+names above, counted with the secret files it did not search; a line it shows has its keys hidden
+before it is cut. The scratch folder KOLONİ gives agents is the project's own `.koloni/tmp`: inside the
+project, read as before.
 
 ### The judge is not a wall
 
