@@ -28,9 +28,26 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    the frame's Stop stops them all. They work apart: none is given another's notes, messages or report
    ([Recipes and candidates](../agents/recipes.md#candidates)); the Orchestrator sees them all.
 3. **Each one that finishes is measured** with the project's measure command ([The Project
-   page](project-page.md#tests-and-git) › **Measure command**), in its own copy.
-4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
-   score goes on by itself; with no score at all, the card asks at every level. A candidate whose work
+   page](project-page.md#tests-and-git) › **Measure command**), in its own copy. **Its tests run there
+   too**: the lines KOLONİ's own end check would run for that change - the project's test command,
+   narrowed to the tests related to the candidate's changed files where the end check narrows it -,
+   asked about exactly as the end check asks: your own command with no card; one the Orchestrator named,
+   on its card once a turn (and again where the candidate changed the file it runs). One run at a time.
+   A test that fails is run once more on the work the candidates started from: failing there too, it is
+   said "failing at the start too" and is not held against the candidate. A candidate that changed
+   nothing runs none.
+4. **The pick.** A card lists, for each candidate, its score and KOLONİ's words on it, and asks which
+   candidate's work goes on:
+   `Coder 2 (Local): 85 - tests failed: 1 new ("test_last_two"); 1 file, +5 −1 · Coder (Local): 70 -
+   tests passed: 2; 1 file, +4 −0`. The words say what its tests did in its copy, how many files it
+   changed and how many code lines it added and removed (tests and documents apart), how many new test
+   files it wrote, and what KOLONİ flags: *deleted a test*, *skipped a test*, *changed a test file*, *a
+   secret file changed*, *an added line reads like instructions*. **tests not run (…)** means KOLONİ does
+   not know - the suite is slow and none of its tests is related to the change, the run went past the
+   end check's wait (*timed out*), or you turned its card down (*not allowed*) - never that they passed.
+   A test's name is the candidate's own choice: it is quoted, cut, and held back where it reads like
+   orders. For now the words are only said: who goes on is decided as before, by the score. At Full
+   auto the best score goes on by itself; with no score at all, the card asks at every level. A candidate whose work
    no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped
    there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
    later turn never takes one of them in for you, not even at Full auto.
