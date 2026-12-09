@@ -42,6 +42,8 @@ export interface ChecksData extends Record<string, unknown> {
   held?: boolean
   /** tuval-kontrol-dongusu: the agents its checks opened, and the rounds - drawn in the box (`checksLoop.settleChecks`); null: none. */
   loop?: Loop | null
+  /** Its dots no line uses, as the canvas draws its lines (`checksDots`): hidden. */
+  unused?: 'in' | 'out' | 'both'
 }
 
 /** The Checked rows of a look - a review, its findings, the live try's Tester -: their failing is a hold. */

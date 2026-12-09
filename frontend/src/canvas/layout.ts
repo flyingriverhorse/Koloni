@@ -801,6 +801,37 @@ export function checksOutWays(
 }
 
 /**
+ * The lines into a Checks box from whose work it checked (the owner's, 9 Dec: none behind a card): each square, round every card
+ * of its turn - in a recipe's turn, of its frame, and the frame's walls -, out of whichever side is shortest (one with another
+ * right beside it, from below), so the ones from a row share the trunk past it (`route`); where `rect` has each end. A frame's
+ * own line into it, at its door, is the frame's.
+ */
+export function checksInWays(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  rect: (id: string) => Point & Size,
+  placed: (id: string) => boolean,
+) {
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  const cards = nodes.filter(n => !n.parent && n.kind !== 'team' && placed(n.id))
+  return edges.flatMap(e => {
+    const box = byId.get(e.target)
+    if (box?.kind !== 'checks' || e.plan || byId.get(e.source)?.kind === 'team' || !placed(e.source) || !placed(box.id))
+      return []
+    const boxes = box.team
+      ? [...cards.filter(n => n.team === box.team).map(n => rect(n.id)), ...wallsOf(rect(box.team))]
+      : cards.map(n => rect(n.id))
+    const [s, t] = [rect(e.source), rect(e.target)]
+    const others = boxes.filter(b => !same(b, s) && !same(b, t))
+    // (One with another right beside it in its row leaves from below - not up the gap over the row, where its round's lines run.)
+    const hemmed = others.some(o => Math.abs(o.y - s.y) < 1 && o.x >= s.x + s.width && o.x - s.x - s.width <= ROW_GAP)
+    const sides: Side[] | undefined = hemmed ? ['foot'] : undefined
+    const points = route(s, t, others, PORT, sides) ?? route(s, t, others, PORT / 3, sides)
+    return points ? [{ id: e.id, source: e.source, target: e.target, points }] : []
+  })
+}
+
+/**
  * The frame a member's line to the lane leaves (`memberLine`): its agent's (`frameOf`), or - folded - the frame that
  * stands for it (`kindOf` says so): out of its side, not up through the frames over it (21 Nov). None: an agent of no frame.
  */

@@ -1180,7 +1180,7 @@ it, up to 16) is given to each of KOLONİ's runs where its runner reads it: pyte
 
 ## On the canvas
 
-![A turn sent back twice: right of the Orchestrator's three Coders, an arrow into the dashed Checks · KOLONİ loop, its tag on the frame's top edge saying 3 looks · 2 fix rounds · on hold; in it Reviewer ×3 and Security reviewer ×3 with their earlier rounds as shadows behind them, ⇄, Coder · fix ×2, check.py 2 passed and three red dots at its foot; the frame amber, and the inspector beside it lists the tests, then Round 1, 2 and 3: who looked, MERGE or HOLD · 3 blocking, the first finding, fixed by Coder 4 and Coder 5, Still on hold after 2 fix rounds, with Fix it and Open the Checked section](../images/checks-loop.png)
+![A turn sent back twice: right of the Orchestrator's three Coders, arrows into the dashed Checks · KOLONİ loop, its tag on the frame's top edge saying 3 looks · 2 fix rounds · on hold; in it Reviewer ×3 and Security reviewer ×3 with their earlier rounds as shadows behind them, ⇄, Coder · fix ×2, check.py 2 passed and three red dots at its foot; the frame amber, and the inspector beside it lists the tests, then Round 1, 2 and 3: who looked, MERGE or HOLD · 3 blocking, the first finding, fixed by Coder 4 and Coder 5, Still on hold after 2 fix rounds, with Fix it and Open the Checked section](../images/checks-loop.png)
 
 A checked turn has a **Checks** node. While KOLONİ's test run works, it shows the tool and how long it
 has run; once the turn is over, each line of the Checked section, with the runner's counts ("pytest ·
@@ -1188,12 +1188,16 @@ has run; once the turn is over, each line of the Checked section, with the runne
 answer with its clock from its own start ("full tests · 2:14 …"), or "full tests · waiting for
 another test run to end", then its result or "full tests · stopped by you at 1:02 - not checked", and
 the coverage line where it was measured. It stands under the Orchestrator - or, where the
-Orchestrator opened agents of its own, under them, in their column.
+Orchestrator opened agents of its own, under them, in their column. An arrow comes into it from
+whose work it checked: each agent of the turn that changed a file - where none is known, each of
+the Orchestrator's own agents that worked, else the Orchestrator. Its lines go round the cards, never
+behind one. Under the Orchestrator, the Scout's dotted line goes on from it. Nothing comes after it in a
+turn with no recipe, so it shows no dot on its right.
 
 The agents KOLONİ's checks opened - the Reviewer and the Security reviewer, a look again, the live
 try's Tester, a stronger model's diagnosis and fixer - are drawn **in** it, not as agents of the
 Orchestrator's, each role once as a card of its own: then it is the **Checks · KOLONİ** box, right of
-the Orchestrator's work with an arrow from it, its title on its frame's top edge, the test runs short
+the Orchestrator's work with an arrow from each agent whose work it checked, its title on its frame's top edge, the test runs short
 at its foot ("✓ related 19 · ✓ pytest 36"). Where KOLONİ sent the work back, the box is a loop,
 dashed as a recipe's "back, at most N rounds": the agents the Orchestrator opened to fix what was
 sent back are in it too ("Coder · fix"), the looks in a column ⇄ the fixes; each role is its latest
@@ -1225,7 +1229,8 @@ tests passed, a Reviewer or the Tester holds) or "not checked". In a recipe's tu
 frame's last part - inside it, right of the recipe's steps; the Orchestrator's line reaches the
 frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
 worked - each candidate of an Evolve's last round, each agent of a step at once; not one that failed
-or was stopped - and the line on to **Ready for you** leaves from the box once its Checked section
+or was stopped -, the arrows from one row joined on one line before the box, one with another beside
+it leaving from below the row; and the line on to **Ready for you** leaves from the box once its Checked section
 is written or the turn is over (none while it is still checking); another team's frame in the turn
 goes into the box and on with it. Folded, a frame's own line stands for it. The frame keeps the recipe's own steps and its own loop (a Tester's
 findings back to the Coder, a grey dashed line - KOLONİ's loop is red); KOLONİ's looks and the

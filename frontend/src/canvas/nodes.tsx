@@ -286,7 +286,7 @@ export function ChecksNode({ data, selected }: NodeProps<Node<ChecksData>>) {
   if (data.loop) return <ChecksBox data={data} loop={data.loop} selected={selected} now={now} />
   return (
     <div className={`node node-checks${selected ? ' node-selected' : ''}`}>
-      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <Handle type="target" position={Position.Left} isConnectable={false} className={hiddenIf(data.unused, 'in')} />
       <div className="node-head">
         <span className="node-icon">
           <ListChecks size={13} />
@@ -308,7 +308,7 @@ export function ChecksNode({ data, selected }: NodeProps<Node<ChecksData>>) {
           </div>
         ))}
       </div>
-      <Handle type="source" position={Position.Right} isConnectable={false} />
+      <Handle type="source" position={Position.Right} isConnectable={false} className={hiddenIf(data.unused, 'out')} />
       <Ends />
     </div>
   )
@@ -337,7 +337,7 @@ function ChecksBox({ data, loop, selected, now }: { data: ChecksData; loop: Loop
         .filter(Boolean)
         .join(' ')}
     >
-      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <Handle type="target" position={Position.Left} isConnectable={false} className={hiddenIf(data.unused, 'in')} />
       {/* Its panel: a click - by mouse, or Enter / Space on it - is the node's own click (the canvas picks it, as a click on the
           box); its keys go no further (the canvas's own key handling would pick it a second time). */}
       <button
@@ -398,7 +398,7 @@ function ChecksBox({ data, loop, selected, now }: { data: ChecksData; loop: Loop
           </span>
         )}
       </div>
-      <Handle type="source" position={Position.Right} isConnectable={false} />
+      <Handle type="source" position={Position.Right} isConnectable={false} className={hiddenIf(data.unused, 'out')} />
       <Ends />
     </div>
   )

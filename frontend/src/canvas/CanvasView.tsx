@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
+import { checksDots } from './checksLoop'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
 import {
@@ -48,6 +49,7 @@ import {
   NODE_H,
   NODE_W,
   arcWay,
+  checksInWays,
   checksOutWays,
   crossTalk,
   frameLine,
@@ -243,6 +245,7 @@ function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }
     ])
     if (points) round[e.id] = { source, target, points, turned }
   }
+  for (const way of checksInWays(nodes, edges, rect, id => !!auto.positions[id])) round[way.id] = way
   for (const way of checksOutWays(nodes, edges, rect, id => !!auto.positions[id])) round[way.id] = way
   return round
 }
@@ -1028,6 +1031,12 @@ export function CanvasView({
     })
   // A box is as big as the layout made it; any other node is what was measured, or about a node's.
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
+  // (A frame with its boxes of steps at once and whether a line leaves it; the Checks box with its dots no line uses.)
+  const dataOf = (n: GraphNode) => {
+    if (n.kind === 'team') return { ...n.data, boxes: atOnce(n), noOut: noOut(graph, n.id) }
+    if (n.kind === 'checks') return { ...n.data, unused: checksDots(n.id, graph.edges, id => round[id]?.points) }
+    return { ...n.data }
+  }
   const nodes: Node[] = graph.nodes.map(n => {
     const sized = auto.sizes[n.id]
     const placed = dragged(n.id) ?? auto.positions[n.id] ?? { x: 0, y: 0 }
@@ -1037,7 +1046,7 @@ export function CanvasView({
       type: n.kind,
       // A box may have become smaller since a node inside it was dragged.
       position: within ? keepInside(placed, sizeOf(n.id), within, FILES_HEAD) : placed,
-      data: n.kind === 'team' ? { ...n.data, boxes: atOnce(n), noOut: noOut(graph, n.id) } : { ...n.data },
+      data: dataOf(n),
       // A box the layout sized is exactly that big; nothing waits to be measured.
       measured: sized ?? sizes[n.id],
       ...(sized && { width: sized.width, height: sized.height }),
