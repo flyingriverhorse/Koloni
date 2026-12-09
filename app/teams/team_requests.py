@@ -835,8 +835,10 @@ def drop(runner: "AgentRunner", ctx: "Ctx") -> None:
 
 
 def ended(runner: "AgentRunner", run_id: str) -> None:
-    """The turn is over: nothing of its requests outlives it."""
+    """The turn is over: nothing of its requests outlives it, nor what was seen of its
+    candidates (`_forget_apart`)."""
     runner._asks_open.pop(run_id, None)
+    runner._forget_apart(run_id)
     for key in [key for key in runner._team_waits if key[0] == run_id]:
         del runner._team_waits[key]
     for task in runner._asks_late.pop(run_id, []):

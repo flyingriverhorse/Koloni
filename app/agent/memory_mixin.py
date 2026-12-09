@@ -28,7 +28,7 @@ from app.db.models import Agent, Conversation, Merge, Message, Project, Run, Too
 from app.judge import injection
 from app.memory import earlier, knows
 from app.shapes.serialize import message_out
-from app.teams import handoff
+from app.teams import candidates_apart, handoff
 from app.teams.roles import LOOKUP, find_role
 from app.todo.stories import YOU
 from app.toolbox.tools import ToolError, parse_arguments
@@ -278,6 +278,9 @@ class MemoryMixin:
             raise ToolError(
                 "nothing is written into the memory in a turn taken on a message or in a discussion"
             )
+        with self._factory() as session:
+            if self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id):
+                raise ToolError(candidates_apart.NO_MEMORY)
         own_tools = bool(getattr(ctx.model, "native", False))
         try:
             asked = kept.plan_remember(args)

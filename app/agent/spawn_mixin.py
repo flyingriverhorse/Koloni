@@ -103,7 +103,7 @@ from app.llm.providers import (
 from app.memory import knowledge, knows, project_notes
 from app.shapes.schemas import WhoCandidates
 from app.shapes.serialize import question_out
-from app.teams import handoff, recipe_run, team_requests
+from app.teams import candidates_apart, handoff, recipe_run, team_requests
 from app.teams.recipes import model_refused
 from app.teams.roles import (
     chat_teams,
@@ -1773,6 +1773,8 @@ class SpawnMixin:
             found = _agent_named(session, ctx.run_id, source)
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
+            if found.id in self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id):
+                raise ToolError(candidates_apart.NO_SIBLING_FINDINGS.format(name=found.name))
             if not found.findings:
                 # (Once a Tester opened findings_from the Debugger that fixed its tests.)
                 raise ToolError(

@@ -73,6 +73,9 @@ from app.workspace import Workspace, WorkspaceError, copies, views
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
+# The turn's steps of candidates and its agents' openers (`TalkMixin._candidates_of_turn`).
+Turn = tuple[list[set[str]], dict[str, str | None]]
+
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
 NO_REPLY = "It does not reply unless it messages you; go on with your own work."
@@ -249,7 +252,7 @@ class TalkMixin:
         door, running = None, False
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.
-            off = tools_off(session)
+            off = tools_off(session) | self._kept_from_candidates(session, ctx)
             tools = [tool for tool in tools if tool not in off]
             conversation = session.get_one(Conversation, ctx.cid)
             roles = []
@@ -1116,46 +1119,72 @@ class TalkMixin:
             for _row, _team, lead in self._rows(session, ctx.cid)
         )
 
-    def _reader(self: "AgentRunner", session, ctx: Ctx) -> Callable[[BoardPost], bool]:
+    def _reader(
+        self: "AgentRunner", session, ctx: Ctx, turn: Turn | None = None
+    ) -> Callable[[BoardPost], bool]:
         """Which notes an agent reads: the Lead every team's; any other its own team's, the
         whole turn's (a note of no team) and one for every team - but none by an agent it is kept
-        apart from (`_candidates_apart`: a candidate beside it)."""
+        apart from (`_candidates_apart`: a candidate beside it; `turn`, where read already)."""
         if ctx.depth == 0:
             return lambda _post: True
         team = self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
         mine = team[0] if team else None
-        apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
+        apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
         return lambda post: (
             post.agent_id not in apart
             and (post.team_id is None or post.everyone or post.team_id == mine)
         )
 
     def _candidates_apart(
-        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str
+        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str, turn: Turn | None = None
     ) -> set[str]:
         """The agents of the turn kept apart from this one, each way (no note, message or talk):
         the other candidates of its step and their helpers (`candidates_apart`); none for an agent
-        that is no candidate's. Read off the turn's rows, as they are on record."""
-        return candidates_apart.kept_from(agent_id, *self._candidates_of_turn(session, cid, run_id))
+        that is no candidate's. `turn`: `_candidates_of_turn`, where the caller read it already."""
+        groups, parents = turn or self._candidates_of_turn(session, cid, run_id)
+        return candidates_apart.kept_from(agent_id, groups, parents)
 
-    def _a_candidate(self: "AgentRunner", session, cid: str, run_id: str, agent_id: str) -> bool:
+    def _a_candidate(
+        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str, turn: Turn | None = None
+    ) -> bool:
         """Whether this agent is a candidate of a step, or a helper of one - before the others
         beside it are on record too."""
-        groups, parents = self._candidates_of_turn(session, cid, run_id)
+        groups, parents = turn or self._candidates_of_turn(session, cid, run_id)
         return candidates_apart.candidate_of(agent_id, set().union(*groups), parents) is not None
 
-    def _candidates_of_turn(
-        self: "AgentRunner", session, cid: str, run_id: str
-    ) -> tuple[list[set[str]], dict[str, str | None]]:
-        """The turn's steps of candidates (`candidates_apart.steps`), and each agent of the turn
-        with the one that opened it."""
-        states = [row.state or {} for row, _team, _lead in self._rows_of_turn(session, cid, run_id)]
-        parents = dict(
+    def _candidates_of_turn(self: "AgentRunner", session, cid: str, run_id: str) -> Turn:
+        """The turn's steps of candidates as seen so far (`candidates_apart.grown`), and each agent
+        of the turn with the one that opened it - ([], {}) in a turn with none, its agents unread.
+        shortcut: what was seen is kept on the runner for the turn (`_apart_seen`), so a restart
+        forgets a step whose row began again; keep it on the turn's record if that is met."""
+        rows = [
+            (row.team_id, row.state or {})
+            for row, _team, _lead in self._rows_of_turn(session, cid, run_id)
+        ]
+        seen = self.__dict__.setdefault("_apart_seen", {}).setdefault(run_id, {})
+        groups = candidates_apart.grown(seen, candidates_apart.steps(rows, run_id))
+        if not groups:
+            self.__dict__["_apart_seen"].pop(run_id, None)
+            return [], {}
+        return groups, self._turn_parents(session, run_id)
+
+    def _turn_parents(self: "AgentRunner", session, run_id: str) -> dict[str, str | None]:
+        """Each agent of the turn by its id, with the agent that opened it."""
+        return dict(
             session.execute(
                 select(Agent.id, Agent.parent_agent_id).where(Agent.run_id == run_id)
             ).all()
         )
-        return candidates_apart.steps(states, run_id), parents
+
+    def _kept_from_candidates(self: "AgentRunner", session, ctx: Ctx) -> frozenset[str]:
+        """The tools a candidate, or a helper of one, is not offered: none of what it keeps in the
+        project's memory may reach the candidates beside it (`candidates_apart.NO_MEMORY`)."""
+        mine = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id)
+        return frozenset({"remember"} if mine else ())
+
+    def _forget_apart(self: "AgentRunner", run_id: str) -> None:
+        """The turn is over: what was seen of its candidates goes (`_candidates_of_turn`)."""
+        self.__dict__.get("_apart_seen", {}).pop(run_id, None)
 
     # --- the shared notebook ---------------------------------------------------
 
@@ -1248,8 +1277,9 @@ class TalkMixin:
             team = self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
             if everyone and team is not None and not self._leads_teams(session, ctx):
                 raise ToolError(board.NOT_A_LEAD)
-            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
-            alone = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id)
+            turn = self._candidates_of_turn(session, ctx.cid, ctx.run_id)
+            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
+            alone = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
         payload = self._write_note(
             ctx.run_id, ctx.cid, ctx.agent_id, note, team, everyone and team is not None
         )
@@ -1270,7 +1300,8 @@ class TalkMixin:
                 and agent_id not in apart
                 and known[2] in ("running", "queued", "waiting", "blocked")
                 and (
-                    agent_id not in self._ctxs or self._reader(session, self._ctxs[agent_id])(post)
+                    agent_id not in self._ctxs
+                    or self._reader(session, self._ctxs[agent_id], turn)(post)
                 )
             )
         # No promise that it is read: an agent that takes no further step, or a CLI at
