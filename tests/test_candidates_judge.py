@@ -478,6 +478,12 @@ def test_the_measure_asks_each_case_and_reads_its_answer(measure, capsys):
     assert "answers: 2 whole, 0 wrapped, 0 unreadable, 0 with no answer" in measure.shown(rows)
     assert measure.main(["--dry-run", "--ids", CASES[0]["name"]]) == 0
     assert "Candidate A" in capsys.readouterr().out
+    (paired,) = measure.run(cases[:1], Canned(), "m", reverse=False, pairs=True)
+    # (A says A each time: the two orders put different candidates first - the card, no pass.)
+    assert paired["agreed"] is None and not paired["pass"] and len(paired["orders"]) == 2
+    assert "both orders put first no one (the card)" in measure.shown([paired])
+    assert "Weigh what the user asked for first" in measure.asked(CASES[0], 0, False)[0]
+    assert "Weigh what" not in measure.asked(CASES[0], 0, False, "")[0]
 
 
 def test_an_evidence_line_with_a_line_break_starts_no_candidate_of_its_own():
