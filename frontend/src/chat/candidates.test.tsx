@@ -137,9 +137,30 @@ test('the line over the box says the Candidates from the turn’s entry; a waiti
   for (const status of ['stopped', 'in', 'failed', 'ready'] as const)
     expect((at([entry(drawn({ status }))]) as { what: string }).what).not.toMatch(/^Candidates ·/)
   const evolve = (rounds?: number) =>
-    drawn({ team: 'Evolve', steps: [step({ name: 'Evolve it', round: 1, best: 71, rounds })] as never })
+    drawn({
+      team: 'Evolve',
+      recipe: 'Evolve',
+      steps: [step({ name: 'Evolve it', round: 1, best: 71, rounds })] as never,
+    })
   expect(candidatesLine(evolve(4))).toBe('Evolve · 3 × Coder · Round 2 of 4 · best 71 · target 80')
   expect(candidatesLine(evolve())).toBe('Evolve · 3 × Coder · Round 2 · best 71 · target 80') // (an old turn: no total)
+})
+
+test('in a chat run by its leads the line says the team’s row that runs them; its waiting entry is not drawn', () => {
+  const web = (over: Partial<ChatTeamState> = {}) =>
+    ({ ...entry(drawn({ team: 'Web app', ...over })), team_id: 'w' }) as ChatTeam
+  const waiting = entry(drawn({ status: 'waiting', recipe: '', steps: [] }))
+  const at = (teams: ChatTeam[]) =>
+    statusOf(convState({ runs: [run('r', 'running', { teams })], agents: [agent('r', 'running')] }), [])
+  expect(candidatesOf([web(), waiting])?.team_id).toBe('w')
+  expect(at([web(), waiting])).toMatchObject({ tone: 'running', what: 'Candidates · Web app · 3 × Coder' })
+  // A row running a recipe of its own beside a wish not opened yet is not theirs; a turn with no entry has none.
+  expect(candidatesOf([web({ recipe: 'Feature' }), waiting])).toBeNull()
+  expect(candidatesOf([web()])).toBeNull()
+  const evolving = web({ recipe: 'Evolve', steps: [step({ name: 'Evolve it', round: 0, rounds: 4 })] as never })
+  expect(candidatesLine(evolving.state as ChatTeamState)).toBe(
+    'Evolve · Web app · 3 × Coder · Round 1 of 4 · target 80',
+  )
 })
 
 test('a candidate has no Stop of its own: its frame’s Stop stops them', () => {
@@ -172,7 +193,7 @@ test('the Ready card of a message’s Candidates offers Ask for changes, as a re
   expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeVisible()
 })
 
-test('More and the menu: no number before Settings are read; off with why in a chat whose teams are run by their leads', async () => {
+test('More and the menu: no number before Settings are read; Candidates and Evolve offered in a chat run by its leads', async () => {
   const lead = { id: 'Lead', name: 'Lead', tools: ['spawn_agent'] } as unknown as Role
   const team = (id: string, name: string) => ({ id, name, lead_on: true }) as unknown as Team
   const led = convState()
@@ -186,10 +207,10 @@ test('More and the menu: no number before Settings are read; off with why in a c
   const { ChatPanel } = await import('./ChatPanel')
   render(<ChatPanel />)
   await userEvent.click(screen.getByRole('button', { name: 'More' }))
-  expect(screen.getByRole('button', { name: 'Candidates' })).toHaveAttribute(
-    'title',
-    'Candidates are not yet for a chat whose teams are run by their leads (Web app, Docs): each lead will open its own team’s - that comes next',
-  )
+  for (const name of ['Candidates', 'Evolve']) {
+    expect(screen.getByRole('button', { name })).toBeEnabled()
+    expect(screen.getByRole('button', { name })).not.toHaveAttribute('title', expect.stringMatching(/leads/))
+  }
   const box = screen.getByLabelText('Message')
   await userEvent.type(box, '/cand')
   expect(hint('candidates')).toHaveTextContent('Settings › Limits and money says how many at most')

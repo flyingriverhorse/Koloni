@@ -42,40 +42,42 @@ export function candidatesWrong(text: string, most: number | null, files = 0): s
   return task || files ? null : `Write the task after /${wish.kind}`
 }
 
-/** A turn's Candidates entry while they work (one waiting, or ended - taken in, stopped - is not drawn); null: none. */
-export const candidatesOf = (teams: ChatTeam[] | null | undefined) =>
-  (teams ?? []).find(
-    (row): row is ChatTeam & { state: ChatTeamState } =>
-      row.team_id === CANDIDATES_TEAM && row.state?.status === 'running',
-  ) ?? null
+/**
+ * A turn's Candidates while they work: its entry (one waiting, or ended - taken in, stopped - is not drawn), or - in a
+ * chat run by its leads, where they run on the row of the role's team - that row, running the wish's step (its recipe
+ * named as the entry's team: "Candidates" or "Evolve"); null: none.
+ * shortcut: another row of the same turn running a recipe of the user's named "Candidates" or "Evolve" is taken the
+ * same way; mark the row the server put them on if that is met.
+ */
+export function candidatesOf(teams: ChatTeam[] | null | undefined) {
+  const rows = (teams ?? []).filter((row): row is ChatTeam & { state: ChatTeamState } => !!row.state)
+  const entry = rows.find(row => row.team_id === CANDIDATES_TEAM)
+  if (!entry) return null
+  if (entry.state.status === 'running') return entry
+  return rows.find(row => row.state.status === 'running' && row.state.recipe === entry.state.team) ?? null
+}
 
 /**
- * The line over the box while they work: "Candidates · 3 × Coder"; Evolve's with its round, its best so far and its
- * target - "Evolve · 3 × Coder · Round 2 of 4 · best 71 · target 80" ("Round 2" where a turn kept no total).
+ * The line over the box while they work: "Candidates · 3 × Coder" ("Candidates · Web app · 2 × Coder" on a team's row);
+ * Evolve's with its round, its best so far and its target - "Evolve · 3 × Coder · Round 2 of 4 · best 71 · target 80"
+ * ("Round 2" where a turn kept no total).
  */
 export function candidatesLine(state: ChatTeamState): string {
   const step = state.steps[0]
   const [role, many] = Object.entries(step?.draws ?? {})[0] ?? []
-  const evolve = state.team === 'Evolve'
   return [
+    ...(state.recipe && state.recipe !== state.team ? [state.recipe] : []),
     state.team,
     ...(role ? [`${many} × ${role}`] : []),
-    ...(evolve && step ? [`Round ${(step.round ?? 0) + 1}${step.rounds ? ` of ${step.rounds}` : ''}`] : []),
-    ...(evolve && step?.best != null ? [`best ${step.best}`] : []),
-    ...(evolve ? [`target ${EVOLVE_TARGET}`] : []),
+    ...(state.recipe === 'Evolve' ? evolveParts(step) : []),
   ].join(' · ')
 }
 
-/**
- * A chat's teams run by their leads (two teams or more, a lead on), by name - their candidates are a lead's to open,
- * which is not here yet (as the server's `candidates_chat.led`); none in a chat with no teams.
- */
-export function ledTeams(
-  conversation: { teams_mode: string; teams: { team_id: string }[] },
-  teams: { id: string; name: string; lead_on: boolean }[],
-): string[] {
-  if (conversation.teams_mode === 'none' || conversation.teams.length < 2) return []
-  return conversation.teams.flatMap(row =>
-    teams.filter(team => team.id === row.team_id && team.lead_on).map(t => t.name),
-  )
+/** An Evolve's round (of its rounds in all, where kept), its best so far and its target. */
+function evolveParts(step: ChatTeamState['steps'][number] | undefined): string[] {
+  return [
+    ...(step ? [`Round ${(step.round ?? 0) + 1}${step.rounds ? ` of ${step.rounds}` : ''}`] : []),
+    ...(step?.best != null ? [`best ${step.best}`] : []),
+    `target ${EVOLVE_TARGET}`,
+  ]
 }
