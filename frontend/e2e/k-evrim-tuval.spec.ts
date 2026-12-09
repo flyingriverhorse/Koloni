@@ -141,6 +141,17 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
     expect(await inFrame(card(name)), name).toBe(true)
     expect((await rect(card(name))).y - ((await rect(line)).y + (await rect(line)).height)).toBeLessThan(30)
   }
+  // Checks dragged out of its frame, under it (the review, 9 Dec: a straight line ran from Coder 3 through Coder 4): both
+  // candidates still joined to it, round the cards.
+  const [outline, grip] = [await rect(frame), await rect(checks.locator('.node-head'))]
+  await page.mouse.move(grip.x + 40, grip.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(grip.x - 120, outline.y + outline.height + 60, { steps: 8 })
+  await page.mouse.up()
+  await settled(page)
+  expect((await rect(checks)).y).toBeGreaterThan(outline.y + outline.height)
+  await expect(into(box)).toHaveCount(2)
+  expect(await underCards(page)).toEqual([])
 
   // Everything open: round 1's cards over round 2's. Coder 3 (its chip: a finished agent of the newest round) clicked with
   // the mouse moving 3 pixels, round 1 folded again: Coder 3 goes back up under the line, in its frame.
