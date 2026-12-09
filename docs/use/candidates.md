@@ -91,7 +91,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    Adding new tests to a test file that was there at the start is not a flag: new `test_…` functions
    or `Test…` classes, and import lines for them, appended or put between the old tests. Changing,
    removing, reordering, skipping, decorating or redefining a test that was there is *changed a test
-   file* - so is anything else added to that file (a fixture, an assignment, `del`, `pytestmark`, a
+   file* - so is anything else added to that file (a helper function, a fixture, an assignment, `del`, `pytestmark`, a
    name added to an import line that was there, a method added to a test class that was there), a file
    KOLONİ cannot read as Python, and any change to a test file in another language. Any change to a
    file the measure command names is a flag too (*changed what the measure runs (measure.py)*).

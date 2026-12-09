@@ -136,7 +136,6 @@ SKIPS = re.compile(
 RUNNER_NAMES = frozenset(
     (
         "pytestmark",
-        "pytest_plugins",
         "setup_module",
         "teardown_module",
         "setup_function",
@@ -150,6 +149,7 @@ RUNNER_NAMES = frozenset(
 )
 # A decorator an added test may have: a mark (`pytest.mark.slow`, `mark.parametrize(…)`).
 MARK = re.compile(r"(?:pytest\.)?mark\.\w+")
+LINE_END = re.compile(r"\r\n|\r|\n")  # (the line ends Python's parser counts, no other)
 # Why a test line of a candidate's was not run, where the order reads it (`CandidatesMixin`).
 TIMED_OUT = "timed out"
 ROUND_TIME = "the round's test time is used up"
@@ -295,7 +295,9 @@ def _only_added(before: str, after: str) -> bool:
     does not parse, or nests too deep to walk, is a change."""
     try:
         old, new = ast.parse(before), ast.parse(after)
-        then, now = before.splitlines(), after.splitlines()
+        # (as the parser counts lines: `splitlines` breaks at \x0c and   too, which a comment
+        # may hold - and so reads another line as an old test's)
+        then, now = LINE_END.split(before), LINE_END.split(after)
         taken = _taken(old)
         at = 0
         for node in new.body:
@@ -360,7 +362,8 @@ def _added(node: ast.stmt, taken: set[str]) -> bool:
 def _imports(node: ast.Import | ast.ImportFrom, taken: set[str]) -> bool:
     """An added import: not `*` (it may bind any name), not `__future__` (it changes how the whole
     file compiles), each name it binds new - not `taken`, not a dunder, not one a runner reads
-    (`RUNNER_NAMES`), not a test's (`test*`, `Test*`: collected as tests of this file)."""
+    (`RUNNER_NAMES`, `pytest_*`: a module's own `pytest_generate_tests` runs for its old tests
+    too), not a test's (`test*`, `Test*`: collected as tests of this file)."""
     if isinstance(node, ast.ImportFrom) and node.module == "__future__":
         return False
     for alias in node.names:
@@ -368,7 +371,7 @@ def _imports(node: ast.Import | ast.ImportFrom, taken: set[str]) -> bool:
         if (
             name == "*"
             or name in taken
-            or name.startswith(("__", "test", "Test"))
+            or name.startswith(("__", "test", "Test", "pytest_"))
             or name in RUNNER_NAMES
         ):
             return False

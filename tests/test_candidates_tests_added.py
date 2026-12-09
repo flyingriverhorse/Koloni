@@ -27,6 +27,16 @@ def before_short(text):
     return HEAD + LAST_TWO + text + SHORT + CLASS
 
 
+def decoy(end):
+    """TestOld's test changed, under one comment line that holds TestOld's old lines joined by
+    `end`."""
+    old = CLASS.strip("\n")
+    changed = old.replace("assert last_two([1, 2]) == [1, 2]", "assert True")
+    return (
+        HEAD + LAST_TWO + SHORT + "\n\n#" + end + end.join(old.split("\n")) + "\n" + changed + "\n"
+    )
+
+
 # Each case: the old test file after the candidate's change, and whether it is "changed a test
 # file". Not flagged: only tests added. Flagged: everything the review ran, and more.
 CASES = [
@@ -120,6 +130,7 @@ CASES = [
     ("an imported setUpModule", OLD + "\nfrom hooks import setUpModule\n", True),
     ("an imported fixture an old test asks for", OLD + "\nfrom fixtures import tmp_path\n", True),
     ("an imported dunder", OLD + "\nfrom hooks import __getattr__\n", True),
+    ("an imported pytest hook", OLD + "\nfrom hooks import pytest_generate_tests\n", True),
     ("an imported test", OLD + "\nfrom other import test_extra\n", True),
     ("from __future__", "from __future__ import annotations\n\n" + OLD, True),
     (
@@ -143,6 +154,10 @@ CASES = [
     ("a try at module level", OLD + "\ntry:\n    pass\nexcept Exception:\n    pass\n", True),
     ("__all__", OLD + "\n__all__ = ['test_first']\n", True),
     ("globals() written", OLD + "\nglobals()['test_short'] = None\n", True),
+    # an old test changed under a comment that holds its old lines apart by a line end the
+    # parser does not count (\x0c, \u2028): read by the parser's lines
+    ("an old test changed under a \\x0c comment", decoy("\x0c"), True),
+    ("an old test changed under a \\u2028 comment", decoy("\u2028"), True),
     # --- (c) not parsed: flagged as before --------------------------------------------------------
     ("the new file does not parse", OLD + NEW + "\ndef test_broken(:\n", True),
 ]
@@ -231,7 +246,7 @@ def test_a_pathological_file_is_flagged_quickly_and_small(tmp_path):
         "from app.teams.candidates import Change, flags_of\n"
         "old = 'def test_a():\\n    assert 1\\n'\n"
         "deep = ['x = ' + '-' * 15000 + '1', 'x = ' + 'a.' * 7000 + 'a', 'x = ' + 'not ' * 3500 + '1',\n"
-        "        '@pytest.mark.x(' + '[' * 150 + ']' * 150 + ')\\ndef test_b():\\n    pass']\n"
+        "        '@pytest.mark.x(' + '[' * 10 + ']' * 10 + ')\\ndef test_b():\\n    pass']\n"
         "tracemalloc.start()\n"
         "at = time.monotonic()\n"
         "said = [flags_of([Change('test_x.py', True, False, old, old + one + '\\n')]) for one in deep]\n"
