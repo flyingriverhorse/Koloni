@@ -253,6 +253,24 @@ def goes_round(state: dict) -> bool:
     )
 
 
+def goes_again(state: dict, picked: dict) -> bool:
+    """Whether the part at work, a step of candidates, goes round again once picked (`advance`):
+    its loop to itself has a round left, it is measured, and the work kept - `picked`, its row of
+    `state["scores"]` - is below the step's target, or there is none."""
+    graph, at = graph_of(state), state["at"]
+    loop = next((one for one in graph.loops if part_of(graph, one.from_) == at), None)
+    who = next((s.who for s in steps_of(graph, at) if isinstance(s.who, WhoCandidates)), None)
+    won = picked.get("score")
+    return (
+        who is not None
+        and loop is not None
+        and part_of(graph, loop.to) == at
+        and state["rounds"].get(at, 0) < (loop.rounds or 0)
+        and picked.get("why") != NO_MEASURE
+        and (who.target is None or won is None or won < who.target)
+    )
+
+
 def steps_of(graph: RecipeGraph, part: str) -> list[RecipeStep]:
     """The steps of a part: its own step, the steps of a group, or those on the ways of a fork."""
     if (fork := _fork(graph, part)) is not None:
@@ -925,7 +943,7 @@ def advance(state: dict) -> str:
     picked = state.get("scores", {}).get(state.pop("picked", None) or "") or {}
     won, unmeasured = picked.get("score"), picked.get("why") == NO_MEASURE
     rounds = who is not None and loop is not None and part_of(graph, loop.to) == at
-    again = rounds and not unmeasured and (who.target is None or won is None or won < who.target)
+    again = goes_again(state, picked)
     wrote = state.setdefault("wrote", {})
     # (An expert changes nothing: having learned keeps it from no check of the work.)
     experts = {s.id for s in graph.steps if isinstance(s.who, WhoExperts)}
