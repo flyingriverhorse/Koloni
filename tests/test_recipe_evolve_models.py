@@ -172,7 +172,10 @@ def test_i_pick_each_runs_each_on_its_model_unasked_and_the_lead_cannot_change_i
     coder_1 = next(a for a in snap["agents"] if a["name"] == "Coder")
     assert coder_1["chosen_why"] == "the recipe's model for candidate 1"
     # The strip says this round's, each with its model.
-    assert row(snap)["steps"][0]["scores"] == "Coder 2 (Local): 13 · Coder (deep): 2"
+    assert (
+        row(snap)["steps"][0]["scores"]
+        == "Coder 2 (Local): 13 - 1 file, +1 −0 · Coder (deep): 2 - 1 file, +1 −0"
+    )
 
 
 def test_same_runs_all_on_the_roles_model_whatever_the_lead_names(team, wait_run, project_dir):  # noqa: F811
@@ -245,7 +248,8 @@ def test_a_candidate_declined_at_its_card_is_said_on_the_rounds_pick_card(
     # (On any call's result: where Coder 2 finished before the no - a fast macOS runner - the pick
     # card comes on a later call than c2.)
     assert any(
-        "Coder 2 (Local): 13. Coder was not opened: it was declined. Which candidate's work "
+        "Coder 2 (Local): 13 - 1 file, +1 −0. Coder was not opened: it was declined. Which candidate's "
+        "work "
         "goes on?" in (t["result"] or "")
         for t in snap["tool_calls"]
     ), [t["result"] for t in snap["tool_calls"]]
@@ -371,7 +375,10 @@ def test_a_model_the_user_unticks_mid_run_is_not_opened_and_that_is_said(
     )
     second = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "c2")
     # (The card, at Full auto KOLONİ's word on it.)
-    assert f"Coder (Local): 13. {unopened}. Which candidate's work goes on?" in second["result"]
+    assert (
+        f"Coder (Local): 13 - 1 file, +1 −0. {unopened}. Which candidate's work goes on?"
+        in second["result"]
+    )
     with client.app.state.runner._factory() as session:
         (note,) = session.scalars(
             select(BoardPost.content).where(
