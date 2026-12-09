@@ -98,6 +98,13 @@ KOLONİ's own words, as they appear on screen.
   makes it done, and puts them in order. The rough note's **Split into tasks** on To-do asks the Hive keeper for its
   way of writing a note as stories and their tasks. See [To-do](../automation/todo.md).
 
+**Judge (role)**
+: The built-in role that will compare **Candidates**' work: KOLONİ asks it once, with your message and
+  each candidate's change under a letter, for a score from 0 to 100 and a reason each; it has no tools
+  and no agent opens it. It is not Settings' **Judge model**, the model Full auto's judge asks about
+  commands - though the Judge role, with no model of its own, will be asked on that model. Nothing asks
+  it yet. See [Roles](../agents/roles.md#the-roles).
+
 **Journal**
 : The notes in a project's memory: what agents wrote while they worked. Agents find notes only
   when they look.

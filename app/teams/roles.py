@@ -1,5 +1,6 @@
 """Roles: what an agent is for and which tools it may use."""
 
+import itertools
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -114,6 +115,7 @@ EXPERT_MAY = (*READ, "ask_user", "message_agent", "discuss", *NOTEBOOK, *MEMORY)
 # then bears BUILT_IN after its name (migration 0174) - `builtin_name` reads it back.
 HIVE_KEEPER = "Hive keeper"
 SCOUT = "Scout"
+JUDGE = "Judge"
 BUILT_IN = " (built-in)"
 _BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where that was taken too)
 # What the two were named before 0.1.7 (case and spaces evened out): an agent reading older turns
@@ -604,6 +606,16 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         (*READ, *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
+    # Asked by KOLONİ in one request, never opened as an agent (`closed`): no tools; its words
+    # sit inside KOLONİ's fixed frame (`candidates_judge.brief`). Not "check": not one who checks.
+    JUDGE: RoleSpec(
+        "Compares candidates' work on the same task and scores each against the user's request.",
+        "Weigh what the user asked for first: a change that does all of it beats one that does "
+        "part of it well. A failing or missing test counts against a candidate; a shorter change "
+        "is better only where it does as much.",
+        (),
+        "plan",
+    ),
 }
 
 
@@ -647,8 +659,10 @@ def title_of(role_name: str, team: str | None = None) -> str:
     return ORCHESTRATOR if role_name == LEAD else shown_name(role_name)
 
 
-def check_name(name: object) -> str:
-    """A role name with tidy spacing; raises ValueError saying what is wrong with it."""
+def check_name(name: object, keep: str = "") -> str:
+    """A role name with tidy spacing; raises ValueError saying what is wrong with it. A name
+    ending as a built-in's does beside another role's (`BUILT_IN`, "(built-in 2)") is KOLONİ's
+    own - refused, but for `keep`: the name the role already has."""
     if not isinstance(name, str) or not " ".join(name.split()):
         raise ValueError("name is empty")
     name = plain_name(name, "a role name")
@@ -657,6 +671,11 @@ def check_name(name: object) -> str:
     if name.casefold() in NOT_A_ROLE:
         # Agents are told who wrote a note or a message by name: no agent is "the user".
         raise ValueError(f"{name} cannot be a role's name: it would read as the user")
+    if name != keep and _BUILT_IN.search(name_key(name)):
+        raise ValueError(
+            f"{name} cannot be a role's name: an ending like \"(built-in)\" is KOLONİ's own, for "
+            "its built-in roles"
+        )
     return name
 
 
@@ -876,13 +895,16 @@ def stage_order(session: Session, team: Team) -> str:
 def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
     be. It is off, or outside the chat's teams (`chat_teams`) - unless the user names it in
-    the turn's own message (`named`: `names_said`). The Lead and the Planner always may. While
+    the turn's own message (`named`: `names_said`). The Lead and the Planner always may, the
+    built-in Judge never (KOLONİ asks it, `candidates_judge`). While
     a recipe runs, its step's roles are the door (`Door.step`), whatever team they are in.
     Where the Lead decides, a built-in role outside its picks opens too (a role of the user's
     own keeps to them: its teams are the user's), and none only in teams it may not pick.
     shortcut: a CLI working with its own tools (Claude Code's Agent/Task) opens sub-agents of
     its own that never pass here: the chat's teams do not hold them; keep such a CLI from them
     while a chat has teams if that is met."""
+    if role.builtin and builtin_name(role) == JUDGE:  # (before a message naming it lets it in)
+        return f"the {role.name} role is asked by KOLONİ itself to compare candidates, never opened"
     if door.step is not None and role.builtin and role.name == LEAD:
         # Seen live: refused the Coder at the spec step, the Lead opened a "Lead 2" to write it.
         return f"{door.step[1]}: no Lead is opened under the Orchestrator while a recipe runs"
@@ -930,37 +952,65 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
 def seed_builtin_roles(session: Session) -> None:
     """Add any built-in role that is missing; existing ones are left as the user has them -
     also a role of the user's own whose name reads as a built-in one's (`name_key`: a role is
-    opened by its name, `find_role`). One that is added joins the ready teams that
-    hold it, where they are still there - never a team of the user's own by such a name."""
+    opened by its name, `find_role`): then that built-in is not added - but the Judge, which
+    KOLONİ asks by its flag (`judge_role`), is, as "Judge (built-in)" (migration 0174's way). One
+    that is added joins the ready teams that hold it, where they are still there - never a team
+    of the user's own by such a name."""
+    rows = session.execute(select(Role.name, Role.builtin)).all()
     # (a built-in that bears BUILT_IN is there too: never added again beside it)
-    existing = {
-        name_key(_BUILT_IN.sub("", name) if builtin else name)
-        for name, builtin in session.execute(select(Role.name, Role.builtin))
-    }
+    builtins = {name_key(_BUILT_IN.sub("", name)) for name, builtin in rows if builtin}
+    existing = builtins | {name_key(name) for name, _builtin in rows}
     # (Migration 0093's rule: the ready teams are the first ever made, 0103's given their time.)
     first = select(func.min(Team.created_at)).scalar_subquery()
     teams = {
         team.name: team for team in session.scalars(select(Team).where(Team.created_at == first))
     }
     for name, spec in BUILTIN_ROLES.items():
-        if name_key(name) not in existing:
-            session.add(
-                Role(
-                    name=name,
-                    description=spec.description,
-                    instructions=spec.instructions,
-                    tools=list(spec.tools),
-                    kind=landing_kind(session, spec.kind),
-                    builtin=True,
-                    teams=[
-                        teams[team]
-                        for team, held in READY_TEAMS.items()
-                        if name in held and team in teams
-                    ],
-                )
+        key = name_key(name)
+        if key in builtins or key in existing and name != JUDGE:
+            continue
+        session.add(
+            Role(
+                name=name if key not in existing else _beside(name, existing),
+                description=spec.description,
+                instructions=spec.instructions,
+                tools=list(spec.tools),
+                kind=landing_kind(session, spec.kind),
+                builtin=True,
+                teams=[
+                    teams[team]
+                    for team, held in READY_TEAMS.items()
+                    if name in held and team in teams
+                ],
             )
+        )
     place_in_stages(session)
     session.commit()
+
+
+def _beside(name: str, taken: set[str]) -> str:
+    """A built-in's name where another role reads as it (`name_key`): "Judge (built-in)", else
+    "Judge (built-in 2)" ... - as `builtin_name` reads it back."""
+    return next(
+        one
+        for n in itertools.count(1)
+        if name_key(one := f"{name} (built-in{f' {n}' if n > 1 else ''})") not in taken
+    )
+
+
+def judge_role(session: Session) -> Role | None:
+    """KOLONİ's own Judge, by its flag: never a role found by the name, which may be another's
+    (`seed_builtin_roles`). None: there is none (not seeded yet)."""
+    return next(
+        (
+            r
+            for r in session.scalars(
+                select(Role).where(Role.builtin).order_by(Role.created_at, Role.id)
+            )
+            if builtin_name(r) == JUDGE
+        ),
+        None,
+    )
 
 
 def place_in_stages(session: Session) -> None:
