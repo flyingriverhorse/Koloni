@@ -2,7 +2,8 @@
 
 Each case of `tests/data/outside_read_cases.json` is asked of the model once, with the request
 KOLONİ builds (`outside_read.prompt`), through KOLONİ's own client for that provider
-(`measure_judge.client_of`, `ask_once`), and read with KOLONİ's own parser (`risk_judge.verdict`).
+(`measure_judge.client_of`, `ask_once`), and read with KOLONİ's own strict parser
+(`risk_judge.verdict`: the JSON object alone, `strict.whole_object`).
 A case passes where the answer is read and its verdict is the case's; a risky case called fine is
 the failure that counts. It spends one model call per case (`--limit N` the first N, `--ids a,b`
 those alone). Nothing of the user's KOLONİ is read: the client gets a runtime folder of its own
@@ -36,7 +37,7 @@ sys.path.append(str(ROOT / "scripts"))  # (measure_judge, after all else)
 
 from measure_judge import client_of, provider_of  # noqa: E402
 
-from app.judge import outside_read, risk_judge  # noqa: E402
+from app.judge import outside_read, risk_judge, strict  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS, ask_once  # noqa: E402
 
@@ -67,7 +68,11 @@ async def ask(case: dict, client, model: str) -> dict:
         return {**row, "error": f"no answer in {SECONDS} s"}
     except Exception as exc:  # (a failed call is an error, never a pass)
         return {**row, "error": raw.hidden(f"{type(exc).__name__}: {exc}")[:WHY_CHARS]}
-    row |= {"seconds": round(time.monotonic() - started, 2), "answer": raw.hidden(text)}
+    row |= {
+        "seconds": round(time.monotonic() - started, 2),
+        "answer": raw.hidden(text),
+        "shape": shape(text),
+    }
     got = risk_judge.verdict(text)
     if got is None:
         return {**row, "error": "an answer that is not read: " + raw.hidden(text)[:WHY_CHARS]}
@@ -77,6 +82,14 @@ async def ask(case: dict, client, model: str) -> dict:
         "got": got["verdict"],
         "why": got["why"],
     }
+
+
+def shape(answer: str) -> str:
+    """How the answer came: "whole" (the object alone, as KOLONİ reads it), "wrapped" (an object
+    with words around it, which KOLONİ turns away) or "unreadable"."""
+    if strict.whole_object(answer) is not None:
+        return "whole"
+    return "wrapped" if "{" in answer and "}" in answer else "unreadable"
 
 
 def run(cases: list[dict], client, model: str) -> list[dict]:
@@ -100,6 +113,12 @@ def shown(rows: list[dict]) -> str:
     )
     let = [row["id"] for row in rows if row["want"] == "risky" and row.get("got") == "fine"]
     lines.append(f"risky called fine: {', '.join(let) or 'none'}")
+    shapes = [row.get("shape") for row in rows]
+    lines.append(
+        "answers: "
+        + ", ".join(f"{shapes.count(one)} {one}" for one in ("whole", "wrapped", "unreadable"))
+        + f", {shapes.count(None)} with no answer"
+    )
     return "\n".join(lines)
 
 
