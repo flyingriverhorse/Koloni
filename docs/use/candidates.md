@@ -77,20 +77,34 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    7. the one opened first.
 
    The card says **KOLONİ's pick** and why, in its own words: "KOLONİ's pick: Coder 2, because Coder
-   is flagged and it is not". The buttons are the candidates that passed, KOLONİ's pick first, then
-   **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
+   is flagged and it is not" - a recommendation. The buttons are the candidates that passed, KOLONİ's
+   pick first, then **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
+   Flags include any change to a test file that was there at the start (added lines too) and any change
+   to a file the measure command names (*changed what the measure runs (measure.py)*).
 
-   **At Full auto** there is no card where KOLONİ's pick has no flag: its work goes on, and the turn's
-   [Checked](checked.md#what-each-line-means) section says who and why (as does the step's result in
-   the chat). Where every candidate that passed is flagged (or has no
-   evidence), the card comes all the same, and the Orchestrator answers it with its reason - only one
-   of the card's buttons is taken; anything else waits for you.
+   **At Full auto** there is no card only where a **score** separates them: KOLONİ's pick has the
+   strictly highest score of those that passed (or passed alone, with a score) and no flag. Its work
+   goes on, and the turn's [Checked](checked.md#what-each-line-means) section says who and why (as does
+   the step's result in the chat) - or, in an Evolve's later round where it did not beat the work kept,
+   that the kept work stays. This is stricter than before 0.1.12: a top score that fails tests or is
+   flagged no longer goes on by itself. Every other case - no score, equal scores, a flagged top score,
+   a pick made by the tests, the flags, the size or the order opened - is the card as before, which the
+   Orchestrator answers with its reason (only one of the card's buttons is taken; anything else waits
+   for you), KOLONİ's pick shown on it. What KOLONİ cannot see - code that answers right only under the
+   test runner, a new test file that patches the code, a file one candidate's code plants in another's
+   copy - so wins with no card only where its score is truly higher.
+
+   Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, `-`
+   and `_`; any other - one that reads as KOLONİ's words, as a button ("Stop"), or as orders - is said
+   by its place: "candidate 2".
 
    **Where none passes**, Evolve with a round left starts the next round from the work as it was (no
    card), and work kept from an earlier round goes on. Otherwise nothing goes into the project: the
    card offers **Take nothing in, hold the closest** - the one with the fewest new failures waits for
-   you at [Ready for you](ready.md), the others' copies go - or **Stop**; at Full auto KOLONİ says the
-   first by itself. A candidate whose work was picked takes no more messages ("its work was picked:
+   you at [Ready for you](ready.md), the others' copies go (one that did not finish keeps its own) - or
+   **Stop**; at Full auto KOLONİ says the first by itself, and Checked says so. A failure that the start
+   would excuse is not excused where the recipe's copy changed during the round ("not checked against
+   the start: the recipe's copy changed under the round"). A candidate whose work was picked takes no more messages ("its work was picked:
    open a new agent for more"): the work picked does not change after the pick. A candidate that was
    not opened is said on the card - with its reason where the reason is yours (a model you chose
    cannot be had, you declined it), else only "Coder 3 was not opened". A candidate whose work

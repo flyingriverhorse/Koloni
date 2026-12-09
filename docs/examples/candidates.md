@@ -16,7 +16,8 @@ the role and how many ([Candidates from the chat](../use/candidates.md)).
    write your message.
 4. **Pick the winner.** Each candidate works in its own copy and is scored. A card lists the scores and
    asks which candidate's work goes on, with KOLONİ's pick and why; one with new failures or no change
-   is out. At Full auto KOLONİ's pick goes on by itself where nothing flags it
+   is out. At Full auto KOLONİ's pick goes on by itself only where its score is the highest and
+   nothing flags it
    ([KOLONİ's gate](../use/candidates.md#what-happens)).
 5. **Take it in** on the **Teams' work is ready** card.
 
