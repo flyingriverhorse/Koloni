@@ -5,7 +5,7 @@ sentence. Everything else the night parks stays parked, and the judge is never a
 a stop by name, a send, an install or a wrapper, a file that steers an agent, a secret, `.git`, all
 of the folder or a path out of it, a recursive delete in a copy with linked dependency folders,
 git that reaches a branch worktree's shared repository, a line that is not plain; a job not at
-Full auto, the chat the user went away from, a To-do task's turn and a side of a comparison."""
+Full auto, the chat the user went away from and a To-do task's turn."""
 
 import asyncio
 import json

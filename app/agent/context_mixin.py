@@ -963,7 +963,7 @@ class ContextMixin:
         )
 
     def _idle_after(self: "AgentRunner", ctx: Ctx, full: bool = False) -> asyncio.Event | None:
-        """After a turn that completed (not a plan, nor a side of a comparison), where its
+        """After a turn that completed (not a plan), where its
         Orchestrator's last step sent `compact_at` of its window or more (75 % unless set, held
         to 50-95) and the turn is within the token limit: its older
         part is to be summarised while the user reads, not before the next turn's first

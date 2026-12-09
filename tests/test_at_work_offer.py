@@ -1,7 +1,7 @@
 """The review of 0.1.11's turn tools: the tools beside the turn's agents are taken only where they
 are offered - by the Orchestrator at its own work whose tools let it open agents. A plan turn's
-Orchestrator (`PLAN_TOOLS`) and a comparison's side (`NOT_IN_A_SIDE`) are offered none of them,
-and one named anyway is refused: no row noted, no advisor asked, no plan shown."""
+Orchestrator (`PLAN_TOOLS`) is offered none of them, and one named anyway is refused: no row
+noted, no advisor asked, no plan shown."""
 
 from sqlalchemy import select
 

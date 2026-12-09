@@ -659,8 +659,8 @@ class RiskJudgeMixin:
         reason and record: given back as they are). ("", record) - it runs, its record "fine";
         ("", None) - not judged; (`CARD`, record "risky") - its card; ("", record "refuse") - not
         run, its agent told so (`risk_judge.REFUSED`).
-        Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's and a comparison's
-        side too) and in a job's at Full auto - while its night runs, in its going-on turn
+        Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's too) and in a
+        job's at Full auto - while its night runs, in its going-on turn
         (`_away_full_auto`), and still at work after its night ended (`_job_at_full_auto`: its
         card the user's); not judged: any other turn, a line the user lets
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable

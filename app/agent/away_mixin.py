@@ -433,11 +433,11 @@ class AwayMixin(AwayBranchMixin):
     def _set_aside(
         self: "AgentRunner",
         owner: str,
-        why: str = "one side of a comparison, waiting for your choice",
+        why: str,
         found: tuple[copies.Copy, list, tuple[dict, dict] | None] | None = None,
     ) -> None:
         """Keeps what the agent `owner` changed in its working copy, where its work is over
-        and nothing takes it in by itself (a side of a comparison, a job's turn, a recipe's
+        and nothing takes it in by itself (a job's turn, a recipe's
         work its turn ended before taking in, a candidate not picked): the copy stays, kept as
         a kept copy is (`_keep_copy`, `why` its reason), for the user's choice to take in or
         throw away (`decide_kept`). A copy that changed nothing (a new file git ignores alone

@@ -1,6 +1,5 @@
 """Slice 81c, after review: a provider's limit holds wherever its provider would spend - a
-sub-agent, each side of a comparison, the model asked for the day's
-words, a trigger's turn - and is read once a request; a limit in dollars is not kept against
+sub-agent, the model asked for the day's words, a trigger's turn - and is read once a request; a limit in dollars is not kept against
 prices in another currency; a Lead moved by a limit says why from the start."""
 
 import pytest

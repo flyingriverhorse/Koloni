@@ -578,8 +578,8 @@ def over_budget(
     spends: list[Provider] | None = None,
 ) -> str | None:
     """Why a new turn waits for the user's word: over this month's budget (KOLONİ's), or over
-    the limit of a provider that spends in it - `spends`, where the caller knows them (a
-    comparison's sides, the model asked for the day's words), else the one its Lead opens on in
+    the limit of a provider that spends in it - `spends`, where the caller knows them (the model
+    asked for the day's words), else the one its Lead opens on in
     `conversation`. None: under them, or none set."""
     if over := over_month(session):
         return over
