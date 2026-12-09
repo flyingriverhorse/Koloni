@@ -1157,6 +1157,15 @@ def _users_own_message(
         run.by_user = True
 
 
+def _typed(body: MessageIn, own: bool) -> str | None:
+    """Where the page wrote the message around the user's words (Fix it): those words alone, the
+    request the fix ladder reads (`Message.typed`) - from no page, none; None: the message is the
+    user's as it is."""
+    if body.typed is None:
+        return None
+    return body.typed.strip() if own else ""
+
+
 def _attached(session: Session, added, message: Message, keep: bool) -> None:
     """The files added to a message, with their frames, on it. (Not committed.)"""
     if added:
@@ -1325,6 +1334,7 @@ async def post_message(
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
     _users_own_message(project, conversation, run, content, own)
+    message.typed = _typed(body, own)
     conversation.updated_at = now()
     session.commit()
     if not own:  # (its turn holds the chat at Ask while open: `_no_page_turn_open`)

@@ -158,7 +158,7 @@ class ProofLaterMixin:
         )
         if (
             origin is None
-            or (undone is not None and not proof.change_states(session, origin))  # (none kept)
+            or (undone is not None and proof.last_change(session, origin) is None)
             or (kept and taken != {"applied"})
         ):
             return []

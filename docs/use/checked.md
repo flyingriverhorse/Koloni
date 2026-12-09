@@ -580,11 +580,12 @@ stronger model first says what is wrong, in one line of its own, before it chang
 
 - **fix-incomplete** - the fix is not finished: it goes on from the work as it is.
 - **test-wrong** - the test asks for something the request does not: it may change the test, only
-  where its answer quotes your request - three of its words or more, in quotation marks, in a `>`
-  quote or after "Your request says:", on any line of the answer - never deleting or loosening one
-  silently. The section says "Test changed: `why`", and the Reviewer reads that change too. Words
-  that are the tests' own or the code's (in the failing output or the work's diff) are no quote of
-  yours.
+  where its answer quotes your request - three of its words or more, inside one sentence of what you
+  typed, in quotation marks, in a `>` quote or after "Your request says:", on any line of the
+  answer; never deleting or loosening one silently. The section says "Test changed: `why`", and the
+  Reviewer reads that change too (its fresh MERGE is still needed). Words that are the tests' own or
+  the code's (in the failing output or the work's diff) are no quote of yours, and neither is a
+  sentence of yours that asks the tests be left alone: a prohibition is no leave.
 - **approach-wrong** - the way the work went cannot pass: where the work is in its own working
   copy, what it changed there is dropped and the work starts again from the start state in a
   fresh copy, the stronger model told only what was tried and why it failed - "Started over in a
@@ -600,29 +601,46 @@ changed - you decide. Its question: “…”", and no stronger tier is tried af
 on work already in the project goes on from the work as it is - that model holds the tests right -
 under the rule below.
 
-**Your change stays.** Each stronger model is handed your request with its fix: what the request
-asked for stays, and a fix that would undo it is no fix. And KOLONİ checks it by code after every
-fix round - the Orchestrator's own and a stronger model's: where a round put a file of your
-change back as it was before your request, the round is no pass, whatever its tests say. In the
-project, KOLONİ takes that round's changes back as Undo would (never over a file changed since)
-and runs the tests again on your change: "Not a pass: a fix round put `shop/pricing.py` back as it
-was before your request - KOLONİ put your change back", then the failing tests, and you decide;
-under the Orchestrator's answer a line of KOLONİ's says what it took back after that answer. All
-of the round's changes go back, or none (one changed since, or another agent at work on the file).
-Where it cannot (a command changed the file, with no record of it), the line says why; work in a
-copy of its own is not taken in. No round and no stronger tier comes after it. A change that only
-partly goes back (the old value, but a comment kept) is not seen as undone.
+**Your request, as the fix rounds read it.** What counts is what you typed for the turn: your own
+message from KOLONİ's page, or - where KOLONİ wrote the message around your words - those words
+alone: your answer on a "Not taken in" row's Fix it, the request of the turn whose plan you
+approved. A Fix it button's own sentence, a trigger's, a To-do task's, a night's or an agent's words
+are never taken for yours: such a turn has no request here - nothing is left alone, and a test-wrong
+cannot quote it (you are asked instead).
 
-**You asked that the tests be left alone.** Where your message says so - "do not touch the tests",
-"leave the tests alone", "keep the tests unchanged", "without touching the tests", "I will update
-the tests myself" - and the end check's tests fail, no fix round starts and no stronger model is
-handed anything: the section shows the failing tests and says "You asked that the tests be left
-alone: the failing tests are yours to bring up to date - nothing was changed. You decide (Fix it)".
-A way out in the same sentence ("unless needed", "only if", "except") lets the rounds go on, as do
-other words about tests ("do not skip the tests", "do not change the test command"). Fix it then
-asks for the fix as for any failing test - its message says only "Fix what fails", and that turn's
-rounds keep that turn's own change, not the one before: where the tests should follow your change,
-say so in your own message ("bring the tests up to the 15 percent").
+**What guards the change you asked for.** Every prompt that sends a model at red tests carries
+your request, as data, and one rule: what the request asked for stays - a fix that would undo it
+is no fix, then change nothing and say why. That is the Orchestrator's own fix round, run_checks'
+answer when it says to fix, and each stronger model's fix. And KOLONİ checks by code, after the
+end check first failed: where a fix round put a file of the turn's change back exactly as it was
+before your request - by a change on record or by a command - that pass is no pass, whatever its
+tests say: "Not a pass: a fix round put `shop/pricing.py` back as it was before your request - you
+decide" (with "(a command did it, with no record of the change)" where a command did it), the
+same line under the Orchestrator's answer, and no round or stronger tier after it. **KOLONİ takes
+nothing back by itself**: the round's change stands where it is, and its own Undo, on its card, is
+yours. Fix it on that line asks for your change again, the tests brought up to it. Work in a copy
+of its own is not taken in. This is a net, not a guarantee. It does not see a change undone only in
+part (the old value back but a comment kept) or written another way, and it does not guard a
+recipe's own test loop, a Fix it turn after the card, a later turn, or candidates' rounds. A round
+that rightly restores a file your change broke by mistake is said the same way: you decide.
+
+**You asked that the tests be left alone.** Where what you typed says so and the end check's tests
+fail, no fix round, review or kind's round starts, run_checks does not send the model to fix (its
+answer says the failing tests are yours to bring up to date: change nothing for them), and no
+stronger model is handed anything: nothing is changed, the section shows the failing tests and says
+"You asked that the tests be left alone: the failing tests are yours to bring up to date - nothing
+was changed. You decide (Fix it)". Fix it there asks to bring the tests up to date with your change
+and keep it. The words read, in English: "do not touch / change / edit / update the tests", "you
+must not change the tests", "avoid changing the tests", "hands off the tests", "leave the tests
+alone", "keep the tests unchanged", "without touching the tests", "the tests stay as they are", "the
+tests are off limits", "no changes to the tests", "I will update the tests myself"; in Turkish:
+"testlere dokunma", "testleri değiştirme / elleme / düzeltme / güncelleme", "testleri ben
+güncellerim / düzeltirim / halledeceğim", "testler aynı kalsın / olduğu gibi kalacak", "testlere
+dokunmadan". A way out beside them lets the rounds go on ("unless needed", "only if", "except";
+"gerekmedikçe", "gerekirse", "sadece", "hariç", "dışında"), and so does "testlere dokunmadan önce
+sor" (ask before touching them) and other words about tests ("do not skip the tests", "do not change
+the test command"). A scoped one ("do not touch the tests in legacy/") holds for the whole turn: you
+are asked.
 
 Each of its rounds is judged on the whole test run's own verdict, run to its end there and then -
 never one that goes on after the answer. A new test it adds is fine; a test it changed or deleted,
@@ -649,11 +667,13 @@ there, and its report lists it. Work that is already in the project (no copy) ge
 model's rounds, then the failing line: "Still failing after rounds by `A` and `B`" - or, where its
 tests pass but its round was no pass (a test changed without leave, your change undone), "Not a pass
 after rounds by `A` and `B`": never "Still failing" beside tests that passed. A round's tests that
-first ran only the related tests are passed by the whole suite. Where a stronger model changed the
-project after the Orchestrator's answer, a line of KOLONİ's under that answer says so: "After the
-answer above, KOLONİ's fix ladder handed the tests to `B`: it changed `file`". And the turn's line
-of where its work is counts each file from the turn's first record to its last: one changed and
-changed back reads "Nothing of this turn is in the project now: `file` changed back." A recipe whose
+first ran only the related tests are passed by the whole suite - where that pass did not run the
+related line itself. Where a stronger model changed the project after the Orchestrator's answer, a
+line of KOLONİ's under that answer says so: "After the answer above, KOLONİ's fix ladder handed the
+tests to `B`: it changed `file`". And the turn's line of where its work is counts each file from the
+turn's first record to its last, and as it is on disk: one changed and changed back - by a change
+or by a command - reads "Nothing of this turn is in the project now: `file` changed back." (or, where
+a command did it, "No file change on record reached the project, but commands ran in it."). A recipe whose
 own check ran nothing still waits on its Ready for you card, as before - never taken in unasked.
 A Reviewer's hold at the end of the Fix rounds is not handed to a stronger model yet: the user
 decides (Fix it). Work in a copy - a recipe's, before Ready for you - that a look still holds is

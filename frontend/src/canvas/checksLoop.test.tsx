@@ -414,5 +414,5 @@ test('the panel: its tests, round by round with each agent’s window a click aw
   await userEvent.click(screen.getAllByRole('button', { name: 'Open the Checked section' }).at(-1)!)
   expect(showChatTab).toHaveBeenCalledWith('Chat', true, 'checked-r')
   await userEvent.click(screen.getAllByRole('button', { name: 'Fix it' }).at(-1)!)
-  expect(send).toHaveBeenCalledWith(FIX_REVIEW)
+  expect(send).toHaveBeenCalledWith(FIX_REVIEW, { typed: '' })
 })

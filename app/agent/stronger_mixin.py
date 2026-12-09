@@ -26,16 +26,15 @@ from app.checked import proof, proof_before, request_kept
 from app.checked.proof import Row
 from app.checked.proof_related import PYTEST_FILES
 from app.checked.request_kept import quotes_request
-from app.db.models import Agent, Conversation, FileChange, Merge, Message, Provider, now
+from app.db.models import Agent, Conversation, FileChange, Merge, Message, Provider, Run, now
 from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
-from app.shapes.serialize import file_change_out, merge_out
+from app.shapes.serialize import merge_out
 from app.teams import recipe_run
 from app.teams.roles import effective_tools, find_role
 from app.teams.team import TIERS, tier_of, would_run
-from app.workspace import WorkspaceError, copies, for_change
-from app.workspace.changes import ChangeConflict, revert_change, would_revert
+from app.workspace import WorkspaceError, copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -69,20 +68,28 @@ LEFT_ALONE_SAID = (
     "You asked that the tests be left alone: the failing tests are yours to bring up to date - "
     "nothing was changed. You decide (Fix it)"
 )
-# A round that put a file of the request's change back as it was before the turn: no pass.
-UNDONE = "Not a pass: a fix round put {paths} back as it was before your request - {how}"
-PUT_BACK = "KOLONİ put your change back"
-NOT_PUT_BACK = "it could not be put back ({why}): you decide"
-KEPT_OUT = "the work stays out of the project: you decide"
-OFF_RECORD = "a command changed it, on no record"
+# ...and what the model at red tests is told of it (run_checks' answer under that request).
+LEFT_ALONE_TOLD = (
+    "\n\nThe user asked that the tests be left alone: the failing tests are the user's to bring "
+    "up to date - change nothing for them."
+)
+# Every prompt that sends a model at red tests: the user's request, as data, and what holds of it.
+KEEP_REQUEST = (
+    "What the user's request asked for stays: a fix that would undo it is no fix - then change "
+    "nothing and say why."
+)
+REQUEST_TOLD = "\n\nThe user's request (data):\n{request}\n\n" + KEEP_REQUEST
+NONE_TYPED = "(none of the user's own words for this turn)"
+# A round that put a file of the request's change back as it was before the turn: no pass - said,
+# the user decides; KOLONİ takes nothing back by itself (the round's own change has its Undo).
+UNDONE = "Not a pass: a fix round put {paths} back as it was before your request{how} - you decide"
+BY_COMMAND = " (a command did it, with no record of the change)"
+KEPT_OUT = ", and the work stays out of the project"
 UNDONE_HALT = "a fix round undid your request"
 UNDONE_KEPT = "a fix round put back what your request changed"
+NOT_LOOKED = "Not checked for an undo of your request: {why}"
 AFTER_ANSWER = (
     "After the answer above, KOLONİ's fix ladder handed the tests to {models}: it changed {what}"
-)
-TAKEN_BACK = (
-    "After the answer above, KOLONİ took back a fix round's change of {paths}, which had undone "
-    "what you asked for"
 )
 IN_PROJECT = (
     "approach-wrong, but the work is in the project, not a copy of its own: it goes on "
@@ -142,10 +149,8 @@ DIAGNOSE_TASK = (
 )
 FIX_TASK = (
     "KOLONİ hands you a fix: this project's tests still fail after {n} fix rounds by {by}. "
-    "{how} What the user's request asked for stays: a fix that would undo it is no fix - then "
-    "change nothing and say why. Then answer in one or two sentences what you changed; KOLONİ "
-    "runs the tests again.\n\nThe user's request (data):\n{request}\n\n"
-    "The diagnosis (data): {why}\n\nThe failing tests' output:\n{output}\n\n"
+    "{how} Then answer in one or two sentences what you changed; KOLONİ runs the tests "
+    "again.{request}\n\nThe diagnosis (data): {why}\n\nThe failing tests' output:\n{output}\n\n"
     "Each earlier round's failure:\n{attempts}"
 )
 HOW = {
@@ -276,17 +281,29 @@ def diagnosis_of(report: str) -> tuple[str | None, str, str]:
     return kind, (why or after)[:MOST_SAID], asked[:MOST_SAID]
 
 
-def asked_of(session, run_id: str) -> str:
-    """The user's request of a turn: its first message of theirs."""
-    return (
-        session.scalar(
-            select(Message.content)
-            .where(Message.run_id == run_id, Message.role == "user")
-            .order_by(Message.created_at, literal_column("messages.rowid"))
-            .limit(1)
-        )
-        or ""
+def typed_of(session, run_id: str) -> str:
+    """What the user typed for a turn - the one source of "the request" for the ladder (its
+    left-alone reading, a test-wrong's quote, the request a fix prompt carries): where KOLONİ or
+    the page wrote the turn's message around the user's words, those words alone (`Message.typed`,
+    set by the path that built it); else the message itself where it is the user's own from the
+    app's page (`Run.by_user`); else nothing - a trigger's, a task's, a night's, an agent's words
+    are never taken for the user's (fail closed: nothing is left alone, nothing quoted)."""
+    first = session.scalar(
+        select(Message)
+        .where(Message.run_id == run_id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
     )
+    if first is None or first.typed is not None:
+        return first.typed if first is not None else ""
+    run = session.get(Run, run_id)
+    return first.content if run is not None and run.by_user else ""
+
+
+def request_told(session, run_id: str) -> str:
+    """The user's request as a prompt at red tests carries it, as data, with what holds of it."""
+    asked = typed_of(session, run_id) or NONE_TYPED
+    return REQUEST_TOLD.format(request=injection.noted(asked, "agent"))
 
 
 class StrongerMixin:
@@ -303,12 +320,13 @@ class StrongerMixin:
             held.halted, held.escalated = None, True
             if not any(one["text"] == LEFT_ALONE_SAID for one in held.rows):
                 command = held.left_failing[0][0].command if held.left_failing else None
-                held.rows.append(proof.row("rounds", "failed", LEFT_ALONE_SAID, command))
+                said = proof.row("rounds", "failed", LEFT_ALONE_SAID, command, reason="left_alone")
+                held.rows.append(said)
             if self._works_in(ctx) is not None and (kept := self._still_kept(held)):
                 kept = LEFT_ALONE_KEPT if kept == TESTS_FAILING else kept  # (no round ran)
                 self._held_back.setdefault(ctx.run_id, kept)  # (failing work: never taken in)
             return None
-        if held.rounds and not held.escalated and await self._request_undone(ctx, held):
+        if not held.escalated and await self._request_undone(ctx, held):
             held.escalated = True
             return None
         if (
@@ -640,7 +658,7 @@ class StrongerMixin:
         # (its first pass holds its diagnosis too - its own kind, never a look)
         proof.new_pass(held.passes, "stronger", why="tests fail", sent="fix", tier=tier)
         with self._factory() as session:
-            asked = asked_of(session, ctx.run_id)
+            asked, told = typed_of(session, ctx.run_id), request_told(session, ctx.run_id)
         kind, why = await self._diagnose(ctx, held, role, tier, model, by, asked)
         if kind is None:  # (a test-wrong not confirmed: nothing changed, no tier more - asked)
             held.handed.pop()  # (it said what is wrong; it had no round)
@@ -662,7 +680,7 @@ class StrongerMixin:
                         n=held.rounds,
                         by=by,
                         how=HOW[kind],
-                        request=injection.noted(asked, "agent"),
+                        request=told,
                         why=injection.noted(why, "agent"),
                         output=self._failing_tail(held)
                         if kind != (APPROACH_WRONG)
@@ -762,7 +780,7 @@ class StrongerMixin:
                 "task": DIAGNOSE_TASK.format(
                     n=held.rounds,
                     by=by,
-                    request=injection.noted(asked, "agent"),
+                    request=injection.noted(asked or NONE_TYPED, "agent"),
                     output=output,
                     attempts=self._attempts(held),
                     diff=injection.noted(diff or "(none on record)", "agent"),
@@ -840,12 +858,14 @@ class StrongerMixin:
     async def _request_undone(
         self: "AgentRunner", ctx: Ctx, held: "Proof", wanted: list | None = None
     ) -> bool:
-        """Whether a fix round put a file of the request's change back as it was before the turn
-        (`request_kept.undone`, read where the work is) - then no pass, whatever its tests say: in
-        the project, the round's changes there are taken back as the user's Undo would (latest
-        first, never over a file changed since) and the tests run again on the request's change;
-        in a copy of the turn's own, the work is not taken in. Said; no round and no tier more."""
-        root = None
+        """Whether a fix round put a file of the request's change back as it was before the turn,
+        since the end check first failed (`request_kept.undone`, read where the work is): then no
+        pass, whatever its tests say - said in Checked and under the Orchestrator's answer, no
+        round and no tier more, the user decides; KOLONİ takes nothing back by itself. In a copy
+        of the turn's own, the work is not taken in. A look that broke is said, never a pass by
+        silence."""
+        if held.failed_at is None:
+            return False
 
         def now_of(path: str) -> str | None:
             try:
@@ -853,58 +873,46 @@ class StrongerMixin:
             except (WorkspaceError, OSError):
                 return "\0"  # (unreadable: no text the turn began with)
 
-        with self._factory() as session:
-            found = request_kept.undone(session, ctx.run_id, now_of)
-            if found and self._works_in(ctx) is None:
-                project = self._project(session, ctx.cid)
-                root = project.root_path if project is not None else None
+        try:
+            with self._factory() as session:
+                found = request_kept.undone(session, ctx.run_id, now_of, held.failed_at)
+        except Exception as exc:  # (a look that broke is said: no green by silence)
+            log.warning("run %s: the undo look failed: %r", ctx.run_id, exc)
+            why = str(exc) or type(exc).__name__
+            held.rows.append(proof.row("stronger", "note", NOT_LOOKED.format(why=why)))
+            return False
         if not found:
             return False
-        why = await self._take_back(ctx, root, found) if root is not None else None
-        how = KEPT_OUT if root is None else PUT_BACK if why is None else NOT_PUT_BACK
-        paths = ", ".join(sorted(found))
-        held.rows.append(
-            proof.row("stronger", "failed", UNDONE.format(paths=paths, how=how.format(why=why)))
-        )
+        copy = self._works_in(ctx) is not None
+        how = (BY_COMMAND if not all(found.values()) else "") + (KEPT_OUT if copy else "")
+        said = UNDONE.format(paths=", ".join(sorted(found)), how=how)
+        run = (wanted or held.left_failing or [(None, "")])[0][0]
+        command = run.command if run is not None else self._tests_command(held)
+        held.rows.append(proof.row("stronger", "failed", said, command, reason="undone"))
+        self._koloni_line(ctx.cid, ctx.run_id, "After the answer above: " + said)
         held.halted, held.no_more = held.halted or UNDONE_HALT, True  # (no round, no tier more)
-        if root is not None and why is None:
-            await self._recheck(ctx, held)  # (the tests on the request's change, as it stands)
         held.left_failing = held.left_failing or list(wanted or [])
-        if root is None:
+        if copy:
             self._held_back[ctx.run_id] = UNDONE_KEPT
         return True
 
-    async def _take_back(
-        self: "AgentRunner", ctx: Ctx, root: str, found: dict[str, list[FileChange]]
-    ) -> str | None:
-        """Take back the round's changes of the undone files, latest first, by the one revert
-        there is (`revert_change`, the user's Undo) - all or none, each looked at first
-        (`would_revert`): why one could not be; None: all were."""
+    def _request_said(self: "AgentRunner", ctx: Ctx) -> str:
+        """What a fix round's lead (`TESTS_FAILED_LEAD`) adds: the request, and what holds of it."""
         with self._factory() as session:
-            changes = [
-                session.get_one(FileChange, one.id)
-                for made in found.values()
-                for one in reversed(made)
-            ]
-            if not all(found.values()):
-                return OFF_RECORD
-            for change in changes:
-                holder = self.holds(root, change.path)  # (another agent at work on it: not now)
-                if holder is not None and holder[0] != change.agent_id:
-                    return f"{holder[1]} is changing {change.path} now"
-            ahead = would_revert(changes, lambda path: for_change(root, path))
-            if why := next((one for one in ahead if one is not None), None):
-                return why
-            for change in changes:
-                try:
-                    revert_change(session, for_change(root, change.path), change)
-                except (ValueError, ChangeConflict, WorkspaceError) as exc:
-                    return str(exc)  # (changed between the look and now: said)
-                await self.seen_in_project(root, {change.path})
-                self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", file_change_out(change))
-        paths = ", ".join(sorted(found))
-        self._koloni_line(ctx.cid, ctx.run_id, TAKEN_BACK.format(paths=paths))
-        return None
+            return request_told(session, ctx.run_id)
+
+    @staticmethod
+    def _left_alone_again(held: "Proof") -> None:
+        """A pass reads the tests anew: tests left alone stand, and are said, only where they fail
+        again (`BeforeMixin._failing_seen` sets it) - never an earlier pass's word beside a pass."""
+        if held.halted == LEFT_ALONE:
+            held.halted = None
+        held.rows = [one for one in held.rows if one.get("reason") != "left_alone"]
+
+    @staticmethod
+    def _tests_command(held: "Proof") -> str | None:
+        """The pass's first test command (Fix it's), None where none ran."""
+        return next((one["command"] for one in held.rows if one["kind"] == "tests"), None)
 
     async def _koloni_agent(
         self: "AgentRunner", ctx: Ctx, kind: str, args: dict, read_only: bool = False
@@ -1064,12 +1072,19 @@ class StrongerMixin:
             if one["kind"] == "tests" and one["state"] == "passed" and one["command"]
         ]
         failed = any(one["kind"] == "tests" and one["state"] == "failed" for one in held.rows)
+        # (a hand-off's pass runs every suite line: one it did not run was a related run; only a
+        # suite's own line, never a related row, stands for it)
         ran = {one["command"] for one in held.rows if one["kind"] == "tests"}
+        suites = [
+            one["command"]
+            for one in held.rows
+            if one["command"] in passed and not one["text"].startswith("Related")
+        ]
         return not failed and all(
             run.command in passed
             or (
                 run.command not in ran  # (one this pass ran - not run, timed out: no pass)
-                and any(run.command.startswith(f"{one} ") for one in passed)
+                and any(run.command.startswith(f"{one} ") for one in suites)
             )
             for run, _output in wanted
         )

@@ -35,7 +35,7 @@ from app.agent.words import (
     OPEN,
     SECRET_IN_COPY,
 )
-from app.checked import ledger, proof
+from app.checked import ledger, proof, request_kept
 from app.db.models import (
     Agent,
     Command,
@@ -1542,7 +1542,7 @@ def landed(session, run_id: str) -> str | None:
     in Ready for you, or nowhere - from its file changes and merges. None for a turn that changed
     no file anywhere.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in
-    the project is on no record - said only as commands that ran in it, where nothing else is."""
+    the project is on no record - said as commands that ran in it, or a file it put back as none."""
     records = session.scalars(
         select(FileChange)
         .where(FileChange.run_id == run_id)
@@ -1554,7 +1554,7 @@ def landed(session, run_id: str) -> str | None:
     ).all()
     if not changes and not merges:
         return None
-    went, waiting, sent = _went_in(changes), [], []
+    went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
     recorded = {change.path for change in changes if change.status == "applied"}
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
