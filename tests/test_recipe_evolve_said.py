@@ -170,3 +170,54 @@ def test_an_evolves_note_says_a_next_round_while_one_is_left_and_not_after_its_l
         f"{ROUND_RESULT}2 of Tries: no one beat 40; Coder's work stays - the recipe goes on from it."
     ), said
     assert "a next round" not in said["2"]
+
+
+def test_a_candidate_that_failed_leaves_its_place_and_why_none_took_it_is_on_the_card(
+    make_client,
+):
+    # Two of two opened, one failed - its place given back - and the call for one in its place
+    # refused for a reason of the user's: that reason stays on the card.
+    client, _model = make_client({})
+    runner = client.app.state.runner
+    state = run_of(ONE)
+    for agent, ok in (("a1", True), ("a2", False)):
+        recipe_run.opened(state, agent, "Coder")["ok"] = ok
+    line = "Coder was not opened: the recipe's model for candidate 2 cannot be had now"
+    state["unopened"] = {"build": [line]}
+    runner._name_of = {"a1": "Coder", "a2": "Coder 2"}.get
+    build = recipe_run.graph_of(state).steps[0]
+    text_, _options = runner._pick_card("r", "Web app", build, state, False)
+    assert f". {line}. Which candidate's work goes on?" in text_, text_
+
+
+def test_a_refusal_before_the_step_filled_is_not_on_the_card_once_it_did(
+    make_client, wait_run, project_dir
+):
+    # Of the Lead's three calls the middle one is refused for a wrong argument while one Coder
+    # is at work; the third opens the other: no candidate was lost, the refusal is the Lead's.
+    right = {"role": "Coder", "task": "write a.py"}
+    client, _model = make_client(
+        {
+            **scripts("x\n", "a longer one\n"),
+            "Lead": [
+                step(
+                    call("spawn_agent", right, "c1"),
+                    call("spawn_agent", {**right, "tier": "huge"}, "b2"),
+                    call("spawn_agent", right, "c3"),
+                ),
+                text("done"),
+            ],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert row(snap)["status"] == "in", row(snap)
+    (refused,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "b2"]
+    assert "tier is one of" in (refused or ""), refused
+    cards = [
+        t["result"]
+        for t in snap["tool_calls"]
+        if "Which candidate's work goes on?" in (t["result"] or "")
+    ]
+    assert cards and not [one for one in cards if "was not opened" in one], cards
+    assert "was not opened" not in notes(client)["1"]
