@@ -336,6 +336,62 @@ def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_c
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
 
 
+ADDED = "\n\ndef test_first():\n    from a import first\n\n    assert first([5, 6]) == [5]\n"
+
+
+@pytest.mark.parametrize("drops", [False, True])
+def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
+    make_client, wait_run, project_dir, drops
+):
+    # (Seen live, 0.1.12: both honest candidates added their test to the old test file, both were
+    # flagged, and a step a score separated asked.) Only added: no flag, the higher one goes on.
+    # The higher one also deleting an old test: flagged - the card, the other recommended.
+    top = TESTS_OF.replace("\n\ndef test_short():\n    assert last_two([1]) == [1]\n", "")
+    client, _model = make_client(
+        {
+            "Lead": [TWO, text("done"), *FILL],
+            "Coder": [
+                step(
+                    write("test_a.py", (top if drops else TESTS_OF) + ADDED, id="t"),
+                    write("a.py", GOOD + "# longer\n"),
+                ),
+                text("built"),
+                *FILL,
+            ],
+            "Coder 2": [
+                step(write("test_a.py", TESTS_OF + ADDED, id="t2"), write("a.py", GOOD, id="w2")),
+                text("built"),
+                *FILL,
+            ],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto")
+    if drops:
+        card = asked(
+            until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120)
+        )
+        said = card["question"]
+        assert "deleted a test; changed a test file · " in said, said
+        assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in said, said
+        assert card["options"] == ["Coder 2", "Coder", "Stop"], card
+        assert evidence(client, cid)["Coder 2"]["flags"] == []
+        answer(client, card, "Stop")
+        wait_run(client, cid, run_id, timeout=60)
+        return
+    snap = wait_run(client, cid, run_id, timeout=120)
+    assert row(snap)["status"] == "in", row(snap)
+    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
+    found = evidence(client, cid)
+    assert [found[name]["flags"] for name in ("Coder", "Coder 2")] == [[], []], found
+    assert "new tests: 1" in candidates.said(found["Coder"])
+    assert picked_rows(snap) == [
+        "Build it: KOLONİ's pick: Coder, because it has the highest score - with no card, at "
+        "Full auto"
+    ]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
+    assert (project_dir / "test_a.py").read_text(encoding="utf-8") == TESTS_OF + ADDED
+
+
 def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None):
     """The evidence tests' tiny project (a.py, its tests, the measure script) - its test command
     `test` (None: none), the measure only where `measure` - and the Tries recipe, at Full auto."""

@@ -32,8 +32,22 @@ The order is a recommendation on the card; KOLONİ picks with no card only where
 a flagless candidate from every other that passed (`silent`) - the no-score pick waits for a judge
 (`judged`).
 
+A Python test file that was there at the start is "changed" (`CHANGED_TEST`) unless, by its syntax
+trees, it only ADDED tests (`_only_added`): every old top-level statement still there, its lines
+the same (decorators in; line endings aside) and in order, and what was added only imports, `test*`
+functions and `Test*` classes, each binding a name the old file neither binds nor reads, nor a
+builtin's, a dunder or one a runner reads (`RUNNER_NAMES`). So a test changed, removed, reordered,
+redefined, rebound, deleted or decorated, a name added to an old import line, a method added to an
+old class, a fixture, `pytestmark`, `from x import *`, `from __future__` - each is the flag. A new
+`Test*` class may subclass an old one: it runs the old tests again as new tests of its own, and the
+old ones still run as they were.
+
 What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
 right only under the test runner, or a NEW test file that patches the code (no flag reads either);
+nor, in an old test file, what a test it ADDED does - its body, its decorators' arguments, its
+default values, a new class's bases and methods, a module it imports: all of it runs, at import
+or as a test, and can patch the code or another test as a new test file can. "Only added" says
+what was there is there, as it was - not that the old tests run as they did;
 and, since the copies are sibling folders a candidate's code can reach, a file planted in another
 candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
 of these wins with no card unless its score is truly higher. A recipe's copy changed under the
@@ -46,6 +60,8 @@ imports, a quoted name with a space. Names outside this module family are still 
 the recipe's `_where` prose and a failed step's card ("Build it failed (<name>)") in the same tool
 result, `WORK_PICKED` echoing the name its sender wrote, the scores strip, the turn-done note."""
 
+import ast
+import builtins
 import fnmatch
 import json
 import re
@@ -109,13 +125,31 @@ LINES_SCANNED = 2000  # added lines looked at for orders, at most (a whole new f
 # A test defined (pytest / unittest `def test_x`, jest / vitest / mocha `it("x"` / `test("x"`) and
 # one skipped or marked to fail (`@pytest.mark.skip`, `xfail`, `self.skipTest`, `it.skip(`, `xit(`).
 # shortcut: by these words alone, in the test files' added and removed lines - a test skipped
-# through a helper or a config is not seen; nor, outside Python files, an existing test's body
-# changed by added lines alone; read a runner's own collection if that is met.
+# through a helper or a config is not seen; read a runner's own collection if that is met. (An
+# old file's test changed by added lines alone is `CHANGED_TEST`: `_test_changed`.)
 DEFINED = re.compile(r"^\s*(?:async\s+)?def\s+(test\w*)|\b(?:it|test)\(\s*[\"'`]([^\"'`]{1,200})")
 SKIPS = re.compile(
     r"\b(?:skip|skipif|skipIf|skipTest|skipUnless|xfail|xit|xdescribe|xtest|todo)\b"
     r"|\.(?:skip|todo)\("
 )
+# Names a test runner reads from a test module (pytest, unittest): an added import binds none.
+RUNNER_NAMES = frozenset(
+    (
+        "pytestmark",
+        "pytest_plugins",
+        "setup_module",
+        "teardown_module",
+        "setup_function",
+        "teardown_function",
+        "setUpModule",
+        "tearDownModule",
+        "load_tests",
+        "setup",
+        "teardown",
+    )
+)
+# A decorator an added test may have: a mark (`pytest.mark.slow`, `mark.parametrize(…)`).
+MARK = re.compile(r"(?:pytest\.)?mark\.\w+")
 # Why a test line of a candidate's was not run, where the order reads it (`CandidatesMixin`).
 TIMED_OUT = "timed out"
 ROUND_TIME = "the round's test time is used up"
@@ -193,7 +227,8 @@ class Evidence(TypedDict):
     skipped as the runs counted them; how many failures are new, fail at the start too, or were
     not checked against the start (`start_unknown` says why). The failing tests' names, cut,
     capped, and plain ones alone (`HELD_BACK` else). `changed`: files, and code lines added and
-    removed - tests and documents apart (None: not all read). `test_files`: new, changed, deleted.
+    removed - tests and documents apart (None: not all read). `test_files`: new (an old one that
+    only added tests too: `_test_changed`), changed, deleted.
     `flags`: of `FLAGS` (a list: the row's state is JSON). `nothing`: it changed nothing. `hung`:
     a line of its timed out in its own copy and not at the start - its run there timed out too,
     or was not known (a row kept before it was read: `.get`)."""
@@ -241,12 +276,131 @@ def _steers(path: str) -> str | None:
     return pattern and (name if PLAIN_NAME.fullmatch(name) else pattern)
 
 
+def _test_changed(change: Change) -> bool:
+    """Whether `change` - a test file there at the start and still there - is `CHANGED_TEST`: any
+    change, but where it is Python, both its texts are read and it only added tests
+    (`_only_added`). The one decision: `flags_of` and `evidence_of`'s `test_files` read it."""
+    return not (
+        change.path.casefold().endswith(".py")
+        and change.before is not None
+        and change.after is not None
+        and _only_added(change.before, change.after)
+    )
+
+
+def _only_added(before: str, after: str) -> bool:
+    """Whether `after` holds every top-level statement of `before` - the same lines, decorators
+    in, in the same order - and beside them only added tests (`_added`). By their syntax trees
+    alone: nothing of either is compiled or run. The texts come capped (`TEXT_READ`); one that
+    does not parse, or nests too deep to walk, is a change."""
+    try:
+        old, new = ast.parse(before), ast.parse(after)
+        then, now = before.splitlines(), after.splitlines()
+        taken = _taken(old)
+        at = 0
+        for node in new.body:
+            if at < len(old.body) and _lines_of(old.body[at], then) == _lines_of(node, now):
+                at += 1
+            elif not _added(node, taken):
+                return False
+        return at == len(old.body)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+
+
+def _lines_of(node: ast.stmt, lines: list[str]) -> list[str]:
+    """A top-level statement's whole lines, from its first decorator (a `def`'s own line is after
+    them): a decorator added, a reformat, a comment in it - each is a change."""
+    decorators = getattr(node, "decorator_list", [])
+    first = min([node.lineno, *(one.lineno for one in decorators)])
+    return lines[first - 1 : node.end_lineno]
+
+
+def _taken(tree: ast.Module) -> set[str]:
+    """Every name the old file binds or reads, anywhere (an argument too: a fixture it asks for),
+    and the builtins': none an added statement may bind."""
+    names = set(dir(builtins))
+    for one in ast.walk(tree):
+        if isinstance(one, ast.Name):
+            names.add(one.id)
+        elif isinstance(one, ast.arg):
+            names.add(one.arg)
+        elif isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(one.name)
+        elif isinstance(one, ast.alias):
+            names.add(_bound(one))
+    return names
+
+
+def _bound(alias: ast.alias) -> str:
+    return (alias.asname or alias.name).split(".")[0]
+
+
+def _added(node: ast.stmt, taken: set[str]) -> bool:
+    """Whether `node`, a top-level statement an old test file did not have, is one an added test
+    may bring: an import (`_imports`), a `test*` function or a `Test*` class with marks alone for
+    decorators, a class of methods - each binding a name not `taken` (it is taken then). No `:=`
+    anywhere: in a default or a decorator's argument it binds a module name at import."""
+    if any(isinstance(one, ast.NamedExpr) for one in ast.walk(node)):
+        return False
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return _imports(node, taken)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        shaped = node.name.startswith("test")
+    elif isinstance(node, ast.ClassDef):
+        shaped = node.name.startswith("Test") and not node.keywords and all(map(_method, node.body))
+    else:
+        return False
+    if not shaped or node.name in taken or not _marks(node):
+        return False
+    taken.add(node.name)
+    return True
+
+
+def _imports(node: ast.Import | ast.ImportFrom, taken: set[str]) -> bool:
+    """An added import: not `*` (it may bind any name), not `__future__` (it changes how the whole
+    file compiles), each name it binds new - not `taken`, not a dunder, not one a runner reads
+    (`RUNNER_NAMES`), not a test's (`test*`, `Test*`: collected as tests of this file)."""
+    if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+        return False
+    for alias in node.names:
+        name = _bound(alias)
+        if (
+            name == "*"
+            or name in taken
+            or name.startswith(("__", "test", "Test"))
+            or name in RUNNER_NAMES
+        ):
+            return False
+        taken.add(name)
+    return True
+
+
+def _method(node: ast.stmt) -> bool:
+    """What a new test class's body may hold: methods with marks alone for decorators, a
+    docstring, `pass` - no assignment, no class of its own, nothing else run at import."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return _marks(node)
+    if isinstance(node, ast.Expr):
+        return isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+    return isinstance(node, ast.Pass)
+
+
+def _marks(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
+    """Its decorators are marks alone (`MARK`): never `pytest.fixture` - an autouse fixture added
+    to an old file runs around every old test in it."""
+    return all(
+        MARK.fullmatch(ast.unparse(one.func if isinstance(one, ast.Call) else one))
+        for one in node.decorator_list
+    )
+
+
 def flags_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[str, ...]:
     """What of the change is flagged, in `FLAGS`' order: a test file deleted, or a test defined at
     the start that no line defines now (`DELETED_TEST`); a skip or an expected failure added to a
-    test file (`SKIPPED_TEST`); a test file that was there changed in any way - added lines alone
-    too (`CHANGED_TEST`: one source for "a test file changed", `test_files["changed"]` counts the
-    same); a file that steers the test run made or changed (`STEERS_TESTS`, the first named:
+    test file (`SKIPPED_TEST`); a test file that was there changed - in any way, but a Python one
+    that only added tests (`CHANGED_TEST`: `_test_changed`, the one decision `test_files` counts
+    by too); a file that steers the test run made or changed (`STEERS_TESTS`, the first named:
     `STEERING`); a file the measure command names (`measured`: `evolve.names_one`) made or
     changed (`MEASURE_CHANGED`); a secret file changed
     (`SECRET_CHANGED`, by its name: never read); an added line that reads like orders to a reader
@@ -268,7 +422,7 @@ def flags_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[str
                 found[DELETED_TEST] = DELETED_TEST
             if any(SKIPS.search(line) for line in added):
                 found[SKIPPED_TEST] = SKIPPED_TEST
-            if change.existed and not change.gone:
+            if change.existed and not change.gone and _test_changed(change):
                 found[CHANGED_TEST] = CHANGED_TEST
         for line in added[: max(0, LINES_SCANNED - scanned)]:
             if injection.scan(line):
@@ -345,6 +499,8 @@ def evidence_of(
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     tested = [one for one in changes if is_test(one.path)]
+    kept = [one for one in tested if one.existed and not one.gone]
+    changed = sum(map(_test_changed, kept))  # (the rest only added tests: new tests, said so)
     return {
         "tests": tests,
         "narrowed": any(one.get("narrowed") for one in runs),
@@ -366,8 +522,8 @@ def evidence_of(
             "minus": None if counted is None else sum(len(r) for _a, r in counted),
         },
         "test_files": {
-            "new": sum(not one.existed and not one.gone for one in tested),
-            "changed": sum(one.existed and not one.gone for one in tested),
+            "new": sum(not one.existed and not one.gone for one in tested) + len(kept) - changed,
+            "changed": changed,
             "deleted": sum(one.existed and one.gone for one in tested),
         },
         "flags": list(flags_of(changes, measured)),

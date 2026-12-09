@@ -49,7 +49,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    70 - related tests passed: 2; 1 file, +4 −0`. The words say what its tests did in its copy -
    *related tests* where only the tests related to its change ran: they say nothing of the rest of the
    suite, which the end check still runs -, how many files it changed and how many code lines it added
-   and removed (tests and documents apart), how many new test files it wrote, and what KOLONİ flags:
+   and removed (tests and documents apart), how many test files it wrote or only added tests to
+   (*new tests*), and what KOLONİ flags:
    *deleted a test*, *skipped a test*, *changed a test file*, *changed how the tests run (conftest.py)*
    (a runner's config, `conftest.py`, `pyproject.toml`, `package.json`, a module named like the
    runner…), *a secret file changed*, *an added line reads like instructions*. A pass is what the
@@ -87,8 +88,13 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    (smuggled.py): … look before you pick"), and there is a card even where a score would have picked
    alone; the changed file is not taken out. What the Orchestrator, another team or a step beside the
    candidates wrote there through KOLONİ is on record, and changes nothing of the pick.
-   Flags include any change to a test file that was there at the start (added lines too) and any change
-   to a file the measure command names (*changed what the measure runs (measure.py)*).
+   Adding new tests to a test file that was there at the start is not a flag: new `test_…` functions
+   or `Test…` classes, and import lines for them, appended or put between the old tests. Changing,
+   removing, reordering, skipping, decorating or redefining a test that was there is *changed a test
+   file* - so is anything else added to that file (a fixture, an assignment, `del`, `pytestmark`, a
+   name added to an import line that was there, a method added to a test class that was there), a file
+   KOLONİ cannot read as Python, and any change to a test file in another language. Any change to a
+   file the measure command names is a flag too (*changed what the measure runs (measure.py)*).
 
    **At Full auto** there is no card only where a **score** separates them: KOLONİ's pick has the
    strictly highest score of those that passed (or passed alone, with a score) and no flag. Its work
@@ -100,10 +106,12 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    pick shown on it. The Orchestrator answers it with its reason only where it may
    [answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
    anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
-   away, so in a chat you watch that card comes to you. Since any change to a test file that was there
-   at the start is a flag, a candidate that adds its test to such a file is flagged, and its step asks. What KOLONİ cannot see - code that answers right only under the
-   test runner, a new test file that patches the code, a file one candidate's code plants in another's
-   copy - so wins with no card only where its score is truly higher.
+   away, so in a chat you watch that card comes to you. A candidate that only adds its test to a test
+   file that was there is not flagged, so a score can still pick it with no card; one that also edits
+   an old test, or adds a name to an old import line, is flagged, and its step asks. What KOLONİ cannot
+   see - code that answers right only under the test runner, a new test (in a new file or an old one)
+   that patches the code or another test, a file one candidate's code plants in another's copy - so
+   wins with no card only where its score is truly higher.
 
    Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, `-`
    and `_`; any other - one that reads as KOLONİ's words, as a button ("Stop"), or as orders - is said
