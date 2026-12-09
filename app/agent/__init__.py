@@ -342,7 +342,6 @@ from app.config import is_local
 from app.db.models import (
     Agent,
     Command,
-    Compare,
     Conversation,
     ConversationTeam,
     FileChange,
@@ -647,23 +646,6 @@ IN_A_JOB = (
 KEPT_AWAY = "kept for the user's Take in: the user is away"
 
 
-# Not given to a side of a comparison's Lead, and so to nobody under it: each
-# model does the work itself (no sub-agent or discussion on another model), and nothing of it
-# outlives the choice (no memory, role, skill, folder or backlog task).
-NOT_IN_A_SIDE = frozenset(
-    {
-        "spawn_agent",
-        "message_agent",
-        "discuss",
-        "remember",
-        "create_role",
-        "add_skill",
-        "ask_folder",
-        "add_task",
-        "change_task",
-        "assess_task",
-    }
-)
 # A plan turn's Lead may only read and look things up: a list of what it may
 # use, not of what it may not, so a tool added later is not in it unasked.
 PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall")
@@ -990,7 +972,6 @@ class _LeadTurn:
     # Set once the turn has let go of everything: its lead's summary after it starts then.
     idle: asyncio.Event | None = None
     root: str | None = field(init=False)
-    run_compare: str | None = field(init=False)
     lead_tools: list[str] = field(init=False)
     planning: bool = field(init=False)
     job: bool = field(init=False)
@@ -1009,20 +990,19 @@ class _LeadTurn:
 
 def _sends_again(t: _LeadTurn) -> bool:
     """Whether the user watches this turn and could send its message again: a chat's own turn
-    on their message - not a plan, a side of a comparison, a To-do task's
-    turn or a night's job. Only such a turn is started again by itself after a refusal for
-    its size (`_loop_again`), or summarised for the next after one."""
-    return not (t.planning or t.run_compare or t.job or t.todo_turn)
+    on their message - not a plan, a To-do task's turn or a night's job. Only such a turn is
+    started again by itself after a refusal for its size (`_loop_again`), or summarised for the
+    next after one."""
+    return not (t.planning or t.job or t.todo_turn)
 
 
 def _summary_after(t: _LeadTurn, status: str, refused: bool) -> bool | None:
     """Whether a turn's lead is looked at for a summary after it (`_idle_after`): False past
     the threshold, after one that completed; True whatever its size, after one refused for
     its size - the next, sent the same history, would be refused the same way. None: not at
-    all - a plan; a side of a comparison, which may be thrown away (a chosen one's next turn
-    compacts); a turn that failed for another reason or was stopped; nor after a refusal in a
-    To-do task's turn or a night's job: nobody is there to send the message again."""
-    if t.planning or t.run_compare:
+    all - a plan; a turn that failed for another reason or was stopped; nor after a refusal in
+    a To-do task's turn or a night's job: nobody is there to send the message again."""
+    if t.planning:
         return None
     if status == "completed":
         return False
@@ -1800,7 +1780,7 @@ class AgentRunner(
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
-            if t.planning or t.run_compare or t.root is None or t.job:
+            if t.planning or t.root is None or t.job:
                 # No MCP server's tool either: such a tool may change anything (`_mcp`), and
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
@@ -1904,16 +1884,15 @@ class AgentRunner(
                 # Made up for this turn alone, shaped like a real key.
                 self._canaries[run_id] = f"sk-koloni-canary-{uuid.uuid4().hex}"
                 raw.read_again()
-            t.run_compare = run.compare_id
             lead, t.lead_tools, instructions, t.planning = self._lead_tools(
                 session, run, project, part_gone
             )
             # (Only while its night runs: a turn of its chat in the morning is the user's - but the
             # going-on turn after their decisions.)
-            t.job = not t.run_compare and away.job_turn(session, run)
+            t.job = away.job_turn(session, run)
             # (A To-do task's own turn - its brief, its fix round - not the user's
             # message in its chat.)
-            t.todo_turn = not t.run_compare and not t.job and run.task_id is not None
+            t.todo_turn = not t.job and run.task_id is not None
             # As the table of who uses what says it for the Lead: its tier too - in a To-do
             # task's turn too, which is its chat's.
             would = would_run(session, lead, conversation, tools=t.lead_tools)
@@ -1922,15 +1901,6 @@ class AgentRunner(
             # shortcut: the Lead's own move onto a provider paid per token is not asked
             # (PAID_SWITCH), only shown on the turn by this line; ask before the turn if felt.
             moved = would.moved if would.source == "tier" else None
-            if run.compare_id:
-                # A side runs on the model the user chose for it, whatever else is set.
-                side = next(
-                    one
-                    for one in session.get_one(Compare, run.compare_id).sides
-                    if one["run_id"] == run_id
-                )
-                t.provider = session.get_one(Provider, side["provider_id"])
-                wanted, moved = side["model_id"], None
             # A plan is written by the team's strongest model where there is one (one a
             # pick could open with the plan's tools), else the conversation's own.
             t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
@@ -1979,8 +1949,6 @@ class AgentRunner(
             ctx = self._ctxs[ctx.agent_id] = replace(ctx, part=part)
         if gone_out is not None:
             self.bus.emit(cid, None, "conversation.updated", gone_out)
-        if t.run_compare:
-            self._sides[run_id] = ctx.agent_id
         self._resume_held(ctx)  # (Fix it - the kept work's copy is this turn's)
         return ctx, cid
 
@@ -2011,18 +1979,7 @@ class AgentRunner(
             instructions = f"{instructions}\n\n{plan}".strip()
         if part_gone:
             instructions = f"{instructions}\n\n{PART_GONE.format(part=quoted(part_gone))}"
-        if run.compare_id:
-            lead_tools = [tool for tool in lead_tools if tool not in NOT_IN_A_SIDE]
         return lead, lead_tools, instructions, planning
-
-    async def _side_aside(self, ctx: Ctx, compare_id: str) -> None:
-        """A side of a comparison is over: its work set aside for the user's pick."""
-        found = await self._look_aside(ctx.agent_id)
-        # Not once both were thrown away meanwhile (nothing awaited since the look).
-        with self._factory() as session:
-            still = session.get_one(Compare, compare_id).status == "open"
-        if still:
-            self._set_aside(ctx.agent_id, found=found)
 
     async def _lead_taken(
         self, run_id: str, cid: str, t: _LeadTurn, ctx: Ctx, status: str, error: str | None
@@ -2044,8 +2001,6 @@ class AgentRunner(
             with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
                 if said := self._teams_not_opened(ctx):
                     self._koloni_line(cid, run_id, said)
-        if t.run_compare and status in ("completed", "failed"):
-            await self._side_aside(ctx, t.run_compare)
         await to_its_end(self._away_branch_end(ctx, status))  # (a job's, before it is kept)
         own = run_id in self._branch_runs or run_id in self._resumed  # (the Lead's own copy)
         if own and run_id in self._held_back:  # (never merged, nor taken in)
@@ -2086,7 +2041,7 @@ class AgentRunner(
         """The end of `execute`'s turn: put on record, then what is done after it."""
         # What the turn fixed and wrote in docs/, offered for the Project notes.
         # (Not a job's: its work waits aside for the morning, not in the project.)
-        if status == "completed" and not t.planning and not t.run_compare and not t.job and t.root:
+        if status == "completed" and not t.planning and not t.job and t.root:
             try:
                 self._offer_notes(ctx)
             except Exception as exc:  # (it fails nothing of the turn)
@@ -2106,10 +2061,10 @@ class AgentRunner(
             if full and t.idle is not None:
                 error = f"{error}{SUMMARISED_FOR_NEXT}"
         # What was checked at its end, under the answer (a night's job's too).
-        self._say_checked(cid, run_id, bool(t.root) and not (t.planning or t.run_compare), status)
+        self._say_checked(cid, run_id, bool(t.root) and not t.planning, status)
         # Where its work is, under the answer - before the turn is over, its copies kept.
-        # (Not of a plan, nor a side of a comparison or a night's job: their work waits aside.)
-        self._say_landed(cid, run_id, bool(t.root) and not (t.planning or t.run_compare or t.job))
+        # (Not of a plan, nor a night's job: its work waits aside.)
+        self._say_landed(cid, run_id, bool(t.root) and not (t.planning or t.job))
         reviewed = self._finish(run_id, cid, status, error)
         # After its end: a Stop meanwhile leaves nothing of the turn unfinished.
         try:
@@ -2120,10 +2075,7 @@ class AgentRunner(
             # After its end, which the user has seen by now: nothing waits for this.
             for task_id in reviewed:
                 await self._assess(ctx, task_id)
-            # (A side of a comparison has found nothing that stands: what it found goes
-            # into no journal the other side reads. The chosen one's is noted at the
-            # choice: `note_chosen`.)
-            if not (t.run_compare or run_id in self._closes_story):
+            if run_id not in self._closes_story:
                 await self._note_what_it_found(ctx)
                 # The Scout, once the turn has let go of everything (`_po_later`) - a To-do task's
                 # too; a night's job's waits for the user, undecided.
