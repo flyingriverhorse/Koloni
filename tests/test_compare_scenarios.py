@@ -20,8 +20,11 @@ import time
 
 import pytest
 
+from app.api.conversations import new_turn
 from app.config import load_settings
+from app.db.models import Compare, Provider
 from app.main import create_app
+from app.todo import topics
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import write
@@ -73,12 +76,38 @@ def compared(client, project_dir, providers, content="make greeting.txt"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
-    sides = [{"provider_id": p["id"]} for p in providers]
-    started = client.post(
-        f"/api/conversations/{cid}/compare", json={"content": content, "sides": sides}
-    )
-    assert started.status_code == 201, started.text
-    return cid, started.json()
+    return cid, seeded(client, cid, providers, content)
+
+
+def seeded(client, cid, providers, content, topic_id=None, new_topic=False):
+    """A comparison as the gone start route made one (none is started from the page any more:
+    the old chats' still run, are read and decided): its two sides queued one after the other."""
+    app = client.app.state
+    with app.session_factory() as session:
+        topic, _new = topics.for_message(session, cid, content, topic_id, new_topic)
+        compare = Compare(conversation_id=cid, sides=[])
+        session.add(compare)
+        session.flush()
+        sides, running = [], []
+        for provider in providers:
+            run, _message = new_turn(
+                session,
+                cid,
+                topic.id,
+                content,
+                compare_id=compare.id,
+                model_id=session.get_one(Provider, provider["id"]).default_model,
+            )
+            running += [run.id] if run.status == "running" else []
+            sides.append(
+                {"provider_id": provider["id"], "model_id": run.model_id, "run_id": run.id}
+            )
+        compare.sides = sides
+        session.commit()
+        compare_id = compare.id
+    for run_id in running:
+        client.portal.call(lambda one=run_id: [app.runner.start(one)])  # (not awaited: it runs on)
+    return {"compare_id": compare_id, "run_ids": [s["run_id"] for s in sides]}
 
 
 def ready(client, compare_id, timeout=10.0):
@@ -132,24 +161,19 @@ def test_discarded_both_leave_nothing(two, project_dir):
     assert client.get(f"/api/compares/{started['compare_id']}").json()["status"] == "discarded"
 
 
-def test_a_comparison_is_started_and_decided_only_from_the_apps_own_page(two, project_dir):
+def test_starting_a_comparison_is_gone_and_an_old_one_is_decided_only_from_the_apps_own_page(
+    two, project_dir
+):
     client, providers = two([text("a")], [text("b")])
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    cid, started = compared(client, project_dir, providers)
     sides = [{"provider_id": p["id"]} for p in providers]
-    url = f"/api/conversations/{cid}/compare"
-    assert (
-        client.post(
-            url,
-            json={"content": "x", "sides": sides},
-            headers={"Origin": "http://elsewhere.example"},
-        ).status_code
-        == 403
-    )
-    assert client.post(url, json={"content": "x", "sides": sides[:1]}).status_code == 422
-    assert (
-        client.post(
-            url, json={"content": "x", "sides": [*sides[:1], {"provider_id": "nope"}]}
-        ).status_code
-        == 422
-    )
+    # Nobody starts one any more: a message's Candidates try a task several ways instead.
+    gone = client.post(f"/api/conversations/{cid}/compare", json={"content": "x", "sides": sides})
+    assert gone.status_code in (404, 405), gone.text
+    seen = ready(client, started["compare_id"])
+    elsewhere = {"Origin": "http://elsewhere.example"}
+    url = f"/api/compares/{started['compare_id']}"
+    chosen = {"run_id": seen["sides"][0]["run_id"]}
+    assert client.post(f"{url}/choose", json=chosen, headers=elsewhere).status_code == 403
+    assert client.post(f"{url}/discard", headers=elsewhere).status_code == 403
+    assert client.post(f"{url}/choose", json=chosen).status_code == 200

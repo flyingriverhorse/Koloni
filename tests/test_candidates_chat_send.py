@@ -1,0 +1,113 @@
+"""A message's wish for candidates at send (`post_message`): it fans out agent runs, so it is taken
+only from the app's own page, never read from the message's text, and refused - before anything is
+written - where it cannot run. The turn holds it (`Run.teams`); it is never planned first."""
+
+from sqlalchemy import func, select
+
+from app.db.models import Message, Role, Run
+from app.teams import candidates_chat
+from tests.keyed import NO_ORIGIN
+from tests.test_candidates_chat import OWN, chat, held, send, sent
+from tests.test_chat_flow import text
+
+WISH = {"kind": "candidates", "most": None}
+
+
+def counted(client):
+    """How many turns and messages there are: nothing is written by a refused message."""
+    with client.app.state.runner._factory() as session:
+        return session.scalar(select(func.count(Run.id))), session.scalar(
+            select(func.count(Message.id))
+        )
+
+
+def test_the_wish_needs_the_apps_own_page(make_client, project_dir):
+    client, _model = make_client({"Lead": [text("done")]})
+    cid = chat(client, project_dir, mode="ask")
+    before = counted(client)
+    for headers in (NO_ORIGIN, {"Origin": "http://evil.example"}):
+        refused = send(client, cid, wish=WISH, headers=headers)
+        assert refused.status_code == 403, (headers, refused.text)
+    assert counted(client) == before
+    # The same message without the wish is taken at Ask from no page (as any is).
+    assert send(client, cid, headers=NO_ORIGIN).status_code == 201
+
+
+def test_refused_without_a_folder_with_now_or_an_orchestrator_that_opens_no_agents(
+    make_client, project_dir
+):
+    client, _model = make_client({"Lead": [text("done")] * 3})
+    plain = client.post("/api/conversations", json={}, headers=OWN).json()["id"]
+    cid = chat(client, project_dir)
+    before = counted(client)
+    no_folder = send(client, plain, wish=WISH)
+    assert (no_folder.status_code, no_folder.json()["detail"]) == (
+        422,
+        candidates_chat.NEEDS_A_FOLDER,
+    )
+    now = send(client, cid, wish=WISH, now=True)
+    assert (now.status_code, now.json()["detail"]) == (422, candidates_chat.NOT_NOW)
+    with client.app.state.runner._factory() as session:
+        lead = session.scalars(select(Role).where(Role.name == "Lead")).one()
+        lead.tools = [tool for tool in lead.tools if tool != "spawn_agent"]
+        session.commit()
+    no_spawn = send(client, cid, wish=WISH)
+    assert (no_spawn.status_code, no_spawn.json()["detail"]) == (422, candidates_chat.NO_SPAWN)
+    assert counted(client) == before
+
+
+def test_a_number_above_settings_at_most_is_refused_at_send(make_client, wait_run, project_dir):
+    client, _model = make_client({"Lead": [text("done")] * 6})
+    cid = chat(client, project_dir)
+    above = send(client, cid, wish={"kind": "candidates", "most": 4})
+    assert (above.status_code, above.json()["detail"]) == (
+        422,
+        "You asked for 4: Settings › Limits and money allows 3 - change it there",
+    )
+    for wrong in (1, 6, "3", True, 3.5):  # (the field's own bounds: 2 to 5, a whole number)
+        assert send(client, cid, wish={"kind": "candidates", "most": wrong}).status_code == 422
+    assert send(client, cid, wish={"kind": "other", "most": None}).status_code == 422
+    assert send(client, cid, wish={"kind": "evolve", "most": 2, "role": "Coder"}).status_code == 422
+    assert (
+        client.patch("/api/settings", json={"candidates_most": 5}, headers=OWN).status_code == 200
+    )
+    run_id = sent(client, cid, wish={"kind": "candidates", "most": 4})
+    wait_run(client, cid, run_id)
+    assert held(client, run_id)["wish"] == {"kind": "candidates", "most": 4}
+
+
+def test_the_turn_holds_the_wish_and_the_page_sees_it_waiting(make_client, wait_run, project_dir):
+    client, _model = make_client({"Lead": [text("done")] * 3})
+    cid = chat(client, project_dir)
+    posted = send(client, cid, "/evolve make it fast", {"kind": "evolve", "most": 2})
+    assert posted.status_code == 201, posted.text
+    run = posted.json()["run"]
+    (entry,) = run["teams"]
+    assert entry["team_id"] == candidates_chat.CANDIDATES_TEAM
+    assert (entry["state"]["status"], entry["state"]["team"]) == ("waiting", "Evolve")
+    assert "wish" not in entry  # (the page is given what it draws: `ChatTeamOut`)
+    wait_run(client, cid, run["id"])
+    assert held(client, run["id"])["wish"] == {"kind": "evolve", "most": 2}
+    # The message reads as typed: nothing of the wish is put in its words.
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [m["content"] for m in snap["messages"] if m["role"] == "user"] == [
+        "/evolve make it fast"
+    ]
+
+
+def test_a_plan_first_chat_does_not_plan_it(make_client, wait_run, project_dir):
+    client, _model = make_client({"Lead": [text("done")] * 3})
+    cid = chat(client, project_dir, plan_first=True)
+    posted = send(client, cid, wish=WISH)
+    assert posted.status_code == 201, posted.text
+    assert posted.json()["run"]["plan_turn"] is False
+    plain = send(client, cid, "plan this")
+    assert plain.json()["run"]["plan_turn"] is True  # (a message with no wish is, as ever)
+
+
+def test_candidates_and_evolve_are_reserved_command_names(make_client):
+    client, _model = make_client({})
+    for name in ("candidates", "Evolve", "CANDIDATES"):
+        made = client.post("/api/own-commands", json={"name": name, "template": "t"}, headers=OWN)
+        assert made.status_code == 422, made.text
+        assert made.json()["detail"] == f"/{name} is the message box's own command"

@@ -451,16 +451,9 @@ def test_a_plain_chat_is_held_by_koloni_s_budget_and_by_a_providers_limit(
     assert held.status_code == 409 and f"over {local['name']}'s limit" in held.json()["detail"]
 
 
-def test_a_comparison_or_a_view_in_a_plain_chat_is_refused(make_client):
+def test_a_view_in_a_plain_chat_is_refused(make_client):
     client, _ = make_client([])
     cid = plain(client)
-    local = client.get("/api/providers").json()[0]["id"]
-    compare = client.post(
-        f"/api/conversations/{cid}/compare",
-        headers=OWN,
-        json={"content": "x", "sides": [{"provider_id": local}, {"provider_id": local}]},
-    )
-    assert compare.status_code == 409 and "folder" in compare.json()["detail"], compare.text
     assert client.get(f"/api/conversations/{cid}/views", headers=OWN).status_code == 404
 
 

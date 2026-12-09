@@ -717,11 +717,9 @@ test('a chat raised elsewhere, this page not told: the message carries the level
   expect(posted).toEqual([])
 })
 
-test('a comparison carries the level the box shows; a decision on a turn carries it only where that turn is the open chat’s', async () => {
+test('a decision on a turn carries the level the box shows only where that turn is the open chat’s', async () => {
   chatAt('A', 'auto_edit')
   await open('A')
-  await act(() => useApp.getState().compare('do it', { provider_id: 'p1', model_id: null }))
-  expect(asked.find(([request]) => request === 'POST /api/conversations/A/compare')?.[1]?.shown_level).toBe('auto_edit')
   act(() => useApp.setState(s => ({ conv: s.conv && { ...s.conv, runs: [{ id: 'r' } as Run] } })))
   await act(() => useApp.getState().decidePlan('r', 'approve'))
   await act(() => useApp.getState().decidePlan('elsewhere', 'approve'))

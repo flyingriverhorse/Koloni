@@ -969,8 +969,12 @@ export const headOf = (frame: Rect): Rect => ({
   height: TEAM_HEAD,
 })
 
-/** What a frame's own line goes round besides its cards: its header, and its outline - thin, just outside it (B-97). */
-export const wallsOf = (f: Rect): Rect[] => [
+/**
+ * What a frame's own line goes round besides its cards: its header, and its outline - thin, just outside it (B-97) -; and, `foot`
+ * high, the foot a finished frame writes its done line in (9 Dec: a line ran 4 px over its rule), with no lanes of its own.
+ */
+export const wallsOf = (f: Rect, foot = 0): Box[] => [
+  ...(foot ? [{ x: f.x, y: f.y + f.height - foot, width: f.width, height: foot, quiet: true }] : []),
   headOf(f),
   { x: f.x - EDGE, y: f.y - EDGE, width: f.width + 2 * EDGE, height: EDGE },
   { x: f.x - EDGE, y: f.y + f.height, width: f.width + 2 * EDGE, height: EDGE },
@@ -1024,12 +1028,23 @@ export function laneLine(s: Rect, t: Rect, door: boolean, boxes: Rect[]): Point[
   const from = door ? { x: s.x, y: s.y + 38, width: 0, height: 0 } : s
   const sides: Side[] | undefined = door ? ['right'] : undefined
   return (
-    route(from, t, others, PORT, out ? ['foot'] : sides, into ? ['top'] : undefined) ??
+    route(from, t, others, PORT, out ? ['foot'] : sides, wayIn(s, t, others, into)) ??
     route(from, t, others, PORT, sides)
   )
 }
 
-const same = (a: Point & Partial<Size>, b: Point & Partial<Size>) =>
+/**
+ * Where a frame's line routed round comes into `t`: one under another card of its column (a round's candidates past its first
+ * row) by its side, from the gap down the row - its top is under the card over it, whose own line leaves from below (the
+ * review's four candidates, 9 Dec); one `beside` another in its row from above; else any side.
+ */
+function wayIn(s: Rect, t: Rect, others: Rect[], beside: boolean): Side[] | undefined {
+  if (stacked(s, t) && others.some(o => stacked(o, t) && o.y >= s.y + s.height && o.y + o.height <= t.y))
+    return ['left', 'right']
+  return beside ? ['top'] : undefined
+}
+
+export const same = (a: Point & Partial<Size>, b: Point & Partial<Size>) =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 
 /**
@@ -1072,15 +1087,15 @@ export function crossTalk(
 
 const len = ([p, q]: readonly [Point, Point]) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y)
 /** How far a line keeps from a box, and goes straight out of one before it turns; two talk lines across lie this far apart. */
-const PORT = 12
+export const PORT = 12
 const TALK_STEP = 8
 /** A frame's edge, as thin as a box: a line across between two frames leaves and comes in by a side, not by its top or foot. */
 const EDGE = 2
 /** What a turn costs a line, as so much length: few turns, a line easy to follow. */
 const BEND = 40
 
-type Side = 'right' | 'left' | 'top' | 'foot'
-const SIDES: Side[] = ['right', 'left', 'top', 'foot']
+export type Side = 'right' | 'left' | 'top' | 'foot'
+export const SIDES: Side[] = ['right', 'left', 'top', 'foot']
 const OUT: Record<Side, Point> = {
   right: { x: 1, y: 0 },
   left: { x: -1, y: 0 },
@@ -1092,39 +1107,54 @@ const port = (b: Rect, side: Side): Point => ({
   y: side === 'top' ? b.y : side === 'foot' ? b.y + b.height : b.y + b.height / 2,
 })
 
+/** A box a line goes round; `quiet`, one that leaves no lanes of its own (a frame's foot, where its done line is written). */
+export type Box = Rect & { quiet?: boolean }
+
 /**
  * A square line from a side of `from` to a side of `to` that crosses none of `boxes`, keeping `gap` from them: the
  * shortest, a turn counted as BEND more, over the lanes each box's sides leave (a small grid; Dijkstra). Null: none.
- * `sides`, `into`: where it may leave `from` and come into `to` - any side where not said.
+ * `sides`, `into`: where it may leave `from` and come into `to` - any side where not said. Where that way runs along a box
+ * closer than half a gap (9 Dec: 2 px over a card, in the strip under a round's line), it is looked for again with the lanes
+ * of such strips down their middle - and only then: a way that was clear stays as it was.
  */
 export function route(
   from: Rect,
   to: Rect,
-  boxes: Rect[],
+  boxes: Box[],
   gap = PORT,
   sides: Side[] = SIDES,
   into: Side[] = SIDES,
 ): Point[] | null {
-  const stub = (b: Rect, side: Side) => ({
-    x: port(b, side).x + OUT[side].x * gap,
-    y: port(b, side).y + OUT[side].y * gap,
-  })
-  const free = (p: Point, q: Point) => !crosses({ x1: p.x, y1: p.y, x2: q.x, y2: q.y }, [...boxes, from, to])
+  const way = search({ from, to, boxes, gap, sides, into, middles: false })
+  if (!way || !way.slice(1).some((q, k) => hugs(way[k], q, [...boxes, from, to], gap))) return way
+  return search({ from, to, boxes, gap, sides, into, middles: true }) ?? way
+}
+
+type Search = { from: Rect; to: Rect; boxes: Box[]; gap: number; sides: Side[]; into: Side[]; middles: boolean }
+
+/** `route`'s search: the lanes by `laneBy` with `middles` (and a leg along a box then costs a turn more), else `gap` out. */
+function search({ from, to, boxes, gap, sides, into, middles }: Search): Point[] | null {
+  const all = [...boxes, from, to]
+  // (With `middles`, out of a side into a narrow strip only to its middle: 9 Dec, a candidate's foot 4 px over the frame's foot.)
+  const stub = (b: Rect, side: Side) => {
+    const p = port(b, side)
+    if (!middles) return { x: p.x + OUT[side].x * gap, y: p.y + OUT[side].y * gap }
+    const [before, after] = laneBy(b, all, gap, OUT[side].x ? 'x' : 'y')
+    const at = OUT[side].x + OUT[side].y > 0 ? after : before
+    return OUT[side].x ? { x: at, y: p.y } : { x: p.x, y: at }
+  }
+  const free = (p: Point, q: Point) => !crosses({ x1: p.x, y1: p.y, x2: q.x, y2: q.y }, all)
   const starts = sides.filter(side => free(port(from, side), stub(from, side)))
   const ends = into.filter(side => free(stub(to, side), port(to, side)))
-  const lanes = (tips: number[], edges: (b: Rect) => number[]) =>
-    [...new Set([...tips, ...boxes.flatMap(edges)])].sort((p, q) => p - q)
   const tips = [...starts.map(s => stub(from, s)), ...ends.map(s => stub(to, s))]
-  const grid = new Grid(
-    lanes(
-      tips.map(p => p.x),
-      b => [b.x - gap, b.x + b.width + gap],
-    ),
-    lanes(
-      tips.map(p => p.y),
-      b => [b.y - gap, b.y + b.height + gap],
-    ),
-  )
+  const lanes = (axis: 'x' | 'y') =>
+    [
+      ...new Set([
+        ...tips.map(p => p[axis]),
+        ...boxes.filter(b => !b.quiet).flatMap(b => (middles ? laneBy(b, all, gap, axis) : laneOut(b, gap, axis))),
+      ]),
+    ].sort((p, q) => p - q)
+  const grid = new Grid(lanes('x'), lanes('y'))
   for (const side of starts) grid.push(grid.keyOf(stub(from, side), SIDES.indexOf(side)), 0)
   for (let next = grid.pop(); next; next = grid.pop()) {
     const state = grid.at(next.k)
@@ -1141,10 +1171,52 @@ export function route(
         port(to, end),
       ])
     }
-    for (const { k, q, n } of grid.around(state))
-      if (free(p, q)) grid.push(k, next.c + Math.abs(q.x - p.x) + Math.abs(q.y - p.y) + (n === d ? 0 : BEND), next.k)
+    for (const { k, q, n } of grid.around(state)) {
+      if (!free(p, q)) continue
+      const along = middles && hugs(p, q, all, gap) ? BEND : 0
+      grid.push(k, next.c + Math.abs(q.x - p.x) + Math.abs(q.y - p.y) + (n === d ? 0 : BEND) + along, next.k)
+    }
   }
   return null
+}
+
+/** The lanes either side of a box along `axis`, `gap` out. */
+const laneOut = (b: Rect, gap: number, axis: 'x' | 'y') =>
+  axis === 'x' ? [b.x - gap, b.x + b.width + gap] : [b.y - gap, b.y + b.height + gap]
+
+/** Whether a leg runs along a box closer than half a gap: it reads as the box's edge. */
+function hugs(p: Point, q: Point, boxes: Rect[], gap: number): boolean {
+  const near = (v: number, lo: number, hi: number) => (v < lo && lo - v < gap / 2) || (v > hi && v - hi < gap / 2)
+  const flat = p.y === q.y
+  const [a, b, at] = flat
+    ? [Math.min(p.x, q.x), Math.max(p.x, q.x), p.y]
+    : [Math.min(p.y, q.y), Math.max(p.y, q.y), p.x]
+  return boxes.some(box =>
+    flat
+      ? a < box.x + box.width && b > box.x && near(at, box.y, box.y + box.height)
+      : a < box.y + box.height && b > box.y && near(at, box.x, box.x + box.width),
+  )
+}
+
+/**
+ * The lanes either side of a box along `axis`, `gap` out - or, where another box (not a frame's thin wall) faces it across a
+ * strip narrower than two gaps (a round's line and the cards 14 px under it), down the strip's middle.
+ */
+function laneBy(b: Rect, all: Rect[], gap: number, axis: 'x' | 'y'): number[] {
+  const [at, size, across, span] =
+    axis === 'y' ? (['y', 'height', 'x', 'width'] as const) : (['x', 'width', 'y', 'height'] as const)
+  const facing = all.filter(
+    o => Math.min(o.width, o.height) > EDGE && o[across] < b[across] + b[span] && b[across] < o[across] + o[span],
+  )
+  const end = b[at] + b[size]
+  // (A strip of under half a gap is no lane: a line in it would run along both edges.)
+  const narrow = (width: number) => width >= gap / 2 && width < 2 * gap
+  const next = facing.map(o => o[at] - end).filter(narrow)
+  const before = facing.map(o => b[at] - o[at] - o[size]).filter(narrow)
+  return [
+    before.length ? b[at] - Math.min(...before) / 2 : b[at] - gap,
+    next.length ? end + Math.min(...next) / 2 : end + gap,
+  ]
 }
 
 /** Come in straight: the last leg goes in the way it comes - the way out of the side it comes in at, turned round. */

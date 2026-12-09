@@ -28,7 +28,7 @@ says why under it - **Queued:** and one of:
 |---|---|
 | the turn was ending | the Orchestrator had given its last answer |
 | this turn takes no message now (a plan turn) | the turn writes a plan ([Plan first](plan-first.md)) |
-| this turn takes no message now (a comparison) | the turn is one side of a [comparison](compare.md) |
+| this turn takes no message now (a comparison) | the turn is one side of a comparison an old chat still runs ([Compare is gone](candidates.md#compare-is-gone)) |
 | this turn takes no message now (a To-do task's turn) | the turn works on a To-do task |
 | this turn takes no message now (a job while you were away) | a ☾ Away job's turn |
 | this turn takes no message now (not one you started) | the turn was not started from your own page |

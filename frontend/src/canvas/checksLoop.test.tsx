@@ -168,10 +168,16 @@ test('the sketched turn: KOLONİ’s looks and the fixes it sent back are one lo
   expect(agents).toEqual(['agent:r', 'agent:c1', 'agent:c2', 'agent:c3'])
   for (const id of loop.agents)
     expect(graph.edges.some(e => e.source === `agent:${id}` || e.target === `agent:${id}`)).toBe(false)
-  // One arrow into the box from the Orchestrator's work - its middle Coder -; no long line down past them, no round's line back.
-  expect(graph.edges.filter(e => e.source.startsWith('checks:') || e.target.startsWith('checks:'))).toEqual([
-    { id: 'agent:c2>checks:r', source: 'agent:c2', target: 'checks:r', active: false },
-  ])
+  // An arrow into the box from the Orchestrator's work - each of its Coders, none of whose files are known (the owner's, 9 Dec:
+  // joined to what it checked) -; no long line down past them, no round's line back.
+  expect(graph.edges.filter(e => e.source.startsWith('checks:') || e.target.startsWith('checks:'))).toEqual(
+    ['c1', 'c2', 'c3'].map(id => ({
+      id: `agent:${id}>checks:r`,
+      source: `agent:${id}`,
+      target: 'checks:r',
+      active: false,
+    })),
+  )
 })
 
 test('round by round: who looked and what each said, the first blocking finding, who fixed it with how many files; why the last stopped', () => {

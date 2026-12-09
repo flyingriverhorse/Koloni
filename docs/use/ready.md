@@ -212,7 +212,9 @@ These have a grey edge. Nothing waits on them.
 
 - When a turn ends or you stop it, its open questions are cancelled, and commands, changes and web
   requests you did not decide are rejected. A recipe's working copy is kept, and waits under **Ready to
-  take in**. An agent on a branch keeps its work committed there. See
+  take in**. So does a candidate's own copy that no pick brought on (one that failed, or each one after
+  **Stop** on the pick card): a later turn never takes one of them in for you, not even at Full auto
+  ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
   [When an agent stops](workspace.md#when-an-agent-stops).
 - Under the Orchestrator's last answer of a turn that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Not in

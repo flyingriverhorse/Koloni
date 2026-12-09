@@ -1388,7 +1388,7 @@ test('tuval-kontrol-dongusu: in a recipe’s turn the loop of KOLONİ’s looks 
   }
 })
 
-test('the Checks node stands a row’s gap under the Orchestrator, below its checked strip; its line straight down', () => {
+test('the Checks node stands a row’s gap under the Orchestrator, below its checked strip; its arrow straight down from it', () => {
   // (The strip made the Orchestrator's box taller than the layout's: the Checks node touched it - 0.1.6's pictures.)
   const rows = [
     {
@@ -1410,7 +1410,8 @@ test('the Checks node stands a row’s gap under the Orchestrator, below its che
   const box = positions['checks:r']
   expect(box.x).toBe(lead.x)
   expect(box.y).toBeGreaterThanOrEqual(lead.y + lead.height + ROW_GAP)
+  // (The owner's, 9 Dec: what it checked - the Orchestrator's own work - joined to it as a recipe's last pass is, no dotted spine.)
   expect(g.edges.filter(e => e.target === 'checks:r')).toEqual([
-    expect.objectContaining({ source: 'agent:r', plan: true }),
+    { id: 'agent:r>checks:r', source: 'agent:r', target: 'checks:r', active: false },
   ])
 })

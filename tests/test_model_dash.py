@@ -118,25 +118,6 @@ def test_a_roles_model_and_its_preferred_list_refuse_it(make_client, name):
         assert patched.status_code == 422 and SAYS in patched.json()["detail"], patched.text
 
 
-@pytest.mark.parametrize("name", BAD)
-def test_a_compare_side_refuses_it(two, project_dir, name):  # noqa: F811
-    client, providers = two([], [])
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    refused = client.post(
-        f"/api/conversations/{cid}/compare",
-        json={
-            "content": "x",
-            "sides": [
-                {"provider_id": providers[0]["id"]},
-                {"provider_id": providers[1]["id"], "model_id": name},
-            ],
-        },
-    )
-    assert refused.status_code == 422 and SAYS in refused.json()["detail"], refused.text
-    assert client.get(f"/api/conversations/{cid}").json()["runs"] == []
-
-
 def test_a_name_a_server_lists_or_models_dev_carries_is_not_stored():
     rows, _ = catalog.fill("openai_compat", [], ["-x", "--flag", "fine-1"], {})
     assert [row["name"] for row in rows] == ["fine-1"]

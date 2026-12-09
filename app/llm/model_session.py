@@ -10,6 +10,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -793,6 +794,24 @@ def copilot_error(data: dict) -> str | None:
     return f"{said or 'its context is full'} (context_limit)"
 
 
+# Copilot refusing a model its account does not have, seen live: as its session is made natively
+# ('Request session.create failed with message: Model "gpt-5.4-nano" is not available.'), and as
+# its turn starts once made, natively or as a session ('Execution failed: Model "gpt-6-luna" is not
+# available.', CLI 1.0.122) - though the account's own list named it.
+_NOT_ON_ACCOUNT = re.compile(r'(?:^|failed(?: with message)?: )Model "([^"]+)" is not available')
+
+
+def raise_if_not_on_account(said: str, model: str | None, sent: bool = False) -> None:
+    """OwnStop naming the cause where Copilot's words `said` refuse `model` as not on the account
+    (`app.agent.tiers_mixin._refused` switches its row off; nothing asks it again): the model's
+    refusal, not a failure of Copilot's. Nothing for any other words, nor for another model's -
+    one its auto or Fusion routed to - unless `sent`: a refusal of the model KOLONİ sent it (its
+    session.create's), whatever name it spells."""
+    found = _NOT_ON_ACCOUNT.search(said)
+    if found and model and (sent or found[1] == model):
+        raise OwnStop(f"Copilot can't use {model} on your account: pick another model")
+
+
 def _finds(said: dict, key: str) -> bool:
     """Copilot's own tool search (`COPILOT_FINDS`): by its name, and of no MCP server's."""
     return said.get(key) in COPILOT_FINDS and said.get("mcpServerName") is None
@@ -1062,6 +1081,7 @@ class CopilotSessionClient(CliSessionClient):
                 blocks.append({"type": "tool_use", "name": name})
             return [{"type": "assistant", "message": {"content": blocks}}] if blocks else []
         if kind == "session.error":
+            raise_if_not_on_account(str(data.get("message")), self._model)
             return [{"type": "result", "is_error": True, "result": copilot_error(data)}]
         if kind == "result":
             code = event.get("exitCode")

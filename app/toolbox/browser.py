@@ -335,7 +335,7 @@ def _find_js(text: str) -> str:
       el.title, el.alt].map(norm).filter(Boolean);
     const acts = el.matches('button, a, input, select, textarea, label, summary, option, [role]');
     if (words.some(w => w === want) || (acts && words.some(w => w.includes(want)))) {
-      el.scrollIntoView({ block: 'center' });
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
       const r = el.getBoundingClientRect();
       if (r.width || r.height) {
         return JSON.stringify({ x: r.x, y: r.y, width: r.width, height: r.height });
@@ -357,7 +357,7 @@ def _rect_js(selector: str) -> str:
 (function (sel) {
   const el = document.querySelector(sel);
   if (!el) return null;
-  el.scrollIntoView({ block: 'center' });
+  el.scrollIntoView({ block: 'center', behavior: 'instant' });
   const r = el.getBoundingClientRect();
   return JSON.stringify({ x: r.x, y: r.y, width: r.width, height: r.height });
 })("""
@@ -503,7 +503,10 @@ SHOTS_KEPT = 7 * 24 * 3600
 _URL_JS = _tag("url") + "location.href"
 _TITLE_JS = _tag("title") + "document.title"
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
-_SCROLL_JS = _tag("scrolly") + "String(window.scrollY)"
+_SCROLL_JS = _tag("scrolly") + (  # (at the wheel's frame: Chrome moves the window then, measured)
+    "new Promise(r => { requestAnimationFrame(() => r(String(scrollY))); setTimeout(() => r("
+    "scrollY + ' (no frame came in 0.5 s: it may still move)'), 500) })"
+)
 # Whether the page scrolls sideways - wider than its layout's width (a pixel of rounding
 # aside; at a phone's width the window zooms out to what is wider, so not the window's own).
 _WIDE_JS = _tag("wide") + (
@@ -529,14 +532,13 @@ _WIDE_JS = _tag("wide") + (
 # (Tailwind's are oklch). With prefers-color-scheme pinned to light (`Browser.light`), a page
 # whose colour scheme is dark only says so (`scheme`) and its texts are not judged; a page with
 # no root (`noroot`) or no body (`nobody`) is not read, and none past A11Y_NESTED deep is.
-# Frames and shadow roots are counted, not read (`frames`).
-# The page's own named elements shadow a DOM property of their form or of the document
-# (`<input name="parentElement">`, `<img name="body">`): every one is read through its
-# prototype's own getter or method (`get`, `fn`). At most A11Y_LISTED images and controls named
-# (all counted), A11Y_STYLES texts of a colour, background, size and weight (each counted),
-# A11Y_PAINTED drawn elements looked at, A11Y_COMPARED of them whose box meets a text's words'.
-# A name's words and a text's start at their first one: a pretty-printed page's indentation is
-# never part of the A11Y_TEXT characters read.
+# Frames and shadow roots are counted, not read (`frames`). The page's own named elements shadow a
+# DOM property of their form or of the document (`<input name="parentElement">`,
+# `<img name="body">`): every one is read through its prototype's own getter or method (`get`,
+# `fn`). At most A11Y_LISTED images and controls named (all counted), A11Y_STYLES texts of a
+# colour, background, size and weight (each counted), A11Y_PAINTED drawn elements looked at,
+# A11Y_COMPARED of them whose box meets a text's words'. A name's words and a text's start at their
+# first one: a pretty-printed page's indentation is never part of the A11Y_TEXT characters read.
 # shortcut: a text's opacity (its own or an ancestor's), its shadow, an ancestor's ::before or
 # ::after layer, a closed shadow root and the text of a field's value are not looked at.
 MOST_A11Y = 2000
@@ -1023,8 +1025,7 @@ class Browser:
         self.once: set[str] = set()  # (sites the user said yes to on a card, for this browser)
         # Till when the page's own POST may go - a yes on a card for the action that sends it.
         self.posting = 0.0
-        # The last marked screenshot's - where the page was (`_HERE`), and
-        # each mark's centre.
+        # The last marked screenshot's - where the page was (`_HERE`), and each mark's centre.
         self.marked: tuple[str, list[tuple[float, float]]] = ("", [])
         self._refused: list[str] = []
         self.gone = False
@@ -1327,9 +1328,8 @@ class Browser:
         for method, call in self._guarded():
             await self._tell(method, call, child)
         if info.get("type") in ("worker", "shared_worker"):
-            # A worker has no document for the guard to run in: it is run in the worker
-            # before its own script (measured, Chrome 156: a dedicated worker comes here,
-            # waiting).
+            # A worker has no document for the guard to run in: it is run in the worker before its
+            # own script (measured, Chrome 156: a dedicated worker comes here, waiting).
             await self._tell("Runtime.evaluate", {"expression": self._guard()}, child)
         await self._tell("Runtime.runIfWaitingForDebugger", {}, child)
         if info.get("type") == "page" and info.get("targetId") != self._page:
@@ -1390,9 +1390,9 @@ class Browser:
             )
         return found.get("result", {}).get("value")
 
-    async def _world(self, expression: str) -> Any:
+    async def _world(self, expression: str, wait: bool = False) -> Any:
         """An expression's value in a world of KOLONİ's own, where the page's scripts cannot
-        change what it calls; None where it threw."""
+        change what it calls; None where it threw. `wait`: as `_eval`'s."""
         world = await self._call(
             "Page.createIsolatedWorld", {"frameId": self._page, "worldName": "koloni"}
         )
@@ -1402,6 +1402,7 @@ class Browser:
                 "expression": expression,
                 "contextId": world.get("executionContextId"),
                 "returnByValue": True,
+                "awaitPromise": wait,
             },
         )
         return found.get("result", {}).get("value")
@@ -1567,8 +1568,7 @@ class Browser:
             "Input.dispatchMouseEvent",
             {"type": "mouseWheel", "x": WIDTH / 2, "y": HEIGHT / 2, "deltaX": 0, "deltaY": dy},
         )
-        await asyncio.sleep(0.1)
-        return f"scrolled {dy:+.0f}; the page is at y={await self._eval(_SCROLL_JS)}"
+        return f"scrolled {dy:+.0f}; the page is at y={await self._world(_SCROLL_JS, wait=True)}"
 
     async def read(self) -> str:
         """The page's visible text, then an outline of its accessibility tree, within MAX_READ."""

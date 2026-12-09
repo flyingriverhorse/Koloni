@@ -435,7 +435,7 @@ test('with the browser’s storage closed the chat is open at its default width,
   }
 })
 
-test('under the message box: the model, the level and Send; More holds Compare (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
+test('under the message box: the model, the level and Send; More holds Candidates and Evolve (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
   const local = {
     id: 'p1',
     name: 'Local',
@@ -471,7 +471,7 @@ test('under the message box: the model, the level and Send; More holds Compare (
   expect(more).toHaveAttribute('aria-expanded', 'true')
   // (The sub-agents' settings and the rules are the project's, in Settings - tek-ev: a link there.)
   expect(screen.queryByRole('button', { name: 'Sub-agents' })).not.toBeInTheDocument()
-  const names = ['Compare…']
+  const names = ['Candidates', 'Evolve']
   for (const name of names) expect(screen.getByRole('button', { name })).toBeVisible()
   // in that order, all in the one place More opens
   const held = Array.from(document.getElementById(more.getAttribute('aria-controls')!)!.querySelectorAll('button')).map(
@@ -488,29 +488,30 @@ test('under the message box: the model, the level and Send; More holds Compare (
   expect(screen.queryByRole('button', { name: /^Runs without asking/ })).toBeNull()
 })
 
-test('Esc in a panel opened from More closes that panel only; the next one closes More', async () => {
-  const local = {
-    id: 'p1',
-    name: 'Local',
-    kind: 'openai_compat',
-    base_url: 'http://x/v1',
-    default_model: 'm',
-    mode: null,
-  } as Provider
-  useApp.setState({ conv: state, projectId: 'p', providers: [local] })
-  render(<ChatPanel />)
-  const more = screen.getByRole('button', { name: 'More' })
-  await userEvent.click(more)
-  await userEvent.click(screen.getByRole('button', { name: 'Compare…' }))
-  expect(screen.getByRole('form', { name: 'Compare two models' })).toBeInTheDocument()
-  await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('form', { name: 'Compare two models' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Compare…' })).toHaveFocus()
-  await userEvent.keyboard('{Escape}')
-  expect(more).toHaveFocus()
-  expect(screen.getByLabelText('Message')).toBeInTheDocument()
+test('More’s Candidates and Evolve put their command in the box; off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
+  const lead = (tools: string[]) => ({ id: 'Lead', name: 'Lead', tools }) as unknown as Role
+  useApp.setState({ conv: state, projectId: 'p', roles: [lead(['spawn_agent'])] })
+  const { unmount } = render(<ChatPanel />)
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Evolve' }))
+  expect(screen.getByLabelText('Message')).toHaveValue('/evolve ')
+  expect(screen.getByLabelText('Message')).toHaveFocus()
+  unmount()
+  const plainChat = { ...state, conversation: { ...state.conversation, project_id: null } }
+  for (const [conv, roles, why] of [
+    [plainChat, [lead(['spawn_agent'])], 'Candidates need a project folder: each works in a copy of it'],
+    [state, [lead(['read_file'])], 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'],
+  ] as const) {
+    useApp.setState({ conv, roles: [...roles] })
+    const shown = render(<ChatPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    for (const name of ['Candidates', 'Evolve']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+      expect(screen.getByRole('button', { name })).toHaveAttribute('title', why)
+    }
+    shown.unmount()
+  }
 })
-
 test('the number on the closed line is what the Lead and agents said since the chat was last open, not your own; opened, it is gone (spec 38 §2)', async () => {
   // (met closed, what is there counts as read: no number)
   closed()

@@ -105,23 +105,6 @@ def test_no_sub_agent_opens_past_its_providers_limit(team, wait_run, project_dir
     assert {agent["role_name"] for agent in snap["agents"]} == {"Lead"}
 
 
-def test_a_comparison_holds_each_side_to_its_providers_limit(make_client, wait_run, project_dir):
-    client, _model, _pid, cid = began(make_client, project_dir, [text("a", 10, 10), text("b")])
-    run = turn(client, wait_run, cid)
-    beside = other(client, run)
-    body = {
-        "content": "x",
-        "sides": [{"provider_id": local(client)["id"]}, {"provider_id": beside["id"]}],
-    }
-    refused = client.post(f"/api/conversations/{cid}/compare", json=body)
-    assert refused.status_code == 409 and "over Other's limit" in refused.json()["detail"]
-    # The Lead's own provider is under its limit: a message goes on.
-    assert (
-        client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).status_code
-        == 201
-    )
-
-
 def test_the_days_words_hold_the_model_asked_to_its_limit(make_client, wait_run, project_dir):
     client, _model, pid, cid = began(make_client, project_dir, [text("a", 10, 10), text("A day.")])
     run = turn(client, wait_run, cid)

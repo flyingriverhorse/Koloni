@@ -69,6 +69,7 @@ from app.llm.model_session import (
     copilot_counts,
     copilot_error,
     copilot_since,
+    raise_if_not_on_account,
     why_picked,
 )
 from app.llm.raw import feed
@@ -5377,21 +5378,15 @@ class CopilotNativeClient(CodexNativeClient):
             raise broke
         if server.ended:
             raise server.ended
+        # A model its account does not have, refused as its session is made or as its turn starts
+        # (`raise_if_not_on_account`): the model, not the start.
+        # shortcut: this was seen live ~4 min after the start; KOLONİ stops as session.create
+        # answers (no retry, `test_a_model_not_on_the_account_is_named_as_the_cause`), so the
+        # wait is taken to be Copilot's own before it answers - not measured. Time
+        # session.create's request against its answer live; if it is the CLI, a check of the
+        # model before the session (or on the Models page's Check) would say it at once.
+        raise_if_not_on_account(unasked or failure or "", self._model, unasked is not None)
         if unasked is not None:
-            # A model its account does not have is refused as its session is made
-            # ('Request session.create failed with message: Model "gpt-5.4-nano" is not
-            # available.', seen live): the model, not the start.
-            # shortcut: this was seen live ~4 min after the start; KOLONİ stops as session.create
-            # answers (no retry, `test_a_model_not_on_the_account_is_named_as_the_cause`), so the
-            # wait is taken to be Copilot's own before it answers - not measured. Time
-            # session.create's request against its answer live; if it is the CLI, a check of the
-            # model before the session (or on the Models page's Check) would say it at once.
-            if self._model and re.search(
-                r'(?:^|failed with message: )Model "[^"]+" is not available', unasked
-            ):
-                raise OwnStop(
-                    f"Copilot can't use {self._model} on your account: pick another model"
-                )
             # Live (1.0.114, 21 Nov 2026): a routing the plan lacks - 'Auto preference
             # "hydrafusion" is disabled: This tier is not available for the user's Copilot plan.;
             # choose ...' - is the routing's, not the model's (its row stays on: `_refused`).

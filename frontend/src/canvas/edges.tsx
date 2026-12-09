@@ -99,6 +99,7 @@ export function LaneEdge({
   // (From a frame's door, on its left edge: inward.)
   const from = sourcePosition === Position.Left ? Position.Right : sourcePosition
   const across = from === Position.Right && targetPosition === Position.Left
+  const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
   const [path, x, y] = getSmoothStepPath({
     sourceX,
     sourceY,
@@ -108,6 +109,9 @@ export function LaneEdge({
     targetPosition,
     borderRadius: 8,
     ...(across && bendOf(sourceX, targetX, data?.bus)),
+    // (React Flow's 20 px stubs, longer than half the gap between two one over the other - a round's line and the cards 14 px
+    // under it -, stepped back behind both: the bend half way, as `laneLegs` has it.)
+    ...(upDown && { offset: Math.min(20, Math.abs(targetY - sourceY) / 2) }),
   })
   return (
     <>

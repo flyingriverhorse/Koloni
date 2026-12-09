@@ -1,7 +1,8 @@
 # Picking the best of several candidates
 
 Give one job to several agents, score each result, and keep the best. The ready recipe **Evolve** does
-this with three Coders.
+this with three Coders. For one message, write `/candidates` or `/evolve` before it: the Orchestrator picks
+the role and how many ([Candidates from the chat](../use/candidates.md)).
 
 1. **Set a measure command.** [The Project page](../use/project-page.md#tests-and-git) › **Measure command**: a command whose last
    line of output is a number from 0 to 100, for example `python measure.py`. Higher is better.

@@ -84,9 +84,10 @@ and where the backup is.
   [Qoder is no longer supported](models/setup-cli.md#qoder-is-no-longer-supported).
 
 **"Copilot can't use {model} on your account: pick another model"**
-: Or, when Copilot runs as a session: "GitHub Copilot CLI exited with code 1: Error: Model "{model}" from
-  --model flag is not available." KOLONİ's list offers a model that your Copilot account or CLI does
-  not. KOLONİ switches that model off on the Copilot provider's **Models** tab and asks your account
+: Or, when Copilot runs as a session and refuses it as it starts: "GitHub Copilot CLI exited with code 1:
+  Error: Model "{model}" from --model flag is not available." KOLONİ's list offers a model that your
+  Copilot account or CLI does not take - also one your account's own list names, refused as the turn
+  starts. KOLONİ switches that model off on the Copilot provider's **Models** tab and asks your account
   again; pick another model. See [Copilot on your GitHub account](models/copilot.md#models).
 
 **"not on your Copilot plan now: Copilot's own list does not offer it"**

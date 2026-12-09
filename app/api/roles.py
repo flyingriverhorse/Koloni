@@ -61,6 +61,7 @@ from app.shapes.schemas import (
     Tier,
 )
 from app.teams import roles, team
+from app.teams.candidates_chat import CANDIDATES_TEAM
 from app.teams.roles import BUILTIN_ROLES, shown_name
 from app.teams.team import (
     ONLY_IN_THE_PROJECT,
@@ -101,7 +102,7 @@ def clean_expert(role: Role) -> None:
         raise HTTPException(422, str(exc)) from None
 
 
-find_by_name = roles.find_role
+find_by_name = roles.name_taken
 
 
 def _role(session: Session, role_id: str) -> Role:
@@ -311,7 +312,8 @@ def history(days: int = Query(DAYS, ge=1, le=DAYS), session: Session = Depends(g
     ):
         for row in kept or []:
             state = row.get("state")
-            if not state:  # picked, never run
+            # (picked, never run; or a message's Candidates: no team nor recipe of the user's)
+            if not state or row["team_id"] == CANDIDATES_TEAM:
                 continue
             end = TEAM_ENDS.get(state["status"], "running")
             team_name = state.get("team") or named.get(row["team_id"]) or "a team no longer kept"

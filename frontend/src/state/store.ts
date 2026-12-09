@@ -424,6 +424,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
       attachments?: string[]
       save_to_project?: boolean
       now?: boolean
+      candidates?: { kind: 'candidates' | 'evolve'; most: number | null }
     },
     /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
     to?: string,
@@ -432,12 +433,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   attached(attachment: Attachment): void
   /** The ×: a file taken off the next message, with its frames. Throws ApiError. */
   detach(attachmentId: string): Promise<void>
-  /** Send the message to the conversation's model and to `second`, side by side, each in a working copy of its own (slice 54); `where`: its topic and the word to go over the month's budget, as `send`'s. Throws ApiError. */
-  compare(
-    content: string,
-    second: { provider_id: string; model_id: string | null },
-    where?: { topic_id?: string; new_topic?: boolean; over_budget?: boolean },
-  ): Promise<void>
   loadCompare(compareId: string): Promise<Compare>
   /** Take one side's changes into the project (`runId`), or throw both away (null). Throws ApiError. */
   decideCompare(compareId: string, runId: string | null): Promise<Compare>
@@ -1781,17 +1776,6 @@ export const useApp = create<AppStore>()((set, get) => {
       const sent = await sendInto(post, to)
       void refreshConversations()
       return sent.queued_why ?? null
-    },
-
-    async compare(content, second, where = {}) {
-      await sendInto((id, shown_level) => {
-        const chat = get().conv?.conversation
-        // The first side is what a message would run on now: the conversation's model, else the first provider.
-        const first = chat?.provider_id ?? get().providers[0]?.id
-        const sides = [{ provider_id: first, model_id: chat?.provider_id ? chat.model_id : null }, second]
-        return api.post(`/conversations/${id}/compare`, { content, sides, ...where, shown_level })
-      })
-      void refreshConversations()
     },
 
     loadCompare(compareId) {
