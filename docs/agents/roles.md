@@ -147,7 +147,9 @@ Orchestrator or a team lead." Start from:
 - **A copy** of another role: it gets that role's servers, skills and knowledge, but not its teams.
 
 Press **Create role**. An agent can also propose a role while it works; you decide on the
-**Create this role?** card.
+**Create this role?** card. A name is taken where another role's reads the same, whatever its case or a
+look-alike letter - "çevirmen" beside "Çevirmen", "Docſ writer" beside **Docs writer** - for a new role,
+a rename, an agent's proposal and a new team's lead alike: pick another.
 
 ## History
 
