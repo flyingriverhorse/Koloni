@@ -80,8 +80,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    is flagged and it is not". The buttons are the candidates that passed, KOLONİ's pick first, then
    **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
 
-   **At Full auto** there is no card where KOLONİ's pick has no flag: its work goes on, and the step's
-   result in the chat (KOLONİ's word on the card) says who and why. Where every candidate that passed is flagged (or has no
+   **At Full auto** there is no card where KOLONİ's pick has no flag: its work goes on, and the turn's
+   [Checked](checked.md#what-each-line-means) section says who and why (as does the step's result in
+   the chat). Where every candidate that passed is flagged (or has no
    evidence), the card comes all the same, and the Orchestrator answers it with its reason - only one
    of the card's buttons is taken; anything else waits for you.
 
@@ -97,7 +98,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
    later turn never takes one of them in for you, not even at Full auto.
 
-   ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) · Coder 2 (Local): no score (no measure command). Which candidate's work goes on?" with the buttons Coder, Coder 2 and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
+   ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) · Coder 2 (Local): no score (no measure command). KOLONİ's pick: …, because …. Which candidate's work goes on?" with the buttons for the candidates that passed KOLONİ's gate, its pick first, and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
    sends the step back: the candidates are opened again with what you wrote - each answer so is another

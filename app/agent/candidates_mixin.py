@@ -228,6 +228,10 @@ class CandidatesMixin:
         unpicked. Its names are kept for the word (`_pick_names`)."""
         return candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
 
+    def _picked_rows(self: "AgentRunner", run_id: str, drop: bool = False) -> list:
+        """The turn's Checked rows of a pick KOLONİ made with no card (`candidates_pick`)."""
+        return candidates_pick.checked_rows(self, run_id, drop)
+
     def _none_picked(self: "AgentRunner", child: Ctx) -> str:
         """What a pick card with none passed left, done once its row is saved."""
         return candidates_pick.settle(self, child)

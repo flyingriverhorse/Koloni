@@ -8,6 +8,8 @@ for the user (`settle`, once the row is saved)."""
 import contextlib
 from typing import TYPE_CHECKING
 
+from app.checked import proof
+from app.checked.proof import Row
 from app.shapes.schemas import RecipeStep
 from app.teams import candidates, evolve, recipe_run
 from app.toolbox.tools import ToolError
@@ -35,6 +37,9 @@ ROUND_NOTE = (
 )
 HELD = "None passed KOLONİ's gate ({outs}): nothing of theirs went into the project{held}"
 HELD_ONE = " - {name}'s work, with the fewest new failures, is kept for the user at Ready for you"
+# The turn's Checked row where KOLONİ decided with no card (`checked_rows`; names plain).
+CHECKED_PICK = "{step}: {pick} - with no card, at Full auto"
+CHECKED_HELD = "{step}: {held} - with no card, at Full auto"
 
 
 def _unopened(line: str, users: tuple[str, ...]) -> str:
@@ -103,7 +108,7 @@ def card(
     if unmeasured and recipe_run.goes_round(state):
         text += " " + recipe_run.ONE_ROUND
     if chosen is None:
-        return _none_passed(runner, run_id, state, cands, here, text, full, unmeasured)
+        return _none_passed(runner, run_id, state, cands, here, text, full, unmeasured, step.name)
     # (Every one that finished: a word is taken only where it is an option, and `_pick` drops the
     # others' copies - one out of the pick too.)
     runner._pick_names[run_id] = {
@@ -111,6 +116,8 @@ def card(
     }
     won = chosen[0]
     if full and candidates.flagless(won):
+        plain = candidates.pick(_plain(cands))
+        _checked(runner, run_id, CHECKED_PICK.format(step=step.name, pick=plain and plain[1]))
         return text, [won.name]
     return text, [won.name, *(one.name for one in ranked if one is not won), "Stop"]
 
@@ -124,26 +131,33 @@ def _none_passed(
     text: str,
     full: bool,
     unmeasured: bool,
+    step: str,
 ) -> tuple[str, list[str]] | None:
     """None passed the gate: the work kept from a round before goes on, or a next round starts
     from the recipe's copy as it is (no card at any level; the round's copies go: `settle`); else
-    else a card: nothing is taken in blind - `NOTHING_IN` (KOLONİ's word at Full auto, no card),
+    a card: nothing is taken in blind - `NOTHING_IN` (KOLONİ's word at Full auto, no card),
     or Stop (`hold`)."""
     top = state.get("kept_best", {}).get(state["at"])
     outs = "; ".join(candidates.outs(cands))
     # (One that broke before its end keeps its copy for the user, as a pick always left it.)
-    here = [a for a, one in zip(here, cands, strict=True) if one.finished]
+    done = [a for a, one in zip(here, cands, strict=True) if one.finished]
     if top is not None or (not unmeasured and recipe_run.goes_again(state, {})):
         state["picked"] = top["agent"] if top else NO_PICK
         n, recipe = state["rounds"].get(state["at"], 0) + 1, state["recipe"]
         note = ROUND_NOTE.format(head=evolve.ROUND_RESULT, n=n, recipe=recipe, outs=outs)
-        _settling(runner)[run_id] = (here, None, ROUND_ON.format(outs=outs), "" if top else note)
+        _settling(runner)[run_id] = (done, None, ROUND_ON.format(outs=outs), "" if top else note)
         return None
     runner._pick_names[run_id] = {}
     kept = candidates.fewest(cands)
     agent = here[cands.index(kept)] if kept else None
     said = HELD.format(outs=outs, held=HELD_ONE.format(name=kept.name) if kept else "")
-    runner.__dict__.setdefault("_pick_holding", {})[run_id] = (here, agent, said)
+    plain = _plain(cands)
+    row = HELD.format(
+        outs="; ".join(candidates.outs(plain)),
+        held=HELD_ONE.format(name=plain[cands.index(kept)].name) if kept else "",
+    )
+    row = CHECKED_HELD.format(step=step, held=row) if full else ""
+    runner.__dict__.setdefault("_pick_holding", {})[run_id] = (done, agent, said, row)
     return text, [NOTHING_IN] if full else [NOTHING_IN, "Stop"]
 
 
@@ -172,9 +186,12 @@ def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
     row stops, the one with the fewest new failures is held for the user (`_set_aside`) and the
     others' copies go; what its opener is told ("" at any other word: Stop keeps them all, as
     a stopped pick always did)."""
-    here, agent, said = runner.__dict__.get("_pick_holding", {}).pop(child.run_id, ([], None, ""))
+    held = runner.__dict__.get("_pick_holding", {}).pop(child.run_id, ([], None, "", ""))
+    here, agent, said, row = held
     if word != NOTHING_IN or not said:
         return ""
+    if row:  # (KOLONİ's word, no card: said in the turn's Checked section)
+        _checked(runner, child.run_id, row)
 
     def stopped(_row, _team, _lead, state: dict) -> bool:
         if recipe_run.entry_of(state, child.agent_id) is None:
@@ -192,3 +209,23 @@ def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
             runner._seeded.pop(one, None)
             runner._drop_copy(one)
     return f"\n\n{said}."
+
+
+def _plain(cands: list[candidates.Candidate]) -> list[candidates.Candidate]:
+    """`cands` with their names as a Checked row says them (`candidates.plain_name`)."""
+    return [one._replace(name=candidates.plain_name(one.name)) for one in cands]
+
+
+def _checked(runner: "AgentRunner", run_id: str, text: str) -> None:
+    """A row for the turn's Checked section, kept for the run until it is said (`checked_rows`)."""
+    runner.__dict__.setdefault("_pick_checked", {}).setdefault(run_id, []).append(
+        proof.row("candidates", "note", text)
+    )
+
+
+def checked_rows(runner: "AgentRunner", run_id: str, drop: bool = False) -> list[Row]:
+    """The rows `card` and `hold` kept for the turn's Checked section: read each time the section
+    is written (`_say_checked`, again where it is written again), let go with the turn (`drop`:
+    `_forget_turn`)."""
+    held = runner.__dict__.get("_pick_checked", {})
+    return held.pop(run_id, []) if drop else list(held.get(run_id, []))

@@ -559,6 +559,14 @@ def _scored(one: Candidate) -> float:
     return -1.0 if one.score is None else one.score
 
 
+def plain_name(name: str) -> str:
+    """An agent's name as a Checked row says it: its words plain (`PLAIN_NAME`), none reading as
+    orders - else `HELD_BACK`."""
+    words = name.split()
+    plain = all(PLAIN_NAME.fullmatch(word) for word in words) and len(name) <= NAME_CUT
+    return " ".join(words) if words and plain and not injection.scan(name) else HELD_BACK
+
+
 def outs(cands: list[Candidate]) -> list[str]:
     """Each candidate out of the pick, and why (`OUT`)."""
     return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]

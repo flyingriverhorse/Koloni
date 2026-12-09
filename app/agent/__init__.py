@@ -2155,6 +2155,7 @@ class AgentRunner(
         self._answered.discard(run_id)
         self._pick_names.pop(run_id, None)
         self._round_scores.pop(run_id, None)
+        self._picked_rows(run_id, drop=True)  # (a pick's Checked rows: gone with the turn)
         self._measure_yes.pop(run_id, None)
         self._measure_asking.pop(run_id, None)
         self._proofs.pop(run_id, None)

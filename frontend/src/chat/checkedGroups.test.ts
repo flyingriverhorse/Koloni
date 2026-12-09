@@ -113,6 +113,12 @@ test('a group of one row is no fold: the row is drawn as it is', () => {
   ])
 })
 
+test('KOLONİ’s pick made with no card stays in sight, never under Other notes', () => {
+  const picked = row('candidates', 'note', 'Build it: KOLONİ’s pick: Coder 2, because its change is the smaller')
+  const sorted = sortChecked([picked, row('mystery', 'note', 'a'), row('mystery', 'note', 'b')])
+  expect(sorted.top).toEqual([{ row: picked }])
+})
+
 test('a failed row of any kind is never folded, and a test run’s row stays in sight whatever its state', () => {
   const rows = [
     row('ci', 'failed', 'CI file not read: ci.yml does not parse'),
