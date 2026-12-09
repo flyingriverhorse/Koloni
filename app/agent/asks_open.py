@@ -20,9 +20,10 @@ from sqlalchemy import select
 
 from app.db.models import Agent, Message, Question, Run, ToolCall, now
 from app.llm.model_client import ToolCallRequest
-from app.llm.model_native import LET_GO, QUESTIONS
+from app.llm.model_session import LET_GO, LET_GONE, QUESTIONS
 from app.teams.roles import LOOKUP, ORCHESTRATOR
 from app.teams.team import quoted
+from app.toolbox import web
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -34,13 +35,13 @@ log = logging.getLogger("app.agent")
 # for a place outside (`_ask_outside`) - kept only while it does. Never a write's or a command's
 # card: a late yes must not act for a turn that is over.
 HELD = LET_GO
-# What an agent may still call while a question of its own waits for the user: it only reads (and
-# notes for its agents). Anything else - a write, a command, a check, a role, an agent, a request
+# What an agent may still call while a question of its own waits for the user: it only reads.
+# Anything else - a write, a note for its agents, a command, a check, a role, an agent, a request
 # of a model, another question - is refused, a tool added later too.
 WHILE_ASKED = frozenset(
     {
         *("list_dir", "read_file", "search", "recall", "recall_output", LOOKUP, "use_skill"),
-        *("read_notes", "post_note", "read_status", "read_backlog", "read_shared"),
+        *("read_notes", "read_status", "read_backlog", "read_shared"),
         "agents_at_work",
     }
 )
@@ -64,6 +65,10 @@ RESTARTED = (
 RESTARTED_UNREAD = "A question was answered, but KOLONİ restarted before its agent read it: {what}"
 _ASKS = {"ask_user": "question", "ask_folder": "path", "ask_secret": "name", "read_file": "path"}
 _ASKS |= {"list_dir": "path"}
+# shortcut: the note rides on the next result of a call of the agent's - one that runs beside the
+# question without the tool server's turn (a spawn_agent its opener waits for) and ends after the
+# answer, once its CLI's turn is over, hands it to a CLI that is gone, and no restart follows; mark
+# such a note unread again when its step says it outran a call, if that is ever seen.
 # A question call's wait handed on (`held`), by the call's id (unique): its agent's, and it.
 _LATER: dict[str, tuple[str, asyncio.Future]] = {}
 # The notes that carried such an answer, by id (unique).
@@ -114,23 +119,56 @@ async def held(
     while it waits on the user and the turn is not being stopped, its wait goes on (`_later`) and
     nothing of it is closed; else it is closed as `_run_from_cli` closes any call."""
     work = asyncio.ensure_future(runner._run_call(ctx, call_id, request))
+    gone, taken, _claimed = LET_GONE.get() or (None, None, None)  # (`ToolServer._apart`)
     try:
-        return await asyncio.shield(work)
+        if gone is None:
+            return await asyncio.shield(work)
+        letting = asyncio.ensure_future(gone.wait())
+        try:
+            await asyncio.wait({work, letting}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            letting.cancel()
+        if not gone.is_set():
+            return work.result()
+        raise asyncio.CancelledError  # (let go of: decided below, as a cancelled call is)
     except asyncio.CancelledError:
-        task = runner._tasks.get(ctx.run_id)
-        asks = request.name in QUESTIONS or runner.asks_outside(call_id)  # (a read: on its card)
-        if not asks or runner._closing or task is None or task.cancelling() or work.cancelled():
-            work.cancel()
-            with contextlib.suppress(Exception):
-                runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
-            with contextlib.suppress(Exception):
-                runner._at_work_again(ctx)
-            raise
-        later = asyncio.ensure_future(_later(runner, ctx, call_id, request, work))
-        _LATER[call_id] = (ctx.agent_id, later)
-        later.add_done_callback(lambda _done: _LATER.pop(call_id, None))
-        runner._answers_out.setdefault(ctx.agent_id, []).append(later)
+        try:
+            _let_go_of(runner, ctx, call_id, request, work)
+        finally:
+            if taken is not None:
+                taken.set()
         raise
+
+
+def _let_go_of(
+    runner: "AgentRunner", ctx: "Ctx", call_id: str, request: ToolCallRequest, work: asyncio.Future
+) -> None:
+    """`held`: a call its CLI let go of - handed on where it waits on the user and the turn is not
+    being stopped, else closed as `_run_from_cli` closes any call."""
+    task = runner._tasks.get(ctx.run_id)
+    asks = not (ctx.answering or ctx.discussion) and (
+        request.name in QUESTIONS or runner.asks_outside(call_id)  # (a read: on its card)
+    )
+    if not asks or runner._closing or task is None or task.cancelling() or work.cancelled():
+        work.cancel()
+        with contextlib.suppress(Exception):
+            runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
+        with contextlib.suppress(Exception):
+            runner._at_work_again(ctx)
+        return
+    later = asyncio.ensure_future(_later(runner, ctx, call_id, request, work))
+    _LATER[call_id] = (ctx.agent_id, later)
+    later.add_done_callback(lambda _done: _LATER.pop(call_id, None))
+    runner._answers_out.setdefault(ctx.agent_id, []).append(later)
+
+
+def claim() -> None:
+    """Said first as an agent of KOLONİ's takes a call of its CLI: one of `LET_GO` its CLI lets go
+    of is then decided by `held`, not cut with the call (`ToolServer._apart`).
+    shortcut: a call let go of before its agent's first step took it is cut, as ever - a loop's turn
+    at most; hand it on there too if one is ever seen lost."""
+    if (let := LET_GONE.get()) is not None:
+        let[2].set()
 
 
 def let_go(call_ids: Collection[str] = (), agent_id: str | None = None) -> None:
@@ -158,6 +196,8 @@ async def _later(
             runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
         raise
     told = CAME_LATER.format(name=request.name, what=what(request.name, request.arguments))
+    # (A read's result holds names and text from outside: framed as data, as a fetched page is.)
+    said = said if request.name in QUESTIONS else web.framed(said, f"result of your {request.name}")
     told = f"{told}\n\n{said}"
     note = runner._send(
         ctx, runner._ctxs.get(ctx.agent_id, ctx), told, delivered=False, koloni=True

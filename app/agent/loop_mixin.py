@@ -989,6 +989,7 @@ class LoopMixin:
         transcript = _Transcript(self, ctx, held=True, opened=before)
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
+            asks_open.claim()  # (first: a question or read its CLI lets go of: `asks_open.held`)
             self._last_word_over(last)  # (after its last step's word, a call ends it)
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])

@@ -797,7 +797,7 @@ class SpawnMixin:
         question or a read's card, which stays the user's (`asks_open`); meanwhile it only reads."""
         if (refused := asks_open.refused(self, ctx, call_id, request.name)) is not None:
             return "denied", refused
-        if request.name in asks_open.HELD and not (ctx.answering or ctx.discussion):
+        if request.name in asks_open.HELD:  # (in an answer or a discussion: closed if let go)
             return await asks_open.held(self, ctx, call_id, request)
         try:
             return await self._cli_call(ctx, call_id, request)

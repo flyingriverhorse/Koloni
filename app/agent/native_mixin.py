@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, select
 
+from app.agent import asks_open
 from app.agent.cards import (
     _asked_about,
     _changes_nothing,
@@ -798,6 +799,7 @@ class NativeMixin:
         with tools of its own may work. Only with such a result do KOLONİ's notes for the agent
         reach the CLI while it works (`_deliver`); the user's words may also be steered into its
         turn (`_native_work_door`). Raises OwnStop where KOLONİ's own guard stops the agent."""
+        asks_open.claim()  # (first: a question or read its CLI lets go of is KOLONİ's to decide)
         if name == PATCH_MAY_RUN:  # (nor this: Codex's patch run as a command)
             return True, json.dumps(await self._runs_as_patch(ctx, watch, arguments))
         if name == USED_INSIDE:  # (nor this: which sub-agent of its own calls KOLONİ next)

@@ -55,6 +55,7 @@ from app.llm.model_cli import (
 from app.llm.model_client import ModelUnavailable, OwnStop, count_of
 from app.llm.model_session import (
     COPILOT_PREFIX,
+    LET_GO,
     PREFIX,
     SERVER,
     TOOL_WAIT_MS,
@@ -181,11 +182,6 @@ CALLS_OUTLIVED = (
     "KOLONİ: {label} ended its turn before a call of KOLONİ's tools had finished; the turn waits "
     "for that call to end - what it comes to is on the record, not in this answer."
 )
-# What the turn does not wait for: a question, whose answer this turn's CLI would never read. It
-# stays the user's, and its agent is started again with the answer (`app.agent.asks_open`).
-QUESTIONS = frozenset({"ask_user", "ask_folder", "ask_secret"})
-# ...nor a read, which may wait on the user's card for a place outside: both let go of as it ends.
-LET_GO = QUESTIONS | {"read_file", "list_dir", "search"}
 # The most a kept Codex thread may hold before KOLONİ goes on in it no more
 # (`session_cap`), so that KOLONİ's own summary comes before Codex's, which it cannot read:
 # the largest a thread was measured to grow without Codex
