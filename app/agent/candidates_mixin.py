@@ -100,6 +100,13 @@ TIMED_OUT = "timed out"
 NO_VERDICT = "it gave no verdict"
 SLOW_ALONE = "the suite is slow and none is related"
 CHECKS_OFF = "the checks run no tests for this work"
+NO_COMMANDS = "its role runs no command"
+ROUND_TIME = "the round's test time is used up"
+NO_START = "the start could not be rebuilt"
+NO_NAMES = "no plain test names to run again"
+WOULD_ASK = "that run would need a card"
+# The card a candidate's test line runs on where its role runs no command (below Full auto).
+NO_COMMANDS_CARD = "a candidate whose role runs no command: its tests run on this card"
 # A changed file's text is read for its lines up to so many bytes, so many files.
 # shortcut: a file past these is counted, its lines not (`Change.known`); diff in a stream if met.
 TEXT_READ = 256 * 1024
@@ -166,6 +173,7 @@ def _unrun(run: TestRun, why: str | None) -> Ran:
         "counts": None,
         "failed": [],
         "why": why,
+        "narrowed": False,
     }
 
 
@@ -174,11 +182,14 @@ class _Start:
     """A round's runs where its candidates started (`_at_start`): the failing test ids of each
     failed line by its key (`key_of`), the start's runs known so far by their line's key (the row's
     `at_start`: None, not run there), the recipe's copy its throwaway is made of - and that copy,
-    its name, and each line's run there as found (`found`)."""
+    the project and part its throwaway is made from - and that copy, its name, and each line's run
+    there as found (`found`)."""
 
     ids: dict[str, list[str]]
     known: dict[str, Ran | None]
     root: Path
+    folder: Path
+    part: str | None
     place: copies.Copy | None = None
     name: str = ""
     found: dict[str, Ran | None] = field(default_factory=dict)
@@ -521,9 +532,10 @@ class CandidatesMixin:
                 if not moved or await self._changed_nothing(copy):
                     return evidence_of([], [], {}, nothing=True)
                 changes = await asyncio.to_thread(self._changes_of, child, copy, seeded[0], moved)
-                runs = await self._tests_in(child, copy, moved, yes)
+                old = [path for path in moved if seeded[0].get(path) is not None]
+                runs = await self._tests_in(child, copy, moved, old, yes)
                 failed = [one for one in runs if one["state"] == "failed"]
-                start = await self._at_start(child, copy, moved, failed) if failed else {}
+                start = await self._at_start(child, copy, moved, old, failed) if failed else {}
                 return await asyncio.to_thread(evidence_of, changes, runs, start)
         except asyncio.CancelledError:
             raise
@@ -576,27 +588,34 @@ class CandidatesMixin:
         child: Ctx,
         copy: copies.Copy,
         paths: list[str],
+        old: list[str],
         yes: dict[str, set[str]],
         start: "_Start | None" = None,
     ) -> list[Ran]:
         """The evidence step runs only command lines the end check would run for this project,
-        under exactly the permission rule the end check uses for them - it adds no new command, no
-        new unasked run, and no exposure the measure command does not already have (every
-        candidate's code already runs under the measure today).
+        under exactly the permission rule the end check uses for them: it adds no new command, and
+        nothing the candidate's own run of that line could not do, under the end check's own rule -
+        and where the candidate's role runs no command, nothing runs without the user's card.
         The lines: none where the end check would run no test for this work (`proof.checks_of`,
         `proof.needs_tests`: each said "not run"); else the project's test runs for `paths`, the
         candidate's changed files (`_test_runs`, the end check's reader), each narrowed to the
-        tests related to them in its `copy` (`proof_related.related`) only where the end check
-        narrows one - at Full auto, or where it runs unasked (`_related_first`) -, else whole. Of
+        tests related to `old` - those of them there at the start: never by a file the candidate
+        added, so its own new test is not "the related tests" - in its `copy`
+        (`proof_related.related`) only where the end check narrows one - at Full auto, or where it
+        runs unasked (`_related_first`) -, else whole; a narrowed run is said so (`narrowed`). Of
         those, one the end check would not run is not run: the web off and it needs it
-        (`_may_run_tests`), one that ran past a watched turn's wait before (`proof.too_slow`). The
-        rest run in the candidate's `copy` (`_test_now`), asked as the end check asks: no card
-        where it runs unasked (`_runs_unasked`, as its `held.yes`), else on its card, once a turn
-        and folder (`yes`) - again where the copy changed a file the line names (`_measure_once`'s
-        rule). `start`: instead, the failing tests of those of its lines that failed, run again
-        where the round's candidates started, as the end check runs failing tests again on the old
-        code (`failing_before`: the line `proof_before.alone` makes of the run's own, with no card,
-        only where `_may_rerun`) - once a round for each such line (`_Start.known`)."""
+        (`_may_run_tests`), one that ran past a watched turn's wait before (`proof.too_slow`), one
+        that ran past it this round for another candidate (`ROUND_TIME`). The rest run in the
+        candidate's `copy` (`_test_now`), asked as the end check asks: no card where it runs
+        unasked (`_runs_unasked`, as its `held.yes`), else on its card, once a turn and folder
+        (`yes`) - again where the copy changed a file the line names (`_measure_once`'s rule). A
+        candidate whose role has no run_command: below Full auto on a card each run
+        (`NO_COMMANDS_CARD`, as Take in's check asks of a line not the user's), at Full auto not
+        run (`NO_COMMANDS`) - nobody would answer that card. `start`: instead, the failing tests
+        of those of its lines that failed, run again where the round's candidates started, as the
+        end check runs failing tests again on the old code (`failing_before`: the line
+        `proof_before.alone` makes of the run's own, with no card, only where `_may_rerun`) - once
+        a round for each such line (`_Start.known`)."""
         with self._factory() as session:
             project = self._project(session, child.cid)
             if project is None:
@@ -612,11 +631,14 @@ class CandidatesMixin:
         moved = (
             [] if start else await asyncio.to_thread(lambda: [p for p, _k, _s in copy.changes()])
         )
+        full, commands = self._full_auto(child), "run_command" in child.tools
+        round_ = self._candidates_round(child) if start is None else None
+        spent = set((round_[0].get("timed_out") or {}).get(round_[1], [])) if round_ else set()
         for run in [one for one in runs if one.command]:
-            narrow = self._full_auto(child) or self._runs_unasked(child, run)
+            narrow = full or self._runs_unasked(child, run)
             found = (
-                await asyncio.to_thread(proof_related.related, run, paths, copy.root)
-                if narrow
+                await asyncio.to_thread(proof_related.related, run, old, copy.root)
+                if narrow and old
                 else None
             )
             line = found or run
@@ -626,19 +648,29 @@ class CandidatesMixin:
             with self._factory() as session:
                 slow = proof.too_slow(session, project_id, line, proof_mixin.END_WAIT_SECONDS)
             how = self._may_run_tests(child, line)
+            base = key_of(_unrun(run, None))
             if how not in ("run", "ask"):
-                ran.append(_unrun(line, how))
+                made = _unrun(line, how)
             elif slow:
-                ran.append(_unrun(line, SLOW_ALONE if found is None else slow))
+                made = _unrun(line, SLOW_ALONE if found is None else slow)
+            elif base in spent:
+                made = _unrun(line, ROUND_TIME)
+            elif not commands and full:
+                made = _unrun(line, NO_COMMANDS)
             else:
                 once = (
                     None
-                    if evolve.names_one(line.command, moved)
+                    if evolve.names_one(line.command, moved) or not commands
                     else yes.setdefault(line.cwd, set())
                 )
                 if once is not None and self._runs_unasked(child, line):
                     once.add(line.command.strip())
-                ran.append(await self._test_now(child, copy, line, once, True))
+                asked = "" if commands else NO_COMMANDS_CARD
+                made = await self._test_now(child, copy, line, once, True, asked)
+                if made["why"] == TIMED_OUT and round_:  # (the round's others: not again)
+                    spent.add(base)
+                    self._keep_round(child, "timed_out", round_[1], sorted(spent))
+            ran.append({**made, "narrowed": found is not None})
         return ran
 
     async def _start_run(
@@ -648,29 +680,34 @@ class CandidatesMixin:
         candidate's run of it failed: its failing tests that the start has a file of, by the end
         check's own line for them (`proof_before.alone` of `run`'s command; a test whose file the
         start lacks is new) - from `start.known` where this round ran it already, else run in the
-        start's copy (`_start_copy`) where the end check runs one again with no card."""
-        ids = start.ids.get(key_of(_unrun(line, None)))
+        start's copy (`_start_copy`) where the end check runs one again with no card. Where it
+        cannot be (no names, or none plain; a card; no copy), a not-run of why: its failures are
+        not checked against the start - never said new."""
+        mine = key_of(_unrun(line, None))
+        ids = start.ids.get(mine)
         if ids is None:
             return
         place = start.root / run.cwd
-        there = [
-            one
-            for one in ids
-            if proof_before.plain_id(one) and (place / one.split("::", 1)[0]).is_file()
-        ]
+        there = [one for one in ids if (place / one.split("::", 1)[0]).is_file()]
+        if ids and not there:  # (none of them a test the start has: all new, checked)
+            start.found[mine] = {**_unrun(line, None), "state": "passed"}
+            return
         made = proof_before.alone(run.command, there)
-        again = None if made is None else run._replace(command=made)
-        key = "" if again is None else key_of(_unrun(again, None))
-        if again is not None and key not in start.known:
+        if made is None or not all(map(proof_before.plain_id, ids)):
+            start.found[mine] = _unrun(line, NO_NAMES)
+            return
+        again = run._replace(command=made)
+        key = key_of(_unrun(again, None))
+        if key not in start.known:
             how = self._may_run_tests(child, again)
             free = how in ("run", "ask") and self._may_rerun(child, proof_mixin.Proof(), again)
             where = await self._start_copy(child, start) if free else None
             start.known[key] = (
                 await self._test_now(child, where, again, {again.command.strip()}, False)
                 if where is not None
-                else None
+                else _unrun(again, NO_START if free else WOULD_ASK)
             )
-        start.found[key_of(_unrun(line, None))] = start.known.get(key) if key else None
+        start.found[mine] = start.known[key]
 
     async def _test_now(
         self: "AgentRunner",
@@ -679,6 +716,7 @@ class CandidatesMixin:
         run: TestRun,
         once: set[str] | None,
         card: bool,
+        asked: str = "",
     ) -> Ran:
         """One line `_tests_in` gave, run in `where` as the end check runs one (`_run_tests_now`),
         and only from there: KOLONİ's call on the candidate's last answer, aside of the turn's work
@@ -686,7 +724,8 @@ class CandidatesMixin:
         judges a line not the user's (`_tests_judged`); its card the end check's (`card`:
         `_may_use`, `_used`) - asked as `once` says; in KOLONİ's test slot once it may start, with
         its processes (`WORKERS_ENV`) and a watched turn's wait (`END_WAIT_SECONDS`). What it
-        writes in `where` is put back, as the measure's is."""
+        writes in `where` is put back, as the measure's is. `asked`: a reason of KOLONİ's own that
+        puts it on a card at every level (`NO_COMMANDS_CARD`), beside the judge's."""
         with self._factory() as session:
             message_id = session.scalar(
                 select(Message.id)
@@ -729,7 +768,7 @@ class CandidatesMixin:
                 seconds=seconds,
                 where=in_slot,
                 env={WORKERS_ENV: str(workers)},
-                judged=judged,
+                judged=(judged[0] or asked, judged[1], judged[2]),
             )
         except _GateRefused as exc:
             code, output, said, ended = None, "", str(exc), "refused"
@@ -784,12 +823,40 @@ class CandidatesMixin:
         return {**_unrun(run, why), "counts": made["counts"]}
 
     async def _at_start(
-        self: "AgentRunner", child: Ctx, copy: copies.Copy, moved: list[str], failed: list[Ran]
+        self: "AgentRunner",
+        child: Ctx,
+        copy: copies.Copy,
+        moved: list[str],
+        old: list[str],
+        failed: list[Ran],
     ) -> dict[str, Ran | None]:
-        """Each failed line's run where the round's candidates started from, by `key_of` (None:
-        not run there - its failures are all new): through `_tests_in`, once a round for each line
-        run there, shared by the round's candidates - kept on the row's state (`at_start`, by part
-        and round)."""
+        """Each failed line's run where the round's candidates started from, by `key_of` (a
+        not-run, or missing: not checked there - never said new): through `_tests_in`, once a
+        round for each line run there, shared by the round's candidates - kept on the row's state
+        (`at_start`, by part and round). Its throwaway copy goes whatever happens (`finally`)."""
+        round_ = self._candidates_round(child)
+        recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
+        if round_ is None or recipe is None:
+            return {}
+        state, part = round_
+        start = _Start(
+            {key_of(one): one["failed"] for one in failed},
+            dict(state.get("at_start", {}).get(part, {})),
+            recipe.root,
+            Path(child.folder),
+            recipe.part,
+        )
+        try:
+            await self._tests_in(child, copy, moved, old, {}, start)
+        finally:
+            if start.name:
+                await self._drop_throwaway(start.name)
+        self._keep_round(child, "at_start", part, start.known)
+        return start.found
+
+    def _candidates_round(self: "AgentRunner", child: Ctx) -> tuple[dict, str] | None:
+        """The row's state a candidate is on in this turn, and its part's round as a key ("build
+        1"); None: none."""
         with self._factory() as session:
             state = next(
                 (
@@ -800,44 +867,44 @@ class CandidatesMixin:
                 ),
                 None,
             )
-        recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
-        if state is None or recipe is None:
-            return {}
-        part = (
-            f"{state['at']} {recipe_run.round_at(state, recipe_run.graph_of(state), state['at'])}"
-        )
-        start = _Start(
-            {key_of(one): one["failed"] for one in failed},
-            dict(state.get("at_start", {}).get(part, {})),
-            recipe.root,
-        )
-        try:
-            await self._tests_in(child, copy, moved, {}, start)
-        finally:
-            if start.name:
-                await self._drop_throwaway(start.name)
+        if state is None:
+            return None
+        graph = recipe_run.graph_of(state)
+        return state, f"{state['at']} {recipe_run.round_at(state, graph, state['at'])}"
+
+    def _keep_round(self: "AgentRunner", child: Ctx, kind: str, part: str, value: object) -> None:
+        """`value` kept on the candidate's row's state, under `kind` for its part's round."""
 
         def keep(_row, _team, _lead, held: dict) -> bool:
             if not recipe_run.entry_of(held, child.agent_id):
                 return False
-            held.setdefault("at_start", {})[part] = start.known
+            held.setdefault(kind, {})[part] = value
             return True
 
         self._change_rows(child.cid, child.run_id, keep)
-        return start.found
 
     async def _start_copy(self: "AgentRunner", child: Ctx, start: "_Start") -> copies.Copy | None:
-        """The start's copy: a throwaway copy of the recipe's - never that copy itself, where
-        another may be at work -, made at its first run and dropped after (`_at_start`). None
-        where it cannot be made (logged).
+        """The start's copy: a throwaway copy of the project, seeded from the recipe's copy as a
+        candidate's is (`_candidate_copy`) - made where KOLONİ's copies are, never inside the
+        recipe's copy nor in it -, made at its first run and dropped after (`_at_start`; a restart
+        clears the copies' folder). None where it cannot be made or seeded whole (logged).
         shortcut: the recipe's copy as it is now - another team's work there since the round's
         seed is in it; seed the throwaway from `_seeded` if that is seen to excuse a failure."""
-        if start.place is None and not start.name:
+        recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
+        if start.place is None and not start.name and recipe is not None:
             start.name = f"start-{uuid.uuid4().hex[:12]}"
             try:
-                start.place = await asyncio.to_thread(
-                    copies.make, start.root, self.settings.runtime_root, start.name
+                made = await asyncio.to_thread(
+                    copies.make,
+                    start.folder,
+                    self.settings.runtime_root,
+                    start.name,
+                    True,
+                    start.part,
                 )
+                if left := await asyncio.to_thread(copies.seed, made, recipe):
+                    raise OSError(f"{_few(left)} could not be copied into it")
+                start.place = made
             except (OSError, copies.TooBig) as exc:
                 log.warning("run %s: no copy of the start: %r", child.run_id, exc)
         return start.place
