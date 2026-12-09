@@ -290,7 +290,14 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
     # Narrowed as the end check narrows the user's line; each candidate's run, and one at the
     # start for both.
-    assert [command for command, _status in lines_run(client)] == [f"{PYTEST} test_a.py"] * 3
+    # each candidate's - and, where its own failing tests run again at the start, the end
+    # check's line for them (one a line: two candidates failing alike share it, below).
+    assert sorted(command for command, _status in lines_run(client)) == [
+        f"{PYTEST} 'test_a.py::test_known_bad'",
+        f"{PYTEST} 'test_a.py::test_last_two' 'test_a.py::test_known_bad'",
+        f"{PYTEST} test_a.py",
+        f"{PYTEST} test_a.py",
+    ]
     # The strip says the same.
     assert (
         "tests passed: 2"
@@ -298,6 +305,10 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
     )
     # The two candidates' copies and the recipe's: the start's throwaway is gone.
     assert len(leftover_copies(client)) == 3
+    # (nor one made inside the recipe's copy: a project with no git keeps its copies in itself)
+    assert [
+        p for p in project_dir.glob("**/.koloni/copies/*/*") if ".koloni" in p.parts[-6:-2]
+    ] == [p for p in project_dir.glob(".koloni/copies/*/*")]
     answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
@@ -363,6 +374,16 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     assert "tests passed: 1" in json.dumps(teams)
     assert "tests passed: 1" in row(snap)["steps"][0]["scores"]
     written = [p for p in project_dir.rglob("*") if p.is_file() and ".koloni" not in p.parts]
+    # Take in brought Coder's a.py alone (out.txt: the end check's own run in the project).
+    assert {p.name for p in written} <= {
+        "a.py",
+        "test_a.py",
+        "measure.py",
+        "check.py",
+        "out.txt",
+        "hello.py",
+    }
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
     assert not [
         p for p in written if "tests passed" in p.read_text(encoding="utf-8", errors="replace")
     ]
@@ -399,7 +420,7 @@ def test_a_line_the_orchestrator_named_is_asked_once_a_run_on_the_end_checks_car
     client, _model = make_client(scripts(GOOD, BAD))
     cid, run_id = started(client, project_dir, "auto_edit", named=True)
     pick, met = through_cards(client, cid)
-    assert [one["command"] for one in met] == [PYTEST], met
+    assert [(one["command"], one["use_it"]) for one in met] == [(PYTEST, True)], met
     assert len(lines_run(client)) >= 2  # (both candidates', and the start's)
     found = evidence(client, cid)
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
@@ -620,3 +641,126 @@ def test_a_test_line_that_needs_the_web_is_not_run_while_the_web_is_off(
     assert met == [] and lines_run(client) == []
     answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
+
+
+def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_file_is_new(
+    make_client, wait_run, project_dir
+):
+    # Both fail test_known_bad as the start does; Coder also writes test_b.py, whose failing test
+    # the start has no file of - new, never "failing at the start too".
+    new_test = "def test_new():\n    assert False\n"
+    more = [write("test_b.py", new_test, id="t")]
+    client, _model = make_client(scripts(GOOD, GOOD + "# same\n", more=more))
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True)
+    pick, _met = through_cards(client, cid)
+    found = evidence(client, cid)
+    assert (found["Coder"]["new_failures"], found["Coder"]["at_start"]) == (
+        ["test_new"],
+        ["test_known_bad"],
+    )
+    assert (found["Coder 2"]["tests"], found["Coder 2"]["at_start"]) == (
+        "passed",
+        ["test_known_bad"],
+    )
+    started_lines = [line for line, _status in lines_run(client) if "::" in line]
+    assert started_lines == [f"{PYTEST} 'test_a.py::test_known_bad'"], lines_run(client)
+    assert "new tests: 1" in pick["question"]
+    answer(client, pick, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+@pytest.mark.parametrize("how", ["reject", "approve"])
+def test_at_full_auto_the_judges_word_on_a_named_line_is_its_card(
+    make_client, wait_run, project_dir, monkeypatch, how
+):
+    # The end check's judge (`_tests_judged`) said "ask the user": its card at Full auto too, on
+    # each candidate's run - turned down, "not run (not allowed)".
+    from app.agent import AgentRunner
+
+    async def ask(self, ctx, run, line, root):
+        return "the judge asks about it", None, None
+
+    monkeypatch.setattr(AgentRunner, "_tests_judged", ask)
+    client, _model = make_client(scripts(GOOD, BAD))
+    cid, run_id = started(client, project_dir, "full_auto", named=True)
+    seen: set[str] = set()
+
+    def both_or_a_card(_snap) -> bool:
+        waiting = [
+            c for c in _snap["commands"] if c["status"] == "proposed" and c["id"] not in seen
+        ]
+        for one in waiting:  # (each candidate's, and the start's run again: each on its card)
+            seen.add(one["id"])
+            assert one["command"].startswith(PYTEST), one  # (at Full auto: narrowed)
+            body = {"json": {"remember": False}} if how == "approve" else {}
+            done = client.post(f"/api/commands/{one['id']}/{how}", headers=OWN, **body)
+            assert done.status_code == 200, done.text
+        return len([one for one in evidence(client, cid).values() if one]) == 2
+
+    until(client, cid, both_or_a_card, timeout=90)
+    assert len(seen) >= 2  # (a card for each candidate's run: the judge's word)
+    said = {one["tests"] for one in evidence(client, cid).values()}
+    assert said == ({"not_run"} if how == "reject" else {"passed", "failed"}), said
+    if how == "reject":
+        assert {one["why_not_run"] for one in evidence(client, cid).values()} == {"not allowed"}
+    client.post(f"/api/runs/{run_id}/cancel", headers=OWN)
+    wait_run(client, cid, run_id, timeout=60)
+
+
+def test_an_evolves_second_round_has_its_own_evidence_and_an_idle_candidate_changed_nothing(
+    make_client, wait_run, project_dir
+):
+    from tests.test_recipe_evolve_rounds import rounds
+
+    client, _model = make_client(
+        {
+            **scripts(GOOD, BAD),
+            "Lead": [TWO, TWO, text("done"), *FILL],
+            "Coder 3": [step(write("a.py", GOOD + "# more\n", id="w3")), text("built"), *FILL],
+            "Coder 4": [text("nothing to change"), *FILL],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto", drawn_=rounds(most=1))
+    wait_run(client, cid, run_id, timeout=120)
+    found = evidence(client, cid)
+    assert (found["Coder 3"]["tests"], found["Coder 4"]["nothing"]) == ("passed", True)
+    assert [name for name in ("Coder", "Coder 2", "Coder 3", "Coder 4") if found[name]] == [
+        "Coder",
+        "Coder 2",
+        "Coder 3",
+        "Coder 4",
+    ]
+    # Each round's evidence of its own: Coder 4 ran no test.
+    assert len([line for line, _status in lines_run(client) if "::" not in line]) == 3
+
+
+def test_a_huge_or_quadratic_change_is_read_quickly_and_small(tmp_path):
+    # (23 Nov: a bomb is tried at ~16 KB in a process of its own with a time limit, its growth
+    # measured.) Unique lines reversed are difflib's slow case; the evidence of them stays quick.
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from tests.conftest import scaled
+
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import time, tracemalloc\n"
+        "from app.teams.candidates import Change, evidence_of\n"
+        "lines = [f'x{n} = {n}' for n in range(1600)]\n"
+        "before, after = '\\n'.join(lines), '\\n'.join(reversed(lines))\n"
+        "tracemalloc.start()\n"
+        "at = time.monotonic()\n"
+        "found = evidence_of([Change('a.py', True, False, before, after)], [], {})\n"
+        "print(round(time.monotonic() - at, 2), tracemalloc.get_traced_memory()[1] // 1024)\n",
+        encoding="utf-8",
+    )
+    assert len(probe.read_text(encoding="utf-8")) < 16_000
+    here = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+    done = subprocess.run(
+        [sys.executable, str(probe)], capture_output=True, text=True, timeout=scaled(60), env=here
+    )
+    assert done.returncode == 0, done.stderr
+    took, peak_kb = map(float, done.stdout.split())
+    assert took < scaled(10) and peak_kb < 64 * 1024, (took, peak_kb)
