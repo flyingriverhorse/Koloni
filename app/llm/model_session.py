@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
@@ -218,6 +219,15 @@ def copilot_counts(usage: dict | None) -> SessionResult:
 
 # Tools whose calls do not wait for one another.
 TOGETHER = frozenset({"spawn_agent"})
+# What a turn does not wait for: a question, whose answer its CLI would never read once its turn
+# is over - it stays the user's, its agent started again with the answer (`app.agent.asks_open`).
+QUESTIONS = frozenset({"ask_user", "ask_folder", "ask_secret"})
+# ...nor a read, which may wait on the user's card for a place outside. Their calls run apart from
+# the CLI's (`_apart`): let go of, KOLONİ decides what of them goes on.
+LET_GO = QUESTIONS | {"read_file", "list_dir", "search"}
+# The call being answered, as `_apart` runs it: (set once its CLI reads it no more; set once KOLONİ
+# has decided what of it goes on - `asks_open.held`; set as KOLONİ's agent takes it in hand).
+LET_GONE: ContextVar[tuple[asyncio.Event, ...] | None] = ContextVar("let_gone", default=None)
 
 
 class ToolServer:
@@ -250,6 +260,8 @@ class ToolServer:
         self._turn = asyncio.Lock()
         self.in_flight = 0  # calls being run or waiting their turn
         self.at_work: list[str] = []  # (their tools' names)
+        self.over: frozenset[str] = frozenset()  # (the tools let go of: `let_go`)
+        self._named: dict[asyncio.Task, str] = {}  # (the job of each call at work: its tool)
         self.last_reply = time.monotonic()
 
     async def start(self) -> None:
@@ -267,6 +279,47 @@ class ToolServer:
         if self._server:
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(self._server.wait_closed(), 2)
+
+    def let_go(self, names: frozenset[str]) -> None:
+        """Give up the calls of these tools at work, as the CLI does (`_given_up`): its turn is
+        over and it reads none of their answers - KOLONİ keeps what waits on the user. One of them
+        still in line for its turn is let go of as it gets it (`_apart`)."""
+        self.over |= names
+        for job, name in list(self._named.items()):
+            if name in names:
+                job.cancel()
+
+    async def _apart(self, name: str, text: str):
+        """`_call_tool`, run apart from the call where it is one of `LET_GO`: the call given up
+        (let go of, the CLI's notifications/cancelled, the server closing) sets its `LET_GONE`
+        instead of cancelling it, so it is never cut before KOLONİ has it in hand."""
+        if name not in LET_GO:
+            return await self._call_tool(name, text)
+        gone, taken, claimed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        held = LET_GONE.set((gone, taken, claimed))
+        try:
+            work = asyncio.ensure_future(self._call_tool(name, text))
+        finally:
+            LET_GONE.reset(held)
+        if name in self.over:
+            gone.set()
+        try:
+            return await asyncio.shield(work)
+        except asyncio.CancelledError:
+            if not claimed.is_set():  # (no agent of KOLONİ's has it: cut with the call, as ever)
+                work.cancel()
+                raise
+            gone.set()  # (and the turn's end waits till KOLONİ has it in hand: its wait handed on)
+            waiting = asyncio.ensure_future(taken.wait())
+            await asyncio.wait({work, waiting}, return_when=asyncio.FIRST_COMPLETED)
+            waiting.cancel()
+            # What is left of it is its unwinding (a native place taken back, a look at its files):
+            # cut, as with the call - the wait handed on is a task of its own (`asks_open._later`).
+            # shortcut: an answer that lands in the very tick its CLI lets go, after `held` has
+            # returned it, goes with the call and no note is sent; look at the call's result here
+            # once the cancel lands if that is ever seen.
+            work.cancel()
+            raise
 
     def describe(self) -> list[dict]:
         """The tools as MCP lists them: name, description and inputSchema."""
@@ -382,18 +435,21 @@ class ToolServer:
             return _tool_text(f"error: {name} is not one of the tools offered here", failed=True)
         self.in_flight += 1
         self.at_work.append(str(name))
+        job = asyncio.current_task()
         try:
             # Sub-agents asked for at once work at once; everything else takes its turn.
             together = name in TOGETHER
             if not together:
                 await self._turn.acquire()
+            if job is not None:  # (once it has its turn: one in line is not let go of unasked)
+                self._named[job] = str(name)
             try:
                 if self.ended:
                     return _tool_text("error: the session has ended", failed=True)
                 try:
                     if self.before_call:
                         await self.before_call()
-                    ok, output, *images = await self._call_tool(str(name), text)
+                    ok, output, *images = await self._apart(str(name), text)
                 except Exception as exc:
                     # A stop asked for by KOLONİ, a refusal, or a bug in a tool: either
                     # way the session is over and its owner hears why.
@@ -408,6 +464,8 @@ class ToolServer:
         finally:
             self.in_flight -= 1
             self.at_work.remove(str(name))
+            if job is not None:
+                self._named.pop(job, None)
             self.last_reply = time.monotonic()
 
 

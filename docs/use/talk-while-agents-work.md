@@ -60,6 +60,19 @@ word, as any message of yours is - Full auto's judge reads it as yours.
 A word to the Orchestrator about an agy agent (its window's box) wakes the Orchestrator as your own
 word does, while it waits for its agents.
 
+### A question waits for you
+
+A question an agent asks you - its question card, a folder it asks for, a secret, or the card
+of a file it reads outside the project - waits however
+long you take, also where its CLI ends its turn or gives up on the call first (Codex did, minutes
+after asking). The work waits with it: until you answer, the agent that asked only reads - it
+writes nothing, runs no command or check, opens no other agent, starts no next step of its recipe
+and asks nothing more - and is not started again; then it is started again with your answer and
+goes on. Only **Stop**, the agent's own work ending (its turn failed, say) or a restart of KOLONİ
+closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing
+was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
+question as your yes.
+
 ### What came of a word sent into a CLI's turn
 
 A word written into a CLI's running turn - Send now to a CLI Orchestrator, an agent's Tell box, or

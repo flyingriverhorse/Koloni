@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import git
 from app import memory as kept
+from app.agent import asks_open
 from app.agent.candidates_mixin import CANDIDATE_MODEL_KEPT as CANDIDATE_MODEL_KEPT
 from app.agent.candidates_mixin import CANDIDATE_MODEL_OFF as CANDIDATE_MODEL_OFF
 from app.agent.candidates_mixin import CANDIDATE_TASK as CANDIDATE_TASK
@@ -792,7 +793,12 @@ class SpawnMixin:
         on (MCP's notifications/cancelled: `ToolServer`), its session over (its tool server
         closes with the call open), or Stop - is closed "interrupted" with what hangs on it, as
         Stop closes it: in a turn that completes no Stop comes (seen 20 Nov, Codex as the
-        Orchestrator: its run_command, wait_for_team and message_agent stayed "running")."""
+        Orchestrator: its run_command, wait_for_team and message_agent stayed "running"). Not a
+        question or a read's card, which stays the user's (`asks_open`); meanwhile it only reads."""
+        if (refused := asks_open.refused(self, ctx, call_id, request.name)) is not None:
+            return "denied", refused
+        if request.name in asks_open.HELD:  # (in an answer or a discussion: closed if let go)
+            return await asks_open.held(self, ctx, call_id, request)
         try:
             return await self._cli_call(ctx, call_id, request)
         except asyncio.CancelledError:

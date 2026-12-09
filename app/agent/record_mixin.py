@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, func, literal_column, or_, select, true
 
 from app import git
+from app.agent import asks_open
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.words import UNFINISHED
@@ -110,14 +111,22 @@ class RecordMixin:
                 .where(ToolCall.id.in_(only) if only is not None else true())
                 .order_by(ToolCall.seq)
             ).all()
+            asked = [c for c in open_calls if c.name in asks_open.QUESTIONS]
+            answered = asks_open.heard(session, asked)  # (before their records change)
             for call in open_calls:
-                call.status, call.result, call.ended_at = "interrupted", UNFINISHED, now()
+                unanswered = call in asked and call.id not in answered
+                call.status, call.ended_at = "interrupted", now()
+                call.result = asks_open.UNANSWERED if unanswered else UNFINISHED
                 _forget_secrets(session, call)
             session.commit()
             payloads = [tool_call_out(call) for call in open_calls]
+            said = asks_open.closed(session, asked, answered)
         for payload in payloads:
             self.bus.emit(cid, run_id, "tool_call.updated", payload)
+        for line in said:  # (a question closed unanswered is said in the chat)
+            self._koloni_line(cid, run_id, line)
         cut_short = [call.id for call in open_calls]
+        asks_open.let_go(cut_short)  # (a question's wait its CLI let go of ends with its call)
         if only is None or cut_short:
             self._interrupt_hanging(
                 run_id, cid, agent_id, cut_short, None if only is None else cut_short

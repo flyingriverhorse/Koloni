@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import func, or_, select
 
 from app import memory as kept
+from app.agent import asks_open
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
@@ -730,7 +731,8 @@ class LoopMixin:
                 and await team_requests.woken(self, ctx, status)
                 and status == "completed"
             ):
-                if ctx.agent_id not in self._listening:  # (woken to answer a word)
+                # (Not woken to answer a word, nor by its question's answer alone: its note says.)
+                if ctx.agent_id not in self._listening and not asks_open.only_answers(self, ctx):
                     self._answer_again.add(ctx.agent_id)
                 continue
             # Nor is the Orchestrator's answer the turn's end while any agent of it is
@@ -795,6 +797,7 @@ class LoopMixin:
         later = []
         if not (ctx.answering or ctx.discussion):
             team_requests.drop(self, ctx)
+            asks_open.let_go(agent_id=ctx.agent_id)  # (its questions its CLI let go of: unread now)
             # Stopped, the sub-agents it did not wait for stop with it - and the Orchestrator's
             # however it ended: the turn's end comes next (its copies, its record), and
             # nobody above is left to read them. (A sub-opener that failed leaves them at
@@ -986,6 +989,7 @@ class LoopMixin:
         transcript = _Transcript(self, ctx, held=True, opened=before)
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
+            asks_open.claim()  # (first: a question or read its CLI lets go of: `asks_open.held`)
             self._last_word_over(last)  # (after its last step's word, a call ends it)
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])
