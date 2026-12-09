@@ -395,6 +395,9 @@ opened, or the network), or never ends, for being slow or silent - a command at 
   related tests, a team branch's) wait at most 2 minutes, then say "another of KOLONİ's test runs held the
   machine past the wait". A run that waits for another in the same working copy waits as long, holding its
   own place.
+- **A short whole suite is known only from KOLONİ's own last run of it** in that folder of the project: in a
+  project's first turn, or after that run was stopped, timed out or replaced, the whole suite goes on after
+  the answer even where it takes a few seconds. Its failure is then said under the answer, not sent back.
 - **Codex run Native**: one of its own commands that hangs holds its turn (above).
 - With Copilot as a session, how long Copilot waits for one of KOLONİ's tools is not measured: it may give up on a
   long command.

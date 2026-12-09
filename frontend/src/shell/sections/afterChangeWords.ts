@@ -36,9 +36,10 @@ const goesBack = (rounds: number | null) =>
   rounds === null ? 'until it passes, while each round makes progress' : `up to ${times(rounds)}`
 
 /** How long a turn you watch waits for its tests, in seconds: the whole suite before it goes on after the answer
- *  (`proof_later_mixin.DETACH_SECONDS`), and all of them where the work is in its own copy (`proof_mixin.END_WAIT_SECONDS`).
+ *  (`proof_later_mixin.DETACH_SECONDS`), all of them where the work is in its own copy (`proof_mixin.END_WAIT_SECONDS`),
+ *  and the last run of a whole suite the answer still waits for after related tests (`SHORT_SUITE_SECONDS`).
  *  tests/test_proof_background_scenarios.py keeps them the server's. */
-export const WAITS = { detach: 60, copy: 120 }
+export const WAITS = { detach: 60, copy: 120, short: 30 }
 const minutes = (seconds: number) =>
   seconds === 60 ? '1 minute' : seconds % 60 ? `${seconds} seconds` : `${seconds / 60} minutes`
 
@@ -62,7 +63,7 @@ export function afterChangeSaid(
     [TURNED_DOWN]: 'you turned down the command the Orchestrator named',
   }[testsRun(project)]
   if (none) return `Runs no tests: ${none} (Project page › Tests and git: Forget it takes that back)${review}. ${back}`
-  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests (with none, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
+  return `Runs ${testsRun(project)}, related tests first, the whole suite in the background${review}. A turn you watch waits for the related tests, and for a whole suite whose last run here took at most ${minutes(WAITS.short)} (with no related tests, at most ${minutes(WAITS.detach)} for the whole suite; in its own working copy, at most ${minutes(WAITS.copy)} for them all). ${back}`
 }
 
 /** The permission menu's switch, of what runs: "runs <command> after each change, then a Reviewer reads big or security changes. Failing work goes back to be fixed, until it passes …" (or "up to N times"). */

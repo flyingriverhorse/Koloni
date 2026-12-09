@@ -959,7 +959,7 @@ def test_the_settings_note_says_the_waits_the_server_keeps():
     note = Path(__file__).parent.parent / "frontend/src/shell/sections/afterChangeWords.ts"
     assert (
         f"WAITS = {{ detach: {proof_later_mixin.DETACH_SECONDS}, "
-        f"copy: {proof_mixin.END_WAIT_SECONDS} }}"
+        f"copy: {proof_mixin.END_WAIT_SECONDS}, short: {proof_later_mixin.SHORT_SUITE_SECONDS} }}"
     ) in note.read_text(encoding="utf-8")
 
 
