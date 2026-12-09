@@ -335,7 +335,7 @@ def _find_js(text: str) -> str:
       el.title, el.alt].map(norm).filter(Boolean);
     const acts = el.matches('button, a, input, select, textarea, label, summary, option, [role]');
     if (words.some(w => w === want) || (acts && words.some(w => w.includes(want)))) {
-      el.scrollIntoView({ block: 'center' });
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
       const r = el.getBoundingClientRect();
       if (r.width || r.height) {
         return JSON.stringify({ x: r.x, y: r.y, width: r.width, height: r.height });
@@ -357,7 +357,7 @@ def _rect_js(selector: str) -> str:
 (function (sel) {
   const el = document.querySelector(sel);
   if (!el) return null;
-  el.scrollIntoView({ block: 'center' });
+  el.scrollIntoView({ block: 'center', behavior: 'instant' });
   const r = el.getBoundingClientRect();
   return JSON.stringify({ x: r.x, y: r.y, width: r.width, height: r.height });
 })("""
