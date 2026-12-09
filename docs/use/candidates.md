@@ -94,9 +94,12 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    the step's result in the chat) - or, in an Evolve's later round where it did not beat the work kept,
    that the kept work stays. This is stricter than before 0.1.12: a top score that fails tests or is
    flagged no longer goes on by itself. Every other case - no score, equal scores, a flagged top score,
-   a pick made by the tests, the flags, the size or the order opened - is the card as before, which the
-   Orchestrator answers with its reason (only one of the card's buttons is taken; anything else waits
-   for you), KOLONİ's pick shown on it. What KOLONİ cannot see - code that answers right only under the
+   a pick made by the tests, the flags, the size or the order opened - is the card as before, KOLONİ's
+   pick shown on it. The Orchestrator answers it with its reason only where it may
+   [answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
+   anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
+   away, so in a chat you watch that card comes to you. Since any change to a test file that was there
+   at the start is a flag, a candidate that adds its test to such a file is flagged, and its step asks. What KOLONİ cannot see - code that answers right only under the
    test runner, a new test file that patches the code, a file one candidate's code plants in another's
    copy - so wins with no card only where its score is truly higher.
 

@@ -624,7 +624,10 @@ This is a net, not a guarantee. It does not see a change undone only in part (th
 but a comment kept) or written another way, nor one the Orchestrator puts back right after a red
 run_checks, before the end check first fails (only the line of where the turn's work is tells),
 and it does not guard a recipe's own test loop, a Fix it turn after the card, a later turn, or
-candidates' rounds. A round
+candidates' rounds. Nor does it know a limit you set on which files may change ("only these two
+files"), or what you answered on a card during the turn - only what you typed to start it: a stronger
+model that says test-wrong with your words may still change a test outside that limit, said under
+Checked as not a pass. A round
 that rightly restores a file your change broke by mistake is said the same way: you decide.
 
 **You asked that the tests be left alone.** Where what you typed says so and the end check's tests

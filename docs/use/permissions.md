@@ -945,7 +945,9 @@ change in any is the card. Each read it lets through and that was done is listed
 At most 20 reads a turn are let through so; after that each one is the card ("Full auto's judge let
 20 reads outside the project through in this turn: each more asks you.").
 
-Still a card at every level, the judge not asked:
+Still a card at every level, the judge not asked - for a read by KOLONİ's own tools (a read, a list, a
+search); a command an agent runs that reads such a place is a command, and Full auto's judge of
+commands decides it as before:
 
 - a change outside the project - writing, editing, a command run there;
 - where programs keep their data and your logins: right in your home folder any folder whose name
