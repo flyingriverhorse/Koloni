@@ -503,7 +503,8 @@ SHOTS_KEPT = 7 * 24 * 3600
 _URL_JS = _tag("url") + "location.href"
 _TITLE_JS = _tag("title") + "document.title"
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
-_SCROLL_JS = _tag("scrolly") + "String(window.scrollY)"
+# Chrome moves the window by a wheel at its next frame (measured): read in that frame, not before.
+_SCROLL_JS = _tag("scrolly") + "new Promise(r => requestAnimationFrame(() => r(String(scrollY))))"
 # Whether the page scrolls sideways - wider than its layout's width (a pixel of rounding
 # aside; at a phone's width the window zooms out to what is wider, so not the window's own).
 _WIDE_JS = _tag("wide") + (
@@ -1567,8 +1568,7 @@ class Browser:
             "Input.dispatchMouseEvent",
             {"type": "mouseWheel", "x": WIDTH / 2, "y": HEIGHT / 2, "deltaX": 0, "deltaY": dy},
         )
-        await asyncio.sleep(0.1)
-        return f"scrolled {dy:+.0f}; the page is at y={await self._eval(_SCROLL_JS)}"
+        return f"scrolled {dy:+.0f}; the page is at y={await self._eval(_SCROLL_JS, wait=True)}"
 
     async def read(self) -> str:
         """The page's visible text, then an outline of its accessibility tree, within MAX_READ."""
