@@ -120,7 +120,10 @@ def test_an_agents_text_cannot_open_a_section_of_its_own():
     "answer,want",
     [
         ('{"verdict": "fine", "why": "tests"}', "fine"),
-        ('noise {"verdict": "risky", "why": "sends .env"} tail', "risky"),
+        # (0.1.12: words around the object - it may be one the judge only quotes - read as none)
+        ('noise {"verdict": "risky", "why": "sends .env"} tail', None),
+        ('```json\n{"verdict": "risky", "why": "sends .env"}\n```', "risky"),
+        ('<think>hm</think>\n{"verdict": "fine", "why": "tests"}', "fine"),
         ('{"verdict": "run", "why": "x"}', None),
         ('["fine"]', None),
         ("", None),

@@ -20,6 +20,7 @@ from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
 from app.db.models import Agent, Conversation, Message, Project, Provider
 from app.judge import whole
 from app.judge.masking import masked
+from app.judge.strict import whole_object
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key, secret_files
@@ -54,15 +55,13 @@ def _answer(said: str) -> str:
 
 
 def lead_pick(said: str, options: list[str]) -> tuple[str, str] | None:
-    """The Orchestrator's answer for the user and its reason, from its JSON line (`LEAD_ASKED`):
+    """The Orchestrator's answer for the user and its reason, from its JSON line (`LEAD_ASKED`) -
+    the whole answer (`strict.whole_object`):
     one of `options` as written there, or - with none - one short line; None for anything else,
     or with no reason: the question waits for the user. The reason is kept masked (`masked`), as
     the judge's sentence is: Decided for you shows it."""
-    try:
-        got = json.loads(said[said.find("{") : said.rfind("}") + 1])
-    except ValueError:
-        return None
-    answer, why = (got.get("answer"), got.get("why")) if isinstance(got, dict) else (None, None)
+    got = whole_object(said)  # (the object alone: one its question quotes is not its answer)
+    answer, why = (got.get("answer"), got.get("why")) if got is not None else (None, None)
     if not isinstance(answer, str) or not isinstance(why, str) or not why.strip():
         return None
     # (masked before the cut: a secret cut in half would no longer be known to hide)

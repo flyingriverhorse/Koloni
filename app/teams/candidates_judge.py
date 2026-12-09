@@ -18,7 +18,10 @@ from typing import NamedTuple
 
 from app.judge import injection
 from app.judge.masking import masked
-from app.judge.risk_judge import _once
+from app.judge.strict import MOST_ANSWER as MOST_ANSWER
+from app.judge.strict import MOST_DEPTH as MOST_DEPTH
+from app.judge.strict import WHOLE as WHOLE
+from app.judge.strict import whole_object
 from app.llm import raw
 from app.memory import one_line
 from app.nights.away_branch import fenced
@@ -30,20 +33,10 @@ DIFF_CHARS = 8000  # of each candidate's diff (and plan), as a Scout is given a 
 WHY_CHARS = 200
 MISS_CHARS = 120
 MOST_MISSES = 3
-# An answer is a few hundred characters a candidate; past this it is not read at all.
-MOST_ANSWER = 16 * 1024
-# The answer's own shape is three deep; json's recursion limit differs by Python version.
-MOST_DEPTH = 8
 # What the judge does not look at: pictures and documents (`views.KINDS`).
 NOT_TEXT = frozenset({"image", "pdf", "docx", "xlsx", "pptx"})
 # Of a candidate's evidence: so many items, each cut so; the rest counted.
 MOST_EVIDENCE, EVIDENCE_CHARS = 12, 200
-# The answer is the object alone, but for white space and one code fence (no language or
-# "json"): an object the model only quotes (a candidate's diff can hold a whole answer) is never
-# read as its own. One run of white space at each end, so no input makes it backtrack long.
-WHOLE = re.compile(
-    r"\ufeff?\s*(?:```(?:json)?\s*)?(\{.*\})\s*(?:```\s*)?", re.DOTALL | re.IGNORECASE
-)
 # Criteria (things scored apart): so many at most, each name so long - more is a caller's mistake.
 MOST_CRITERIA, CRITERION_CHARS = 8, 80
 # A longer run of backticks in agent text is made this long, so a fence is at most one more.
@@ -255,23 +248,6 @@ def longest(count: int, chars: int = DIFF_CHARS) -> int:
     return FIXED_MOST + count * (2 * chars + EACH_MOST)
 
 
-def _depth(text: str) -> int:
-    """How deep a JSON text's objects and lists go, outside its strings."""
-    depth = most = 0
-    inside = escaped = False
-    for ch in text:
-        if inside:
-            escaped, inside = (False, True) if escaped else (ch == "\\", ch != '"')
-        elif ch == '"':
-            inside = True
-        elif ch in "[{":
-            depth += 1
-            most = max(most, depth)
-        elif ch in "]}":
-            depth -= 1
-    return most
-
-
 def _whole(value: object) -> bool:
     """A score: a whole number 0-100 written as one (not true, not 87.0, not "87")."""
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100
@@ -302,21 +278,8 @@ def read(answer: str, letters: Mapping[str, str], criteria: tuple[str, ...] = ()
     object where text is wanted, an answer over 16 KB or nested deeper than `MOST_DEPTH`. Never
     a guess, never part of an answer. The result is by candidate; its `why` and `misses` are a
     model's words about agents' work: treat them as data."""
-    if not isinstance(answer, str) or len(answer) > MOST_ANSWER:
-        return None
-    if len(answer.encode("utf-8", "surrogatepass")) > MOST_ANSWER:
-        return None
-    whole = WHOLE.fullmatch(answer)
-    if whole is None:
-        return None
-    text = whole[1]
-    if _depth(text) > MOST_DEPTH:
-        return None  # (before json.loads: a deep nest is a RecursionError there)
-    try:
-        got = json.loads(text, object_pairs_hook=_once)
-    except (ValueError, RecursionError):
-        return None
-    if not isinstance(got, dict):
+    got = whole_object(answer)  # (`strict`: the one reader of KOLONİ's judges)
+    if got is None:
         return None
     scores, why, misses = got.get("scores"), got.get("why", {}), got.get("misses", {})
     if not (
