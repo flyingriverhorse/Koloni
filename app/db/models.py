@@ -336,11 +336,9 @@ class Message(Base):
     # For a message from another agent: when its receiver was given it. A note left for
     # an agent at work has none until that agent's next step.
     delivered_at: Mapped[datetime | None] = mapped_column(default=None)
-    # Set on what an agent wrote while speaking in a discussion: it is in the shared
-    # place, not part of the agent's own conversation.
+    # Set on what an agent wrote speaking in a discussion: in the shared place, not its own.
     discussion_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # Set on a note from the shared notebook as it was handed to `agent_id`: that this
-    # row exists is the record that the agent was given the note.
+    # Set on a notebook note as it was handed to `agent_id`: the record it was given the note.
     board_post_id: Mapped[str | None] = mapped_column(String(32), default=None)
     # Set on a post of a room as it was handed to `agent_id`, a member of that room: the
     # content is what the member was told of it.
@@ -349,13 +347,15 @@ class Message(Base):
     # The line the lead wrote to be said aloud, off the end of `content`.
     spoken: Mapped[str | None] = mapped_column(Text, default=None)
     # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) on the report it hands an
-    # opener that went on (`_comes_later`): set by KOLONİ alone, never from an agent's words or a
-    # request. None for every other message.
+    # opener that went on (`_comes_later`), by KOLONİ alone - never an agent's words. None else.
     record: Mapped[str | None] = mapped_column(Text, default=None)
     # True where KOLONİ wrote it, though in an agent's name - a request or an answer it hands on
     # as data (`team_requests` TO_LEAD, LATE): the page draws KOLONİ's frame of it only so. Set by
     # KOLONİ alone; None for every other message (one from nobody is KOLONİ's by that alone).
     by_koloni: Mapped[bool | None] = mapped_column(default=None)
+    # What the user typed of a user message KOLONİ or the page wrote around it (Fix it, an
+    # approved plan's work): the request the fix ladder reads (`typed_of`; "" none). Else None.
+    typed: Mapped[str | None] = mapped_column(Text, default=None)
     # An answer that thought, as its API gave it, to be sent back so (`StepResult.blocks`):
     # never shown, never edited; a "checked" message's rows (`checked`). None for every other.
     blocks: Mapped[dict | None] = mapped_column(JSON, default=None)

@@ -35,7 +35,7 @@ from app.agent.words import (
     OPEN,
     SECRET_IN_COPY,
 )
-from app.checked import ledger, proof
+from app.checked import ledger, proof, request_kept
 from app.db.models import (
     Agent,
     Command,
@@ -1518,7 +1518,7 @@ def _ran_in_project(session, run_id: str) -> bool:
     copies_of = session.scalars(
         select(Agent.copy)
         .join(Command, Command.agent_id == Agent.id)
-        .where(Command.run_id == run_id, Command.started_at.is_not(None), ledger.on_the_work())
+        .where(Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own())
     )
     return any(copy is None or copy.get("state") in ("too_big", "failed") for copy in copies_of)
 
@@ -1542,7 +1542,7 @@ def landed(session, run_id: str) -> str | None:
     in Ready for you, or nowhere - from its file changes and merges. None for a turn that changed
     no file anywhere.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in
-    the project is on no record - said only as commands that ran in it, where nothing else is."""
+    the project is on no record - said as commands that ran in it, or a file it put back as none."""
     records = session.scalars(
         select(FileChange)
         .where(FileChange.run_id == run_id)
@@ -1554,16 +1554,16 @@ def landed(session, run_id: str) -> str | None:
     ).all()
     if not changes and not merges:
         return None
-    went = _went_in(changes)
-    waiting: list[str] = []
-    sent: list[str] = []
+    went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
+    recorded = {change.path for change in changes if change.status == "applied"}
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
             sent.append(f"Sent as a pull request{': ' + url if url else ''}.")
         waits = merge.status == "pending" or (merge.status == "interrupted" and merge.kept_in)
         for one in merge.files:
-            if one["state"] == "applied":  # (what went in, as its merge counted it)
+            # (what went in, as its merge counts it - unless the turn's records give its net change)
+            if one["state"] == "applied" and one["path"] not in recorded:
                 # (No count is no sign of a binary: a branch's 31st file, a mode-only change...)
                 went[one["path"]] = (
                     "deleted"
@@ -1591,8 +1591,8 @@ def landed(session, run_id: str) -> str | None:
         )
     if said:
         return " ".join(said)
-    return (
-        "No file change on record reached the project, but commands ran in it."
-        if _ran_in_project(session, run_id)
-        else "Nothing reached the project."
-    )
+    if back := sorted(recorded - set(went)):  # (taken in, then changed back: none of it stands)
+        return f"Nothing of this turn is in the project now: {_named(back)} changed back."
+    if _ran_in_project(session, run_id):
+        return "No file change on record reached the project, but commands ran in it."
+    return "Nothing reached the project."

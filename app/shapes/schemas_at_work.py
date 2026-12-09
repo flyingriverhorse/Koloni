@@ -56,6 +56,9 @@ class MessageIn(BaseModel):
     shown_level: PermissionMode | None = None
     # The app's own page only (it fans out agent runs): the turn's Orchestrator opens candidates.
     candidates: CandidatesWish | None = None
+    # Where the page wrote `content` around the user's words (Fix it): those words alone, "" for
+    # none - the request the fix ladder reads (`Message.typed`); from no page, read as none.
+    typed: str | None = Field(None, max_length=20_000)
 
 
 class PostMessageOut(BaseModel):

@@ -27,6 +27,7 @@ from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import WORKERS_ENV, Check, Slots
+from app.agent.stronger_mixin import LEFT_ALONE
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
 from app.checked import failures, ledger, proof, proof_before, proof_related, test_found
@@ -122,6 +123,9 @@ class Proof:
     until_passes: bool = False
     last_failing: dict[str, set[frozenset[str]]] = field(default_factory=dict)  # (every one)
     halted: str | None = None
+    # When the end gate (not run_checks) first saw the turn's own failures: a later round is held
+    # to the turn's change as it stood then (`StrongerMixin._request_undone`).
+    failed_at: datetime | None = None
     # (The Orchestrator answered a round with no change - its turn ended there: said as a
     # spent round is, `_checked_rows`)
     unchanged: bool = False
@@ -661,6 +665,7 @@ class ProofMixin:
         """The project's tests on the work as it stands: a fresh run on record stands for it, else
         each is run; a failure goes back to the Orchestrator while rounds are left."""
         held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage")]
+        self._left_alone_again(held)  # (said again only where they fail again)
         held.look = None  # (this pass's own look, taken as its first run starts)
         held.uncovered.clear()  # (this pass's word on the new lines, not an earlier one's)
         if "tests" not in held.checks.on:  # (off in the recipe's Checks step)
@@ -702,6 +707,8 @@ class ProofMixin:
             )
         if not failed:
             return await self._after_pass(ctx, held, runs)  # (green state, a bug fix)
+        if held.halted == LEFT_ALONE:  # (no round - nor run_checks' "fix what fails")
+            return self._left_alone_told(ctx) if held.asked_call else None
         if not self._round_left(
             ctx, held, "tests", self._failing_tests(held, failed), "tests fail"
         ):
@@ -709,12 +716,13 @@ class ProofMixin:
         tail = "\n\n".join(
             "\n".join(output.rstrip().splitlines()[-TESTS_TAIL_LINES:]) for _run, output in failed
         ).replace("```", "'''")[-TESTS_TAIL_CHARS:]
+        mine = NOT_YOURS.format(ids=", ".join(held.before_ids)) if held.before_ids else ""
         return TESTS_FAILED_LEAD.format(
             command=", ".join(quoted(run.command) for run, _output in failed),
             after=(AFTER_UNTIL if held.until_passes else AFTER_ROUNDS).format(rounds=held.most),
             read=failures.said((run.command, output) for run, output in failed),  # (fenced there)
             output=injection.noted(tail, "agent"),
-        ) + (NOT_YOURS.format(ids=", ".join(held.before_ids)) if held.before_ids else "")
+        ) + (mine + self._request_said(ctx))
 
     def _round_left(
         self: "AgentRunner", ctx: Ctx, held: "Proof", kind: str, failing: frozenset[str], why: str

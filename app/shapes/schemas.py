@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.checked.ledger import Reason
 from app.extensions.skills import GROUPS as SKILL_GROUPS
 from app.extensions.skills import MAX_ENCODED, MAX_FILES, MAX_ZIP_ENCODED
 from app.extensions.skills import front as skill_front
@@ -773,13 +774,10 @@ class CheckedRow(BaseModel):
     merge_id: str | None = None
     question: str | None = None
     # Why a stronger model's rounds were no pass, on a "stronger" or "rounds" row Fix it
-    # reads (`app.checked.proof.Reason`) - or "on_hold" on a "not_taken" row a look still holds,
-    # "kinds" on the closing row or the "not_taken" row of a kind's check that still fails;
-    # None on any other, and on one kept before it was said.
-    reason: (
-        Literal["touched", "held", "unread", "no_verdict", "still", "on_hold", "removed", "kinds"]
-        | None
-    ) = None
+    # reads (`Reason`) - or "on_hold" on a "not_taken" row a look still holds, "kinds" on the
+    # closing row or the "not_taken" row of a kind's check that still fails, "undone", "left_alone"
+    # on the request's change put back, its tests left alone; None on any other, or one kept before.
+    reason: Reason | None = None
 
 
 class CheckedLook(BaseModel):

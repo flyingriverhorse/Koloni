@@ -409,11 +409,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   deleteConversations(ids: string[]): Promise<ConversationsDeleted>
   /** Delete a project from KOLONİ (its folder stays): its tab goes, and an open chat of it gives way to another. Throws ApiError. */
   deleteProject(projectId: string): Promise<void>
-  /**
-   * Send a message; while a run is active the server queues it. Throws ApiError. `where`
-   * names the topic it goes on with, or asks for a new one; with neither the server takes
-   * the topic the user was last in.
-   */
+  /** Send a message (queued while a run is active; throws ApiError). `where` names its topic, or asks for a new one (with neither, the user's last); `typed`: where the page wrote it around the user's words (Fix it), those words alone ('' for none). */
   send(
     content: string,
     where?: {
@@ -425,6 +421,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
       save_to_project?: boolean
       now?: boolean
       candidates?: { kind: 'candidates' | 'evolve'; most: number | null }
+      typed?: string
     },
     /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
     to?: string,

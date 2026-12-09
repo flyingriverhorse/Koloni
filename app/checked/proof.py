@@ -13,7 +13,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Literal, NamedTuple, NotRequired, TypedDict
+from typing import NamedTuple, NotRequired, TypedDict
 
 from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
@@ -1065,12 +1065,6 @@ def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> s
     return None
 
 
-# Why a stronger model's rounds were no pass - a test changed without leave, the Reviewer
-# held or did not read the test change, the tests gave no verdict, or they still fail - and
-# "kinds": a kind's check of the work still fails after the rounds.
-Reason = Literal["touched", "held", "unread", "no_verdict", "still", "on_hold", "removed", "kinds"]
-
-
 class Row(TypedDict):
     """One row of a Checked section: its kind, state, text, command, start and counts."""
 
@@ -1088,9 +1082,9 @@ class Row(TypedDict):
     question: NotRequired[str]
     # A "ci_offer" row's offer, by its name (`ci_commands.offer_id`): Run these approves it.
     offer: NotRequired[str]
-    # Why a stronger model's rounds were no pass (`Reason`): Fix it's fixed sentence goes by
+    # Why a stronger model's rounds were no pass (`ledger.Reason`): Fix it's sentence goes by
     # it, never by the row's text, which names what a model chose.
-    reason: NotRequired[Reason]
+    reason: NotRequired[ledger.Reason]
     # A failed "tests" row whose every failure was failing before this turn, or flaky (a run
     # before it, a lint's findings) - said, not sent back: no gate waits on it (`still_failing`).
     before: NotRequired[bool]
@@ -1178,7 +1172,7 @@ def row(
     state: str,
     text: str,
     command: str | None = None,
-    reason: "Reason | None" = None,
+    reason: "ledger.Reason | None" = None,
 ) -> Row:
     """A Checked row with no start time nor counts; `reason` only where one is given."""
     made: Row = {
