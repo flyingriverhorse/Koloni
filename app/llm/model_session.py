@@ -801,13 +801,14 @@ def copilot_error(data: dict) -> str | None:
 _NOT_ON_ACCOUNT = re.compile(r'(?:^|failed(?: with message)?: )Model "([^"]+)" is not available')
 
 
-def raise_if_not_on_account(said: str, model: str | None) -> None:
+def raise_if_not_on_account(said: str, model: str | None, sent: bool = False) -> None:
     """OwnStop naming the cause where Copilot's words `said` refuse `model` as not on the account
     (`app.agent.tiers_mixin._refused` switches its row off; nothing asks it again): the model's
     refusal, not a failure of Copilot's. Nothing for any other words, nor for another model's -
-    one its auto or Fusion routed to: the chat's model is not the one refused."""
+    one its auto or Fusion routed to - unless `sent`: a refusal of the model KOLONİ sent it (its
+    session.create's), whatever name it spells."""
     found = _NOT_ON_ACCOUNT.search(said)
-    if found and found[1] == model:
+    if found and model and (sent or found[1] == model):
         raise OwnStop(f"Copilot can't use {model} on your account: pick another model")
 
 

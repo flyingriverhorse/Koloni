@@ -5385,7 +5385,7 @@ class CopilotNativeClient(CodexNativeClient):
         # wait is taken to be Copilot's own before it answers - not measured. Time
         # session.create's request against its answer live; if it is the CLI, a check of the
         # model before the session (or on the Models page's Check) would say it at once.
-        raise_if_not_on_account(unasked or failure or "", self._model)
+        raise_if_not_on_account(unasked or failure or "", self._model, unasked is not None)
         if unasked is not None:
             # Live (1.0.114, 21 Nov 2026): a routing the plan lacks - 'Auto preference
             # "hydrafusion" is disabled: This tier is not available for the user's Copilot plan.;
