@@ -23,6 +23,10 @@ from tests.test_tier_scenarios import WHY, spawn, tiered
 
 pytestmark = pytest.mark.no_po
 
+from app.agent.test_ask_mixin import TestAskMixin as _Ask  # noqa: E402
+
+ASK = _Ask._proof_test_ask  # (the real one: the shared setup turns it off here)
+
 CHECK = "python check.py"  # (no Take in runs a narrowed part of it: the end check alone)
 PRICING = "shop/pricing.py"
 RAISED = "BULK_PERCENT = 15\n"
@@ -230,8 +234,8 @@ def test_a_stronger_round_that_undoes_the_request_is_no_pass_and_is_put_back(
         ("Coder", "applied"),
         ("Coder 3", "reverted"),
     ]
-    # (nothing the ladder changed stays: no line after the answer, and the landed line is true)
-    assert said_in_chat(snap, "koloni") == []
+    # (what the ladder changed was taken back: said under the answer, and the landed line is true)
+    assert said_in_chat(snap, "koloni") == [s11.TAKEN_BACK.format(paths=PRICING)]
     assert said_in_chat(snap, "landed") == ["In the project: shop/pricing.py (+1 −1)."]
 
 
@@ -285,6 +289,8 @@ def test_a_same_model_round_that_undoes_the_request_is_no_pass(make_client, wait
     assert (project_dir / PRICING).read_text(encoding="utf-8") == RAISED, texts
     assert s11.UNDONE.format(paths=PRICING, how=s11.PUT_BACK) in texts, texts
     assert not any(one.startswith("Tests passed") for one in texts), texts
+    # (the Orchestrator's answer said "fixed": what came after it is said under it)
+    assert said_in_chat(snap, "koloni") == [s11.TAKEN_BACK.format(paths=PRICING)]
 
 
 def test_checked_never_says_passed_and_still_failing_in_one_box(
@@ -322,6 +328,9 @@ def test_a_related_run_is_passed_by_its_whole_suite():
     related = TestRun("python -m pytest tests/test_pricing.py", ".", True)
     assert s11.StrongerMixin._handed_passed(held, [(related, "")])
     assert not s11.StrongerMixin._handed_passed(held, [(TestRun("python check.py", ".", True), "")])
+    # (a command this pass ran itself - not run, timed out - is no pass by another's)
+    held.rows.append(proof.row("tests", "timed_out", "Timed out", related.command))
+    assert not s11.StrongerMixin._handed_passed(held, [(related, "")])
 
 
 # --- what needs no model ------------------------------------------------------------------------
@@ -476,3 +485,38 @@ def test_work_in_a_copy_whose_tests_were_left_alone_is_kept_out(make_client, mon
     assert (runner._held_back.get("r"), readied) == (s11.LEFT_ALONE_KEPT, [])
     assert held.halted is None and held.escalated and not held.handed
     assert [r["text"] for r in held.rows if r["kind"] == "rounds"] == [s11.LEFT_ALONE_SAID]
+
+
+def test_a_round_in_a_copy_that_undoes_the_request_keeps_the_work_out(make_client, monkeypatch):
+    # (work in a copy of the turn's own: nothing is written back - it is not taken in, said)
+    import asyncio
+
+    from app.agent.proof_mixin import Proof
+    from app.checked import proof
+    from tests.test_stronger import _held_at, _lead
+
+    held = Proof(gated=True, most=2)
+    held.rows = [proof.row("tests", "passed", "pytest: 3 passed", "pytest -q")]
+    held.rounds = 1
+    runner, readied = _held_at(make_client, monkeypatch, held)
+    monkeypatch.setattr(request_kept, "undone", lambda *_args: {PRICING: []})
+    asyncio.run(runner._stronger(_lead(), held))
+    assert (runner._held_back.get("r"), readied) == (s11.UNDONE_KEPT, [])
+    assert s11.UNDONE.format(paths=PRICING, how=s11.KEPT_OUT) in [r["text"] for r in held.rows]
+    assert held.escalated and held.no_more and held.halted == s11.UNDONE_HALT
+
+
+def test_no_test_is_asked_for_where_the_tests_are_left_alone():
+    # (the ask for a test comes after the tests' step, red or not: with the tests left alone it
+    # would have the Orchestrator write one - nothing is changed instead)
+    import asyncio
+
+    from app.agent.proof_mixin import Proof
+    from app.checked import proof
+    from app.checked.proof import Change
+
+    held = Proof(checks=proof.Checks(frozenset(proof.PARTS), 1, "check", False, ask_test=True))
+    held.changes = [Change(PRICING, "code", 1, 1, False, "a", True)]
+    assert asyncio.run(ASK(None, None, held))  # (asked, as before)
+    held.asked_test, held.halted = False, s11.LEFT_ALONE
+    assert asyncio.run(ASK(None, None, held)) is None

@@ -8,7 +8,7 @@ import time
 import pytest
 
 from app.agent import review_mixin, stronger_mixin
-from app.checked import ledger, proof_before
+from app.checked import ledger, proof_before, request_kept
 from app.checked.test_found import counts
 from app.shell import commands
 
@@ -32,6 +32,12 @@ def took(run) -> float:
         ("DIAGNOSIS", lambda: stronger_mixin.DIAGNOSIS.match(" " * LONG + "x")),
         ("QUESTION", lambda: stronger_mixin.QUESTION.match(" " * LONG + "x")),
         ("VERDICT", lambda: review_mixin.VERDICT.match(" " * LONG + "x")),
+        # (a user's message, a model's report: 16 KB at most - "the " a word took 1.3 s before
+        # the words before "tests" were bounded)
+        ("_LEFT", lambda: request_kept._LEFT.search("the " * 4000 + "x")),
+        ("_QUOTED", lambda: request_kept._QUOTED.findall(" '" + "a" * 16_000)),
+        ("_GIVEN", lambda: request_kept._GIVEN.match(" " * 16_000 + "x")),
+        ("quotes", lambda: request_kept.quotes_request('"a b c" ' * 1000, "x " * 2000)),
         ("phpunit", lambda: counts("Tests: 5, Assertions: 7, " + "a" * LONG, "vendor/bin/phpunit")),
     ],
 )
