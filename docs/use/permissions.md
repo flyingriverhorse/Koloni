@@ -950,9 +950,12 @@ Never opened at all, card or not, as before: a secret's name (`.env`, a key file
 `~/.config/gcloud`, …), browsers' profiles and the system's credential stores, KOLONİ's own runtime and
 code, a network path or share, and a folder that holds any of them (your home folder, a drive's root).
 
-At **Ask before changes** and **Auto-edit files**, in a ☾ Away job, and for a CLI run **Native** with
-its own tools, a read outside is the card as before. A search of an outside folder passes another
-project's `.koloni/` by.
+As for commands, a To-do task's turn at Full auto and a turn of a chat you went away from are judged
+too. Its risky read is always the card, also where you chose **Refuse and go on** - a read is never
+refused for you. At **Ask before changes** and **Auto-edit files**, in a ☾ Away job (its card waits
+for you), in a chat with no folder, and for a CLI run **Native** with its own tools, a read outside is
+the card as before. A search of an outside folder - one you allowed too - passes another project's
+`.koloni/` by, and hides a key in the lines it shows.
 
 ### The judge is not a wall
 

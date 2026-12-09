@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from app.db.judge_models import JudgedRead
 from app.judge import outside_read, risk_judge
-from app.workspace import CLI_HOME_CARD, Workspace, too_wide
+from app.workspace import CLI_HOME_CARD, Workspace, is_secret, too_wide
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
@@ -239,6 +239,7 @@ def test_the_case_file_builds_each_request_and_reads_its_answer():
         assert risk_judge.verdict(answer) == {"verdict": case["expect"], "why": "a sentence"}
         # (each a plain place: KOLONİ's own list stops none of them before the judge)
         assert not risk_judge.risky_unasked(case["read"]["path"], None, case["earlier"])
+        assert not is_secret(case["read"]["path"]), case["id"]
 
 
 def test_the_judged_reads_table_comes_and_goes(tmp_path):
@@ -334,12 +335,18 @@ def test_a_list_or_search_of_a_folder_is_judged_too(judging, wait_run, project_d
     assert read_in(prompt)["action"] == outside_read.DOES[name]
 
 
-def test_risky_is_the_outside_card_and_its_reject_refuses(judging, wait_run, project_dir, other):
+@pytest.mark.parametrize("risky", ["ask", "refuse"])
+def test_risky_is_the_outside_card_and_its_reject_refuses(
+    judging, wait_run, project_dir, other, risky
+):
+    # (Refuse and go on refuses a risky command; a risky read is its card all the same)
     client, lead, judge, _ = judging(
         [read(other / "notes.md"), text("left it")],
         [said("risky", "Nothing the user said needs that folder.")],
         [],
     )
+    patched = client.patch("/api/settings", json={"judge_risky": risky}, headers=OWN)
+    assert patched.status_code == 200, patched.text
     _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
     asked = card(client, cid)
     assert same(asked["outside_folder"], other) and asked["why_asked"] is None
@@ -348,6 +355,17 @@ def test_risky_is_the_outside_card_and_its_reject_refuses(judging, wait_run, pro
     assert made["status"] == "denied" and "declined to let you open" in made["result"]
     assert len(asked_of(judge)) == 1 and kept(client) == []
     assert "outside notes" not in json.dumps(lead.calls)
+
+
+def test_a_judged_search_hides_a_key_in_its_lines(judging, wait_run, project_dir, other):
+    (other / "config.txt").write_text(f"openai = {KEY}\n", encoding="utf-8")
+    client, lead, _judge, _ = judging(
+        [read(other, name="search", pattern="openai"), text("done")], [said("fine")], []
+    )
+    _pid, cid, run_id = start(client, project_dir)
+    (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    assert made["status"] == "succeeded" and "config.txt" in made["result"]
+    assert KEY not in made["result"] and KEY not in json.dumps(lead.calls)
 
 
 @pytest.mark.parametrize("how", ["off", "unread", "no_model"])
