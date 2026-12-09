@@ -968,7 +968,7 @@ class CandidatesMixin:
         out."""
         more = ""
         picks = self._pick_names.pop(child.run_id, {})
-        self.__dict__.setdefault("_picks_heard", {})[child.run_id] = picks
+        self.__dict__.setdefault("_picks_heard", {})[child.agent_id] = picks
         if word in picks and word in options:
             left = await self._pick(ctx, picks[word], picks)
             candidates_pick.picked_row(self, child, word, left)  # (a pick with no card: Checked)

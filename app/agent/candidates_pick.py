@@ -117,7 +117,7 @@ def card(
     verdict = judged.kept(state, [here[at] for at in level])
     if level and verdict is None:  # (before anything is kept for the card: it is built again)
         lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
-        runner.__dict__.setdefault("_judge_due", {})[run_id] = (
+        runner.__dict__.setdefault("_judge_due", {})[judged.due_key(run_id, state)] = (
             judged.round_key(state),
             lines,
             full,
@@ -345,7 +345,7 @@ def heard(
     """The word at a row's card taken into its state (`_word_heard`) where it is one of a pick's
     names (`_pick_taken` kept them): the work kept goes on (`candidates.keep`). Whether nothing
     more is heard of it - that, or the row is not running."""
-    picks = runner.__dict__.get("_picks_heard", {}).pop(child.run_id, {})
+    picks = runner.__dict__.get("_picks_heard", {}).pop(child.agent_id, {})
     if state["status"] != recipe_run.RUNNING:
         return True
     if word is not None and word in picks and word in options:

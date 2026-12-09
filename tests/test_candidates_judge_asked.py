@@ -460,7 +460,7 @@ def test_the_judge_due_card_writes_nothing_before_the_judge(make_client):
     build = recipe_run.graph_of(state).steps[0]
     assert runner._pick_card("r", "Web app", build, state, True) == ("", ["(the Judge first)"])
     assert "r" not in runner._round_scores and "r" not in runner._pick_names
-    key, shown, full = runner._judge_due["r"]
+    key, shown, full = runner._judge_due[("r", "a1", "a2")]
     assert (key, [one for one, _line in shown], full) == ("build 0", ["a1", "a2"], True)
     # A verdict of those two for the round: the card, at once - one of others: due again.
     state["judged"] = {key: candidates_judged._record(["a1", "a2"], "Judge not asked: x")}

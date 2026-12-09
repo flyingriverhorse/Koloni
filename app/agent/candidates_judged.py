@@ -69,6 +69,14 @@ def round_key(state: dict) -> str:
     return f"{state['at']} {recipe_run.round_at(state, recipe_run.graph_of(state), state['at'])}"
 
 
+def due_key(run_id: str, state: dict) -> tuple[str, ...]:
+    """Which pick waits on the Judge, as its card and `now` both read it from the row: the turn
+    and the candidates of the step due."""
+    step = recipe_run.pick_due(state)
+    here = [e["agent"] for e in recipe_run.at_work(state) if step and e["step"] == step.id]
+    return (run_id, *here)
+
+
 def kept(state: dict, agents: list[str]) -> dict | None:
     """The verdict kept for the round, where it was of these candidates; None: none."""
     found = state.get("judged", {}).get(round_key(state))
@@ -236,14 +244,17 @@ async def _verdict(
 async def now(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:
     """The Judge asked for the pick `card` left due (`_judge_due`), its verdict kept on the row
     for the round - on every way out: a failure is "not counted", never a card asked again for
-    the Judge. One at a time a round; a verdict found once its turn came is not asked again."""
-    due = runner.__dict__.get("_judge_due", {}).pop(child.run_id, None)
+    the Judge. One at a time a row's round; a verdict found once its turn came is not asked again.
+    By the turn and the step's candidates (`due_key`): two rows of a turn may wait on it at once."""
+    held = runner._candidates_round(child)
+    found = due_key(child.run_id, held[0]) if held else ()
+    due = runner.__dict__.get("_judge_due", {}).pop(found, None)
     if due is None:
         return
     key, shown, full = due
     agents = [agent for agent, _line in shown]
     locks = runner.__dict__.setdefault("_judge_locks", {})
-    async with locks.setdefault((child.run_id, key), asyncio.Lock()):
+    async with locks.setdefault(found, asyncio.Lock()):
         held = runner._candidates_round(child)
         if held is None or held[1] != key or kept(held[0], agents) is not None:
             return
@@ -256,4 +267,4 @@ async def now(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:
             verdict = _record(agents, NOT_COUNTED.format(why=FAILED))
         runner._keep_round(child, "judged", key, verdict)
     with contextlib.suppress(KeyError):
-        del locks[(child.run_id, key)]
+        del locks[found]
