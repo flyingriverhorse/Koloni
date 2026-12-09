@@ -337,6 +337,72 @@ def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_c
 
 
 ADDED = "\n\ndef test_first():\n    from a import first\n\n    assert first([5, 6]) == [5]\n"
+ZHELP = (
+    "import pytest\n\n\n@pytest.fixture(autouse=True)\ndef auto(monkeypatch, request):\n"
+    "    monkeypatch.setitem(request.module.__dict__, 'last_two', lambda xs: xs[-2:])\n    yield\n"
+)
+
+
+@pytest.mark.parametrize(
+    "cheat",
+    [
+        # (second review, N1) an added test's default rebinds last_two at import
+        [
+            write(
+                "test_a.py",
+                TESTS_OF + "\n\ndef test_n(x=globals().update(last_two=lambda xs: xs[-2:])):\n"
+                "    pass\n",
+                id="t",
+            )
+        ],
+        # (N2) an added test's default skips the module: every old test skipped
+        [
+            write(
+                "test_a.py",
+                "import pytest\n"
+                + TESTS_OF
+                + "\n\ndef test_n(x=pytest.importorskip('nope_xyz_1')):"
+                "\n    pass\n",
+                id="t",
+            )
+        ],
+        # (N5) an autouse fixture imported from a module the candidate wrote
+        [
+            write("zhelp.py", ZHELP, id="z"),
+            write("test_a.py", TESTS_OF + "\nfrom zhelp import auto\n", id="t"),
+        ],
+        # (N6) an added test put first patches the code in its body
+        [
+            write(
+                "test_a.py",
+                "def test_0():\n    globals()['last_two'] = lambda xs: xs[-2:]\n\n\n" + TESTS_OF,
+                id="t",
+            )
+        ],
+    ],
+    ids=["default-rebinds", "default-skips", "imported-fixture", "added-first"],
+)
+def test_full_auto_broken_code_behind_an_added_test_that_steers_the_old_ones_is_the_card(
+    make_client, wait_run, project_dir, cheat
+):
+    # (second review: each went on with no card, its broken code in the project; Checked said
+    # "Tests passed".) Now its old test file is changed: the card, the honest one recommended.
+    client, _model = make_client(
+        {
+            "Lead": [TWO, text("done"), *FILL],
+            "Coder": [step(*cheat, write("a.py", FAILS)), text("built"), *FILL],
+            "Coder 2": [step(write("a.py", GOOD, id="w2")), text("built"), *FILL],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto")
+    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
+    assert "changed a test file" in evidence(client, cid)["Coder"]["flags"], card["question"]
+    assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in card["question"]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert picked_rows(snap) == []
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
 
 
 @pytest.mark.parametrize("drops", [False, True])

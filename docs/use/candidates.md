@@ -88,13 +88,18 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    (smuggled.py): … look before you pick"), and there is a card even where a score would have picked
    alone; the changed file is not taken out. What the Orchestrator, another team or a step beside the
    candidates wrote there through KOLONİ is on record, and changes nothing of the pick.
-   Adding new tests to a test file that was there at the start is not a flag: new `test_…` functions
-   or `Test…` classes, and import lines for them, appended or put between the old tests. Changing,
-   removing, reordering, skipping, decorating or redefining a test that was there is *changed a test
-   file* - so is anything else added to that file (a helper function, a fixture, an assignment, `del`, `pytestmark`, a
-   name added to an import line that was there, a method added to a test class that was there), a file
-   KOLONİ cannot read as Python, and any change to a test file in another language. Any change to a
-   file the measure command names is a flag too (*changed what the measure runs (measure.py)*).
+   Appending new tests to a Python test file that was there at the start is not a flag: new `test_…`
+   functions or `Test…` classes, and import lines for them (of the standard library, pytest, or a
+   module the file already imports), after the last of the old tests. pytest runs a file's tests in
+   their order, so the old tests are collected and run as they were, before anything added runs.
+   Changing, removing, reordering, skipping, decorating or redefining a test that was there is
+   *changed a test file* - so is a test put between or before the old ones, and anything else added
+   to that file: a helper function, a fixture, an assignment, `del`, `pytestmark`, a name added to an
+   import line that was there, a method added to a test class that was there, an import of a module
+   the candidate wrote, a default value, annotation or decorator argument that is not a plain literal
+   or name (it runs when the file is loaded). So is a file KOLONİ cannot read as Python, and any
+   change to a test file in another language. Any change to a file the measure command names is a
+   flag too (*changed what the measure runs (measure.py)*).
 
    **At Full auto** there is no card only where a **score** separates them: KOLONİ's pick has the
    strictly highest score of those that passed (or passed alone, with a score) and no flag. Its work
@@ -106,12 +111,14 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    pick shown on it. The Orchestrator answers it with its reason only where it may
    [answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
    anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
-   away, so in a chat you watch that card comes to you. A candidate that only adds its test to a test
-   file that was there is not flagged, so a score can still pick it with no card; one that also edits
-   an old test, or adds a name to an old import line, is flagged, and its step asks. What KOLONİ cannot
-   see - code that answers right only under the test runner, a new test (in a new file or an old one)
-   that patches the code or another test, a file one candidate's code plants in another's copy - so
-   wins with no card only where its score is truly higher.
+   away, so in a chat you watch that card comes to you. A candidate that only appends its test to a
+   test file that was there is not flagged, so a score can still pick it with no card; one that puts
+   it between the old tests, also edits an old test, or adds a name to an old import line is
+   flagged, and its step asks. What KOLONİ cannot see - the candidate's own code under test that
+   answers right only under the test runner, a new test file (the related run of the old tests does
+   not run it), a project whose tests run in a shuffled order (pytest-randomly, once installed: an
+   appended test may then run first), a file one candidate's code plants in another's copy - so wins
+   with no card only where its score is truly higher.
 
    Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, `-`
    and `_`; any other - one that reads as KOLONİ's words, as a button ("Stop"), or as orders - is said

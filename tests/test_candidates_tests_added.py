@@ -1,8 +1,11 @@
-"""A test file that was there at the start and only had tests ADDED is not "changed a test file"
-(0.1.12, seen live: both honest candidates added their test to the old test file, both were
+"""A test file that was there at the start and only had tests APPENDED is not "changed a test
+file" (0.1.12, seen live: both honest candidates added their test to the old test file, both were
 flagged, and a step a score separated asked). The allow-list reads the two syntax trees; every
-cheat the gate's security review ran at Full auto is still the flag. `flags_of` and `flagless`
-read one decision (`candidates._test_changed`). The texts asserted are written out."""
+cheat the gate's security reviews ran at Full auto is still the flag - the second review's (run
+with real pytest against broken code: an added test's default, decorator argument, base or
+annotation that skips, replaces or deletes the old tests at import; an import of a module the
+candidate wrote; an added test put before the old ones) too. `flags_of` and `flagless` read one
+decision (`candidates._test_changed`). The texts asserted are written out."""
 
 import os
 import subprocess
@@ -42,10 +45,26 @@ def decoy(end):
 CASES = [
     # --- (a) the honest shape: not flagged -----------------------------------------------------
     ("one test appended", OLD + NEW, False),
-    ("a test inserted between the old ones", before_short(NEW), False),
     (
         "two tests and an import for them",
-        "import json\n" + OLD + NEW + "\n\ndef test_json():\n    assert json.loads('1') == 1\n",
+        OLD + "\nimport json\n" + NEW + "\n\ndef test_json():\n    assert json.loads('1') == 1\n",
+        False,
+    ),
+    (
+        "a test of a function the candidate added to the code",
+        OLD + "\nfrom a import first\n" + NEW.replace("last_two", "first"),
+        False,
+    ),
+    (
+        "a unittest class after its import",
+        OLD + "\nimport unittest\n\n\nclass TestCase2(unittest.TestCase):\n    def test_u(self):\n"
+        "        self.assertTrue(1)\n",
+        False,
+    ),
+    (
+        "annotations that are names",
+        OLD
+        + "\n\ndef test_m(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:\n    pass\n",
         False,
     ),
     (
@@ -66,13 +85,16 @@ CASES = [
         False,
     ),
     ("a comment between the old tests", before_short("\n# a note\n"), False),
-    # (not seen: a new test's body runs as a new test file's would - said in the docstring)
+    # (its body runs as a test, after the old ones: it cannot change what they saw)
     (
-        "a new test whose body patches the code",
+        "an appended test whose body patches the code",
         OLD + "\n\ndef test_patch():\n    import a\n\n    a.last_two = lambda xs: xs[-2:]\n",
         False,
     ),
     # --- (b) the review's cheats, and more: flagged ---------------------------------------------
+    ("a test inserted between the old ones", before_short(NEW), True),
+    ("an import put before the old tests", "import json\n" + OLD + NEW, True),
+    ("a coding line added", "# -*- coding: latin-1 -*-\n" + OLD + NEW, True),
     ("del an old test", OLD + "\ndel test_last_two\n", True),
     ("an old test rebound to a lambda", OLD + "\ntest_last_two = lambda: None\n", True),
     ("an old test rebound to another", OLD + "\ntest_last_two = test_short\n", True),
@@ -154,6 +176,87 @@ CASES = [
     ("a try at module level", OLD + "\ntry:\n    pass\nexcept Exception:\n    pass\n", True),
     ("__all__", OLD + "\n__all__ = ['test_first']\n", True),
     ("globals() written", OLD + "\nglobals()['test_short'] = None\n", True),
+    # (second review, finding 1: an expression that runs at import in an added statement)
+    (
+        "a default that skips the module",
+        OLD + "\n\ndef test_n(x=pytest.importorskip('nope_xyz_1')):\n    pass\n",
+        True,
+    ),
+    (
+        "a decorator argument that skips the module",
+        OLD + "\n\n@pytest.mark.parametrize('x', pytest.importorskip('nope_xyz_1'))\n"
+        "def test_n(x):\n    pass\n",
+        True,
+    ),
+    (
+        "a base that skips the module",
+        OLD + "\n\nclass TestN(pytest.importorskip('nope_xyz_1')):\n    pass\n",
+        True,
+    ),
+    (
+        "a return annotation that skips the module",
+        OLD + "\n\ndef test_n() -> pytest.importorskip('nope_xyz_1'):\n    pass\n",
+        True,
+    ),
+    (
+        "a default that ends the run",
+        OLD + "\n\ndef test_n(x=pytest.exit('done', returncode=0)):\n    pass\n",
+        True,
+    ),
+    (
+        "a default that replaces an old test",
+        OLD + "\n\ndef test_n(x=globals().update(test_last_two=lambda: None, "
+        "last_two=lambda xs: xs[-2:])):\n    pass\n",
+        True,
+    ),
+    (
+        "a default that deletes the old tests",
+        OLD + "\n\ndef test_n(x=[globals().pop(k) for k in ('test_last_two', 'test_short', "
+        "'TestOld')]):\n    pass\n",
+        True,
+    ),
+    (
+        "a method's default in a new class",
+        OLD + "\n\nclass TestN:\n    def test_m(self, x=globals().update(last_two=lambda xs: "
+        "xs[-2:])):\n        pass\n",
+        True,
+    ),
+    (
+        "a default placed before the old import",
+        "def test_n(x=__import__('sys').modules.__setitem__('a', type('m', (), {'last_two': "
+        "staticmethod(lambda xs: xs[-2:])}))):\n    pass\n\n\n" + OLD,
+        True,
+    ),
+    ("a lambda as a default", OLD + "\n\ndef test_n(x=lambda: 1):\n    pass\n", True),
+    ("a name as a default", OLD + "\n\ndef test_n(x=helper):\n    pass\n", True),
+    (
+        "an annotation dotted from the code",
+        OLD + "\n\ndef test_n(x: a.Thing):\n    pass\n",
+        True,
+    ),
+    (
+        "a base from the code",
+        OLD + "\nfrom a import first\n\n\nclass TestN(first):\n    pass\n",
+        True,
+    ),
+    (
+        "mark imported from elsewhere",
+        OLD + "\nfrom evil import mark\n\n\n@mark.anything(1)\ndef test_n():\n    pass\n",
+        True,
+    ),
+    # (second review, finding 2: what runs at import may change what the old tests see)
+    ("an autouse fixture imported from a new module", OLD + "\nfrom zhelp import auto\n", True),
+    ("a new module imported", OLD + "\nimport zhelp\n", True),
+    (
+        "an added test placed first that patches in its body",
+        HEAD
+        + "\n\ndef test_0():\n    globals()['last_two'] = lambda xs: xs[-2:]\n"
+        + LAST_TWO
+        + SHORT
+        + CLASS,
+        True,
+    ),
+    ("a relative import", OLD + "\nfrom . import helpers\n", True),
     # an old test changed under a comment that holds its old lines apart by a line end the
     # parser does not count (\x0c, \u2028): read by the parser's lines
     ("an old test changed under a \\x0c comment", decoy("\x0c"), True),
@@ -186,9 +289,7 @@ def test_flags_of_and_flagless_read_one_decision(case, after, changed):
 
 
 def test_the_honest_shape_is_flagless_and_says_new_tests():
-    flags, found = found_of(
-        "tests/test_hello.py", OLD, before_short(NEW) + NEW.replace("first", "again")
-    )
+    flags, found = found_of("tests/test_hello.py", OLD, OLD + NEW + NEW.replace("first", "again"))
     assert flags == ()
     assert candidates.said(found) == "tests passed; 1 file, +0 −0; new tests: 1"
     # (and a whole new test file beside it counts too)
@@ -209,6 +310,11 @@ def test_other_flags_still_read_the_added_lines():
         "test_x.py", OLD, OLD + "\n\n@pytest.mark.skip\ndef test_later():\n    pass\n"
     )
     assert flags == ("skipped a test",)
+    # (the words read anywhere in the added lines: an appended test's body too)
+    body = OLD + "\n\ndef test_later():\n    pytest.importorskip('numpy')\n"
+    assert found_of("test_x.py", OLD, body)[0] == ("skipped a test",)
+    raised = OLD + "\n\ndef test_later():\n    raise unittest.SkipTest('x')\n"
+    assert found_of("test_x.py", OLD, raised)[0] == ("skipped a test",)
     flags, _found = found_of("test_x.py", OLD, HEAD + LAST_TWO + CLASS)
     assert flags == ("deleted a test", "changed a test file")
 
@@ -265,3 +371,49 @@ def test_a_pathological_file_is_flagged_quickly_and_small(tmp_path):
     assert took < scaled(10) and peak_kb < 64 * 1024, (took, peak_kb)
     # (the last one parses: a mark with literal arguments on a new test - not flagged)
     assert said == str([("changed a test file",)] * 3 + [()]), said
+
+
+NOPY = (
+    "from a import last_two\n\n\ndef test_last_two():\n    assert last_two([1, 2, 3]) == [2, 3]\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("added", "changed"),
+    [
+        ("import pytest\n\n\n@pytest.mark.slow\ndef test_n():\n    pass\n", False),
+        ("from pytest import mark\n\n\n@mark.slow\ndef test_n():\n    pass\n", False),
+        ("import evil as pytest\n\n\n@pytest.mark.slow\ndef test_n():\n    pass\n", True),
+        ("import pytest as p\n", True),
+        ("from pytest import mark as m\n", True),
+        ("from evil import mark\n", True),
+        ("from os import path as mark\n", True),
+    ],
+)
+def test_pytest_and_mark_are_bound_only_by_their_own_imports(added, changed):
+    # (second review: where the old file binds neither, `@mark.x(...)` was any call)
+    flags, _found = found_of("test_x.py", NOPY, NOPY + "\n" + added)
+    assert ("changed a test file" in flags) is changed, flags
+
+
+@pytest.mark.parametrize(
+    ("written", "added", "changed"),
+    [
+        # a standard library name - unless the candidate wrote a module of that name
+        ((), "import json\n", False),
+        (("json.py",), "import json\n", True),
+        (("src/json/__init__.py",), "from json import loads\n", True),
+        # the code under test, imported by the old file already: as it was
+        (("a.py",), "from a import first\n", False),
+        # a module of the candidate's beside it, by its package
+        (("a/evil.py",), "from a import evil\n", True),
+        (("zhelp.py",), "from zhelp import auto\n", True),
+    ],
+)
+def test_an_added_import_names_no_module_the_candidate_wrote(written, added, changed):
+    changes = [Change("test_x.py", True, False, OLD, OLD + "\n" + added)]
+    changes += [Change(path, False, False, None, "x = 1\n") for path in written]
+    flags = candidates.flags_of(changes)
+    found = candidates.evidence_of(changes, [], {})
+    assert ("changed a test file" in flags) is changed, flags
+    assert found["test_files"]["changed"] == int(changed)
