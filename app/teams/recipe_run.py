@@ -852,18 +852,6 @@ def feeds(state: dict, agent_id: str) -> bool:
     return any(a.from_ in parts and a.to == state["at"] for a in graph_of(state).arrows)
 
 
-def unpicked(state: dict) -> set[str]:
-    """The agents of a run's step of candidates no pick kept. A pick brings its winner's work into
-    the recipe's copy and drops the others' copies, so a candidate whose own copy outlives its
-    turn is one no pick came to (a Stop at the pick, the turn ended or cut before it) - all but
-    the work a pick did keep (`kept_best`: a winner with no score, set aside for the user)."""
-    if not state.get("graph"):
-        return set()
-    steps = {s.id for s in graph_of(state).steps if isinstance(s.who, WhoCandidates)}
-    kept = {one.get("agent") for one in state.get("kept_best", {}).values()}
-    return {e["agent"] for e in state.get("here", []) if e["step"] in steps} - kept
-
-
 def at_work(state: dict) -> list[dict]:
     """Its part's entries, less an agent the user declined (kept, marked `gone`: a card put in
     its call is still heard)."""

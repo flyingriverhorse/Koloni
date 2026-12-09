@@ -27,9 +27,10 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 3. **Each one that finishes is measured** with the project's measure command ([The Project
    page](project-page.md#tests-and-git) › **Measure command**), in its own copy.
 4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
-   score goes on by itself; with no score at all, the card asks at every level. **Stop** on it (or the
-   turn stopped there) keeps each candidate's work as a card of its own, for your **Take in** or
-   **Discard** - a later turn never takes one of them in for you.
+   score goes on by itself; with no score at all, the card asks at every level. A candidate whose work
+   no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped
+   there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
+   later turn never takes one of them in for you, not even at Full auto.
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
    sends the step back: the candidates are opened again with what you wrote - each answer so is another

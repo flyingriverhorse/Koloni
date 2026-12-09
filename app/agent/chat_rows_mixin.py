@@ -12,7 +12,6 @@ from sqlalchemy import func, select
 from app.agent.ctx import Ctx
 from app.agent.merge import keep_turn
 from app.db.models import (
-    Agent,
     Conversation,
     ConversationTeam,
     Recipe,
@@ -393,15 +392,14 @@ class ChatRowsMixin:
 
     @staticmethod
     def _role_unopened(session, run_id: str, one: dict) -> str | None:
-        """The role of the step of candidates kept on the entry `one`, where no agent of it was
-        opened in the turn `run_id` (one the user turned down was not); None: one was."""
-        role = recipe_run.role_of(RecipeGraph.model_validate(one["graph"]).steps[0])
-        opened = session.scalar(
-            select(Agent.id)
-            .where(Agent.run_id == run_id, Agent.role_name == role, Agent.status != "rejected")
-            .limit(1)
-        )
-        return None if opened is not None else role
+        """The role of the step of candidates kept on the entry `one`, where its step opened no
+        agent in the turn `run_id` - by the turn's record of the row it ran on (`row`, else the
+        entry itself; none: that row never began); None: it opened one, or the record is unread."""
+        mine = one.get("row") or CANDIDATES_TEAM
+        rows = [o for o in session.get_one(Run, run_id).teams or [] if o.get("team_id") == mine]
+        if (recipe_run.step_agents(rows) if rows else set()) != set():
+            return None
+        return recipe_run.role_of(RecipeGraph.model_validate(one["graph"]).steps[0])
 
     def _wish_turn(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent's turn is one whose message asked for candidates."""

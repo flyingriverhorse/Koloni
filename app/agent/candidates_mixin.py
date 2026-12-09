@@ -100,8 +100,8 @@ CANDIDATES_BESIDE = (
 )
 CANDIDATE_TASK = (
     "KOLONİ opened you as one more candidate for the {step} step of the {recipe} "
-    "recipe: do the whole task your own way, in a copy of your own. The task: "
-    "{task}"
+    "recipe: do the whole task your own way, in a copy of your own. The task, as given (its "
+    "quotes and escapes kept):\n{task}"
 )
 # A candidate's model as its step's Models say (`_candidate_model`).
 OTHER_CANDIDATE_MODEL = (
@@ -125,6 +125,14 @@ KEPT_CANDIDATES = (
     "kept copy of its own: {rows}. Taking one in or discarding it is the user's alone, on its "
     "own card there - tell them so if they ask; opening its team again asks nothing about them: "
     "its recipe starts again"
+)
+# ... where they were the user's own, asked for in a message (`candidates_chat`) on a team's row.
+KEPT_WISH = (
+    "An earlier turn's candidates the user asked for in a message no pick took in wait for the "
+    "user at Ready for you, each a kept copy of its own: {rows}. Taking one in or discarding it is "
+    "the user's alone, on its own card there - tell them so if they ask; opening its team again "
+    "asks nothing about them and runs none of them again: new candidates are the user's to ask "
+    "for, with /candidates or /evolve"
 )
 
 
@@ -560,14 +568,6 @@ class CandidatesMixin:
                 role=args.get("role"),
             ), more
 
-    @staticmethod
-    def _kept_offered(rows: list[tuple[Team, dict, bool]]) -> ColumnElement[bool]:
-        """Which kept copies of the rows' earlier turns the kept-work card (`_ask_kept`) may take
-        in: never a candidate's no pick kept (`recipe_run.unpicked`) - nobody chose it, so it stays
-        a kept card of its own, the user's Take in or Discard."""
-        out = set().union(*(recipe_run.unpicked(state) for _team, state, _alone in rows))
-        return and_(Merge.kept_in.is_not(None), Merge.agent_id.not_in(out))
-
     def _ways_taken(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> dict:
         """A spawn_agent call's `ways`: the Orchestrator opens the candidates the user's message
         asked for (`candidates_chat`) - taken only in such a turn, from the Orchestrator at its own
@@ -893,8 +893,21 @@ class CandidatesMixin:
             )
         ]
         left = [state for state in kept if state not in carded]
+        wish = [state for state in left if self._a_wish_ran(session, state)]
         return "\n\n".join(
             said.format(rows=_rows_told(states))
-            for said, states in ((asked, carded), (KEPT_CANDIDATES, left))
+            for said, states in (
+                (asked, carded),
+                (KEPT_CANDIDATES, [state for state in left if state not in wish]),
+                (KEPT_WISH, wish),
+            )
             if states
         )
+
+    @staticmethod
+    def _a_wish_ran(session, state: dict) -> bool:
+        """Whether a chat row's state is the run of a message's Candidates on it: its turn's
+        entry ran them on that row's team (`candidates_chat.taken_by`)."""
+        one = candidates_chat.wish_of(session.get(Run, state["run_id"]))
+        team = session.get(Team, (one or {}).get("row") or "")
+        return candidates_chat.is_led(one) and team is not None and team.name == state.get("team")

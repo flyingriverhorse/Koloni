@@ -63,7 +63,7 @@ WISH_LED = (
 LEAD_WISH_TASK = (
     "The user asked for candidates: {n} {role} each do the whole task their own way, in a copy "
     "of their own. Open {role} once with spawn_agent - KOLONİ opens the others beside it, and the "
-    "best one's work goes on. {said}The task: {task}"
+    "best one's work goes on. {said}The task, as given (its quotes and escapes kept):\n{task}"
 )
 WISH_FIRST = (
     "the user asked for candidates in this message: give spawn_agent the role the task needs, "
@@ -136,6 +136,7 @@ def entry(run_id: str, wish: CandidatesWish) -> dict:
             "team": NAMES[wish.kind],
             "recipe": "",
             "status": recipe_run.WAITING,
+            "passes": [],  # (read as the turn's record of whom its steps opened: none yet)
         },
         "wish": wish.model_dump(),
     }
@@ -249,11 +250,15 @@ def keep_graph(
 
 def save(session: Session, row: ConversationTeam) -> None:
     """The Candidates row's state on its turn: the step's run (`live`), and what is drawn of it
-    (`state`, as `keep_turn` keeps a chat row's). Not committed. Any other row: nothing."""
+    (`state`, as `keep_turn` keeps a chat row's) - through `recipe_run.kept_on`, as a chat row's,
+    so no save takes back an agent the turn's record names. Not committed. Another row: nothing."""
     if row.team_id != CANDIDATES_TEAM or not row.state:
         return
+    run = session.get_one(Run, row.state["run_id"])
+    if (one := wish_of(run)) is None:
+        return
     drawn = ChatTeamOut.model_validate(row).model_dump(mode="json")["state"]
-    _write(session.get_one(Run, row.state["run_id"]), {"state": drawn, "live": row.state})
+    run.teams = recipe_run.kept_on(run.teams or [], {**one, "state": drawn, "live": row.state})
 
 
 def interrupted(session: Session) -> None:
