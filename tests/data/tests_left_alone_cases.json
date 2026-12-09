@@ -53,5 +53,9 @@
   {"text": "Testleri çalıştırmayı unutma.", "left_alone": false},
   {"text": "Test komutunu değiştirme.", "left_alone": false},
   {"text": "Gerekirse testleri değiştir.", "left_alone": false},
-  {"text": "Sadece gerekirse testlere dokun.", "left_alone": false}
+  {"text": "Sadece gerekirse testlere dokun.", "left_alone": false},
+  {"text": "Testlerime dokunma, onları ben düzelteceğim.", "left_alone": true},
+  {"text": "Test dosyalarına dokunma.", "left_alone": true},
+  {"text": "Testlerimi de güncelle.", "left_alone": false},
+  {"text": "Test dosyalarına yeni bir test ekle.", "left_alone": false}
 ]

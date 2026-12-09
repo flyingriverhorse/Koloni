@@ -1159,11 +1159,12 @@ def _users_own_message(
 
 def _typed(body: MessageIn, own: bool) -> str | None:
     """Where the page wrote the message around the user's words (Fix it): those words alone, the
-    request the fix ladder reads (`Message.typed`) - from no page, none; None: the message is the
-    user's as it is."""
+    request the fix ladder reads (`Message.typed`) - only a part of the message as sent (the chat
+    shows what the ladder reads); from no page, or not in it, none; None: the message as it is."""
     if body.typed is None:
         return None
-    return body.typed.strip() if own else ""
+    words = body.typed.strip()
+    return words if own and words in body.content else ""
 
 
 def _attached(session: Session, added, message: Message, keep: bool) -> None:

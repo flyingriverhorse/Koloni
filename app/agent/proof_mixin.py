@@ -27,7 +27,7 @@ from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import WORKERS_ENV, Check, Slots
-from app.agent.stronger_mixin import LEFT_ALONE, LEFT_ALONE_TOLD
+from app.agent.stronger_mixin import LEFT_ALONE
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
 from app.checked import failures, ledger, proof, proof_before, proof_related, test_found
@@ -708,7 +708,7 @@ class ProofMixin:
         if not failed:
             return await self._after_pass(ctx, held, runs)  # (green state, a bug fix)
         if held.halted == LEFT_ALONE:  # (no round - nor run_checks' "fix what fails")
-            return LEFT_ALONE_TOLD if held.asked_call else None
+            return self._left_alone_told(ctx) if held.asked_call else None
         if not self._round_left(
             ctx, held, "tests", self._failing_tests(held, failed), "tests fail"
         ):

@@ -32,8 +32,9 @@ _TESTS = (
 )
 _VERBS = r"(?:touch|change|modify|edit|update|fix|alter|rewrite|adjust)"
 _ING = r"(?:touching|changing|modifying|editing|updating)"
-# Turkish: "testlere / testleri / teste / testi" - the tests as an object, never "test komutu".
-_TR_TESTS = r"\btest(?:ler)?[ei]\b"
+# Turkish: "testlere / testleri / testlerime / teste / testi / test dosyalarına" - the tests as an
+# object, never "test komutu".
+_TR_TESTS = r"\b(?:test(?:ler)?(?:im|imiz)?[ei]|test\s+dosyalar[ıi]n[ae])\b"
 _LEFT = re.compile(
     "|".join(
         (

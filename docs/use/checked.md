@@ -618,23 +618,29 @@ tests say: "Not a pass: a fix round put `shop/pricing.py` back as it was before 
 decide" (with "(a command did it, with no record of the change)" where a command did it), the
 same line under the Orchestrator's answer, and no round or stronger tier after it. **KOLONİ takes
 nothing back by itself**: the round's change stands where it is, and its own Undo, on its card, is
-yours. Fix it on that line asks for your change again, the tests brought up to it. Work in a copy
-of its own is not taken in. This is a net, not a guarantee. It does not see a change undone only in
-part (the old value back but a comment kept) or written another way, and it does not guard a
-recipe's own test loop, a Fix it turn after the card, a later turn, or candidates' rounds. A round
+yours. Fix it on that line asks for your change again. Work in a copy of its own is not taken in.
+This is a net, not a guarantee. It does not see a change undone only in part (the old value back
+but a comment kept) or written another way, nor one the Orchestrator puts back right after a red
+run_checks, before the end check first fails (only the line of where the turn's work is tells),
+and it does not guard a recipe's own test loop, a Fix it turn after the card, a later turn, or
+candidates' rounds. A round
 that rightly restores a file your change broke by mistake is said the same way: you decide.
 
 **You asked that the tests be left alone.** Where what you typed says so and the end check's tests
-fail, no fix round, review or kind's round starts, run_checks does not send the model to fix (its
-answer says the failing tests are yours to bring up to date: change nothing for them), and no
-stronger model is handed anything: nothing is changed, the section shows the failing tests and says
-"You asked that the tests be left alone: the failing tests are yours to bring up to date - nothing
-was changed. You decide (Fix it)". Fix it there asks to bring the tests up to date with your change
-and keep it. The words read, in English: "do not touch / change / edit / update the tests", "you
+fail, no fix round, review or kind's round starts, and no stronger model is handed anything:
+nothing is changed, the section shows the failing tests and says "You asked that the tests be left
+alone: they still fail, and no fix round was started - you decide (Fix it)". KOLONİ does not know
+whether the tests lag your change or are what the code must meet, so no line takes a side: Fix it
+there asks the Orchestrator why each fails - the code, or a test that expects what you changed -
+and what it would do, changing nothing yet. run_checks' answer, inside the Orchestrator's own work,
+carries your request and says: do not change a test, and do not undo what the request asked for to
+make one pass; a test that fails only because it expects what the request changed stays red - say
+so. The words read, in English: "do not touch / change / edit / update the tests", "you
 must not change the tests", "avoid changing the tests", "hands off the tests", "leave the tests
 alone", "keep the tests unchanged", "without touching the tests", "the tests stay as they are", "the
 tests are off limits", "no changes to the tests", "I will update the tests myself"; in Turkish:
-"testlere dokunma", "testleri değiştirme / elleme / düzeltme / güncelleme", "testleri ben
+"testlere / testlerime / test dosyalarına dokunma", "testleri değiştirme / elleme / düzeltme /
+güncelleme", "testleri ben
 güncellerim / düzeltirim / halledeceğim", "testler aynı kalsın / olduğu gibi kalacak", "testlere
 dokunmadan". A way out beside them lets the rounds go on ("unless needed", "only if", "except";
 "gerekmedikçe", "gerekirse", "sadece", "hariç", "dışında"), and so does "testlere dokunmadan önce

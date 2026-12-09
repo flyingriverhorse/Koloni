@@ -343,10 +343,9 @@ def test_p2_a_command_that_puts_the_file_back_is_no_pass_either(make_client, wai
     )
     undone = s11.UNDONE.format(paths=PRICING, how=s11.BY_COMMAND)
     assert undone in texts, texts
-    # (the records say +1 −1; the file is as before the turn: the landed line says what is true)
-    assert said_in_chat(snap, "landed") == [
-        "No file change on record reached the project, but commands ran in it."
-    ]
+    # (the records say +1 −1; the file is as before the turn: the landed line says what is true -
+    # a change reached the project and was put back, never "no file change on record reached it")
+    assert said_in_chat(snap, "landed") == [BACK]
 
 
 def test_p17_the_undo_is_held_to_the_end_checks_first_failure_not_run_checks(
@@ -461,7 +460,10 @@ def test_p7_run_checks_under_tests_left_alone_sends_no_fix_and_says_nothing_stal
     texts = [one[2] for one in rows_of(snap, run_id)]
     (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
     assert s11.LEFT_ALONE_TOLD.strip() in answer and "Fix what fails" not in answer, answer
-    assert NUDGE not in answer
+    assert NUDGE not in answer and ASKED in answer and "change nothing for them" not in answer
+    # (the put-back came right after the red run_checks, before the end check first failed: not
+    # seen by the net - a stated limit, the guide's "not guarded" list; the landed line tells)
+    assert not any(one.startswith("Not a pass") for one in texts), texts
     # (the end gate passed: no stale "left alone" line beside "Tests passed")
     assert not any(one.startswith("You asked that the tests be left alone") for one in texts), texts
     assert said_in_chat(snap, "landed") == [BACK]
@@ -872,3 +874,67 @@ def test_an_approved_plans_work_reads_the_request_of_the_turn_that_planned_it(
     work = approved.json()["run_id"]
     assert typed(client, work) == ASKED  # (the plan is the agent's: its "leave the tests" none)
     assert not request_kept.tests_left_alone(typed(client, work))
+
+
+# --- review round 2 (9 Dec): the words true whichever the tests are; typed held to the message ----
+
+
+def test_t3_where_the_tests_are_the_spec_no_line_says_whose_they_are(
+    make_client, wait_run, project_dir
+):
+    # (the user wants the code fixed to these tests: no round still - decision (c) - but no line
+    # says they are the user's to update, nor tells anyone to change a test or stop fixing code)
+    ask = "Fix the bulk discount so the failing tests pass, without changing the tests."
+    executor = ScriptedExecutor([failing(), failing(), PASS])
+    client, _model = make_client(
+        [write(PRICING, "BULK_PERCENT = 7\n"), run_checks(), text("done")], executor=executor
+    )
+    cid, run_id = own(client, shop(project_dir), ask)
+    snap = wait_run(client, cid, run_id)
+    texts = [one[2] for one in rows_of(snap, run_id)]
+    assert s11.LEFT_ALONE_SAID in texts, texts
+    (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
+    said = [s11.LEFT_ALONE_SAID, answer]
+    for one in said:
+        lower = one.casefold()
+        assert "yours" not in lower and "up to date" not in lower, one
+        assert "change nothing for them" not in lower, one
+    assert ask in answer and "do not change a test" in answer.casefold(), answer
+
+
+def test_the_live_stale_case_still_reads_true():
+    # (raise to 15, the tests expect 5: they still fail, no round was started - true; run_checks:
+    # do not change a test, do not undo the request, a test that expects the change stays red)
+    assert s11.LEFT_ALONE_SAID == (
+        "You asked that the tests be left alone: they still fail, and no fix round was started - "
+        "you decide (Fix it)"
+    )
+    assert "stays red - say so in your answer" in s11.LEFT_ALONE_TOLD
+    assert "do not undo what the request asked for" in s11.LEFT_ALONE_TOLD
+
+
+@pytest.mark.parametrize(
+    ("content", "sent", "kept"),
+    ids=["not-in-content", "longer", "a-part", "a-sentence", "page-words"],
+    argvalues=[
+        ("hello", "Do not touch the tests.", ""),  # (not in what was sent: none)
+        ("hi", "x" * 5000, ""),  # (longer than the message: none)
+        (
+            "The last turn's work was not taken in. Q? My answer: keep 15 Fix it.",
+            "keep 15",
+            "keep 15",
+        ),  # (a part of the message as sent: kept)
+        ("Raise it. Do not touch the tests.", "Do not touch the tests.", "Do not touch the tests."),
+        ("Fix what fails.", "", ""),  # (the page's own words: none)
+    ],
+)
+def test_t4_typed_from_the_page_is_held_to_the_message(
+    make_client, project_dir, content, sent, kept
+):
+    client, _model = make_client([text("ok")])
+    cid = chat(client, project_dir)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": content, "typed": sent}, headers=OWN
+    )
+    assert posted.status_code == 201, posted.text
+    assert typed(client, posted.json()["run"]["id"]) == kept

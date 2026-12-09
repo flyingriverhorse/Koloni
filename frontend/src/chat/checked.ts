@@ -14,12 +14,12 @@ export const FIX_REVIEW =
 /** k-a11y-2: where a kind's check (a page, a document, a config file) still failed after the Fix rounds (the closing row's code "kinds") - its problems reach the Orchestrator as data (`kinds_held`), never as the user's words. */
 export const FIX_KINDS =
   "KOLONİ's checks of what the last turn wrote still found problems after its fix rounds. Fix them."
-/** Where the user asked that the tests be left alone (the row's code "left_alone"): Fix it asks to bring the tests up to the change - never to undo it. */
+/** Where the user asked that the tests be left alone (the row's code "left_alone"): Fix it asks why each fails and changes nothing - KOLONİ does not know whether the tests lag the change or are its spec. */
 export const FIX_LEFT_ALONE = (command: string) =>
-  `The tests KOLONİ ran failed: \`${command}\`. They expect what my last request changed: bring them up to date with it, keep the change.`
-/** Where a fix round put back what the request changed (the row's code "undone"): Fix it asks for the change again, the tests brought up to it. */
+  `The tests KOLONİ ran failed: \`${command}\`. I asked that the tests be left alone. Say why each fails - the code, or a test that expects what I changed - and what you would do. Change nothing yet.`
+/** Where a fix round put back what the request changed (the row's code "undone"): Fix it asks for the change again. */
 export const FIX_UNDONE =
-  'A fix round of the last turn put back what my request changed. Make the change again as I asked, and bring the failing tests up to date with it.'
+  'A fix round of the last turn put back what my request changed. Make the change again as I asked.'
 
 type Row = NonNullable<Message['checked']>[number]
 

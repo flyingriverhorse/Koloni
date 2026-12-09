@@ -1591,8 +1591,8 @@ def landed(session, run_id: str) -> str | None:
         )
     if said:
         return " ".join(said)
-    if _ran_in_project(session, run_id):
-        return "No file change on record reached the project, but commands ran in it."
     if back := sorted(recorded - set(went)):  # (taken in, then changed back: none of it stands)
         return f"Nothing of this turn is in the project now: {_named(back)} changed back."
+    if _ran_in_project(session, run_id):
+        return "No file change on record reached the project, but commands ran in it."
     return "Nothing reached the project."

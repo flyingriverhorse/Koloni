@@ -64,14 +64,16 @@ NOT_QUOTED = (
 # The user asked that the tests be left alone: a red end check starts no fix round (`halted`,
 # never said as such - `LEFT_ALONE_SAID` is).
 LEFT_ALONE = "the user asked that the tests be left alone"
+# (true whether the tests lag the change or are its spec: KOLONİ does not know which - no side)
 LEFT_ALONE_SAID = (
-    "You asked that the tests be left alone: the failing tests are yours to bring up to date - "
-    "nothing was changed. You decide (Fix it)"
+    "You asked that the tests be left alone: they still fail, and no fix round was started - "
+    "you decide (Fix it)"
 )
-# ...and what the model at red tests is told of it (run_checks' answer under that request).
+# ...and what the model at red tests is told of it (run_checks' answer, after the request).
 LEFT_ALONE_TOLD = (
-    "\n\nThe user asked that the tests be left alone: the failing tests are the user's to bring "
-    "up to date - change nothing for them."
+    "\n\nThe user asked that the tests be left alone: do not change a test, and do not undo what "
+    "the request asked for to make one pass. A test that fails only because it expects what the "
+    "request changed stays red - say so in your answer."
 )
 # Every prompt that sends a model at red tests: the user's request, as data, and what holds of it.
 KEEP_REQUEST = (
@@ -900,6 +902,11 @@ class StrongerMixin:
         """What a fix round's lead (`TESTS_FAILED_LEAD`) adds: the request, and what holds of it."""
         with self._factory() as session:
             return request_told(session, ctx.run_id)
+
+    def _left_alone_told(self: "AgentRunner", ctx: Ctx) -> str:
+        """run_checks' answer at red tests the user asked be left alone: the request, and that no
+        test is changed nor the request undone - fixing the code stays the model's own work."""
+        return self._request_said(ctx) + LEFT_ALONE_TOLD
 
     @staticmethod
     def _left_alone_again(held: "Proof") -> None:

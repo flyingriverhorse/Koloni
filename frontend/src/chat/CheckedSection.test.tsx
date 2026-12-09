@@ -54,6 +54,14 @@ test('the request kept: Fix it on tests left alone, or on a round that undid the
   const passed = row('passed', 'Tests passed: pytest -q - 4 passed', { command: 'pytest -q' })
   expect(fixOf([passed, undone])).toBe(FIX_UNDONE)
   expect(FIX_UNDONE).not.toContain('a.py') // (never a path a model chose)
+  // (review 9 Dec: true whether the tests lag the change or are its spec - no side taken, no test to update)
+  expect(FIX_LEFT_ALONE('pytest -q')).toBe(
+    'The tests KOLONİ ran failed: `pytest -q`. I asked that the tests be left alone. Say why each fails - the code, or a test that expects what I changed - and what you would do. Change nothing yet.',
+  )
+  expect(FIX_UNDONE).toBe(
+    'A fix round of the last turn put back what my request changed. Make the change again as I asked.',
+  )
+  for (const said of [FIX_LEFT_ALONE('pytest -q'), FIX_UNDONE]) expect(said).not.toMatch(/up to date|bring them/)
   render(<CheckedSection message={checked([FAILED, alone])} over latest />)
   await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
   expect(send).toHaveBeenCalledWith(FIX_LEFT_ALONE('pytest -q'), { typed: '' })
