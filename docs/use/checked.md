@@ -30,7 +30,7 @@ How the section reads:
 
 ![The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it the folded line Not checked · 2 (it holds No review: a small change and Not checked: a test for the change switched off in Settings)](../images/checked-section.png)
 
-[![Proven finish: the Orchestrator's answer, the related tests, the whole suite after the answer, the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
+[![Proven finish: the Orchestrator's answer, the related tests, the whole suite (waited for where its last run took at most 30 s, else after the answer, a failure there said in the chat), the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
 
 *What KOLONİ checks at a turn's end, and where you set each part. ([full size](../diagrams/proven-finish.svg))*
 
@@ -38,7 +38,7 @@ In order, the first check that sends work back ends the pass, and the Orchestrat
 checked again:
 
 1. **The tests** - the ones related to the change first, the whole suite after the answer
-   ([Which tests](#which-tests), [Asking](#asking), [How long it waits](#how-long-it-waits)). What
+   (before it, where the suite is known to take 30 seconds or less) ([Which tests](#which-tests), [Asking](#asking), [How long it waits](#how-long-it-waits)). What
    is not this turn's - a flaky test, one failing before - is told apart
    ([Not this turn's](#not-this-turns-flaky-tests-and-failures-from-before)).
 2. **What it wrote besides code** - documents, diagrams, data, slides, config files and scripts,
@@ -92,7 +92,8 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
 - Once, after the turn's work is in: the agents run only the tests near their change while
   they work, and KOLONİ runs the whole test command at the end, like a pull request's CI - in a
   turn you watch, the tests related to the change first and the whole suite after, in the
-  background (see [How long it waits](#how-long-it-waits)).
+  background - or before the answer, where the suite is known to be short (see
+  [How long it waits](#how-long-it-waits)).
 - KOLONİ runs one such test run at a time across the app, unless Settings say more (see
   [How many run at once](#how-many-run-at-once)). A second turn that ends meanwhile waits for
   the first. A run whose card waits for your yes holds up no other: it takes its turn once you
@@ -1180,12 +1181,26 @@ itself, the end works like a pull request's CI:
     are named. vitest's `related` keeps the config's `exclude` itself. An `npm test` with a
     `pretest` script gets no vitest related step (it would skip the `pretest`).
 
-2. **Then the whole suite.** After related tests it goes on in the background at once. Without
-   them the answer waits up to **1 minute** for it: one that ends by then is said, and a
-   failure goes back as above. One that runs on goes on after the answer. The section says
-   "Full tests running: `command` (2:14)", and the line over the message box says
+2. **Then the whole suite.** After related tests that passed, the answer still waits for it
+   where it is known to be short: KOLONİ's own last whole run of the same command, in the same
+   folder of the project, took at most **30 seconds** and ended by itself (pass or fail). The
+   answer then waits up to 40 seconds for it, and a failure goes back to the Orchestrator as above.
+   Where KOLONİ has no run of its own of that command there yet (a project's first turn), an
+   agent's own last run of it counts the same way. A run that was stopped, timed out or replaced
+   by a newer run is no record. With no record, or a longer one, it goes on in the background at
+   once. Without related tests the answer waits up to **1 minute** for
+   it: one that ends by then is said, and a failure goes back as above. One that runs on goes on
+   after the answer. So does a short suite that this time runs past its 40 seconds. The section
+   says "Full tests running: `command` (2:14)", and the line over the message box says
    "Full tests running… (2:14)". When it ends, its line is written again with the result.
-   A failure then offers **Fix it**: nothing starts by itself.
+   A failure then offers **Fix it**: nothing starts by itself. KOLONİ also says it once in the
+   chat, under the answer: "The full tests finished after the answer and failed: \`python -m
+   pytest\` - 65 passed, 17 failed. Nothing was sent back to fix: you decide (Fix it under
+   Checked)." The counts are the ones KOLONİ read from the run. The line comes once the turn's
+   end check is over. If another check of the turn sent work back meanwhile, the next round runs
+   the whole suite again and waits for it, and a failure there goes back to the Orchestrator: then
+   there is no line. There is no such line for a pass, for a run you stopped, or for one a newer
+   run replaced.
 
     If the related tests fail on the last round, the whole suite is not run: "Full tests not
     run: the related tests fail".
@@ -1200,7 +1215,9 @@ the line says "Full tests stopped by you at 1:02 - not checked" (counted from wh
 or "before they started" if it was still waiting for the machine. It works at every permission
 level. The canvas's Checks node has it too, in its **⋯** menu, also while the answer waits for
 the related tests (see [On the canvas](#on-the-canvas)). Stopped while the answer still waits for
-them, the line says "Tests not run: you stopped the check".
+them, the line says "Tests not run: you stopped the check". It also stops a short whole suite
+the answer waits for: its line says "Full tests stopped by you at 0:04 - not checked", and the
+turn ends without it.
 
 ![The Checked section after Stop this check: Full tests stopped by you at 0:00 - not checked, and under it the folded line Not checked · 2](../images/checked-stopped.png)
 
@@ -1338,8 +1355,8 @@ the Orchestrator's window, whose record holds the runs.
 | – Tests could not start: `why` | The program was not found, the command could not start, or KOLONİ's check itself broke. Nothing is sent back. A run whose runner counted tests started, whatever a test printed ("command not found" in an assertion): it passed or failed. |
 | – Tests not run: `why` | It was declined on its card, the web is off and it reaches the internet, you stopped it while the answer waited for it, or the turn ended first. |
 | – Tests timed out / not waited for | It did not end in time. This is neither a pass nor a failure: the checks are not complete (never green, even where another part's tests passed). |
-| ✓ Related tests passed: `command` `files` - `summary` | The tests related to the changed files passed. The whole suite runs after them. |
-| … Full tests running: `command` (2:14) | The whole suite goes on after the answer. Its line is written again when it ends. |
+| ✓ Related tests passed: `command` `files` - `summary` | The tests related to the changed files passed. The whole suite runs after them - before the answer where it is known to be short. |
+| … Full tests running: `command` (2:14) | The whole suite goes on after the answer. Its line is written again when it ends; a failure is said once in the chat too. |
 | … Full tests waiting for another test run to end: `command` | It waits its turn: see How many run at once. |
 | – Full tests not run: the related tests fail | The related tests still failed on the last round. |
 | – Full tests stopped by you at `m:ss` - not checked | You stopped it. Nothing it had run is counted. |
