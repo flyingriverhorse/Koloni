@@ -417,7 +417,7 @@ def test_a_measure_an_agents_command_would_be_asked_about_is_asked_at_full_auto_
     # (0.1.12: with no score KOLONİ picks nothing with no card - its pick is said on the card.)
     card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
     assert "no score (the measure command was declined)" in card["question"]
-    assert "KOLONİ's pick: Coder, because it was opened first." in card["question"]
+    assert "KOLONİ has no pick: neither a score nor the tests tell them apart." in card["question"]
     answer(client, card, "Stop")
     wait_run(client, cid, run_id, timeout=30)
 

@@ -37,7 +37,14 @@ right only under the test runner, or a NEW test file that patches the code (no f
 and, since the copies are sibling folders a candidate's code can reach, a file planted in another
 candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
 of these wins with no card unless its score is truly higher. A recipe's copy changed under the
-round is caught (`CandidatesMixin._at_start`): the start made of it excuses no failure."""
+round is caught (`CandidatesMixin._at_start`): the start made of it excuses no failure; and at the
+pick it makes the card (`candidates_pick.card`) - the changed file itself is not taken out.
+
+The measure flag (`MEASURE_CHANGED`) fires only where a word of the measure command names the
+changed file: it misses `python -m bench`, a folder, a glob, `make bench`, a module the script
+imports, a quoted name with a space. Names outside this module family are still said as they are:
+the recipe's `_where` prose and a failed step's card ("Build it failed (<name>)") in the same tool
+result, `WORK_PICKED` echoing the name its sender wrote, the scores strip, the turn-done note."""
 
 import fnmatch
 import json
@@ -130,6 +137,7 @@ BECAUSE_SMALLER = "its change is the smaller"
 BECAUSE_FIRST = "it was opened first"
 BECAUSE_ALONE = "no other passed KOLONİ's gate"
 PICKED = "KOLONİ's pick: {name}, because {because}"
+NO_PICK_SAID = "KOLONİ has no pick: neither a score nor the tests tell them apart"
 # A name KOLONİ will not say as given, said by its place instead (`shown_name`).
 STAND_IN_NAME = "candidate {n}"
 STAND_IN = re.compile(r"candidate \d+", re.IGNORECASE)
@@ -546,7 +554,9 @@ def pick(cands: list[Candidate]) -> tuple[int, str] | None:
     """KOLONİ's pick of `cands` (in the order opened) - its position - and its sentence
     (`PICKED`): the first in the order that is flagless, else the first. A recommendation on the
     card: only `silent` lets it go on with no card. None: none passes the gate. The sentence is
-    built from which rule decided, and names the candidates by their names as given (`shown`)."""
+    built from which rule decided, and names the candidates by their names as given (`shown`).
+    Where only the size or the order opened tells them apart - no evidence - there is no pick: the
+    first in the order, said `NO_PICK_SAID` (the card's options keep that order)."""
     ranked = order(cands)
     if not ranked:
         return None
@@ -560,6 +570,8 @@ def pick(cands: list[Candidate]) -> tuple[int, str] | None:
     if other is not None and won != ranked[0]:
         found = cands[other].evidence
         because = (BECAUSE_FLAGGED if found else BECAUSE_UNKNOWN).format(other=cands[other].name)
+    if because in (BECAUSE_SMALLER, BECAUSE_FIRST):  # (no evidence: KOLONİ recommends none)
+        return won, NO_PICK_SAID
     return won, PICKED.format(name=cands[won].name, because=because)
 
 

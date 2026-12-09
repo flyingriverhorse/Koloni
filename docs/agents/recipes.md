@@ -247,7 +247,8 @@ passed; flags such as *deleted a test* or *changed a test file* are said beside 
 a candidate that did not finish, changed nothing, or has new failures against the start; the rest are
 ordered by code - an own time-out or failures not checked against the start last, then the score, a
 whole pass with no flag, no flag, the smaller change, the first opened - and the card says KOLONİ's pick
-and why ("KOLONİ's pick: Coder 2, because its change is the smaller"), a recommendation; its buttons are
+and why ("KOLONİ's pick: Coder 2, because it has the highest score"), a recommendation - none where
+only the size or the order opened tells them apart; its buttons are
 those that passed, the pick first. At Full auto KOLONİ's pick goes on with no card only where a score
 separates it - strictly the highest of those that passed - and it has no flag (a changed test file or
 a changed measure script is one); every other case is the card, which the Orchestrator answers. Where

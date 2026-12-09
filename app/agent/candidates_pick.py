@@ -47,6 +47,12 @@ CHECKED_KEPT = (
     "{step}: KOLONİ's pick did not beat the work kept - {kept} (with no card, at Full auto)"
 )
 KEPT_HEAD = "No one beat "  # (how `KEPT_WORK` starts: the pick did not go on)
+# The recipe's copy changed while the round's candidates worked (`_recipe_moved`): the card, always.
+RECIPE_MOVED = (
+    "The recipe's copy changed while the candidates worked ({files}): not KOLONİ's, nor the "
+    "picked candidate's - look before you pick."
+)
+FILES_SAID = 3
 
 
 def _unopened(line: str, users: tuple[str, ...]) -> str:
@@ -78,10 +84,13 @@ def card(
     else the card, which the Orchestrator answers (kind "card"). None: none passed, and the step
     goes on (`state["picked"]` set: the work kept, or `NO_PICK` to a next round)."""
     here = [e["agent"] for e in recipe_run.at_work(state) if e["step"] == step.id]
-    names = {
-        agent: candidates.shown_name(runner._name_of(agent), at, (NOTHING_IN,))
-        for at, agent in enumerate(here)
-    }
+    # (One name an agent for the whole row - an Evolve's rounds too: a stand-in is numbered
+    # across them, kept on the row, so "candidate 2" is never two agents.)
+    shown = state.setdefault("shown", {})
+    for agent in here:
+        if agent not in shown:
+            shown[agent] = candidates.shown_name(runner._name_of(agent), len(shown), (NOTHING_IN,))
+    names = {agent: shown[agent] for agent in here}
     held = {names[a]: state.get("scores", {}).get(a) or {} for a in here}
     scores = {name: one.get("score") for name, one in held.items()}
     why = {name: one.get("why") for name, one in held.items()}
@@ -118,6 +127,9 @@ def card(
     unmeasured = recipe_run.NO_MEASURE in why.values()
     if unmeasured and recipe_run.goes_round(state):
         text += " " + recipe_run.ONE_ROUND
+    moved = _recipe_moved(runner, run_id, here)
+    if moved:  # (never with no card: what changed it is no candidate's the pick vouches for)
+        text += " " + RECIPE_MOVED.format(files=_files(moved))
     if chosen is None:
         return _none_passed(runner, run_id, state, cands, here, text, full, unmeasured, step.name)
     _pending(runner).pop(run_id, None)
@@ -127,7 +139,7 @@ def card(
         one.name: a for a, one in zip(here, cands, strict=True) if one.finished
     }
     won = cands[chosen[0]].name
-    if full and candidates.silent(cands, chosen[0]):
+    if full and not moved and candidates.silent(cands, chosen[0]):
         # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
         _pending(runner)[run_id] = (won, step.name, chosen[1])
         return text, [won]
@@ -215,6 +227,31 @@ async def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
             runner._seeded.pop(one, None)
             runner._drop_copy(one)
     return f"\n\n{said}."
+
+
+def _recipe_moved(runner: "AgentRunner", run_id: str, here: list[str]) -> list[str]:
+    """The files of the recipe's copy that are not as they were when each of the round's
+    candidates was seeded from it (`_seeded`): a candidate's own code can write there, and so can
+    the Orchestrator or another team - either way the pick is the card's. The file is not taken
+    out: what the card's answer brings in is as before.
+    shortcut: the copy is walked on the event loop, once a seed, at the card (as `_work_digest`
+    does); hand it to a thread if a large copy is felt."""
+    recipe = runner._copies.get(runner._recipe_copy.get(run_id, ""))
+    seeds = [runner._seeded[agent][1] for agent in here if agent in runner._seeded]
+    if recipe is None:
+        return []
+    return sorted({path for seed in seeds for path in recipe.moved_since(seed)})
+
+
+def _files(paths: list[str]) -> str:
+    """Changed files as the card says them: plain ones (`PLAIN_NAME`) as they are, a few, then how
+    many more."""
+    said = [
+        path if candidates.PLAIN_NAME.fullmatch(path) else candidates.HELD_BACK
+        for path in paths[:FILES_SAID]
+    ]
+    more = len(paths) - FILES_SAID
+    return ", ".join(said) + (f" and {more} more" if more > 0 else "")
 
 
 def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str]]:
