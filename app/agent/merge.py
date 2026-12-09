@@ -1407,7 +1407,7 @@ def keep_turn(row: ConversationTeam) -> None:
     if session is None or run is None:
         return
     kept = ChatTeamOut.model_validate(row).model_dump(mode="json")
-    teams = [kept if one["team_id"] == row.team_id else one for one in run.teams or []]
+    teams = recipe_run.kept_on(run.teams or [], kept)  # (never losing whom its steps opened)
     # In the chat's order: a row saved later (a team with no recipe, beside one) is not drawn last
     # for it. A row the chat has no more keeps its place after them.
     order = {

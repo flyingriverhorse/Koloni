@@ -709,11 +709,10 @@ class SpawnMixin:
         )
         return names_said(session.scalars(select(Role.name)), said)
 
-    @staticmethod
-    def _kept_recipes(session, ctx: Ctx) -> str:
+    def _kept_recipes(self: "AgentRunner", session, ctx: Ctx) -> str:
         """What the Orchestrator is told (`_history_lead`) of an earlier turn's recipe whose work
         is kept for the user's word (a turn ended before Take in): finishing or leaving it is the
-        user's, at Ready for you (`KEPT_RECIPES`). "": none."""
+        user's, at Ready for you (`KEPT_RECIPES`, `_kept_told`). "": none."""
         kept = [
             state
             for row in session.get_one(Conversation, ctx.cid).teams
@@ -730,15 +729,7 @@ class SpawnMixin:
                 .limit(1)
             )
         ]
-        if not kept:
-            return ""
-        return KEPT_RECIPES.format(
-            rows="; ".join(
-                f"{state['team']} ({state['recipe']}): {state['status']}"
-                f"{' - ' + state['why'] if state.get('why') else ''}"
-                for state in kept
-            )
-        )
+        return self._kept_told(session, kept, KEPT_RECIPES)
 
     def _names_past(self: "AgentRunner", session, ctx: Ctx) -> frozenset[str]:
         """The roles the user's message names that pass the chat's door (`_named`) - none for the
@@ -1076,7 +1067,7 @@ class SpawnMixin:
                 select(Merge.id, Merge.run_id, Agent.role_name, Agent.status)
                 .outerjoin(Agent, Agent.id == Merge.agent_id)
                 .where(
-                    Merge.run_id.in_({state["run_id"] for _t, state, _a in rows}),
+                    self._kept_offerable(session, {state["run_id"] for _t, state, _a in rows}),
                     Merge.status == "interrupted",
                     Merge.kept_in.is_not(None),
                 )

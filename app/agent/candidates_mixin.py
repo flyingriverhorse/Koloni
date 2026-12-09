@@ -11,7 +11,7 @@ import json
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, select
 
 from app.agent.cards import _role_asked
 from app.agent.ctx import Ctx
@@ -22,9 +22,11 @@ from app.db.models import (
     Conversation,
     ConversationTeam,
     FileChange,
+    Merge,
     Message,
     Project,
     Provider,
+    Run,
     ToolCall,
     now,
 )
@@ -111,6 +113,24 @@ CANDIDATE_MODEL_KEPT = (
     "\n\nprovider, model and tier were left aside: the recipe's step says "
     "which model its candidates run on"
 )
+
+
+# An earlier turn's rows where only candidates' own copies wait (`_kept_told`): no card asks.
+KEPT_CANDIDATES = (
+    "An earlier turn's candidates no pick took in wait for the user at Ready for you, each a "
+    "kept copy of its own: {rows}. Taking one in or discarding it is the user's alone, on its "
+    "own card there - tell them so if they ask; opening its team again asks nothing about them: "
+    "its recipe starts again"
+)
+
+
+def _rows_told(states: list[dict]) -> str:
+    """Rows as the Orchestrator is told of them: team (recipe): status - why."""
+    return "; ".join(
+        f"{state['team']} ({state['recipe']}): {state['status']}"
+        f"{' - ' + state['why'] if state.get('why') else ''}"
+        for state in states
+    )
 
 
 class CandidatesMixin:
@@ -634,4 +654,49 @@ class CandidatesMixin:
             len(who.models) - len(left) + at + 1,
             (pick.provider_id, pick.model_id or (provider.default_model if provider else None)),
             users,
+        )
+
+    @staticmethod
+    def _kept_offerable(session, run_ids: set[str]) -> ColumnElement[bool]:
+        """Of these turns' kept copies, those a later turn's kept-work card may offer (`_ask_kept`,
+        answered by the Orchestrator at Full auto): none of an agent a recipe's step opened. A
+        step's agent works in the recipe's one copy - but a candidate, in one of its own whose work
+        goes on only by its step's pick or the user's own Take in on its card: one that failed,
+        one no pick brought on, a pick stopped or cut. Read from each turn's record of its rows
+        (`recipe_run.step_agents`: `passes`, on record since 0.1.0, and `step_agents`, which no
+        later save of the turn takes back - `recipe_run.kept_on`); no pick, later run of the row,
+        change of the chat's teams or restart changes it. A turn whose record is missing or
+        cannot be read offers nothing: every turn that keeps a copy saved its rows on it.
+        shortcut: every step's agent is left out, not a candidate alone; narrow to steps of
+        candidates (marked on the pass) if a plain step's agent is ever given a copy of its own."""
+        read, opened = set(), set()
+        for run_id, teams in session.execute(select(Run.id, Run.teams).where(Run.id.in_(run_ids))):
+            if (found := recipe_run.step_agents(teams)) is not None:
+                read.add(run_id)
+                opened |= found
+        return and_(Merge.run_id.in_(read), Merge.agent_id.not_in(opened))
+
+    def _kept_told(self: "AgentRunner", session, kept: list[dict], asked: str) -> str:
+        """What the Orchestrator is told of earlier turns' rows whose work waits as a kept copy
+        (`_kept_recipes`): `asked` - the user is asked before its team is opened again - of a row
+        whose kept-work card will come (`_kept_offerable`), and `KEPT_CANDIDATES` of one where
+        only candidates' own copies wait: their cards are the user's, and nothing is asked."""
+        carded = [
+            state
+            for state in kept
+            if session.scalar(
+                select(Merge.id)
+                .where(
+                    self._kept_offerable(session, {state["run_id"]}),
+                    Merge.status == "interrupted",
+                    Merge.kept_in.is_not(None),
+                )
+                .limit(1)
+            )
+        ]
+        left = [state for state in kept if state not in carded]
+        return "\n\n".join(
+            said.format(rows=_rows_told(states))
+            for said, states in ((asked, carded), (KEPT_CANDIDATES, left))
+            if states
         )
