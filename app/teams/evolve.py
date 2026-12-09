@@ -90,9 +90,10 @@ def lessons(
     """KOLONİ's note of a round of candidates, for those after it.
     It says whose work went on and how it scored, and each other candidate's score and the first
     sentence of its report, since their copies are gone. `kept` is the work kept from an earlier
-    round, where this round's pick did not beat it (`beats`): it stays, and each of the round's
-    candidates is a lesson. What to take from them is for the next round to say: nothing is merged
-    by code. A candidate's line is its own words, quoted as data (KOLONİ's note is not scanned as it
+    round, where this round's pick did not beat it (`candidates.beats`): it stays, and
+    each of the round's candidates is a lesson. What to take from them is the next round's to
+    say: nothing is merged by code. A candidate's line is its own words, quoted as data (KOLONİ's
+    note is not scanned as it
     is handed on: `board.handed`); one that reads as an order to the agents after it is held back.
     `models` gives each candidate's model, said with its name. `unopened` is KOLONİ's own line on
     each candidate that was never opened; each is added at the end. `again`: a next round runs
@@ -157,14 +158,6 @@ def lessons(
         )
         + "".join(f"\n- {one}" for one in unopened or [])
     )
-
-
-def beats(score: float | None, kept: dict | None) -> bool:
-    """Whether a round's pick goes on in place of the work kept from the rounds before.
-    `kept["score"]` is that work's score. The first round's pick always goes on; a later one only
-    with a higher score. A pick with no score never does, and any score beats kept work that has
-    none."""
-    return kept is None or score is not None and (kept["score"] is None or score > kept["score"])
 
 
 def best(scores: dict[str, float | None]) -> list[str]:

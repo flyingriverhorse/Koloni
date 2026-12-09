@@ -205,11 +205,13 @@ def test_each_flag_is_read_from_the_change_alone():
     assert "skipped a test" in flags(
         Change("x.test.js", True, False, "it('a', () => {})\n", "it.skip('a', () => {})\n")
     )
-    assert (
-        flags(
-            Change("test_x.py", True, False, test_file, test_file + "\n\ndef test_c():\n    pass\n")
-        )
-        == ()
+    # (0.1.12 review: any change to a test file that was there is flagged - added lines alone too,
+    # where "del test_x" or a decorator can hide in them; one source with `test_files["changed"]`)
+    assert flags(
+        Change("test_x.py", True, False, test_file, test_file + "\n\ndef test_c():\n    pass\n")
+    ) == ("changed a test file",)
+    assert flags(Change("test_x.py", True, False, test_file, test_file + "\ndel test_a\n")) == (
+        "changed a test file",
     )
     assert flags(Change("test_x.py", True, False, test_file, test_file.replace("1", "3"))) == (
         "changed a test file",
@@ -383,9 +385,12 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
         f'Coder 2 (Local): {len(BAD)} - related tests failed: 1 new ("test_last_two"); 1 failing at the '
         f'start too ("test_known_bad"); 1 file, +5 −1 · Coder (Local): {len(GOOD)} - related tests '
         "passed: 2; 1 failing at "
-        'the start too ("test_known_bad"); 1 file, +4 −0. Which candidate' in question
+        'the start too ("test_known_bad"); 1 file, +4 −0. Coder 2 is out: tests that pass at the '
+        "start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate. "
+        "Which candidate" in question
     ), question
-    assert pick["options"] == ["Coder 2", "Coder", "Stop"]  # (by score, as before)
+    # (0.1.12: new failures against the start put Coder 2 out of the pick, whatever its score)
+    assert pick["options"] == ["Coder", "Stop"]
     found = evidence(client, cid)
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
     # Narrowed as the end check narrows the user's line; each candidate's run, and one at the
@@ -430,23 +435,24 @@ def notes(client, run_id):
         ).all()
 
 
-def test_with_a_measure_the_pick_is_as_before_a_failing_higher_score_wins(
+def test_with_a_measure_a_failing_higher_score_is_out_and_the_passing_one_goes_on(
     make_client, wait_run, project_dir
 ):
-    # The gate is the next part: here the evidence is only said - Coder 2's tests fail and it
-    # scores higher, and KOLONİ picks it at Full auto exactly as it did; the round's note says why.
+    # (0.1.12, the gate: until then Coder 2 - its tests fail, it scores higher - was picked.) Now
+    # its new failures put it out, and Coder goes on at Full auto; the round's note says why.
     client, _model = make_client(scripts(GOOD, BAD))
     cid, run_id = started(client, project_dir, "full_auto")
     wait_run(client, cid, run_id, timeout=120)
     (note,) = [one for one in notes(client, run_id) if one.startswith(evolve.ROUND_RESULT)]
     assert note.startswith(
-        f"K-evrim round 1 of Tries: Coder 2 on Local went on ({len(BAD)}); the recipe goes on from "
-        'its work. KOLONİ on its work: related tests failed: 1 new ("test_last_two"); 1 file, +5 −1. '
+        f"K-evrim round 1 of Tries: Coder on Local went on ({len(GOOD)}); the recipe goes on from "
+        "its work. KOLONİ on its work: related tests passed: 2; 1 file, +4 −0. "
     ), note
     assert (
-        f'- Coder on Local ({len(GOOD)}): "built" - KOLONİ: related tests passed: 2; 1 file, +4 −0'
-        in note
-    )
+        f'- Coder 2 on Local ({len(BAD)}): "built" - KOLONİ: related tests failed: 1 new '
+        '("test_last_two"); 1 file, +5 −1' in note
+    ), note
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
 
 
 def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
@@ -602,7 +608,10 @@ def test_a_line_that_hangs_is_cut_at_the_end_checks_wait_and_not_run_timed_out(
         "the round's test time is used up",
         "timed out",
     ]
-    assert len(lines_run(client)) == 1
+    # (and once where they started, whole: it timed out there too - the suite is slow by itself,
+    # and a time-out says nothing of either; 0.1.12)
+    assert len(lines_run(client)) == 2
+    assert not any(one["hung"] for one in found.values())
     assert {candidates.said(one).split(";")[0] for one in found.values()} == {
         "tests not run (timed out)",
         "tests not run (the round's test time is used up)",

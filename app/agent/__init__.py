@@ -78,7 +78,6 @@ from app.agent.away_mixin import AwayMixin
 from app.agent.away_mixin import branch_held as branch_held
 from app.agent.before_mixin import BeforeMixin
 from app.agent.browser_mixin import BrowserMixin
-from app.agent.candidates_mixin import BEST_SO_FAR as BEST_SO_FAR
 from app.agent.candidates_mixin import CANDIDATE_KEPT as CANDIDATE_KEPT
 from app.agent.candidates_mixin import CANDIDATE_STOPPED as CANDIDATE_STOPPED
 from app.agent.candidates_mixin import CANDIDATES_WATCHED as CANDIDATES_WATCHED
@@ -89,9 +88,10 @@ from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_CANDIDATE_COPY as NO_CANDIDATE_COPY
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import NOT_BROUGHT as NOT_BROUGHT
-from app.agent.candidates_mixin import PICK_CARD as PICK_CARD
 from app.agent.candidates_mixin import PICKED_UNSCORED as PICKED_UNSCORED
 from app.agent.candidates_mixin import CandidatesMixin
+from app.agent.candidates_pick import BEST_SO_FAR as BEST_SO_FAR
+from app.agent.candidates_pick import PICK_CARD as PICK_CARD
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
 from app.agent.cards import (
     _at_a_step_limit,
@@ -395,7 +395,7 @@ from app.shell.commands import (
     spellings_of,
     web_off_reason,
 )
-from app.teams import evolve, handoff, recipe_run, team_requests
+from app.teams import candidates, handoff, recipe_run, team_requests
 from app.teams.recipes import problems
 from app.teams.roles import (
     ALL_TOOLS,
@@ -472,8 +472,8 @@ ASK_ME = ["Go on", "Ask for changes", "Stop"]
 # (`_on_row`) - said to the step's opener, as nobody is asked.
 FAILED_WORDS = frozenset({"Try again", "Skip", "Stop"})
 FULL_AUTO_STEP = (
-    "\n\nFull auto: no card for a failed step - it is tried once more, then "
-    "skipped. KOLONİ's word on {card!r}: {word}."
+    "\n\nFull auto: no card (a failed step: tried once more, then skipped; candidates: the one a "
+    "score puts first, or nothing taken in). KOLONİ's word on {card!r}: {word}."
 )
 # Its card again, where the files of its step changed after the user said Go on.
 CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again. "
@@ -2155,6 +2155,7 @@ class AgentRunner(
         self._answered.discard(run_id)
         self._pick_names.pop(run_id, None)
         self._round_scores.pop(run_id, None)
+        self._picked_rows(run_id, drop=True)  # (a pick's Checked rows: gone with the turn)
         self._measure_yes.pop(run_id, None)
         self._measure_asking.pop(run_id, None)
         self._proofs.pop(run_id, None)
@@ -7459,9 +7460,12 @@ class AgentRunner(
                 roles=", ".join(recipe_run.open_to(state)),
                 told=WORDS_TOLD if words else "",
             )
-        elif (cand := recipe_run.pick_due(state)) is not None and entry["step"] == cand.id:
-            # (In a branch too: before the step after it opens - by its own agent's end.)
-            ask = self._pick_card(child.run_id, team.name, cand, state, full)
+        elif (
+            (cand := recipe_run.pick_due(state)) is not None
+            and entry["step"] == cand.id
+            and (ask := self._pick_card(child.run_id, team.name, cand, state, full)) is not None
+        ):
+            pass  # (In a branch too, before the step after it opens; None: on, none picked.)
         elif not recipe_run.complete(state):
             said = (
                 "Its branch is done first: KOLONİ stops the others' agents, and the step "
@@ -7555,7 +7559,7 @@ class AgentRunner(
         # ("Skip", not Stop: a lost branch's card stops no recipe.)
         self._halt(child.run_id, halt, OUTRUN, "Skip")
         self._close_cards(child.run_id, closing, "Skip")
-        return out[0], out[1]
+        return out[0] + self._none_picked(child), out[1]
 
     def _checkers(self, state: dict) -> list[str]:
         """Who may check a row's work in place of its writer ("Who checks?"): the roles that
@@ -7690,14 +7694,8 @@ class AgentRunner(
             state["status"], state["why"] = recipe_run.STOPPED, "nobody was there to ask"
         elif word == "Stop":
             state["status"], state["why"] = recipe_run.STOPPED, "Stopped by you"
-        elif word in picks and word in options:
-            # The work kept - this pick where it beats the one before (as
-            # `_pick` brought it), else that one - is what goes on, and is picked.
-            top = state.setdefault("kept_best", {})
-            score = (state.get("scores", {}).get(picks[word]) or {}).get("score")
-            if evolve.beats(score, top.get(state["at"])):
-                top[state["at"]] = {"agent": picks[word], "name": word, "score": score}
-            state["picked"] = top[state["at"]]["agent"]
+        elif word in picks and word in options:  # (the work kept goes on: `candidates.keep`)
+            candidates.keep(state, picks[word], word)
         elif entry["ok"] is False and word == "Try again":
             state.setdefault("retried", []).append(entry["step"])  # (for `_failure_card`)
             state["here"].remove(entry)

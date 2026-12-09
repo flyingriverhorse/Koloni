@@ -228,8 +228,10 @@ def test_a_candidate_may_not_message_a_sibling_but_its_opener_and_the_lead_it(
     )
     assert "I scored 100" not in said_to(model, "Coder 2")
     assert result(snap, "m2")["status"] == "succeeded", result(snap, "m2")
+    # O2 (0.1.12): its work was picked - it takes no more, so the work picked does not change.
     told = result(snap, "lm")
-    assert told["status"] == "succeeded" and "wrote a.py" in told["result"], told["result"]
+    assert told["status"] == "failed", told["result"]
+    assert "Coder 2's work was picked: open a new agent for more" in told["result"]
     # agents_at_work is the Orchestrator's: a candidate has none, before and since.
     assert result(snap, "aw")["status"] == "failed"
     # Whom message_agent says it reaches: never the sibling.

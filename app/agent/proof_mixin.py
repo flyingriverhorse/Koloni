@@ -1280,7 +1280,7 @@ class ProofMixin:
             return
         try:
             with self._factory() as session:
-                rows = self._checked_rows(session, cid, run_id, status)
+                rows = self._checked_rows(session, cid, run_id, status) + self._picked_rows(run_id)
                 if not rows:
                     return
                 note = session.scalar(

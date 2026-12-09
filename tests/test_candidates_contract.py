@@ -298,7 +298,8 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
     Full auto. The Docs writer works in the recipe's copy and changes a.py there after the
     candidates were seeded and before the pick; the winner changed a.py and b.py. Its b.py goes
     in, the recipe copy's a.py stays, the Orchestrator is told so, and the winner's a.py is on
-    record as thrown away."""
+    record as thrown away. (0.1.12: the recipe's copy changed under the round, so no pick with no
+    card - the Orchestrator answers the card, which names the file, at Full auto.)"""
     drawn = graph(
         [
             part("build", "Build it", {"candidates": "Coder", "most": 2}, group="g"),
@@ -310,7 +311,11 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
     loser, docs = Gate(), Gate()
     client, _model = make_client(
         {
-            "Lead": [spawns("Coder", "Coder", "Docs writer"), text("done")],
+            "Lead": [
+                spawns("Coder", "Coder", "Docs writer"),
+                text(json.dumps({"answer": "Coder 2", "why": "it scores higher"})),
+                text("done"),
+            ],
             "Coder": [step(write("a.py", "x\n")), loser.step(text("built"))],
             "Coder 2": [
                 step(write("a.py", "a longer one\n", id="w2")),
@@ -331,6 +336,8 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
     assert row(snap)["status"] == "in", row(snap)
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert sum(NOT_BROUGHT in one for one in said) == 1, said
+    (card,) = [q for q in snap["questions"] if "Which candidate" in q["question"]]
+    assert "The recipe's copy changed while the candidates worked (a.py)" in card["question"]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "the docs\n"
     assert (project_dir / "b.py").read_text(encoding="utf-8") == "b\n"
     with db(client) as session:
