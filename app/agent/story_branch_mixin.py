@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 from app import git
 from app.agent.ctx import Ctx, announce
 from app.agent.merge import _secret_forms
+from app.agent.risk_judge_mixin import NO_CARD_HERE
 from app.db.models import Agent, BacklogTask, Run, Story, now
-from app.teams.team import only_in_project
+from app.teams.team import only_in_project, quoted
 from app.todo import backlog, stories
 from app.workspace import copies
 
@@ -37,6 +38,12 @@ STORY_BRANCH = "it is its story's branch: it goes in when the user closes the st
 # ...where KOLONİ's check of it, at Close the story, did not pass - or the branch holds a secret:
 # the branch waits, the story's last task is stuck with why (Fix it).
 STORY_RED = "the check {command} did not pass on the story's branch"
+# ...or it could not run: it asks on a card of its own, which Close the story has no call to show.
+STORY_NO_CARD = (
+    "the check {command} did not run - it runs only on a card of its own, which Close the story "
+    "cannot show: the story is not closed; make it your own test command on the project map "
+    "(Project page › Tests and git), then close the story again"
+)
 STORY_SECRET = "the story's branch holds a secret KOLONİ knows, in {files}: take it off the branch"
 # ...or the user turned its merge down: the branch stays, the story open.
 STORY_TURNED_DOWN = "you turned its merge down: the story stays open"
@@ -48,6 +55,14 @@ STORY_LANDED = (
     "Not in the project yet: the work is on the story's branch {branch}, and goes in when you "
     "close the story."
 )
+
+
+def story_red(check: dict | None) -> str:
+    """Why Close the story holds its branch where its check does not let it in: it did not pass,
+    or it never ran for want of a card (`RiskJudgeMixin._card_on`)."""
+    held = NO_CARD_HERE in ((check or {}).get("note") or "")
+    command = quoted((check or {}).get("command") or "")
+    return (STORY_NO_CARD if held else STORY_RED).format(command=command)
 
 
 def branch_there(root: str, branch: str) -> bool:

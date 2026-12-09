@@ -89,12 +89,25 @@ NOT_ASKED_LINE = (
     "Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you."
 )
 CHANGED = "the program it runs changed while it was looked at"
-# A check's command that asks where no card can be put up (the Lead's own copy): not run, and said.
-NO_CALL_FOR_CARD = "it has no card of its own here"
-NO_CARD_SAID = (
-    "Take in's check did not run - its command asks on a card of its own, which cannot be shown "
-    "here: Take in on the work's card takes it without that check, Discard leaves it out."
+# A check's command that asks where no card can be put up (the Lead's own copy - a recipe's at
+# Ready for you, its branch, Close the story): not run, and the way to have it run said.
+NO_CARD_HERE = "no card can be shown here"
+MAKE_IT_YOURS = (
+    "make it your own test command on the project map (Project page › Tests and git) to have it run"
 )
+NO_CALL_FOR_CARD = "{why} - and " + NO_CARD_HERE + ": " + MAKE_IT_YOURS
+# ...said once a turn where the work's card follows, by that card's own buttons.
+NO_CARD_SAID = (
+    "The work's check did not run: its test command runs only on a card of its own, and none can "
+    "be shown here - {button} on the work's card {does} without that check, {discard}; "
+    + MAKE_IT_YOURS
+    + "."
+)
+CARD_BUTTONS = {
+    "take_in": ("Take in", "takes it in", "Discard leaves it out"),
+    "merge": ("Merge", "merges it", "Discard deletes its branch"),
+    "pull_request": ("Open pull request", "opens its pull request", "Discard deletes its branch"),
+}
 # (its "fine" was to words of yours that changed while it read them - asked once more)
 WORDS_MOVED_RISK = "you wrote while KOLONİ's judge was reading: asked again, and you wrote again"
 LATE = "it did not answer in time"
@@ -572,16 +585,36 @@ class RiskJudgeMixin:
     """The part of `AgentRunner` that asks Full auto's judge whether a command is risky
     (`_risk_judged`)."""
 
-    def _card_on(self: "AgentRunner", ctx: Ctx, call_id: str | None, why: str) -> str:
+    def _card_on(self: "AgentRunner", call_id: str | None, why: str) -> str:
         """The message a card of KOLONİ's own run goes under (`_run_in_copy`): its agent's spawn
-        call's. The Lead has none - its own copy, a recipe's at Ready for you: the command is not
-        run, never unasked (`_GateRefused`), and the chat says so."""
+        call's. The Lead has none - its own copy, a recipe's at Ready for you - nor has a call
+        whose row is gone: the command is not run, never unasked (`_GateRefused`); the card that
+        follows says so (`_card_said`), or Close the story (`story_red`)."""
         with self._factory() as session:
             call = session.get(ToolCall, call_id) if call_id else None
             if call is not None:
                 return call.message_id
-        self._koloni_line(ctx.cid, ctx.run_id, NO_CARD_SAID)
-        raise _GateRefused(f"{NO_CALL_FOR_CARD} - {why}")
+        raise _GateRefused(NO_CALL_FOR_CARD.format(why=why))
+
+    def _card_said(
+        self: "AgentRunner",
+        ctx: Ctx,
+        merge_id: str | None,
+        files: dict,
+        check: dict | None,
+        branch: dict | None = None,
+    ) -> str:
+        """The work's pending card on record (`_record_merge`; its id) - and, where its check did
+        not run for want of a card of its own (`_card_on`), the chat's line on what that card's
+        buttons do now, once a turn: Take in on a copy's, Merge or Open pull request on a
+        branch's (`branch`: its state)."""
+        merge_id = self._record_merge(ctx, merge_id, "pending", files, check, branch)
+        if NO_CARD_HERE in ((check or {}).get("note") or ""):
+            way = "take_in" if branch is None else branch.get("way") or "merge"
+            button, does, discard = CARD_BUTTONS[way]
+            said = NO_CARD_SAID.format(button=button, does=does, discard=discard)
+            self._koloni_line(ctx.cid, ctx.run_id, said)
+        return merge_id
 
     async def _tests_judged(
         self: "AgentRunner", ctx: Ctx, run: proof.TestRun, line: str, root: Path
