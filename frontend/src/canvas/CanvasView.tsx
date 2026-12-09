@@ -26,7 +26,18 @@ import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
-import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
+import {
+  type Folds,
+  agentOf,
+  foldAll,
+  foldGraph,
+  isGroup,
+  nodeOf,
+  noOut,
+  readFolds,
+  unfold,
+  writeFolds,
+} from './foldGraph'
 import {
   AT_ONCE_HEAD,
   AT_ONCE_PAD,
@@ -37,6 +48,7 @@ import {
   NODE_H,
   NODE_W,
   arcWay,
+  checksOutWays,
   crossTalk,
   frameLine,
   wallsOf,
@@ -231,6 +243,7 @@ function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }
     ])
     if (points) round[e.id] = { source, target, points, turned }
   }
+  for (const way of checksOutWays(nodes, edges, rect, id => !!auto.positions[id])) round[way.id] = way
   return round
 }
 
@@ -982,8 +995,8 @@ export function CanvasView({
     // they can read as the Orchestrator's; give them a door of their own if that is seen.
     if (byId.get(e.target)?.kind === 'team')
       return { type: 'lane', targetHandle: 'door-in', data: { ...data, findings: e.findings } }
-    // A frame's line to Ready for you: up or down on a bus right of every frame, not over another frame - left of the
-    // discussions' lane where there is one, then over it into Ready (layout.ts).
+    // A frame's line to Ready for you - or its Checks box's: up or down on a bus right of every frame, not over another frame -
+    // left of the discussions' lane where there is one, then over it into Ready (layout.ts); round the frame's card: `round`.
     if (byId.get(e.target)?.kind === 'ready')
       return { type: 'lane', data: { bus: lane < Infinity ? lane - DOOR_PAD / 2 : undefined } }
     return insideLine(e, s, t, data)
@@ -1024,7 +1037,7 @@ export function CanvasView({
       type: n.kind,
       // A box may have become smaller since a node inside it was dragged.
       position: within ? keepInside(placed, sizeOf(n.id), within, FILES_HEAD) : placed,
-      data: n.kind === 'team' ? { ...n.data, boxes: atOnce(n) } : { ...n.data },
+      data: n.kind === 'team' ? { ...n.data, boxes: atOnce(n), noOut: noOut(graph, n.id) } : { ...n.data },
       // A box the layout sized is exactly that big; nothing waits to be measured.
       measured: sized ?? sizes[n.id],
       ...(sized && { width: sized.width, height: sized.height }),

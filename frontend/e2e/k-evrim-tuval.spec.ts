@@ -14,7 +14,7 @@ const RECIPE = 'Evolve 2 rounds, tuval'
 const MEASURE = 'measure_ev2.py'
 
 test.afterEach(async ({ page, request }) => {
-  await setProject(page, { measure_command: '' })
+  await setProject(page, { measure_command: '', check_command: '', after_change: 'nothing' })
   for (const file of [MEASURE, 'ev2.py']) rmSync(path.join(PROJECT_DIR, file), { force: true })
   const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: { id: string; name: string }[] }
   for (const recipe of recipes)
@@ -32,7 +32,13 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await page.setViewportSize({ width: 1440, height: 900 })
   const id = await openFreshConversation(page, { leadWrites: false })
   writeFileSync(path.join(PROJECT_DIR, MEASURE), "print(len(open('ev2.py').read()))\n")
-  await setProject(page, { spawn_approval: 'never', measure_command: `python ${MEASURE}` })
+  // (KOLONİ's checks at the recipe's end: its Checks box is the frame's last part - start-backend.mjs writes check.py.)
+  await setProject(page, {
+    spawn_approval: 'never',
+    measure_command: `python ${MEASURE}`,
+    check_command: 'python check.py',
+    after_change: 'check',
+  })
   const graph = {
     version: 1,
     steps: [{ id: 'build', name: 'Try it', who: { candidates: 'Coder', most: 2 } }],
@@ -68,8 +74,22 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await expect(line).toHaveCount(1)
   await expect(line).toContainText('Round 1 · Coder, Coder 2')
   await expect(card('Coder')).toHaveCount(0)
+  const checks = page.locator('.react-flow__node-checks')
+  await expect(checks).toContainText('✓ check.py', { timeout: 30_000 })
   await settled(page)
   await shot(page, 'k-evrim-tuval-two-rounds')
+  // The Checks box is joined to what it checked - both candidates of the last round - and on to Ready for you, in place of
+  // the frame's own line (the owner's, 9 Dec: one arrow in, none out).
+  const idOf = async (one: Locator) => (await one.getAttribute('data-id'))!
+  const [box, ready] = [await idOf(checks), await idOf(page.locator('.react-flow__node-ready'))]
+  const into = (id: string) => page.locator(`.react-flow__edge[data-testid$=">${id}"]`)
+  for (const name of ['Coder 3', 'Coder 4'])
+    await expect(page.getByTestId(`rf__edge-${await idOf(card(name))}>${box}`), name).toHaveCount(1)
+  await expect(into(box)).toHaveCount(2)
+  await expect(page.getByTestId(`rf__edge-${box}>${ready}`)).toHaveCount(1)
+  await expect(into(ready)).toHaveCount(1)
+  // (The frame's own dot for it hidden: no line leaves by it.)
+  await expect(frame.locator('.react-flow__handle.team-out.found-handle')).toHaveCount(1)
   const inFrame = async (one: Locator) => {
     const [f, b] = [await rect(frame), await rect(one)]
     return (

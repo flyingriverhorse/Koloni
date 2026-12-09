@@ -610,6 +610,12 @@ test('B-101: a chat whose teams have no recipe has its agents framed by their te
   expect(g.nodes.some(n => n.kind === 'ready')).toBe(false)
   // Its Lead comes in at the door; nothing else is made up.
   expect(ways(g, e => e.door)).toEqual(['agent:r>team:r:web', 'agent:r>team:r:api'])
+  // Checked: KOLONİ's box in the last frame, no pass of a recipe to join it from - only the other frame lined to it.
+  const proof = toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest"}', {
+    provider_call_id: 'koloni_proof_p',
+  })
+  const checked = deriveGraph({ ...state, toolCalls: [proof] }, teams)
+  expect(ways(checked, e => e.target === 'checks:r')).toEqual(['team:r:web>checks:r'])
   // No teams: none.
   expect(
     deriveGraph({ ...state, conversation: { ...state.conversation, teams_mode: 'none' } }, teams).nodes.some(
@@ -1062,8 +1068,18 @@ test('5 Nov: no line of a frame runs under a card or over its header - nor under
     2,
     ['c5', 'c6'],
   )
-  for (const state of [three, two, atOnce()]) {
+  // (And with KOLONİ's Checks box, the frame's last part: each candidate of the last round, each of a step at once, into it.)
+  const checked = (state: ReturnType<typeof convState>) => ({
+    ...state,
+    toolCalls: [
+      ...state.toolCalls,
+      toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest"}', { provider_call_id: 'koloni_proof_p' }),
+    ],
+    messages: [...state.messages, { ...assistantMessage('k', 'r', ''), role: 'checked' as const, agent_id: null }],
+  })
+  for (const state of [three, two, atOnce(), checked(three), checked(atOnce())]) {
     const turn = drawn(state)
+    if (state.messages.length) expect(turn.g.edges.filter(e => e.target === 'checks:r').length).toBeGreaterThan(1)
     const lines = frameLegs(turn)
     expect(lines.length).toBeGreaterThan(2)
     for (const { e, legs } of lines) for (const leg of legs) expect(turn.hit(leg), e.id).toEqual([])
