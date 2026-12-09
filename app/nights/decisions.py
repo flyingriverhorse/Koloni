@@ -27,7 +27,16 @@ from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.away_models import Parked
 from app.db.judge_models import JudgedRead
-from app.db.models import Agent, BacklogTask, Command, Conversation, Merge, Question, Run
+from app.db.models import (
+    Agent,
+    BacklogTask,
+    Command,
+    Conversation,
+    Merge,
+    Question,
+    Run,
+    ToolCall,
+)
 from app.db.turn_models import NotedDecision
 from app.judge import injection, whole
 from app.shapes.schemas_decisions import Decision, DecisionLink, DecisionLog
@@ -586,8 +595,8 @@ READ_WHAT = {
 
 
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
-    """The reads outside the project Full auto's judge let through: who read, where, and the
-    judge's sentence - each with no OK (seen None), nothing to undo."""
+    """The reads outside the project Full auto's judge let through, and done: who read, where,
+    and the judge's sentence - each with no OK (seen None), nothing to undo."""
     found = session.execute(
         select(
             JudgedRead, Agent.name, Agent.parent_agent_id, Run.conversation_id, Conversation.title
@@ -595,7 +604,13 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
         .join(Run, Run.id == JudgedRead.run_id)
         .join(Agent, Agent.id == JudgedRead.agent_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(Conversation.project_id == project_id, *window(JudgedRead.created_at))
+        # (a read that was done: a row is kept as the judge lets it through, before the read)
+        .join(ToolCall, ToolCall.id == JudgedRead.tool_call_id)
+        .where(
+            Conversation.project_id == project_id,
+            ToolCall.status == "succeeded",
+            *window(JudgedRead.created_at),
+        )
     ).all()
     # (the turn's own agent by what the user calls it; a sub-agent by its name)
     return [

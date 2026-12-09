@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import func, literal_column, select
 
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
@@ -69,6 +69,36 @@ log = logging.getLogger("app.agent")
 # The first word of a read's key in the turn's cache of the judge's words (`_read_asked`): none of
 # a command's keys starts with it.
 READ_KEY = "\x00outside read"
+# How many reads outside the project the judge lets through in a turn; past it each is a card -
+# a tree walked file by file spends no judge request a file unseen.
+# shortcut: one number for every turn; let a user set it if 20 is felt.
+MOST_JUDGED_READS = 20
+MANY_READS = (
+    f"Full auto's judge let {MOST_JUDGED_READS} reads outside the project through in this turn: "
+    "each more asks you."
+)
+# What a search looks for, shown to the judge and in its key; so much of each.
+LOOKS_CHARS = 300
+
+
+def _looks(name: str, args: dict) -> dict[str, str]:
+    """A search's pattern and glob as the judge is shown them (cut); nothing for another read."""
+    if name != "search":
+        return {}
+    return {one: str(args.get(one) or "")[:LOOKS_CHARS] for one in ("pattern", "glob")}
+
+
+def _leads_to(ws: Workspace, path: str) -> Path | None:
+    """Where a path outside `ws` really leads now (`Outside.real`); None for any other answer."""
+    try:
+        ws.resolve(path)
+    except Outside as exc:
+        return exc.real
+    except (WorkspaceError, OSError, ValueError):
+        return None
+    return None
+
+
 # On the card of a plain chat's read by full path (`_plain_read`): what the user allows.
 PLAIN_CARD = "Only this, only now: this chat has no folder."
 
@@ -710,22 +740,23 @@ class OutsideMixin:
         self._not_the_store(path, folder)
         if Workspace(ctx.folder).is_own(folder):
             return await self._outside_own(ctx, call_id, ws, name, path)
-        return await self._outside_card(ctx, call_id, ws, (name, path, access), folder, real)
+        return await self._outside_card(ctx, call_id, ws, (name, path, access, args), folder, real)
 
     async def _outside_card(
         self: "AgentRunner",
         ctx: Ctx,
         call_id: str,
         ws: Workspace,
-        asked: tuple[str, str, str],
+        asked: tuple[str, str, str, dict],
         folder: Path,
         real: Path,
     ) -> Workspace:
-        """`_outside`'s path outside everything listed (`asked`: the tool, the path as written and
-        what "Allow this folder" gives): the outside card - or, at Full auto, a read Full auto's
+        """`_outside`'s path outside everything listed (`asked`: the tool, the path as written,
+        what "Allow this folder" gives and the call's arguments): the outside card - or, at Full
+        auto, a read Full auto's
         judge lets through (`_outside_judged`), for that call and where it really leads alone."""
-        name, path, access = asked
-        if await self._outside_judged(ctx, call_id, ws, name, path, real):
+        name, path, access, args = asked
+        if await self._outside_judged(ctx, call_id, ws, (name, path, args), real):
             return Workspace(ws.root, ws.links, [*ws.also, real])
         await self._ask_outside(ctx, call_id, path, folder, access)
         # shortcut: "once" opens the path's whole folder for this one call - a search there
@@ -733,26 +764,42 @@ class OutsideMixin:
         return Workspace(ws.root, ws.links, [*ws.also, folder])
 
     async def _outside_judged(
-        self: "AgentRunner", ctx: Ctx, call_id: str, ws: Workspace, name: str, path: str, real: Path
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        ws: Workspace,
+        asked: tuple[str, str, dict],
+        real: Path,
     ) -> bool:
-        """Whether a path outside the project (`real`: where it really leads) goes on with no
-        card, by the one rule (`outside_read.decide`): at Full auto, a read of a plain place
-        (`_outside_kind`) that Full auto's judge calls fine (`_read_asked`) - kept for Decided
-        for you (`JudgedRead`), never as a leave: the next read is judged again. Anything else -
-        a change or a run, a place always asked about, another level, a ☾ Away job's turn, a
-        judge that says risky, is off or cannot be asked, whatever fails here but a Stop - is the
-        outside card, as before."""
+        """Whether a path outside the project (`asked`: the tool, the path as written and the
+        call's arguments; `real`: where it really leads) goes on with no card, by the one rule
+        (`outside_read.decide`): at Full auto in a turn the user watches, a read of a plain place
+        (`_outside_kind`) that Full auto's judge calls fine (`_read_asked`) - at most
+        MOST_JUDGED_READS a turn, each kept for Decided for you (`JudgedRead`), never as a leave.
+        Once it answered all is looked at again (its wait is up to 20 s, 90 s for a CLI): the
+        level and the judge's switch, the place, where the path leads. Anything else - a change
+        or a run, a place always asked about, another level, a judge that says risky, is off or
+        cannot be asked, whatever fails here but a Stop - is the outside card, as before.
+        shortcut: between the tool's own resolve and its open nothing holds the file; a link
+        swapped there is read as the tool finds it - hold a handle from the look to the read if a
+        swap is ever seen."""
+        name, path, args = asked
         if name not in outside_read.READS:
             return False
         try:
             kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
             if outside_read.decide(self._outside_level(ctx), name, kind) != "judge":
                 return False
-            record = await self._read_asked(ctx, name, path, real)
-            word = record["verdict"] if record else "unasked"
-            # (the level read again: it may have changed while the judge looked)
+            if self._reads_judged(ctx.run_id) >= MOST_JUDGED_READS:
+                self._koloni_line(ctx.cid, ctx.run_id, MANY_READS)
+                return False
+            record = await self._read_asked(ctx, (name, path, _looks(name, args)), real)
+            if record is None:
+                return False
+            again = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
+            moved = await asyncio.to_thread(_leads_to, ws, path) != real
             level = self._outside_level(ctx)
-            if record is None or outside_read.decide(level, name, kind, word) != "through":
+            if moved or outside_read.decide(level, name, again, record["verdict"]) != "through":
                 return False
             with self._factory() as session:
                 session.add(
@@ -775,49 +822,72 @@ class OutsideMixin:
             return False
 
     def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
-        """The turn's level for `outside_read.decide`: "away" in a ☾ Away job's, else its chat's
-        (as `_full_auto` reads it: a To-do task's turn at Full auto is at Full auto)."""
+        """The turn's level for `outside_read.decide`: "away" in a ☾ Away job's; "off" where Full
+        auto's judge is switched off (read each time); "unwatched" at Full auto where nobody
+        watches (`_watched`, the command judge's rule: a To-do task's turn, a chat the user went
+        away from); else its chat's."""
         if ctx.run_id in self._away_jobs:
             return "away"
         with self._factory() as session:
-            return session.get_one(Conversation, ctx.cid).permission_mode
+            level = session.get_one(Conversation, ctx.cid).permission_mode
+            if not app_settings(session).full_auto_judge:
+                return "off"
+        return "unwatched" if level == "full_auto" and not self._watched(ctx) else level
+
+    def _reads_judged(self: "AgentRunner", run_id: str) -> int:
+        """How many reads outside the project the judge let through in this turn."""
+        with self._factory() as session:
+            return (
+                session.scalar(
+                    select(func.count()).select_from(JudgedRead).where(JudgedRead.run_id == run_id)
+                )
+                or 0
+            )
 
     def _outside_kind(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, name: str, path: str, real: Path
     ) -> str:
-        """What kind of place a read outside goes to (`outside_read.kind_of`) - and, a file to
-        read: "odd" where it is not there or is a hard link (the tool refuses one), "key" where
-        read_file would show a key in it (`_shows_a_key`: asked, as in the project). Blocking."""
+        """What kind of place a read outside goes to (`outside_read.kind_of`) - "odd" too where
+        the path as written still holds what no plain path does once `..` is read
+        (`outside_read.odd`) or it is not there; and, a file to read, "odd" for a hard link (the
+        tool refuses one), "key" where read_file would show a key in it (`_shows_a_key`: asked,
+        as in the project). Blocking."""
+        if outside_read.odd(os.path.normpath(path)) or not os.path.lexists(real):
+            return "odd"
         kind = outside_read.kind_of(
             real, real.is_dir(), Path(ctx.folder), self.settings.runtime_root
         )
         if kind != "plain" or name != "read_file":
-            return kind if os.path.lexists(real) else "odd"
+            return kind
         if not real.is_file() or has_other_names(real):
             return "odd"
         granted = Workspace(ws.root, ws.links, [*ws.also, real])
         return "key" if _shows_a_key(granted, path) else kind
 
     async def _read_asked(
-        self: "AgentRunner", ctx: Ctx, name: str, path: str, real: Path
+        self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path
     ) -> dict | None:
-        """Full auto's judge asked of a read outside (`outside_read.prompt`), with what its gate
-        uses for a command: the model it picks, the user's words, the agent's earlier actions
-        (masked), the turn's usage and its parser (`_risk_asks`, `risk_judge.verdict`). Its record
-        ({"verdict", "why", "model"}), kept for the turn by the path and the user's words; None -
-        a card - where it is switched off, cannot be asked, gives no answer that is read, or the
-        path or an earlier action reads like orders to a model (`risk_judge.risky_unasked`),
-        or the user's words changed while it looked."""
+        """Full auto's judge asked of a read outside (`outside_read.prompt`; `asked`: the tool,
+        the path as written, a search's pattern and glob), with what its gate uses for a command:
+        the model it picks, the user's words, the agent's earlier actions (masked), the turn's
+        usage and its strict parser (`_risk_asks`, `risk_judge.verdict`). Its record ({"verdict",
+        "why", "model"}), kept for the turn by the tool, the path, the user's words, the pattern
+        and glob and the agent; None - a card - where there is no project, no model can be asked,
+        no answer is read, the path, pattern or an earlier action reads like orders to a model
+        (`risk_judge.risky_unasked`, a second net), or the user's words changed while it looked."""
+        name, path, looks = asked
+        written = os.path.normpath(path)  # (never a part `..` takes away: it is not read)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
-            if project is None or not app_settings(session).full_auto_judge:
+            if project is None:
                 return None
             said, digest, _leave = self._words_read(session, ctx, project)
             earlier = self._risk_earlier(session, ctx)
-            if risk_judge.risky_unasked(f"{path}\n{real}", None, earlier):
+            told = "\n".join([written, str(real), *looks.values()])
+            if risk_judge.risky_unasked(told, None, earlier):
                 return None
-            key = (READ_KEY, name, str(real), digest)
+            key = (READ_KEY, name, str(real), digest, *looks.values(), ctx.agent_id)
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             if isinstance(found := cache.get(key), dict):
                 return found
@@ -829,8 +899,9 @@ class OutsideMixin:
         read = {
             "action": outside_read.DOES[name],
             "path": raw.hidden(str(real)),
-            "as_written": raw.hidden(path),
+            "as_written": raw.hidden(written),
             "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+            **{one: raw.hidden(value) for one, value in looks.items()},
         }
         got, _failed = await self._risk_asks(
             ctx, asking, mode, outside_read.prompt(said, read, earlier)

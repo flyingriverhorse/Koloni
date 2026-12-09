@@ -361,6 +361,7 @@ from app.executors import executor_for
 from app.executors.base import Executor
 from app.extensions import mcp_client
 from app.judge import injection
+from app.judge.outside_read import too_wide
 from app.llm import raw
 from app.llm.limits import at_limit
 from app.llm.model_client import ModelClient, ToolCallRequest
@@ -446,7 +447,6 @@ from app.workspace import (
     secret_named,
     sha256_text,
     stands_over_later_turns,
-    too_wide,
     unified_diff,
     views,
 )

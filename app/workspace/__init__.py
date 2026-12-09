@@ -283,7 +283,10 @@ def _never_places() -> tuple[tuple[Path, str], ...]:
         "ProgramFiles(x86)",
         "ProgramW6432",
     )
+    from app.workspace import copies  # (it imports this module)
+
     environ = ("wsl" if _wsl() else "", *(os.environ.get(name, "") for name in names))
+    environ += (str(copies._user_data()),)
     # And Path.home()'s, where something made it another: more places, never fewer.
     homes = dict.fromkeys((str(_home()), str(Path.home())))
     return tuple(dict.fromkeys(found for home in homes for found in _places(home, environ)))
@@ -327,7 +330,10 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
     worked out once for the environment it is asked in."""
     from app.config import REPO_ROOT, load_settings, mcp_base  # (it imports nothing of ours)
 
-    home, (wsl, appdata, localdata, _runtime, system_root, *programs) = Path(home_name), environ
+    home, (wsl, appdata, localdata, _runtime, system_root, *programs, data) = (
+        Path(home_name),
+        environ,
+    )
     secret = "it holds the user's settings and secrets"
     places = [(home / name, CLI_PLACE.format(cli=cli)) for name, cli in CLI_HOMES.items()]
     places += [(home / name, secret) for name in HOME_SECRETS]
@@ -371,6 +377,8 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
     ]
     places += [(REPO_ROOT / "runtime", OWN_RECORD), (load_settings().runtime_root, OWN_RECORD)]
     places.append((mcp_base().parent, OWN_RECORD))  # where MCP servers start
+    # Where working copies are made when the runtime root is in a repository (`copies._both`)
+    places.append((Path(data) / "KOLONI", OWN_RECORD))
     # KOLONİ's own checkout: its code, the instructions its agents read, its settings and
     # keys (.env). A folder listed for agents may hold it, never open it.
     places.append((REPO_ROOT, OWN_CODE))
@@ -509,19 +517,6 @@ def _kept_out(path: Path) -> str | None:
     if any(_cased(home).is_relative_to(cased) for home in (_home(), Path.home())):
         return "it is, or holds, the home folder, which holds the user's settings and secrets"
     return None
-
-
-def too_wide(folder: Path, project: Path) -> bool:
-    """Whether a folder holds too much to open on one word - an agent's ask_folder, Full auto's
-    judge: the project itself or what holds it, a home folder or a folder right in one (Documents,
-    OneDrive, source; another user's, C:\\Users\\Public), a drive's root or a folder right in it
-    (C:\\ProgramData, /usr), or what holds the home folder."""
-    home, cased = _cased(_home()), _cased(folder)
-    return _cased(project).is_relative_to(cased) or cased.parent in (
-        home,
-        home.parent,
-        PurePath(cased.anchor),
-    )
 
 
 def far_or_device(raw: str) -> bool:
@@ -885,8 +880,8 @@ class Workspace:
         stop: threading.Event | None = None,
     ) -> tuple[list[tuple[str, int, str]], bool, int, list[str]]:
         """Regex search; returns (path, line number, line) matches, whether it hit the cap,
-        how many secret files (`secret_in_project`; `is_secret` out of it) it did not
-        look into, and the text files over MAX_READ_BYTES it did not read.
+        how many secret files (`secret_in_project`; out of it `is_secret`, or one holding a key)
+        it did not look into, and the text files over MAX_READ_BYTES it did not read.
 
         Made in a process of its own (`_search_here`, there): Python's re holds the whole
         interpreter while it matches, and a pattern that backtracks would hold the app -
@@ -961,6 +956,9 @@ class Workspace:
         if not start.exists():
             raise WorkspaceError(f"{rel!r} does not exist")
         files = [start] if start.is_file() else self._walk(start)
+        # (in the search's own process: `commands` imports this module)
+        from app.shell.commands import hide_keys, holds_a_key
+
         matches: list[tuple[str, int, str]] = []
         secrets, big = 0, []
         for path in files:
@@ -970,21 +968,35 @@ class Workspace:
             if (secret_in_project if self.is_own(path) else is_secret)(self.rel(path)):
                 secrets += 1
                 continue
-            try:
-                if path.stat().st_size > MAX_READ_BYTES:
-                    with path.open("rb") as file:  # (a big binary would never match: unsaid)
-                        if b"\0" not in file.read(1024):
-                            big.append(self.rel(path))
-                    continue
-                text = path.read_bytes().decode("utf-8")
-            except (UnicodeDecodeError, OSError):
+            text = self._searched(path, big)
+            if text is None:
                 continue
-            for number, line in enumerate(text.splitlines(), 1):
+            lines = text.splitlines()
+            # Out of the project a file read_file would show a key in is passed by, as a secret:
+            # a pattern could read the key out of it a line, or a character, at a time.
+            if not self.is_own(path) and any(map(holds_a_key, lines)):
+                secrets += 1
+                continue
+            for number, line in enumerate(lines, 1):
                 if regex.search(line):
                     if len(matches) == MAX_MATCHES:
                         return matches, True, secrets, big
-                    matches.append((self.rel(path), number, line.strip()[:300]))
+                    # (masked before the cut: a key cut in half would no longer be known to hide)
+                    matches.append((self.rel(path), number, hide_keys(line.strip())[:300]))
         return matches, False, secrets, big
+
+    def _searched(self, path: Path, big: list[str]) -> str | None:
+        """A file's text for `_search_here`; None for one it does not read - not UTF-8, gone, or
+        over MAX_READ_BYTES (a text one put on `big`: a big binary would never match, unsaid)."""
+        try:
+            if path.stat().st_size > MAX_READ_BYTES:
+                with path.open("rb") as file:
+                    if b"\0" not in file.read(1024):
+                        big.append(self.rel(path))
+                return None
+            return path.read_bytes().decode("utf-8")
+        except (UnicodeDecodeError, OSError):
+            return None
 
     def _walk(self, folder: Path, trees: bool = False) -> Iterator[Path]:
         """Every file below `folder` - not KOLONİ's worktrees and copies in `.koloni/` (`TREES`:

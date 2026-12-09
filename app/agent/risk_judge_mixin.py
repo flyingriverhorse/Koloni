@@ -779,6 +779,14 @@ class RiskJudgeMixin:
             return False
         if job:
             return self._away_full_auto(ctx)
+        return self._watched(ctx)
+
+    def _watched(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the user watches this turn at Full auto: not a ☾ Away job's (`_full_auto`), nor
+        a To-do task's, nor a turn of the chat they went away from (`away.gone_from`) - where the
+        judge decides in place of a card (the list's own, a read outside the project)."""
+        if ctx.run_id in self._todo_turns or not self._full_auto(ctx):
+            return False
         with self._factory() as session:
             return away.gone_from(session, ctx.cid) is None
 
