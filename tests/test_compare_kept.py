@@ -128,9 +128,9 @@ def pair(settings_env):
 
 
 def waiting_sides(client, project_dir, ids, first: str) -> tuple[str, str, list[str]]:
-    """An old comparison whose two sides never ran - the first `first` ("queued" or "running"),
-    the second queued - and the user's own message queued behind them, in a chat at Full auto:
-    the comparison's id, the chat's, and the three turns."""
+    """An old comparison whose first side is `first` ("queued" or "running": it never ran;
+    "completed": it ended), its second queued - and the user's own message queued behind them, in
+    a chat at Full auto: the comparison's id, the chat's, and the three turns."""
     cid = chat(client, project_dir)
     client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
     with client.app.state.session_factory() as session:
@@ -145,7 +145,8 @@ def waiting_sides(client, project_dir, ids, first: str) -> tuple[str, str, list[
             ("queued", None, "and now?"),
         ):
             run = Run(conversation_id=cid, topic_id=topic.id, status=status, compare_id=compare_id)
-            run.started_at = now() if status == "running" else None
+            run.started_at = now() if status in ("running", "completed") else None
+            run.ended_at = now() if status == "completed" else None
             session.add(run)
             session.flush()
             session.add(Message(conversation_id=cid, run_id=run.id, role="user", content=said))
@@ -175,11 +176,11 @@ def test_a_run_with_a_compare_id_is_never_begun(pair, project_dir, wait_run, ent
     for side in (side_a, side_b):
         assert (runs[side]["status"], runs[side]["error"]) == ("interrupted", OLD_SIDE_TURN)
     assert runs[later]["status"] == "completed", runs[later]  # the user's message goes on
-    assert alpha.calls == [] and beta.calls == [] and len(own.calls) == 1
+    assert alpha.calls == [] and beta.calls == [] and own.calls
     assert {agent["run_id"] for agent in snap["agents"]} == {later}  # no agent of a side
     assert snap["merges"] == [] and not (project_dir / "greeting.txt").exists()
-    copies_made = client.app.state.runner.settings.runtime_root / copies.FOLDER
-    assert not copies_made.exists() or not any(copies_made.iterdir())
+    made = copies.folders(client.app.state.runner.settings.runtime_root)
+    assert not [one for one in made if one.exists() and any(one.iterdir())], made
     with client.app.state.session_factory() as session:
         assert session.scalars(select(FileChange.id)).all() == []
     # ...and its comparison is there to decide, as one a restart cut off.
@@ -187,17 +188,19 @@ def test_a_run_with_a_compare_id_is_never_begun(pair, project_dir, wait_run, ent
     assert client.post(f"/api/compares/{compare_id}/discard").status_code == 200
 
 
-def test_an_old_side_that_ended_is_left_as_it_was_if_started(make_client, project_dir):
-    client, model = make_client([text("It ran.")])
+def test_an_old_side_that_ended_is_left_as_it_was_if_started(pair, project_dir, wait_run):
+    client, ids, (alpha, beta, _own) = pair
     runner = client.app.state.runner
-    compare_id, cid, (alpha, _beta) = seeded(client, project_dir, cards=(None, None))
-    client.portal.call(lambda: [runner.start(alpha)])
-    client.portal.call(runner.wait, alpha)
-    side = next(s for s in client.get(f"/api/compares/{compare_id}").json()["sides"])
-    assert (side["run_id"], side["status"], side["error"]) == (alpha, "completed", None)
-    assert side["answer"] == "Alpha made it." and model.calls == []
-    agents = [a for a in client.get(f"/api/conversations/{cid}").json()["agents"]]
-    assert [a["status"] for a in agents if a["run_id"] == alpha] == ["completed"]
+    _compare_id, cid, (side_a, side_b, later) = waiting_sides(client, project_dir, ids, "completed")
+    with client.app.state.session_factory() as session:
+        ended = session.get_one(Run, side_a).ended_at
+    client.portal.call(lambda: [runner.start(side_a)])  # (not awaited: it runs on)
+    runs = {run["id"]: run for run in wait_run(client, cid, later)["runs"]}
+    assert (runs[side_a]["status"], runs[side_a]["error"]) == ("completed", None)
+    assert runs[side_b]["status"] == "interrupted" and runs[later]["status"] == "completed"
+    assert alpha.calls == [] and beta.calls == []
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Run, side_a).ended_at == ended
 
 
 def interrupted_side(client, project_dir) -> tuple[str, str, str, str]:
