@@ -184,6 +184,8 @@ CALLS_OUTLIVED = (
 # What the turn does not wait for: a question, whose answer this turn's CLI would never read. It
 # stays the user's, and its agent is started again with the answer (`app.agent.asks_open`).
 QUESTIONS = frozenset({"ask_user", "ask_folder", "ask_secret"})
+# ...nor a read, which may wait on the user's card for a place outside: both let go of as it ends.
+LET_GO = QUESTIONS | {"read_file", "list_dir", "search"}
 # The most a kept Codex thread may hold before KOLONİ goes on in it no more
 # (`session_cap`), so that KOLONİ's own summary comes before Codex's, which it cannot read:
 # the largest a thread was measured to grow without Codex
@@ -1600,8 +1602,8 @@ class CodexNativeClient(CliStepClient):
         marks = {"compacted": False, "outran": False}  # (its own summary, unread)
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
 
-        def outlived() -> bool:  # (a call of KOLONİ's at work - but a question: `QUESTIONS`)
-            return any(name not in QUESTIONS for name in server.at_work)
+        def outlived() -> bool:  # (a call of KOLONİ's at work - but a question or read: `LET_GO`)
+            return any(name not in LET_GO for name in server.at_work)
 
         def end_now() -> None:
             if job:
@@ -1721,6 +1723,7 @@ class CodexNativeClient(CliStepClient):
                         elif method == "turn/completed":
                             if params.get("threadId") != thread_id:
                                 continue  # (another thread's: one of its own agents', say)
+                            server.let_go(LET_GO)  # (nor waits behind one: `asks_open`)
                             turn_id, marks["outran"] = None, outlived()  # (none steered in now)
                             turn = _dict(params.get("turn"))
                             if turn.get("status") == "completed":

@@ -794,10 +794,10 @@ class SpawnMixin:
         closes with the call open), or Stop - is closed "interrupted" with what hangs on it, as
         Stop closes it: in a turn that completes no Stop comes (seen 20 Nov, Codex as the
         Orchestrator: its run_command, wait_for_team and message_agent stayed "running"). Not a
-        question, which stays the user's (`asks_open`); while one is open, no more work starts."""
+        question or a read's card, which stays the user's (`asks_open`); meanwhile it only reads."""
         if (refused := asks_open.refused(self, ctx, call_id, request.name)) is not None:
             return "denied", refused
-        if request.name in asks_open.QUESTIONS and not (ctx.answering or ctx.discussion):
+        if request.name in asks_open.HELD and not (ctx.answering or ctx.discussion):
             return await asks_open.held(self, ctx, call_id, request)
         try:
             return await self._cli_call(ctx, call_id, request)

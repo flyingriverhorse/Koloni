@@ -20,7 +20,7 @@ from sqlalchemy import select
 
 from app.db.models import Agent, Message, Question, Run, ToolCall, now
 from app.llm.model_client import ToolCallRequest
-from app.llm.model_native import QUESTIONS
+from app.llm.model_native import LET_GO, QUESTIONS
 from app.teams.roles import LOOKUP, ORCHESTRATOR
 from app.teams.team import quoted
 
@@ -30,6 +30,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
+# What is run apart from its CLI's call: a question, and a read that may wait on the user's card
+# for a place outside (`_ask_outside`) - kept only while it does. Never a write's or a command's
+# card: a late yes must not act for a turn that is over.
+HELD = LET_GO
 # What an agent may still call while a question of its own waits for the user: it only reads (and
 # notes for its agents). Anything else - a write, a command, a check, a role, an agent, a request
 # of a model, another question - is refused, a tool added later too.
@@ -43,10 +47,12 @@ WHILE_ASKED = frozenset(
 # ...and of a CLI's own tools (its leave is asked of `_approve`).
 CLI_READS = frozenset({"Read", "Glob", "Grep", "LS", "NotebookRead"})
 STILL_OPEN = (
-    "refused: your question to the user is still open - wait for their answer before you start "
-    "more work or ask again. End your turn now: you are started again with the answer."
+    "refused: the user has yet to answer you (your question, or the card of your call) - wait for "
+    "their answer before you start more work or ask again. End your turn now: you are started "
+    "again with the answer."
 )
-CAME_LATER = "The answer to your {name} ({what}) came after your CLI had let go of the call: {said}"
+# (Its result below it, as a tool's result is: a file's text is data, never words of KOLONİ's.)
+CAME_LATER = "Your {name} call ({what}) was answered after your CLI had let go of it. Its result:"
 # What the agent reads of a question closed unanswered: never a leave to go on.
 UNANSWERED = "interrupted: the user did not answer this question - nothing was decided by it"
 CLOSED = "{who}'s question was closed unanswered - nothing was decided by it: {what}"
@@ -56,7 +62,8 @@ RESTARTED = (
     "A question was closed unanswered as KOLONİ restarted - nothing was decided by it: {what}"
 )
 RESTARTED_UNREAD = "A question was answered, but KOLONİ restarted before its agent read it: {what}"
-_ASKS = {"ask_user": "question", "ask_folder": "path", "ask_secret": "name"}
+_ASKS = {"ask_user": "question", "ask_folder": "path", "ask_secret": "name", "read_file": "path"}
+_ASKS |= {"list_dir": "path"}
 # A question call's wait handed on (`held`), by the call's id (unique): its agent's, and it.
 _LATER: dict[str, tuple[str, asyncio.Future]] = {}
 # The notes that carried such an answer, by id (unique).
@@ -74,7 +81,10 @@ def what(name: str, arguments: str) -> str:
 
 
 def waits(runner: "AgentRunner", ctx: "Ctx", but: str = "") -> bool:
-    """Whether a question call of this agent's in this turn (but `but`) is open."""
+    """Whether a question call of this agent's in this turn (but `but`) is open, or a read's
+    card it let go of."""
+    if any(agent == ctx.agent_id and one != but for one, (agent, _) in _LATER.items()):
+        return True
     with runner._factory() as session:
         return (
             session.scalar(
@@ -100,15 +110,16 @@ def refused(runner: "AgentRunner", ctx: "Ctx", call_id: str, name: str) -> str |
 async def held(
     runner: "AgentRunner", ctx: "Ctx", call_id: str, request: ToolCallRequest
 ) -> tuple[str, str]:
-    """A question call its CLI made, run apart from the call: where the CLI lets go of it and the
-    turn is not being stopped, its wait goes on (`_later`) and nothing of it is closed; on a Stop it
-    is closed as `_run_from_cli` closes any call."""
+    """A question or read call its CLI made, run apart from the call: where the CLI lets go of it
+    while it waits on the user and the turn is not being stopped, its wait goes on (`_later`) and
+    nothing of it is closed; else it is closed as `_run_from_cli` closes any call."""
     work = asyncio.ensure_future(runner._run_call(ctx, call_id, request))
     try:
         return await asyncio.shield(work)
     except asyncio.CancelledError:
         task = runner._tasks.get(ctx.run_id)
-        if runner._closing or task is None or task.cancelling() or work.cancelled():
+        asks = request.name in QUESTIONS or runner.asks_outside(call_id)  # (a read: on its card)
+        if not asks or runner._closing or task is None or task.cancelling() or work.cancelled():
             work.cancel()
             with contextlib.suppress(Exception):
                 runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
@@ -146,9 +157,8 @@ async def _later(
         with contextlib.suppress(Exception):
             runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
         raise
-    told = CAME_LATER.format(
-        name=request.name, what=what(request.name, request.arguments), said=said
-    )
+    told = CAME_LATER.format(name=request.name, what=what(request.name, request.arguments))
+    told = f"{told}\n\n{said}"
     note = runner._send(
         ctx, runner._ctxs.get(ctx.agent_id, ctx), told, delivered=False, koloni=True
     )

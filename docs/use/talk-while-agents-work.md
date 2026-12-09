@@ -62,7 +62,8 @@ word does, while it waits for its agents.
 
 ### A question waits for you
 
-A question an agent asks you - its question card, a folder it asks for, a secret - waits however
+A question an agent asks you - its question card, a folder it asks for, a secret, or the card
+of a file it reads outside the project - waits however
 long you take, also where its CLI ends its turn or gives up on the call first (Codex did, minutes
 after asking). The work waits with it: until you answer, the agent that asked only reads - it
 writes nothing, runs no command or check, opens no other agent, starts no next step of its recipe

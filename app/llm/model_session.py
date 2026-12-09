@@ -250,6 +250,7 @@ class ToolServer:
         self._turn = asyncio.Lock()
         self.in_flight = 0  # calls being run or waiting their turn
         self.at_work: list[str] = []  # (their tools' names)
+        self._named: dict[asyncio.Task, str] = {}  # (the job of each call at work: its tool)
         self.last_reply = time.monotonic()
 
     async def start(self) -> None:
@@ -267,6 +268,13 @@ class ToolServer:
         if self._server:
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(self._server.wait_closed(), 2)
+
+    def let_go(self, names: frozenset[str]) -> None:
+        """Give up the calls of these tools at work, as the CLI does (`_given_up`): its turn is
+        over and it reads none of their answers - KOLONİ keeps what waits on the user."""
+        for job, name in list(self._named.items()):
+            if name in names:
+                job.cancel()
 
     def describe(self) -> list[dict]:
         """The tools as MCP lists them: name, description and inputSchema."""
@@ -382,6 +390,9 @@ class ToolServer:
             return _tool_text(f"error: {name} is not one of the tools offered here", failed=True)
         self.in_flight += 1
         self.at_work.append(str(name))
+        job = asyncio.current_task()
+        if job is not None:
+            self._named[job] = str(name)
         try:
             # Sub-agents asked for at once work at once; everything else takes its turn.
             together = name in TOGETHER
@@ -408,6 +419,8 @@ class ToolServer:
         finally:
             self.in_flight -= 1
             self.at_work.remove(str(name))
+            if job is not None:
+                self._named.pop(job, None)
             self.last_reply = time.monotonic()
 
 
