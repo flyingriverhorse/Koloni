@@ -731,7 +731,8 @@ class LoopMixin:
                 and await team_requests.woken(self, ctx, status)
                 and status == "completed"
             ):
-                if ctx.agent_id not in self._listening:  # (woken to answer a word)
+                # (Not woken to answer a word, nor by its question's answer alone: its note says.)
+                if ctx.agent_id not in self._listening and not asks_open.only_answers(self, ctx):
                     self._answer_again.add(ctx.agent_id)
                 continue
             # Nor is the Orchestrator's answer the turn's end while any agent of it is

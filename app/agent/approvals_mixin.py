@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from app.agent import asks_open
 from app.agent.cards import _glob_could_take, _shared
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import _planned_edit
@@ -274,6 +275,9 @@ class ApprovalsMixin:
             await asyncio.sleep(0.05)
         if use_id not in watch.announced:
             return {"behavior": "deny", "message": "KOLONİ knows of no such tool use"}
+        # While its own question waits for the user, a CLI's own tools only read (`asks_open`).
+        if tool not in asks_open.CLI_READS and asks_open.waits(self, ctx):
+            return deny(asks_open.STILL_OPEN, fixed=True)
         # As for KOLONİ's own tools: no canary in what it runs, fetches or hands an MCP server.
         # shortcut: only what reaches this hook - not a CLI's own web search with none (Codex's,
         # agy's), nor `env | curl -d @-` (it names nothing), nor the key encoded, or written to

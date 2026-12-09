@@ -111,16 +111,16 @@ class RecordMixin:
                 .where(ToolCall.id.in_(only) if only is not None else true())
                 .order_by(ToolCall.seq)
             ).all()
+            asked = [c for c in open_calls if c.name in asks_open.QUESTIONS]
+            answered = asks_open.heard(session, asked)  # (before their records change)
             for call in open_calls:
-                asked = call.name in asks_open.QUESTIONS
+                unanswered = call in asked and call.id not in answered
                 call.status, call.ended_at = "interrupted", now()
-                call.result = asks_open.UNANSWERED if asked else UNFINISHED
+                call.result = asks_open.UNANSWERED if unanswered else UNFINISHED
                 _forget_secrets(session, call)
             session.commit()
             payloads = [tool_call_out(call) for call in open_calls]
-            said = asks_open.closed(
-                session, [c for c in open_calls if c.name in asks_open.QUESTIONS]
-            )
+            said = asks_open.closed(session, asked, answered)
         for payload in payloads:
             self.bus.emit(cid, run_id, "tool_call.updated", payload)
         for line in said:  # (a question closed unanswered is said in the chat)

@@ -12,23 +12,36 @@ variable only (`SECRET_GIVEN`), hidden as every result is (`_run_call`)."""
 import asyncio
 import contextlib
 import json
+import logging
 from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app.db.models import Agent, Message, Run, ToolCall, now
+from app.db.models import Agent, Message, Question, Run, ToolCall, now
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import QUESTIONS
-from app.teams.roles import ORCHESTRATOR
+from app.teams.roles import LOOKUP, ORCHESTRATOR
 from app.teams.team import quoted
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
 
-# What sets more work going, refused while a question of the agent's waits - a question too.
-SPENDS = frozenset({"spawn_agent", "message_agent", "request_work", "discuss"}) | QUESTIONS
+log = logging.getLogger("app.agent")
+
+# What an agent may still call while a question of its own waits for the user: it only reads (and
+# notes for its agents). Anything else - a write, a command, a check, a role, an agent, a request
+# of a model, another question - is refused, a tool added later too.
+WHILE_ASKED = frozenset(
+    {
+        *("list_dir", "read_file", "search", "recall", "recall_output", LOOKUP, "use_skill"),
+        *("read_notes", "post_note", "read_status", "read_backlog", "read_shared"),
+        "agents_at_work",
+    }
+)
+# ...and of a CLI's own tools (its leave is asked of `_approve`).
+CLI_READS = frozenset({"Read", "Glob", "Grep", "LS", "NotebookRead"})
 STILL_OPEN = (
     "refused: your question to the user is still open - wait for their answer before you start "
     "more work or ask again. End your turn now: you are started again with the answer."
@@ -37,12 +50,18 @@ CAME_LATER = "The answer to your {name} ({what}) came after your CLI had let go 
 # What the agent reads of a question closed unanswered: never a leave to go on.
 UNANSWERED = "interrupted: the user did not answer this question - nothing was decided by it"
 CLOSED = "{who}'s question was closed unanswered - nothing was decided by it: {what}"
+# ...where the user had answered and its agent had not read it yet.
+UNREAD = "{who}'s question was answered, but its work ended before it read the answer: {what}"
 RESTARTED = (
     "A question was closed unanswered as KOLONİ restarted - nothing was decided by it: {what}"
 )
+RESTARTED_UNREAD = "A question was answered, but KOLONİ restarted before its agent read it: {what}"
 _ASKS = {"ask_user": "question", "ask_folder": "path", "ask_secret": "name"}
 # A question call's wait handed on (`held`), by the call's id (unique): its agent's, and it.
 _LATER: dict[str, tuple[str, asyncio.Future]] = {}
+# The notes that carried such an answer, by id (unique).
+# shortcut: kept for KOLONİ's life, one per answer that came late; drop read ones if ever felt.
+_NOTES: set[str] = set()
 
 
 def what(name: str, arguments: str) -> str:
@@ -54,20 +73,25 @@ def what(name: str, arguments: str) -> str:
     return name
 
 
-def refused(runner: "AgentRunner", ctx: "Ctx", call_id: str, name: str) -> str | None:
-    """`STILL_OPEN`, on the call's record too, for a call of `SPENDS` while a question call of this
-    agent's in this turn is open; None otherwise."""
-    if name not in SPENDS:
-        return None
+def waits(runner: "AgentRunner", ctx: "Ctx", but: str = "") -> bool:
+    """Whether a question call of this agent's in this turn (but `but`) is open."""
     with runner._factory() as session:
-        open_ = session.scalar(
-            select(ToolCall.id)
-            .where(ToolCall.run_id == ctx.run_id, ToolCall.agent_id == ctx.agent_id)
-            .where(ToolCall.name.in_(QUESTIONS), ToolCall.status.in_(("pending", "running")))
-            .where(ToolCall.id != call_id)
-            .limit(1)
+        return (
+            session.scalar(
+                select(ToolCall.id)
+                .where(ToolCall.run_id == ctx.run_id, ToolCall.agent_id == ctx.agent_id)
+                .where(ToolCall.name.in_(QUESTIONS), ToolCall.status.in_(("pending", "running")))
+                .where(ToolCall.id != but)
+                .limit(1)
+            )
+            is not None
         )
-    if open_ is None:
+
+
+def refused(runner: "AgentRunner", ctx: "Ctx", call_id: str, name: str) -> str | None:
+    """`STILL_OPEN`, on the call's record too, for any call but one of `WHILE_ASKED` while a
+    question call of this agent's in this turn is open; None otherwise."""
+    if name in WHILE_ASKED or not waits(runner, ctx, call_id):
         return None
     runner._set_call(ctx.cid, call_id, status="denied", result=STILL_OPEN, ended_at=now())
     return STILL_OPEN
@@ -115,20 +139,52 @@ async def _later(
     Stop - the question is closed unanswered."""
     try:
         _status, said = await work
-    except asyncio.CancelledError:
+    except BaseException as exc:  # (Stop, its work over - or a bug: never a call left running)
         work.cancel()
+        if not isinstance(exc, asyncio.CancelledError):
+            log.warning("agent %s: its question %s failed: %r", ctx.agent_id, call_id, exc)
         with contextlib.suppress(Exception):
             runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
         raise
     told = CAME_LATER.format(
         name=request.name, what=what(request.name, request.arguments), said=said
     )
-    to = runner._ctxs.get(ctx.agent_id, ctx)
-    return "the user", told, runner._send(ctx, to, told, delivered=False, koloni=True)
+    note = runner._send(
+        ctx, runner._ctxs.get(ctx.agent_id, ctx), told, delivered=False, koloni=True
+    )
+    _NOTES.add(note)
+    return "the user", told, note
 
 
-def closed(session, calls: list[ToolCall]) -> list[str]:
-    """The chat's line for each of these question calls closed unanswered."""
+def only_answers(runner: "AgentRunner", ctx: "Ctx") -> bool:
+    """Whether all that waits unread for this agent is the answer to its questions (`_later`)."""
+    with runner._factory() as session:
+        unread = session.scalars(
+            select(Message.id).where(
+                Message.agent_id == ctx.agent_id,
+                Message.run_id == ctx.run_id,
+                Message.role == "agent",
+                Message.delivered_at.is_(None),
+            )
+        ).all()
+    return bool(unread) and set(unread) <= _NOTES
+
+
+def heard(session, calls: list[ToolCall]) -> set[str]:
+    """Of these open question calls, those the user had answered: their agent had not read it yet
+    (a card's call is "running" from the user's word on; an ask_user's, its question's record)."""
+    asked = [c.id for c in calls if c.name == "ask_user"]
+    answered = session.scalars(
+        select(Question.tool_call_id).where(
+            Question.tool_call_id.in_(asked), Question.status == "answered"
+        )
+    )
+    others = {c.id for c in calls if c.name in QUESTIONS - {"ask_user"} and c.status == "running"}
+    return {*answered, *others}
+
+
+def closed(session, calls: list[ToolCall], answered: set[str]) -> list[str]:
+    """The chat's line for each of these question calls closed, `answered` ones unread."""
     if not calls:
         return []
     names = {
@@ -140,7 +196,9 @@ def closed(session, calls: list[ToolCall]) -> list[str]:
         )
     }
     return [
-        CLOSED.format(who=names.get(c.agent_id) or "An agent", what=what(c.name, c.arguments))
+        (UNREAD if c.id in answered else CLOSED).format(
+            who=names.get(c.agent_id) or "An agent", what=what(c.name, c.arguments)
+        )
         for c in calls
     ]
 
@@ -154,8 +212,10 @@ def said_on_restart(session_factory) -> None:
             .join(Run, Run.id == ToolCall.run_id)
             .where(ToolCall.name.in_(QUESTIONS), ToolCall.status.in_(("pending", "running")))
         ).all()
+        answered = heard(session, [call for call, _cid in open_])
         for call, cid in open_:
-            text = RESTARTED.format(what=what(call.name, call.arguments))
+            said = RESTARTED_UNREAD if call.id in answered else RESTARTED
+            text = said.format(what=what(call.name, call.arguments))
             session.add(
                 Message(conversation_id=cid, run_id=call.run_id, role="koloni", content=text)
             )
