@@ -78,10 +78,9 @@ def kept(state: dict, agents: list[str]) -> dict | None:
 def ranks(verdict: dict | None, here: list[str], level: list[int]) -> tuple[list[int] | None, str]:
     """The Judge's ranks by position (`candidates.judged`) and KOLONİ's because with its numbers,
     from a counted verdict; (None, "") from none."""
-    first = verdict and verdict["first"]
-    if not first or not level:
+    if not verdict or not verdict["first"] or not level:
         return None, ""
-    scores = verdict["scores"]
+    first, scores = verdict["first"], verdict["scores"]
     pairs = [(one[first], max(n for a, n in one.items() if a != first)) for one in scores]
     because = (
         HIGHER_BOTH.format(n=pairs[0][0], m=pairs[0][1], n2=pairs[1][0], m2=pairs[1][1])

@@ -348,7 +348,7 @@ def heard(
     picks = runner.__dict__.get("_picks_heard", {}).pop(child.run_id, {})
     if state["status"] != recipe_run.RUNNING:
         return True
-    if word in picks and word in options:
+    if word is not None and word in picks and word in options:
         candidates.keep(state, picks[word], word)
         return True
     return False
