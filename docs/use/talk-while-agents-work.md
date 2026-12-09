@@ -63,10 +63,11 @@ word does, while it waits for its agents.
 ### A question waits for you
 
 A question an agent asks you - its question card, a folder it asks for, a secret, or the card
-of a file it reads outside the project - waits however
+of a file or folder it reads outside the project - waits however
 long you take, also where its CLI ends its turn or gives up on the call first (Codex did, minutes
-after asking). The work waits with it: until you answer, the agent that asked only reads - it
-writes nothing, runs no command or check, opens no other agent, starts no next step of its recipe
+after asking). The work waits with it: until you answer, the agent that asked only reads - files,
+notes, memory, the To-do list and who is at work. It writes nothing, posts no note for its agents,
+runs no command or check, opens no other agent, asks no model, starts no next step of its recipe
 and asks nothing more - and is not started again; then it is started again with your answer and
 goes on. Only **Stop**, the agent's own work ending (its turn failed, say) or a restart of KOLONİ
 closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing

@@ -248,9 +248,10 @@ score decides, as before. At Full auto the best score goes on by itself. A candi
 brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
 [Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
 
-Candidates work apart: none is given another candidate's notes, messages or report - nor what a helper
-one of them opened wrote - and a message from one to another is refused; nor keeps anything in the
-project's memory (it says what it learned in its report). They still get the notes of the steps before theirs; the Orchestrator, and a team's lead that opened them, read everything. A next round of
+Candidates work apart: none is given another candidate's notes, messages, report or findings - nor what a
+helper one of them opened wrote -, a message from one to another is refused, and none joins a discussion
+with another. A candidate writes no shared file and keeps nothing in the project's memory (it says what it
+learned in its report); its notes reach the agent that opened it and the steps after its own. They still get the notes of the steps before theirs; the Orchestrator, and a team's lead that opened them, read everything. A next round of
 an Evolve is given KOLONİ's round note (whose work went on, each candidate's score and the first sentence
 of its report) and starts from the work kept - never the earlier round's own notes.
 

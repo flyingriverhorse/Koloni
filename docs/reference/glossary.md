@@ -81,7 +81,8 @@ KOLONİ's own words, as they appear on screen.
 : Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
   card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
-  **Change** takes your own words); the commands KOLONİ's judge refused (with **Refuse and go on**); and the commands **Check what
+  **Change** takes your own words); the commands KOLONİ's judge refused (with **Refuse and go on**); the reads outside the project it let
+  through at Full auto; and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 
@@ -99,10 +100,10 @@ KOLONİ's own words, as they appear on screen.
   way of writing a note as stories and their tasks. See [To-do](../automation/todo.md).
 
 **Judge (role)**
-: The built-in role that will compare **Candidates**' work: KOLONİ asks it once, with your message and
+: The built-in role made to compare **Candidates**' work: KOLONİ is to ask it once, with your message and
   each candidate's change under a letter, for a score from 0 to 100 and a reason each; it has no tools
   and no agent opens it. It is not Settings' **Judge model**, the model Full auto's judge asks about
-  commands - though the Judge role, with no model of its own, will be asked on that model. Nothing asks
+  commands and reads outside the project. Nothing asks
   it yet. See [Roles](../agents/roles.md#the-roles).
 
 **Journal**
