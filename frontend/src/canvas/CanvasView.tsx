@@ -25,6 +25,7 @@ import { createPortal } from 'react-dom'
 import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { checksDots } from './checksLoop'
+import { checksInWays, footOf } from './checksWays'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
 import {
@@ -49,7 +50,6 @@ import {
   NODE_H,
   NODE_W,
   arcWay,
-  checksInWays,
   checksOutWays,
   crossTalk,
   frameLine,
@@ -241,11 +241,11 @@ function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }
       continue
     const { source, target, points, turned } = frameLine(e, rect, door, [
       ...cards.filter(n => n.team === frame).map(n => rect(n.id)),
-      ...wallsOf(rect(frame)),
+      ...wallsOf(rect(frame), footOf(byId.get(frame))),
     ])
     if (points) round[e.id] = { source, target, points, turned }
   }
-  for (const way of checksInWays(nodes, edges, rect, id => !!auto.positions[id])) round[way.id] = way
+  for (const way of checksInWays(nodes, edges, rect, id => !!auto.positions[id], round)) round[way.id] = way
   for (const way of checksOutWays(nodes, edges, rect, id => !!auto.positions[id])) round[way.id] = way
   return round
 }

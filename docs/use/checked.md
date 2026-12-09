@@ -1189,9 +1189,11 @@ answer with its clock from its own start ("full tests · 2:14 …"), or "full te
 another test run to end", then its result or "full tests · stopped by you at 1:02 - not checked", and
 the coverage line where it was measured. It stands under the Orchestrator - or, where the
 Orchestrator opened agents of its own, under them, in their column. An arrow comes into it from
-whose work it checked: each agent of the turn that changed a file - where none is known, each of
-the Orchestrator's own agents that worked, else the Orchestrator. Its lines go round the cards, never
-behind one. Under the Orchestrator, the Scout's dotted line goes on from it. Nothing comes after it in a
+whose work it checked: each agent of the turn that worked and whose change still stands - not one
+that failed or was stopped, nor one whose change was turned down or undone; where there is none, each
+of the Orchestrator's own agents that worked, else the Orchestrator. Its lines go round the cards, never
+behind one: each leaves its card by the right side or from below - never by the side its own line
+comes in at -, and they come into the box on one last line. Under the Orchestrator, the Scout's dotted line goes on from it. Nothing comes after it in a
 turn with no recipe, so it shows no dot on its right.
 
 The agents KOLONİ's checks opened - the Reviewer and the Security reviewer, a look again, the live
@@ -1229,8 +1231,9 @@ tests passed, a Reviewer or the Tester holds) or "not checked". In a recipe's tu
 frame's last part - inside it, right of the recipe's steps; the Orchestrator's line reaches the
 frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
 worked - each candidate of an Evolve's last round, each agent of a step at once; not one that failed
-or was stopped -, the arrows from one row joined on one line before the box, one with another beside
-it leaving from below the row; and the line on to **Ready for you** leaves from the box once its Checked section
+or was stopped -, the arrows joined on one line before the box, one with another beside it leaving
+from below the row, none along the frame's foot where its done line is written; dragged out of the
+frame, the box keeps its arrows; and the line on to **Ready for you** leaves from the box once its Checked section
 is written or the turn is over (none while it is still checking); another team's frame in the turn
 goes into the box and on with it. Folded, a frame's own line stands for it. The frame keeps the recipe's own steps and its own loop (a Tester's
 findings back to the Coder, a grey dashed line - KOLONİ's loop is red); KOLONİ's looks and the

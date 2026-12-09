@@ -475,10 +475,13 @@ export function settleChecks(
 function intoPlainBox(state: ConvState, run: Run, checks: GraphNode, nodes: GraphNode[], edges: GraphEdge[]) {
   const data = checks.data as ChecksData
   for (let at = edges.length - 1; at >= 0; at--) if (edges[at].target === checks.id) edges.splice(at, 1)
-  const drawn = nodes.filter(n => n.kind === 'agent' && n.runId === run.id && n.agentId)
-  const changed = drawn.filter(n => state.fileChanges.some(f => f.run_id === run.id && f.agent_id === n.agentId))
-  const own = drawn.filter(n => (n.data as AgentData).parentId === data.leadId)
-  const worked = own.filter(n => workedIn(state, nodes, n.agentId ?? ''))
+  // (Whose work the check covers, as in a recipe's turn: one that worked; here, whose change still stands.)
+  const covered = nodes.filter(n => n.kind === 'agent' && n.runId === run.id && workedIn(state, nodes, n.agentId ?? ''))
+  const changed = covered.filter(n =>
+    state.fileChanges.some(f => f.run_id === run.id && f.agent_id === n.agentId && !UNDONE.has(f.status)),
+  )
+  const own = nodes.filter(n => n.kind === 'agent' && (n.data as AgentData).parentId === data.leadId)
+  const worked = covered.filter(n => own.includes(n))
   const from = changed.length
     ? changed.map(n => n.id)
     : worked.length
@@ -506,7 +509,10 @@ export function checksDots(id: string, edges: GraphEdge[], points: (edge: string
   return out ? 'in' : 'both'
 }
 
-/** An agent drawn that started and did not fail or stop: its work led to what was checked. */
+/** A change that was turned down, undone or never made: not what was checked. */
+const UNDONE: ReadonlySet<string> = new Set(['rejected', 'discarded', 'reverted', 'failed', 'conflict'])
+
+/** An agent drawn that started and did not fail or stop: its work led to what was checked (in either kind of turn). */
 function workedIn(state: ConvState, nodes: GraphNode[], id: string) {
   const agent = state.agents.find(a => a.id === id)
   return nodes.some(n => n.id === `agent:${id}`) && agent?.started_at !== null && !GAVE_NOTHING.has(agent?.status ?? '')
