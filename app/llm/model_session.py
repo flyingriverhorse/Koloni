@@ -798,14 +798,16 @@ def copilot_error(data: dict) -> str | None:
 # ('Request session.create failed with message: Model "gpt-5.4-nano" is not available.'), and as
 # its turn starts once made, natively or as a session ('Execution failed: Model "gpt-6-luna" is not
 # available.', CLI 1.0.122) - though the account's own list named it.
-_NOT_ON_ACCOUNT = re.compile(r'(?:^|failed(?: with message)?: )Model "[^"]+" is not available')
+_NOT_ON_ACCOUNT = re.compile(r'(?:^|failed(?: with message)?: )Model "([^"]+)" is not available')
 
 
 def raise_if_not_on_account(said: str, model: str | None) -> None:
     """OwnStop naming the cause where Copilot's words `said` refuse `model` as not on the account
     (`app.agent.tiers_mixin._refused` switches its row off; nothing asks it again): the model's
-    refusal, not a failure of Copilot's. Nothing for any other words."""
-    if model and _NOT_ON_ACCOUNT.search(said):
+    refusal, not a failure of Copilot's. Nothing for any other words, nor for another model's -
+    one its auto or Fusion routed to: the chat's model is not the one refused."""
+    found = _NOT_ON_ACCOUNT.search(said)
+    if found and found[1] == model:
         raise OwnStop(f"Copilot can't use {model} on your account: pick another model")
 
 
