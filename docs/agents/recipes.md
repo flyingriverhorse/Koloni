@@ -240,6 +240,12 @@ which candidate's work goes on. At Full auto the best score goes on by itself. A
 brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
 [Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
 
+Candidates work apart: none is given another candidate's notes, messages or report - nor what a helper
+one of them opened wrote - and a message from one to another is refused; nor keeps anything in the
+project's memory (it says what it learned in its report). They still get the notes of the steps before theirs; the Orchestrator, and a team's lead that opened them, read everything. A next round of
+an Evolve is given KOLONİ's round note (whose work went on, each candidate's score and the first sentence
+of its report) and starts from the work kept - never the earlier round's own notes.
+
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
 only if it scores higher. The ready recipe **Evolve** works this way: three Coders try the job, each their
 own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round

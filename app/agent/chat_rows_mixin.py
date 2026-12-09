@@ -316,6 +316,7 @@ class ChatRowsMixin:
                 state = self._live_state(row, run_id)
                 if state is not None and how(row, team, lead, state):
                     self._save_row(row, team, state, session)
+                    self._saw_candidates([(row.team_id, state)], run_id)  # (as each is opened)
                     changed = True
             if changed:
                 self._rows_changed(session, cid, run_id)

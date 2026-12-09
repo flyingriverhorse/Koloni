@@ -25,7 +25,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    each with the whole task. The line over the message box says what runs - "Candidates · 3 × Coder", or
    "Candidates · Web app · 2 × Coder" where they run on a team's row (below) - and the Canvas draws them
    in one frame (on a team's row, that team's), with its **Stop**. A candidate has no Stop of its own:
-   the frame's Stop stops them all.
+   the frame's Stop stops them all. They work apart: none is given another's notes, messages or report
+   ([Recipes and candidates](../agents/recipes.md#candidates)); the Orchestrator sees them all.
 3. **Each one that finishes is measured** with the project's measure command ([The Project
    page](project-page.md#tests-and-git) › **Measure command**), in its own copy.
 4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
