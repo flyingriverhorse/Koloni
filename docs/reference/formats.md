@@ -48,7 +48,8 @@ hand. A file KOLONİ cannot read is listed with the reason.
 - **arrows** (at most 200): `{"from", "to"}`.
 - **loops** (at most 20): `{"from", "to", "rounds"}`, going back, 1 to 5 rounds.
 
-A recipe must start from `start`, reach an end on every path, and loop only backwards with a round limit.
+A recipe must start from `start`, reach an end on every path, and loop only backwards with a round limit (an
+Evolve's loop goes to its own step).
 Only recipes kept in KOLONİ can be a team's default or picked for a chat.
 
 ## Roles
