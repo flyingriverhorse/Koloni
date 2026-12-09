@@ -313,6 +313,12 @@ class ToolServer:
             waiting = asyncio.ensure_future(taken.wait())
             await asyncio.wait({work, waiting}, return_when=asyncio.FIRST_COMPLETED)
             waiting.cancel()
+            # What is left of it is its unwinding (a native place taken back, a look at its files):
+            # cut, as with the call - the wait handed on is a task of its own (`asks_open._later`).
+            # shortcut: an answer that lands in the very tick its CLI lets go, after `held` has
+            # returned it, goes with the call and no note is sent; look at the call's result here
+            # once the cancel lands if that is ever seen.
+            work.cancel()
             raise
 
     def describe(self) -> list[dict]:

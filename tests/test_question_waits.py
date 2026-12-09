@@ -7,6 +7,7 @@ Stop and a restart close it and the chat says so. Order A: the CLI ends its turn
 (Codex's stand-in, `pending`); order B: the CLI gives the call up and goes on (the session
 stand-in's `cancel`)."""
 
+import asyncio
 import json
 
 import pytest
@@ -15,6 +16,7 @@ from app.agent import AgentRunner, asks_open
 from app.config import load_settings
 from app.db.models import Agent, Conversation, Message, Project, Question, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.llm.model_client import StepResult, ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
 from tests.conftest import Gate
@@ -763,3 +765,84 @@ def test_a_cli_orchestrator_asking_between_a_recipes_rounds_holds_them_till_the_
     if opened == 1:  # (after the answer, the end check still tells it the next step once)
         assert runs.read_text().split() == ["script", "later", "later"]
     assert snap["questions"][0]["status"] == "answered"
+
+
+def _spawn_in_background(task: str, id_: str) -> StepResult:
+    args = {"role": "Coder", "task": task, "background": True}
+    return StepResult("", [ToolCallRequest(id_, "spawn_agent", json.dumps(args))], 5, 2)
+
+
+def _held_until(path, result):
+    async def step(_on_delta):
+        while not path.exists():
+            await asyncio.sleep(0.05)
+        return result
+
+    return step
+
+
+@pytest.mark.parametrize("end", ["answer", "stop"])
+def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_free(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    end,
+):
+    # The review's probe: two CLIs with tools of their own in one place. A asks and steps away, B
+    # takes the place, A's turn ends and its question is handed on - its call, cut loose, was left
+    # waiting to take the place back, took it once B was done and never gave it back: A, started
+    # again with the answer, stayed in line for ever, and so would every later agent there.
+    async def one_place(self, ctx):
+        return ctx.cid, None
+
+    monkeypatch.setattr(AgentRunner, "_native_place", one_place)
+    runs, go, built, asked = (tmp_path / n for n in ("runs.log", "go", "built", "asked"))
+    client, provider, _default = native_app(
+        [{"say": "unused"}],
+        default_steps={
+            "Lead": [
+                _spawn_in_background("ZZA ask first", "s1"),
+                _held_until(asked, _spawn_in_background("ZZB build", "s2")),
+                *[text("Done.")] * 3,
+            ]
+        },
+        runs=str(runs),
+        task_scripts={
+            "ZZA": [
+                {"koloni": "ask_user", "args": ASKED, "pending": True, "after": str(go)},
+                {"say": LEFT_OPEN, "phase": "final_answer"},
+            ],
+            "ZZB": [{"wait_for": str(built)}, {"say": "built", "phase": "final_answer"}],
+        },
+        later_script=[{"say": "Going on.", "phase": "final_answer"}],
+        later_when="after your CLI had let go of it",
+    )
+    client.patch(
+        f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]}, headers=OWN
+    )
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    runner = client.app.state.runner
+    until(client, cid, lambda s: s["questions"], timeout=40)
+    asked.touch()  # (B is opened now, and takes the place A stepped away from)
+    until(client, cid, lambda s: _runs_of(runs).count("start") == 2, timeout=40)
+    go.touch()  # (A's turn ends while B holds the place: its question is handed on)
+    until(client, cid, lambda s: asks_open._LATER, timeout=40)
+    built.touch()
+    snap = until(client, cid, lambda s: ("Coder 2", "completed") in agents(s), timeout=40)
+    if end == "answer":
+        answer(client, snap["questions"][0], "median")
+    else:
+        client.post(f"/api/runs/{run_id}/cancel", headers=OWN)
+    snap = wait_run(client, cid, run_id, 40)
+    assert snap["runs"][0]["status"] == ("completed" if end == "answer" else "cancelled")
+    if end == "answer":  # (A, started again with the answer, got the place and ended)
+        assert _runs_of(runs).count("start") == 3
+        assert ("Coder", "completed") in agents(snap)
+    # The place is free: the next agent there takes it at once.
+    assert [place.locked() for place in runner._native_turn.values()] == [False]
+
+
+def agents(snap):
+    return [(a["name"], a["status"]) for a in snap["agents"]]
