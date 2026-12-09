@@ -87,7 +87,8 @@ def lessons(
     is handed on: `board.handed`); one that reads as an order to the agents after it is held back.
     `models` gives each candidate's model, said with its name. `unopened` is KOLONİ's own line on
     each candidate that was never opened; each is added at the end. `again`: a next round runs
-    (`recipe_run.goes_again`) - else the note says none does, and the work kept goes on."""
+    (`recipe_run.goes_again`) - else it says only that the recipe goes on from the work kept (a
+    later step's loop back may still bring the step round)."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
@@ -119,7 +120,7 @@ def lessons(
             + (
                 "a next round starts from it again: beat its score, taking what worked in these."
                 if again
-                else "no next round: it goes on."
+                else "the recipe goes on from it."
             )
         )
     else:
@@ -129,7 +130,7 @@ def lessons(
                 "a next round starts from its copy - beat its score, keeping what scored and "
                 "taking what worked in the others'."
                 if again
-                else "no next round - its work goes on."
+                else "the recipe goes on from its work."
             )
         )
     return (

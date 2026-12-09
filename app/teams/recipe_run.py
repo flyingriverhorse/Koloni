@@ -271,6 +271,14 @@ def goes_again(state: dict, picked: dict) -> bool:
     )
 
 
+def all_candidates(state: dict, step: RecipeStep) -> bool:
+    """Whether a step of candidates has all it takes at work: one that failed gives its place
+    back, as where one more is asked for (`AgentRunner._recipe_count`)."""
+    return isinstance(step.who, WhoCandidates) and step.who.most <= sum(
+        e["step"] == step.id and e["ok"] is not False for e in at_work(state)
+    )
+
+
 def steps_of(graph: RecipeGraph, part: str) -> list[RecipeStep]:
     """The steps of a part: its own step, the steps of a group, or those on the ways of a fork."""
     if (fork := _fork(graph, part)) is not None:
