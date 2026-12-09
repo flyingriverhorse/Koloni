@@ -237,8 +237,9 @@ A step cannot take one, and the tool says why, where:
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
 a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the test
 lines its end check would run for that change, asked about as the end check asks (your own test command
-with no card; one the Orchestrator named, on its card once a turn), one run at a time; a failure is run
-again on the work the round started from, and one that fails there too is not held against it. A card
+with no card; one the Orchestrator named, on its card once a turn), one run at a time; where that needs
+no card, a failure is run again on the work the round started from, and one that fails there too is not
+held against it. A card
 then lists, for each candidate, its score and KOLONİ's words on it - "Coder (Local): 70 - tests passed:
 2; 1 file, +4 −0" - and asks which candidate's work goes on. "tests not run (…)" is not known, never
 passed; flags such as *deleted a test* or *changed a test file* are said beside it (see
@@ -255,7 +256,7 @@ of its report) and starts from the work kept - never the earlier round's own not
 
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
 only if it scores higher. Its note of each round, which the next round's candidates read, carries the
-same words beside each score. The ready recipe **Evolve** works this way: three Coders try the job, each
+same words: the pick's after its score, each other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
 their own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
 only, and its card says so.
 

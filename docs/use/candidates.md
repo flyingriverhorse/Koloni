@@ -33,9 +33,11 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    narrowed to the tests related to the candidate's changed files where the end check narrows it -,
    asked about exactly as the end check asks: your own command with no card; one the Orchestrator named,
    on its card once a turn (and again where the candidate changed the file it runs). One run at a time.
-   A test that fails is run once more on the work the candidates started from: failing there too, it is
-   said "failing at the start too" and is not held against the candidate. A candidate that changed
-   nothing runs none.
+   Where the end check would run a test again with no card (your own command, or at Full auto), a test
+   that fails is run once more on the work the candidates started from - once a round, whichever
+   candidate failed it: failing there too, it is said "failing at the start too" and is not held
+   against the candidate; a test whose file the start does not have is the candidate's own, new. A
+   candidate that changed nothing runs none.
 4. **The pick.** A card lists, for each candidate, its score and KOLONİ's words on it, and asks which
    candidate's work goes on:
    `Coder 2 (Local): 85 - tests failed: 1 new ("test_last_two"); 1 file, +5 −1 · Coder (Local): 70 -
