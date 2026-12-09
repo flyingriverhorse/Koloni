@@ -77,15 +77,16 @@ MANY_READS = (
     f"Full auto's judge let {MOST_JUDGED_READS} reads outside the project through in this turn: "
     "each more asks you."
 )
-# What a search looks for, shown to the judge and in its key; so much of each.
+# What a search looks for, shown to the judge whole and in its key: a longer pattern or glob is the
+# card, the judge not asked - never cut where what runs is more than what it saw.
 LOOKS_CHARS = 300
 
 
 def _looks(name: str, args: dict) -> dict[str, str]:
-    """A search's pattern and glob as the judge is shown them (cut); nothing for another read."""
+    """A search's pattern and glob, whole; nothing for another read."""
     if name != "search":
         return {}
-    return {one: str(args.get(one) or "")[:LOOKS_CHARS] for one in ("pattern", "glob")}
+    return {one: str(args.get(one) or "") for one in ("pattern", "glob")}
 
 
 def _leads_to(ws: Workspace, path: str) -> Path | None:
@@ -873,10 +874,13 @@ class OutsideMixin:
         usage and its strict parser (`_risk_asks`, `risk_judge.verdict`). Its record ({"verdict",
         "why", "model"}), kept for the turn by the tool, the path, the user's words, the pattern
         and glob and the agent; None - a card - where there is no project, no model can be asked,
-        no answer is read, the path, pattern or an earlier action reads like orders to a model
+        no answer is read, a pattern or glob is longer than LOOKS_CHARS (it is shown whole or not
+        at all), the path, pattern or an earlier action reads like orders to a model
         (`risk_judge.risky_unasked`, a second net), or the user's words changed while it looked."""
         name, path, looks = asked
         written = os.path.normpath(path)  # (never a part `..` takes away: it is not read)
+        if any(len(one) > LOOKS_CHARS for one in looks.values()):
+            return None
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)

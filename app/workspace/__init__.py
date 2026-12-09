@@ -956,7 +956,8 @@ class Workspace:
         if not start.exists():
             raise WorkspaceError(f"{rel!r} does not exist")
         files = [start] if start.is_file() else self._walk(start)
-        # (in the search's own process: `commands` imports this module)
+        # (in the search's own process: `commands` and `outside_read` import this module)
+        from app.judge.outside_read import outside_secret
         from app.shell.commands import hide_keys, holds_a_key
 
         matches: list[tuple[str, int, str]] = []
@@ -964,8 +965,9 @@ class Workspace:
         for path in files:
             if glob and not fnmatch.fnmatch(path.name, glob) or self._hidden(path):
                 continue
-            # A secret in the project is read only on the user's word (read_file): never here.
-            if (secret_in_project if self.is_own(path) else is_secret)(self.rel(path)):
+            # A secret in the project is read only on the user's word (read_file): never here; out
+            # of it nor one by a name a read is asked for (`outside_secret`: `token`, `pip.ini`).
+            if (secret_in_project if self.is_own(path) else outside_secret)(self.rel(path)):
                 secrets += 1
                 continue
             text = self._searched(path, big)

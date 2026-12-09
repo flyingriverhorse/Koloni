@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path, PurePath
 
 from app import judge
@@ -48,8 +49,14 @@ OUTSIDE_SECRETS = re.compile(
 # dot); and Windows' own app data folders - but for LOCALAPPDATA's Temp and Programs.
 HOME_APP_DATA = ("snap", "library", "appdata/roaming", "appdata/locallow")
 LOCAL_OPEN = ("temp", "programs")
-# Cloud folders that hold as much as Documents or Desktop: too wide to judge as a folder.
-CLOUD = ("OneDrive/Documents", "OneDrive/Desktop", "Google Drive/My Drive", "iCloudDrive/Documents")
+# Cloud sync roots right in a home folder (and `OneDrive - <org>`): each, and each folder right in
+# one (`OneDrive/Documents`, `OneDrive/Belgeler`, `Dropbox/Private`), is too wide to judge.
+SYNC = ("onedrive", "dropbox", "google drive", "iclouddrive", "icloud drive")
+# Temporary folders: each as a whole is too wide to judge (a file or a folder in one is judged).
+TEMP_NAMES = ("TEMP", "TMP", "TMPDIR")
+TEMP_ROOTS = ("/tmp", "/var/tmp", "/private/tmp")
+# Under WSL a Windows home, by its path's shape alone: /mnt/<drive>/Users/<name>.
+_WSL_HOME = re.compile(r"/mnt/[a-z]/users/[^/]+", re.IGNORECASE)
 _ODD = re.compile(r'[{}"\x00-\x1f\x7f]')
 
 
@@ -71,11 +78,18 @@ def decide(level: str, action: str, kind: str, word: str | None = None) -> str:
     return "through" if word == "fine" else "card"
 
 
-def homes() -> list[PurePath]:
+def outside_secret(rel: str) -> bool:
+    """Whether a path outside the project is a secret by its name: `workspace.is_secret`'s (never
+    opened), or a name of `OUTSIDE_SECRETS` (a card) - for a read (`kind_of`) and for a search,
+    which passes such a file by (`Workspace._search_here`)."""
+    return is_secret(rel) or bool(OUTSIDE_SECRETS.fullmatch(_name(re.split(r"[\\/]", rel)[-1])))
+
+
+def homes(place: PurePath | None = None) -> list[PurePath]:
     """The user's home folder as KOLONİ compares places (`_cased`): as the environment spells it,
     where it really leads (a profile moved through a link), and `Path.home()`'s - more, never
-    fewer."""
-    found = []
+    fewer; and, for a `place` under WSL's Windows homes, its own (`/mnt/c/Users/<name>`)."""
+    found = [] if place is None else [one for one in (place, *place.parents) if _wsl_home(one)]
     for home in (_home(), Path.home()):
         found.append(home)
         try:
@@ -85,6 +99,37 @@ def homes() -> list[PurePath]:
     return list(dict.fromkeys(_cased(home) for home in found))
 
 
+def _wsl_home(place: PurePath) -> bool:
+    return bool(_WSL_HOME.fullmatch(place.as_posix()))
+
+
+def _sync_root(cased: PurePath, home: PurePath) -> bool:
+    """Whether a folder is a cloud sync root of `home`'s (`SYNC`, `OneDrive - <org>`,
+    `~/Library/CloudStorage`'s, `~/Library/Mobile Documents`, `Google Drive/My Drive`)."""
+    name = cased.name.casefold()
+    if cased.parent == home:
+        return name in SYNC or name.startswith("onedrive - ")
+    return cased.parent == _cased(home / "Library/CloudStorage") or cased in (
+        _cased(home / "Library/Mobile Documents"),
+        _cased(home / "Google Drive/My Drive"),
+    )
+
+
+def _temp_roots() -> list[PurePath]:
+    """The temporary folders as a whole, as they are spelt and where they really lead."""
+    named = [os.environ.get(one) for one in TEMP_NAMES] + [tempfile.gettempdir(), *TEMP_ROOTS]
+    local = os.environ.get("LOCALAPPDATA")
+    found: list[Path] = []
+    for one in [*named, local and os.path.join(local, "Temp")]:
+        if one:
+            found.append(Path(one))
+            try:
+                found.append(Path(one).resolve())
+            except (OSError, RuntimeError):
+                continue
+    return [_cased(one) for one in found]
+
+
 def _under(cased: PurePath, place: Path | PurePath) -> bool:
     return cased.is_relative_to(_cased(place))
 
@@ -92,27 +137,22 @@ def _under(cased: PurePath, place: Path | PurePath) -> bool:
 def too_wide(folder: Path, project: Path) -> bool:
     """Whether a folder holds too much to open on one word - an agent's ask_folder, Full auto's
     judge: the project itself or what holds it, a home folder or a folder right in one (Documents,
-    OneDrive, source; another user's, C:\\Users\\Public), a cloud folder as wide as those
-    (`CLOUD`, `OneDrive - <org>`'s, `~/Library/CloudStorage`'s), a drive's root or a folder right
-    in it (C:\\ProgramData, /usr), or what holds the home folder."""
+    OneDrive, source; another user's, C:\\Users\\Public), a cloud sync root or a folder right in
+    one (`_sync_root`: `OneDrive/Belgeler` as `OneDrive/Documents`), a temporary folder as a whole
+    (`_temp_roots`), a drive's root or a folder right in it (C:\\ProgramData, /usr), or what holds
+    the home folder."""
     cased = _cased(folder)
     if _cased(project).is_relative_to(cased) or cased.parent == PurePath(cased.anchor):
         return True
-    for home in homes():
-        if cased.parent in (home, home.parent) or home.is_relative_to(cased):
-            return True
-        org = (
-            cased.parent.parent == home
-            and cased.parent.name.casefold().startswith("onedrive - ")
-            and cased.name.casefold() in ("documents", "desktop")
-        )
-        if (
-            org
-            or cased in [_cased(home / one) for one in CLOUD]
-            or cased.parent == _cased(home / "Library/CloudStorage")
-        ):
-            return True
-    return False
+    if cased in _temp_roots():
+        return True
+    return any(
+        cased.parent in (home, home.parent)
+        or home.is_relative_to(cased)
+        or _sync_root(cased, home)
+        or _sync_root(cased.parent, home)
+        for home in homes(cased)
+    )
 
 
 def app_data(real: Path) -> bool:
@@ -126,7 +166,7 @@ def app_data(real: Path) -> bool:
     local = [Path(os.environ.get("LOCALAPPDATA") or _home() / "AppData/Local")]
     data = os.environ.get("PROGRAMDATA") or ("C:/ProgramData" if sys.platform == "win32" else "")
     roots = [Path(one) for one in (os.environ.get("APPDATA"), data) if one]
-    every = homes()
+    every = homes(cased)
     mine = [home for home in every if cased.is_relative_to(home)]
     for home in mine:
         parts = [part.casefold() for part in cased.relative_to(home).parts]
@@ -167,7 +207,7 @@ def kind_of(real: Path, folder: bool, project: Path, runtime: Path) -> str:
         return "network"
     if never(real):
         return "never"
-    if is_secret(spelt) or OUTSIDE_SECRETS.fullmatch(_name(real.name)):
+    if outside_secret(spelt):
         return "secret"
     if odd(spelt):
         return "odd"
