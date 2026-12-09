@@ -86,6 +86,9 @@ def native() -> None:  # noqa: C901
                                                          not yet awaited - one that came while
                                                          it read for something else counts
         {"wait_for": "path"}                             it goes on once that file is there
+        {"cancel": true}                                 the last KOLONİ call it did not wait for
+                                                         ("pending"), given up (MCP's
+                                                         notifications/cancelled)
         {"context": 34000, "window": 100000}             thread/tokenUsage/updated: its last
                                                          request's input, of that window
         {"plan": [{"step": "..", "status": "inProgress"}]}  turn/plan/updated
@@ -114,6 +117,7 @@ def native() -> None:  # noqa: C901
     }
     bridge = None
     numbers = iter(range(1000, 10**6))
+    sent: list[int] = []  # (KOLONİ's calls it never waited for: the last is what `cancel` gives up)
 
     told: list[str] = []
 
@@ -220,6 +224,7 @@ def native() -> None:  # noqa: C901
         )
         bridge.stdin.flush()
         if not wait:
+            sent.append(number)
             return {}
         line = bridge.stdout.readline()
         if not line:
@@ -553,6 +558,18 @@ def native() -> None:  # noqa: C901
             record["results"].append(answer.get("result", answer))
             save()
             item("completed", {**body, "status": "completed", "result": answer.get("result")})
+        elif action.get("cancel") and bridge is not None and bridge.stdin is not None:
+            # As an MCP SDK does at its time limit: the last call it did not wait for, given up.
+            cancelled = {"requestId": sent[-1], "reason": "timed out"}
+            bridge.stdin.write(
+                (
+                    json.dumps(
+                        {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": cancelled}
+                    )
+                    + "\n"
+                ).encode()
+            )
+            bridge.stdin.flush()
         elif "request" in action:
             ask(action["request"], {**ids, "itemId": item_id, **action.get("params", {})})
         elif "context" in action:  # (its `total` is not what its context holds)

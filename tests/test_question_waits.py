@@ -11,11 +11,12 @@ import json
 
 import pytest
 
-from app.agent import asks_open
+from app.agent import AgentRunner, asks_open
 from app.config import load_settings
 from app.db.models import Agent, Conversation, Message, Project, Question, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
+from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -36,6 +37,7 @@ from tests.test_spawn import begin, role_id
 OWN = {"Origin": "http://127.0.0.1:8790"}
 ASKED = {"question": "Median or mean for the next rounds?", "options": ["median", "mean"]}
 LEFT_OPEN = "Further rounds await your choice."
+AGAIN = "give the whole of it again"  # (`context_mixin.ANSWER_AGAIN`)
 
 
 def lines(snap):
@@ -111,8 +113,39 @@ def test_a_question_codex_left_open_waits_and_codex_goes_on_with_the_answer(
     assert _runs_of(runs) == ["start", "end", "start", "end"]
     told = native_app.record()["stdin"]
     assert "The user answered: median" in told and "Median or mean" in told
+    # ...and is not told to give its last answer again, as a wake by a report is (below).
+    assert AGAIN not in told
     assert calls(snap) == [("ask_user", "succeeded")]
     assert snap["questions"][0]["status"] == "answered"
+
+
+def test_a_cli_woken_by_a_report_is_still_told_to_give_its_answer_again(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    held = Gate()  # (its report comes after its opener's turn: it is woken for it)
+    client, provider, _default = session_app(
+        [
+            {"call": "spawn_agent", "args": {"role": "Coder", "task": "build it"}},
+            {"say": "Opened."},
+        ],
+        default_steps={"Coder": [held.step(text("built it"))]},
+        later_script=[{"say": "Coder built it."}],
+        later_when="built it",
+        runs=str(tmp_path / "runs.log"),
+    )
+    local = client.get("/api/providers").json()[0]
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    cid, run_id = session_start(client, project_dir, provider)
+    runner = client.app.state.runner
+    until(client, cid, lambda s: s["agents"] and runner._out.get(s["agents"][0]["id"]), timeout=30)
+    held.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (tmp_path / "runs.log").read_text().split() == ["script", "later"], snap["agents"]
+    assert AGAIN in session_app.record()["stdin"]
 
 
 def test_stop_while_a_left_question_waits_closes_it_and_the_chat_says_so(
@@ -168,25 +201,35 @@ def test_a_folder_codex_asked_for_and_left_open_waits_the_same(
     assert str(outside) in snap["conversation"]["read_in"]
 
 
-def test_given_up_inside_its_turn_it_opens_nothing_until_the_answer(
+def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     session_app,  # noqa: F811
     wait_run,  # noqa: F811
     project_dir,
     tmp_path,
 ):
-    # Order B: the CLI gives the call up (as an MCP SDK does at its time limit) and goes on.
+    # Order B: the CLI gives the call up (as an MCP SDK does at its time limit) and goes on - at
+    # Full auto, where nothing else would stop a write or a command.
     go, runs = tmp_path / "go", tmp_path / "runs.log"
     open_coder = {"role": "Coder", "task": "build it"}
+    acts = [
+        {"call": "write_file", "args": {"path": "made.txt", "content": "x"}},
+        {"call": "run_command", "args": {"command": "git version"}},
+        {"call": "spawn_agent", "args": open_coder},
+    ]
+    (project_dir / "seen.txt").write_text("there\n", encoding="utf-8")
     client, provider, _default = session_app(
         [
             {"send": "ask_user", "args": ASKED},
             {"wait_for": str(go)},
             {"cancel": True},
-            {"call": "spawn_agent", "args": open_coder},
+            *acts,
+            {"call": "run_checks", "args": {}},
+            {"call": "ask_user", "args": {"question": "Or shall I go on?"}},
+            {"call": "read_file", "args": {"path": "seen.txt"}},
             {"say": "Waiting for the user."},
         ],
         default_steps={"Coder": [text("built")]},
-        later_script=[{"call": "spawn_agent", "args": open_coder}, {"say": "Done."}],
+        later_script=[*acts, {"say": "Done."}],
         later_when="came after your CLI had let go of the call",
         runs=str(runs),
     )
@@ -195,25 +238,64 @@ def test_given_up_inside_its_turn_it_opens_nothing_until_the_answer(
     cid, run_id = session_start(client, project_dir, provider)
     until(client, cid, lambda s: s["questions"], timeout=30)
     go.touch()
-    # Its spawn_agent is refused with why; the question is still the user's.
-    until(client, cid, lambda s: ("spawn_agent", "denied") in calls(s), timeout=30)
+    # All it may do now is read: the rest is refused with why; the question is still the user's.
+    said = [r["content"][0]["text"] for r in results(session_app, 6)]
+    assert said[:5] == [asks_open.STILL_OPEN] * 5 and "there" in said[5]
     snap = now_snap(client, cid)
-    (refused,) = [r["content"][0]["text"] for r in results(session_app, 1)]
-    assert refused == asks_open.STILL_OPEN
+    assert not (project_dir / "made.txt").exists() and snap["commands"] == []
     assert [a["role_name"] for a in snap["agents"]] == ["Lead"]
     (question,) = snap["questions"]
     assert question["status"] == "pending"
     answer(client, question, "median")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # Answered, the refusal lifts: the Coder opens in the turn it is started again for.
+    # Answered, the refusal lifts in the turn it is started again for.
     assert runs.read_text().split() == ["script", "later"]
+    assert (project_dir / "made.txt").read_text(encoding="utf-8") == "x"
     assert sorted(a["role_name"] for a in snap["agents"]) == ["Coder", "Lead"]
     assert calls(snap) == [
         ("ask_user", "succeeded"),
-        ("spawn_agent", "denied"),
-        ("spawn_agent", "succeeded"),
+        *[(name, "denied") for name in ("write_file", "run_command", "spawn_agent")],
+        ("run_checks", "denied"),
+        ("ask_user", "denied"),
+        ("read_file", "succeeded"),
+        *[(name, "succeeded") for name in ("write_file", "run_command", "spawn_agent")],
     ]
+
+
+def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    # Its own tools ask KOLONİ first (`_approve`): while its question waits they only read.
+    runs, go = tmp_path / "runs.log", tmp_path / "go"
+    write = {"write": "made.txt", "content": "x"}
+    client, provider, _default = native_app(
+        [
+            {"koloni": "ask_user", "args": ASKED, "pending": True, "after": str(go)},
+            {"cancel": True},
+            {"run": "python -c \"open('ran.txt', 'w').write('x')\"", "touches": {"ran.txt": "x"}},
+            write,
+            {"say": LEFT_OPEN, "phase": "final_answer"},
+        ],
+        runs=str(runs),
+        later_script=[write, {"say": "Done.", "phase": "final_answer"}],
+        later_when="came after your CLI had let go of the call",
+    )
+    cid, run_id = native_start(client, project_dir, provider)
+    until(client, cid, lambda s: s["questions"], timeout=30)
+    go.touch()
+    snap = waits_for_the_user(client, cid, runs)
+    told = [one["answer"] for one in native_app.record()["answers"]]
+    assert [one.get("decision") for one in told[1:]] == ["decline", "decline"], told
+    assert not (project_dir / "made.txt").exists() and not (project_dir / "ran.txt").exists()
+    assert snap["questions"][0]["status"] == "pending"
+    answer(client, snap["questions"][0], "median")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (project_dir / "made.txt").read_text(encoding="utf-8") == "x"
 
 
 def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(
@@ -248,7 +330,142 @@ def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(
     assert calls(snap) == [("ask_secret", "succeeded")]
 
 
-def test_a_restart_closes_a_question_left_open_and_its_chat_says_so(tmp_path):
+def test_a_fault_after_the_answer_leaves_no_call_running(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+):
+    asked = AgentRunner._agents_question
+
+    async def faulty(self, ctx, call_id, args):
+        await asked(self, ctx, call_id, args)
+        raise RuntimeError("a fault after the answer")
+
+    monkeypatch.setattr(AgentRunner, "_agents_question", faulty)
+    client, provider, runs, go = codex_left_it_open(native_app, tmp_path)
+    cid, run_id = native_start(client, project_dir, provider)
+    until(client, cid, lambda s: s["questions"], timeout=30)
+    go.touch()
+    snap = waits_for_the_user(client, cid, runs)
+    answer(client, snap["questions"][0], "median")
+    snap = wait_run(client, cid, run_id)
+    assert calls(snap) == [("ask_user", "interrupted")]
+    assert lines(snap) == [
+        asks_open.UNREAD.format(who="Orchestrator", what=json.dumps(ASKED["question"]))
+    ]
+
+
+def test_a_cli_that_exits_with_its_question_open_closes_it_and_says_so(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+):
+    client, provider, _default = session_app(
+        [{"send": "ask_user", "args": ASKED}, {"exit": 3, "stderr": "boom"}]
+    )
+    cid, run_id = session_start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "failed"
+    assert snap["questions"][0]["status"] == "cancelled"
+    assert lines(snap) == [
+        asks_open.CLOSED.format(who="Orchestrator", what=json.dumps(ASKED["question"]))
+    ]
+
+
+def test_a_word_sent_now_while_a_question_waits_is_answered_and_the_turn_waits_again(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    runs = tmp_path / "runs.log"
+    client, provider, _default = session_app(
+        [{"send": "ask_user", "args": ASKED}, {"say": LEFT_OPEN}],
+        later_script=[{"say": "Going on with median."}],
+        later_when="came after your CLI had let go of the call",
+        task_scripts={
+            "ZZWORD": [
+                {"call": "spawn_agent", "args": ROUND},
+                {"call": "write_file", "args": {"path": "made.txt", "content": "x"}},
+                {"call": "ask_user", "args": {"question": "Second question?"}},
+                {"say": "It is waiting for your answer."},
+            ]
+        },
+        runs=str(runs),
+    )
+    cid, run_id = session_start(client, project_dir, provider)
+    runner = client.app.state.runner
+    lead = until(client, cid, lambda s: s["agents"], timeout=30)["agents"][0]["id"]
+    until(client, cid, lambda s: runs.exists() and runner._out.get(lead), timeout=30)
+    assert runs.read_text().split() == ["script"]
+    said = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "ZZWORD how is it?", "now": True}
+    )
+    assert said.status_code < 300, said.text
+    # One turn to answer the word, in which it only reads; then it waits again.
+    snap = until(
+        client,
+        cid,
+        lambda s: runs.read_text().split() == ["script", "ZZWORD"] and runner._out.get(lead),
+        timeout=30,
+    )
+    assert [r["content"][0]["text"] for r in results(session_app, 3)] == [asks_open.STILL_OPEN] * 3
+    assert not (project_dir / "made.txt").exists()
+    assert [a["role_name"] for a in snap["agents"]] == ["Lead"]
+    (question,) = snap["questions"]
+    answer(client, question, "median")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert runs.read_text().split() == ["script", "ZZWORD", "later"]
+
+
+def test_answered_while_its_cli_still_works_the_answer_rides_on_its_next_result(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    go, then, runs = tmp_path / "go", tmp_path / "then", tmp_path / "runs.log"
+    client, provider, _default = session_app(
+        [
+            {"send": "ask_user", "args": ASKED},
+            {"wait_for": str(go)},
+            {"cancel": True},
+            {"wait_for": str(then)},
+            {"call": "list_dir"},
+            {"say": "Going on with median."},
+        ],
+        later_script=[{"say": "Started again."}],
+        later_when="came after your CLI had let go of the call",
+        runs=str(runs),
+    )
+    cid, run_id = session_start(client, project_dir, provider)
+    until(client, cid, lambda s: s["questions"], timeout=30)
+    go.touch()
+    until(client, cid, lambda s: s["tool_calls"] and calls(s)[0] == ("ask_user", "running"))
+    until(client, cid, lambda s: asks_open._LATER, timeout=30)  # (handed on)
+    answer(client, now_snap(client, cid)["questions"][0], "median")
+    until(client, cid, lambda s: calls(s)[0] == ("ask_user", "succeeded"), timeout=30)
+    then.touch()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # Read once, with the result it asked for next - and no run more for it.
+    (listed,) = [r["content"][0]["text"] for r in results(session_app, 1)]
+    assert "The user answered: median" in listed
+    assert runs.read_text().split() == ["script"]
+
+
+@pytest.mark.parametrize(
+    ("status", "after", "said"),
+    [
+        ("pending", "interrupted", asks_open.RESTARTED),
+        # (answered, its agent still in line for a place: the card shows the answer)
+        ("answered", "answered", asks_open.RESTARTED_UNREAD),
+    ],
+)
+def test_a_restart_closes_a_question_left_open_and_its_chat_says_so(tmp_path, status, after, said):
     settings = load_settings({"KOLONI_RUNTIME_ROOT": str(tmp_path / "rt")})
     upgrade_db(settings.db_path)
     with make_session_factory(make_engine(settings.db_path))() as s:
@@ -280,6 +497,7 @@ def test_a_restart_closes_a_question_left_open_and_its_chat_says_so(tmp_path):
                 tool_call_id="t",
                 question=ASKED["question"],
                 options=ASKED["options"],
+                status=status,
             ),
         ):
             s.add(one)
@@ -289,8 +507,8 @@ def test_a_restart_closes_a_question_left_open_and_its_chat_says_so(tmp_path):
         create_app(settings, model=ScriptedModel([])), base_url=OWN["Origin"]
     ) as client:
         snap = client.get("/api/conversations/c").json()
-    assert snap["questions"][0]["status"] == "interrupted"
-    assert lines(snap) == [asks_open.RESTARTED.format(what=json.dumps(ASKED["question"]))]
+    assert snap["questions"][0]["status"] == after
+    assert lines(snap) == [said.format(what=json.dumps(ASKED["question"]))]
 
 
 ROUNDS = graph(
