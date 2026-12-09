@@ -719,15 +719,14 @@ def find_role(session: Session, name: str) -> Role | None:
     found = [
         id_
         for id_, held in session.execute(select(Role.id, Role.name))
-        if held.casefold() == wanted
+        if " ".join(held.split()).casefold() == wanted  # (spacing as names are kept since)
     ]
     if found:
         return session.get(Role, found[0]) if len(found) == 1 else None
     shown = [
         role
         for role in session.scalars(select(Role))
-        if role.name != shown_name(role.name)
-        and shown_name(role.name).casefold() == name.casefold()
+        if role.name != shown_name(role.name) and shown_name(role.name).casefold() == wanted
     ]
     # Two old names that read alike: there is no telling which is meant, and neither
     # is opened in the other's place.

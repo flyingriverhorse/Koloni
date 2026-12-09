@@ -22,7 +22,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 2. **Each candidate works in a copy of its own.** KOLONİ opens the others beside the Orchestrator's own,
    each with the whole task. The line over the message box says what runs - "Candidates · 3 × Coder", or
    "Candidates · Web app · 2 × Coder" where they run on a team's row (below) - and the Canvas draws them
-   in one frame, with its **Stop**. A candidate has no Stop of its own: the frame's Stop stops them all.
+   in one frame (on a team's row, that team's), with its **Stop**. A candidate has no Stop of its own:
+   the frame's Stop stops them all.
 3. **Each one that finishes is measured** with the project's measure command ([The Project
    page](project-page.md#tests-and-git) › **Measure command**), in its own copy.
 4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
@@ -77,7 +78,7 @@ the message waits for it - though the button still reads **Send now**, it goes a
   opened by the Orchestrator, on its row. The chat's other teams work as at any message.
 - In a chat run by its leads the Orchestrator opens no lead before the candidates are opened; once they
   are, it may open the other teams' leads as in any turn. A role in two of the chat's teams goes to the
-  one whose lead is on, else the first in the chat, and the Orchestrator is told which. A team whose
+  one whose lead is on, else the first in the chat, and whoever opens them is told which. A team whose
   work began earlier in the same turn cannot take them, and the Orchestrator is told so.
 - Which of the two holds is settled as the turn starts: if you turn leads on or off while the message
   waits, it runs as the chat is then. A lead turned on once the turn has begun does not take them

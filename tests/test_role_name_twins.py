@@ -117,6 +117,14 @@ def test_a_role_is_found_by_its_casefold_and_by_nothing_coarser(client):
             assert find_agent_role(session, spelling) is None, ascii(spelling)
 
 
+def test_a_name_kept_with_odd_spacing_from_before_is_found_by_its_spelling(client):
+    with client.app.state.runner._factory() as session:
+        session.add(Role(name="Scout\xa0helper", tools=["read_file"]))  # (as names were once kept)
+        session.commit()
+        for spelling in ("Scout\xa0helper", "scout helper", "Scout  Helper"):
+            assert (find_agent_role(session, spelling) or Role()).name == "Scout\xa0helper"
+
+
 def test_ways_with_a_name_only_read_alike_opens_nothing(make_client, wait_run, project_dir):
     client, _model = make_client({"Lead": [step(ways(2, role="Ｃoder", id="open")), text("done")]})
     cid = chat(client, project_dir, mode="auto_edit", measure=None)

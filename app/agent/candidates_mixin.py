@@ -590,8 +590,9 @@ class CandidatesMixin:
             if one.get("graph"):
                 if one.get("opened_in") == message_id:
                     return rest  # (one more of them, asked for in the same reply)
-                step = RecipeGraph.model_validate(one["graph"]).steps[0]
-                raise ToolError(candidates_chat.WAYS_TWICE.format(role=recipe_run.role_of(step)))
+                raise ToolError(
+                    candidates_chat.WAYS_TWICE.format(role=self._opens_them(session, ctx, one))
+                )
             wanted = one["wish"]["most"]
             role, most, graph = self._ways_step(session, ctx, one, ways, args)
             team, lead, chosen = self._wish_row(session, ctx, role) if led else (None, None, "")
@@ -607,8 +608,8 @@ class CandidatesMixin:
             else ""
         ) + chosen
         if lead is not None:
-            # (The models it named were for the candidates: the lead opens on its own.)
-            kept = {k: v for k, v in rest.items() if k not in ("provider", "model", "tier", "why")}
+            # (Its models and the rest were for the candidates: the lead opens as any lead does.)
+            kept = {k: v for k, v in rest.items() if k == "attachments"}
             task = quoted(str(args.get("task") or ""))
             return kept | {
                 "role": lead.name,
@@ -677,6 +678,20 @@ class CandidatesMixin:
                 role=role.name, teams=teams, team=team.name, why=why
             ),
         )
+
+    def _opens_them(self: "AgentRunner", session, ctx: Ctx, one: dict) -> str:
+        """Who opens the step of candidates kept on the entry `one`: its role - or, on a row its
+        team's lead runs, that lead."""
+        lead = next(
+            (
+                lead
+                for _row, team, lead in self._own_rows(session, ctx.cid)
+                if candidates_chat.is_led(one) and team.id == one.get("row") and lead is not None
+            ),
+            None,
+        )
+        step = RecipeGraph.model_validate(one["graph"]).steps[0]
+        return lead.name if lead is not None else str(recipe_run.role_of(step))
 
     def _wish_first(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> None:
         """In a turn whose chat a lead ran a team of as it began, the Orchestrator opens no lead

@@ -145,7 +145,8 @@ def test_the_role_of_a_led_team_is_opened_by_its_lead_on_its_row(
             **coders(5, 30),
         }
     )
-    cid = led(client, project_dir)
+    cid = led(client, project_dir, plan_first=True)  # (a wish is never planned first)
+    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["plan_first"] is True
     run_id = sent(client, cid, "/candidates build it", WISH)
     pick, snap = through(client, cid, run_id, wait_run)
     names = {a["id"]: a for a in snap["agents"]}
@@ -356,13 +357,18 @@ def test_a_wish_turn_that_opens_none_says_so_in_both_worlds(make_client, wait_ru
     client, _model = make_client({"Lead": [text("answered")] * 8})
     for cid in (led(client, project_dir), chat(client, project_dir, teams_mode="none")):
         run_id = sent(client, cid, "/candidates build it", WISH)
-        snap = wait_run(client, cid, run_id, timeout=60)
-        lines = [
-            m["content"]
-            for m in snap["messages"]
-            if m["run_id"] == run_id and m["role"] == "koloni"
-        ]
-        assert lines.count(candidates_chat.NOT_OPENED) == 1, lines
+        wait_run(client, cid, run_id, timeout=60)
+
+        def lines(s, run_id=run_id):
+            return [
+                m["content"]
+                for m in s["messages"]
+                if m["run_id"] == run_id and m["role"] == "koloni"
+            ]
+
+        # (Said as the turn is let go of, just after it completes.)
+        snap = until(client, cid, lambda s: candidates_chat.NOT_OPENED in lines(s), 30)
+        assert lines(snap).count(candidates_chat.NOT_OPENED) == 1, lines(snap)
 
 
 def test_candidates_on_a_team_already_at_work_in_the_turn_are_refused(
@@ -436,6 +442,78 @@ def test_with_every_opening_asked_the_card_is_for_the_lead_and_the_users_candida
     assert coders_ == ["Coder", "Coder 2"]
     assert (project_dir / "a.py").exists()
     holds(client, run_id, True)
+
+
+def test_an_evolve_goes_to_the_roles_teams_lead_and_its_round_to_the_pick(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {
+            "Lead": [step(ways(2, id="o1")), *MORE],
+            "Web app lead": [step(plain("Coder", "c")), *MORE],
+            **coders(5, 30),
+        }
+    )
+    cid = led(client, project_dir)
+    run_id = sent(client, cid, "/evolve build it", {"kind": "evolve", "most": None})
+    pick, snap = through(client, cid, run_id, wait_run)
+    names = {a["id"]: a for a in snap["agents"]}
+    assert names[pick["agent_id"]]["name"] == "Web app lead"
+    assert pick["question"].startswith("Web app: Evolve it"), pick["question"]
+    kept = {(t["state"] or {}).get("team"): t["state"] for t in turn(snap, run_id)["teams"]}
+    assert (kept["Web app"]["recipe"], kept["Web app"]["status"]) == ("Evolve", "in")
+    holds(client, run_id, True)
+
+
+def test_ways_again_after_the_leads_opening_failed_names_the_lead(make_client, project_dir):
+    """The lead's opening refused (the user's no on its card): the step is kept, so `ways` again
+    says to open that lead - which, opened plainly in a later reply, opens the candidates."""
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(ways(2, id="o1")),
+                step(ways(2, id="o2")),
+                step(plain("Web app lead", "l2", task="build it")),
+                *MORE,
+            ],
+            "Web app lead": [step(plain("Coder", "c")), *MORE],
+            "Web app lead 2": [step(plain("Coder", "c")), *MORE],
+            **coders(5, 30),
+        }
+    )
+    cid = led(client, project_dir)
+    assert (
+        client.patch("/api/settings", json={"spawn_approval": "always"}, headers=OWN).status_code
+        == 200
+    )
+    sent(client, cid, "/candidates build it", WISH)
+    seen = []
+
+    def proposed(s):
+        return [a for a in s["agents"] if a["status"] == "proposed" and a["id"] not in seen]
+
+    first = proposed(until(client, cid, proposed, 60))[0]
+    seen.append(first["id"])
+    assert client.post(f"/api/agents/{first['id']}/reject", headers=OWN).status_code == 200
+    snap = until(
+        client,
+        cid,
+        lambda s: any(t["provider_call_id"] == "o2" and t["result"] for t in spawns(s)),
+        60,
+    )
+    (o2,) = [t for t in spawns(snap) if t["provider_call_id"] == "o2"]
+    assert o2["result"] == "error: " + candidates_chat.WAYS_TWICE.format(role="Web app lead")
+    while not asked(snap):
+        for one in proposed(snap):
+            seen.append(one["id"])
+            assert client.post(f"/api/agents/{one['id']}/approve", headers=OWN).status_code == 200
+        snap = until(client, cid, lambda s: asked(s) or proposed(s), 60)
+    pick = asked(snap)
+    assert pick["question"].startswith("Web app: Try it 2 ways"), pick["question"]
+    names = {a["id"]: a["name"] for a in snap["agents"]}
+    assert names[pick["agent_id"]].startswith("Web app lead")
+    answer(client, pick, pick["options"][0])
+    answer(client, card(client, cid, "Ready for you"), "Take in")
 
 
 # --- the world, fixed as the turn starts ---------------------------------------------------------
@@ -555,8 +633,8 @@ def test_a_restart_while_a_leads_candidates_wait_marks_its_row_interrupted(
     run_id = sent(client, cid, "/candidates build it", WISH)
     pick = card(client, cid, "Which candidate")  # (the turn waits: nothing else writes)
     web = teams_of(client)["Web app"]["id"]
-    with client.app.state.runner._factory() as session:
-        _recover_teams(session)  # (made by hand: a restart is not run here)
+    with client.app.state.runner._factory() as session, session.no_autoflush:
+        _recover_teams(session)  # (made by hand, in memory only: a restart is not run here)
         (row,) = [r for r in session.scalars(select(ConversationTeam)) if r.team_id == web]
         assert (row.state["recipe"], row.state["status"]) == ("Candidates", "interrupted")
         one = candidates_chat.wish_of(session.get_one(Run, run_id))
