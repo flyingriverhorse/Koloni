@@ -22,7 +22,7 @@ from app.workspace import in_scratch
 # The tests as an object: "the tests", "any test files", "my test suite" - never "the test
 # command", "the test data" (another thing than the tests themselves).
 _TESTS = (
-    r"(?:(?:the|any|my|our|existing|current|old|unit|failing|these|those|all|of|them)\s+)*"
+    r"(?:(?:the|any|my|our|existing|current|old|unit|failing|these|those|all|of)\s+){0,4}"
     r"(?:tests?|specs?)(?:\s+(?:files?|suites?|cases?|expectations?))?"
     r"(?![\w'-]|\s+(?:commands?|runners?|config\w*|setup|data|helpers?|fixtures?|names?|framework"
     r"|coverage|scripts?|database|server|environment|output|results?|reports?)\b)"

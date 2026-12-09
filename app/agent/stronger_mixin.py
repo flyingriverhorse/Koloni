@@ -35,7 +35,7 @@ from app.teams import recipe_run
 from app.teams.roles import effective_tools, find_role
 from app.teams.team import TIERS, tier_of, would_run
 from app.workspace import WorkspaceError, copies, for_change
-from app.workspace.changes import ChangeConflict, revert_change
+from app.workspace.changes import ChangeConflict, revert_change, would_revert
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -79,6 +79,10 @@ UNDONE_HALT = "a fix round undid your request"
 UNDONE_KEPT = "a fix round put back what your request changed"
 AFTER_ANSWER = (
     "After the answer above, KOLONİ's fix ladder handed the tests to {models}: it changed {what}"
+)
+TAKEN_BACK = (
+    "After the answer above, KOLONİ took back a fix round's change of {paths}, which had undone "
+    "what you asked for"
 )
 IN_PROJECT = (
     "approach-wrong, but the work is in the project, not a copy of its own: it goes on "
@@ -874,24 +878,32 @@ class StrongerMixin:
         self: "AgentRunner", ctx: Ctx, root: str, found: dict[str, list[FileChange]]
     ) -> str | None:
         """Take back the round's changes of the undone files, latest first, by the one revert
-        there is (`revert_change`, the user's Undo): why one could not be; None: all were."""
+        there is (`revert_change`, the user's Undo) - all or none, each looked at first
+        (`would_revert`): why one could not be; None: all were."""
         with self._factory() as session:
-            for path, made in found.items():
-                if not made:
-                    return OFF_RECORD
-                for one in reversed(made):
-                    change = session.get_one(FileChange, one.id)
-                    holder = self.holds(root, path)  # (another agent at work on it: never under it)
-                    if holder is not None and holder[0] != change.agent_id:
-                        return f"{holder[1]} is changing {path} now"
-                    try:
-                        revert_change(session, for_change(root, path), change)
-                    except (ValueError, ChangeConflict, WorkspaceError) as exc:
-                        return str(exc)
-                    await self.seen_in_project(root, {path})
-                    self.bus.emit(
-                        ctx.cid, ctx.run_id, "file_change.updated", file_change_out(change)
-                    )
+            changes = [
+                session.get_one(FileChange, one.id)
+                for made in found.values()
+                for one in reversed(made)
+            ]
+            if not all(found.values()):
+                return OFF_RECORD
+            for change in changes:
+                holder = self.holds(root, change.path)  # (another agent at work on it: not now)
+                if holder is not None and holder[0] != change.agent_id:
+                    return f"{holder[1]} is changing {change.path} now"
+            ahead = would_revert(changes, lambda path: for_change(root, path))
+            if why := next((one for one in ahead if one is not None), None):
+                return why
+            for change in changes:
+                try:
+                    revert_change(session, for_change(root, change.path), change)
+                except (ValueError, ChangeConflict, WorkspaceError) as exc:
+                    return str(exc)  # (changed between the look and now: said)
+                await self.seen_in_project(root, {change.path})
+                self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", file_change_out(change))
+        paths = ", ".join(sorted(found))
+        self._koloni_line(ctx.cid, ctx.run_id, TAKEN_BACK.format(paths=paths))
         return None
 
     async def _koloni_agent(
@@ -1052,8 +1064,13 @@ class StrongerMixin:
             if one["kind"] == "tests" and one["state"] == "passed" and one["command"]
         ]
         failed = any(one["kind"] == "tests" and one["state"] == "failed" for one in held.rows)
+        ran = {one["command"] for one in held.rows if one["kind"] == "tests"}
         return not failed and all(
-            any(run.command == one or run.command.startswith(f"{one} ") for one in passed)
+            run.command in passed
+            or (
+                run.command not in ran  # (one this pass ran - not run, timed out: no pass)
+                and any(run.command.startswith(f"{one} ") for one in passed)
+            )
             for run, _output in wanted
         )
 

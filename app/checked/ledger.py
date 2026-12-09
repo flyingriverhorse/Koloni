@@ -116,7 +116,8 @@ def on_the_work():
 
 def agents_own():
     """A query's condition: a command none of KOLONİ's own checks ran (`proof.PROOF_CALL`, aside
-    or not) - what those write in the project is put back (`_tests_put_back`)."""
+    or not) - what those write is no agent's work: put back in a copy (`_tests_put_back`), said in
+    the project in Checked's "Changed while" row, with Put back (`Proof.changed_row`)."""
     koloni = calls_named(ASIDE_CALL.removesuffix("aside_"))
     return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(koloni))
 

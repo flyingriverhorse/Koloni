@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app.agent.ctx import Ctx
+from app.agent.stronger_mixin import LEFT_ALONE
 from app.agent.words import TEST_ASKED
 from app.checked import proof, proof_kinds
 from app.checked.proof import Change, Row
@@ -41,9 +42,11 @@ class TestAskMixin:
         KOLONİ's; the nudge is not counted as one of the turn's Fix rounds - where the project
         ticked A test for the change (off unless ticked; `Checks.ask_test`). None where it was
         already asked this turn, the box is off or no changed source lacks a test. Its rows are
-        made with the Checked section (`_test_rows`)."""
+        made with the Checked section (`_test_rows`). None where the user asked that the tests be
+        left alone and they fail (`LEFT_ALONE`): nothing is changed, they decide."""
         if (
-            held.asked_test
+            held.halted == LEFT_ALONE
+            or held.asked_test
             or not held.checks.ask_test
             or not (missing := proof.untested(held.changes))
         ):

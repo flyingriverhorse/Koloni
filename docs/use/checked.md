@@ -606,7 +606,9 @@ fix round - the Orchestrator's own and a stronger model's: where a round put a f
 change back as it was before your request, the round is no pass, whatever its tests say. In the
 project, KOLONİ takes that round's changes back as Undo would (never over a file changed since)
 and runs the tests again on your change: "Not a pass: a fix round put `shop/pricing.py` back as it
-was before your request - KOLONİ put your change back", then the failing tests, and you decide.
+was before your request - KOLONİ put your change back", then the failing tests, and you decide;
+under the Orchestrator's answer a line of KOLONİ's says what it took back after that answer. All
+of the round's changes go back, or none (one changed since, or another agent at work on the file).
 Where it cannot (a command changed the file, with no record of it), the line says why; work in a
 copy of its own is not taken in. No round and no stronger tier comes after it. A change that only
 partly goes back (the old value, but a comment kept) is not seen as undone.
@@ -618,8 +620,9 @@ handed anything: the section shows the failing tests and says "You asked that th
 alone: the failing tests are yours to bring up to date - nothing was changed. You decide (Fix it)".
 A way out in the same sentence ("unless needed", "only if", "except") lets the rounds go on, as do
 other words about tests ("do not skip the tests", "do not change the test command"). Fix it then
-asks for the fix as for any failing test; your request of the turn before is in the chat the
-Orchestrator reads.
+asks for the fix as for any failing test - its message says only "Fix what fails", and that turn's
+rounds keep that turn's own change, not the one before: where the tests should follow your change,
+say so in your own message ("bring the tests up to the 15 percent").
 
 Each of its rounds is judged on the whole test run's own verdict, run to its end there and then -
 never one that goes on after the answer. A new test it adds is fine; a test it changed or deleted,
