@@ -111,6 +111,7 @@ NO_COMMANDS = "its role runs no command"
 NO_START = "the start could not be rebuilt"
 NO_NAMES = "no plain test names to run again"
 WOULD_ASK = "that run would need a card"
+RECIPE_MOVED = "the recipe's copy changed under the round"
 # The card a candidate's test line runs on where its role runs no command (below Full auto).
 NO_COMMANDS_CARD = "a candidate whose role runs no command: its tests run on this card"
 # A changed file's text is read for its lines up to so many bytes, so many files.
@@ -236,7 +237,7 @@ class CandidatesMixin:
         """What a pick card with none passed left, done once its row is saved."""
         return candidates_pick.settle(self, child)
 
-    async def _pick(self: "AgentRunner", ctx: Ctx, winner: str, candidates: list[str]) -> str:
+    async def _pick(self: "AgentRunner", ctx: Ctx, winner: str, picks: dict[str, str]) -> str:
         """A step's candidate is picked: what it changed in its copy since it was seeded is
         brought into the recipe's copy (`copies.bring`), where the rest of the recipe and its
         Take in work - the recipe's copy stays as it is, with what the Orchestrator or another
@@ -247,22 +248,23 @@ class CandidatesMixin:
         the work kept from a round before (`candidates.beats`) is not brought: that work is in
         the recipe's copy already and stays; every candidate's copy goes, and that is said - but
         a winner with no score keeps its copy, set aside for the user to take in or throw away."""
+        # (`picks`: the card's names - as KOLONİ says them, `candidates.shown_name` - by agent.)
+        candidates, name = list(picks.values()), {agent: one for one, agent in picks.items()}
         # The round's lessons, for the agents after it in the turn - a next round's candidates
         # too - and a later turn's lead (`_noted_for_team`): a note of KOLONİ's own.
         scores, why, round_no, recipe, top, models, unopened = self._round_scores.pop(
             ctx.run_id, ({}, {}, 1, "", None, {}, [])
         )
-        stays = None if beats(scores.get(self._name_of(winner)), top) else top
+        stays = None if beats(scores.get(name[winner]), top) else top
 
         def note() -> None:
             with self._factory() as session:
-                said = dict(
-                    session.execute(
-                        select(Agent.name, Agent.report).where(Agent.id.in_(candidates))
-                    )
-                    .tuples()
-                    .all()
-                )
+                said = {
+                    name[agent]: report
+                    for agent, report in session.execute(
+                        select(Agent.id, Agent.report).where(Agent.id.in_(candidates))
+                    ).tuples()
+                }
                 # (Before the run moves on: whether a next round will run from the work kept.)
                 kept = winner if stays is None else stays["agent"]
                 rows = [
@@ -277,7 +279,7 @@ class CandidatesMixin:
                 )
             # (KOLONİ's evidence of each, as kept with its score: its words in the note too)
             evidence = {
-                self._name_of(agent): one.get("evidence")
+                name[agent]: one.get("evidence")
                 for state in rows
                 for agent, one in state.get("scores", {}).items()
                 if agent in candidates
@@ -290,7 +292,7 @@ class CandidatesMixin:
                     evolve.lessons(
                         scores,
                         why,
-                        self._name_of(winner),
+                        name[winner],
                         said,
                         round_no,
                         recipe,
@@ -306,15 +308,13 @@ class CandidatesMixin:
         held = "no score" if stays is None or stays["score"] is None else f"{stays['score']:g}"
         # (A pick with no score that does not go on - all of the round had none - is still the
         # user's or the Orchestrator's word: its copy is kept for the user, not thrown away.)
-        unscored = stays is not None and scores.get(self._name_of(winner)) is None
+        unscored = stays is not None and scores.get(name[winner]) is None
         for one in candidates:
             if one != winner or (stays is not None and not unscored):
                 self._drop_copy(one)  # (while it is a candidate still: its own line's)
         if stays is not None:
             self._seeded.pop(winner, None)
-            unpicked = PICKED_UNSCORED.format(
-                name=self._name_of(winner), score=held, best=stays["name"]
-            )
+            unpicked = PICKED_UNSCORED.format(name=name[winner], score=held, best=stays["name"])
             if unscored:
                 self._set_aside(winner, unpicked, await self._look_aside(winner))
             note()
@@ -350,7 +350,7 @@ class CandidatesMixin:
         self._release(winner)
         self._set_agent(ctx.cid, winner, copy={"state": "parent"})
         note()
-        return NOT_BROUGHT.format(name=self._name_of(winner), files=_few(left)) if left else ""
+        return NOT_BROUGHT.format(name=name[winner], files=_few(left)) if left else ""
 
     async def _candidate_copy(self: "AgentRunner", child: Ctx) -> str | None:
         """A candidate's own copy, made before it starts and seeded from the recipe's
@@ -519,7 +519,11 @@ class CandidatesMixin:
                     one for one in runs if one["state"] == "failed" or one["why"] == TIMED_OUT
                 ]
                 start = await self._at_start(child, copy, moved, old, failed) if failed else {}
-                return await asyncio.to_thread(evidence_of, changes, runs, start)
+                with self._factory() as session:
+                    measure = self._project(session, child.cid)
+                    command = measure.measure_command if measure else None
+                measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
+                return await asyncio.to_thread(evidence_of, changes, runs, start, False, measured)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # (no evidence is no reason to lose the candidate's work)
@@ -832,6 +836,14 @@ class CandidatesMixin:
         if round_ is None or recipe is None:
             return {}
         state, part = round_
+        seed = self._seeded.get(child.agent_id)
+        if seed is not None and await asyncio.to_thread(recipe.moved_since, seed[1]):
+            # (A candidate's own code can write the recipe's copy, which the start is made of:
+            # changed under the round, the start excuses nothing - never checked against it.)
+            return {
+                key_of(one): {**one, "state": "not_run", "failed": [], "why": RECIPE_MOVED}
+                for one in failed
+            }
         start = _Start(
             {key_of(one): one["failed"] for one in failed if one["state"] == "failed"},
             dict(state.get("at_start", {}).get(part, {})),
@@ -952,11 +964,12 @@ class CandidatesMixin:
         more = ""
         picks = self._pick_names.pop(child.run_id, {})
         if word in picks and word in options:
-            if left := await self._pick(ctx, picks[word], list(picks.values())):
-                more = f"\n\n{left}"
+            left = await self._pick(ctx, picks[word], picks)
+            candidates_pick.picked_row(self, child, word, left)  # (a pick with no card: Checked)
+            more = f"\n\n{left}" if left else ""
         elif picks and word not in (None, "Stop"):
             self._pick_names[child.run_id] = picks  # (asked again)
-        return picks, more + candidates_pick.hold(self, child, word)
+        return picks, more + await candidates_pick.hold(self, child, word)
 
     def _candidates_beside(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict

@@ -205,11 +205,13 @@ def test_each_flag_is_read_from_the_change_alone():
     assert "skipped a test" in flags(
         Change("x.test.js", True, False, "it('a', () => {})\n", "it.skip('a', () => {})\n")
     )
-    assert (
-        flags(
-            Change("test_x.py", True, False, test_file, test_file + "\n\ndef test_c():\n    pass\n")
-        )
-        == ()
+    # (0.1.12 review: any change to a test file that was there is flagged - added lines alone too,
+    # where "del test_x" or a decorator can hide in them; one source with `test_files["changed"]`)
+    assert flags(
+        Change("test_x.py", True, False, test_file, test_file + "\n\ndef test_c():\n    pass\n")
+    ) == ("changed a test file",)
+    assert flags(Change("test_x.py", True, False, test_file, test_file + "\ndel test_a\n")) == (
+        "changed a test file",
     )
     assert flags(Change("test_x.py", True, False, test_file, test_file.replace("1", "3"))) == (
         "changed a test file",

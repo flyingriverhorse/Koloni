@@ -472,8 +472,8 @@ ASK_ME = ["Go on", "Ask for changes", "Stop"]
 # (`_on_row`) - said to the step's opener, as nobody is asked.
 FAILED_WORDS = frozenset({"Try again", "Skip", "Stop"})
 FULL_AUTO_STEP = (
-    "\n\nFull auto: no card for a failed step - it is tried once more, then "
-    "skipped. KOLONİ's word on {card!r}: {word}."
+    "\n\nFull auto: no card (a failed step: tried once more, then skipped; candidates: the one a "
+    "score puts first, or nothing taken in). KOLONİ's word on {card!r}: {word}."
 )
 # Its card again, where the files of its step changed after the user said Go on.
 CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again. "

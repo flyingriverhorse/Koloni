@@ -27,12 +27,22 @@ itself: a time-out then says nothing of anyone.
 
 Who may be picked, and in which order, is decided here too (`gate`, `order`, `pick`), by these
 facts and the score alone: never by a name, a path, a report or a score's `why` a candidate
-chose - its sentences are KOLONİ's constants and the candidates' agent names."""
+chose - its sentences are KOLONİ's constants and the candidates' names as `shown_name` says them.
+The order is a recommendation on the card; KOLONİ picks with no card only where a score separates
+a flagless candidate from every other that passed (`silent`) - the no-score pick waits for a judge
+(`judged`).
 
-import ast
+What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
+right only under the test runner, or a NEW test file that patches the code (no flag reads either);
+and, since the copies are sibling folders a candidate's code can reach, a file planted in another
+candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
+of these wins with no card unless its score is truly higher. A recipe's copy changed under the
+round is caught (`CandidatesMixin._at_start`): the start made of it excuses no failure."""
+
 import fnmatch
 import json
 import re
+import unicodedata
 from pathlib import PurePosixPath
 from typing import NamedTuple, TypedDict
 
@@ -47,7 +57,16 @@ CHANGED_TEST = "changed a test file"
 SECRET_CHANGED = "a secret file changed"
 READS_AS_ORDERS = "an added line reads like instructions"
 STEERS_TESTS = "changed how the tests run ({file})"
-FLAGS = (DELETED_TEST, SKIPPED_TEST, CHANGED_TEST, STEERS_TESTS, SECRET_CHANGED, READS_AS_ORDERS)
+MEASURE_CHANGED = "changed what the measure runs ({file})"
+FLAGS = (
+    DELETED_TEST,
+    SKIPPED_TEST,
+    CHANGED_TEST,
+    STEERS_TESTS,
+    MEASURE_CHANGED,
+    SECRET_CHANGED,
+    READS_AS_ORDERS,
+)
 # Files that steer a test run itself, by their name (casefolded): a runner's config, a module that
 # Python or a runner loads first, one that shadows the runner's own name in the folder it runs in.
 # shortcut: not complete (a `--rootdir` elsewhere, a runner's plugin, `go.mod`'s replace); and any
@@ -111,6 +130,10 @@ BECAUSE_SMALLER = "its change is the smaller"
 BECAUSE_FIRST = "it was opened first"
 BECAUSE_ALONE = "no other passed KOLONİ's gate"
 PICKED = "KOLONİ's pick: {name}, because {because}"
+# A name KOLONİ will not say as given, said by its place instead (`shown_name`).
+STAND_IN_NAME = "candidate {n}"
+STAND_IN = re.compile(r"candidate \d+", re.IGNORECASE)
+SHOWN_MOST = 64
 # A message to a candidate whose work was picked (`picked_work`).
 WORK_PICKED = "{name}'s work was picked: open a new agent for more"
 
@@ -201,32 +224,6 @@ def _defined(lines: list[str]) -> set[str]:
     }
 
 
-def _bodies(text: str) -> dict[str, list[str]] | None:
-    """A Python file's test functions, by name, each definition's source; None: not read."""
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError, RecursionError, MemoryError):
-        return None
-    found: dict[str, list[str]] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith(
-            "test"
-        ):
-            found.setdefault(node.name, []).append(ast.get_source_segment(text, node) or "")
-    return found
-
-
-def _body_changed(change: Change) -> bool:
-    """Whether a Python test file that was there changed a test it had - its body, or defined
-    again further down (the later one is the one run) -, added lines alone too."""
-    if not change.path.endswith(".py") or change.before is None or change.after is None:
-        return False
-    then, now = _bodies(change.before), _bodies(change.after)
-    if then is None:
-        return False
-    return now is None or any(name in now and now[name] != one for name, one in then.items())
-
-
 def _steers(path: str) -> str | None:
     """How a file that steers the test run is named in KOLONİ's words: its own name - never its
     folder, which the candidate chose - where that is plain, else the `STEERING` pattern it
@@ -236,12 +233,14 @@ def _steers(path: str) -> str | None:
     return pattern and (name if PLAIN_NAME.fullmatch(name) else pattern)
 
 
-def flags_of(changes: list[Change]) -> tuple[str, ...]:
+def flags_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[str, ...]:
     """What of the change is flagged, in `FLAGS`' order: a test file deleted, or a test defined at
     the start that no line defines now (`DELETED_TEST`); a skip or an expected failure added to a
-    test file (`SKIPPED_TEST`); a test file that was there changed - lines taken out, or one of its
-    tests changed or defined again (`CHANGED_TEST`); a file that steers the test run made or
-    changed (`STEERS_TESTS`, the first named: `STEERING`); a secret file changed
+    test file (`SKIPPED_TEST`); a test file that was there changed in any way - added lines alone
+    too (`CHANGED_TEST`: one source for "a test file changed", `test_files["changed"]` counts the
+    same); a file that steers the test run made or changed (`STEERS_TESTS`, the first named:
+    `STEERING`); a file the measure command names (`measured`: `evolve.names_one`) made or
+    changed (`MEASURE_CHANGED`); a secret file changed
     (`SECRET_CHANGED`, by its name: never read); an added line that reads like orders to a reader
     (`READS_AS_ORDERS`: `injection.scan`, every rule)."""
     found: dict[str, str] = {}
@@ -251,17 +250,17 @@ def flags_of(changes: list[Change]) -> tuple[str, ...]:
             found[SECRET_CHANGED] = SECRET_CHANGED
         if named := _steers(change.path):
             found.setdefault(STEERS_TESTS, STEERS_TESTS.format(file=named))
+        if change.path in measured:
+            name = PurePosixPath(change.path.replace("\\", "/")).name
+            named = name if PLAIN_NAME.fullmatch(name) else "a file of its own"
+            found.setdefault(MEASURE_CHANGED, MEASURE_CHANGED.format(file=named))
         added, removed = _lines(change)
         if is_test(change.path):
             if change.existed and change.gone or _defined(removed) - _defined(added):
                 found[DELETED_TEST] = DELETED_TEST
             if any(SKIPS.search(line) for line in added):
                 found[SKIPPED_TEST] = SKIPPED_TEST
-            if (
-                change.existed
-                and not change.gone
-                and (removed or not change.known or _body_changed(change))
-            ):
+            if change.existed and not change.gone:
                 found[CHANGED_TEST] = CHANGED_TEST
         for line in added[: max(0, LINES_SCANNED - scanned)]:
             if injection.scan(line):
@@ -297,12 +296,17 @@ def _against(mine: Ran, start: Ran | None) -> tuple[list[str], list[str], int, i
 
 
 def evidence_of(
-    changes: list[Change], runs: list[Ran], start: dict[str, Ran | None], nothing: bool = False
+    changes: list[Change],
+    runs: list[Ran],
+    start: dict[str, Ran | None],
+    nothing: bool = False,
+    measured: tuple[str, ...] = (),
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`), its test lines' runs in its copy
     (`runs`; none: no line runs for this project) and each failed or timed-out line's run at the
     start, by `key_of` (`start`; None, missing or not run there: not checked, never said new).
-    `nothing`: it changed nothing, and nothing was run."""
+    `nothing`: it changed nothing, and nothing was run. `measured`: the changed files the measure
+    command names (flagged)."""
     new: list[str] = []
     old: list[str] = []
     new_n = old_n = unknown_n = 0
@@ -358,7 +362,7 @@ def evidence_of(
             "changed": sum(one.existed and not one.gone for one in tested),
             "deleted": sum(one.existed and one.gone for one in tested),
         },
-        "flags": list(flags_of(changes)),
+        "flags": list(flags_of(changes, measured)),
         "nothing": nothing,
         "hung": any(
             one["why"] == TIMED_OUT and (start.get(key_of(one)) or {}).get("why") != TIMED_OUT
@@ -447,11 +451,11 @@ def gate(one: Candidate) -> str | None:
 
 
 def _failed_like(found: Evidence | None) -> str | None:
-    """`BECAUSE_HUNG` where a line of its own timed out and the start's did not (`hung`): a
-    hanger finishing first denies the others their run (`ROUND_TIME`), so it goes below them,
-    whatever its score; `BECAUSE_UNCHECKED` where its tests failed and the start was not checked.
-    None: neither."""
-    if found and found.get("hung"):
+    """`BECAUSE_HUNG` where a line of its own timed out and the start's did not (`hung`; a row kept
+    before `hung` was read: its own time-out is taken as one): a hanger finishing first denies the
+    others their run (`ROUND_TIME`), so it goes below them, whatever its score;
+    `BECAUSE_UNCHECKED` where its tests failed and the start was not checked. None: neither."""
+    if found and found.get("hung", found.get("why_not_run") == TIMED_OUT):
         return BECAUSE_HUNG
     return BECAUSE_UNCHECKED if found and found["counts"].get("unknown") else None
 
@@ -473,10 +477,11 @@ def _passed(one: Candidate) -> bool:
     )
 
 
-def judged(names: list[str]) -> dict[str, int]:
+def judged(cands: list[Candidate]) -> list[int]:
     """The judge's place in the order: each candidate's rank by a blind judge of their work, by
-    name (lower first). Today no judge is asked: every one ranks the same - no opinion."""
-    return dict.fromkeys(names, 0)
+    position (lower first). Today no judge is asked: every one ranks the same - no opinion - and
+    so KOLONİ picks with no card only where a score separates them (`silent`)."""
+    return [0 for _one in cands]
 
 
 def _size(found: Evidence | None) -> float:
@@ -486,16 +491,17 @@ def _size(found: Evidence | None) -> float:
     return float("inf") if plus is None or minus is None else plus + minus
 
 
-def _key(one: Candidate, ranks: dict[str, int], at: int) -> tuple:
-    """`one`'s place in the order, as a tuple read from the left - each part a rule, in
+def _key(cands: list[Candidate], ranks: list[int], at: int) -> tuple:
+    """The place of the candidate at `at`, as a tuple read from the left - each part a rule, in
     `_RULES`' order: failed-like last, then the highest score (none lowest), tests that passed,
-    flagless, the judge, the smaller change, the first opened (`at`)."""
+    flagless, the judge, the smaller change, the first opened. By position, never by value."""
+    one = cands[at]
     return (
         _failed_like(one.evidence) is not None,
         (one.score is None, -(one.score or 0)),
         not _passed(one),
         not flagless(one),
-        ranks.get(one.name, 0),
+        ranks[at],
         _size(one.evidence),
         at,
     )
@@ -513,58 +519,65 @@ _RULES = (
 )
 
 
-def order(cands: list[Candidate]) -> list[Candidate]:
-    """Those of `cands` that pass the gate, best first (`_key`); `cands` in the order opened."""
-    ranks = judged([one.name for one in cands])
-    passed = [(at, one) for at, one in enumerate(cands) if gate(one) is None]
-    return [one for at, one in sorted(passed, key=lambda held: _key(held[1], ranks, held[0]))]
+def order(cands: list[Candidate]) -> list[int]:
+    """The positions of those of `cands` that pass the gate, best first (`_key`); `cands` in the
+    order opened."""
+    ranks = judged(cands)
+    passed = [at for at, one in enumerate(cands) if gate(one) is None]
+    return sorted(passed, key=lambda at: _key(cands, ranks, at))
 
 
-def _because(won: Candidate, other: Candidate, cands: list[Candidate]) -> str:
-    """Why `won` goes before `other`: the first rule that tells them apart."""
-    ranks = judged([one.name for one in cands])
-    mine = _key(won, ranks, cands.index(won))
-    theirs = _key(other, ranks, cands.index(other))
-    at = next(at for at, part in enumerate(mine) if part != theirs[at])
-    said = _failed_like(other.evidence) if at == 0 else _RULES[at]
-    if said is BECAUSE_FLAGGED and other.evidence is None:
+def _because(won: int, other: int, cands: list[Candidate]) -> str:
+    """Why the candidate at `won` goes before the one at `other`: the first rule that tells
+    them apart (by position: two may be equal in all else)."""
+    ranks = judged(cands)
+    mine, theirs = _key(cands, ranks, won), _key(cands, ranks, other)
+    at = next((at for at, part in enumerate(mine) if part != theirs[at]), len(_RULES) - 1)
+    said = _failed_like(cands[other].evidence) if at == 0 else _RULES[at]
+    found = cands[other].evidence
+    if said is BECAUSE_TESTS and found and found["tests"] == "passed" and not found["narrowed"]:
+        said = BECAUSE_FLAGGED  # (its tests passed too, but it is flagged: so they count for less)
+    if said is BECAUSE_FLAGGED and found is None:
         said = BECAUSE_UNKNOWN
-    return (said or BECAUSE_FIRST).format(other=other.name)
+    return (said or BECAUSE_FIRST).format(other=cands[other].name)
 
 
-def pick(cands: list[Candidate]) -> tuple[Candidate, str] | None:
-    """KOLONİ's pick of `cands` (in the order opened) and its sentence (`PICKED`): the first in
-    the order that is flagless, else the first - flagged: it never wins alone (`_pick_card`
-    asks). None: none passes the gate. The sentence is built from which rule decided, and names
-    the candidates by their agent names only."""
+def pick(cands: list[Candidate]) -> tuple[int, str] | None:
+    """KOLONİ's pick of `cands` (in the order opened) - its position - and its sentence
+    (`PICKED`): the first in the order that is flagless, else the first. A recommendation on the
+    card: only `silent` lets it go on with no card. None: none passes the gate. The sentence is
+    built from which rule decided, and names the candidates by their names as given (`shown`)."""
     ranked = order(cands)
     if not ranked:
         return None
-    won = next((one for one in ranked if flagless(one)), ranked[0])
-    rest = [one for one in ranked if one is not won]
+    won = next((at for at in ranked if flagless(cands[at])), ranked[0])
+    rest = [at for at in ranked if at != won]
     # Told against the one above it, else one below that scores higher (a failed-like one: "the
     # highest score" would be false), else the next.
-    other = (
-        ranked[0]
-        if won is not ranked[0]
-        else next((one for one in rest if _scored(one) > _scored(won)), (rest or [None])[0])
-    )
+    higher = (at for at in rest if _scored(cands[at]) > _scored(cands[won]))
+    other = ranked[0] if won != ranked[0] else next(higher, rest[0] if rest else None)
     because = BECAUSE_ALONE if other is None else _because(won, other, cands)
-    if other is not None and won is not ranked[0]:
-        because = (BECAUSE_FLAGGED if other.evidence else BECAUSE_UNKNOWN).format(other=other.name)
-    return won, PICKED.format(name=won.name, because=because)
+    if other is not None and won != ranked[0]:
+        found = cands[other].evidence
+        because = (BECAUSE_FLAGGED if found else BECAUSE_UNKNOWN).format(other=cands[other].name)
+    return won, PICKED.format(name=cands[won].name, because=because)
+
+
+def silent(cands: list[Candidate], won: int) -> bool:
+    """Whether KOLONİ's pick (`won`) goes on with no card at Full auto: it is flagless and a score
+    separates it - strictly above every other candidate that passes the gate (or it alone passes,
+    with a score). Anything else - no score, equal scores, a flagged top score, a pick by tests,
+    flags, the size or the order opened - is the card, KOLONİ's pick only its recommendation."""
+    score = cands[won].score
+    return (
+        flagless(cands[won])
+        and score is not None
+        and all(_scored(cands[at]) < score for at in order(cands) if at != won)
+    )
 
 
 def _scored(one: Candidate) -> float:
     return -1.0 if one.score is None else one.score
-
-
-def plain_name(name: str) -> str:
-    """An agent's name as a Checked row says it: its words plain (`PLAIN_NAME`), none reading as
-    orders - else `HELD_BACK`."""
-    words = name.split()
-    plain = all(PLAIN_NAME.fullmatch(word) for word in words) and len(name) <= NAME_CUT
-    return " ".join(words) if words and plain and not injection.scan(name) else HELD_BACK
 
 
 def outs(cands: list[Candidate]) -> list[str]:
@@ -572,15 +585,45 @@ def outs(cands: list[Candidate]) -> list[str]:
     return [OUT.format(name=one.name, why=why) for one in cands if (why := gate(one))]
 
 
-def fewest(cands: list[Candidate]) -> Candidate | None:
-    """Of those that finished and changed something, the one with the fewest new failures - the
-    first opened of equal ones; None: none."""
+def fewest(cands: list[Candidate]) -> int | None:
+    """Of those that finished and changed something, the position of the one with the fewest new
+    failures - the first opened of equal ones; None: none."""
     held = [
-        (found["counts"].get("new") or 0, at, one)
+        (found["counts"].get("new") or 0, at)
         for at, one in enumerate(cands)
         if one.finished and (found := one.evidence) is not None and not found["nothing"]
     ]
-    return min(held, default=(0, 0, None))[2]
+    return min(held)[1] if held else None
+
+
+def shown_name(name: str, at: int, words: tuple[str, ...] = ()) -> str:
+    """An agent's name as KOLONİ's sentences about candidates say it - the card, its options, the
+    tool result, a row's why, a round's note, the Checked row: NFC, letters and digits of any
+    script, spaces, "-" and "_", at most `SHOWN_MOST` characters, no word that reads as KOLONİ, not
+    a card's own word (`words`, Stop), nothing that reads as orders; else the stand-in of its
+    position, "candidate 2" - never one string for two."""
+    name = unicodedata.normalize("NFC", name)
+    plain = (
+        0 < len(name) <= SHOWN_MOST
+        and all(char.isalnum() or char in " -_" for char in name)
+        and name.strip() == name
+        and not any(_folded(word) == "koloni" for word in name.split())
+        and _folded(name) not in {_folded(word) for word in ("Stop", *words)}
+        and not STAND_IN.fullmatch(name)
+        and not injection.scan(name)
+    )
+    return name if plain else STAND_IN_NAME.format(n=at + 1)
+
+
+def _folded(text: str) -> str:
+    """`text` case-folded, its marks dropped ("KOLONİ" is "koloni")."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def shown(cands: list[Candidate], words: tuple[str, ...] = ()) -> list[Candidate]:
+    """`cands` with their names as KOLONİ says them (`shown_name`)."""
+    return [one._replace(name=shown_name(one.name, at, words)) for at, one in enumerate(cands)]
 
 
 def beats(score: float | None, kept: dict | None) -> bool:

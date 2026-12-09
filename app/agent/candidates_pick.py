@@ -1,9 +1,10 @@
 """The pick of a step's candidates (`CandidatesMixin._pick_card`): its card - each one's score and
-KOLONİ's evidence, who is out of the pick and why, KOLONİ's own pick and why (`candidates.pick`)
-- and at Full auto that pick with no card, where it is flagless. Where none passes the gate
-(`candidates.gate`) the step goes on unpicked to a next round or the work kept, the user is asked
-(Stop alone), or at Full auto nothing goes in and the one with the fewest new failures is held
-for the user (`settle`, once the row is saved)."""
+KOLONİ's evidence, who is out of the pick and why, KOLONİ's pick and why (`candidates.pick`), a
+recommendation - and at Full auto that pick with no card only where a score separates it and it is
+flagless (`candidates.silent`). Where none passes the gate (`candidates.gate`) the step goes on
+unpicked to a next round or the work kept (`settle`, once the row is saved), else the card asks
+(`NOTHING_IN` or Stop; at Full auto KOLONİ's word): nothing goes in, the one with the fewest new
+failures is held for the user (`hold`). Every name in these sentences is `candidates.shown_name`."""
 
 import contextlib
 from typing import TYPE_CHECKING
@@ -28,8 +29,8 @@ NO_PICK = "(none passed)"
 # below it (beside Stop) - nothing goes in, the closest is held (`hold`).
 NOTHING_IN = "Take nothing in, hold the closest"
 ROUND_ON = (
-    "None of the round passed KOLONİ's gate ({outs}): their copies are gone, and the work goes "
-    "on as the recipe's copy holds it."
+    "None of the round passed KOLONİ's gate ({outs}): the copies of those that finished are gone, "
+    "and the work goes on as the recipe's copy holds it."
 )
 ROUND_NOTE = (
     "{head}{n} of {recipe}: none passed KOLONİ's gate ({outs}); the next round starts from the "
@@ -37,9 +38,15 @@ ROUND_NOTE = (
 )
 HELD = "None passed KOLONİ's gate ({outs}): nothing of theirs went into the project{held}"
 HELD_ONE = " - {name}'s work, with the fewest new failures, is kept for the user at Ready for you"
+# (One that did not finish keeps its own copy, as after any pick: `_set_aside` at the turn's end.)
+HELD_STOPPED = "; one that did not finish keeps its own copy there, where it changed something"
 # The turn's Checked row where KOLONİ decided with no card (`checked_rows`; names plain).
 CHECKED_PICK = "{step}: {pick} - with no card, at Full auto"
 CHECKED_HELD = "{step}: {held} - with no card, at Full auto"
+CHECKED_KEPT = (
+    "{step}: KOLONİ's pick did not beat the work kept - {kept} (with no card, at Full auto)"
+)
+KEPT_HEAD = "No one beat "  # (how `KEPT_WORK` starts: the pick did not go on)
 
 
 def _unopened(line: str, users: tuple[str, ...]) -> str:
@@ -47,6 +54,7 @@ def _unopened(line: str, users: tuple[str, ...]) -> str:
     such a reason starts) as it is, any other "Coder 3 was not opened" - no inner refusal."""
     name, _, why = line.partition(" was not opened: ")
     name = " ".join(name.split())
+    name = name if candidates.shown_name(name, 0, (NOTHING_IN,)) == name else "a candidate"
     return f"{name} was not opened" + (f": {why}" if why.startswith(users) else "")
 
 
@@ -66,11 +74,14 @@ def card(
     users: tuple[str, ...],
 ) -> tuple[str, list[str]] | None:
     """`_pick_card`: the card, and its options - those that pass the gate, KOLONİ's pick first,
-    then Stop; at Full auto KOLONİ's pick alone where it is flagless (its word, no card), else the
-    card, which the Orchestrator answers (kind "card"). None: none passed, and the step goes on
-    (`state["picked"]` set: the work kept, or `NO_PICK` to a next round)."""
+    then Stop; at Full auto KOLONİ's pick alone where `candidates.silent` (its word, no card),
+    else the card, which the Orchestrator answers (kind "card"). None: none passed, and the step
+    goes on (`state["picked"]` set: the work kept, or `NO_PICK` to a next round)."""
     here = [e["agent"] for e in recipe_run.at_work(state) if e["step"] == step.id]
-    names = {agent: runner._name_of(agent) for agent in here}
+    names = {
+        agent: candidates.shown_name(runner._name_of(agent), at, (NOTHING_IN,))
+        for at, agent in enumerate(here)
+    }
     held = {names[a]: state.get("scores", {}).get(a) or {} for a in here}
     scores = {name: one.get("score") for name, one in held.items()}
     why = {name: one.get("why") for name, one in held.items()}
@@ -109,17 +120,18 @@ def card(
         text += " " + recipe_run.ONE_ROUND
     if chosen is None:
         return _none_passed(runner, run_id, state, cands, here, text, full, unmeasured, step.name)
+    _pending(runner).pop(run_id, None)
     # (Every one that finished: a word is taken only where it is an option, and `_pick` drops the
     # others' copies - one out of the pick too.)
     runner._pick_names[run_id] = {
         one.name: a for a, one in zip(here, cands, strict=True) if one.finished
     }
-    won = chosen[0]
-    if full and candidates.flagless(won):
-        plain = candidates.pick(_plain(cands))
-        _checked(runner, run_id, CHECKED_PICK.format(step=step.name, pick=plain and plain[1]))
-        return text, [won.name]
-    return text, [won.name, *(one.name for one in ranked if one is not won), "Stop"]
+    won = cands[chosen[0]].name
+    if full and candidates.silent(cands, chosen[0]):
+        # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
+        _pending(runner)[run_id] = (won, step.name, chosen[1])
+        return text, [won]
+    return text, [won, *(cands[at].name for at in ranked if at != chosen[0]), "Stop"]
 
 
 def _none_passed(
@@ -149,14 +161,11 @@ def _none_passed(
         return None
     runner._pick_names[run_id] = {}
     kept = candidates.fewest(cands)
-    agent = here[cands.index(kept)] if kept else None
-    said = HELD.format(outs=outs, held=HELD_ONE.format(name=kept.name) if kept else "")
-    plain = _plain(cands)
-    row = HELD.format(
-        outs="; ".join(candidates.outs(plain)),
-        held=HELD_ONE.format(name=plain[cands.index(kept)].name) if kept else "",
-    )
-    row = CHECKED_HELD.format(step=step, held=row) if full else ""
+    agent = None if kept is None else here[kept]
+    named = "" if kept is None else HELD_ONE.format(name=cands[kept].name)
+    said = HELD.format(outs=outs, held=named)
+    said += HELD_STOPPED if len(done) < len(here) else ""
+    row = CHECKED_HELD.format(step=step, held=said) if full else ""
     runner.__dict__.setdefault("_pick_holding", {})[run_id] = (done, agent, said, row)
     return text, [NOTHING_IN] if full else [NOTHING_IN, "Stop"]
 
@@ -165,13 +174,10 @@ def settle(runner: "AgentRunner", child: "Ctx") -> str:
     """What `card` left for once its row is saved (`_on_row`): the round's copies dropped, the one
     held kept for the user (`_set_aside`), a round's note for the next round's candidates where
     one starts unpicked; what its opener is told ("" where nothing was left)."""
-    drop, hold, said, note = _settling(runner).pop(child.run_id, ([], None, "", ""))
+    drop, _hold, said, note = _settling(runner).pop(child.run_id, ([], None, "", ""))
     if not said:
         return ""
     runner._round_scores.pop(child.run_id, None)  # (no `_pick` reads it)
-    if hold is not None:
-        runner._seeded.pop(hold, None)
-        runner._set_aside(hold, said)
     for one in drop:
         runner._seeded.pop(one, None)
         runner._drop_copy(one)
@@ -181,7 +187,7 @@ def settle(runner: "AgentRunner", child: "Ctx") -> str:
     return f" {said}"
 
 
-def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
+async def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
     """The word at a card where none passed (`_pick_taken`): at `NOTHING_IN` nothing goes in - the
     row stops, the one with the fewest new failures is held for the user (`_set_aside`) and the
     others' copies go; what its opener is told ("" at any other word: Stop keeps them all, as
@@ -203,7 +209,7 @@ def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
     runner._round_scores.pop(child.run_id, None)  # (no `_pick` reads it)
     if agent is not None:
         runner._seeded.pop(agent, None)
-        runner._set_aside(agent, said)
+        runner._set_aside(agent, said, await runner._look_aside(agent))  # (its walk: a thread)
     for one in here:
         if one != agent:
             runner._seeded.pop(one, None)
@@ -211,9 +217,26 @@ def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
     return f"\n\n{said}."
 
 
-def _plain(cands: list[candidates.Candidate]) -> list[candidates.Candidate]:
-    """`cands` with their names as a Checked row says them (`candidates.plain_name`)."""
-    return [one._replace(name=candidates.plain_name(one.name)) for one in cands]
+def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str]]:
+    """A pick KOLONİ made with no card, by turn: its word, its step and its sentence - its Checked
+    row is written once `_pick` said whether it went on (`picked_row`)."""
+    return runner.__dict__.setdefault("_pick_pending", {})
+
+
+def picked_row(runner: "AgentRunner", child: "Ctx", word: str | None, left: str) -> None:
+    """The Checked row of KOLONİ's pick with no card, once `_pick` said what came of it (`left`):
+    where it did not beat the work kept from a round before, the row says that, in the words the
+    tool result says it (`KEPT_WORK`)."""
+    found = _pending(runner).pop(child.run_id, None)
+    if found is None or found[0] != word:
+        return
+    _won, step, pick = found
+    row = (
+        CHECKED_KEPT.format(step=step, kept=left.strip())
+        if left.startswith(KEPT_HEAD)
+        else CHECKED_PICK.format(step=step, pick=pick)
+    )
+    _checked(runner, child.run_id, row)
 
 
 def _checked(runner: "AgentRunner", run_id: str, text: str) -> None:
