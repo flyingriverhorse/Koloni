@@ -560,6 +560,14 @@ class CandidatesMixin:
                 role=args.get("role"),
             ), more
 
+    @staticmethod
+    def _kept_offered(rows: list[tuple[Team, dict, bool]]) -> ColumnElement[bool]:
+        """Which kept copies of the rows' earlier turns the kept-work card (`_ask_kept`) may take
+        in: never a candidate's no pick kept (`recipe_run.unpicked`) - nobody chose it, so it stays
+        a kept card of its own, the user's Take in or Discard."""
+        out = set().union(*(recipe_run.unpicked(state) for _team, state, _alone in rows))
+        return and_(Merge.kept_in.is_not(None), Merge.agent_id.not_in(out))
+
     def _ways_taken(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> dict:
         """A spawn_agent call's `ways`: the Orchestrator opens the candidates the user's message
         asked for (`candidates_chat`) - taken only in such a turn, from the Orchestrator at its own
@@ -589,6 +597,7 @@ class CandidatesMixin:
             message_id = session.get_one(ToolCall, call_id).message_id
             if one.get("graph"):
                 if one.get("opened_in") == message_id:
+                    self._wish_first(ctx, call_id, rest)  # (not their lead a second time)
                     return rest  # (one more of them, asked for in the same reply)
                 raise ToolError(
                     candidates_chat.WAYS_TWICE.format(role=self._opens_them(session, ctx, one))

@@ -11,7 +11,16 @@ from sqlalchemy import func, select
 
 from app.agent.ctx import Ctx
 from app.agent.merge import keep_turn
-from app.db.models import Conversation, ConversationTeam, Recipe, Role, RoleTeam, Run, Team
+from app.db.models import (
+    Agent,
+    Conversation,
+    ConversationTeam,
+    Recipe,
+    Role,
+    RoleTeam,
+    Run,
+    Team,
+)
 from app.db.settings_models import app_settings
 from app.memory import knowledge, knows
 from app.shapes.schemas import (
@@ -364,18 +373,35 @@ class ChatRowsMixin:
     def _wish_ends(self: "AgentRunner", run_id: str, cid: str | None) -> None:
         """`_forget_turn`: the turn's picks let go, and its Candidates - unless a later turn of the
         chat has begun meanwhile. A turn that asked for them and completed with none opened says
-        so in the chat (`NOT_OPENED`)."""
+        so in the chat: their step never set (`NOT_OPENED`), or set and no agent of its role
+        opened - its lead answered without them, its lead or the team gone (`NONE_OPENED`)."""
         self._picked.discard(run_id)
-        with self._factory() as session:
-            run = session.get(Run, run_id)
-            one = candidates_chat.wish_of(run)
-            unopened = run and one and not one.get("graph") and run.status == "completed"
-        if cid is not None and unopened:
-            self._koloni_line(cid, run_id, candidates_chat.NOT_OPENED)
         if cid is not None and self._wish_turns.get(cid) == run_id:
             del self._wish_turns[cid]
         for call_id in [key for key, (turn, _said) in self._ways_said.items() if turn == run_id]:
             del self._ways_said[call_id]
+        said = None
+        with self._factory() as session:
+            run = session.get(Run, run_id)
+            one = candidates_chat.wish_of(run) if run and run.status == "completed" else None
+            if one is not None and not one.get("graph"):
+                said = candidates_chat.NOT_OPENED
+            elif one is not None and (role := self._role_unopened(session, run_id, one)):
+                said = candidates_chat.NONE_OPENED.format(role=role)
+        if cid is not None and said:
+            self._koloni_line(cid, run_id, said)
+
+    @staticmethod
+    def _role_unopened(session, run_id: str, one: dict) -> str | None:
+        """The role of the step of candidates kept on the entry `one`, where no agent of it was
+        opened in the turn `run_id` (one the user turned down was not); None: one was."""
+        role = recipe_run.role_of(RecipeGraph.model_validate(one["graph"]).steps[0])
+        opened = session.scalar(
+            select(Agent.id)
+            .where(Agent.run_id == run_id, Agent.role_name == role, Agent.status != "rejected")
+            .limit(1)
+        )
+        return None if opened is not None else role
 
     def _wish_turn(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent's turn is one whose message asked for candidates."""

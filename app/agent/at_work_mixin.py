@@ -598,7 +598,9 @@ class AtWorkMixin:
         if request.name != "spawn_agent" or not self._background_offered(ctx):
             return False
         try:
-            return parse_arguments(request.arguments).get("background") is True
+            asked = parse_arguments(request.arguments)
+            # (`ways` opens the user's candidates: their opening is waited for, as any recipe's)
+            return asked.get("background") is True and asked.get("ways") is None
         except ToolError:
             return False  # (its call refuses it with the reason)
 

@@ -1069,7 +1069,7 @@ class SpawnMixin:
                 .where(
                     self._kept_offerable(session, {state["run_id"] for _t, state, _a in rows}),
                     Merge.status == "interrupted",
-                    Merge.kept_in.is_not(None),
+                    self._kept_offered(rows),
                 )
             ):
                 # (A recipe's copy is its turn's one copy: every recipe's row of that turn has it.)

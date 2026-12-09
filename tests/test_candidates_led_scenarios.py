@@ -8,6 +8,7 @@ the candidates are opened no lead is opened plainly; a turn that ends with none 
 import pytest
 from sqlalchemy import select
 
+from app.checked.proof import checks_of
 from app.db.models import (
     Agent,
     Conversation,
@@ -80,8 +81,9 @@ def holds(client, run_id, led_as):
     """The invariants of a wish's turn, on record: its entry kept to its end, its world as it began
     (`led`); no plan first; `ways` honoured only for the Orchestrator, in the reply the entry names;
     every agent of the step of the graph's role. In a led turn: no agent of a role of a team its
-    lead runs is the Orchestrator's own, and no lead is opened before the step is kept - each
-    opened by the `ways` call itself, or in a later reply."""
+    lead runs is the Orchestrator's own, and no lead is opened before the step is kept: the lead of
+    the row they run on by the `ways` call itself or in a later reply; another team's lead in that
+    reply or a later one."""
     with client.app.state.runner._factory() as session:
         run = session.get_one(Run, run_id)
         one = candidates_chat.wish_of(run)
@@ -114,7 +116,8 @@ def holds(client, run_id, led_as):
         for agent in opened_leads:
             by = calls[agent.tool_call_id]
             at = session.get_one(Message, by.message_id).created_at
-            later = at >= kept_at and by.message_id != one["opened_in"]
+            theirs = leads[agent.role_name].id == one.get("row")
+            later = at >= kept_at and (by.message_id != one["opened_in"] or not theirs)
             assert later or '"ways"' in by.arguments, agent.name
         role = one["graph"]["steps"][0]["who"]["candidates"]
         state = (
@@ -299,6 +302,78 @@ def test_another_teams_recipe_holds_beside_them_as_in_a_plain_turn(
     holds(client, run_id, True)
 
 
+@pytest.mark.parametrize(
+    ("settings", "switch", "checked"), [("nothing", "on", True), ("check", "off", False)]
+)
+def test_a_led_wish_turn_is_checked_as_the_chats_own_switch_says(
+    make_client, wait_run, project_dir, settings, switch, checked
+):
+    """As in a chat no lead runs: the row the candidates ran on is no recipe of the user's."""
+    client, _model = make_client(
+        {
+            "Lead": [step(ways(2, id="o1")), *MORE],
+            "Web app lead": [step(plain("Coder", "c")), *MORE],
+            **coders(5, 30),
+        }
+    )
+    cid = led(client, project_dir, after_change=switch)
+    assert (
+        client.patch("/api/settings", json={"after_change": settings}, headers=OWN).status_code
+        == 200
+    )
+    run_id = sent(client, cid, "/candidates build it", WISH)
+    through(client, cid, run_id, wait_run)
+    with client.app.state.runner._factory() as session:
+        found = checks_of(session, session.get_one(Conversation, cid), session.get_one(Run, run_id))
+    assert (found.setting, "tests" in found.on) == (("check", True) if checked else ("off", False))
+
+
+@pytest.mark.parametrize(("settings", "switch"), [("nothing", "on"), ("check", "off")])
+def test_a_led_wish_beside_another_teams_recipe_run_is_checked_by_the_stricter(
+    make_client, wait_run, project_dir, settings, switch
+):
+    """The candidates on Docs' row, Web app's own recipe run beside them in the same turn: the
+    recipe follows Settings, the wish the chat's switch - the stricter of the two holds."""
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(ways(2, role="Docs writer", id="o1")),
+                step(plain("Web app lead", "l2", task="the page")),
+                *MORE,
+            ],
+            "Docs lead": [step(plain("Docs writer", "d")), *MORE],
+            "Docs writer": [step(write("d.md", "d" * 4, id="d1")), text("w")],
+            "Docs writer 2": [step(write("d.md", "d" * 9, id="d2")), text("w")],
+            "Web app lead": [step(plain("Coder", "c", task="build b.py")), *MORE],
+            "Coder": [step(write("b.py", "bb", id="b1")), text("built")],
+        }
+    )
+    build = one_step(client, "Just build", "Coder")
+    cid = led(client, project_dir, web_recipe=build["id"], after_change=switch)
+    assert (
+        client.patch("/api/settings", json={"after_change": settings}, headers=OWN).status_code
+        == 200
+    )
+    run_id = sent(client, cid, "/candidates write the docs", WISH)
+    pick = card(client, cid, "Which candidate")
+    answer(client, pick, pick["options"][0])
+    for _ in range(3):
+        snap = until(
+            client, cid, lambda s: asked(s) or turn(s, run_id)["status"] == "completed", 60
+        )
+        if not asked(snap):
+            break
+        answer(
+            client,
+            asked(snap),
+            "Take in" if "Take in" in asked(snap)["options"] else asked(snap)["options"][0],
+        )
+    wait_run(client, cid, run_id, timeout=90)
+    with client.app.state.runner._factory() as session:
+        found = checks_of(session, session.get_one(Conversation, cid), session.get_one(Run, run_id))
+    assert found.setting == "check" and "tests" in found.on, found
+
+
 # --- no lead before them; none opened is said --------------------------------------------------
 
 
@@ -351,6 +426,118 @@ def test_a_plain_lead_beside_the_ways_call_in_one_reply_never_runs_before_them(
         "Web app lead"
     ]
     holds(client, run_id, True)
+
+
+def test_their_lead_named_with_ways_beside_the_ways_call_is_opened_once(
+    make_client, wait_run, project_dir
+):
+    both = [ways(2, id="o1"), ways(2, role="Web app lead", id="o2")]
+    client, _model = make_client(
+        {
+            "Lead": [step(*both), *MORE],
+            "Web app lead": [step(plain("Coder", "c")), *MORE],
+            "Web app lead 2": [*MORE],
+            **coders(5, 30),
+        }
+    )
+    cid = led(client, project_dir)
+    run_id = sent(client, cid, "/candidates build it", WISH)
+    _pick, snap = through(client, cid, run_id, wait_run)
+    (o2,) = [t for t in spawns(snap) if t["provider_call_id"] == "o2"]
+    twice = candidates_chat.WISH_LEAD_TWICE.format(lead="Web app lead")
+    # (Whichever runs first: after the other it is their lead a second time; before it, no role.)
+    assert o2["result"] in (
+        f"error: {twice}",
+        "error: " + candidates_chat.WAYS_WRONG.format(why="“Web app lead” is no role here"),
+    ), o2["result"]
+    assert [a["name"] for a in snap["agents"] if a["role_name"] == "Web app lead"] == [
+        "Web app lead"
+    ]
+    kept = {(t["state"] or {}).get("team"): t["state"] for t in turn(snap, run_id)["teams"]}
+    assert (kept["Web app"]["recipe"], kept["Web app"]["status"]) == ("Candidates", "in")
+    holds(client, run_id, True)
+
+
+def test_the_leads_opening_carries_only_the_users_task_quoted_and_is_waited_for(
+    make_client, monkeypatch, wait_run, project_dir
+):
+    """The models, folder, branch and background of the Orchestrator's call were for the
+    candidates: the lead is opened as told, and waited for."""
+    from app.agent import AgentRunner
+    from app.teams.team import quoted
+
+    seen = []
+    real = AgentRunner._spawn
+
+    async def spawn(self, ctx, call_id, args):
+        seen.append(args)
+        return await real(self, ctx, call_id, args)
+
+    monkeypatch.setattr(AgentRunner, "_spawn", spawn)
+    task = 'write a.py - "now"'
+    more = {"background": True, "provider": "x", "model": "y", "folder": "sub", "on_branch": "b"}
+    client, _model = make_client(
+        {
+            "Lead": [step(ways(2, id="o1", task=task, **more)), *MORE],
+            "Web app lead": [step(plain("Coder", "c")), *MORE],
+            **coders(5, 30),
+        }
+    )
+    cid = led(client, project_dir)
+    run_id = sent(client, cid, "/candidates build it", WISH)
+    _pick, snap = through(client, cid, run_id, wait_run)
+    (lead,) = [args for args in seen if args.get("role") == "Web app lead"]
+    assert set(lead) == {"role", "task"}, lead
+    assert lead["task"].endswith(f"The task: {quoted(task)}"), lead["task"]
+    (o1,) = [t for t in spawns(snap) if t["provider_call_id"] == "o1"]
+    assert o1["status"] == "succeeded" and o1["result"].startswith("Web app lead finished"), o1
+
+
+def lines_of(snap, run_id):
+    return [
+        m["content"] for m in snap["messages"] if m["run_id"] == run_id and m["role"] == "koloni"
+    ]
+
+
+@pytest.mark.parametrize("how", ["lead answers", "lead off", "team taken out"])
+def test_a_step_set_with_no_candidate_opened_is_said(
+    make_client, monkeypatch, wait_run, project_dir, how
+):
+    """The step was set for them, but none of its role was opened: the lead answered without
+    them, the lead's role is off, or the team left the chat meanwhile."""
+    client, _model = make_client(
+        {
+            "Lead": [step(ways(2, id="o1")), *MORE],
+            "Web app lead": [text("done without them"), *MORE],
+        }
+    )
+    cid = led(client, project_dir)
+    web = teams_of(client)["Web app"]["id"]
+    if how == "lead off":
+        with client.app.state.runner._factory() as session:
+            session.get_one(Role, session.get_one(Team, web).lead_role_id).enabled = False
+            session.commit()
+    if how == "team taken out":
+        real = candidates_chat.keep_graph
+
+        def keep(session, run_id, graph, message_id, row=None):
+            real(session, run_id, graph, message_id, row)
+            for one in session.scalars(
+                select(ConversationTeam).where(ConversationTeam.team_id == web)
+            ):
+                session.delete(one)
+
+        monkeypatch.setattr(candidates_chat, "keep_graph", keep)
+    run_id = sent(client, cid, "/candidates build it", WISH)
+    wait_run(client, cid, run_id, timeout=60)
+    said = candidates_chat.NONE_OPENED.format(role="Coder")
+    snap = until(client, cid, lambda s: said in lines_of(s, run_id), 30)
+    assert lines_of(snap, run_id).count(said) == 1, lines_of(snap, run_id)
+    assert candidates_chat.NOT_OPENED not in lines_of(snap, run_id)
+    assert (
+        said
+        == "Candidates were not opened in this turn: their step was set, but no Coder was opened."
+    )
 
 
 def test_a_wish_turn_that_opens_none_says_so_in_both_worlds(make_client, wait_run, project_dir):

@@ -84,6 +84,9 @@ TEAM_CHOSEN = (
 CHOSEN_LED = "its lead runs it"
 CHOSEN_FIRST = "the first of them in this chat"
 NOT_OPENED = "Candidates were not opened in this turn: the Orchestrator answered without them."
+NONE_OPENED = (
+    "Candidates were not opened in this turn: their step was set, but no {role} was opened."
+)
 EVOLVE_HOW = "/evolve: round after round, up to {rounds} rounds, until one scores {target}"
 WAYS_NOT_HERE = (
     "ways is the Orchestrator's, and only in a turn whose message asked for candidates (the "

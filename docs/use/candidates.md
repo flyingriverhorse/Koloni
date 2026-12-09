@@ -27,7 +27,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 3. **Each one that finishes is measured** with the project's measure command ([The Project
    page](project-page.md#tests-and-git) › **Measure command**), in its own copy.
 4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
-   score goes on by itself; with no score at all, the card asks at every level.
+   score goes on by itself; with no score at all, the card asks at every level. **Stop** on it (or the
+   turn stopped there) keeps each candidate's work as a card of its own, for your **Take in** or
+   **Discard** - a later turn never takes one of them in for you.
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
    sends the step back: the candidates are opened again with what you wrote - each answer so is another
@@ -88,9 +90,12 @@ the message waits for it - though the button still reads **Send now**, it goes a
   message names that no team holds is not one of them - it is opened as an ordinary helper, as in any
   turn. A role that is off is never one: turn it on on the Agents page.
 - If the turn ends with no candidates opened, the chat says so: "Candidates were not opened in this
-  turn: the Orchestrator answered without them."
-- The turn follows the chat's **After a change** switch, as a turn without a team does - but where
-  the candidates run on a team's row, Settings' After a change holds, as for a recipe's turn.
+  turn: the Orchestrator answered without them." - or, where their step was set but the team's lead
+  answered without them (or the lead or the team was gone), "… their step was set, but no Coder was
+  opened."
+- The turn follows the chat's **After a change** switch, as a turn without a team does - on a team's
+  row too. Where another team's recipe runs in the same turn, the stricter of the switch and
+  Settings' After a change holds.
 - A CLI Orchestrator (Claude Code, Codex, Copilot, agy) gets the same: it opens them with its
   `spawn_agent` call. (Qoder is not run since 0.1.8.)
 
