@@ -470,20 +470,34 @@ export function settleChecks(
 }
 
 /**
- * In a recipe's turn the box is its frame's last part: an arrow into it from the last agent of that recipe's own steps still drawn
- * there - and from each other frame of the turn, its frame itself (KOLONİ checks once, at the end, all their work) -; never the
- * Orchestrator's straight in (the Orchestrator reaches a frame at its door), nor one gone into the box.
+ * In a recipe's turn the box is its frame's last part: an arrow into it from each agent of that recipe's last pass still drawn
+ * there (a step's one agent, all of a step at once, every candidate of its last round) that worked - and from each other frame of
+ * the turn, its frame itself (KOLONİ checks once, at the end, the turn's whole change) -; never the Orchestrator's straight in (the
+ * Orchestrator reaches a frame at its door), nor one gone into the box, nor one stopped before it started.
  */
 function intoFrameBox(state: ConvState, run: Run, checks: GraphNode, nodes: GraphNode[], edges: GraphEdge[]) {
   for (let at = edges.length - 1; at >= 0; at--) if (edges[at].target === checks.id) edges.splice(at, 1)
   const active = Boolean((checks.data as ChecksData).running) || (checks.data as ChecksData).loop?.tone === 'run'
   const rows = turnTeams(state, run.id)
+  const worked = (id: string) =>
+    nodes.some(n => n.id === `agent:${id}`) && state.agents.find(a => a.id === id)?.started_at !== null
   for (const frame of nodes.filter(n => n.kind === 'team' && n.runId === run.id)) {
     const passes = rows.find(row => row.team_id === frame.refId)?.state.passes ?? []
-    const last = passes.flatMap(pass => pass.agents).findLast(id => nodes.some(n => n.id === `agent:${id}`))
-    const from = frame.id === checks.team ? last && `agent:${last}` : frame.id
-    if (from) edges.push({ id: `${from}>${checks.id}`, source: from, target: checks.id, active })
+    const last = passes.findLast(pass => pass.agents.some(worked))?.agents.filter(worked) ?? []
+    const from = frame.id === checks.team ? last.map(id => `agent:${id}`) : [frame.id]
+    for (const one of from) edges.push({ id: `${one}>${checks.id}`, source: one, target: checks.id, active })
   }
+}
+
+/**
+ * What a frame's line to Ready for you leaves from: its frame - or, where KOLONİ's Checks in it got the work of its agents, that
+ * box, once its Checked section is written or the turn is over (none while it is still checking).
+ */
+export function readyFrom(state: ConvState, run: Run, frame: string, nodes: GraphNode[], edges: GraphEdge[]) {
+  const checks = nodes.find(n => n.id === `checks:${run.id}` && n.team === frame)
+  if (!checks || !edges.some(e => e.target === checks.id && e.source.startsWith('agent:'))) return frame
+  const said = state.messages.some(m => m.run_id === run.id && m.role === 'checked')
+  return said || run.status !== 'running' ? checks.id : null
 }
 
 /** The box right of the Orchestrator's work, an arrow into it from that work: its middle agent, else the Orchestrator. */

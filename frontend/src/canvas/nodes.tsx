@@ -709,6 +709,9 @@ const stepEnd = (step: TeamData['steps'][number]) => (
   </>
 )
 
+/** A frame's dot for its line to Ready for you: hidden where none leaves by it (a frame of roles, one whose Checks carry it). */
+const outDot = (data: TeamData) => (data.byRoles || data.noOut ? 'team-out found-handle' : 'team-out')
+
 /**
  * A chat team's recipe in the turn (slice 84b-2): a frame in its colour, drawn behind its agents' boxes. Its header
  * says the team, the recipe and its steps (done ticked, the one now filled), what its agents reported they used, and
@@ -813,14 +816,9 @@ export function TeamNode({ id, data }: NodeProps<Node<TeamData & Record<string, 
           {error}
         </p>
       )}
-      {/* (Its line to Ready for you: low, under its card - canvas.css. A frame of roles has none: its dot hidden, kept for
-          a member's line and a line moved onto it, folded.) */}
-      <Handle
-        type="source"
-        position={Position.Right}
-        isConnectable={false}
-        className={data.byRoles ? 'team-out found-handle' : 'team-out'}
-      />
+      {/* (Its line to Ready for you: low, under its card - canvas.css. A frame of roles has none, nor one whose Checks carry
+          it: its dot hidden, kept for a member's line and a line moved onto it, folded.) */}
+      <Handle type="source" position={Position.Right} isConnectable={false} className={outDot(data)} />
       {/* Findings handed out of it, from under it (only the line shows). After team-out: a line that names no dot leaves
           by the first. */}
       <Handle type="source" id="found-out" position={Position.Bottom} isConnectable={false} className="found-handle" />

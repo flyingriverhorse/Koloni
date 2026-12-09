@@ -1013,6 +1013,10 @@ export function CanvasView({
       ]
       return [{ left: x - corner.x, top: y - corner.y, width: right - x, height: bottom - y }]
     })
+  // (A frame's Checks carry its line to Ready for you, or will once checked: no line leaves by its own dot.)
+  const noOut = (frame: string) =>
+    graph.nodes.some(n => n.kind === 'checks' && n.team === frame) &&
+    !graph.edges.some(e => e.source === frame && byId.get(e.target)?.kind === 'ready')
   // A box is as big as the layout made it; any other node is what was measured, or about a node's.
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
   const nodes: Node[] = graph.nodes.map(n => {
@@ -1024,7 +1028,7 @@ export function CanvasView({
       type: n.kind,
       // A box may have become smaller since a node inside it was dragged.
       position: within ? keepInside(placed, sizeOf(n.id), within, FILES_HEAD) : placed,
-      data: n.kind === 'team' ? { ...n.data, boxes: atOnce(n) } : { ...n.data },
+      data: n.kind === 'team' ? { ...n.data, boxes: atOnce(n), noOut: noOut(n.id) } : { ...n.data },
       // A box the layout sized is exactly that big; nothing waits to be measured.
       measured: sized ?? sizes[n.id],
       ...(sized && { width: sized.width, height: sized.height }),

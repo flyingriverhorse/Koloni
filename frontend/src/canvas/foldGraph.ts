@@ -90,12 +90,13 @@ function drawnEdges(all: GraphEdge[], nodes: GraphNode[], folded: Folded): Graph
   const drawn = new Set(nodes.map(n => n.id))
   // (A closed box of files as a folded round: its files' lines one line from it to each agent - 21 Nov.)
   const rounds = new Set(nodes.filter(n => n.kind === 'round' || n.kind === 'files').map(n => n.id))
+  const ready = new Set(nodes.filter(n => n.kind === 'ready').map(n => n.id))
   const edges: GraphEdge[] = []
   for (const e of all) {
     // (A copy: what is added up on it is not added to the graph it was folded from.)
     if (drawn.has(e.source) && drawn.has(e.target)) edges.push({ ...e })
-    // A lane discussion's member in a folded frame: the frame, to light it.
-    else if (e.member && folded.has(e.source) && drawn.has(e.target))
+    // A lane discussion's member in a folded frame: the frame, to light it; its Checks' line to Ready for you: the frame's.
+    else if ((e.member || ready.has(e.target)) && folded.has(e.source) && drawn.has(e.target))
       edges.push({ ...e, id: `${e.id}@${folded.get(e.source)}`, source: folded.get(e.source)! })
     else if (e.messages) talkLine(e, e.messages, drawn, folded, edges)
     // An end in a folded round: the round's line - one line of a kind for each way, its findings added up.

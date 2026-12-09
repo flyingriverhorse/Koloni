@@ -17,7 +17,7 @@ import { shown } from '../chat/attachments'
 import { decidedOf, waitingOf, waitingSummary } from '../chat/waiting'
 import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
-import { settleChecks } from './checksLoop'
+import { readyFrom, settleChecks } from './checksLoop'
 import { type ChecksData, checksNode } from './checksNode'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
@@ -166,6 +166,8 @@ export interface TeamData extends GroupData {
   byRoles?: boolean
   /** Those dashed boxes, from its corner, as the canvas laid them out; set where it is drawn. */
   boxes?: { left: number; top: number; width: number; height: number }[]
+  /** No line to Ready for you leaves by its own dot: its Checks carry it, or will once checked; set where it is drawn. */
+  noOut?: boolean
 }
 
 /**
@@ -804,7 +806,7 @@ export function deriveGraph(
     handedLines(attached, nodes, edges)
 
     // Where the turn's teams meet: one node for all of them, each team's line drawn to it.
-    readyNode(state, run, ran, nodes, link)
+    readyNode(state, run, ran, nodes, edges, link)
 
     // A night while you were away, started from this turn's card: its jobs hang off the Lead, and each that is done
     // (a plain line) or waits for you (a dashed one) leads to the night's report.
@@ -882,12 +884,14 @@ function handedLines(attached: ConvState['attachments'], nodes: GraphNode[], edg
   }
 }
 
-function readyNode(state: ConvState, run: Run, ran: RanRow[], nodes: GraphNode[], link: Link) {
+function readyNode(state: ConvState, run: Run, ran: RanRow[], nodes: GraphNode[], edges: GraphEdge[], link: Link) {
   if (ran.length > 0) {
     const id = `ready:${run.id}`
     nodes.push({ id, kind: 'ready', runId: run.id, refId: run.id, data: readyData(state, run, ran) })
-    for (const row of ran.filter(one => one.state.status !== 'waiting'))
-      link(`team:${run.id}:${row.team_id}`, id, row.state.status === 'ready')
+    for (const row of ran.filter(one => one.state.status !== 'waiting')) {
+      const from = readyFrom(state, run, `team:${run.id}:${row.team_id}`, nodes, edges)
+      if (from) link(from, id, row.state.status === 'ready')
+    }
   }
 }
 
@@ -1438,8 +1442,10 @@ function framed(nodes: GraphNode[], edges: GraphEdge[]): GraphEdge[] {
   }
   for (const e of edges) {
     const [from, to] = [frameOf(e.source), frameOf(e.target)]
-    // (A lane discussion's member keeps its agent, to light it; CanvasView draws it from its frame.)
-    if (from === to || e.member || byId.get(e.source)?.kind === 'team' || byId.get(e.target)?.kind === 'team') keep(e)
+    // (A lane discussion's member keeps its agent, to light it; CanvasView draws it from its frame. A frame's Checks keeps its
+    // line to Ready for you: the work's way out of the frame.)
+    const ends = [byId.get(e.source)?.kind, byId.get(e.target)?.kind]
+    if (from === to || e.member || ends.includes('team') || ends[1] === 'ready') keep(e)
     else if (e.messages && from && to) keep({ ...e, cross: true })
     else doorLine(e, from ?? e.source, to ?? e.target, ways, keep)
   }
