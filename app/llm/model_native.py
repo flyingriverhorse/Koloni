@@ -173,7 +173,7 @@ TOOL_WAIT_SECONDS = 24 * 60 * 60
 # 120 seconds, the call "interrupted", the turn Done. Now the turn waits for such a call (each ends
 # by its own bound: a command at its time limit, a sub-agent with its own run) - Stop ends the
 # wait - and says so with Codex's answer: its call is not ended under it, and nothing of it is
-# left running past its turn unowned. Not for a question (`QUESTIONS`), closed as before.
+# left running past its turn unowned. Not for a question (`QUESTIONS`): let go of with the turn.
 # shortcut: why Codex answered before its call ended is not known (its MCP time limit here is a
 # day: `tool_timeout_sec`); nor whether it sends notifications/cancelled for such a call, which
 # ends it all the same (`model_session._given_up`). Read a live turn's lines when one comes again.
@@ -181,8 +181,8 @@ CALLS_OUTLIVED = (
     "KOLONİ: {label} ended its turn before a call of KOLONİ's tools had finished; the turn waits "
     "for that call to end - what it comes to is on the record, not in this answer."
 )
-# What the turn does not wait for: a question nobody will read once it is over - its
-# card closes as before.
+# What the turn does not wait for: a question, whose answer this turn's CLI would never read. It
+# stays the user's, and its agent is started again with the answer (`app.agent.asks_open`).
 QUESTIONS = frozenset({"ask_user", "ask_folder", "ask_secret"})
 # The most a kept Codex thread may hold before KOLONİ goes on in it no more
 # (`session_cap`), so that KOLONİ's own summary comes before Codex's, which it cannot read:
@@ -1600,7 +1600,7 @@ class CodexNativeClient(CliStepClient):
         marks = {"compacted": False, "outran": False}  # (its own summary, unread)
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
 
-        def outlived() -> bool:  # (a call of KOLONİ's at work - but a question: none reads it)
+        def outlived() -> bool:  # (a call of KOLONİ's at work - but a question: `QUESTIONS`)
             return any(name not in QUESTIONS for name in server.at_work)
 
         def end_now() -> None:
