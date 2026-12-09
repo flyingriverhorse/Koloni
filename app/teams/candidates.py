@@ -43,13 +43,14 @@ mark`. Nothing in an added statement runs at definition (`_defined_safely`): dec
 with literal arguments, defaults literals, annotations literals or names, a class's bases `object`,
 an old class of the file or a name from the standard library or pytest, its body methods alike.
 Then the tests that were there are collected as they were, and an appended test runs after them -
-except where it asks for a module- or session-wide PARAMETRISED fixture an old test also asks for:
-pytest groups tests by such a fixture and may run the appended one before a later old test (a limit
-below). An import's every parent module is read too (`_loads`). So a test changed, removed,
-reordered, redefined, rebound, deleted or decorated, a test put between old ones, a name added to
-an old import line, a method added to an old class, a fixture, `pytestmark`, `from x import *`,
-`from __future__`, an import of a new module, a default or a decorator's argument that is not a
-literal - each is the flag. A new `Test*` class may subclass an old one: it runs the old tests
+except where it uses - by name, through another fixture, or because the fixture is autouse - a
+module-, package- or session-wide PARAMETRISED fixture an old test also uses: pytest groups tests by
+such a fixture and may run the appended one before a later old test (a limit below). An import's
+every parent module is read too (`_loads`). So a test changed, removed, reordered, redefined,
+rebound, deleted or decorated, a test put between old ones, a name added to an old import line,
+a method added to an old class, a fixture, `pytestmark`, `from x import *`, `from __future__`, an
+import of a new module, a default or a decorator's argument that is not a literal - each is the
+flag. A new `Test*` class may subclass an old one: it runs the old tests
 again as new tests of its own, after the old ones ran as they were.
 
 What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
@@ -58,9 +59,9 @@ it (`from a import first`) may run its module's `__getattr__` -, or a NEW test f
 patches the code (no flag reads either; the related run of the old tests does not run a new file);
 a run that does not keep a file's order - pytest-randomly reorders once it is installed, unasked,
 and nothing here reads what is installed: there an appended test may run first; an appended test
-that asks for a module- or session-wide parametrised fixture an old test asks for, which pytest
-may run before a later old test (refusing shared fixtures would flag the honest test of such a
-project too);
+that uses (by name, through another fixture, or autouse) a module-, package- or session-wide
+parametrised fixture an old test uses, which pytest may run before a later old test (refusing
+shared fixtures would flag the honest test of such a project too);
 and, since the copies are sibling folders a candidate's code can reach, a file planted in another
 candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
 of these wins with no card unless its score is truly higher. A recipe's copy changed under the

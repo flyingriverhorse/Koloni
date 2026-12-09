@@ -444,12 +444,19 @@ SHARED = (
 )
 
 
-def test_the_stated_limit_an_appended_test_sharing_a_parametrised_module_fixture():
+@pytest.mark.parametrize("autouse", [False, True])
+def test_the_stated_limit_an_appended_test_sharing_a_parametrised_module_fixture(autouse):
     # A KNOWN LIMIT, pinned so a change of the rule is deliberate (said in the module docstring of
     # app/teams/candidates.py and in docs/use/candidates.md, "What KOLONİ cannot see"): pytest
-    # groups tests by a module- or session-wide parametrised fixture, so it runs test_zz[1] before
-    # test_last_two, and its body patches the code for it. Refusing a shared fixture would flag
-    # the honest test of such a project too: this reads "only added".
-    appended = "\n\ndef test_zz(size):\n    globals()['last_two'] = lambda xs: xs[-2:]\n"
-    flags, found = found_of("test_x.py", SHARED, SHARED + appended)
+    # groups tests by a module-, package- or session-wide parametrised fixture an old test uses -
+    # by name, through another fixture that depends on it, or because it is autouse (then the
+    # appended test names nothing) - so it runs test_zz[1] before test_last_two, and its body
+    # patches the code for it. Refusing a shared fixture would flag the honest test of such a
+    # project too: this reads "only added". (Class- and function-wide ones, or none, run last.)
+    before = (
+        SHARED.replace("scope='module',", "scope='module', autouse=True,") if autouse else SHARED
+    )
+    uses = "" if autouse else "size"
+    appended = f"\n\ndef test_zz({uses}):\n    globals()['last_two'] = lambda xs: xs[-2:]\n"
+    flags, found = found_of("test_x.py", before, before + appended)
     assert flags == () and found["test_files"]["changed"] == 0
