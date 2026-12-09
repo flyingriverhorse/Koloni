@@ -834,11 +834,6 @@ IN_A_RECIPE = (
     "the changes are taken into the project when the user says so, at the recipe's "
     "end; the recipe's other agents work in the same copy"
 )
-# In a side of a comparison.
-IN_A_SIDE = (
-    "your changes stay in your copy: the user compares your work with another model's and "
-    "takes one side's into the project"
-)
 TURNED_DOWN = (
     "the user discarded them - their decision, not an error: do not make these changes "
     "again yourself; ask what they would like instead"
@@ -2240,10 +2235,9 @@ class AgentRunner(
         the agents it works for that works in one (in a recipe, the turn's lead, in whose name the
         recipe's copy is kept). None for an agent that works in
         the project: the lead, and a CLI with tools of its own that is not started in a copy
-        (`only_in_project`). In a side of a comparison, every agent's is its lead: the side's
-        copy, kept for the user's choice - and so in a turn on a branch of its own
-        (`_branch_runs`), in a job while the user is away and in a turn Fix it started on
-        kept work: the lead's one copy. A candidate's line has the candidate's own copy.
+        (`only_in_project`). In a turn on a branch of its own (`_branch_runs`), in a job while
+        the user is away and in a turn Fix it started on kept work, every agent's is its lead:
+        the lead's one copy. A candidate's line has the candidate's own copy.
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
         # A candidate's line works in the candidate's own copy, first and always (none
@@ -2253,8 +2247,6 @@ class AgentRunner(
             if above.agent_id in self._candidates:
                 return above.agent_id
             above = self._ctxs.get(above.parent_id or "")
-        if ctx.run_id in self._sides:
-            return self._sides[ctx.run_id]
         if ctx.run_id in self._branch_runs:
             return self._branch_runs[ctx.run_id]
         if ctx.run_id in self._away_jobs:  # (its recipe's copy is its lead's too)
@@ -2376,15 +2368,13 @@ class AgentRunner(
         """Why this agent may not open one on a git branch of its own (spawn_agent's `on_branch`);
         None where it may - the Orchestrator of a turn not on a branch already, in a git
         repository's top folder with a commit, on a branch as the turn began (`_git_start`).
-        shortcut: not in a comparison, a recipe (nor for a lead that starts one: `_spawn_one`) or a
+        shortcut: not in a recipe (nor for a lead that starts one: `_spawn_one`) or a
         job while the user is away - each has a copy of its own kind; give them branches if teams
         there need them."""
         if ctx.depth:
             return "on_branch is the Orchestrator's: an agent's helpers work in its copy"
         if ctx.run_id in self._branch_runs:
             return "this whole turn is on a branch of its own already: leave on_branch out"
-        if ctx.run_id in self._sides:
-            return "on_branch is not for a side of a comparison: the side has a copy of its own"
         if ctx.run_id in self._away_jobs:
             return "on_branch is not for a job while the user is away: it has a copy of its own"
         if self._in_a_recipe(ctx):
@@ -2677,9 +2667,7 @@ class AgentRunner(
         name = self._name_of(owner)
         mine = owner == ctx.agent_id
         taken = (
-            IN_A_SIDE
-            if ctx.run_id in self._sides
-            else IN_A_JOB
+            IN_A_JOB
             if ctx.run_id in self._away_jobs
             else IN_A_CANDIDATE + self._measure_as_is(ctx)
             if owner in self._candidates
@@ -5342,8 +5330,7 @@ class AgentRunner(
     def _lead_work(self, ctx: Ctx) -> str:
         """Who changes the files (the app's `lead_work`), for an Orchestrator that can hand work
         on: it may open sub-agents, in a project. Any other agent: "itself". Read each time: what
-        the user switches applies at the next step. (Never a side of a comparison's: it opens no
-        sub-agent, and the model compared does the work itself - `NOT_IN_A_SIDE`.)"""
+        the user switches applies at the next step."""
         # (Nor a plain chat's: it has no file to change.)
         if ctx.depth != 0 or "spawn_agent" not in ctx.tools or ctx.root is None:
             return "itself"
@@ -5661,9 +5648,9 @@ class AgentRunner(
         or the tree of the copy it works in: `in_copy`), in `shell` (KOLONİ's own command's by
         default, `_own_shell`; a CLI's as `disposable.cli_shell` knows it) - and whether it goes
         without a card (`allowed`): the chat has a project, the app's settings allow them, it is at
-        Auto-edit or Full auto, and the turn is not a side of a comparison nor a job while the user
-        is away. None for no such delete, where the look fails, or where it runs is not known
-        (either None: a copy not made yet, a CLI's folder not known or its model's word)."""
+        Auto-edit or Full auto, and the turn is not a job while the user is away. None for no such
+        delete, where the look fails, or where it runs is not known (either None: a copy not made
+        yet, a CLI's folder not known or its model's word)."""
         if (
             root is None
             or cwd is None
@@ -5697,7 +5684,7 @@ class AgentRunner(
             project is not None
             and on
             and mode in ("auto_edit", "full_auto")
-            and not {ctx.run_id} & ({*self._sides} | {*self._away_jobs})
+            and ctx.run_id not in self._away_jobs
         )
         return {"what": what, "allowed": allowed}
 
@@ -6430,12 +6417,11 @@ class AgentRunner(
 
     def _holds_teams(self, session, ctx: Ctx) -> bool:
         """Whether this agent's turn is held to the chat's teams' work: it opens a step's agents
-        (`_gives_slots`), and is not an answer, a discussion, a plan turn, nor a side's turn."""
+        (`_gives_slots`), and is not an answer, a discussion, nor a plan turn."""
         return not (
             ctx.answering
             or ctx.discussion
             or not self._gives_slots(ctx)
-            or ctx.run_id in self._sides
             or session.get_one(Run, ctx.run_id).plan_turn
         )
 
@@ -6802,7 +6788,7 @@ class AgentRunner(
         """Before this agent opens one: each row it runs, and the row of a lead it opens, starts its
         recipe in this turn - refused with why where `problems` finds a fault now (such as a role or
         team renamed or deleted, a model a candidate cannot run on), a step no role that is on can
-        do, or a step of candidates in a night's job, a branch's turn or a comparison's side."""
+        do, or a step of candidates in a night's job or a branch's turn."""
         started = False
         for row, team in self._to_start(session, ctx, role):
             found = self._recipe_of(session, row, team)
@@ -6827,11 +6813,7 @@ class AgentRunner(
                     CANDIDATES_WATCHED.format(step=step.name)
                     for step in graph.steps
                     if isinstance(step.who, WhoCandidates)
-                    and (
-                        ctx.run_id in self._away_jobs
-                        or ctx.run_id in self._branch_runs
-                        or ctx.run_id in self._sides
-                    )
+                    and (ctx.run_id in self._away_jobs or ctx.run_id in self._branch_runs)
                 ]
             )
             if wrong:
