@@ -46,6 +46,7 @@ from app.teams.roles import (
     find_role,
     is_team_lead,
     landing_kind,
+    name_taken,
 )
 from app.toolbox import web
 from app.toolbox.tools import ToolError
@@ -260,7 +261,7 @@ class RoomsMixin:
                 "give the expert files of the project, or none"
             )
         with self._factory() as session:
-            existing = find_role(session, name)
+            existing = name_taken(session, name)
             project_id = session.get_one(Conversation, ctx.cid).project_id
             taken = (
                 existing
@@ -287,7 +288,7 @@ class RoomsMixin:
                 return "denied", ROLE_REJECTED.format(name=name)
 
         with self._factory() as session:
-            existing = find_role(session, name)  # the user may have added it meanwhile
+            existing = name_taken(session, name)  # the user may have added it meanwhile
             if existing:
                 raise ToolError(_taken(session, existing))
             if known and (taken := knows.folder_taken(session, project_id, known)):

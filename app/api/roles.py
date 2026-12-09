@@ -102,7 +102,7 @@ def clean_expert(role: Role) -> None:
         raise HTTPException(422, str(exc)) from None
 
 
-find_by_name = roles.find_role
+find_by_name = roles.name_taken
 
 
 def _role(session: Session, role_id: str) -> Role:

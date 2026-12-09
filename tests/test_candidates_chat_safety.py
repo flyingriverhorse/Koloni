@@ -515,8 +515,8 @@ TWIN = {"name": "Teſter", "tools": ["read_file", "write_file"]}  # (ſ: U+017F,
             "çevirmen",
             "in none of this chat's teams (Docs)",
         ),
-        # (found by no lookup: a role's name is matched by SQLite's lower(), ASCII only)
-        ("Çevirmen ile çevir", "Çevirmen", None, "Çevirmen", "is no role here"),
+        # (found, by casefold: a non-ASCII capital once was found by no lookup)
+        ("Çevirmen ile çevir", "Çevirmen", None, "Çevirmen", "in none of this chat's teams (Docs)"),
     ],
     ids=["a twin of a built-in", "a twin of the user's", "the user's own"],
 )
