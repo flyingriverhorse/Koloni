@@ -1146,14 +1146,15 @@ export function route(
   const lanes = (tips: number[], edges: (b: Rect) => number[]) =>
     [...new Set([...tips, ...boxes.flatMap(edges)])].sort((p, q) => p - q)
   const tips = [...starts.map(s => stub(from, s)), ...ends.map(s => stub(to, s))]
+  const all = [...boxes, from, to]
   const grid = new Grid(
     lanes(
       tips.map(p => p.x),
-      b => [b.x - gap, b.x + b.width + gap],
+      b => laneBy(b, all, gap, 'x'),
     ),
     lanes(
       tips.map(p => p.y),
-      b => [b.y - gap, b.y + b.height + gap],
+      b => laneBy(b, all, gap, 'y'),
     ),
   )
   for (const side of starts) grid.push(grid.keyOf(stub(from, side), SIDES.indexOf(side)), 0)
@@ -1173,9 +1174,47 @@ export function route(
       ])
     }
     for (const { k, q, n } of grid.around(state))
-      if (free(p, q)) grid.push(k, next.c + Math.abs(q.x - p.x) + Math.abs(q.y - p.y) + (n === d ? 0 : BEND), next.k)
+      if (free(p, q))
+        grid.push(
+          k,
+          next.c + Math.abs(q.x - p.x) + Math.abs(q.y - p.y) + (n === d ? 0 : BEND) + (hugs(p, q, all, gap) ? BEND : 0),
+          next.k,
+        )
   }
   return null
+}
+
+/** Whether a leg runs along a box closer than half a gap: it reads as the box's edge (cost a turn more). */
+function hugs(p: Point, q: Point, boxes: Rect[], gap: number): boolean {
+  const near = (v: number, lo: number, hi: number) => (v < lo && lo - v < gap / 2) || (v > hi && v - hi < gap / 2)
+  const flat = p.y === q.y
+  const [a, b, at] = flat
+    ? [Math.min(p.x, q.x), Math.max(p.x, q.x), p.y]
+    : [Math.min(p.y, q.y), Math.max(p.y, q.y), p.x]
+  return boxes.some(box =>
+    flat
+      ? a < box.x + box.width && b > box.x && near(at, box.y, box.y + box.height)
+      : a < box.y + box.height && b > box.y && near(at, box.x, box.x + box.width),
+  )
+}
+
+/**
+ * The lanes either side of a box along `axis`, `gap` out - or, where another box faces it across a strip narrower than two gaps
+ * (a round's line and the cards 14 px under it), down the strip's middle: a line through it hugged one of them by 2 px.
+ */
+function laneBy(b: Rect, all: Rect[], gap: number, axis: 'x' | 'y'): number[] {
+  const [at, size, across, span] =
+    axis === 'y' ? (['y', 'height', 'x', 'width'] as const) : (['x', 'width', 'y', 'height'] as const)
+  const facing = all.filter(o => o[across] < b[across] + b[span] && b[across] < o[across] + o[span])
+  const end = b[at] + b[size]
+  // (A strip of under half a gap is no lane: a line in it would run along both edges.)
+  const narrow = (width: number) => width >= gap / 2 && width < 2 * gap
+  const next = facing.map(o => o[at] - end).filter(narrow)
+  const before = facing.map(o => b[at] - o[at] - o[size]).filter(narrow)
+  return [
+    before.length ? b[at] - Math.min(...before) / 2 : b[at] - gap,
+    next.length ? end + Math.min(...next) / 2 : end + gap,
+  ]
 }
 
 /** Come in straight: the last leg goes in the way it comes - the way out of the side it comes in at, turned round. */

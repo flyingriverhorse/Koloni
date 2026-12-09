@@ -50,6 +50,16 @@ test('Evolve: both candidates go into Checks on one trunk, the one with its righ
   expect(c4[1][0]).toBeGreaterThan(c4[0][0])
 })
 
+test('a line through the strip between a round and the cards under it runs down its middle, not 2 px over a card', async () => {
+  const { nodes, edges } = await drawScene(evolved(), { 'round:team:r:web:build:0': true })
+  const [round, coder] = ['round:team:r:web:build:0', 'agent:c1'].map(id => nodes.find(n => n.id === id)!)
+  const into = edges.find(e => e.id === 'work:team:r:web>agent:c2')!
+  const ys = [...into.d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => Number(m[2]))
+  const strip = ys.filter(y => y > round.y + round.height && y < coder.y)
+  expect(strip.length).toBeGreaterThan(0)
+  for (const y of strip) expect(y).toBe((round.y + round.height + coder.y) / 2)
+})
+
 test('Checks or a candidate dragged: the lines into Checks follow it, and still go round every card', () => {
   const g = foldGraph(deriveGraph(evolved()), {})
   const { positions, sizes } = layoutGraph(g.nodes, g.edges)
