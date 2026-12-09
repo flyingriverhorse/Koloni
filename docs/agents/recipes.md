@@ -240,7 +240,7 @@ which candidate's work goes on. At Full auto the best score goes on by itself. A
 brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
 [Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
 
-Candidates work apart: none is given another candidate's notes, messages or result - nor what a helper
+Candidates work apart: none is given another candidate's notes, messages or report - nor what a helper
 one of them opened wrote - and a message from one to another is refused. They still get the notes of the
 steps before theirs; the Orchestrator, and a team's lead that opened them, read everything. A next round of
 an Evolve is given KOLONİ's round note (whose work went on, each candidate's score and the first sentence

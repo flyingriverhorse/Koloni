@@ -7,6 +7,7 @@ The chain of an agent that goes on from itself (`app.todo.topics.chain`) is anot
 left as it is."""
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -212,6 +213,7 @@ def found(
     part: str | None,
     paths: list[str],
     cid: str | None = None,
+    but: Collection[str] = (),
 ) -> list[Agent]:
     """The project's last ended sub-agents whose work bears on a task: newest first, at most MOST.
     They are completed or failed, not rejected, not older than DAYS. Those that changed a file
@@ -219,7 +221,7 @@ def found(
     project without parts, in the same conversation (`cid`): other chats' work does not
     leak in; if none again, those whose task is about the same words. Only the first of these
     groups that has any is returned. With no task (a new conversation's lead): the last MOST,
-    whatever they did.
+    whatever they did. Never one of `but` (the candidates beside one: `candidates_apart`).
     shortcut: of the project's ended sub-agents only the last LOOKED_AT are looked at."""
     rows = session.execute(
         select(Agent, Conversation.part, Conversation.id)
@@ -230,6 +232,7 @@ def found(
             Agent.depth > 0,
             Agent.status.in_(("completed", "failed")),
             Agent.ended_at >= now() - timedelta(days=DAYS),
+            Agent.id.not_in(list(but)),
         )
         .order_by(Agent.ended_at.desc(), Agent.id)
         .limit(LOOKED_AT)
@@ -450,11 +453,12 @@ def earlier_on(
     part: str | None,
     paths: list[str],
     cid: str | None = None,
+    but: Collection[str] = (),
 ) -> tuple[str, list[str]]:
     """What goes after an agent's briefing of the project's earlier agents on its task
-    (`found`): the text ("" for nothing), noted where it reads like orders as a message
-    from another agent is (`injection.noted`), and the ids of the agents in it."""
-    agents = found(session, project.id, task, part, paths, cid)
+    (`found`, none of `but`): the text ("" for nothing), noted where it reads like orders as a
+    message from another agent is (`injection.noted`), and the ids of the agents in it."""
+    agents = found(session, project.id, task, part, paths, cid, but)
     if not agents:
         return "", []
     titles = {

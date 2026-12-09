@@ -121,6 +121,7 @@ class MemoryMixin:
                     ctx.part,
                     handoff.paths_in(work or ""),
                     ctx.cid,
+                    self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id),
                 )
                 if ctx.depth == 0:
                     # ...and the project's last commits, read off git (no git: nothing).

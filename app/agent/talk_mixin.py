@@ -1136,13 +1136,26 @@ class TalkMixin:
         """The agents of the turn kept apart from this one, each way (no note, message or talk):
         the other candidates of its step and their helpers (`candidates_apart`); none for an agent
         that is no candidate's. Read off the turn's rows, as they are on record."""
+        return candidates_apart.kept_from(agent_id, *self._candidates_of_turn(session, cid, run_id))
+
+    def _a_candidate(self: "AgentRunner", session, cid: str, run_id: str, agent_id: str) -> bool:
+        """Whether this agent is a candidate of a step, or a helper of one - before the others
+        beside it are on record too."""
+        groups, parents = self._candidates_of_turn(session, cid, run_id)
+        return candidates_apart.candidate_of(agent_id, set().union(*groups), parents) is not None
+
+    def _candidates_of_turn(
+        self: "AgentRunner", session, cid: str, run_id: str
+    ) -> tuple[list[set[str]], dict[str, str | None]]:
+        """The turn's steps of candidates (`candidates_apart.steps`), and each agent of the turn
+        with the one that opened it."""
         states = [row.state or {} for row, _team, _lead in self._rows_of_turn(session, cid, run_id)]
         parents = dict(
             session.execute(
                 select(Agent.id, Agent.parent_agent_id).where(Agent.run_id == run_id)
             ).all()
         )
-        return candidates_apart.kept_from(agent_id, candidates_apart.steps(states, run_id), parents)
+        return candidates_apart.steps(states, run_id), parents
 
     # --- the shared notebook ---------------------------------------------------
 
@@ -1236,13 +1249,14 @@ class TalkMixin:
             if everyone and team is not None and not self._leads_teams(session, ctx):
                 raise ToolError(board.NOT_A_LEAD)
             apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
+            alone = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id)
         payload = self._write_note(
             ctx.run_id, ctx.cid, ctx.agent_id, note, team, everyone and team is not None
         )
         # (Not a candidate's: the job's notebook is read by every agent of the job.)
         kept = (
             self._into_notebook(ctx.run_id, ctx.name or ctx.role, note)
-            if (team is None or everyone) and not apart
+            if (team is None or everyone) and not alone
             else None
         )
         also = f" {kept[0].upper()}{kept[1:]}." if kept else ""
@@ -1264,7 +1278,7 @@ class TalkMixin:
         if not at_work:
             return (
                 candidates_apart.NOTED_NONE_APART
-                if apart
+                if alone
                 else "noted: nobody else is at work right now; an agent that starts or goes on "
                 "later in this turn sees it if it takes a step."
             ) + also
@@ -1273,7 +1287,7 @@ class TalkMixin:
             if at_work == 1
             else f"{at_work} other agents at work see this at their next step, if they take one"
         )
-        but = f" {candidates_apart.NOTED_APART}" if apart else ""
+        but = f" {candidates_apart.NOTED_APART}" if alone else ""
         return f"noted: {who}.{but} Nobody replies to a note; go on with your own work.{also}"
 
     async def _record_made(

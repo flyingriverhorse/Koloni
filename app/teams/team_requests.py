@@ -180,8 +180,8 @@ def schemas(runner: "AgentRunner", session, ctx: "Ctx") -> list[dict]:
             )
         )
     # (A candidate writes in its own copy: a shared file would reach the candidates beside it.)
-    apart = runner._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
-    return [one for one in found if not apart or one["function"]["name"] != "write_shared"]
+    alone = runner._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id)
+    return [one for one in found if not alone or one["function"]["name"] != "write_shared"]
 
 
 READ = (
@@ -449,7 +449,7 @@ def write_shared(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
         )
         turn = turn_of(session, ctx.run_id)
         others = [(team.id, team.name) for _row, team, _lead in runner._rows(session, ctx.cid)]
-        if runner._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id):
+        if runner._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id):
             raise ToolError(candidates_apart.NO_SHARED_FILE)
     why = shared.may(folder, mine, ctx.agent_id in runner._leads, others)
     if why or mine is None or mine[0] == CANDIDATES_TEAM:  # (candidates write in their own copies)
