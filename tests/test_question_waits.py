@@ -15,6 +15,7 @@ from app.agent import AgentRunner, asks_open
 from app.config import load_settings
 from app.db.models import Agent, Conversation, Message, Project, Question, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.llm.model_native import CodexNativeClient
 from app.main import create_app
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
@@ -22,6 +23,7 @@ from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_k_paralel import results
+from tests.test_native_agent import FAKE as FAKE_CODEX
 from tests.test_native_agent import _runs_of
 from tests.test_native_agent import native_app as native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
@@ -67,7 +69,7 @@ def codex_left_it_open(native_app, tmp_path, tool="ask_user", args=ASKED, later=
         ],
         runs=str(runs),
         later_script=later or [{"say": "Going on with median.", "phase": "final_answer"}],
-        later_when="came after your CLI had let go of the call",
+        later_when="after your CLI had let go of it",
     )
     return client, provider, runs, go
 
@@ -117,6 +119,69 @@ def test_a_question_codex_left_open_waits_and_codex_goes_on_with_the_answer(
     assert AGAIN not in told
     assert calls(snap) == [("ask_user", "succeeded")]
     assert snap["questions"][0]["status"] == "answered"
+
+
+def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_wasted(
+    settings_env,
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    # Live (gpt-6.1-sol, the base code): Codex ended its turn with its question open and another
+    # call of KOLONİ's behind it; the turn waited for that call, the answer went to a Codex whose
+    # turn was over, and the run completed seconds after it with nothing done on it. Now the
+    # question is let go of as the turn ends, the call behind it is refused (the question is
+    # open), and the answer starts Codex again - whose work the run then waits for to its end.
+    plan, runs, go, done = (tmp_path / n for n in ("plan.json", "runs.log", "go", "done"))
+    home = tmp_path / "h"
+    home.mkdir()
+    script = [
+        {"koloni": "ask_user", "args": ASKED, "pending": True, "after": str(go)},
+        {"koloni": "run_checks", "args": {}, "pending": True},
+        # (Its bridge passes the call on before Codex is ended: no signal of that reaches here.)
+        {"pause": 1.0},
+        {"say": LEFT_OPEN, "phase": "final_answer"},
+    ]
+    told = {
+        "record": str(tmp_path / "record.json"),
+        "script": script,
+        "runs": str(runs),
+        "later_script": [
+            {"wait_for": str(done)},  # (its work, started again: the test says when it is over)
+            {"say": "Going on with median.", "phase": "final_answer"},
+        ],
+        "later_when": "after your CLI had let go of it",
+    }
+    plan.write_text(json.dumps(told), encoding="utf-8")
+    codex = CodexNativeClient(
+        launcher=FAKE_CODEX, timeout=30, env={"FAKE_CLI_PLAN": str(plan), "CODEX_HOME": str(home)}
+    )
+    app = create_app(
+        load_settings(settings_env),
+        model=ScriptedModel([]),
+        clients={"Codex": codex},
+    )
+    with TestClient(app, base_url=OWN["Origin"]) as client:
+        provider = client.post(
+            "/api/providers", json={"name": "Codex", "kind": "codex_cli", "mode": "native"}
+        ).json()
+        cid, run_id = native_start(client, project_dir, provider)
+        until(client, cid, lambda s: s["questions"], timeout=30)
+        go.touch()
+        snap = waits_for_the_user(client, cid, runs)
+        assert calls(snap) == [("ask_user", "running"), ("run_checks", "denied")]
+        answer(client, snap["questions"][0], "median")
+        # Started again: the run is not over under its work.
+        until(client, cid, lambda s: _runs_of(runs) == ["start", "end", "start"], timeout=30)
+        assert now_snap(client, cid)["runs"][0]["status"] == "running"
+        done.touch()
+        snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # Started again with the answer, and the run ended with that run - not under it.
+    assert _runs_of(runs) == ["start", "end", "start", "end"]
+    assert (
+        "The user answered: median" in json.loads((tmp_path / "record.json").read_text())["stdin"]
+    )
 
 
 def test_a_cli_woken_by_a_report_is_still_told_to_give_its_answer_again(
@@ -230,7 +295,7 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
         ],
         default_steps={"Coder": [text("built")]},
         later_script=[*acts, {"say": "Done."}],
-        later_when="came after your CLI had let go of the call",
+        later_when="after your CLI had let go of it",
         runs=str(runs),
     )
     local = client.get("/api/providers").json()[0]
@@ -282,7 +347,7 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
         ],
         runs=str(runs),
         later_script=[write, {"say": "Done.", "phase": "final_answer"}],
-        later_when="came after your CLI had let go of the call",
+        later_when="after your CLI had let go of it",
     )
     cid, run_id = native_start(client, project_dir, provider)
     until(client, cid, lambda s: s["questions"], timeout=30)
@@ -298,6 +363,71 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
     assert (project_dir / "made.txt").read_text(encoding="utf-8") == "x"
 
 
+@pytest.mark.parametrize(
+    ("word", "told"), [("approve", "the euro sign, said once"), ("reject", "declined")]
+)
+def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    word,
+    told,
+):
+    # Live (gpt-6.1-sol): read_file of a file outside the project waited on its card; 506 s on
+    # Codex gave the call up and ended its turn, and the card was gone.
+    outside = tmp_path / "outside0112"
+    outside.mkdir()
+    (outside / "secret-notes.txt").write_text("the euro sign, said once\n", encoding="utf-8")
+    path = str(outside / "secret-notes.txt")
+    runs = tmp_path / "runs.log"
+    client, provider, _default = session_app(
+        [{"send": "read_file", "args": {"path": path}}, {"say": "Waiting for the read."}],
+        later_script=[{"say": "Copied it."}],
+        later_when="after your CLI had let go of it",
+        runs=str(runs),
+    )
+    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
+    snap = until(client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["outside_folder"])
+    runner = client.app.state.runner
+    until(client, cid, lambda s: runner._out.get(s["agents"][0]["id"]), timeout=30)
+    snap = now_snap(client, cid)
+    (call,) = snap["tool_calls"]
+    assert call["status"] == "pending" and runs.read_text().split() == ["script"]
+    decided = client.post(f"/api/tool-calls/{call['id']}/{word}", headers=OWN)
+    assert decided.status_code == 200, decided.text
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert runs.read_text().split() == ["script", "later"]
+    assert told in session_app.record()["stdin"]
+
+
+def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
+    session_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    # Not a question: a late yes must never run a command for a turn that is over. Its card goes
+    # with the call, as before this slice (live, a read's card was dropped so at 506 s).
+    go = tmp_path / "go"
+    client, provider, _default = session_app(
+        [
+            {"send": "run_command", "args": {"command": 'python -c "print(1)"'}},
+            {"wait_for": str(go)},
+            {"cancel": True},
+            {"say": "I gave up on the command."},
+        ]
+    )
+    cid, run_id = session_start(client, project_dir, provider, mode="ask")
+    until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"], timeout=30)
+    go.touch()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    assert calls(snap) == [("run_command", "interrupted")] and lines(snap) == []
+
+
 def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(
     session_app,  # noqa: F811
     wait_run,  # noqa: F811
@@ -311,7 +441,7 @@ def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(
             {"say": "Waiting for the key."},
         ],
         later_script=[{"say": "Thanks."}],
-        later_when="came after your CLI had let go of the call",
+        later_when="after your CLI had let go of it",
     )
     cid, run_id = session_start(client, project_dir, provider)
     snap = until(
@@ -384,7 +514,7 @@ def test_a_word_sent_now_while_a_question_waits_is_answered_and_the_turn_waits_a
     client, provider, _default = session_app(
         [{"send": "ask_user", "args": ASKED}, {"say": LEFT_OPEN}],
         later_script=[{"say": "Going on with median."}],
-        later_when="came after your CLI had let go of the call",
+        later_when="after your CLI had let go of it",
         task_scripts={
             "ZZWORD": [
                 {"call": "spawn_agent", "args": ROUND},
@@ -438,7 +568,7 @@ def test_answered_while_its_cli_still_works_the_answer_rides_on_its_next_result(
             {"say": "Going on with median."},
         ],
         later_script=[{"say": "Started again."}],
-        later_when="came after your CLI had let go of the call",
+        later_when="after your CLI had let go of it",
         runs=str(runs),
     )
     cid, run_id = session_start(client, project_dir, provider)
@@ -544,7 +674,7 @@ def test_a_cli_orchestrator_asking_between_a_recipes_rounds_holds_them_till_the_
         ],
         default_steps={"Coder": [text("round one done")], "Coder 2": [text("round two done")]},
         later_script=later,
-        later_when="came after your CLI had let go of the call",
+        later_when="after your CLI had let go of it",
         runs=str(runs),
     )
     local = client.get("/api/providers").json()[0]
