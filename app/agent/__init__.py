@@ -446,6 +446,7 @@ from app.workspace import (
     secret_named,
     sha256_text,
     stands_over_later_turns,
+    too_wide,
     unified_diff,
     views,
 )
@@ -8667,12 +8668,7 @@ class AgentRunner(
         # One click must not open what holds many projects and their secrets: the project's
         # own parents, the home folder's (Documents, OneDrive, source), C:\Users\Public, or
         # what lies in a drive's root (C:\ProgramData). The user may still add one by hand.
-        home = Path(home_of("~"))
-        if Path(ctx.folder).is_relative_to(folder) or folder.parent in (
-            home,
-            home.parent,
-            Path(folder.anchor),
-        ):
+        if too_wide(folder, Path(ctx.folder)):
             raise ToolError(
                 f"{folder} is too wide to ask for: it holds the project or other "
                 "folders of the user's. Ask for a folder inside it instead; the "

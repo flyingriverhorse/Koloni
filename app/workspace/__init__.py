@@ -122,9 +122,10 @@ class Outside(WorkspaceError):
     """A path outside the project and the folders it also works in: one the user may
     open, once or for its whole `folder`."""
 
-    def __init__(self, rel: str, folder: Path):
+    def __init__(self, rel: str, folder: Path, real: Path | None = None):
         super().__init__(f"{rel!r} is outside the project folder")
         self.folder = folder
+        self.real = real or folder  # (where the path itself really leads)
 
 
 class CliHome(WorkspaceError):
@@ -510,6 +511,19 @@ def _kept_out(path: Path) -> str | None:
     return None
 
 
+def too_wide(folder: Path, project: Path) -> bool:
+    """Whether a folder holds too much to open on one word - an agent's ask_folder, Full auto's
+    judge: the project itself or what holds it, a home folder or a folder right in one (Documents,
+    OneDrive, source; another user's, C:\\Users\\Public), a drive's root or a folder right in it
+    (C:\\ProgramData, /usr), or what holds the home folder."""
+    home, cased = _cased(_home()), _cased(folder)
+    return _cased(project).is_relative_to(cased) or cased.parent in (
+        home,
+        home.parent,
+        PurePath(cased.anchor),
+    )
+
+
 def far_or_device(raw: str) -> bool:
     """Whether a path names a network share or a device (`\\\\?\\`, `\\\\.\\`) in any spelling
     of its slashes: such a one is never looked at on disk - a share would be dialled."""
@@ -672,7 +686,7 @@ class Workspace:
             candidate == folder or candidate.is_relative_to(folder) for folder in self.also
         ):
             return candidate
-        raise Outside(rel, candidate if candidate.is_dir() else candidate.parent)
+        raise Outside(rel, candidate if candidate.is_dir() else candidate.parent, candidate)
 
     def _in_listed(self, named: Path) -> Path | None:
         """Where a path outside the project really leads, where that is in a folder it also
@@ -977,12 +991,18 @@ class Workspace:
         whole checkouts) but where `trees` (a look for secret files)."""
         for child in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
             # Links and junctions are not followed: they may lead out of the project. Out
-            # of it, a place KOLONİ never opens is not walked into either.
+            # of it, a place KOLONİ never opens is not walked into either, nor another
+            # project's `.koloni` (its working copies and worktrees: whole checkouts).
             if (
                 child.name in SKIP_DIRS
                 or child.is_symlink()
                 or child.is_junction()
-                or (not self.is_own(child) and (_kept_out(child) or is_secret(str(child))))
+                or (
+                    not self.is_own(child)
+                    and (
+                        _kept_out(child) or is_secret(str(child)) or _name(child.name) == ".koloni"
+                    )
+                )
                 or self.koloni_s(child)
                 or self.is_own(child)
                 and (
