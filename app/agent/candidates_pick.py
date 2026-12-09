@@ -125,6 +125,9 @@ def card(
         return "", [JUDGE_DUE]
     ranks, because = judged.ranks(verdict, here, level)
     ranked, chosen = candidates.order(cands, ranks), candidates.pick(cands, ranks, because)
+    # (The Judge's words after KOLONİ's pick: its own sentence, quoted - or why it was not had.)
+    words = judged.said(verdict, cands[chosen[0]].name) if chosen else ""
+    words = words if not words or words.endswith('"') else words.rstrip(".") + "."
     top = state.get("kept_best", {}).get(state["at"])
     unopened = [_unopened(one, users) for one in state.get("unopened", {}).get(step.id, [])]
     if recipe_run.all_candidates(state, step):
@@ -137,7 +140,7 @@ def card(
         step=step.name,
         table=evolve.table(scores, why, models, evidence)
         + "".join(f". {one.rstrip('.')}" for one in lines),
-        pick=f"{chosen[1]}. " if chosen else NONE_PASSED,
+        pick=f"{chosen[1]}. {words + ' ' if words else ''}" if chosen else NONE_PASSED,
     )
     if top is not None:  # (a pick that does not beat it is not taken - said here)
         text += " " + BEST_SO_FAR.format(
@@ -157,8 +160,6 @@ def card(
         one.name: a for a, one in zip(here, cands, strict=True) if one.finished
     }
     won, agent = cands[chosen[0]].name, here[chosen[0]]
-    if words := judged.said(verdict, won):
-        text += " " + words.rstrip(".") + "."
     alone = judged.alone(verdict, agent)  # (the Judge's two orders: `candidates_judged`)
     if full and not moved and (alone or candidates.silent(cands, chosen[0])):
         # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
