@@ -474,6 +474,8 @@ export function settleChecks(
  * there (a step's one agent, all of a step at once, every candidate of its last round) that worked - and from each other frame of
  * the turn, its frame itself (KOLONİ checks once, at the end, the turn's whole change) -; never the Orchestrator's straight in (the
  * Orchestrator reaches a frame at its door), nor one gone into the box, nor one stopped before it started.
+ * shortcut: a last step its team's lead did itself opens no agent, so has no pass (`recipe_run.opened`): the arrows come from
+ * the step before it; draw them from the lead if that is seen.
  */
 function intoFrameBox(state: ConvState, run: Run, checks: GraphNode, nodes: GraphNode[], edges: GraphEdge[]) {
   for (let at = edges.length - 1; at >= 0; at--) if (edges[at].target === checks.id) edges.splice(at, 1)
@@ -497,8 +499,10 @@ export function readyFrom(state: ConvState, run: Run, frame: string, nodes: Grap
   const checks = nodes.find(n => n.id === `checks:${run.id}` && n.team === frame)
   if (!checks || !edges.some(e => e.target === checks.id && e.source.startsWith('agent:'))) return frame
   const said = state.messages.some(m => m.run_id === run.id && m.role === 'checked')
-  return said || run.status !== 'running' ? checks.id : null
+  return said || TURN_OVER.has(run.status) ? checks.id : null
 }
+
+const TURN_OVER: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
 /** The box right of the Orchestrator's work, an arrow into it from that work: its middle agent, else the Orchestrator. */
 function arrowInto(checks: GraphNode, own: GraphNode[], loop: Loop): GraphEdge {

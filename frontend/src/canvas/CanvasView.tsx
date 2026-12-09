@@ -37,6 +37,7 @@ import {
   NODE_H,
   NODE_W,
   arcWay,
+  checksOutLine,
   crossTalk,
   frameLine,
   wallsOf,
@@ -982,11 +983,21 @@ export function CanvasView({
     // they can read as the Orchestrator's; give them a door of their own if that is seen.
     if (byId.get(e.target)?.kind === 'team')
       return { type: 'lane', targetHandle: 'door-in', data: { ...data, findings: e.findings } }
-    // A frame's line to Ready for you: up or down on a bus right of every frame, not over another frame - left of the
-    // discussions' lane where there is one, then over it into Ready (layout.ts).
-    if (byId.get(e.target)?.kind === 'ready')
-      return { type: 'lane', data: { bus: lane < Infinity ? lane - DOOR_PAD / 2 : undefined } }
+    if (byId.get(e.target)?.kind === 'ready') return readyLine(e, dragged(e.target) ?? t)
     return insideLine(e, s, t, data)
+  }
+  /**
+   * A frame's line to Ready for you: up or down on a bus right of every frame, not over another frame - left of the
+   * discussions' lane where there is one, then over it into Ready (layout.ts). Its Checks box's: the same, or under its
+   * frame's card where straight across it would cross it (`checksOutLine`).
+   */
+  const readyLine = (e: GraphEdge, to: Point): Partial<Edge> => {
+    const bus = lane < Infinity ? lane - DOOR_PAD / 2 : undefined
+    const frame = byId.get(byId.get(e.source)?.team ?? '')
+    const card = `shared:${frame?.runId}:${frame?.id}`
+    const points =
+      frame && checksOutLine(rect(e.source), rect(frame.id), auto.positions[card] ? rect(card) : null, to, bus)
+    return points ? { type: 'member', data: { points } } : { type: 'lane', data: { bus } }
   }
   // What is lit: the talk line whose words are shown, or the agent selected and its lines; the rest fades (W).
   // (A line of another turn's is not on this one.)

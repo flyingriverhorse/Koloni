@@ -754,6 +754,31 @@ export function memberLine(from: Point & Size, framed: boolean, to: Point, over:
 }
 
 /**
+ * A recipe's Checks box's line to Ready for you, where straight across from its middle it would cross its frame's card (opened to
+ * all its rows): out of its right to the gap past the frame, down it to where the frame's own line leaves (`TEAM_OUT`, under the
+ * card), across to the bus left of Ready and in at its door. Null where the straight line is clear.
+ */
+export function checksOutLine(
+  box: Point & Size,
+  frame: Point & Size,
+  card: (Point & Size) | null,
+  ready: Point,
+  bus = ready.x - DOOR_PAD / 2,
+): Point[] | null {
+  const [side, y, door] = [box.x + box.width, box.y + box.height / 2, ready.y + READY_DOOR]
+  if (!card || !crosses({ x1: side, y1: y, x2: bus, y2: y }, [card])) return null
+  const [gap, low] = [frame.x + frame.width + CARD_GAP / 2, frame.y + frame.height - TEAM_OUT]
+  return [
+    { x: side, y },
+    { x: gap, y },
+    { x: gap, y: low },
+    { x: bus, y: low },
+    { x: bus, y: door },
+    { x: ready.x, y: door },
+  ]
+}
+
+/**
  * The frame a member's line to the lane leaves (`memberLine`): its agent's (`frameOf`), or - folded - the frame that
  * stands for it (`kindOf` says so): out of its side, not up through the frames over it (21 Nov). None: an agent of no frame.
  */
