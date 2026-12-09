@@ -27,6 +27,11 @@ message box's own. To try a task several ways: [Candidates from the chat](../use
 A side of an old comparison that was cut off, or still waited in its chat's queue, is never run again: it
 shows as interrupted, and its comparison can still be chosen or discarded.
 
+A built-in **Judge** role joins the Agents page. Where you already have a role named Judge, yours keeps its
+name and the built-in one is listed as "Judge (built-in)" ([Roles](../agents/roles.md#the-roles)). At **Full
+auto**, a plain read outside the project in a chat you watch no longer waits on its card: Full auto's judge
+decides it ([A read outside the project](../use/permissions.md#a-read-outside-the-project)).
+
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
 | Migration | What it does to your data |
@@ -34,6 +39,8 @@ At its first start the database is upgraded by its migrations after KOLONİ copi
 | 0208 | **Candidates at most** and **Evolve rounds** (Settings › Limits and money › More limits) join `app_settings` at 3 and 4. Going back drops them: what you set there is lost. |
 | 0209 | The Recipes list keeps five ready recipes: **Feature**, **Bugfix**, **Quality check**, **Docs** and **Evolve**. Each of the other nine (Review only, Integration, Model change, Pipeline change, Infra change, Research, Spec, Analysis, Upkeep) is taken out where it is still as KOLONİ made it and nothing names it. One stays where it is no longer as KOLONİ made it, a team runs by it by default, a chat picked it or ran by it, a project's new chats start with it, or an away night's job names it. Your own recipes are never touched. To get one back, open **More ready recipes** under the list and press **Add** (or **Add all**). Going back puts nothing back: add them there. |
 | 0210 | Two roles whose names read the same - by case alone, or by a look-alike letter ("Docſ writer" beside **Docs writer**, "çevirmen" beside "Çevirmen") - are told apart: one keeps its name (a built-in, else a team's lead, else your own over one an agent made, else the oldest) and each other gets " (renamed)" after its name ("(renamed 2)" where that is taken). Your recipes' steps and saved commands that named a renamed role by its exact name name the new one; past chats keep the names they used. A step or command that spells a renamed role another way ("docſ WRITER") now opens the role that kept the name. A KOLONİ with no such twins is not changed at all, and nothing is renamed where a recipe cannot be read. Going back renames nothing back. |
+| 0211 | A new table keeps each read outside the project that Full auto's judge let through, for **Decided for you**. Nothing of yours is changed. Going back drops the table: those rows leave Decided for you. |
+| 0212 | Messages get a `typed` field: where KOLONİ wrote a message around your words (Fix it on held work, an approved plan's work), your words alone - what the fix rounds read as your request. Messages from before have none. Going back drops it. |
 
 ### 0.1.11
 

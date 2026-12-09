@@ -20,9 +20,8 @@ KOLONİ asks it in one request - your message, and each candidate's change under
 agent's or model's name - and it answers with a score from 0 to 100, a reason and what is still
 missing for each. No agent opens it: not by naming it in a message, a recipe step or a team. Its
 instructions on its panel are your guidance on what matters when it compares; KOLONİ puts them in its
-own request, and the form of the answer stays KOLONİ's. With no model of its own it will be asked on
-Settings' **Judge model**. It arrives with the pick's judge in a later part of this release; until
-then the role is only listed. A role already named Judge (in any case) - yours or one an agent
+own request, and the form of the answer stays KOLONİ's. Nothing asks it yet: for now the role is only
+listed, and who goes on among candidates is still decided by the score. A role already named Judge (in any case) - yours or one an agent
 made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
 asks the built-in one. No role of yours or an agent's can be given a name that ends like that,
 "(built-in)" or "(built-in 2)": that ending is KOLONİ's own.

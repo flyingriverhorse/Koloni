@@ -30,12 +30,13 @@ way, and where that ends.
   search's pattern, your words and the agent's earlier tool calls - never the file, nor why the agent
   wants it. Secrets by name, your credential folders, KOLONİ's own and the system's places stay never
   opened; a change outside, where programs keep their data (dot-folders in your home, `AppData`,
-  `~/Library`, `~/.config`, …), another user's home, another project's `.koloni/`, a file holding a key,
-  a folder too wide to judge and a turn nobody watches stay cards
+  `~/Library`, `~/.config`, …), another user's home, another project's `.koloni/`, the working copies
+  KOLONİ makes in your user-data folder, a file holding a key, a folder too wide to judge and a turn
+  nobody watches stay cards
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
   read outside, Check what I said first, the Orchestrator's answer for you on a card and the
-  candidates' judge read an answer only where it is the JSON object alone: one an answer quotes -
-  planted in a path, a command or a diff - is no verdict.
+  candidates' judge (not used yet) read an answer only where it is the JSON object alone: one an answer
+  quotes - planted in a path, a command or a diff - is no verdict.
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.
 
@@ -238,11 +239,11 @@ of these is a wall: a script in the job reaches your repository as you could. Se
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
   KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent.
 - Files outside the project ask on a **Read outside the project?** card. Since 0.1.12, at **Full auto**
-  a read there (a file read, a folder listed or searched) goes to
+  in a chat you watch, a read there (a file read, a folder listed or searched) goes to
   [Full auto's judge](../use/permissions.md#a-read-outside-the-project) instead: its "fine" reads with
   no card, listed under Decided for you; its "risky", or no answer, is the card. A change there, a
   command run there, where programs keep their data, another user's home, another project's
-  `.koloni/`, a file that holds a key, a folder too wide to judge (a home folder or one right in it, a
+  `.koloni/`, the working copies KOLONİ makes in your user-data folder, a file that holds a key, a folder too wide to judge (a home folder or one right in it, a
   drive's root or one right in it, what holds the project) and a CLI's settings stay cards at every
   level; the places above stay never opened.
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
