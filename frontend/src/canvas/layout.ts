@@ -1028,9 +1028,20 @@ export function laneLine(s: Rect, t: Rect, door: boolean, boxes: Rect[]): Point[
   const from = door ? { x: s.x, y: s.y + 38, width: 0, height: 0 } : s
   const sides: Side[] | undefined = door ? ['right'] : undefined
   return (
-    route(from, t, others, PORT, out ? ['foot'] : sides, into ? ['top'] : undefined) ??
+    route(from, t, others, PORT, out ? ['foot'] : sides, wayIn(s, t, others, into)) ??
     route(from, t, others, PORT, sides)
   )
+}
+
+/**
+ * Where a frame's line routed round comes into `t`: one under another card of its column (a round's candidates past its first
+ * row) by its side, from the gap down the row - its top is under the card over it, whose own line leaves from below (the
+ * review's four candidates, 9 Dec); one `beside` another in its row from above; else any side.
+ */
+function wayIn(s: Rect, t: Rect, others: Rect[], beside: boolean): Side[] | undefined {
+  if (stacked(s, t) && others.some(o => stacked(o, t) && o.y >= s.y + s.height && o.y + o.height <= t.y))
+    return ['left', 'right']
+  return beside ? ['top'] : undefined
 }
 
 export const same = (a: Point & Partial<Size>, b: Point & Partial<Size>) =>
@@ -1123,11 +1134,15 @@ type Search = { from: Rect; to: Rect; boxes: Box[]; gap: number; sides: Side[]; 
 
 /** `route`'s search: the lanes by `laneBy` with `middles` (and a leg along a box then costs a turn more), else `gap` out. */
 function search({ from, to, boxes, gap, sides, into, middles }: Search): Point[] | null {
-  const stub = (b: Rect, side: Side) => ({
-    x: port(b, side).x + OUT[side].x * gap,
-    y: port(b, side).y + OUT[side].y * gap,
-  })
   const all = [...boxes, from, to]
+  // (With `middles`, out of a side into a narrow strip only to its middle: 9 Dec, a candidate's foot 4 px over the frame's foot.)
+  const stub = (b: Rect, side: Side) => {
+    const p = port(b, side)
+    if (!middles) return { x: p.x + OUT[side].x * gap, y: p.y + OUT[side].y * gap }
+    const [before, after] = laneBy(b, all, gap, OUT[side].x ? 'x' : 'y')
+    const at = OUT[side].x + OUT[side].y > 0 ? after : before
+    return OUT[side].x ? { x: at, y: p.y } : { x: p.x, y: at }
+  }
   const free = (p: Point, q: Point) => !crosses({ x1: p.x, y1: p.y, x2: q.x, y2: q.y }, all)
   const starts = sides.filter(side => free(port(from, side), stub(from, side)))
   const ends = into.filter(side => free(stub(to, side), port(to, side)))

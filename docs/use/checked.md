@@ -1232,7 +1232,8 @@ frame's last part - inside it, right of the recipe's steps; the Orchestrator's l
 frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
 worked - each candidate of an Evolve's last round, each agent of a step at once; not one that failed
 or was stopped -, the arrows joined on one line before the box, one with another beside it leaving
-from below the row, none along the frame's foot where its done line is written; dragged out of the
+from below the row, none along the frame's foot where its done line is written (the round's own line
+comes into a candidate under another at its side, from the gap down the row); dragged out of the
 frame, the box keeps its arrows; and the line on to **Ready for you** leaves from the box once its Checked section
 is written or the turn is over (none while it is still checking); another team's frame in the turn
 goes into the box and on with it. Folded, a frame's own line stands for it. The frame keeps the recipe's own steps and its own loop (a Tester's

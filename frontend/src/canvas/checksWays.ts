@@ -18,13 +18,20 @@ function sideAt(r: Rect, p: Point): Side | null {
 }
 
 /**
- * The sides of a card the other lines of it leave or come in at: a line that goes round by its corners (`routed`) where it
- * meets the card; an approved plan's or the Scout's line its foot and top; one of two cards one over the other its foot and
- * top; any other, as React Flow draws it, its right side out and its left side in (drawn the other way to a card left of it).
+ * The sides of a card other lines come in at - several leaving by one side is how React Flow fans them (the review, 9 Dec: the
+ * Orchestrator's arrow went round over its own header) -, and an approved plan's or the Scout's line's end: a line that goes
+ * round by its corners (`routed`) where it meets the card; one of two cards one over the other at its top (or foot); any
+ * other, as React Flow draws it, at its left side (its right, from a card right of it).
  */
-function takenSides(id: string, edges: GraphEdge[], rect: (id: string) => Rect, routed: Record<string, Way>) {
+function takenSides(
+  id: string,
+  edges: GraphEdge[],
+  rect: (id: string) => Rect,
+  routed: Record<string, Way>,
+  out = false,
+) {
   const taken = new Set<Side | null>()
-  for (const e of edges.filter(f => (f.source === id || f.target === id) && !f.shared)) {
+  for (const e of edges.filter(f => (f.target === id || (f.source === id && (out || f.plan))) && !f.shared)) {
     const way = routed[e.id]
     if (way) taken.add(sideAt(rect(id), way.source === id ? way.points[0] : way.points[way.points.length - 1]))
     else taken.add(defaultSide(e, id === e.source, rect))
@@ -68,13 +75,16 @@ export function checksInWays(
   const t = rect(box.id)
   const centre = (r: Rect) => [r.x + r.width / 2, r.y + r.height / 2]
   const far = (id: string) => Math.hypot(centre(rect(id))[0] - centre(t)[0], centre(rect(id))[1] - centre(t)[1])
+  // (Every line into the box shares its sides - a frame's own too: the review's two frames.)
+  // shortcut: a box whose every side another line meets gets no way (null): none such is drawn today; let them share then.
   const free = SIDES.filter(
     side =>
       !takenSides(
         box.id,
-        edges.filter(e => !into.includes(e)),
+        edges.filter(e => e.target !== box.id),
         rect,
         routed,
+        true,
       ).has(side),
   )
   let side: Side | null = null
