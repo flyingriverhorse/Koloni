@@ -96,7 +96,10 @@ def test_a_call_for_one_candidate_too_many_is_not_on_the_card_nor_in_the_note(
         (t["status"], t["result"]) for t in snap["tool_calls"]
     ]
     question = asked(snap)["question"]
-    assert "Coder 2 (Local): 3 · Coder (Local): 1. Which candidate's work goes on?" in question
+    assert (
+        "Coder 2 (Local): 3 - 1 file, +1 −0 · Coder (Local): 1 - 1 file, +1 −0. Which candidate's work goes on?"
+        in (question)
+    )
     assert not [one for one in REFUSAL if one in question], question
     answer(client, asked(snap), "Coder 2")
     snap = until(

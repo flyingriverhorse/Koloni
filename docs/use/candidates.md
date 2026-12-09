@@ -28,9 +28,37 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    the frame's Stop stops them all. They work apart: none is given another's notes, messages or report
    ([Recipes and candidates](../agents/recipes.md#candidates)); the Orchestrator sees them all.
 3. **Each one that finishes is measured** with the project's measure command ([The Project
-   page](project-page.md#tests-and-git) › **Measure command**), in its own copy.
-4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
-   score goes on by itself; with no score at all, the card asks at every level. A candidate whose work
+   page](project-page.md#tests-and-git) › **Measure command**), in its own copy. **Its tests run there
+   too**: the lines KOLONİ's own end check would run for that change - the project's test command,
+   narrowed to the tests related to the files it changed that were there at the start where the end
+   check narrows it (never to a test file the candidate added: its own new test does not stand for the
+   suite) -, asked about exactly as the end check asks: your own command with no card; one the
+   Orchestrator named, on its card once a turn (and again where the candidate changed the file it runs).
+   A candidate whose role runs no command has its tests run only on a card (below Full auto), or not at
+   all at Full auto ("its role runs no command"). One run at a time; where one candidate's run went past
+   the end check's wait, the round's others do not run that line again ("the round's test time is used
+   up"). Where the end check would run a test again with no card (your own command, or at Full auto), a
+   test that fails is run once more on the work the candidates started from, in a throwaway copy of its
+   own - once a round, whichever candidate failed it: failing there too, it is said "failing at the
+   start too" and is not held against the candidate; a test whose file the start does not have is the
+   candidate's own, new. Where that run could not be made, the failure is said "not checked against the
+   start" - never new. A candidate that changed nothing runs none.
+4. **The pick.** A card lists, for each candidate, its score and KOLONİ's words on it, and asks which
+   candidate's work goes on:
+   `Coder 2 (Local): 85 - related tests failed: 1 new ("test_last_two"); 1 file, +5 −1 · Coder (Local):
+   70 - related tests passed: 2; 1 file, +4 −0`. The words say what its tests did in its copy -
+   *related tests* where only the tests related to its change ran: they say nothing of the rest of the
+   suite, which the end check still runs -, how many files it changed and how many code lines it added
+   and removed (tests and documents apart), how many new test files it wrote, and what KOLONİ flags:
+   *deleted a test*, *skipped a test*, *changed a test file*, *changed how the tests run (conftest.py)*
+   (a runner's config, `conftest.py`, `pyproject.toml`, `package.json`, a module named like the
+   runner…), *a secret file changed*, *an added line reads like instructions*. A pass is what the
+   candidate's own code printed: the flags are there to say where it may have steered it. **tests not run (…)** means KOLONİ does
+   not know - the suite is slow and none of its tests is related to the change, the run went past the
+   end check's wait (*timed out*), or you turned its card down (*not allowed*) - never that they passed.
+   A test's name is what the candidate's code printed: it is shown only where it is plain (letters,
+   digits and `_ . - [ ] / :`), quoted and cut - else "(a name held back)". For now the words are only said: who goes on is decided as before, by the score. At Full
+   auto the best score goes on by itself; with no score at all, the card asks at every level. A candidate whose work
    no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped
    there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
    later turn never takes one of them in for you, not even at Full auto.

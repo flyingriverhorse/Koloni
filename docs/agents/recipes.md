@@ -235,8 +235,16 @@ A step cannot take one, and the tool says why, where:
 - for Candidates in a group, the group has one already, or goes on once the first branch is done.
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
-a command whose last line of output is a number from 0 to 100. A card then lists the scores and asks
-which candidate's work goes on. At Full auto the best score goes on by itself. A candidate's copy no pick
+a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the test
+lines its end check would run for that change, asked about as the end check asks (your own test command
+with no card; one the Orchestrator named, on its card once a turn), one run at a time; where that needs
+no card, a failure is run again on the work the round started from, and one that fails there too is not
+held against it. A card
+then lists, for each candidate, its score and KOLONİ's words on it - "Coder (Local): 70 - related tests
+passed: 2; 1 file, +4 −0" - and asks which candidate's work goes on. "tests not run (…)" is not known, never
+passed; flags such as *deleted a test* or *changed a test file* are said beside it (see
+[Candidates from the chat](../use/candidates.md#what-happens)). The words are only said for now: the
+score decides, as before. At Full auto the best score goes on by itself. A candidate's copy no pick
 brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
 [Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
 
@@ -247,8 +255,9 @@ an Evolve is given KOLONİ's round note (whose work went on, each candidate's sc
 of its report) and starts from the work kept - never the earlier round's own notes.
 
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
-only if it scores higher. The ready recipe **Evolve** works this way: three Coders try the job, each their
-own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
+only if it scores higher. Its note of each round, which the next round's candidates read, carries the
+same words: the pick's after its score, each other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
+their own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
 only, and its card says so.
 
 A recipe made before this opens the same way: a step of candidates shows its comb, and one that went

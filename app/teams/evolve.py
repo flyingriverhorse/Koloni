@@ -7,6 +7,7 @@ import re
 from pathlib import PurePosixPath
 
 from app.judge import injection
+from app.teams import candidates
 from app.teams.board import as_data
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
@@ -30,19 +31,25 @@ def table(
     scores: dict[str, float | None],
     why: dict[str, str | None],
     models: dict[str, str | None] | None = None,
+    evidence: dict[str, candidates.Evidence | None] | None = None,
 ) -> str:
     """The candidates' scores as a card says them, best first.
     For example "Coder 2: 85 · Coder: 70 · Coder 3: no score (no number)". `why` gives the reason a
     candidate has no score. With `models`, each name is followed by its model: "Coder 2
-    (gpt-luna): 85"."""
+    (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
+    2: 85 - tests passed: 4; 1 file, +3 −0"."""
 
     def shown(name: str) -> str:
         return f"{name} ({model})" if models and (model := models.get(name)) else name
 
+    def told(name: str) -> str:
+        words = candidates.said((evidence or {}).get(name))
+        return f" - {words}" if words else ""
+
     return " · ".join(
-        f"{shown(name)}: {score:g}"
+        f"{shown(name)}: {score:g}{told(name)}"
         if (score := scores[name]) is not None
-        else f"{shown(name)}: no score ({why.get(name) or 'none'})"
+        else f"{shown(name)}: no score ({why.get(name) or 'none'}){told(name)}"
         for name in best(scores)
     )
 
@@ -61,6 +68,7 @@ def measured(held: dict[str, dict], part: str, round_no: int) -> str | None:
             {one["name"]: one["score"] for one in mine},
             {one["name"]: one.get("why") for one in mine},
             {one["name"]: one.get("model") for one in mine},
+            {one["name"]: one.get("evidence") for one in mine},
         )
         or None
     )
@@ -77,6 +85,7 @@ def lessons(
     models: dict[str, str | None] | None = None,
     unopened: list[str] | None = None,
     again: bool = True,
+    evidence: dict[str, candidates.Evidence | None] | None = None,
 ) -> str:
     """KOLONİ's note of a round of candidates, for those after it.
     It says whose work went on and how it scored, and each other candidate's score and the first
@@ -88,7 +97,8 @@ def lessons(
     `models` gives each candidate's model, said with its name. `unopened` is KOLONİ's own line on
     each candidate that was never opened; each is added at the end. `again`: a next round runs
     (`recipe_run.goes_again`) - else it says only that the recipe goes on from the work kept (a
-    later step's loop back may still bring the step round)."""
+    later step's loop back may still bring the step round). `evidence`: KOLONİ's own words on each
+    (`candidates.said`) - the pick's after the head, each other's after its own line."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
@@ -96,6 +106,10 @@ def lessons(
     def scored(name: str) -> str:
         score = scores.get(name)
         return f"{score:g}" if score is not None else f"no score: {why.get(name) or 'none'}"
+
+    def told(name: str, how: str) -> str:
+        words = candidates.said((evidence or {}).get(name))
+        return how.format(words=words) if words else ""
 
     def first(name: str) -> str:
         # (Not a heading - "## Done" says nothing.)
@@ -134,9 +148,10 @@ def lessons(
             )
         )
     return (
-        f"{head} Lessons, in each one's own words:"
+        f"{head}{told(picked, ' KOLONİ on its work: {words}.') if kept is None else ''} Lessons, "
+        "in each one's own words:"
         + "".join(
-            f"\n- {on(name)} ({scored(name)}): {first(name)}"
+            f"\n- {on(name)} ({scored(name)}): {first(name)}{told(name, ' - KOLONİ: {words}')}"
             for name in best(scores)
             if name != picked or kept is not None
         )
