@@ -5,7 +5,7 @@ import type { Loop } from './checksLoop'
 import type { ChecksData } from './checksNode'
 import { deriveGraph, type TeamData } from './deriveGraph'
 import { foldGraph } from './foldGraph'
-import { COL_GAP, layoutGraph, NODE_H, NODE_W } from './layout'
+import { checksOutLine, COL_GAP, crosses, layoutGraph, NODE_H, NODE_W } from './layout'
 
 // tuval-kontrol-dongusu, the recipe case (the approved mockup checks-recipe-v1, the user's three live screens): in a recipe's
 // turn the frame keeps the recipe's own steps, left to right; KOLONİ's looks, and the Coders of its send-back rounds, are the
@@ -498,6 +498,11 @@ test('Checks at work: the lines into it, none out of it - nor the frame’s - ti
   expect(into(graph, 'checks:r')).toEqual(['agent:c3', 'agent:c4'])
   expect(into(graph, 'ready:r')).toEqual([])
   expect(graph.edges.find(e => e.target === 'checks:r')!.active).toBe(true)
+  // (A card asked meanwhile is not the checks' end; a turn stopped in them is: Ready for you follows.)
+  at.runs[0].status = 'waiting_approval'
+  expect(into(graphOf(at), 'ready:r')).toEqual([])
+  at.runs[0].status = 'cancelled'
+  expect(into(graphOf(at), 'ready:r')).toEqual(['checks:r'])
 })
 
 test('an old run’s frame with no passes on record: no line into Checks, the frame’s own to Ready for you, as before', () => {
@@ -506,6 +511,31 @@ test('an old run’s frame with no passes on record: no line into Checks, the fr
   const graph = graphOf(old)
   expect(into(graph, 'checks:r')).toEqual([])
   expect(into(graph, 'ready:r')).toEqual(['team:r:api'])
+})
+
+test('the line out of Checks to Ready for you passes under the frame’s card of what it shared - opened to all its rows - not through it', () => {
+  const state = evolve()
+  for (const name of ['spec', 'plan', 'notes', 'api', 'ui', 'db', 'ops'])
+    state.toolCalls.push(
+      toolCall(`w-${name}`, 'r', 'write_shared', 'succeeded', '{}', {
+        agent_id: 'c3',
+        result: `written: .koloni/shared/backend-api/${name}.md - every team reads it`,
+      }),
+    )
+  const card = 'shared:r:team:r:api'
+  const line = (opened: boolean) => {
+    const graph = foldGraph(deriveGraph(state), { [card]: opened })
+    const { positions, sizes } = layoutGraph(graph.nodes, graph.edges)
+    const rect = (id: string) => ({ ...positions[id], ...(sizes[id] ?? { width: NODE_W, height: NODE_H }) })
+    const [box, frame, shared, ready] = ['checks:r', 'team:r:api', card, 'ready:r'].map(rect)
+    return { points: checksOutLine(box, frame, shared, ready), boxes: [box, shared] }
+  }
+  // (Its first rows: clear of the box's middle - straight across, as a frame's line is drawn.)
+  expect(line(false).points).toBeNull()
+  const { points, boxes } = line(true)
+  expect(points).not.toBeNull()
+  for (const [a, b] of points!.slice(1).map((p, i) => [points![i], p]))
+    expect(crosses({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }, boxes), JSON.stringify([a, b])).toBe(false)
 })
 
 test('a folded frame: its Checks hidden in it, the line to Ready for you leaves the frame', () => {

@@ -1028,6 +1028,10 @@ test('B-101: a frame drawn from its roles has nothing to stop or finish, and no 
   expect(screen.queryByRole('button', { name: 'Stop Web app' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Finish Web app now' })).toBeNull()
   expect(readyDot()).toHaveClass('found-handle')
+  // (Nor one whose Checks box carries its line: `noOut`, set where it is drawn.)
+  cleanup()
+  draw(<TeamNode {...props('team:r:web', { ...data, noOut: true })} />)
+  expect(readyDot()).toHaveClass('found-handle')
 })
 
 test('each pair of agents that talked has a colour of its own, the same on every screen, none a team colour', () => {
