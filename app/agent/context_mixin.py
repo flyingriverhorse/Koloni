@@ -1658,9 +1658,7 @@ class ContextMixin:
             system += "\n\n" + notes
         if told := self._map_told(ctx):
             system += "\n\n" + told
-        if not (ctx.answering or ctx.discussion or ctx.run_id in self._sides) and (
-            self._checks_told(session, ctx)
-        ):
+        if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
             system += "\n\n" + self._proof_lead(ctx)  # (what the end gate checks)
         return system
 

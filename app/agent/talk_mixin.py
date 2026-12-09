@@ -300,7 +300,7 @@ class TalkMixin:
             # (No team's tools for KOLONİ's Reviewer: it reads, `_review_refuses`.)
             between = (
                 []
-                if ctx.run_id in self._sides or ctx.agent_id in (self._read_only_agents)
+                if ctx.agent_id in (self._read_only_agents)
                 else team_requests.schemas(self, session, ctx)
             )
         facts = self._who(ctx.run_id) if {"message_agent", "discuss"} & set(tools) else {}
