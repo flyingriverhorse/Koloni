@@ -952,7 +952,7 @@ class CandidatesMixin:
                 more = f"\n\n{left}"
         elif picks and word not in (None, "Stop"):
             self._pick_names[child.run_id] = picks  # (asked again)
-        return picks, more
+        return picks, more + candidates_pick.hold(self, child, word)
 
     def _candidates_beside(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict

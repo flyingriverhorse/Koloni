@@ -467,7 +467,9 @@ def _passed(one: Candidate) -> bool:
     """Its tests passed whole - not a narrowed run - and that counts: "passed" is said by a
     process in its own copy, so only while it is flagless."""
     found = one.evidence
-    return flagless(one) and found is not None and found["tests"] == "passed"
+    return (
+        flagless(one) and found is not None and found["tests"] == "passed" and not found["narrowed"]
+    )
 
 
 def judged(names: list[str]) -> dict[str, int]:

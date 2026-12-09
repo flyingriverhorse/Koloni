@@ -22,8 +22,9 @@ BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one pic
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
 # `state["picked"]` where the step goes on with none of the round picked (`advance` reads it).
 NO_PICK = "(none passed)"
-# KOLONİ's word at Full auto where none passed and nothing is left to go on with.
-NOTHING_IN = "Nothing goes in"
+# The word where none passed and nothing is left to go on with: KOLONİ's at Full auto, the user's
+# below it (beside Stop) - nothing goes in, the closest is held (`hold`).
+NOTHING_IN = "Take nothing in, hold the closest"
 ROUND_ON = (
     "None of the round passed KOLONİ's gate ({outs}): their copies are gone, and the work goes "
     "on as the recipe's copy holds it."
@@ -126,9 +127,8 @@ def _none_passed(
 ) -> tuple[str, list[str]] | None:
     """None passed the gate: the work kept from a round before goes on, or a next round starts
     from the recipe's copy as it is (no card at any level; the round's copies go: `settle`); else
-    below Full auto the card with Stop alone - nothing is taken in blind -, and at Full auto
-    nothing goes in: the row stops, and the one with the fewest new failures is held for the
-    user (`NOTHING_IN`, KOLONİ's word)."""
+    else a card: nothing is taken in blind - `NOTHING_IN` (KOLONİ's word at Full auto, no card),
+    or Stop (`hold`)."""
     top = state.get("kept_best", {}).get(state["at"])
     outs = "; ".join(candidates.outs(cands))
     if top is not None or (not unmeasured and recipe_run.goes_again(state, {})):
@@ -138,14 +138,11 @@ def _none_passed(
         _settling(runner)[run_id] = (here, None, ROUND_ON.format(outs=outs), "" if top else note)
         return None
     runner._pick_names[run_id] = {}
-    if not full:
-        return text, ["Stop"]
     kept = candidates.fewest(cands)
     agent = here[cands.index(kept)] if kept else None
     said = HELD.format(outs=outs, held=HELD_ONE.format(name=kept.name) if kept else "")
-    state["status"], state["why"] = recipe_run.STOPPED, said
-    _settling(runner)[run_id] = ([one for one in here if one != agent], agent, said, "")
-    return text, [NOTHING_IN]
+    runner.__dict__.setdefault("_pick_holding", {})[run_id] = (here, agent, said)
+    return text, [NOTHING_IN] if full else [NOTHING_IN, "Stop"]
 
 
 def settle(runner: "AgentRunner", child: "Ctx") -> str:
@@ -166,3 +163,30 @@ def settle(runner: "AgentRunner", child: "Ctx") -> str:
         with contextlib.suppress(ToolError):  # (a full notebook: the round goes on)
             runner._write_note(child.run_id, child.cid, None, note, koloni=True)
     return f" {said}"
+
+
+def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
+    """The word at a card where none passed (`_pick_taken`): at `NOTHING_IN` nothing goes in - the
+    row stops, the one with the fewest new failures is held for the user (`_set_aside`) and the
+    others' copies go; what its opener is told ("" at any other word: Stop keeps them all, as
+    a stopped pick always did)."""
+    here, agent, said = runner.__dict__.get("_pick_holding", {}).pop(child.run_id, ([], None, ""))
+    if word != NOTHING_IN or not said:
+        return ""
+
+    def stopped(_row, _team, _lead, state: dict) -> bool:
+        if recipe_run.entry_of(state, child.agent_id) is None:
+            return False
+        state["status"], state["why"] = recipe_run.STOPPED, said
+        return True
+
+    runner._change_rows(child.cid, child.run_id, stopped)
+    runner._round_scores.pop(child.run_id, None)  # (no `_pick` reads it)
+    if agent is not None:
+        runner._seeded.pop(agent, None)
+        runner._set_aside(agent, said)
+    for one in here:
+        if one != agent:
+            runner._seeded.pop(one, None)
+            runner._drop_copy(one)
+    return f"\n\n{said}."
