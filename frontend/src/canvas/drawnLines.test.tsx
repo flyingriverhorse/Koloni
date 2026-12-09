@@ -5,6 +5,7 @@ import { foldGraph } from './foldGraph'
 import { checksInWays, footOf } from './checksWays'
 import { crosses, frameLine, layoutGraph, NODE_H, NODE_W, TEAM_FOOT, wallsOf } from './layout'
 import {
+  candidates,
   column,
   drawScene,
   type Drawn,
@@ -15,6 +16,7 @@ import {
   quality,
   qualityDone,
   threeCandidates,
+  twoFrames,
   underCards,
 } from './scenes.fixtures'
 
@@ -129,12 +131,15 @@ test('a turn with no recipe: Checks is joined to whose work it checked, and show
 const cornersOf = (d: string) => [...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])])
 
 /**
- * The lines into Checks: those that start at a dot another line of their card already uses - where the Orchestrator's arrow
- * ends, where a round's line comes in -, and whether they all come in on one last leg.
+ * The lines into Checks: those that start at a dot where another line comes in - the Orchestrator's arrow, a round's line - or
+ * where the Scout's starts (several leaving one dot is how React Flow fans them: 9 Dec), and whether they all come in on one
+ * last leg.
  */
 function intoChecks({ edges }: Drawn) {
   const into = edges.filter(e => e.target === 'checks:r')
-  const ends = edges.filter(e => e.target !== 'checks:r').flatMap(e => [cornersOf(e.d)[0], cornersOf(e.d).at(-1)!])
+  const ends = edges
+    .filter(e => e.target !== 'checks:r')
+    .flatMap(e => [cornersOf(e.d).at(-1)!, ...(/edge-straight/.test(e.cls) ? [cornersOf(e.d)[0]] : [])])
   const shared = (p: number[]) => ends.some(q => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1)
   // (The same last corner, come to the same way: on one leg in, one line over the other.)
   const legIn = (c: number[][]) => [
@@ -154,6 +159,9 @@ test('the review (9 Dec): no line into Checks leaves by a dot another line of it
   for (const [name, state, lines] of [
     ['Evolve', evolved(), 2],
     ['three candidates', threeCandidates(), 3],
+    ['four candidates', candidates(4), 4],
+    ['five candidates', candidates(5), 5],
+    ['two frames, the first frame’s own line in too', twoFrames(), 3],
     ['four writers in a column', column(), 4],
     ['a helper of the Docs writer', helper(), 1],
     ['the Orchestrator and a Docs writer both changed files', plain(true, true), 2],
@@ -357,4 +365,59 @@ test('the review (9 Dec): the lanes down a narrow strip move no frame line to an
     for (const [k, [x, y]] of now.entries())
       expect(Math.abs(x - base[k][0]) + Math.abs(y - base[k][1]), `${scene}: ${id} at ${k}`).toBeLessThanOrEqual(12)
   }
+})
+
+/**
+ * Two lines that run side by side closer than half a gap for longer than a gap - read as one line (the review, 9 Dec: a round's
+ * line down the gap 2 px beside a candidate's line up it) -, but a fork out of one card or a join into one.
+ */
+function sideBySide({ edges }: Drawn): string[] {
+  const legs = (d: string) =>
+    cornersOf(d)
+      .slice(1)
+      .map((q, k, all) => [k ? all[k - 1] : cornersOf(d)[0], q])
+      .filter(([p, q]) => p[0] === q[0] || p[1] === q[1])
+  const near = (a: number[][], b: number[][]) => {
+    const flat = a[0][1] === a[1][1]
+    if (flat !== (b[0][1] === b[1][1])) return false
+    const [i, j] = flat ? [0, 1] : [1, 0]
+    const over =
+      Math.min(Math.max(a[0][i], a[1][i]), Math.max(b[0][i], b[1][i])) -
+      Math.max(Math.min(a[0][i], a[1][i]), Math.min(b[0][i], b[1][i]))
+    return Math.abs(a[0][j] - b[0][j]) < 6 && over > 12
+  }
+  return edges.flatMap((e, k) =>
+    edges
+      .slice(k + 1)
+      .filter(f => f.source !== e.source && f.target !== e.target)
+      .filter(f => legs(e.d).some(a => legs(f.d).some(b => near(a, b))))
+      .map(f => `${e.id} beside ${f.id}`),
+  )
+}
+
+test('the review (9 Dec): three, four and five candidates - no two lines read as one, none along the frame’s foot', async () => {
+  for (const n of [3, 4, 5]) {
+    const drawn = await drawScene(candidates(n))
+    expect(sideBySide(drawn), `${n} candidates`).toEqual([])
+    const frame = drawn.nodes.find(one => one.kind === 'team')!
+    const foot = frame.y + frame.height - TEAM_FOOT
+    const low = drawn.edges.filter(e =>
+      cornersOf(e.d).some(([x, y]) => x > frame.x && x < frame.x + frame.width && y > foot - 6),
+    )
+    expect(
+      low.map(e => e.id),
+      `${n} candidates`,
+    ).toEqual([])
+    cleanup()
+    vi.restoreAllMocks()
+  }
+})
+
+test('the review (9 Dec): the Orchestrator’s own arrow into Checks leaves by its right with its spawn lines, not round over its header', async () => {
+  const { nodes, edges } = await drawScene(plain(true, true))
+  const top = Math.min(...nodes.map(n => n.y))
+  const line = edges.find(e => e.id === 'agent:r>checks:r')!
+  expect(Math.min(...cornersOf(line.d).map(([, y]) => y))).toBeGreaterThanOrEqual(top)
+  const lead = nodes.find(n => n.id === 'agent:r')!
+  expect(cornersOf(line.d)[0]).toEqual([lead.x + lead.width, lead.y + lead.height / 2])
 })

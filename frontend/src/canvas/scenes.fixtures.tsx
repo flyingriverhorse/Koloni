@@ -235,17 +235,37 @@ export function qualityDone() {
   }
 }
 
-/** Evolve's default: three candidates a round (the last round's third under the first two). */
-export function threeCandidates() {
+/** Evolve with `n` candidates in its last round (Evolve's default three: the third under the first two), two to a row. */
+export function candidates(n = 3) {
   const state = evolved()
   const web = structuredClone(state.conversation.teams[0])
-  web.state.agents.push('c5')
-  web.state.passes[1].agents.push('c5')
+  const more = Array.from({ length: n - 2 }, (_, i) => `c${i + 5}`)
+  web.state.agents.push(...more)
+  web.state.passes[1].agents.push(...more)
   return {
     ...state,
     conversation: { ...state.conversation, teams: [web] },
     runs: over({ teams: [web] }),
-    agents: [...state.agents, sub('c5', 'Coder 5')],
+    agents: [...state.agents, ...more.map((id, i) => sub(id, `Coder ${i + 5}`))],
+  }
+}
+export const threeCandidates = () => candidates(3)
+
+/** Two teams' frames in one turn (the review's): Web app's Evolve, then API's two Coders at once, both into one Checks. */
+export function twoFrames() {
+  const state = evolved()
+  const web = state.conversation.teams[0]
+  const api = structuredClone(web)
+  api.team_id = 'api'
+  api.state.team = 'API'
+  api.state.agents = ['a1', 'a2']
+  api.state.passes = [{ part: 'build', agents: ['a1', 'a2'] }]
+  api.state.steps = [{ ...web.state.steps[0], round: 0, group: true }, web.state.steps[1]]
+  return {
+    ...state,
+    conversation: { ...state.conversation, teams: [web, api] },
+    runs: over({ teams: [web, api] }),
+    agents: [...state.agents, sub('a1', 'Coder A'), sub('a2', 'Coder B')],
   }
 }
 
