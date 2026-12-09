@@ -9,15 +9,20 @@ stand-in's `cancel`)."""
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from app.agent import AgentRunner, asks_open
+from app.agent.words import UNFINISHED
 from app.config import load_settings
+from app.db.judge_models import JudgedRead
 from app.db.models import Agent, Conversation, Message, Project, Question, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.llm.model_native import CodexNativeClient
+from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
@@ -34,6 +39,7 @@ from tests.test_parallel import now_snap, until
 from tests.test_recipe_run_scenarios import made, own_test
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
+from tests.test_session_agent import FAKE as FAKE_SESSION
 from tests.test_session_agent import session_app as session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 from tests.test_spawn import begin, role_id
@@ -284,8 +290,10 @@ def test_a_folder_codex_asked_for_and_left_open_waits_the_same(
     project_dir,
     tmp_path,
 ):
-    outside = tmp_path / "data"
-    outside.mkdir()
+    # (Not right in tmp_path: the tests' home is tmp_path/home, so a folder beside it reads as
+    # another user's home - too wide to ask for, as `outside_read.too_wide` has it since 0.1.12.)
+    outside = tmp_path / "work" / "data"
+    outside.mkdir(parents=True)
     asked = {"path": str(outside), "access": "read", "why": "the measurements are there"}
     client, provider, runs, go = codex_left_it_open(native_app, tmp_path, "ask_folder", asked)
     cid, run_id = native_start(client, project_dir, provider)
@@ -418,20 +426,26 @@ def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
     told,
 ):
     # Live (gpt-6.1-sol): read_file of a file outside the project waited on its card; 506 s on
-    # Codex gave the call up and ended its turn, and the card was gone.
-    outside = tmp_path / "outside0112"
-    outside.mkdir()
+    # Codex gave the call up and ended its turn, and the card was gone. (Its turn ends here once the
+    # card is up, as there: a read still on its way to its card is closed as any read is.)
+    outside = tmp_path / "work" / "outside0112"  # (a plain place: not beside the tests' home)
+    outside.mkdir(parents=True)
     (outside / "secret-notes.txt").write_text("the euro sign, said once\n", encoding="utf-8")
     path = str(outside / "secret-notes.txt")
-    runs = tmp_path / "runs.log"
+    runs, card_up = tmp_path / "runs.log", tmp_path / "card-up"
     client, provider, _default = session_app(
-        [{"send": "read_file", "args": {"path": path}}, {"say": "Waiting for the read."}],
+        [
+            {"send": "read_file", "args": {"path": path}},
+            {"wait_for": str(card_up)},
+            {"say": "Waiting for the read."},
+        ],
         later_script=[{"say": "Copied it."}],
         later_when="after your CLI had let go of it",
         runs=str(runs),
     )
     cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
     snap = until(client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["outside_folder"])
+    card_up.touch()
     runner = client.app.state.runner
     until(client, cid, lambda s: runner._out.get(s["agents"][0]["id"]), timeout=30)
     snap = now_snap(client, cid)
@@ -846,3 +860,78 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
 
 def agents(snap):
     return [(a["name"], a["status"]) for a in snap["agents"]]
+
+
+@pytest.mark.judge
+def test_a_read_its_cli_lets_go_of_while_the_judge_looks_is_closed_and_the_judge_cut(
+    settings_env,
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+):
+    # At Full auto a plain read outside is the judge's, not a card (0.1.12). Let go of while the
+    # judge looks, it waits on no user: closed as any read is - the judge's request cut with it,
+    # nothing kept for Decided for you, no card, nothing handed on.
+    home = tmp_path / "Users" / "me"  # (a home of the test's own: the place is a plain one)
+    home.mkdir(parents=True)
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    other = tmp_path / "work" / "other"
+    other.mkdir(parents=True)
+    (other / "notes.md").write_text("outside notes\n", encoding="utf-8")
+    looking, cut, lets_go = [], [], tmp_path / "lets-go"
+
+    async def the_judge_looks(_on_delta):
+        looking.append(True)
+        try:
+            await asyncio.Event().wait()  # (it never answers: the read is let go of meanwhile)
+        except asyncio.CancelledError:
+            cut.append(True)
+            raise
+
+    plan, runs = tmp_path / "plan.json", tmp_path / "runs.log"
+    script = [
+        {"send": "read_file", "args": {"path": str(other / "notes.md")}},
+        {"wait_for": str(lets_go)},
+        {"say": "Waiting for the read."},
+    ]
+    plan.write_text(
+        json.dumps({"record": str(tmp_path / "r.json"), "script": script, "runs": str(runs)}),
+        encoding="utf-8",
+    )
+    judge = ScriptedModel([the_judge_looks], model_id="quick")
+    cli = ClaudeSessionClient(launcher=FAKE_SESSION, timeout=30, env={"FAKE_CLI_PLAN": str(plan)})
+    app = create_app(
+        load_settings(settings_env),
+        model=ScriptedModel([]),
+        clients={"Session": cli, "Fast": judge},
+    )
+    with TestClient(app, base_url=OWN["Origin"]) as client:
+        fast = {
+            "name": "Fast",
+            "kind": "openai_compat",
+            "base_url": "http://127.0.0.1:9/v1",
+            "for_agents": True,
+            "default_model": "quick",
+            "models": [{"name": "quick", "tier": "fast"}],
+        }
+        assert client.post("/api/providers", json=fast, headers=OWN).status_code == 201
+        provider = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+        cid, run_id = session_start(client, project_dir, provider.json())
+        until(client, cid, lambda s: looking, timeout=30)
+        lets_go.touch()
+        snap = wait_run(client, cid, run_id)
+        with client.app.state.session_factory() as session:
+            kept = list(session.scalars(select(JudgedRead)))
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert cut == [True] and kept == []
+    (call,) = snap["tool_calls"]
+    assert (call["name"], call["status"], call["result"]) == (
+        "read_file",
+        "interrupted",
+        UNFINISHED,
+    )
+    assert call["outside_folder"] is None and lines(snap) == [] and not asks_open._LATER
+    assert runs.read_text().split() == ["script"]
