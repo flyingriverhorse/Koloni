@@ -412,6 +412,106 @@ test('R1: two recipe frames - KOLONİ checks once at the end: one box, each fram
       .map(e => e.source)
       .sort(),
   ).toEqual(['agent:w1', 'team:r:api'])
+  // (Out of the box to Ready for you, in place of its frame's own line; the other frame keeps its line.)
+  expect(into(graph, 'ready:r')).toEqual(['checks:r', 'team:r:api'])
+})
+
+/** What lines go into a node, by their source, in no order. */
+const into = (graph: ReturnType<typeof graphOf>, id: string) =>
+  graph.edges
+    .filter(e => e.target === id)
+    .map(e => e.source)
+    .sort()
+
+/** The live look's Evolve (2 rounds, two candidates a round), at its end: KOLONİ's checks passed, no look. */
+function evolve() {
+  const steps = [step('build', 'Try it', 'done'), step('end', 'You', 'next')]
+  const parts = ['c1', 'c2', 'c3', 'c4'].map((id, n) =>
+    opened(id, 'Coder', n ? `Coder ${n + 1}` : 'Coder', n + 1, false),
+  )
+  const passes = [
+    { part: 'build', agents: ['c1', 'c2'] },
+    { part: 'build', agents: ['c3', 'c4'] },
+  ]
+  const rows = [row('passed', 'Tests passed: python -m pytest -q - 4 passed')]
+  return turn(parts, [5], team(['c1', 'c2', 'c3', 'c4'], passes, steps), rows, [pass(1)])
+}
+
+test('the Checks box is joined to what it checked - both candidates of the last round, not the first - and on to Ready for you', () => {
+  const graph = graphOf(evolve())
+  expect(into(graph, 'checks:r')).toEqual(['agent:c3', 'agent:c4'])
+  expect(into(graph, 'ready:r')).toEqual(['checks:r'])
+  expect(graph.edges.some(e => e.source === 'checks:r' && e.target !== 'ready:r')).toBe(false)
+})
+
+test('into Checks: the one agent of a plain last step, every member of a last step at once', () => {
+  expect(into(graphOf(ownLoop()), 'checks:r')).toEqual(['agent:t2'])
+  expect(into(graphOf(ownLoop()), 'ready:r')).toEqual(['checks:r'])
+  const steps = [step('build', 'Build', 'done'), { ...step('reviews', 'Reviews', 'done'), group: true }, STEPS[2]]
+  const parts = [
+    opened('c1', 'Coder', 'Coder', 1, false),
+    ...['rv', 'sc', 'ts'].map((id, n) => opened(id, id, id, n + 2, false)),
+  ]
+  const passes = [
+    { part: 'build', agents: ['c1'] },
+    { part: 'reviews', agents: ['rv', 'sc', 'ts'] },
+  ]
+  const graph = graphOf(turn(parts, [5], team(['c1', 'rv', 'sc', 'ts'], passes, steps), [], [pass(1)]))
+  expect(into(graph, 'checks:r')).toEqual(['agent:rv', 'agent:sc', 'agent:ts'])
+  expect(into(graph, 'ready:r')).toEqual(['checks:r'])
+})
+
+test('into Checks: no line from a candidate stopped before it worked', () => {
+  const state = evolve()
+  Object.assign(
+    state.agents.find(a => a.id === 'c4')!,
+    { status: 'cancelled', started_at: null },
+  )
+  expect(into(graphOf(state), 'checks:r')).toEqual(['agent:c3'])
+})
+
+test('no Checks drawn - none ran, or the turn is still at its steps -: the frame’s own line to Ready for you stays', () => {
+  const none = evolve()
+  none.messages = []
+  none.toolCalls = none.toolCalls.filter(c => !c.provider_call_id.startsWith('koloni_proof_'))
+  const graph = graphOf(none)
+  expect(graph.nodes.some(n => n.kind === 'checks')).toBe(false)
+  expect(into(graph, 'ready:r')).toEqual(['team:r:api'])
+  none.runs[0].status = 'running'
+  none.runs[0].teams![0].state!.status = 'running'
+  expect(into(graphOf(none), 'ready:r')).toEqual(['team:r:api'])
+})
+
+test('Checks at work: the lines into it, none out of it - nor the frame’s - till its Checked section is written', () => {
+  const at = evolve()
+  at.messages = []
+  at.runs[0].status = 'running'
+  at.runs[0].teams![0].state!.status = 'running'
+  at.toolCalls = [
+    ...at.toolCalls.filter(c => !c.provider_call_id.startsWith('koloni_proof_')),
+    toolCall('p0', 'r', 'run_command', 'running', '{"command":"python -m pytest -q"}', {
+      seq: 5,
+      provider_call_id: 'koloni_proof_p0',
+    }),
+  ]
+  const graph = graphOf(at)
+  expect(into(graph, 'checks:r')).toEqual(['agent:c3', 'agent:c4'])
+  expect(into(graph, 'ready:r')).toEqual([])
+  expect(graph.edges.find(e => e.target === 'checks:r')!.active).toBe(true)
+})
+
+test('an old run’s frame with no passes on record: no line into Checks, the frame’s own to Ready for you, as before', () => {
+  const old = evolve()
+  old.runs[0].teams![0].state!.passes = []
+  const graph = graphOf(old)
+  expect(into(graph, 'checks:r')).toEqual([])
+  expect(into(graph, 'ready:r')).toEqual(['team:r:api'])
+})
+
+test('a folded frame: its Checks hidden in it, the line to Ready for you leaves the frame', () => {
+  const graph = foldGraph(deriveGraph(evolve()), { 'team:r:api': false })
+  expect(graph.nodes.some(n => n.kind === 'checks')).toBe(false)
+  expect(into(graph, 'ready:r')).toEqual(['team:r:api'])
 })
 
 test('layout: the box is the frame’s last part - right of its last step, inside it, clear of its edges and of every other node', () => {
