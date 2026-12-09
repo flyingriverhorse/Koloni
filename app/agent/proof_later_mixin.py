@@ -1,7 +1,7 @@
 """The end check's test runs that do not hold the chat on the whole suite - `ProofLaterMixin`. At
 the end of a watched turn the tests related to the changed files run first (`proof_related`): the
 answer waits for those, and a failure goes back to the agent like any failed check. Then the
-whole suite starts. The answer waits for it too where its last whole run by KOLONİ in the project
+whole suite starts. The answer waits for it too where its last whole run on record in the project
 took at most SHORT_SUITE_SECONDS (`last_whole_took`): a short suite is the answer's check, and a
 failure goes back like any other. Else - or where it runs longer this time - it goes on after the
 answer, as a pull request's CI does: its row under the report (Checked) says "Full tests running"
@@ -43,7 +43,7 @@ log = logging.getLogger(__name__)
 # is said and sent back; one still running goes on after the answer. (After related tests that
 # passed, none - they were the answer's check - unless the suite is known short: below.)
 DETACH_SECONDS = 60
-# A whole suite whose last whole run by KOLONİ in the project took at most this long is waited for
+# A whole suite whose last whole run on record in the project took at most this long is waited for
 # after related tests that passed - at most that and SHORT_MARGIN_SECONDS more: one slower this
 # time goes on after the answer as a long one does. (Live: a 6 s suite never waited for.)
 SHORT_SUITE_SECONDS = 30
@@ -75,14 +75,18 @@ def _future() -> asyncio.Future:
 
 def last_whole_took(session, project_id: str, command: str, cwd: str) -> float | None:
     """How long, in seconds, the newest ended run of `command` in folder `cwd` of the project took
-    that KOLONİ's own end check started (its call `PROOF_CALL…`, not run aside: never an agent's
-    run_command of the same line - and never the related tests, a line of their own) - a failure
-    counts as its time all the same. None: none on record, or the newest did not end by itself
-    (stopped, timed out, taken over by a newer run: its time says nothing of the suite's)."""
-    wanted = proof._folded(command)
-    for one in session.scalars(
-        select(Command)
-        .join(ToolCall, ToolCall.id == Command.tool_call_id)
+    that KOLONİ's own end check started (its call `PROOF_CALL…` - a model's own call id never
+    starts so, `model_client.provider_call_id` - not run aside; never the related tests, a line of
+    their own). Where KOLONİ has none of its own, the newest run of the line on the work by anyone
+    that started (an agent's run_command in a project's first turn), read as `proof.too_slow`
+    reads. A failure counts as its time all the same. None: none on record, or the newest did not
+    end by itself (stopped, timed out, taken over by a newer run: its time says nothing of the
+    suite's). A record planted by an agent does little: one that reads short costs at most
+    SHORT_SUITE_SECONDS + SHORT_MARGIN_SECONDS more wait, one that reads long is today's way."""
+    wanted, anyone = proof._folded(command), None
+    for one, call in session.execute(
+        select(Command, ToolCall.provider_call_id)
+        .outerjoin(ToolCall, ToolCall.id == Command.tool_call_id)
         .join(Run, Run.id == Command.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .where(
@@ -90,17 +94,24 @@ def last_whole_took(session, project_id: str, command: str, cwd: str) -> float |
             Command.cwd == cwd,
             Command.origin == "koloni",
             Command.ended_at.is_not(None),
-            ToolCall.provider_call_id.startswith(proof.PROOF_CALL, autoescape=True),
             ledger.on_the_work(),
         )
         .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
     ):
-        if proof._known_as(session, one) == wanted:  # (a coverage line: by what it was built from)
-            ended, started = one.ended_at, one.started_at
-            if one.status != "exited" or started is None or ended is None:
-                return None
-            return (ended - started).total_seconds()
-    return None
+        if proof._known_as(session, one) != wanted:  # (a coverage line: by what it was built from)
+            continue
+        if (call or "").startswith(proof.PROOF_CALL):
+            return _took(one)
+        if anyone is None and one.started_at is not None:
+            anyone = one
+    return None if anyone is None else _took(anyone)
+
+
+def _took(one: Command) -> float | None:
+    """How long a run took; None where it did not end by itself."""
+    if one.status != "exited" or one.started_at is None or one.ended_at is None:
+        return None
+    return (one.ended_at - one.started_at).total_seconds()
 
 
 def late_failed(command: str, ended: Row) -> str:
@@ -276,7 +287,7 @@ class ProofLaterMixin:
 
     def _short_until(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun) -> float:
         """When the answer stops waiting for a whole suite after related tests that passed
-        (`time.monotonic()`): where its last whole run by KOLONİ here took at most
+        (`time.monotonic()`): where its last whole run on record here took at most
         SHORT_SUITE_SECONDS (`last_whole_took`), that and SHORT_MARGIN_SECONDS from now - never
         past the pass's own wait (`held.until`); else now: it goes on after the answer at once."""
         project_id = self._project_id(ctx)
@@ -567,8 +578,7 @@ class ProofLaterMixin:
             try:
                 held.rows.extend(more)  # (its Checked section not yet written: there)
                 self._checked_update(check, made, ended, *more)
-                if ended["state"] == "failed":  # (stopped, taken over, timed out: not "failed")
-                    self._koloni_line(check.cid, check.run_id, late_failed(check.command, ended))
+                self._say_late(check, ended)
             except Exception as exc:  # (a row of KOLONİ's fails nothing)
                 log.warning("run %s: the tests gone on after it not said: %r", check.run_id, exc)
 
@@ -582,6 +592,35 @@ class ProofLaterMixin:
             reading = False
         if not reading:
             said([])  # (where it was said already, nothing again)
+
+    def _say_late(self: "AgentRunner", check: Check, ended: Row) -> None:
+        """KOLONİ's line in the chat for a suite gone on after the answer that failed
+        (`late_failed`; stopped, taken over or timed out is not "failed"), said once. While its
+        turn still runs, a later check of the pass may send work back and the next pass take the
+        suite up: then it waits for the turn's end, and is said only where the suite's row still
+        stands in the turn's Checked section."""
+        if ended["state"] != "failed":
+            return
+        line = late_failed(check.command, ended)
+        turn = self._tasks.get(check.run_id)
+        if turn is None or turn.done():
+            self._koloni_line(check.cid, check.run_id, line)
+            return
+
+        def over(_turn: asyncio.Future) -> None:
+            try:
+                with self._factory() as session:
+                    blocks = session.scalar(
+                        select(Message.blocks).where(
+                            Message.run_id == check.run_id, Message.role == "checked"
+                        )
+                    )
+                if ended in ((blocks or {}).get("rows") or []):  # (no later pass took it up)
+                    self._koloni_line(check.cid, check.run_id, line)
+            except Exception as exc:  # (a line of KOLONİ's fails nothing)
+                log.warning("run %s: the late failure not said: %r", check.run_id, exc)
+
+        turn.add_done_callback(over)
 
     def _green_later(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, ended: Row

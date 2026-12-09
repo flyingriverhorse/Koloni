@@ -395,9 +395,14 @@ opened, or the network), or never ends, for being slow or silent - a command at 
   related tests, a team branch's) wait at most 2 minutes, then say "another of KOLONİ's test runs held the
   machine past the wait". A run that waits for another in the same working copy waits as long, holding its
   own place.
-- **A short whole suite is known only from KOLONİ's own last run of it** in that folder of the project: in a
-  project's first turn, or after that run was stopped, timed out or replaced, the whole suite goes on after
-  the answer even where it takes a few seconds. Its failure is then said under the answer, not sent back.
+- **A short whole suite is known only from a run of it on record** in that folder of the project - KOLONİ's own
+  last one, else an agent's: with none (a project's first turn where no agent ran it), or where that run was
+  stopped, timed out or replaced, the whole suite goes on after the answer even where it takes a few seconds.
+  Its failure is then said under the answer, not sent back.
+- **A short whole suite the answer waits for that writes a file which steers later work** (`AGENTS.md`, a git
+  hook) asks **Keep it?** while the answer waits. Left unanswered past the 40 seconds, the suite goes on after
+  the answer with its card still up ("Full tests waiting for your answer on a file the tests wrote"), as one
+  without related tests does after its minute.
 - **Codex run Native**: one of its own commands that hangs holds its turn (above).
 - With Copilot as a session, how long Copilot waits for one of KOLONİ's tools is not measured: it may give up on a
   long command.

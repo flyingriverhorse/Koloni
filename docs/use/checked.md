@@ -30,7 +30,7 @@ How the section reads:
 
 ![The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it the folded line Not checked · 2 (it holds No review: a small change and Not checked: a test for the change switched off in Settings)](../images/checked-section.png)
 
-[![Proven finish: the Orchestrator's answer, the related tests, the whole suite after the answer, the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
+[![Proven finish: the Orchestrator's answer, the related tests, the whole suite (waited for where its last run took at most 30 s, else after the answer, a failure there said in the chat), the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
 
 *What KOLONİ checks at a turn's end, and where you set each part. ([full size](../diagrams/proven-finish.svg))*
 
@@ -1185,9 +1185,10 @@ itself, the end works like a pull request's CI:
    where it is known to be short: KOLONİ's own last whole run of the same command, in the same
    folder of the project, took at most **30 seconds** and ended by itself (pass or fail). The
    answer then waits up to 40 seconds for it, and a failure goes back to the Orchestrator as above.
-   A run of the same command by an agent, or one that was stopped, timed out or replaced by a
-   newer run, is no record. With no record (a project's first turn), or a longer one, it goes on
-   in the background at once. Without related tests the answer waits up to **1 minute** for
+   Where KOLONİ has no run of its own of that command there yet (a project's first turn), an
+   agent's own last run of it counts the same way. A run that was stopped, timed out or replaced
+   by a newer run is no record. With no record, or a longer one, it goes on in the background at
+   once. Without related tests the answer waits up to **1 minute** for
    it: one that ends by then is said, and a failure goes back as above. One that runs on goes on
    after the answer. So does a short suite that this time runs past its 40 seconds. The section
    says "Full tests running: `command` (2:14)", and the line over the message box says
@@ -1195,8 +1196,11 @@ itself, the end works like a pull request's CI:
    A failure then offers **Fix it**: nothing starts by itself. KOLONİ also says it once in the
    chat, under the answer: "The full tests finished after the answer and failed: \`python -m
    pytest\` - 65 passed, 17 failed. Nothing was sent back to fix: you decide (Fix it under
-   Checked)." The counts are the ones KOLONİ read from the run. There is no such line for a pass,
-   for a run you stopped, or for one a newer run replaced.
+   Checked)." The counts are the ones KOLONİ read from the run. The line comes once the turn's
+   end check is over. If another check of the turn sent work back meanwhile, the next round runs
+   the whole suite again and waits for it, and a failure there goes back to the Orchestrator: then
+   there is no line. There is no such line for a pass, for a run you stopped, or for one a newer
+   run replaced.
 
     If the related tests fail on the last round, the whole suite is not run: "Full tests not
     run: the related tests fail".
