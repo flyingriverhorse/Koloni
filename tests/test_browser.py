@@ -491,6 +491,27 @@ async def test_the_real_chrome_clicks_far_words_on_a_page_that_scrolls_smoothly(
 
 @REAL
 @pytest.mark.anyio
+async def test_the_real_chrome_scrolls_a_page_that_replaced_its_frames_and_timers(tmp_path):
+    """A page's own requestAnimationFrame that never calls back held the scroll's read till the
+    browser's 30 s limit, then failed it, though the window had moved: read in KOLONİ's world."""
+    page = tmp_path / "proj" / "noframes.html"
+    page.parent.mkdir()
+    page.write_text(
+        "<!doctype html><title>No frames</title><div style='height: 3000px'></div><script>"
+        "window.requestAnimationFrame = () => 0; window.setTimeout = () => 0</script>",
+        encoding="utf-8",
+    )
+    one = await _real(tmp_path)
+    try:
+        await one.open(page.resolve().as_uri())
+        said = await asyncio.wait_for(one.scroll(300), scaled(5))
+        assert said == "scrolled +300; the page is at y=300"
+    finally:
+        await one.close()
+
+
+@REAL
+@pytest.mark.anyio
 async def test_the_real_chrome_refuses_a_meta_refresh_to_an_outside_file_and_to_dot_env(tmp_path):
     """Security review 1: measured loading ~/.claude's credentials and .env before."""
     project = tmp_path / "proj"
