@@ -1199,3 +1199,37 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(page, 'recipe-evolve-attached')
   })
 })
+
+// --- 0.1.12, Candidates and Evolve from the chat (docs/use/candidates.md) -------------------------------------------------
+test.describe('Candidates from the chat (0.1.12)', () => {
+  test('the / menu offers candidates and evolve', async ({ page }) => {
+    // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
+    await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
+    await openFreshConversation(page, { leadWrites: false })
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await page.getByLabel('Message', { exact: true }).fill('/')
+    await expect(chat.getByRole('option', { name: /^\/candidates/ })).toBeVisible()
+    await expect(chat.getByRole('option', { name: /^\/evolve/ })).toBeVisible()
+    await picture(page, 'candidates-chat')
+  })
+
+  test('two candidates at work, and the pick card waiting', async ({ page }) => {
+    const cid = await openFreshConversation(page, { leadWrites: false })
+    const patched = await page.request.patch(`/api/conversations/${cid}`, {
+      data: { permission_mode: 'auto_edit' },
+      headers: OWN,
+    })
+    expect(patched.ok()).toBe(true)
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await page.getByLabel('Message', { exact: true }).fill('/candidates 2 try it, c1e')
+    await page.getByLabel('Message', { exact: true }).press('Enter')
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Which candidate' })
+    await expect(card).toBeVisible({ timeout: 40_000 })
+    await expect(page.locator('.react-flow__node-agent').filter({ hasText: /^Coder 2/ })).toHaveCount(1)
+    await settled(page)
+    await page.locator('.react-flow__controls-zoomin').click()
+    await settled(page)
+    await picture(page, 'candidates-pick')
+    rmSync(path.join(PROJECT_DIR, 'c1e.py'), { force: true })
+  })
+})
