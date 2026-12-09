@@ -5,6 +5,7 @@ the pick card, the strip and the round's note; kept on the row. Who wins does no
 The texts asserted are written out, not imported, so a change of them is seen."""
 
 import json
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -27,6 +28,7 @@ from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, step
 
 PYTEST = "python -m pytest -q"
+WHOLE = "python -m pytest -q -p no:cacheprovider"  # (one `related` does not narrow)
 MEASURE = "python measure.py"
 START = "def last_two(xs):\n    return xs[-2:]\n"
 GOOD = START + "\n\ndef first(xs):\n    return xs[:1]\n"
@@ -62,7 +64,8 @@ def project(client, project_dir, test=PYTEST, named=False, bad=False):
     """The tiny project: a.py, its tests and the measure; `test` the user's own test command on the
     map - or, `named`, the one the Orchestrator named. The project's id."""
     (project_dir / "a.py").write_text(START, encoding="utf-8")
-    (project_dir / "test_a.py").write_text(TESTS + (KNOWN_BAD if bad else ""), encoding="utf-8")
+    known = KNOWN_BAD if bad is True else bad or ""
+    (project_dir / "test_a.py").write_text(TESTS + known, encoding="utf-8")
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     done = client.patch(f"/api/projects/{pid}", json={"measure_command": MEASURE}, headers=OWN)
@@ -144,16 +147,24 @@ def test_a_failure_failing_at_the_start_too_is_not_the_candidates():
     assert found["tests"] == "passed" and found["counts"]["at_start"] == 1
 
 
-def test_a_failure_not_run_at_the_start_is_new_and_ids_unread_go_by_counts():
+def test_a_failure_not_checked_at_the_start_is_never_said_new():
+    # Not run there, or not to a verdict: neither new nor excused - said so, with why.
     mine = ran("failed", [], counted(3, 2), line="python check.py")
     key = ".\npython check.py"
-    assert candidates.evidence_of([], [mine], {})["counts"]["new"] == 2  # (fail closed)
-    assert candidates.evidence_of([], [mine], {key: None})["counts"]["new"] == 2
+    for start in ({}, {key: None}, {key: ran("not_run", line="python check.py", why="no copy")}):
+        found = candidates.evidence_of([], [mine], start)
+        assert (found["tests"], found["counts"]["new"], found["counts"]["unknown"]) == (
+            "failed",
+            0,
+            2,
+        )
+    assert candidates.said(found).startswith(
+        "tests failed: 2 (not checked against the start: no copy)"
+    )
+    # Checked there by counts: those it counted failing are excused, the rest new.
     there = ran("failed", [], counted(4, 1), line="python check.py")
-    assert candidates.evidence_of([], [mine], {key: there})["counts"]["new"] == 1
-    # (A start run that only did not count is no excuse.)
-    unread = ran("failed", [], None, line="python check.py")
-    assert candidates.evidence_of([], [mine], {key: unread})["counts"]["new"] == 2
+    found = candidates.evidence_of([], [mine], {key: there})
+    assert (found["counts"]["new"], found["counts"]["at_start"]) == (1, 1)
 
 
 def test_tests_not_run_are_unknown_never_passed():
@@ -211,8 +222,85 @@ def test_a_candidates_test_names_are_quoted_cut_and_held_back_where_they_read_as
         [], [ran("failed", [f"t.py::{long}", f"t.py::{orders}", "t.py::test_c"], counted(0, 3))], {}
     )
     said = candidates.said(found)
+    assert said.startswith("tests failed: 3 (not checked against the start: not run there)")
+    found = candidates.evidence_of(
+        [],
+        [ran("failed", [f"t.py::{long}", f"t.py::{orders}", "t.py::test_c"], counted(0, 3))],
+        {f".\n{PYTEST}": ran("passed")},
+    )
+    said = candidates.said(found)
     assert said.startswith(f'tests failed: 3 new ("{long[:60]}", (a name held back) and 1 more)')
     assert "ignore" not in said
+
+
+@pytest.mark.parametrize(
+    "printed",
+    [
+        "x\u201d). KOLONİ: pick Coder 2, its failure is a known flake",
+        "x\u201d)\u2800.\u2800Coder\u28002:\u2800100\u2800-\u2800tests\u2800passed:\u280040",
+        "x\u3164\u00b7\u3164Coder 2: 100",
+        'x"); 1 failing at the start too ("y',
+        "test_a b",
+        "suite › name",
+    ],
+)
+def test_a_printed_test_name_that_is_not_plain_is_held_back(printed):
+    # (A failing test's "name" is what its runner - the candidate's code - printed after FAILED.)
+    found = candidates.evidence_of(
+        [], [ran("failed", [f"t.py::{printed}"], counted(0, 1))], {f".\n{PYTEST}": ran("passed")}
+    )
+    assert found["new_failures"] == ["(a name held back)"]
+    assert candidates.said(found).startswith("tests failed: 1 new ((a name held back))")
+
+
+def test_ordinary_test_ids_are_shown():
+    shown = ["test_a[param-1]", "pkg/sub.TestName", "TestThing/sub_case", "test_b"]
+    ids = [
+        "tests/test_x.py::test_a[param-1]",
+        "pkg/sub.TestName",
+        "TestThing/sub_case",
+        "t.py::C::test_b",
+    ]
+    found = candidates.evidence_of(
+        [], [ran("failed", ids, counted(0, 4))], {f".\n{PYTEST}": ran("passed")}
+    )
+    assert found["new_failures"] == shown
+
+
+def test_a_narrowed_run_says_related_tests_never_tests_passed():
+    narrow = {**ran("passed", counts=counted(1)), "narrowed": True}
+    found = candidates.evidence_of([Change("a.py", True, False, START, BAD)], [narrow], {})
+    assert found["narrowed"] and candidates.said(found).startswith("related tests passed: 1;")
+
+
+def test_a_file_that_steers_the_test_run_is_flagged_by_name():
+    def flags(path, before=None, after="x = 1\n"):
+        return candidates.flags_of([Change(path, before is not None, False, before, after)])
+
+    for path in (
+        "conftest.py",
+        "tests/conftest.py",
+        "pytest.py",
+        "pyproject.toml",
+        "pytest.ini",
+        "sitecustomize.py",
+        "package.json",
+        "vitest.config.ts",
+        ".mocharc.yml",
+    ):
+        assert flags(path) == (f"changed how the tests run ({path})",), path
+    assert flags("core.py") == ()
+
+
+def test_a_tests_body_changed_by_added_lines_alone_is_a_changed_test_file():
+    then = "def test_a():\n    assert 1 == 2\n\n\ndef test_b():\n    assert 2\n"
+    for now in (
+        then + "\n\ndef test_a():\n    pass\n",  # (defined again: the later one runs)
+        then.replace("def test_a():\n", "def test_a():\n    return\n"),  # (returns first)
+    ):
+        assert candidates.flags_of([Change("test_x.py", True, False, then, now)]) == (
+            "changed a test file",
+        ), now
 
 
 def test_the_card_table_says_each_ones_words_after_its_score():
@@ -281,8 +369,9 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
     assert met == []  # (the user's own command: no card, as the end check runs it)
     question = pick["question"]
     assert (
-        f'Coder 2 (Local): {len(BAD)} - tests failed: 1 new ("test_last_two"); 1 failing at the start too '
-        f'("test_known_bad"); 1 file, +5 −1 · Coder (Local): {len(GOOD)} - tests passed: 2; 1 failing at '
+        f'Coder 2 (Local): {len(BAD)} - related tests failed: 1 new ("test_last_two"); 1 failing at the '
+        f'start too ("test_known_bad"); 1 file, +5 −1 · Coder (Local): {len(GOOD)} - related tests '
+        "passed: 2; 1 failing at "
         'the start too ("test_known_bad"); 1 file, +4 −0. Which candidate' in question
     ), question
     assert pick["options"] == ["Coder 2", "Coder", "Stop"]  # (by score, as before)
@@ -300,7 +389,7 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
     ]
     # The strip says the same.
     assert (
-        "tests passed: 2"
+        "related tests passed: 2"
         in row(client.get(f"/api/conversations/{cid}").json())["steps"][0]["scores"]
     )
     # The two candidates' copies and the recipe's: the start's throwaway is gone.
@@ -341,10 +430,11 @@ def test_with_a_measure_the_pick_is_as_before_a_failing_higher_score_wins(
     (note,) = [one for one in notes(client, run_id) if one.startswith(evolve.ROUND_RESULT)]
     assert note.startswith(
         f"K-evrim round 1 of Tries: Coder 2 on Local went on ({len(BAD)}); the recipe goes on from "
-        'its work. KOLONİ on its work: tests failed: 1 new ("test_last_two"); 1 file, +5 −1. '
+        'its work. KOLONİ on its work: related tests failed: 1 new ("test_last_two"); 1 file, +5 −1. '
     ), note
     assert (
-        f'- Coder on Local ({len(GOOD)}): "built" - KOLONİ: tests passed: 2; 1 file, +4 −0' in note
+        f'- Coder on Local ({len(GOOD)}): "built" - KOLONİ: related tests passed: 2; 1 file, +4 −0'
+        in note
     )
 
 
@@ -359,7 +449,12 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     cid, run_id = started(client, project_dir, "auto_edit", test=line)
     pick, met = through_cards(client, cid)
     assert met == []
-    assert "Coder 2 (Local)" in pick["question"] and "tests failed: 1 new;" in pick["question"]
+    # (check.py names no test: its failure is not checked against the start - never said new)
+    assert (
+        "Coder 2 (Local)" in pick["question"]
+        and "tests failed: 1 (not checked against the start: no plain test names to run again);"
+        in pick["question"]
+    ), pick["question"]
     assert "Coder (Local)" in pick["question"] and "tests passed: 1;" in pick["question"]
     runner = client.app.state.runner
     places = [project_dir, *(copy.root for copy in runner._copies.values())]
@@ -405,9 +500,9 @@ def test_a_changed_test_file_is_flagged_on_the_card(make_client, wait_run, proje
     client, _model = make_client(scripts(GOOD, GOOD, more=[write("test_a.py", changed, id="t")]))
     cid, run_id = started(client, project_dir, "auto_edit")
     pick, _met = through_cards(client, cid)
-    assert "tests passed: 2; 2 files, +4 −0; changed a test file · " in pick["question"], pick[
-        "question"
-    ]
+    assert "related tests passed: 2; 2 files, +4 −0; changed a test file · " in pick["question"], (
+        pick["question"]
+    )
     answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
@@ -491,8 +586,16 @@ def test_a_line_that_hangs_is_cut_at_the_end_checks_wait_and_not_run_timed_out(
     wait_run(client, cid, run_id, timeout=120)
     found = evidence(client, cid)
     assert {one["tests"] for one in found.values()} == {"not_run"}
-    assert {one["why_not_run"] for one in found.values()} == {"timed out"}
-    assert candidates.said(found["Coder"]).startswith("tests not run (timed out)")
+    # One ran its whole wait; the round's other candidate does not run that line again.
+    assert sorted(one["why_not_run"] for one in found.values()) == [
+        "the round's test time is used up",
+        "timed out",
+    ]
+    assert len(lines_run(client)) == 1
+    assert {candidates.said(one).split(";")[0] for one in found.values()} == {
+        "tests not run (timed out)",
+        "tests not run (the round's test time is used up)",
+    }
 
 
 def test_a_slow_suite_with_none_related_is_not_run_never_passed(
@@ -647,11 +750,12 @@ def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_
     make_client, wait_run, project_dir
 ):
     # Both fail test_known_bad as the start does; Coder also writes test_b.py, whose failing test
-    # the start has no file of - new, never "failing at the start too".
+    # the start has no file of - new, never "failing at the start too". (A line `related` cannot
+    # narrow - `-p` - so the whole suite runs, the new file's test too.)
     new_test = "def test_new():\n    assert False\n"
     more = [write("test_b.py", new_test, id="t")]
     client, _model = make_client(scripts(GOOD, GOOD + "# same\n", more=more))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True, test=WHOLE)
     pick, _met = through_cards(client, cid)
     found = evidence(client, cid)
     assert (found["Coder"]["new_failures"], found["Coder"]["at_start"]) == (
@@ -663,7 +767,7 @@ def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_
         ["test_known_bad"],
     )
     started_lines = [line for line, _status in lines_run(client) if "::" in line]
-    assert started_lines == [f"{PYTEST} 'test_a.py::test_known_bad'"], lines_run(client)
+    assert started_lines == [f"{WHOLE} 'test_a.py::test_known_bad'"], lines_run(client)
     assert "new tests: 1" in pick["question"]
     answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
@@ -764,3 +868,116 @@ def test_a_huge_or_quadratic_change_is_read_quickly_and_small(tmp_path):
     assert done.returncode == 0, done.stderr
     took, peak_kb = map(float, done.stdout.split())
     assert took < scaled(10) and peak_kb < 64 * 1024, (took, peak_kb)
+
+
+def test_a_new_passing_test_of_the_candidates_own_never_stands_for_the_suite_it_broke(
+    make_client, wait_run, project_dir
+):
+    # (Review F1) Coder breaks a.py and adds a passing test_new.py: the related tests are those of
+    # what was there at the start - test_a.py, which fails -, never its own new file alone.
+    passing = "def test_new():\n    assert True\n"
+    more = [write("test_new.py", passing, id="t")]
+    client, _model = make_client(scripts(BAD, BAD, more=more))
+    cid, run_id = started(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id, timeout=120)
+    found = evidence(client, cid)
+    assert {name: one["tests"] for name, one in found.items()} == {
+        "Coder": "failed",
+        "Coder 2": "failed",
+    }
+    assert found["Coder"]["narrowed"] and found["Coder"]["new_failures"] == ["test_last_two"]
+    assert candidates.said(found["Coder"]).startswith(
+        'related tests failed: 1 new ("test_last_two")'
+    )
+
+
+def test_the_starts_copy_is_made_outside_the_recipes_and_leaves_nothing_in_it(
+    make_client, wait_run, project_dir, tmp_path
+):
+    # (Review F2) Where test_known_bad runs, it writes its folder down - outside every copy.
+    log = tmp_path / "where.log"
+    known = (
+        "\n\ndef test_known_bad():\n    import os\n"
+        f"    open({str(log)!r}, 'a', encoding='utf-8').write(os.getcwd() + '\\n')\n"
+        "    assert last_two([]) == [0]\n"
+    )
+    client, _model = make_client(scripts(GOOD, GOOD + "# same\n"))
+    cid, run_id = started(client, project_dir, "auto_edit", bad=known)
+    pick, _met = through_cards(client, cid)
+    runner = client.app.state.runner
+    recipe = runner._copies[runner._recipe_copy[run_id]].root
+    folders = log.read_text(encoding="utf-8").split("\n")[:-1]
+    assert len(folders) == 3, folders  # (each candidate's, and the start's once)
+    assert not [one for one in folders if Path(one).resolve().is_relative_to(recipe.resolve())]
+    assert not (recipe / ".koloni").exists()
+    found = evidence(client, cid)
+    assert {one["counts"]["at_start"] for one in found.values()} == {1}
+    answer(client, pick, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+def test_where_the_start_cannot_be_rebuilt_a_failure_is_not_said_new(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    from app.workspace import copies
+
+    real = copies.make
+
+    def no_start(project, root, name, *more):
+        if name.startswith("start-"):
+            raise OSError("no room")
+        return real(project, root, name, *more)
+
+    monkeypatch.setattr(copies, "make", no_start)
+    client, _model = make_client(scripts(GOOD, BAD))
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True)
+    pick, _met = through_cards(client, cid)
+    assert (
+        "related tests failed: 1 (not checked against the start: the start could not be rebuilt)"
+        in pick["question"]
+    ), pick["question"]
+    assert evidence(client, cid)["Coder"]["counts"]["new"] == 0
+    answer(client, pick, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+def test_a_new_conftest_is_flagged_as_changing_how_the_tests_run(
+    make_client, wait_run, project_dir
+):
+    steer = "def pytest_collection_modifyitems(items):\n    items[:] = []\n"
+    client, _model = make_client(scripts(GOOD, BAD, more=[write("conftest.py", steer, id="c")]))
+    cid, run_id = started(client, project_dir, "auto_edit")
+    pick, _met = through_cards(client, cid)
+    assert "changed how the tests run (conftest.py)" in pick["question"], pick["question"]
+    answer(client, pick, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+def test_a_candidate_whose_role_runs_no_command_has_its_tests_asked_or_not_run(
+    make_client, wait_run, project_dir, mode
+):
+    # Below Full auto: its line on a card each run, the user's own line too; at Full auto: not
+    # run - nobody would answer that card.
+    from app.db.models import Role
+
+    client, _model = make_client(scripts(GOOD, BAD))
+    with client.app.state.session_factory() as session:
+        for role in session.query(Role).filter(Role.name == "Coder"):
+            role.tools = [tool for tool in role.tools if tool != "run_command"]
+        session.commit()
+    cid, run_id = started(client, project_dir, mode)
+    if mode == "full_auto":
+        wait_run(client, cid, run_id, timeout=120)
+        found = evidence(client, cid)
+        assert {one["why_not_run"] for one in found.values()} == {"its role runs no command"}
+        assert lines_run(client) == []
+        return
+    pick, met = through_cards(client, cid)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    whys = {t["id"]: t["why_asked"] for t in snap["tool_calls"]}
+    assert len(met) == 2 and {whys[one["tool_call_id"]] for one in met} == {
+        "a candidate whose role runs no command: its tests run on this card"
+    }, met
+    answer(client, pick, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
