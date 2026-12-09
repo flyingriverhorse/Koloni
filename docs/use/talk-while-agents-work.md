@@ -28,7 +28,7 @@ says why under it - **Queued:** and one of:
 |---|---|
 | the turn was ending | the Orchestrator had given its last answer |
 | this turn takes no message now (a plan turn) | the turn writes a plan ([Plan first](plan-first.md)) |
-| this turn takes no message now (a comparison) | the turn is one side of a comparison an old chat still runs ([Compare is gone](candidates.md#compare-is-gone)) |
+| this turn takes no message now (a comparison) | the turn is a side of an old comparison: it does not run, and ends at once ([Compare is gone](candidates.md#compare-is-gone)) |
 | this turn takes no message now (a To-do task's turn) | the turn works on a To-do task |
 | this turn takes no message now (a job while you were away) | a ☾ Away job's turn |
 | this turn takes no message now (not one you started) | the turn was not started from your own page |
@@ -190,8 +190,8 @@ Click the line for **At work in this turn**: each agent, "Coder · working · si
 
 ## What the Orchestrator has while its agents work
 
-The Orchestrator at its own work - not a sub-agent, an answer or a discussion, nor a plan turn or a
-side of a comparison - also has these, besides `stop_agent`; anywhere else they are refused, also
+The Orchestrator at its own work - not a sub-agent, an answer or a discussion, nor a plan turn - also
+has these, besides `stop_agent`; anywhere else they are refused, also
 when named. Each answer of theirs is data for it:
 what agents, models and other people wrote stays in quotes, with secrets masked.
 

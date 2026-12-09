@@ -21,8 +21,8 @@ or model you picked for its chat is still being set waits for it, and is not sen
 then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
 chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
 not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
-the message is not sent, and the box shows the chat's level; send again if that is the level you want. A comparison,
-a plan you approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
+the message is not sent, and the box shows the chat's level; send again if that is the level you want. A
+plan you approve in the chat, Fix it on held work, Send on a message not sent, a To-do card's Fix it and Add a task, and the To-do
 page's Do in chat › This chat carry the level too, and are refused the same way - the chat is read again, and the next
 click carries its level. Add a task makes its task first and deletes it again where the chat refuses it: no task is
 left behind, and a retry makes one. Each time its
@@ -444,7 +444,7 @@ remove, a path above the folder or with a link in it, a line the shell continues
 whose folder KOLONİ does not know or that its model names, and any of GitHub Copilot CLI's own
 commands (it has no sandbox) asks as before. A delete whose folder changed
 between KOLONİ's look and its run - a card of the turn was answered meanwhile - asks too. At
-**Ask before changes**, in a side of a comparison and a job while you are away, no delete runs as disposable: each asks or waits
+**Ask before changes** and in a job while you are away, no delete runs as disposable: each asks or waits
 as before (in a job's own copy at Full auto, a plain delete goes to [the judge](#what-the-judge-decides-in-place-of-the-list)). No **Always run** rule covers a delete either way.
 
 ## Sub-agents
@@ -785,7 +785,7 @@ stands for the turn - the same line again is its card or refused without asking 
 again each time (what the turn did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, no room -
 is the list's card as before; and so is each of these at **Ask before changes** and **Auto-edit
 files**, in a To-do task's turn, in a job while you're away below Full auto (parked), in a turn of a
-chat you went away from, on a side of a comparison, and for a CLI whose folder KOLONİ does not know. If
+chat you went away from, and for a CLI whose folder KOLONİ does not know. If
 the chat leaves Full auto, or the judge is turned off, while it looks, its **fine** lifts nothing: the
 card opens.
 
@@ -1103,8 +1103,7 @@ message that started the turn, or of one you sent into it with **Send now**, ask
 
 with **Push, as you said** (**Open the PR, as you said**, **Merge, as you said**) and **Reject**. It is a
 card all the same: nothing runs until you press it. It shows at every level, in a turn you started from
-the app's own page; a To-do task's turn, a job while you're away and a side of a comparison keep the
-plain card.
+the app's own page; a To-do task's turn and a job while you're away keep the plain card.
 
 What asks for it - in English an order or a leave ("Push it.", "Commit and push.", "You may push now.",
 "Open a PR.", "Squash and merge."), in Turkish a request ("push et", "pushla", "push edebilirsin", "PR
