@@ -26,6 +26,7 @@ from app.db.models import (
     Message,
     Project,
     Provider,
+    Role,
     Run,
     ToolCall,
     now,
@@ -37,7 +38,7 @@ from app.shapes.schemas import RecipeGraph, RecipeStep, WhoCandidates
 from app.shell.commands import web_off_reason
 from app.teams import candidates_chat, evolve, recipe_run
 from app.teams.recipes import problems
-from app.teams.roles import closed, effective_tools, find_agent_role
+from app.teams.roles import chat_teams, closed, effective_tools, find_agent_role
 from app.teams.team import quoted, would_run
 from app.toolbox.tools import ToolError
 from app.workspace import copies
@@ -592,23 +593,13 @@ class CandidatesMixin:
                 or not 2 <= ways <= settings.candidates_most
             ):
                 raise ToolError(candidates_chat.WAYS_BOUNDS.format(most=settings.candidates_most))
-            asked = " ".join(str(args.get("role") or "").split())
-            role = find_agent_role(session, asked)
-            if role is None:  # (as `problems` says it - a name the step could not even hold)
-                raise ToolError(candidates_chat.WAYS_WRONG.format(why=f"“{asked}” is no role here"))
-            # Only a role the chat's teams hold - nothing the message names passes here (an agent's
-            # role of a like name, one made in an earlier turn): the wish is no way round them.
-            if shut := closed(role, self._door(session, ctx), frozenset()):
-                raise ToolError(candidates_chat.WAYS_WRONG.format(why=shut))
+            role = self._ways_role(session, ctx, " ".join(str(args.get("role") or "").split()))
             # The user's number, held to Settings as they stand now (it may be lower than at send).
             most = min(wanted, settings.candidates_most) if wanted else ways
             graph = candidates_chat.graph_of(
                 role.name, most, one["wish"]["kind"], settings.evolve_rounds
             )
-            wrong = [found["msg"] for found in problems(session, graph, self.providers)] + (
-                [] if role.enabled else [f"{graph.steps[0].name}: no role that is on to open"]
-            )
-            if wrong:
+            if wrong := [found["msg"] for found in problems(session, graph, self.providers)]:
                 raise ToolError(candidates_chat.WAYS_WRONG.format(why="; ".join(wrong)))
             candidates_chat.keep_graph(session, ctx.run_id, graph, message_id)
             session.commit()
@@ -622,6 +613,27 @@ class CandidatesMixin:
         if said:
             self._ways_said[call_id] = (ctx.run_id, said)
         return rest
+
+    def _ways_role(self: "AgentRunner", session, ctx: Ctx, asked: str) -> Role:
+        """The role `ways` opens candidates of: one that is on and, where the chat has teams, one
+        of them holds - no exemption (not the Planner, nor a built-in beside the Orchestrator's
+        picks), and nothing the message names passes (an agent's role of a like name, one made in
+        an earlier turn): the wish is no way round the teams. ToolError: any other."""
+        role = find_agent_role(session, asked)
+        if role is None:  # (as `problems` says it - a name the step could not even hold)
+            raise ToolError(candidates_chat.WAYS_WRONG.format(why=f"“{asked}” is no role here"))
+        if not role.enabled:
+            raise ToolError(candidates_chat.WAYS_OFF.format(role=role.name))
+        door = chat_teams(session, session.get_one(Conversation, ctx.cid))
+        if door.teams and not any(team in role.teams for team in door.teams):
+            raise ToolError(
+                candidates_chat.WAYS_NO_TEAM.format(
+                    role=role.name, teams=", ".join(team.name for team in door.teams)
+                )
+            )
+        if shut := closed(role, door, frozenset()):
+            raise ToolError(candidates_chat.WAYS_WRONG.format(why=shut))
+        return role
 
     def _candidates_at(
         self: "AgentRunner", session, ctx: Ctx, call_id: str, wanted: str

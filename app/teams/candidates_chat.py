@@ -62,12 +62,20 @@ WISH_TOLD = (
 )
 EVOLVE_HOW = "/evolve: round after round, up to {rounds} rounds, until one scores {target}"
 WAYS_NOT_HERE = (
-    "ways is only for a turn whose message asked for candidates (the user's /candidates or "
-    "/evolve): open one agent without it"
+    "ways is the Orchestrator's, and only in a turn whose message asked for candidates (the "
+    "user's /candidates or /evolve): open one agent without it"
 )
 WAYS_TWICE = "Candidates are open in this turn already: open {role} with spawn_agent, without ways"
 WAYS_BOUNDS = "ways is 2 to {most} (Settings › Limits and money)"
 WAYS_WRONG = "these candidates cannot run: {why} - give ways with a role that can"
+WAYS_OFF = (
+    "the {role} role is off: candidates are only of a role that is on - the user turns it on on "
+    "the Agents page"
+)
+WAYS_NO_TEAM = (
+    "the {role} role is in none of this chat's teams ({teams}): candidates are of a role one of "
+    "them holds - give ways with one of theirs"
+)
 USERS_NUMBER = "The user asked for {n}: {n} are opened. "
 SETTINGS_NOW = "Settings › Limits and money allows {n} now: {n} are opened. "
 # The step not opened when the turn would end (`_not_run`): what to open.

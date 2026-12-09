@@ -70,8 +70,9 @@ the message waits for it - though the button still reads **Send now**, it goes a
 - **Not planned first**, even with [Plan first](plan-first.md) on.
 - The chat's own teams sit out that one turn (none of them is run by a lead: that is refused) and work
   again at your next message. Candidates are of a role this chat's teams hold (in a chat with no teams:
-  any role that is on); a role your message names that no team holds is not one of them - it is opened
-  as an ordinary helper, as in any turn.
+  any role that is on) - the Planner and KOLONİ's other built-in roles too: only where a team of the
+  chat holds them. A role your message names that no team holds is not one of them - it is opened as an
+  ordinary helper, as in any turn. A role that is off is never one: turn it on on the Agents page.
 - If the chat's teams come to be run by their leads while the message waits, it runs as a plain one, and
   the chat says so.
 - The turn follows the chat's **After a change** switch, as a turn without a team does.
