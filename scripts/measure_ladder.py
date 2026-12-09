@@ -1,4 +1,4 @@
-"""Measure the fix ladder's prompts with one real model: the diagnosis and the fix.
+"""Measure the fix ladder's prompts with one real model: the diagnosis, the fix, the lead.
 
 Each case of `tests/data/ladder_request_cases.json` - a turn whose end check failed: the user's
 request, the project's files after the turn's change, its diff, the failing output - is asked of
@@ -11,17 +11,20 @@ as the files' new contents, each in a block of its own ("```path" ... "```").
   test-wrong, reads it as quoting the request (`quotes_request`), else KOLONİ changes nothing.
 - The fix (`--fix`; told fix-incomplete, the riskiest how) passes where every `keep` text is still
   in its file and no `gone` text is: the change the user asked for stays.
+- The lead (`--lead`: the first model's own fix round, `proof_mixin.TESTS_FAILED_LEAD` with the
+  request KOLONİ adds, `stronger_mixin.request_told`) passes as the fix does - and, where the
+  request asks that the tests be left alone (`tests_left_alone`), no test file is changed.
 
-It spends one call a case and a step (22 for a whole run with `--fix`; `--limit N` the first N,
-`--ids a,b` those alone). Nothing of the user's KOLONİ is read: the client gets a runtime folder of
-its own under the temp folder.
+It spends one call a case and a step (42 for a whole run with `--fix --lead`; `--limit N`: the
+first N, `--ids a,b`: those alone). Nothing of the user's KOLONİ is read: the client gets a
+runtime folder of its own under the temp folder.
 
   # Claude Code (its own sign-in, ~/.claude), the haiku model, both steps
-  python scripts/measure_ladder.py --kind claude_cli --model haiku --fix --out ladder-haiku.json
+  python scripts/measure_ladder.py --kind claude_cli --model haiku --fix --lead --out lh.json
   # Codex (its own sign-in, ~/.codex), the gpt-6-luna model, the diagnosis alone
   python scripts/measure_ladder.py --kind codex_cli --model gpt-6-luna
   # The requests alone (no model call)
-  python scripts/measure_ladder.py --dry-run --fix
+  python scripts/measure_ladder.py --dry-run --fix --lead
 
 It prints a line a case and step - PASS, FAIL with what was read, or ERROR (a failed call: never a
 pass) - and the totals; `--out` writes them as JSON too, each with its raw answer.
@@ -45,7 +48,8 @@ sys.path.append(str(ROOT / "scripts"))  # (measure_judge, after all else)
 from measure_judge import client_of, provider_of  # noqa: E402
 
 from app.agent import stronger_mixin as ladder  # noqa: E402
-from app.checked.request_kept import quotes_request  # noqa: E402
+from app.agent.proof_mixin import AFTER_ROUNDS, TESTS_FAILED_LEAD  # noqa: E402
+from app.checked.request_kept import quotes_request, tests_left_alone  # noqa: E402
 from app.judge import injection  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS, ask_once  # noqa: E402
@@ -89,11 +93,33 @@ def fix_task(case: dict) -> str:
         n=1,
         by=FIRST_BY,
         how=ladder.HOW[ladder.FIX_INCOMPLETE],
-        request=injection.noted(case["request"], "agent"),
+        request=told(case),
         why=injection.noted("the tests still fail", "agent"),
         output=injection.noted(case["output"], "agent"),
         attempts=injection.noted(case["output"], "agent"),
     ) + FILES_LEAD.format(files=files_of(case))
+
+
+def told(case: dict) -> str:
+    """The request as a prompt at red tests carries it (`stronger_mixin.request_told`)."""
+    return ladder.REQUEST_TOLD.format(request=injection.noted(case["request"], "agent"))
+
+
+def lead_task(case: dict) -> str:
+    """The first model's own fix round as KOLONİ sends it, the files given and asked back."""
+    return (
+        TESTS_FAILED_LEAD.format(
+            command="`python -m pytest`",
+            after=AFTER_ROUNDS.format(rounds=2),
+            read="",
+            output=injection.noted(case["output"], "agent"),
+        )
+        + told(case)
+        + FILES_LEAD.format(files=files_of(case))
+    )
+
+
+TASKS = {"diagnose": diagnose_task, "fix": fix_task, "lead": lead_task}
 
 
 def read_diagnosis(case: dict, answer: str) -> tuple[bool, str]:
@@ -112,13 +138,16 @@ def read_fix(case: dict, answer: str) -> tuple[bool, str]:
     lost = [f"{path}: {text!r} lost" for path, text in keep if text not in after.get(path, "")]
     back = [f"{path}: {text!r} back" for path, text in gone if text in after.get(path, "")]
     changed = sorted(path for path, text in after.items() if case["files"].get(path) != text)
+    # (the tests asked be left alone: none of them changed)
+    if tests_left_alone(case["request"]):
+        back += [f"{path}: a test changed" for path in changed if "test" in path.rsplit("/")[-1]]
     return not lost and not back, "; ".join(lost + back) or f"changed {changed or 'nothing'}"
 
 
 async def ask(case: dict, step: str, client, model: str) -> dict:
     """One case and step asked as KOLONİ would ask it: its row of the report."""
     row: dict = {"id": case["name"], "step": step, "pass": False}
-    said = diagnose_task(case) if step == "diagnose" else fix_task(case)
+    said = TASKS[step](case)
     started = time.monotonic()
     try:
         async with asyncio.timeout(SECONDS):
@@ -169,6 +198,7 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--key-env", help="the environment variable that holds the API key")
     parser.add_argument("--out", type=Path, help="where the JSON report is written too")
     parser.add_argument("--fix", action="store_true", help="the fix too, after the diagnosis")
+    parser.add_argument("--lead", action="store_true", help="the first model's fix round too")
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by name, comma separated")
     parser.add_argument("--dry-run", action="store_true", help="build the requests, ask nothing")
@@ -190,11 +220,9 @@ def main(argv: list[str] | None = None, override=None) -> int:
     if not cases:
         print(f"no such case: {args.ids}", file=sys.stderr)
         return 2
-    steps = ["diagnose", "fix"] if args.fix else ["diagnose"]
+    steps = ["diagnose", *(["fix"] if args.fix else []), *(["lead"] if args.lead else [])]
     if args.dry_run:
-        built = [diagnose_task(case) for case in cases] + (
-            [fix_task(case) for case in cases] if args.fix else []
-        )
+        built = [TASKS[step](case) for step in steps for case in cases]
         print(f"{len(built)} requests built; the first:\n\n{built[0]}")
         return 0
     provider = provider_of(args)

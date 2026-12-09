@@ -38,6 +38,11 @@ def took(run) -> float:
         ("_QUOTED", lambda: request_kept._QUOTED.findall(" '" + "a" * 16_000)),
         ("_GIVEN", lambda: request_kept._GIVEN.match(" " * 16_000 + "x")),
         ("quotes", lambda: request_kept.quotes_request('"a b c" ' * 1000, "x " * 2000)),
+        # (review 9 Dec: 4.2 s - `\s*,?\s*` after a match and 16 KB of spaces; 0.8 s - a line
+        # of 16 KB of “ openers)
+        ("_BUT", lambda: request_kept.tests_left_alone("do not touch the tests" + " " * 16_000)),
+        ("_QUOTED “", lambda: request_kept.quotes_request("“" * 16_000, "a b c")),
+        ("left alone, Turkish", lambda: request_kept.tests_left_alone("testlere dokunma " * 900)),
         ("phpunit", lambda: counts("Tests: 5, Assertions: 7, " + "a" * LONG, "vendor/bin/phpunit")),
     ],
 )

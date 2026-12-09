@@ -325,7 +325,7 @@ async def _empty(*_args, **_more):
 
 
 async def _as_it_was(self, ctx, held, failed):
-    self._left_alone(ctx, held, failed)  # (S7 off: what the user asked of the tests still read)
+    self._failing_seen(ctx, held, failed)  # (S7 off: the failures and the user's words still read)
     return failed
 
 
