@@ -40,6 +40,7 @@ export default defineConfig({
       exclude: [
         'src/**/*.test.{ts,tsx}',
         'src/test-fixtures.ts',
+        'src/**/*.fixtures.{ts,tsx}',
         'src/test-settings.tsx',
         'src/test-setup.ts',
         'src/api/generated.ts',

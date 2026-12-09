@@ -581,4 +581,11 @@ test('the Checks node of four lines stands clear of the Scout under it', async (
   await settled(page)
   const [a, b] = [(await checks.locator('.node').boundingBox())!, (await scout.boundingBox())!]
   expect(a.y + a.height, 'the Checks node ends over the Scout').toBeLessThanOrEqual(b.y + 0.5)
+  // The owner's (9 Dec): joined to what it checked - the Orchestrator's own work, an arrow down into it -, the Scout's line on from
+  // it, not behind it; nothing after it in a turn with no recipe, so no dot on its right.
+  const runId = run.id as string
+  await expect(page.locator(`.react-flow__edge[data-id^="agent:"][data-id$=">checks:${runId}"]`)).toHaveCount(1)
+  await expect(page.locator(`.react-flow__edge[data-id="checks:${runId}>po:${runId}"]`)).toHaveCount(1)
+  await expect(page.locator(`.react-flow__edge[data-id^="agent:"][data-id$=">po:${runId}"]`)).toHaveCount(0)
+  await expect(checks.locator('.react-flow__handle-right.source.found-handle')).toHaveCount(1)
 })

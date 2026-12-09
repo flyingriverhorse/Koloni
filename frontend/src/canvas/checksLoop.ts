@@ -440,8 +440,8 @@ const ownRunning = (state: ConvState, run: Run) =>
 
 /**
  * The Checks node's box, once its turn's agents are drawn: its loop (`loopOf`), whose agents are no nodes of their own - nor
- * what hangs in them, nor their lines; and where the Orchestrator's own agents stand right of it, no long line down to the box
- * under them (in a recipe's turn the box joins its frame's last pass). Returns the ids of the nodes taken out.
+ * what hangs in them, nor their lines; and its arrows in from whose work it checked (a recipe's: its frame's last pass,
+ * `intoFrameBox`; else `intoPlainBox`). Returns the ids of the nodes taken out.
  */
 export function settleChecks(
   state: ConvState,
@@ -459,14 +459,63 @@ export function settleChecks(
   )
   data.loop = loopOf(state, run, data, asking)
   const gone = takeOut(nodes, new Set((data.loop?.agents ?? []).map(id => `agent:${id}`)))
-  const own = nodes.filter(n => n.kind === 'agent' && (n.data as AgentData).parentId === data.leadId)
-  // (The plain node of lines with the Orchestrator's agents beside it: no long line down past them; the box: its arrow.)
-  const drop = !checks.team && (data.loop || own.length) ? `agent:${data.leadId}>${checks.id}` : null
   for (let at = edges.length - 1; at >= 0; at--)
-    if (gone.has(edges[at].source) || gone.has(edges[at].target) || edges[at].id === drop) edges.splice(at, 1)
-  if (data.loop && !checks.team) edges.push(arrowInto(checks, own, data.loop))
+    if (gone.has(edges[at].source) || gone.has(edges[at].target)) edges.splice(at, 1)
   if (checks.team) intoFrameBox(state, run, checks, nodes, edges)
+  else intoPlainBox(state, run, checks, nodes, edges)
   return gone
+}
+
+/**
+ * In a turn with no recipe (the owner's, 9 Dec: joined to nothing): in place of the dotted line down from the Orchestrator, an
+ * arrow into the box from each agent of the turn drawn whose files it checked - none known, from the Orchestrator's own agents
+ * that worked, else from the Orchestrator -; where it stands under the Orchestrator, the Scout's line goes on from it, not
+ * behind it. Nothing comes after it: no Ready for you in such a turn.
+ */
+function intoPlainBox(state: ConvState, run: Run, checks: GraphNode, nodes: GraphNode[], edges: GraphEdge[]) {
+  const data = checks.data as ChecksData
+  for (let at = edges.length - 1; at >= 0; at--) if (edges[at].target === checks.id) edges.splice(at, 1)
+  // (Whose work the check covers, as in a recipe's turn: one that worked; here, whose change still stands.)
+  const covered = nodes.filter(n => n.kind === 'agent' && n.runId === run.id && workedIn(state, nodes, n.agentId ?? ''))
+  const changed = covered.filter(n =>
+    state.fileChanges.some(f => f.run_id === run.id && f.agent_id === n.agentId && !UNDONE.has(f.status)),
+  )
+  const own = nodes.filter(n => n.kind === 'agent' && (n.data as AgentData).parentId === data.leadId)
+  const worked = covered.filter(n => own.includes(n))
+  const from = changed.length
+    ? changed.map(n => n.id)
+    : worked.length
+      ? worked.map(n => n.id)
+      : [`agent:${data.leadId}`]
+  const active = Boolean(data.running) || data.loop?.tone === 'run'
+  for (const one of from) edges.push({ id: `${one}>${checks.id}`, source: one, target: checks.id, active })
+  const scout = edges.find(e => e.po && e.target === `po:${run.id}` && e.source === `agent:${data.leadId}`)
+  // (Under the Orchestrator - none of its agents beside it, no box of looks right of it -: the layout's `checksUnder`.)
+  if (scout && !own.length && !data.loop)
+    Object.assign(scout, { id: `${checks.id}>${scout.target}`, source: checks.id })
+}
+
+/**
+ * Which of the Checks box's two dots no line uses (`ChecksData.unused`): the left where every line in comes from above or below
+ * it (`points`: a line's corners where it goes round, `checksInWays`), the right where none goes on (no Ready for you).
+ */
+export function checksDots(id: string, edges: GraphEdge[], points: (edge: string) => { x: number }[] | undefined) {
+  // (A line React Flow draws comes in at the left dot.)
+  const fromLeft = (p?: { x: number }[]) => !p || p[p.length - 2].x < p[p.length - 1].x
+  const left = edges.some(e => e.target === id && !e.plan && fromLeft(points(e.id)))
+  const out = edges.some(e => e.source === id && !e.plan)
+  if (left && out) return undefined
+  if (left) return 'out'
+  return out ? 'in' : 'both'
+}
+
+/** A change that was turned down, undone or never made: not what was checked. */
+const UNDONE: ReadonlySet<string> = new Set(['rejected', 'discarded', 'reverted', 'failed', 'conflict'])
+
+/** An agent drawn that started and did not fail or stop: its work led to what was checked (in either kind of turn). */
+function workedIn(state: ConvState, nodes: GraphNode[], id: string) {
+  const agent = state.agents.find(a => a.id === id)
+  return nodes.some(n => n.id === `agent:${id}`) && agent?.started_at !== null && !GAVE_NOTHING.has(agent?.status ?? '')
 }
 
 /**
@@ -482,12 +531,7 @@ function intoFrameBox(state: ConvState, run: Run, checks: GraphNode, nodes: Grap
   for (let at = edges.length - 1; at >= 0; at--) if (edges[at].target === checks.id) edges.splice(at, 1)
   const active = Boolean((checks.data as ChecksData).running) || (checks.data as ChecksData).loop?.tone === 'run'
   const rows = turnTeams(state, run.id)
-  const worked = (id: string) => {
-    const agent = state.agents.find(a => a.id === id)
-    return (
-      nodes.some(n => n.id === `agent:${id}`) && agent?.started_at !== null && !GAVE_NOTHING.has(agent?.status ?? '')
-    )
-  }
+  const worked = (id: string) => workedIn(state, nodes, id)
   for (const frame of nodes.filter(n => n.kind === 'team' && n.runId === run.id)) {
     const passes = rows.find(row => row.team_id === frame.refId)?.state.passes ?? []
     // shortcut: the checks run on the recipe's copy - in an Evolve one kept candidate's work, maybe of an earlier round - but the
@@ -523,18 +567,6 @@ export function readyLines(state: ConvState, run: Run, frames: Frame[], nodes: G
 }
 
 const TURN_OVER: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
-
-/** The box right of the Orchestrator's work, an arrow into it from that work: its middle agent, else the Orchestrator. */
-function arrowInto(checks: GraphNode, own: GraphNode[], loop: Loop): GraphEdge {
-  const data = checks.data as ChecksData
-  const from = own.length ? own[Math.floor((own.length - 1) / 2)].id : `agent:${data.leadId}`
-  return {
-    id: `${from}>${checks.id}`,
-    source: from,
-    target: checks.id,
-    active: Boolean(data.running) || loop.tone === 'run',
-  }
-}
 
 /** The nodes `gone` names, and what sits in them, taken out of `nodes`; returns all their ids. */
 function takeOut(nodes: GraphNode[], gone: Set<string>): Set<string> {

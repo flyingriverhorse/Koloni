@@ -219,7 +219,8 @@ arrow; between teams, from its frame to the lane".
 
 Where the **Scout** - the role that looks for what is left after each turn - was asked, a small
 **Scout** box stands under the turn,
-on a dashed line down from the Orchestrator. It shows the model asked, how many tasks it proposed and
+on a dashed line down from the Orchestrator - from the [Checks](checked.md#on-the-canvas) node, where that
+stands between them. It shows the model asked, how many tasks it proposed and
 dropped ("2 proposed · 1 dropped"), at Full auto how many the Orchestrator added ("Orchestrator added
 1"), its tokens ("–" where not reported) and **To-do →**. Click it for why each one was dropped; a double
 click, or **To-do →**, opens Work's To-do tab. A turn where it was not asked has no such box. The legend

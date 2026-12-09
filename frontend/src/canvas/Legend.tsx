@@ -22,7 +22,7 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     DASH.po,
     'var(--border-strong)',
     1.5,
-    'From the Orchestrator down to the Scout, asked once its turn ended for follow-up tasks on the To-do list',
+    'From the Orchestrator - or the Checks node under it - down to the Scout, asked once its turn ended for follow-up tasks on the To-do list',
   ],
   [
     DASH.talk,
