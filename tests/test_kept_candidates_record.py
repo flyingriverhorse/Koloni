@@ -267,6 +267,8 @@ def test_the_orchestrator_is_told_of_a_kept_card_only_where_one_comes(
     assert kept_cards(snap, second) == []
     said = told(model)
     assert ASKED_FIRST not in said and LEFT_TOLD in said, said[-3000:]
+    # (Another row's own kept copy may still bring its card: nothing is asked about these.)
+    assert "opening its team again asks nothing about them: its recipe starts again" in said
 
 
 def test_the_orchestrator_is_still_told_of_the_card_where_the_recipes_copy_waits(

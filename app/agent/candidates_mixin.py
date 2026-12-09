@@ -119,8 +119,8 @@ CANDIDATE_MODEL_KEPT = (
 KEPT_CANDIDATES = (
     "An earlier turn's candidates no pick took in wait for the user at Ready for you, each a "
     "kept copy of its own: {rows}. Taking one in or discarding it is the user's alone, on its "
-    "own card there - tell them so if they ask; opening its team again asks nothing: its recipe "
-    "starts again"
+    "own card there - tell them so if they ask; opening its team again asks nothing about them: "
+    "its recipe starts again"
 )
 
 
