@@ -273,6 +273,8 @@ def test_stop_this_check_during_the_wait(make_client, wait_run, project_dir, mon
     assert [one["state"] for one in whole] == ["not_run"], whole
     assert whole[0]["text"].startswith("Full tests stopped by you at 0:"), whole
     assert lines(client, cid, second) == [] and len(model.calls) == 4
+    with client.app.state.session_factory() as session:  # (the stopped run is no record)
+        assert proof_later_mixin.last_whole_took(session, pid_of(client), PYTEST, ".") is None
 
 
 # What stands as the record: KOLONİ's own last whole run of the line in that folder of the project.

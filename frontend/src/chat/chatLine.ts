@@ -77,10 +77,9 @@ export function answerLast(messages: Message[]): Message[] {
   // (Each swap carries the answer one line on: past every KOLONİ line after it, theirs in their order.)
   for (let i = 1; i < out.length; i++) {
     const [answer, note] = [out[i - 1], out[i]]
-    const late = note.content.startsWith(LATE_FAILED)
     if (
       note.role === 'koloni' &&
-      !late &&
+      !note.content?.startsWith(LATE_FAILED) &&
       answer.role === 'assistant' &&
       answer.content &&
       answer.run_id === note.run_id

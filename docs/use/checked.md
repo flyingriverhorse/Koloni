@@ -1211,7 +1211,9 @@ the line says "Full tests stopped by you at 1:02 - not checked" (counted from wh
 or "before they started" if it was still waiting for the machine. It works at every permission
 level. The canvas's Checks node has it too, in its **⋯** menu, also while the answer waits for
 the related tests (see [On the canvas](#on-the-canvas)). Stopped while the answer still waits for
-them, the line says "Tests not run: you stopped the check".
+them, the line says "Tests not run: you stopped the check". It also stops a short whole suite
+the answer waits for: its line says "Full tests stopped by you at 0:04 - not checked", and the
+turn ends without it.
 
 ![The Checked section after Stop this check: Full tests stopped by you at 0:00 - not checked, and under it the folded line Not checked · 2](../images/checked-stopped.png)
 
