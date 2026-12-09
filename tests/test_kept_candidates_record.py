@@ -8,6 +8,7 @@ Orchestrator is told of that card only where one will come (`_kept_recipes`)."""
 from sqlalchemy import select
 
 from app.db.models import Merge, Run
+from app.teams import recipe_run
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -94,7 +95,7 @@ def stays_out(client, cid, project_dir, wait_run, first, leftovers):
 def test_the_teams_picked_again_in_the_turn_keep_its_candidates_on_record(
     make_client, project_dir, wait_run
 ):
-    # (The review, P1a: the second pick_teams began the row anew in the same turn; its save took
+    # (Before: the second pick_teams began the row anew in the same turn; its save took
     # Coder and Coder 2 off the turn's record, and turn 2's kept card took the failed Coder's b.py in.)
     lead = Phased(
         one=[picked("p1"), spawn("Coder", "o1"), picked("p2"), spawn("Coder", "o2"), text("done")],
@@ -106,6 +107,9 @@ def test_the_teams_picked_again_in_the_turn_keep_its_candidates_on_record(
     snap = wait_run(client, cid, first, timeout=90)
     assert names(snap, passes(client, first)) == ["Coder", "Coder 2", "Coder 3", "Coder 4"]
     assert list(kept(client, first)) == ["Coder"]
+    (drawn,) = next(r for r in snap["runs"] if r["id"] == first)["teams"]  # (the page's: as it ran)
+    drawn_passes = {a for one in drawn["state"]["passes"] for a in one["agents"]}
+    assert "step_agents" not in drawn and names(snap, drawn_passes) == ["Coder 3", "Coder 4"]
     lead.on = "two"
     stays_out(client, cid, project_dir, wait_run, first, {"b.py": LEFTOVER})
 
@@ -113,7 +117,7 @@ def test_the_teams_picked_again_in_the_turn_keep_its_candidates_on_record(
 def test_the_teams_picked_again_while_its_candidates_work_keep_them_on_record(
     make_client, project_dir, wait_run
 ):
-    # (The review, Q2: the candidates ended with no row to pick them, the turn's end saved the new
+    # (Before: the candidates ended with no row to pick them, the turn's end saved the new
     # row "waiting" and took them off the record; turn 2 took both copies in with no pick at all.)
     held, after = Gate(), Gate()
     away = step(
@@ -154,7 +158,7 @@ def test_the_teams_picked_again_while_its_candidates_work_keep_them_on_record(
 def test_the_users_save_of_the_teams_mid_turn_keeps_its_candidates_on_record(
     make_client, project_dir, wait_run
 ):
-    # (The review, P1c: the same rows saved while the turn ran, the lead opened again: the record
+    # (Before: the same rows saved while the turn ran, the lead opened again: the record
     # named only its new candidates.)
     held = Gate()
     lead = Phased(
@@ -249,7 +253,7 @@ def told(model):
 def test_the_orchestrator_is_told_of_a_kept_card_only_where_one_comes(
     make_client, project_dir, wait_run
 ):
-    # (The review, R5: where only candidates' copies waited it was told "the user is asked first";
+    # (Before: where only candidates' copies waited it was told "the user is asked first";
     # no card came, and the recipe started again at once.)
     coder = [step(write("b.py", LEFTOVER, id="w1")), text("built"), *FILL]
     steps, (lead, web) = scripts(coder, [spawn("Web app lead", "l2")], [text("done")])
@@ -281,3 +285,28 @@ def test_the_orchestrator_is_still_told_of_the_card_where_the_recipes_copy_waits
     assert len(kept_cards(snap, second)) == 1
     said = told(model)
     assert ASKED_FIRST in said and LEFT_TOLD not in said
+
+
+def test_a_save_of_the_turns_record_keeps_every_earlier_saves_step_agents():
+    def entry(team, agents, run="r1", **more):
+        return {
+            "team_id": team,
+            "state": {"run_id": run, "passes": [{"part": "a", "agents": agents}]},
+            **more,
+        }
+
+    teams = [entry("docs", ["Writer"])]
+    for agents in (["Coder", "Coder 2"], ["Coder 3"], []):  # (begun anew twice, then "waiting")
+        teams = recipe_run.kept_on(teams, entry("web", agents))
+    assert [one["team_id"] for one in teams] == [
+        "docs"
+    ]  # (a team not on it yet: keep_turn adds it)
+    teams = [*teams, kept := entry("web", [])]
+    for agents in (["Coder", "Coder 2"], ["Coder 3"], []):
+        teams = recipe_run.kept_on(teams, kept := entry("web", agents))
+    assert teams[0] == entry("docs", ["Writer"]) and teams[1] is kept
+    assert kept["step_agents"] == ["Coder", "Coder 2", "Coder 3"]
+    assert recipe_run.step_agents(teams) == {"Writer", "Coder", "Coder 2", "Coder 3"}
+    gone = [entry("docs", ["Writer"]), {"team_id": "web", "state": None}]
+    assert recipe_run.kept_on(gone, kept := entry("web", ["Coder"]))[1]["step_agents"] is None
+    assert recipe_run.step_agents([kept]) is None

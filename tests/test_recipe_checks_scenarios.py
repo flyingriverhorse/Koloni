@@ -2458,7 +2458,7 @@ def test_the_kept_work_card_names_a_team_with_no_recipe_whose_own_kept_copy_it_t
     # turn, as live; or Docs' in a later turn of the same topic; or Docs' kept in the first turn, Docs then run
     # again in a later one (the review, S3: its first copy was named and taken in as the Web app's).
     from app.agent.merge import keep_turn
-    from app.db.models import ConversationTeam, Merge
+    from app.db.models import Conversation, Merge
     from tests.test_chat_teams_scenarios import OWN
     from tests.test_recipe_ends_scenarios import SCRIPTS
 
@@ -2492,9 +2492,7 @@ def test_the_kept_work_card_names_a_team_with_no_recipe_whose_own_kept_copy_it_t
             for merge in session.query(Merge).filter(Merge.agent_id.in_(docs)):
                 if apart_turn == "kept then":
                     merge.run_id = between
-            for one in session.query(ConversationTeam).filter(
-                ConversationTeam.conversation_id == cid
-            ):
+            for one in session.get_one(Conversation, cid).teams:
                 if set(one.state["agents"]) & docs:
                     one.state = {
                         **one.state,

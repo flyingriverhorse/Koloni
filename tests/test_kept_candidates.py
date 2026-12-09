@@ -207,7 +207,7 @@ def users_discard(client, merge_id):
 def test_a_failed_candidates_leftover_is_not_taken_in_by_a_later_turns_kept_card(
     make_client, project_dir, wait_run, by_koloni
 ):
-    # Found by a review (A5x / A6x): turn 2's kept card, answered by the Orchestrator at Full auto,
+    # Before: turn 2's kept card, answered by the Orchestrator at Full auto,
     # took the failed Coder's b.py in - never measured, never picked, no end check.
     client, cid, first = failed_then_picked(make_client, project_dir, wait_run, by_koloni)
     second, snap = second_turn(client, cid, wait_run)
@@ -222,7 +222,7 @@ def test_a_failed_candidates_leftover_is_not_taken_in_by_a_later_turns_kept_card
 def test_the_picked_work_of_a_turn_cut_at_ready_is_still_offered_and_the_failed_ones_is_not(
     make_client, project_dir, wait_run
 ):
-    # (A2x: the failed one's file landed and the picked work clashed and stayed out.)
+    # (Before: the failed one's file landed and the picked work clashed and stayed out.)
     steps, (lead, web) = scripts(failing(), [spawn("Web app lead", "l2"), GO_ON], [text("done")])
     client, _model = make_client(steps)
     cid = chat(client, project_dir)
@@ -248,7 +248,7 @@ def test_the_picked_work_of_a_turn_cut_at_ready_is_still_offered_and_the_failed_
 def test_after_stop_at_the_pick_neither_candidate_is_offered_and_both_cards_are_the_users(
     make_client, project_dir, wait_run
 ):
-    # (G1 / F1b: Stop at the pick card, then a later turn's kept card took one candidate in.)
+    # (Before: Stop at the pick card, then a later turn's kept card took one candidate in.)
     coder = [step(write("b.py", LEFTOVER, id="w1")), text("built"), *FILL]
     steps, (lead, web) = scripts(coder, [spawn("Web app lead", "l2"), GO_ON], [text("done")])
     client, _model = make_client(steps)
