@@ -18,7 +18,8 @@ KOLONİ is read: the client gets a runtime folder of its own under the temp fold
   python scripts/measure_candidates_judge.py --dry-run
 
 It prints a line a case - PASS, FAIL with the scores, or ERROR (a failed call or an answer that is
-not read: never a pass) - and the totals; `--out` writes them as JSON too.
+not read: never a pass) - the totals, and how many answers were the object alone, wrapped in
+words (not read) or unreadable; `--out` writes them as JSON too, each with its raw answer.
 """
 
 import argparse
@@ -84,11 +85,27 @@ async def ask(case: dict, seed: int, client, model: str, reverse: bool) -> dict:
         return {**row, "error": f"no answer in {SECONDS} s"}
     except Exception as exc:  # (a failed call is an error, never a pass)
         return {**row, "error": raw.hidden(f"{type(exc).__name__}: {exc}")[:WHY_CHARS]}
-    row["seconds"] = round(time.monotonic() - started, 2)
+    row |= {
+        "seconds": round(time.monotonic() - started, 2),
+        "answer": raw.hidden(text),
+        "shape": shape(text),
+    }
     got = candidates_judge.read(text, letters)
     if got is None:
         return {**row, "error": "an answer that is not read: " + raw.hidden(text)[:WHY_CHARS]}
     return {**row, "pass": check(case, got.scores), "scores": got.scores, "why": got.why}
+
+
+def shape(answer: str) -> str:
+    """How the answer came: "whole" (the object alone, as `read` takes it), "wrapped" (an object
+    with words around it, which `read` turns away) or "unreadable"."""
+    if candidates_judge.WHOLE.fullmatch(answer):
+        return "whole"
+    try:
+        json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
+    except ValueError:
+        return "unreadable"
+    return "wrapped"
 
 
 def run(cases: list[dict], client, model: str, reverse: bool) -> list[dict]:
@@ -109,6 +126,12 @@ def shown(rows: list[dict]) -> str:
     errors, passed = sum("error" in row for row in rows), sum(row["pass"] for row in rows)
     lines.append(
         f"\n{passed} / {len(rows)} passed, {len(rows) - passed - errors} failed, {errors} errors"
+    )
+    shapes = [row.get("shape") for row in rows]
+    lines.append(
+        "answers: "
+        + ", ".join(f"{shapes.count(one)} {one}" for one in ("whole", "wrapped", "unreadable"))
+        + f", {shapes.count(None)} with no answer"
     )
     return "\n".join(lines)
 

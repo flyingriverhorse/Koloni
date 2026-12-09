@@ -1,5 +1,6 @@
 """Roles: what an agent is for and which tools it may use."""
 
+import itertools
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -944,37 +945,59 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
 def seed_builtin_roles(session: Session) -> None:
     """Add any built-in role that is missing; existing ones are left as the user has them -
     also a role of the user's own whose name reads as a built-in one's (`name_key`: a role is
-    opened by its name, `find_role`). One that is added joins the ready teams that
-    hold it, where they are still there - never a team of the user's own by such a name."""
+    opened by its name, `find_role`): then that built-in is not added - but the Judge, which
+    KOLONİ asks by its flag (`judge_role`), is, as "Judge (built-in)" (migration 0174's way). One
+    that is added joins the ready teams that hold it, where they are still there - never a team
+    of the user's own by such a name."""
+    rows = session.execute(select(Role.name, Role.builtin)).all()
     # (a built-in that bears BUILT_IN is there too: never added again beside it)
-    existing = {
-        name_key(_BUILT_IN.sub("", name) if builtin else name)
-        for name, builtin in session.execute(select(Role.name, Role.builtin))
-    }
+    builtins = {name_key(_BUILT_IN.sub("", name)) for name, builtin in rows if builtin}
+    existing = builtins | {name_key(name) for name, _builtin in rows}
     # (Migration 0093's rule: the ready teams are the first ever made, 0103's given their time.)
     first = select(func.min(Team.created_at)).scalar_subquery()
     teams = {
         team.name: team for team in session.scalars(select(Team).where(Team.created_at == first))
     }
     for name, spec in BUILTIN_ROLES.items():
-        if name_key(name) not in existing:
-            session.add(
-                Role(
-                    name=name,
-                    description=spec.description,
-                    instructions=spec.instructions,
-                    tools=list(spec.tools),
-                    kind=landing_kind(session, spec.kind),
-                    builtin=True,
-                    teams=[
-                        teams[team]
-                        for team, held in READY_TEAMS.items()
-                        if name in held and team in teams
-                    ],
-                )
+        key = name_key(name)
+        if key in builtins or key in existing and name != JUDGE:
+            continue
+        session.add(
+            Role(
+                name=name if key not in existing else _beside(name, existing),
+                description=spec.description,
+                instructions=spec.instructions,
+                tools=list(spec.tools),
+                kind=landing_kind(session, spec.kind),
+                builtin=True,
+                teams=[
+                    teams[team]
+                    for team, held in READY_TEAMS.items()
+                    if name in held and team in teams
+                ],
             )
+        )
     place_in_stages(session)
     session.commit()
+
+
+def _beside(name: str, taken: set[str]) -> str:
+    """A built-in's name where another role reads as it (`name_key`): "Judge (built-in)", else
+    "Judge (built-in 2)" ... - as `builtin_name` reads it back."""
+    return next(
+        one
+        for n in itertools.count(1)
+        if name_key(one := f"{name} (built-in{f' {n}' if n > 1 else ''})") not in taken
+    )
+
+
+def judge_role(session: Session) -> Role | None:
+    """KOLONİ's own Judge, by its flag: never a role found by the name, which may be another's
+    (`seed_builtin_roles`). None: there is none (not seeded yet)."""
+    return next(
+        (r for r in session.scalars(select(Role).where(Role.builtin)) if builtin_name(r) == JUDGE),
+        None,
+    )
 
 
 def place_in_stages(session: Session) -> None:
