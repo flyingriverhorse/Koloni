@@ -99,6 +99,8 @@ NOT_ALLOWED = "not allowed"
 TIMED_OUT = "timed out"
 NO_VERDICT = "it gave no verdict"
 SLOW_ALONE = "the suite is slow and none is related"
+SLOW_RELATED = "they ran past a watched turn's wait before"
+WEB_OFF = "it reaches the internet while the web is off"
 CHECKS_OFF = "the checks run no tests for this work"
 NO_COMMANDS = "its role runs no command"
 ROUND_TIME = "the round's test time is used up"
@@ -649,10 +651,10 @@ class CandidatesMixin:
                 slow = proof.too_slow(session, project_id, line, proof_mixin.END_WAIT_SECONDS)
             how = self._may_run_tests(child, line)
             base = key_of(_unrun(run, None))
-            if how not in ("run", "ask"):
-                made = _unrun(line, how)
+            if how not in ("run", "ask"):  # (its reason names the line's words: KOLONİ's own)
+                made = _unrun(line, WEB_OFF)
             elif slow:
-                made = _unrun(line, SLOW_ALONE if found is None else slow)
+                made = _unrun(line, SLOW_ALONE if found is None else SLOW_RELATED)
             elif base in spent:
                 made = _unrun(line, ROUND_TIME)
             elif not commands and full:

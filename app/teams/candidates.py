@@ -10,7 +10,18 @@ and the code lines added and removed; how many test files are new, changed, dele
 is PRESENT; that a run happened in the candidate's copy. Not trusted: "passed" - the process that
 said so is the candidate's code (its conftest.py, its own pytest.py, a suite it narrowed); the
 counts and the names its runner printed; the ABSENCE of a flag (`flags_of` reads words, not
-meaning); "failed" as the candidate's fault where the start was not checked (`start_unknown`)."""
+meaning); "failed" as the candidate's fault where the start was not checked (`start_unknown`).
+
+Nothing a candidate chose is said in these words but a plain test name (`PLAIN_NAME`) or a plain
+file name of its own (no folder): every reason is a constant of KOLONİ's.
+
+For the order (seen run in review): a candidate that hangs the suite in its own copy and finishes
+first is "tests not run (timed out)", and every sibling after it "tests not run (the round's test
+time is used up)" - with the higher score the hanger was still picked. Its own "timed out"
+(`why_not_run` == `TIMED_OUT`) must rank below a sibling's "used up" (`ROUND_TIME`): failed-like
+against unknown, or a hanger wins by denying the others their run. The skip is keyed by the
+un-narrowed line, so a sibling whose narrowed line names other tests is skipped too. Both reasons
+are `CandidatesMixin`'s constants, told apart by code."""
 
 import ast
 import fnmatch
@@ -184,9 +195,13 @@ def _body_changed(change: Change) -> bool:
     return now is None or any(name in now and now[name] != one for name, one in then.items())
 
 
-def _steers(path: str) -> bool:
-    name = PurePosixPath(path.replace("\\", "/")).name.casefold()
-    return any(fnmatch.fnmatchcase(name, pattern) for pattern in STEERING)
+def _steers(path: str) -> str | None:
+    """How a file that steers the test run is named in KOLONİ's words: its own name - never its
+    folder, which the candidate chose - where that is plain, else the `STEERING` pattern it
+    matched; None: no such file."""
+    name = PurePosixPath(path.replace("\\", "/")).name
+    pattern = next((one for one in STEERING if fnmatch.fnmatchcase(name.casefold(), one)), None)
+    return pattern and (name if PLAIN_NAME.fullmatch(name) else pattern)
 
 
 def flags_of(changes: list[Change]) -> tuple[str, ...]:
@@ -202,8 +217,8 @@ def flags_of(changes: list[Change]) -> tuple[str, ...]:
     for change in changes:
         if secret_in_project(change.path):
             found[SECRET_CHANGED] = SECRET_CHANGED
-        if _steers(change.path):
-            found.setdefault(STEERS_TESTS, STEERS_TESTS.format(file=change.path))
+        if named := _steers(change.path):
+            found.setdefault(STEERS_TESTS, STEERS_TESTS.format(file=named))
         added, removed = _lines(change)
         if is_test(change.path):
             if change.existed and change.gone or _defined(removed) - _defined(added):
