@@ -1,6 +1,6 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, type Locator, test } from './fixtures'
+import { expect, type Locator, type Page, test } from './fixtures'
 import { OWN, openFreshConversation, settled, setProject, shot, putAppBack } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
@@ -23,6 +23,31 @@ test.afterEach(async ({ page, request }) => {
 })
 
 const rect = async (one: Locator) => (await one.boundingBox())!
+
+/**
+ * The lines drawn behind a card (the owner's, 9 Dec: the candidates' lines ran under the row, a round's line stepped back behind
+ * the cards under it): each line, and the card - not a frame - that a point along it lies inside of, past its edge.
+ */
+const underCards = (page: Page) =>
+  page.locator('.react-flow__edges').evaluate(() => {
+    const cards = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-team)')].map(card => ({
+      id: card.getAttribute('data-id'),
+      box: card.getBoundingClientRect(),
+    }))
+    return [...document.querySelectorAll<SVGPathElement>('.react-flow__edge path.react-flow__edge-path')].flatMap(
+      path => {
+        const [ctm, length] = [path.getScreenCTM()!, path.getTotalLength()]
+        const points = Array.from({ length: Math.ceil(length / 3) + 1 }, (_, k) => {
+          const p = path.getPointAtLength(Math.min(length, k * 3))
+          return new DOMPoint(p.x, p.y).matrixTransform(ctm)
+        })
+        const inside = (box: DOMRect) =>
+          points.some(p => p.x > box.left + 3 && p.x < box.right - 3 && p.y > box.top + 3 && p.y < box.bottom - 3)
+        const line = path.closest('.react-flow__edge')?.getAttribute('data-id')
+        return cards.filter(({ box }) => inside(box)).map(({ id }) => `${line} under ${id}`)
+      },
+    )
+  })
 
 test('Evolve’s rounds on the canvas: the first a line, the second under it in the frame - a card clicked with a jitter follows the layout', async ({
   page,
@@ -90,6 +115,21 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await expect(into(ready)).toHaveCount(1)
   // (The frame's own dot for it hidden: no line leaves by it.)
   await expect(frame.locator('.react-flow__handle.team-out.found-handle')).toHaveCount(1)
+  // No line runs behind a card: the round's into the two under it bends half way between, the two into Checks go round the row
+  // and in on one trunk - Coder 4 out of its right side.
+  expect(await underCards(page)).toEqual([])
+  const corners = async (name: string) =>
+    [
+      ...(
+        (await page
+          .getByTestId(`rf__edge-${await idOf(card(name))}>${box}`)
+          .locator('path.react-flow__edge-path')
+          .getAttribute('d')) ?? ''
+      ).matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g),
+    ].map(m => [Number(m[1]), Number(m[2])])
+  const [three, four] = [await corners('Coder 3'), await corners('Coder 4')]
+  expect(three.slice(-2)).toEqual(four.slice(-2))
+  expect(four[1][0]).toBeGreaterThan(four[0][0])
   const inFrame = async (one: Locator) => {
     const [f, b] = [await rect(frame), await rect(one)]
     return (
