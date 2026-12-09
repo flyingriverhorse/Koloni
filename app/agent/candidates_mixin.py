@@ -137,8 +137,8 @@ class CandidatesMixin:
         self._pick_names[run_id] = {names[a]: a for a in done}
         top = state.get("kept_best", {}).get(state["at"])
         unopened = state.get("unopened", {}).pop(step.id, [])
-        if isinstance(step.who, WhoCandidates) and len(here) >= step.who.most:
-            unopened = []  # (a call refused beside them - one too many - cost no candidate)
+        if recipe_run.all_candidates(state, step):
+            unopened = []  # (refused before the step filled, then asked again: no candidate lost)
         self._round_scores[run_id] = (
             scores,
             why,
