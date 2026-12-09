@@ -1407,9 +1407,6 @@ class AgentRunner(
         # and whether to start it): no second card for the same answer.
         self._mcp_asking: dict[str, dict[str, asyncio.Lock]] = {}
         self._mcp_said: dict[str, dict[str, tuple[dict, bool]]] = {}
-        # run id -> its lead, for a side of a comparison now running: every agent
-        # of it changes files in the lead's copy, which is kept for the user's choice.
-        self._sides: dict[str, str] = {}
         # run id -> its lead, for a turn of a job while the user is away: every
         # agent of it changes files in the lead's one copy, kept for the user's Take in; and
         # why such a turn was cut (a limit of the night, Stop all).
@@ -2186,7 +2183,6 @@ class AgentRunner(
         self._canaries.pop(run_id, None)
         for call_id in [c for c, (of, *_) in self._secret_asks.items() if of == run_id]:
             del self._secret_asks[call_id]  # (no card of it is answered any more)
-        self._sides.pop(run_id, None)
         self._branch_runs.pop(run_id, None)
         self._story_runs.pop(run_id, None)
         self._closes_story.pop(run_id, None)
