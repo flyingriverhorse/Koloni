@@ -706,6 +706,10 @@ PLAN_DELEGATES = (
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
+# Nor a side of a comparison (`runs.compare_id`): none is made since 0.1.12 (`_old_side_turn`).
+OLD_SIDE_TURN = (
+    "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
+)
 # A CLI that would plan with tools of its own that act unasked, and cannot be started with
 # them off.
 NO_PLAN_ON = (
@@ -1781,7 +1785,7 @@ class AgentRunner(
     # --- one run -------------------------------------------------------------
 
     async def execute(self, run_id: str) -> None:
-        if not self._old_trigger_turn(run_id):
+        if not (self._old_trigger_turn(run_id) or self._old_side_turn(run_id)):
             await self._execute(run_id)
 
     async def _execute(self, run_id: str) -> None:
@@ -1851,6 +1855,20 @@ class AgentRunner(
             if run is None or not run.unattended:
                 return False
         if cid := self._force_fail(run_id, OLD_TRIGGER_TURN):
+            self.start_next(cid)
+        return True
+
+    def _old_side_turn(self, run_id: str) -> bool:
+        """Fail closed: a side of a comparison (`runs.compare_id`) - none is made since 0.1.12;
+        only a database from before, or written by hand, holds one not ended - ends interrupted,
+        as a restart leaves a side it cut off, before anything of it is opened, copied or asked
+        of a model; the chat's queue goes on. Its comparison is still decided by the user
+        (`app.api.compares`). One already ended is left as it is."""
+        with self._factory() as session:
+            run = session.get(Run, run_id)
+            if run is None or run.compare_id is None:
+                return False
+        if cid := self._force_fail(run_id, OLD_SIDE_TURN, "interrupted"):
             self.start_next(cid)
         return True
 

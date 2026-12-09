@@ -11,7 +11,6 @@ from app.toolbox.tools_at_work import NOT_OPEN
 from tests.keyed import OWN
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
-from tests.test_compare_scenarios import compared, ready, two  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 
@@ -61,14 +60,3 @@ def test_a_plan_turn_is_offered_none_and_takes_none(judging, wait_run, project_d
     with client.app.state.session_factory() as session:
         assert session.scalars(select(NotedDecision)).all() == []
     assert client.app.state.runner._planned == {}
-
-
-def test_a_comparisons_side_is_offered_none_and_takes_none(two, project_dir):  # noqa: F811
-    client, providers = two([named(), text("Alpha's work.")], [text("Beta's work.")])
-    _cid, started = compared(client, project_dir, providers, content="say a number")
-    ready(client, started["compare_id"])
-    alpha = client.app.state.providers.named["Alpha"]
-    assert not offered(alpha) & set(TOOLS)
-    refused_each(alpha.calls[1])
-    with client.app.state.session_factory() as session:
-        assert session.scalars(select(NotedDecision)).all() == []

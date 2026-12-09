@@ -30,7 +30,6 @@ from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_claude_native import WRITE, claude_app  # noqa: F401  (a fixture)
 from tests.test_cli_notify import start as start_cli
-from tests.test_compare_scenarios import compared, ready, two  # noqa: F401  (a fixture)
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run as git
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
@@ -161,15 +160,6 @@ def test_not_offered_in_a_plan_turn_nor_a_chat_with_no_folder(make_client, wait_
     chat = plain(client)
     wait_run(client, chat, say(client, chat))
     assert "run_checks" not in names(model.tool_args[1])
-
-
-def test_a_side_of_a_comparison_is_refused_it(two, project_dir):  # noqa: F811
-    client, providers = two([asked("k1"), text("a")], [text("b")])
-    cid, started = compared(client, project_dir, providers)
-    ready(client, started["compare_id"])
-    snap = client.get(f"/api/conversations/{cid}").json()
-    (refused,) = [one for one in snap["tool_calls"] if one["name"] == "run_checks"]
-    assert refused["status"] == "failed" and NOT_HERE in refused["result"]
 
 
 # --- green, red, not complete -------------------------------------------------------------

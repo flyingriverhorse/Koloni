@@ -10,7 +10,6 @@ from app.llm import raw
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.toolbox import status_now
 from tests.test_chat_flow import text
-from tests.test_compare_scenarios import compared, ready, two  # noqa: F401  (a fixture)
 from tests.test_decisions import ORDERS, chat
 from tests.test_proof_end_scenarios import begin
 from tests.test_run_checks_scenarios import tools_of
@@ -191,14 +190,3 @@ def test_with_prices_in_several_currencies_the_one_nearest_the_budget_is_said(
         "Spent this month, all of KOLONİ: 20.00 EUR, of a budget of 15.00 (133%); the budget is "
         "held for each of EUR and USD on its own, EUR nearest it."
     ) in read(client, pid)
-
-
-def test_a_side_of_a_comparison_is_refused_it(two, project_dir):  # noqa: F811
-    # (as run_checks)
-    asks = StepResult("", [ToolCallRequest("r1", "read_status", "{}")], 1, 1)
-    client, providers = two([asks, text("a")], [text("b")])
-    cid, started = compared(client, project_dir, providers)
-    ready(client, started["compare_id"])
-    snap = client.get(f"/api/conversations/{cid}").json()
-    (refused,) = [one for one in snap["tool_calls"] if one["name"] == "read_status"]
-    assert refused["status"] == "failed" and NOT_HERE in refused["result"]

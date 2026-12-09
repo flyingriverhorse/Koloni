@@ -622,21 +622,24 @@ class LoopMixin:
             )
         return "\n".join(lines)
 
-    def _force_fail(self: "AgentRunner", run_id: str, error: str) -> str | None:
-        """Last resort: mark the run failed without relying on anything else working."""
+    def _force_fail(
+        self: "AgentRunner", run_id: str, error: str, status: str = "failed"
+    ) -> str | None:
+        """Last resort: mark the run failed (or `status`) without relying on anything else
+        working."""
         try:
             with self._factory() as session:
                 run = session.get(Run, run_id)
                 if run is None:
                     return None
                 if run.status not in TERMINAL:
-                    run.status, run.error, run.ended_at = "failed", error, now()
-                    backlog.turn_ended(session, run, "failed")
-                    away.turn_ended(session, run, "failed")
+                    run.status, run.error, run.ended_at = status, error, now()
+                    backlog.turn_ended(session, run, status)
+                    away.turn_ended(session, run, status)
                     session.commit()
                 cid, payload = run.conversation_id, run_out(run)
             self.bus.emit(cid, run_id, "run.finished", payload)
-            self._close_agents(run_id, cid, "failed", error)
+            self._close_agents(run_id, cid, status, error)
             return cid
         except Exception:
             return None
