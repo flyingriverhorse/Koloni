@@ -696,6 +696,12 @@ CANT_USE = "Copilot can't use qwen-local on your account: pick another model"
             'GitHub Copilot CLI reported an error: Execution failed: Model "qwen-local" is '
             "overloaded.",
         ),
+        # (Another model than the chat's - one its auto or Fusion routed to: not the chat's.)
+        (
+            'Execution failed: Model "gpt-6-luna" is not available.',
+            'GitHub Copilot CLI reported an error: Execution failed: Model "gpt-6-luna" is not '
+            "available.",
+        ),
     ],
 )
 def test_a_model_refused_as_its_turn_starts_is_named_as_the_cause_and_switched_off(
