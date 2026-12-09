@@ -779,6 +779,28 @@ export function checksOutLine(
 }
 
 /**
+ * The Checks boxes' lines to Ready for you that go round their frame's card (`checksOutLine`), by where `rect` has each end -
+ * moved, where it was dragged -, on the bus left of the discussions' lane where there is one.
+ */
+export function checksOutWays(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  rect: (id: string) => Point & Size,
+  placed: (id: string) => boolean,
+) {
+  const byId = new Map(nodes.map(n => [n.id, n]))
+  const lane = Math.min(...edges.filter(e => e.member).map(e => rect(e.target).x))
+  const bus = lane < Infinity ? lane - DOOR_PAD / 2 : undefined
+  return edges.flatMap(e => {
+    const box = byId.get(e.source)
+    if (box?.kind !== 'checks' || !box.team || byId.get(e.target)?.kind !== 'ready' || !placed(box.team)) return []
+    const card = `shared:${box.runId}:${box.team}`
+    const points = checksOutLine(rect(e.source), rect(box.team), placed(card) ? rect(card) : null, rect(e.target), bus)
+    return points ? [{ id: e.id, source: e.source, target: e.target, points }] : []
+  })
+}
+
+/**
  * The frame a member's line to the lane leaves (`memberLine`): its agent's (`frameOf`), or - folded - the frame that
  * stands for it (`kindOf` says so): out of its side, not up through the frames over it (21 Nov). None: an agent of no frame.
  */

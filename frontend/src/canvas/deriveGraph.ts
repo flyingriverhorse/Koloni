@@ -17,7 +17,7 @@ import { shown } from '../chat/attachments'
 import { decidedOf, waitingOf, waitingSummary } from '../chat/waiting'
 import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
-import { readyFrom, settleChecks } from './checksLoop'
+import { readyLines, settleChecks } from './checksLoop'
 import { type ChecksData, checksNode } from './checksNode'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
@@ -166,7 +166,7 @@ export interface TeamData extends GroupData {
   byRoles?: boolean
   /** Those dashed boxes, from its corner, as the canvas laid them out; set where it is drawn. */
   boxes?: { left: number; top: number; width: number; height: number }[]
-  /** No line to Ready for you leaves by its own dot: its Checks carry it, or will once checked; set where it is drawn. */
+  /** No line to Ready for you leaves by its own dot: KOLONİ's Checks carry it, or will once checked; set where it is drawn. */
   noOut?: boolean
 }
 
@@ -888,10 +888,10 @@ function readyNode(state: ConvState, run: Run, ran: RanRow[], nodes: GraphNode[]
   if (ran.length > 0) {
     const id = `ready:${run.id}`
     nodes.push({ id, kind: 'ready', runId: run.id, refId: run.id, data: readyData(state, run, ran) })
-    for (const row of ran.filter(one => one.state.status !== 'waiting')) {
-      const from = readyFrom(state, run, `team:${run.id}:${row.team_id}`, nodes, edges)
-      if (from) link(from, id, row.state.status === 'ready')
-    }
+    const frames = ran
+      .filter(one => one.state.status !== 'waiting')
+      .map(row => ({ id: `team:${run.id}:${row.team_id}`, active: row.state.status === 'ready' }))
+    for (const { from, active } of readyLines(state, run, frames, nodes, edges)) link(from, id, active)
   }
 }
 

@@ -473,7 +473,8 @@ export function settleChecks(
  * In a recipe's turn the box is its frame's last part: an arrow into it from each agent of that recipe's last pass still drawn
  * there (a step's one agent, all of a step at once, every candidate of its last round) that worked - and from each other frame of
  * the turn, its frame itself (KOLONİ checks once, at the end, the turn's whole change) -; never the Orchestrator's straight in (the
- * Orchestrator reaches a frame at its door), nor one gone into the box, nor one stopped before it started.
+ * Orchestrator reaches a frame at its door), nor one gone into the box, nor one that never started, failed or was stopped (a pass
+ * with none left: the one before it).
  * shortcut: a last step its team's lead did itself opens no agent, so has no pass (`recipe_run.opened`): the arrows come from
  * the step before it; draw them from the lead if that is seen.
  */
@@ -481,25 +482,44 @@ function intoFrameBox(state: ConvState, run: Run, checks: GraphNode, nodes: Grap
   for (let at = edges.length - 1; at >= 0; at--) if (edges[at].target === checks.id) edges.splice(at, 1)
   const active = Boolean((checks.data as ChecksData).running) || (checks.data as ChecksData).loop?.tone === 'run'
   const rows = turnTeams(state, run.id)
-  const worked = (id: string) =>
-    nodes.some(n => n.id === `agent:${id}`) && state.agents.find(a => a.id === id)?.started_at !== null
+  const worked = (id: string) => {
+    const agent = state.agents.find(a => a.id === id)
+    return (
+      nodes.some(n => n.id === `agent:${id}`) && agent?.started_at !== null && !GAVE_NOTHING.has(agent?.status ?? '')
+    )
+  }
   for (const frame of nodes.filter(n => n.kind === 'team' && n.runId === run.id)) {
     const passes = rows.find(row => row.team_id === frame.refId)?.state.passes ?? []
+    // shortcut: the checks run on the recipe's copy - in an Evolve one kept candidate's work, maybe of an earlier round - but the
+    // arrows come from every candidate of its last round (the team's state names no pick); draw from the picked candidate alone
+    // once the team's state carries the pick.
     const last = passes.findLast(pass => pass.agents.some(worked))?.agents.filter(worked) ?? []
     const from = frame.id === checks.team ? last.map(id => `agent:${id}`) : [frame.id]
     for (const one of from) edges.push({ id: `${one}>${checks.id}`, source: one, target: checks.id, active })
   }
 }
 
+/** An agent that ended so did not lead to what was checked. */
+const GAVE_NOTHING = new Set(['failed', 'cancelled'])
+
+type Frame = { id: string; active: boolean }
+
 /**
- * What a frame's line to Ready for you leaves from: its frame - or, where KOLONİ's Checks in it got the work of its agents, that
- * box, once its Checked section is written or the turn is over (none while it is still checking).
+ * The lines into Ready for you: each frame's own - or, where KOLONİ's Checks got the work of its own frame's agents, one line
+ * from that box for its frame and every frame lined into it, once its Checked section is written or the turn is over (none
+ * while it is still checking).
  */
-export function readyFrom(state: ConvState, run: Run, frame: string, nodes: GraphNode[], edges: GraphEdge[]) {
-  const checks = nodes.find(n => n.id === `checks:${run.id}` && n.team === frame)
-  if (!checks || !edges.some(e => e.target === checks.id && e.source.startsWith('agent:'))) return frame
+export function readyLines(state: ConvState, run: Run, frames: Frame[], nodes: GraphNode[], edges: GraphEdge[]) {
+  const own = (list: Frame[]) => list.map(frame => ({ from: frame.id, active: frame.active }))
+  const checks = nodes.find(n => n.id === `checks:${run.id}` && n.team)
+  if (!checks || !edges.some(e => e.target === checks.id && e.source.startsWith('agent:'))) return own(frames)
+  const through = (frame: Frame) =>
+    frame.id === checks.team || edges.some(e => e.source === frame.id && e.target === checks.id)
+  const via = frames.filter(through)
   const said = state.messages.some(m => m.run_id === run.id && m.role === 'checked')
-  return said || TURN_OVER.has(run.status) ? checks.id : null
+  const out =
+    via.length && (said || TURN_OVER.has(run.status)) ? [{ from: checks.id, active: via.some(f => f.active) }] : []
+  return [...own(frames.filter(frame => !through(frame))), ...out]
 }
 
 const TURN_OVER: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
