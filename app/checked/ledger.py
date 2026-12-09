@@ -37,6 +37,8 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
+# ...and what moved the files since a test run: a change made, merged, or taken back (reverted).
+MOVED = (*KEPT, "merged", "reverted")
 # A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn, or of
 # agents' work not taken in (try_changes_together) - is on record under its own kind of KOLONİ's
 # call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what
@@ -110,6 +112,13 @@ def calls_named(prefix: str):
 def on_the_work():
     """A query's condition: a command not run aside (`ASIDE_CALL`) - one with no call is not."""
     return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(calls_named(ASIDE_CALL)))
+
+
+def agents_own():
+    """A query's condition: a command none of KOLONİ's own checks ran (`proof.PROOF_CALL`, aside
+    or not) - what those write in the project is put back (`_tests_put_back`)."""
+    koloni = calls_named(ASIDE_CALL.removesuffix("aside_"))
+    return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(koloni))
 
 
 def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None) -> str | None:

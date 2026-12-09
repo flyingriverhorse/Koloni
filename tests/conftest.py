@@ -324,7 +324,8 @@ async def _empty(*_args, **_more):
     return []
 
 
-async def _as_it_was(_self, _ctx, _held, failed):
+async def _as_it_was(self, ctx, held, failed):
+    self._left_alone(ctx, held, failed)  # (S7 off: what the user asked of the tests still read)
     return failed
 
 

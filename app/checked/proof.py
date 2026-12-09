@@ -796,13 +796,13 @@ def change_states(session: Session, run_id: str) -> dict[str, tuple[str, str | N
 
 
 def last_change(session: Session, run_id: str, made_there: Collection[str] = ()) -> datetime | None:
-    """When the turn's newest kept change was made or taken in: a test run that started before
-    it did not see it. (A merged branch's: when it was made - the gate ran on the branch. And,
-    for a run where `made_there`'s agents worked, theirs: their copy held it when it was made.)"""
+    """When the turn's newest kept change was made, taken in or taken back: a test run that started
+    before it did not see it. (A merged branch's: when it was made - the gate ran on the branch.
+    And, for a run where `made_there`'s agents worked, theirs: their copy held it when made.)"""
     times = session.execute(
         select(
             FileChange.created_at, FileChange.decided_at, FileChange.status, FileChange.agent_id
-        ).where(FileChange.run_id == run_id, FileChange.status.in_((*ledger.KEPT, MERGED)))
+        ).where(FileChange.run_id == run_id, FileChange.status.in_(ledger.MOVED))
     ).all()
     return max(
         (

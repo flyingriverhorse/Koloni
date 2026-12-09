@@ -28,8 +28,8 @@ from sqlalchemy import literal_column, or_, select
 
 from app import memory
 from app.agent.ctx import Ctx
-from app.agent.stronger_mixin import steers_tests
-from app.checked import ci_commands, ledger, proof, proof_before, test_found
+from app.agent.stronger_mixin import LEFT_ALONE, asked_of, steers_tests
+from app.checked import ci_commands, ledger, proof, proof_before, request_kept, test_found
 from app.checked.proof import TestRun
 from app.db.models import (
     Command,
@@ -130,7 +130,8 @@ class BeforeMixin:
         before - neither is sent back; a regression (passed at the last green run) is named. Only
         plain test names are re-run, and only where the run may go again without a card
         (`_may_rerun`); a run that cannot be, or has an unusual name, stays. A run whose failing
-        tests are all one or the other drops out."""
+        tests are all one or the other drops out. What is left, with tests asked to be left alone:
+        no fix round (`_left_alone`)."""
         kept = []
         for run, output in failed:
             if ci_commands.checks_files(run.command):  # (its findings name files)
@@ -153,7 +154,21 @@ class BeforeMixin:
             new = await self.failing_before(ctx, held, run, still) if still else []
             if new or odd:
                 kept.append((run, output))
+        self._left_alone(ctx, held, kept)
         return kept
+
+    def _left_alone(
+        self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
+    ) -> None:
+        """Where the turn's own tests fail (not a lint's or a type check's alone) and the user's
+        request asks that the tests be left alone, no fix round starts (`held.halted`, read by
+        `_round_left`) and no stronger model: `StrongerMixin._stronger` says why, the user
+        decides."""
+        if any(not ci_commands.checks_files(run.command) for run, _output in kept):
+            with self._factory() as session:
+                asked = asked_of(session, ctx.run_id)
+            if request_kept.tests_left_alone(asked):
+                held.halted = LEFT_ALONE
 
     async def _lint_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, output: str

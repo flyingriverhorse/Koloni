@@ -1518,7 +1518,7 @@ def _ran_in_project(session, run_id: str) -> bool:
     copies_of = session.scalars(
         select(Agent.copy)
         .join(Command, Command.agent_id == Agent.id)
-        .where(Command.run_id == run_id, Command.started_at.is_not(None), ledger.on_the_work())
+        .where(Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own())
     )
     return any(copy is None or copy.get("state") in ("too_big", "failed") for copy in copies_of)
 
@@ -1554,16 +1554,16 @@ def landed(session, run_id: str) -> str | None:
     ).all()
     if not changes and not merges:
         return None
-    went = _went_in(changes)
-    waiting: list[str] = []
-    sent: list[str] = []
+    went, waiting, sent = _went_in(changes), [], []
+    recorded = {change.path for change in changes if change.status == "applied"}
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
             sent.append(f"Sent as a pull request{': ' + url if url else ''}.")
         waits = merge.status == "pending" or (merge.status == "interrupted" and merge.kept_in)
         for one in merge.files:
-            if one["state"] == "applied":  # (what went in, as its merge counted it)
+            # (what went in, as its merge counts it - unless the turn's records give its net change)
+            if one["state"] == "applied" and one["path"] not in recorded:
                 # (No count is no sign of a binary: a branch's 31st file, a mode-only change...)
                 went[one["path"]] = (
                     "deleted"
@@ -1591,8 +1591,8 @@ def landed(session, run_id: str) -> str | None:
         )
     if said:
         return " ".join(said)
-    return (
-        "No file change on record reached the project, but commands ran in it."
-        if _ran_in_project(session, run_id)
-        else "Nothing reached the project."
-    )
+    if _ran_in_project(session, run_id):
+        return "No file change on record reached the project, but commands ran in it."
+    if back := sorted(recorded - set(went)):  # (taken in, then changed back: none of it stands)
+        return f"Nothing of this turn is in the project now: {_named(back)} changed back."
+    return "Nothing reached the project."
