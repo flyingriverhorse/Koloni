@@ -88,7 +88,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Proven finish**: after a turn that changed the project, KOLONİ tests and checks the work itself;
   **Checked** under the answer says what passed and what did not. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
-  needs a count of tests that ran, unless the command is yours or an approved CI line. [What KOLONİ checked](docs/use/checked.md)
+  needs a count of tests that ran, unless the command is yours or an approved CI line. A fix round that
+  undoes the change you asked for is no pass, and "leave the tests alone" in your message starts none. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
   said first** finds a line of yours that allows it; in a chat you watch at Full auto the judge decides a plain push of
@@ -96,7 +97,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and puts one it finds risky on a card - or, with **Refuse and go
-  on**, refuses it and the agent goes on another way; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
+  on**, refuses it and the agent goes on another way; in a chat you watch it also decides a plain read
+  outside the project, each one it lets through listed under Decided for you; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent in its own copy; a command that reaches another agent's copy,
   your linked `node_modules` or `.venv`, or stops programs by name asks at every level.

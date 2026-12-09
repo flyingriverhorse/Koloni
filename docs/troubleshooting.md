@@ -291,6 +291,26 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 `.env`), and agy reading with its own tools reads it without asking at any level. Only Docker and Copilot's sandbox hide secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
+**At Full auto, why did a read outside the project still ask me?**
+Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch. It is still
+the **Read outside the project?** card where the judge finds it risky or cannot answer, after 20 such reads
+in a turn, in a turn nobody watches (a To-do task's, a chat you went away from, a ☾ Away job), and for places
+that always ask: where programs keep their data, another user's home, a place KOLONİ keeps (another
+project's `.koloni/`, its working copies in your user-data folder), a file that holds a key, or a folder too
+wide to judge. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
+
+**Why did the answer wait for the whole test suite this time?**
+Since 0.1.12, where the last run of the same test command in that folder took 30 seconds or less, the
+answer waits up to 40 seconds for the whole suite, and a failure goes back to be fixed. A longer suite, or
+one with no run on record, still goes on after the answer; if it fails then, KOLONİ says so once under the
+answer. See [How long it waits](use/checked.md#how-long-it-waits).
+
+**The tests failed and no fix round ran, or the rounds ended on "Not a pass": why?**
+Where your message asked that the tests be left alone ("do not touch the tests"), a red test starts no fix
+round: nothing is changed, and you decide. Where a fix round put a file you asked to change back as it was,
+that is no pass and nothing more runs: you decide, and KOLONİ does not take the round's change back for
+you (its own Undo does). See [A stronger model](use/checked.md#a-stronger-model).
+
 **Are canvas positions saved?**
 No. The canvas is drawn from the record each time.
 

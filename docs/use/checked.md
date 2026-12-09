@@ -1197,10 +1197,10 @@ itself, the end works like a pull request's CI:
    chat, under the answer: "The full tests finished after the answer and failed: \`python -m
    pytest\` - 65 passed, 17 failed. Nothing was sent back to fix: you decide (Fix it under
    Checked)." The counts are the ones KOLONİ read from the run. The line comes once the turn's
-   end check is over. If another check of the turn sent work back meanwhile, the next round runs
-   the whole suite again and waits for it, and a failure there goes back to the Orchestrator: then
-   there is no line. There is no such line for a pass, for a run you stopped, or for one a newer
-   run replaced.
+   end check is over, and only where that run's row still stands in Checked: if another check of
+   the turn sent work back meanwhile, the next round runs the whole suite again, and that newer
+   run's row - and its own result - takes the place of the first. There is no such line for a
+   pass, for a run you stopped, for one that timed out, or for one a newer run replaced.
 
     If the related tests fail on the last round, the whole suite is not run: "Full tests not
     run: the related tests fail".
@@ -1416,7 +1416,11 @@ the Orchestrator's window, whose record holds the runs.
 | – Not checked: off for this chat | This chat's **Test and review changes** is off. |
 | – Handed to `model` (Strongest) after 2 rounds by `model` | The Fix rounds were spent with a test still failing: the next stronger tier tries. Its model's use counts. |
 | – `model` says fix-incomplete: `why` | The stronger model's diagnosis, before it changed anything (fix-incomplete, test-wrong, approach-wrong). |
-| – Test changed: `why` | The stronger model changed a test, with its reason in the request's words. The Reviewer reads it, whatever the change's size. |
+| – Test changed: `why` | The stronger model changed a test, quoting your request. The Reviewer reads it, whatever the change's size. |
+| – `model` said test-wrong without the request's words: nothing more is changed - you decide. Its question: “…” | The stronger model holds the code right but quoted nothing you typed: no code is changed to make the old tests pass, and no stronger tier is tried. |
+| ✗ You asked that the tests be left alone: they still fail, and no fix round was started - you decide (Fix it) | Your message asked that the tests be left alone: nothing is changed. **Fix it** asks the Orchestrator why each test fails and what it would do, changing nothing yet ([A stronger model](#a-stronger-model)). |
+| ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own Undo. Work in a copy of its own adds ", and the work stays out of the project". The same line stands under the answer. |
+| – Not checked for an undo of your request: `why` | KOLONİ's look for a fix round that undid your change could not be made. It is said, never taken for a pass. |
 | ✗ Not a pass: `model` changed a test without leave (`files`) | Its diagnosis was not test-wrong, yet it changed or deleted a test - or what says which tests run: a `conftest.py`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`, `package.json`, a Vitest, Vite, Jest, Karma, Mocha or Playwright config: the tests passing then is no pass, and the work stays as failing. **Fix it** asks for the fix, saying why in KOLONİ's own words (never the file names or output a model chose). `pytest.toml` and `.pytest.ini` count, and a Vitest workspace. |
 | ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE: the work stays as failing. |
 | ✗ Not a pass: the Reviewer did not read `model`'s test change (`why`) | Its test-wrong change needs a fresh MERGE from the Reviewer; the Reviewer could not look, gave no verdict, or the turn's token limit was reached: the work stays as failing. |
@@ -1427,6 +1431,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Not taken in: KOLONİ's checks of what it wrote still fail after its fix rounds | Work in a copy (a recipe's, an Away job's, a branch turn's) whose page, document, config file or script still fails its check by kind of work stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
 | Taken in anyway. | You took the held work in as it was: said under the lines, not as a line of its own. **Fix it** now asks for the fix as for work in the project, where a line still fails; a turn that changes nothing after it says the work still fails. |
 | ✗ Still failing after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; the stronger models' rounds did not make it pass. |
+| ✗ Not a pass after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; its tests pass, but a round was no pass (a test changed without leave, your change undone). |
 | – Not checked: this recipe's Checks step checks nothing | The recipe's Checks step is set for the recipe with every check off. |
 | – Tests not checked: off in this recipe's Checks step · No review: off in this recipe's Checks step · Not checked: `kind` off in this recipe's Checks step | The recipe's Checks step leaves that check off. |
 | ✗ Checked only: this recipe's Checks step sends nothing back to fix - you decide (Fix it) | The recipe's Fix rounds are 0: the tests failed and nothing went back. |
