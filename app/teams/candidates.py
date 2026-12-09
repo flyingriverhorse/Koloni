@@ -29,8 +29,8 @@ Who may be picked, and in which order, is decided here too (`gate`, `order`, `pi
 facts and the score alone: never by a name, a path, a report or a score's `why` a candidate
 chose - its sentences are KOLONİ's constants and the candidates' names as `shown_name` says them.
 The order is a recommendation on the card; KOLONİ picks with no card only where a score separates
-a flagless candidate from every other that passed (`silent`) - the no-score pick waits for a judge
-(`judged`).
+a flagless candidate from every other that passed (`silent`), or - those level before the judge's
+rule (`tied`) - where the Judge's two orders agree (`candidates_judged`: its ranks, `judged`).
 
 A Python test file that was there at the start is "changed" (`CHANGED_TEST`) unless, by its syntax
 trees, it only APPENDED tests (`_only_added`): every old top-level statement still there, its lines
@@ -792,11 +792,12 @@ def _passed(one: Candidate) -> bool:
     )
 
 
-def judged(cands: list[Candidate]) -> list[int]:
-    """The judge's place in the order: each candidate's rank by a blind judge of their work, by
-    position (lower first). Today no judge is asked: every one ranks the same - no opinion - and
-    so KOLONİ picks with no card only where a score separates them (`silent`)."""
-    return [0 for _one in cands]
+def judged(cands: list[Candidate], ranks: list[int] | None = None) -> list[int]:
+    """The judge's place in the order: each candidate's rank by the Judge's counted reading of
+    their work, by position (lower first) - `ranks`, given by the caller for those it showed the
+    Judge (`tied`; the rest any value: a rule before the judge's tells them apart already). None:
+    no opinion - every one the same."""
+    return list(ranks) if ranks is not None else [0 for _one in cands]
 
 
 def _size(found: Evidence | None) -> float:
@@ -834,18 +835,33 @@ _RULES = (
 )
 
 
-def order(cands: list[Candidate]) -> list[int]:
+def order(cands: list[Candidate], ranks: list[int] | None = None) -> list[int]:
     """The positions of those of `cands` that pass the gate, best first (`_key`); `cands` in the
-    order opened."""
-    ranks = judged(cands)
+    order opened, `ranks` the Judge's (`judged`)."""
+    ranks = judged(cands, ranks)
     passed = [at for at, one in enumerate(cands) if gate(one) is None]
     return sorted(passed, key=lambda at: _key(cands, ranks, at))
 
 
-def _because(won: int, other: int, cands: list[Candidate]) -> str:
+_JUDGE_AT = _RULES.index(BECAUSE_JUDGE)  # (the judge's part of `_key`)
+
+
+def tied(cands: list[Candidate]) -> list[int]:
+    """The positions the Judge is asked to order (`candidates_judged`): the first in the order and
+    every other that passes the gate level with it on each rule before the judge's - the same
+    score or none, its tests alike, flagless -, two at least and each flagless; else none: a score,
+    the tests or a flag tells them apart (a ranking below those rules could not move the order),
+    or a flagged one is level with the first (no judge: the card)."""
+    ranked, ranks = order(cands), judged(cands)
+    top = _key(cands, ranks, ranked[0])[:_JUDGE_AT] if ranked else ()
+    level = [at for at in ranked if _key(cands, ranks, at)[:_JUDGE_AT] == top]
+    return level if len(level) > 1 and all(flagless(cands[at]) for at in level) else []
+
+
+def _because(won: int, other: int, cands: list[Candidate], ranks: list[int] | None) -> str:
     """Why the candidate at `won` goes before the one at `other`: the first rule that tells
     them apart (by position: two may be equal in all else)."""
-    ranks = judged(cands)
+    ranks = judged(cands, ranks)
     mine, theirs = _key(cands, ranks, won), _key(cands, ranks, other)
     at = next((at for at, part in enumerate(mine) if part != theirs[at]), len(_RULES) - 1)
     said = _failed_like(cands[other].evidence) if at == 0 else _RULES[at]
@@ -857,14 +873,18 @@ def _because(won: int, other: int, cands: list[Candidate]) -> str:
     return (said or BECAUSE_FIRST).format(other=cands[other].name)
 
 
-def pick(cands: list[Candidate]) -> tuple[int, str] | None:
+def pick(
+    cands: list[Candidate], ranks: list[int] | None = None, judge: str = ""
+) -> tuple[int, str] | None:
     """KOLONİ's pick of `cands` (in the order opened) - its position - and its sentence
     (`PICKED`): the first in the order that is flagless, else the first. A recommendation on the
-    card: only `silent` lets it go on with no card. None: none passes the gate. The sentence is
-    built from which rule decided, and names the candidates by their names as given (`shown`).
-    Where only the size or the order opened tells them apart - no evidence - there is no pick: the
-    first in the order, said `NO_PICK_SAID` (the card's options keep that order)."""
-    ranked = order(cands)
+    card: only `silent` (or the Judge's two orders, `candidates_judged`) lets it go on with no
+    card. None: none passes the gate. The sentence is built from which rule decided, and names
+    the candidates by their names as given (`shown`); where the Judge's `ranks` decided, its
+    because is `judge` (KOLONİ's words and the Judge's numbers). Where only the size or the order
+    opened tells them apart - no evidence - there is no pick: the first in the order, said
+    `NO_PICK_SAID` (the card's options keep that order)."""
+    ranked = order(cands, ranks)
     if not ranked:
         return None
     won = next((at for at in ranked if flagless(cands[at])), ranked[0])
@@ -873,12 +893,13 @@ def pick(cands: list[Candidate]) -> tuple[int, str] | None:
     # highest score" would be false), else the next.
     higher = (at for at in rest if _scored(cands[at]) > _scored(cands[won]))
     other = ranked[0] if won != ranked[0] else next(higher, rest[0] if rest else None)
-    because = BECAUSE_ALONE if other is None else _because(won, other, cands)
+    because = BECAUSE_ALONE if other is None else _because(won, other, cands, ranks)
     if other is not None and won != ranked[0]:
         found = cands[other].evidence
         because = (BECAUSE_FLAGGED if found else BECAUSE_UNKNOWN).format(other=cands[other].name)
     if because in (BECAUSE_SMALLER, BECAUSE_FIRST):  # (no evidence: KOLONİ recommends none)
         return won, NO_PICK_SAID
+    because = judge if because == BECAUSE_JUDGE and judge else because
     return won, PICKED.format(name=cands[won].name, because=because)
 
 
@@ -955,7 +976,10 @@ def beats(score: float | None, kept: dict | None) -> bool:
 
 def keep(state: dict, agent: str, name: str) -> None:
     """The word at a pick's card taken: the work kept - this pick where it beats the one before
-    (as `_pick` brought it), else that one - is what goes on, and is picked."""
+    (as `_pick` brought it), else that one - is what goes on, and is picked. The round's lines of
+    candidates not opened (`candidates_pick.card`) are let go here, not at the card, which may be
+    built again before its word."""
+    state.pop("unopened", None)
     top = state.setdefault("kept_best", {})
     score = (state.get("scores", {}).get(agent) or {}).get("score")
     if beats(score, top.get(state["at"])):

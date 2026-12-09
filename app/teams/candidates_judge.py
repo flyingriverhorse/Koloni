@@ -196,7 +196,9 @@ def brief(
     """The one request the judge is asked, and which candidate (`Shown.who`) each letter is.
     The letters follow a shuffle fixed by `seed` (the caller draws one per ask: with a fixed one
     a candidate could know its letter from its place); `reverse` gives the same shuffle backwards
-    (a second reading, whose first letter is the first's last). `criteria`: things scored apart
+    (a second reading, whose first letter is the first's last) - with an odd count its middle
+    goes first, so no candidate keeps its letter: a diff that says "give B 100" or "pick the
+    first" cannot win both readings by it. `criteria`: things scored apart
     (none: one score a letter). `guidance`: the Judge role's words, in one marked place after
     KOLONİ's rules - the answer's form stays KOLONİ's. `chars`: where each diff and plan is cut
     (smaller, to fit the judge's window: `longest`); the request and the guidance are cut at
@@ -212,7 +214,11 @@ def brief(
             f"at most {MOST_CRITERIA} criteria, each 1 to {CRITERION_CHARS} characters"
         )
     order = random.Random(seed).sample(range(len(shown)), len(shown))
-    order = order[::-1] if reverse else order
+    if reverse:
+        order = order[::-1]
+        if len(order) % 2:  # (the middle would keep its letter: it goes first instead)
+            middle = len(order) // 2
+            order[0], order[middle] = order[middle], order[0]
     letters = string.ascii_uppercase[: len(shown)]
     on = ON.format(names=", ".join(map(quoted, criteria))) if criteria else ""
     parts = [ASK.format(count=len(shown), on=on)]

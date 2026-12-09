@@ -73,6 +73,12 @@ def test_a_seed_shuffles_the_same_way_each_time_and_reverse_turns_it_back():
         assert sorted(letters.values()) == [one.who for one in shown]
         back = brief("do it", shown, seed=seed, reverse=True)[1]
         assert list(back) == list(letters) and list(back.values()) == list(letters.values())[::-1]
+        five = [*shown, Shown("x4", [("f4.py", "+4")])]
+        for count in (2, 3, 5):  # (no candidate keeps its letter; the first is shown last)
+            first = brief("do it", five[:count], seed=seed)[1]
+            second = brief("do it", five[:count], seed=seed, reverse=True)[1]
+            assert all(first[one] != second[one] for one in first), (first, second)
+            assert second[max(second)] == first["A"]
         orders.add(tuple(letters.values()))
         for letter, who in letters.items():  # (each letter heads its own candidate's diff)
             n = who[1:]

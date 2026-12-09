@@ -1,0 +1,260 @@
+"""The Judge asked at a pick (`candidates_pick.card`, `CandidatesMixin._judge_now`). Where two or
+more candidates that pass the gate are level on every rule before the judge's place in the order
+(`candidates.tied`: no score or the same, tests alike, each flagless) and the recipe's copy did
+not move under the round, the card waits for the built-in Judge role's model: below Full auto one
+request, whose order is KOLONİ's recommendation on the card (the card still comes); at Full auto
+two - the second the same shuffle backwards (`candidates_judge.brief`, one seed), so the one shown
+first is shown last - which count only where both are read and the same candidate is first in
+both (`candidates_judge.agree`): that one goes on with no card. Anything else - the role off, no
+model, a limit reached, a time-out, a failure, an answer not read, level scores, two orders that
+disagree - is a constant line on the card and the order's next rule (no pick).
+
+Whom: the Judge role's own model where the user gave it one (its list, its model, its tier) and it
+can answer with every tool off now (`judge_choices`); else the judges' model (`judge_pick`:
+Settings' Judge model, else the Fast tier's first) - never the strongest by default. The Judge
+role's switch is the user's word for asking it (Full auto's judge's switch in Settings is for
+commands); candidates never run in a job while the user is away (`CANDIDATES_WATCHED`). Before
+each request: the month's budget, the provider's limits and the turn's token limit
+(`_risk_no_room`). Each request is KOLONİ's own, in the turn's usage, bounded as Full auto's
+judge's (`_judge_once`); at most two a round, never asked again for it: the verdict is kept on the
+row by the part's round (`state["judged"]`), with the candidates it was of.
+
+What it is shown: the user's request (`typed_of`; none typed: the step's task, said so), each
+candidate's diff and KOLONİ's evidence line - never a name, a model, a score. Its sentence on the
+work picked is said as its words, quoted and masked as Decided for you shows a judge's."""
+
+import asyncio
+import contextlib
+import logging
+import secrets
+from typing import TYPE_CHECKING
+
+from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
+from app.agent.stronger_mixin import typed_of
+from app.db.judge_models import PICK, JudgedRead
+from app.db.models import Agent, Conversation, Project
+from app.teams import candidates_judge, recipe_run
+from app.teams.candidates_judge import Judged
+from app.teams.roles import LEAD, find_role, judge_role
+from app.teams.team import judge_choices, judge_chosen, judge_pick, quoted, would_run
+from app.workspace import unified_diff
+
+if TYPE_CHECKING:
+    from app.agent import AgentRunner
+    from app.agent.ctx import Ctx
+
+log = logging.getLogger(__name__)
+
+NOT_ASKED = "Judge not asked: {why}"
+NOT_COUNTED = "Judge not counted: {why}"
+ROLE_OFF = "the Judge role is off"
+NO_MODEL = "no model can be asked"
+TURN_LIMIT = "the turn is past its token limit"
+NO_ROOM = "its model has no room now (the month's budget or its provider's limits)"
+LEVEL = "it scored them level"
+APART = "the two orders did not agree"
+HIGHER = "the Judge scored its work higher ({n} against {m})"
+HIGHER_BOTH = (
+    "the Judge scored its work higher in both orders ({n} against {m}, then {n2} against {m2})"
+)
+WORDS = "The Judge's words on {name}'s work: {why}"
+NO_REQUEST = (
+    "(No request was typed for this turn: the step's task, as its candidates were given it.)\n"
+    "{task}"
+)
+
+
+def round_key(state: dict) -> str:
+    """The part at work and its round, as a row keeps what is of that round ("build 1")."""
+    return f"{state['at']} {recipe_run.round_at(state, recipe_run.graph_of(state), state['at'])}"
+
+
+def kept(state: dict, agents: list[str]) -> dict | None:
+    """The verdict kept for the round, where it was of these candidates; None: none."""
+    found = state.get("judged", {}).get(round_key(state))
+    return found if found and found["who"] == agents else None
+
+
+def ranks(verdict: dict | None, here: list[str], level: list[int]) -> tuple[list[int] | None, str]:
+    """The Judge's ranks by position (`candidates.judged`) and KOLONİ's because with its numbers,
+    from a counted verdict; (None, "") from none."""
+    first = verdict and verdict["first"]
+    if not first or not level:
+        return None, ""
+    scores = verdict["scores"]
+    pairs = [(one[first], max(n for a, n in one.items() if a != first)) for one in scores]
+    because = (
+        HIGHER_BOTH.format(n=pairs[0][0], m=pairs[0][1], n2=pairs[1][0], m2=pairs[1][1])
+        if len(pairs) == 2
+        else HIGHER.format(n=pairs[0][0], m=pairs[0][1])
+    )
+    return [1 if here[at] == first else 2 for at in range(len(here))], because
+
+
+def said(verdict: dict | None, name: str) -> str:
+    """What the card says of the verdict: the Judge's own words on the work it put first - quoted,
+    masked and marked as Decided for you shows them -, or its constant line; "" for none."""
+    from app.nights.decisions import said as shown  # (the nights import the agent's modules)
+
+    if not verdict:
+        return ""
+    if not verdict["first"]:
+        return verdict["line"]
+    words = shown(verdict["why"])
+    return WORDS.format(name=name, why=quoted(words)) if words else ""
+
+
+def alone(verdict: dict | None, agent: str) -> bool:
+    """Whether the Judge's verdict lets `agent` go on with no card: two orders, both read, it
+    first in both."""
+    return bool(verdict and verdict["both"] and verdict["first"] == agent)
+
+
+def note(runner: "AgentRunner", run_id: str, decided: tuple[str, str, str], row: str) -> None:
+    """A pick on the Judge's word, kept for Decided for you (`JudgedRead`, `PICK`): the candidate,
+    KOLONİ's row of it, the Judge's sentence, its model."""
+    agent, why, model = decided
+    with runner._factory() as session:
+        session.add(
+            JudgedRead(run_id=run_id, agent_id=agent, action=PICK, path=row, why=why, model=model)
+        )
+        session.commit()
+
+
+def _record(agents: list[str], line: str, model: str = "") -> dict:
+    """A verdict that does not count: its constant line."""
+    return {"who": agents, "both": False, "first": None, "line": line, "model": model}
+
+
+def _counted(agents: list[str], readings: list[Judged], model: str) -> dict:
+    """The readings as a verdict: counted where one candidate is first - in both, where two."""
+    if len(readings) == 2:
+        rank = candidates_judge.agree(readings[0], readings[1]).ranks
+    else:
+        rank = {
+            w: 1 + sum(o > n for o in readings[0].scores.values())
+            for w, n in readings[0].scores.items()
+        }
+    first = [who for who, place in rank.items() if place == 1]
+    if len(first) != 1:
+        level = any(
+            list(one.scores.values()).count(max(one.scores.values())) > 1 for one in readings
+        )
+        return _record(agents, NOT_COUNTED.format(why=LEVEL if level else APART), model)
+    return {
+        "who": agents,
+        "both": len(readings) == 2,
+        "first": first[0],
+        "line": "",
+        "scores": [one.scores for one in readings],
+        "why": readings[0].why.get(first[0], ""),
+        "model": model,
+    }
+
+
+def _whom(session, judge, would, clients) -> tuple | None:
+    """The model the Judge is asked on (the module says which)."""
+    choices = judge_choices(session, would, clients)
+    own = [(one["provider_id"], one["model_id"]) for one in judge.models or []]
+    own += [(judge.provider_id, judge.model_id)] if judge.provider_id and judge.model_id else []
+    for chosen in own:
+        found = next(((e, n) for e, n, _t in choices if (e.provider_id, n) == chosen), None)
+        if found:
+            return found
+    tiered = next(((e, n) for e, n, tier in choices if tier == judge.tier), None)
+    return tiered or judge_pick(session, would, clients, judge_chosen(session))
+
+
+def _room(runner: "AgentRunner", session, ctx: "Ctx", picked) -> str:
+    """Why the Judge may not be asked now ("": it may)."""
+    project = session.get_one(Project, session.get_one(Conversation, ctx.cid).project_id)
+    why = runner._risk_no_room(session, ctx, picked, project)
+    return TURN_LIMIT if why == OVER_LIMIT else NO_ROOM if why else ""
+
+
+def _files(runner: "AgentRunner", ctx: "Ctx", agent: str) -> list[tuple[str, str]]:
+    """A candidate's changed files as the Judge is shown them: each one read whole as its
+    diff since its copy was seeded; one not read by its name alone. Blocking: in a thread."""
+    copy, seeded = runner._copies.get(agent), runner._seeded.get(agent)
+    if copy is None or seeded is None:
+        return []
+    moved = copy.moved_since(seeded[0])
+    return [
+        (one.path, unified_diff(one.before, one.after or "", one.path)[0])
+        if one.known
+        else (one.path, candidates_judge.NOT_SHOWN.format(path=one.path))
+        for one in runner._changes_of(ctx, copy, seeded[0], moved)
+    ]
+
+
+async def _verdict(
+    runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str]], full: bool
+) -> dict:
+    """The Judge asked of the tied candidates (`shown`: each one's agent and KOLONİ's line of its
+    evidence) - once, or at Full auto twice -, as a verdict to keep."""
+    agents = [agent for agent, _line in shown]
+    with runner._factory() as session:
+        judge = judge_role(session)
+        if judge is None or not judge.enabled:
+            return _record(agents, NOT_ASKED.format(why=ROLE_OFF))
+        conversation = session.get_one(Conversation, ctx.cid)
+        would = would_run(session, find_role(session, LEAD), conversation)
+        picked = _whom(session, judge, would, runner.providers)
+        why = NO_MODEL if picked is None else _room(runner, session, ctx, picked)
+        if picked is None or why:
+            return _record(agents, NOT_ASKED.format(why=why))
+        asking, mode = runner._on(session, ctx, *picked)
+        task = getattr(session.get(Agent, agents[0]), "task", None) or ""
+        request = typed_of(session, ctx.run_id) or NO_REQUEST.format(task=task)
+        guidance = judge.instructions
+    model = f"{asking.provider} · {asking.model_name}"
+    each = [
+        candidates_judge.Shown(
+            agent,
+            await asyncio.to_thread(_files, runner, ctx, agent),
+            (line.split("; ") if line else ()),
+        )
+        for agent, line in shown
+    ]
+    seed = secrets.randbelow(2**31)  # (one a round: the second order is the first backwards)
+    readings: list[Judged] = []
+    for reverse in (False, True) if full else (False,):
+        if reverse:
+            with runner._factory() as session:
+                if why := _room(runner, session, ctx, picked):
+                    return _record(agents, NOT_COUNTED.format(why=why), model)
+        text, letters = candidates_judge.brief(
+            request, each, guidance=guidance, seed=seed, reverse=reverse
+        )
+        answer, failed = await runner._judge_once(ctx, asking, mode, text)
+        got = candidates_judge.read(answer, letters) if answer is not None else None
+        if got is None:
+            return _record(agents, NOT_COUNTED.format(why=failed or UNREAD), model)
+        readings.append(got)
+    return _counted(agents, readings, model)
+
+
+async def now(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:
+    """The Judge asked for the pick `card` left due (`_judge_due`), its verdict kept on the row
+    for the round - on every way out: a failure is "not counted", never a card asked again for
+    the Judge. One at a time a round; a verdict found once its turn came is not asked again."""
+    due = runner.__dict__.get("_judge_due", {}).pop(child.run_id, None)
+    if due is None:
+        return
+    key, shown, full = due
+    agents = [agent for agent, _line in shown]
+    locks = runner.__dict__.setdefault("_judge_locks", {})
+    async with locks.setdefault((child.run_id, key), asyncio.Lock()):
+        held = runner._candidates_round(child)
+        if held is None or held[1] != key or kept(held[0], agents) is not None:
+            return
+        try:
+            verdict = await _verdict(runner, ctx, shown, full)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.warning("run %s: the Judge was not asked", child.run_id, exc_info=True)
+            verdict = _record(agents, NOT_COUNTED.format(why=FAILED))
+        runner._keep_round(child, "judged", key, verdict)
+    with contextlib.suppress(KeyError):
+        del locks[(child.run_id, key)]

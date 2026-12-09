@@ -3,7 +3,8 @@ Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout'
 it took or turned down), by KOLONİ's judge (a command it refused, the agent going on) and by the
 user's own words (Check what I said first) - and the decisions the Orchestrator noted itself with
 note_decision (`NotedDecision`, the one table of the log's own, which that tool only adds to), and
-the reads outside the project Full auto's judge let through (`JudgedRead`, one by one).
+the reads outside the project Full auto's judge let through (`JudgedRead`, one by one) - and, on
+that table, the candidates KOLONİ picked with no card on the Judge's two orders.
 Read from the records that keep each of them: no model asked, and nothing writes here - no row is
 changed or hidden by an agent. The judge's "fine" on a command is counted, not listed. Agents' and
 models' words are masked, cut and marked where they read like orders (`said`); they are shown,
@@ -26,7 +27,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.away_models import Parked
-from app.db.judge_models import JudgedRead
+from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     Agent,
     BacklogTask,
@@ -592,11 +593,14 @@ READ_WHAT = {
     "list_dir": "Let {who} list a folder outside the project without asking",
     "search": "Let {who} search a folder outside the project without asking",
 }
+PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo here)
 
 
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
-    and the judge's sentence - each with no OK (seen None), nothing to undo."""
+    and the judge's sentence - each with no OK (seen None), nothing to undo. And a candidate
+    KOLONİ picked with no card on the Judge's two orders (`PICK`): KOLONİ's sentence of it, the
+    Judge's on its work."""
     found = session.execute(
         select(
             JudgedRead, Agent.name, Agent.parent_agent_id, Run.conversation_id, Conversation.title
@@ -605,10 +609,10 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
         .join(Agent, Agent.id == JudgedRead.agent_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         # (a read that was done: a row is kept as the judge lets it through, before the read)
-        .join(ToolCall, ToolCall.id == JudgedRead.tool_call_id)
+        .outerjoin(ToolCall, ToolCall.id == JudgedRead.tool_call_id)
         .where(
             Conversation.project_id == project_id,
-            ToolCall.status == "succeeded",
+            or_(ToolCall.status == "succeeded", JudgedRead.action == PICK),
             *window(JudgedRead.created_at),
         )
     ).all()
@@ -624,19 +628,23 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
 
 
 def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
-    """A row of a read outside the project the judge let through."""
+    """A row of a read outside the project the judge let through - or of a pick on the Judge's
+    word (`PICK`: KOLONİ's own sentence of it is the row's, linked to the candidate picked)."""
+    picked = one.action == PICK
     return Decision(
         id=f"read:{one.id}",
         at=utc(one.created_at),
         kind="read",
         who="judge",
-        what=READ_WHAT.get(one.action, READ_WHAT["read_file"]).format(who=who or "an agent"),
-        quote=said(one.path),
+        what=one.path
+        if picked
+        else READ_WHAT.get(one.action, READ_WHAT["read_file"]).format(who=who or "an agent"),
+        quote=None if picked else said(one.path),
         why=said(one.why),
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="agent", id=one.agent_id),
         undo="none",
-        undo_reason="it was read",
+        undo_reason=PICKED if picked else "it was read",
         seen=None,
     )

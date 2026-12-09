@@ -1179,9 +1179,19 @@ class RiskJudgeMixin:
     async def _risk_asks(
         self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
     ) -> tuple[dict | None, str]:
-        """The judge's one request, in the turn's usage (`_own_request`): its word
-        (`risk_judge.verdict`), or None and why - it timed out (`API_SECONDS`, a CLI's
-        `CLI_SECONDS`), failed or said nothing that can be read. Stop goes on as Stop."""
+        """The judge's one request (`_judge_once`): its word (`risk_judge.verdict`), or None and
+        why - it timed out, failed or said nothing that can be read. Stop goes on as Stop."""
+        said, failed = await self._judge_once(ctx, asking, mode, asked)
+        got = risk_judge.verdict(said) if said is not None else None
+        return got, failed or ("" if got else UNREAD)
+
+    async def _judge_once(
+        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+    ) -> tuple[str | None, str]:
+        """One request of a judge of KOLONİ's - Full auto's, the Judge at a pick
+        (`candidates_judged`) -, with no tools, in the turn's usage (`_own_request`), bounded
+        (`API_SECONDS`, a CLI's `CLI_SECONDS`): what it said, its thinking taken off, or None and
+        why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as Stop."""
         try:
             try:
                 limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS
@@ -1198,10 +1208,9 @@ class RiskJudgeMixin:
         except TimeoutError:
             return None, LATE
         except Exception:
-            log.warning("run %s: Full auto's judge was not answered", ctx.run_id, exc_info=True)
+            log.warning("run %s: a judge of KOLONİ's was not answered", ctx.run_id, exc_info=True)
             return None, FAILED
-        got = risk_judge.verdict(_answer(said))
-        return got, "" if got else UNREAD
+        return _answer(said), ""
 
     def _risk_approved(self: "AgentRunner", command_id: str, remember: bool) -> None:
         """The user's Run on a card of Full auto's judge: its line - the command, its folder, the

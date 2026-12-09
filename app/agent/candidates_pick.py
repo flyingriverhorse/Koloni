@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
+from app.agent import candidates_judged as judged
 from app.checked import proof
 from app.checked.proof import Row
 from app.db.models import FileChange, Run
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from app.agent.ctx import Ctx
 
 PICK_CARD = "{team}: {step}: {table}. {pick}Which candidate's work goes on?"
+JUDGE_DUE = "(the Judge first)"  # (the card's one option while the Judge is due: `_step_over`)
 # The best is kept - a later round's pick goes on only where it beats it.
 BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one picked scores higher."
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
@@ -110,9 +112,21 @@ def card(
         )
         for a, name in names.items()
     ]
-    ranked, chosen = candidates.order(cands), candidates.pick(cands)
+    moved = _recipe_moved(runner, run_id, here)
+    level = [] if moved else candidates.tied(cands)  # (whom the Judge orders: `candidates_judged`)
+    verdict = judged.kept(state, [here[at] for at in level])
+    if level and verdict is None:  # (before anything is kept for the card: it is built again)
+        lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
+        runner.__dict__.setdefault("_judge_due", {})[run_id] = (
+            judged.round_key(state),
+            lines,
+            full,
+        )
+        return "", [JUDGE_DUE]
+    ranks, because = judged.ranks(verdict, here, level)
+    ranked, chosen = candidates.order(cands, ranks), candidates.pick(cands, ranks, because)
     top = state.get("kept_best", {}).get(state["at"])
-    unopened = [_unopened(one, users) for one in state.get("unopened", {}).pop(step.id, [])]
+    unopened = [_unopened(one, users) for one in state.get("unopened", {}).get(step.id, [])]
     if recipe_run.all_candidates(state, step):
         unopened = []  # (refused before the step filled, then asked again: no candidate lost)
     round_no = state["rounds"].get(state["at"], 0) + 1
@@ -132,7 +146,6 @@ def card(
     unmeasured = recipe_run.NO_MEASURE in why.values()
     if unmeasured and recipe_run.goes_round(state):
         text += " " + recipe_run.ONE_ROUND
-    moved = _recipe_moved(runner, run_id, here)
     if moved:  # (never with no card: what changed it is no candidate's the pick vouches for)
         text += " " + RECIPE_MOVED.format(files=_files(moved))
     if chosen is None:
@@ -143,10 +156,14 @@ def card(
     runner._pick_names[run_id] = {
         one.name: a for a, one in zip(here, cands, strict=True) if one.finished
     }
-    won = cands[chosen[0]].name
-    if full and not moved and candidates.silent(cands, chosen[0]):
+    won, agent = cands[chosen[0]].name, here[chosen[0]]
+    if words := judged.said(verdict, won):
+        text += " " + words.rstrip(".") + "."
+    alone = judged.alone(verdict, agent)  # (the Judge's two orders: `candidates_judged`)
+    if full and not moved and (alone or candidates.silent(cands, chosen[0])):
         # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
-        _pending(runner)[run_id] = (won, step.name, chosen[1])
+        decided = (agent, verdict["why"], verdict["model"]) if alone and verdict else None
+        _pending(runner)[run_id] = (won, step.name, chosen[1], decided)
         return text, [won]
     return text, [won, *(cands[at].name for at in ranked if at != chosen[0]), "Stop"]
 
@@ -172,6 +189,7 @@ def _none_passed(
     done = [a for a, one in zip(here, cands, strict=True) if one.finished]
     if top is not None or (not unmeasured and recipe_run.goes_again(state, {})):
         state["picked"] = top["agent"] if top else NO_PICK
+        state.pop("unopened", None)  # (said: the next round's are its own)
         n, recipe = state["rounds"].get(state["at"], 0) + 1, state["recipe"]
         note = ROUND_NOTE.format(head=evolve.ROUND_RESULT, n=n, recipe=recipe, outs=outs)
         _settling(runner)[run_id] = (done, None, ROUND_ON.format(outs=outs), "" if top else note)
@@ -294,26 +312,45 @@ def _files(paths: list[str]) -> str:
     return ", ".join(said) + (f" and {more} more" if more > 0 else "")
 
 
-def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str]]:
-    """A pick KOLONİ made with no card, by turn: its word, its step and its sentence - its Checked
-    row is written once `_pick` said whether it went on (`picked_row`)."""
+def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str, tuple | None]]:
+    """A pick KOLONİ made with no card, by turn: its word, its step, its sentence and - where the
+    Judge's two orders made it - the candidate, the Judge's sentence and model; its Checked row is
+    written once `_pick` said whether it went on (`picked_row`)."""
     return runner.__dict__.setdefault("_pick_pending", {})
 
 
 def picked_row(runner: "AgentRunner", child: "Ctx", word: str | None, left: str) -> None:
     """The Checked row of KOLONİ's pick with no card, once `_pick` said what came of it (`left`):
     where it did not beat the work kept from a round before, the row says that, in the words the
-    tool result says it (`KEPT_WORK`)."""
+    tool result says it (`KEPT_WORK`). A pick on the Judge's word is kept for Decided for you
+    too (`candidates_judged.note`)."""
     found = _pending(runner).pop(child.run_id, None)
     if found is None or found[0] != word:
         return
-    _won, step, pick = found
+    _won, step, pick, decided = found
     row = (
         CHECKED_KEPT.format(step=step, kept=left.strip())
         if left.startswith(KEPT_HEAD)
         else CHECKED_PICK.format(step=step, pick=pick)
     )
     _checked(runner, child.run_id, row)
+    if decided:
+        judged.note(runner, child.run_id, decided, row)
+
+
+def heard(
+    runner: "AgentRunner", child: "Ctx", state: dict, word: str | None, options: list
+) -> bool:
+    """The word at a row's card taken into its state (`_word_heard`) where it is one of a pick's
+    names (`_pick_taken` kept them): the work kept goes on (`candidates.keep`). Whether nothing
+    more is heard of it - that, or the row is not running."""
+    picks = runner.__dict__.get("_picks_heard", {}).pop(child.run_id, {})
+    if state["status"] != recipe_run.RUNNING:
+        return True
+    if word in picks and word in options:
+        candidates.keep(state, picks[word], word)
+        return True
+    return False
 
 
 def _checked(runner: "AgentRunner", run_id: str, text: str) -> None:

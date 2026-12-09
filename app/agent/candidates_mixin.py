@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import ColumnElement, and_, select
 
-from app.agent import candidates_pick, proof_mixin
+from app.agent import candidates_judged, candidates_pick, proof_mixin
 from app.agent.cards import _role_asked
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.merge import _few
@@ -226,7 +226,9 @@ class CandidatesMixin:
     ) -> tuple[str, list[str]] | None:
         """The card a step of candidates waits on, all of them done, and its options: KOLONİ's
         gate, order and pick (`candidates_pick.card`); None: none passed, and the step goes on
-        unpicked. Its names are kept for the word (`_pick_names`)."""
+        unpicked. Its names are kept for the word (`_pick_names`). Built again and again to the
+        same card: it keeps nothing it reads; its one option `JUDGE_DUE` while the Judge is due
+        for the round (`_judge_now`, then built again)."""
         return candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
 
     def _picked_rows(self: "AgentRunner", run_id: str, drop: bool = False) -> list:
@@ -874,10 +876,7 @@ class CandidatesMixin:
                 ),
                 None,
             )
-        if state is None:
-            return None
-        graph = recipe_run.graph_of(state)
-        return state, f"{state['at']} {recipe_run.round_at(state, graph, state['at'])}"
+        return None if state is None else (state, candidates_judged.round_key(state))
 
     def _keep_round(self: "AgentRunner", child: Ctx, kind: str, part: str, value: object) -> None:
         """`value` kept on the candidate's row's state, under `kind` for its part's round."""
@@ -957,20 +956,26 @@ class CandidatesMixin:
             else [path for path, _kind, _state in changes]
         )
 
+    async def _judge_now(self: "AgentRunner", ctx: Ctx, child: Ctx) -> None:
+        """The Judge asked for a pick's card that waits on it (`candidates_judged.now`)."""
+        await candidates_judged.now(self, ctx, child)
+
     async def _pick_taken(
         self: "AgentRunner", ctx: Ctx, child: Ctx, word: str | None, options: list[str]
-    ) -> tuple[dict[str, str], str]:
-        """The names a pick's card kept (`_pick_card`), and - one of them the word - what
-        `_pick` says was left out."""
+    ) -> str:
+        """The word at a row's card, where it is a pick's (`_pick_card` kept its names, kept again
+        for the row's state: `candidates_pick.heard`): one of them, what `_pick` says was left
+        out."""
         more = ""
         picks = self._pick_names.pop(child.run_id, {})
+        self.__dict__.setdefault("_picks_heard", {})[child.run_id] = picks
         if word in picks and word in options:
             left = await self._pick(ctx, picks[word], picks)
             candidates_pick.picked_row(self, child, word, left)  # (a pick with no card: Checked)
             more = f"\n\n{left}" if left else ""
         elif picks and word not in (None, "Stop"):
             self._pick_names[child.run_id] = picks  # (asked again)
-        return picks, more + await candidates_pick.hold(self, child, word)
+        return more + await candidates_pick.hold(self, child, word)
 
     def _candidates_beside(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict
