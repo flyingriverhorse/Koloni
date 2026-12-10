@@ -8,6 +8,8 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -354,6 +356,26 @@ def test_a_folder_at_the_temp_name_is_refused_and_nothing_is_written(project_dir
         koloni.write(str(project_dir), "rules.md", "RULES TEXT")
     assert (temp / "inside").is_dir()
     assert not os.path.lexists(project_dir / ".koloni" / "rules.md")
+
+
+def test_a_file_the_page_is_reading_is_written_once_it_lets_go(project_dir, monkeypatch):
+    """Windows refuses to replace a file that is open: a learning's learned.json, read by the
+    Knowledge tab as it polls, lost what the learning wrote (CI, `test_experts_scenarios`). The
+    write is tried again; here the reader lets go at the first wait (elsewhere none is needed)."""
+    koloni.write(str(project_dir), "learned.json", "OLD")
+    held = open(project_dir / ".koloni" / "learned.json", "rb")  # noqa: SIM115  (closed by the wait)
+    waits = []
+    monkeypatch.setattr(
+        koloni,
+        "time",
+        SimpleNamespace(monotonic=time.monotonic, sleep=lambda s: (waits.append(s), held.close())),
+    )
+    try:
+        koloni.write(str(project_dir), "learned.json", "NEW")
+    finally:
+        held.close()
+    assert (project_dir / ".koloni" / "learned.json").read_bytes() == b"NEW\n"
+    assert waits == ([0.1] if sys.platform == "win32" else [])
 
 
 def test_the_lead_is_given_the_folders_agents_md_cut_to_the_rules_size(

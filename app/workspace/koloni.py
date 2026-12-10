@@ -105,6 +105,20 @@ def state(project) -> dict:
     }
 
 
+def _replace(temp: Path, target: Path) -> None:
+    """os.replace, tried again (5 tries, 0.1 s apart) where Windows refuses it because the file is
+    open - the page reading it at that moment (a learning's learned.json, read by the Knowledge tab
+    as it polls). Elsewhere a refusal is the folder's own: said at once."""
+    for attempt in range(5):
+        try:
+            os.replace(temp, target)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == 4:
+                raise
+            time.sleep(0.1)
+
+
 def write(root: str, name: str, text: str | None) -> None:
     """Write a file of the folder's `.koloni/`, or remove it when `text` is None.
     It is never written through a link, and never over another name of a file elsewhere. Refused
@@ -130,7 +144,7 @@ def write(root: str, name: str, text: str | None) -> None:
             temp = target.with_name(f"{target.name}.koloni-tmp")
             temp.unlink(missing_ok=True)  # (never written through one a command left there)
             temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
-            os.replace(temp, target)
+            _replace(temp, target)
     except (Refused, OSError) as exc:
         raise Refused(422, f"{rel} could not be written: {exc}") from None
 
