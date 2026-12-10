@@ -7187,7 +7187,7 @@ export interface components {
             /** Question */
             question?: string | null;
             /** Reason */
-            reason?: ("touched" | "held" | "unread" | "no_verdict" | "still" | "on_hold" | "removed" | "kinds") | null;
+            reason?: ("touched" | "held" | "unread" | "no_verdict" | "still" | "on_hold" | "removed" | "kinds" | "undone" | "left_alone") | null;
             /** Started At */
             started_at: string | null;
             /**
@@ -7808,7 +7808,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read";
             link: components["schemas"]["DecisionLink"];
             /** Options */
             options?: string[] | null;
@@ -10057,6 +10057,8 @@ export interface components {
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
+            /** Typed */
+            typed?: string | null;
         };
         /**
          * MessageOut

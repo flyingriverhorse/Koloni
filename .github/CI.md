@@ -79,7 +79,8 @@ required check on `main` (Settings → Branches), which is the maintainer's call
 **Windows is several times slower.** In run 42408875343 its six parts took 18–24 minutes of tests
 each (Ubuntu: 4–5), two reached the 30-minute limit, and one fresh migration took 60 s (2 s on a
 desktop): the runner's disk, not the four xdist workers, which Ubuntu has too. So Windows runs
-twelve parts, each still limited to 30 minutes, with the tests' temporary files on the checkout's
+twelve parts, each limited to 45 minutes (30 until 0.1.12's third part, when part 0 reached it at
+88 % twice with no test failing), with the tests' temporary files on the checkout's
 disk (`TMP` = `RUNNER_TEMP`, D:). Whether twelve parts fit and D: is faster is to be seen in the
 next runs. On any CI runner (`CI` set) the tests' shared waits (`wait_run`, `Gate.wait_partial`,
 `tests/test_parallel.py`'s `until`) last 4× longer, 10× on Windows, but at most 3 minutes unless

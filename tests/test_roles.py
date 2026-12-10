@@ -72,7 +72,10 @@ def test_built_in_roles_match_the_design():
         "SEO specialist",
         "Copywriter",
         "Accessibility reviewer",
+        # the candidates' Judge: asked in one request, it opens and reads nothing
+        "Judge",
     ]
+    assert tools["Judge"] == []
     assert tools["Lead"] == list(ALL_TOOLS)
     assert tools["Planner"] == READ + [
         "spawn_agent",
@@ -208,6 +211,7 @@ def test_built_in_roles_match_the_design():
         "SEO specialist": "build",
         "Copywriter": "build",
         "Accessibility reviewer": "check",
+        "Judge": "plan",  # (never "check": it is no one who checks at "Who checks?")
     }
 
 
@@ -219,8 +223,8 @@ def test_built_in_roles_exist_after_startup(client):
     listed = client.get("/api/roles").json()
     # (Then migration 0103's two experts: the user's own roles.)
     assert [r["name"] for r in listed] == [*BUILTIN_ROLES, "MLflow expert", "Databricks expert"]
-    assert len(BUILTIN_ROLES) == 31
-    assert all(r["builtin"] and not r["created_by_agent"] for r in listed[:31])
+    assert len(BUILTIN_ROLES) == 32
+    assert all(r["builtin"] and not r["created_by_agent"] for r in listed[:32])
     assert roles(client)["Reviewer"]["tools"] == [
         *READ,
         "ask_user",

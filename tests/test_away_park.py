@@ -158,7 +158,8 @@ def test_of_kolonis_own_runs_only_its_test_line_is_judged_and_parked():
     # (rewritten on purpose, slice 3a: KOLONİ's own test line that is not the user's goes to Full
     # auto's judge and is parked while the night runs, as an agent's command is - `_run_in_copy`
     # hands on what `_tests_judged` gives - the end gate's run and Take in's check of a sub-agent's
-    # own tests; its other runs - style, a measure, a try - pass none.)
+    # own tests, and a candidate's evidence run of a test line (`_test_now`, 0.1.12); its other
+    # runs - style, a measure, a try - pass none.)
     # shortcut: read from the code; its behaviour: `test_a_risky_named_line_in_a_full_auto_...`.
     import ast
     from pathlib import Path
@@ -179,7 +180,7 @@ def test_of_kolonis_own_runs_only_its_test_line_is_judged_and_parked():
                     and one.func.attr == "_run_in_copy"
                     and any(word.arg == "judged" for word in one.keywords)
                 }
-    assert passing == {"_run_tests_now", "_own_tests_run"}, passing
+    assert passing == {"_run_tests_now", "_own_tests_run", "_test_now"}, passing
 
 
 def named_night(make, project_dir, line, mode):

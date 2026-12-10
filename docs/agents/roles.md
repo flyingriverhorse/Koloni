@@ -13,7 +13,18 @@ Orchestrator, Planner, Coder, Tester, Reviewer, Researcher, Debugger, Architect,
 Docs writer, Refactorer, UI designer, Data analyst, DevOps, Spec writer, Performance engineer,
 Database engineer, Dependency keeper, Translator, Summarizer, Hive keeper, Scout, Data engineer,
 ML engineer, Data scientist, Model evaluator, MLOps engineer, Designer, SEO specialist, Copywriter,
-Accessibility reviewer.
+Accessibility reviewer, Judge.
+
+The **Judge** compares [candidates](../use/candidates.md)' work on the same task. It has no tools:
+KOLONİ asks it in one request - your message, and each candidate's change under a letter, with no
+agent's or model's name - and it answers with a score from 0 to 100, a reason and what is still
+missing for each. No agent opens it: not by naming it in a message, a recipe step or a team. Its
+instructions on its panel are your guidance on what matters when it compares; KOLONİ puts them in its
+own request, and the form of the answer stays KOLONİ's. Nothing asks it yet: for now the role is only
+listed, and who goes on among candidates is still decided by the score. A role already named Judge (in any case) - yours or one an agent
+made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
+asks the built-in one. No role of yours or an agent's can be given a name that ends like that,
+"(built-in)" or "(built-in 2)": that ending is KOLONİ's own.
 
 Two are named for KOLONİ's hive. The **Hive keeper** keeps the To-do list: it turns a goal into
 tasks, each with what makes it done, and puts them in order. The **Scout** keeps watch on the To-do

@@ -41,6 +41,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import backup as backups
 from app.agent import (
     AgentRunner,
+    asks_open,
     recover_copies,
     recover_interrupted,
     running_docker_commands,
@@ -442,6 +443,7 @@ def create_app(
     stale_containers = running_docker_commands(factory)
     # (A night a restart ended says so in its chat; its one notification goes once the loop runs.)
     closed_nights: list = []
+    asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
     recover_interrupted(factory, closed_nights)
     # No turn outlives the process: a working copy that is still there is deleted -
     # unless it holds changes that never reached the project. (Each project's own

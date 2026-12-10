@@ -45,12 +45,6 @@ log = logging.getLogger("app.agent")
 # Cards that start to wait within this of the first are one desktop notice.
 WAITS_SECONDS = 2.0
 
-# A side of a comparison works only in a copy of its own.
-OUTSIDE_A_COPY = (
-    "{provider} works with tools of its own that could change the project from outside a "
-    "working copy: it cannot work in a side of a comparison"
-)
-
 # A job of a night's run while the user is away (`app.nights.away`): its one copy.
 OUTSIDE_A_JOB = (
     "{provider} works with tools of its own that could change the project from outside a "
@@ -109,7 +103,7 @@ class TiersMixin:
         normal: balanced, hard: strongest) - with what that model said on its record, as that
         model's guess. Returns the Orchestrator as it runs from here.
         Nothing is moved, and nothing claimed, where the chat's Orchestrator does not follow the
-        message, the turn is a plan turn or a side of a comparison, no fast model can be asked, the
+        message, the turn is a plan turn, no fast model can be asked, the
         request fails, its answer cannot be read, or no model has the tier: the Orchestrator runs
         where it would have. The request holds a place like any model step, on the provider it goes
         to; what it spent is on a record of its own, under the model that was asked (`_asked`); Stop
@@ -117,13 +111,8 @@ class TiersMixin:
         project's parts only where its map is ready within `MAP_FOR_FACTS` seconds."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            # (A plan turn's model is the strongest one, chosen as it opened; a side of a
-            # comparison's, the one the user chose for it.)
-            if (
-                not conversation.lead_auto
-                or session.get_one(Run, ctx.run_id).plan_turn
-                or ctx.run_id in self._sides
-            ):
+            # (A plan turn's model is the strongest one, chosen as it opened.)
+            if not conversation.lead_auto or session.get_one(Run, ctx.run_id).plan_turn:
                 return ctx
             would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
             fast = asked_how_hard(session, would, self.providers)
@@ -421,10 +410,8 @@ class TiersMixin:
     def _still_allowed(self: "AgentRunner", ctx: Ctx) -> None:
         """Before an agent takes a turn - its first, or one on a message - refuse what it may not
         do: its provider may have been told since to run only the models listed for it (NotListed).
-        In a side of a comparison, and in a job done while the user is away, one that could change
-        the project from outside its copy does not run (OwnStop)."""
-        if ctx.run_id in self._sides and outside_a_copy(ctx.model):
-            raise OwnStop(OUTSIDE_A_COPY.format(provider=shown_name(ctx.provider or "")))
+        In a job done while the user is away, one that could change the project from outside its
+        copy does not run (OwnStop)."""
         # shortcut: a night lets a CLI lead that works in its copy (Claude Code, Codex), each tool
         # it asks about judged; but Claude Code's Bash is not sandboxed - a command that writes
         # outside the copy without naming a path (`cd $HOME\...`, `%USERPROFILE%`) runs at Full

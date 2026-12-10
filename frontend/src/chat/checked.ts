@@ -14,6 +14,12 @@ export const FIX_REVIEW =
 /** k-a11y-2: where a kind's check (a page, a document, a config file) still failed after the Fix rounds (the closing row's code "kinds") - its problems reach the Orchestrator as data (`kinds_held`), never as the user's words. */
 export const FIX_KINDS =
   "KOLONİ's checks of what the last turn wrote still found problems after its fix rounds. Fix them."
+/** Where the user asked that the tests be left alone (the row's code "left_alone"): Fix it asks why each fails and changes nothing - KOLONİ does not know whether the tests lag the change or are its spec. */
+export const FIX_LEFT_ALONE = (command: string) =>
+  `The tests KOLONİ ran failed: \`${command}\`. I asked that the tests be left alone. Say why each fails - the code, or a test that expects what I changed - and what you would do. Change nothing yet.`
+/** Where a fix round put back what the request changed (the row's code "undone"): Fix it asks for the change again. */
+export const FIX_UNDONE =
+  'A fix round of the last turn put back what my request changed. Make the change again as I asked.'
 
 type Row = NonNullable<Message['checked']>[number]
 
@@ -40,12 +46,17 @@ const NOT_DONE: Record<NonNullable<Row['reason']>, string> = {
   on_hold: 'a look still held it',
   removed: 'fewer tests ran, or more were skipped',
   kinds: "KOLONİ's checks of what it wrote still found problems",
+  undone: 'a fix round put back what the request changed',
+  left_alone: 'the tests were left alone, as asked',
 }
 export const FIX_NOT_DONE = (command: string, reason: Row['reason']) =>
   `${FIX_IT(command)} The stronger model's rounds were no pass: ${NOT_DONE[reason ?? 'still']}.`
 
-/** What Fix it asks for under a turn's Checked section: a failing test run first, else a stronger model's rounds that were no pass, else a kind's check the rounds left failing, else a Reviewer's hold; null: nothing to fix. */
+/** What Fix it asks for under a turn's Checked section: the request's change kept first (tests the user asked be left alone, a round that undid the change), then a failing test run, else a stronger model's rounds that were no pass, else a kind's check the rounds left failing, else a Reviewer's hold; null: nothing to fix. */
 export function fixOf(rows: Row[]): string | null {
+  const leftAlone = rows.find(row => row.reason === 'left_alone' && row.command)
+  if (leftAlone?.command) return FIX_LEFT_ALONE(leftAlone.command)
+  if (rows.some(row => row.reason === 'undone')) return FIX_UNDONE
   // (a test that fails first; where only fewer ran, or more were skipped - its code "removed" - that is what is said)
   const failing = rows.filter(row => row.kind === 'tests' && row.state === 'failed' && row.command)
   const failed = failing.find(row => row.reason !== 'removed')

@@ -28,7 +28,7 @@ says why under it - **Queued:** and one of:
 |---|---|
 | the turn was ending | the Orchestrator had given its last answer |
 | this turn takes no message now (a plan turn) | the turn writes a plan ([Plan first](plan-first.md)) |
-| this turn takes no message now (a comparison) | the turn is one side of a comparison an old chat still runs ([Compare is gone](candidates.md#compare-is-gone)) |
+| this turn takes no message now (a comparison) | the turn is a side of an old comparison: it does not run, and ends at once ([Compare is gone](candidates.md#compare-is-gone)) |
 | this turn takes no message now (a To-do task's turn) | the turn works on a To-do task |
 | this turn takes no message now (a job while you were away) | a ☾ Away job's turn |
 | this turn takes no message now (not one you started) | the turn was not started from your own page |
@@ -59,6 +59,20 @@ word, as any message of yours is - Full auto's judge reads it as yours.
 
 A word to the Orchestrator about an agy agent (its window's box) wakes the Orchestrator as your own
 word does, while it waits for its agents.
+
+### A question waits for you
+
+A question an agent asks you - its question card, a folder it asks for, a secret, or the card
+of a file or folder it reads outside the project - waits however
+long you take, also where its CLI ends its turn or gives up on the call first (Codex did, minutes
+after asking). The work waits with it: until you answer, the agent that asked only reads - files,
+notes, memory, the To-do list and who is at work. It writes nothing, posts no note for its agents,
+runs no command or check, opens no other agent, asks no model, starts no next step of its recipe
+and asks nothing more - and is not started again; then it is started again with your answer and
+goes on. Only **Stop**, the agent's own work ending (its turn failed, say) or a restart of KOLONİ
+closes it unanswered, and the chat says so: *Orchestrator's question was closed unanswered - nothing
+was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
+question as your yes.
 
 ### What came of a word sent into a CLI's turn
 
@@ -190,8 +204,8 @@ Click the line for **At work in this turn**: each agent, "Coder · working · si
 
 ## What the Orchestrator has while its agents work
 
-The Orchestrator at its own work - not a sub-agent, an answer or a discussion, nor a plan turn or a
-side of a comparison - also has these, besides `stop_agent`; anywhere else they are refused, also
+The Orchestrator at its own work - not a sub-agent, an answer or a discussion, nor a plan turn - also
+has these, besides `stop_agent`; anywhere else they are refused, also
 when named. Each answer of theirs is data for it:
 what agents, models and other people wrote stays in quotes, with secrets masked.
 

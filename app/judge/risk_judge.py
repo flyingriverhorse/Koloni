@@ -19,6 +19,7 @@ from typing import TypeGuard
 from app import judge
 from app.judge import injection
 from app.judge.masking import masked
+from app.judge.strict import whole_object
 from app.shell.commands import (
     _DELETERS,
     _ENCODED,
@@ -292,22 +293,13 @@ def action(name: str, arguments: str) -> str:
     return f"{name} {text}"
 
 
-def _once(pairs: list[tuple[str, object]]) -> dict:
-    """A JSON object whose every key is there once: `{"verdict": "risky", "verdict": "fine"}`
-    says two things, and is read as neither (ValueError)."""
-    if len({key for key, _value in pairs}) != len(pairs):
-        raise ValueError("a key said twice")
-    return dict(pairs)
-
-
 def verdict(answer: str) -> dict | None:
-    """The judge's word from its JSON line (the first "{" to the last "}"): {"verdict": "fine" |
-    "risky", "why"} - its sentence on one line, at most WHY_CHARS; None for anything else."""
-    try:
-        got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1], object_pairs_hook=_once)
-    except ValueError:
-        return None
-    if not isinstance(got, dict) or got.get("verdict") not in VERDICTS:
+    """The judge's word, where its answer is one JSON object alone (`strict.whole_object`: no
+    words around it - an object it only quotes, from a path or a command, is not its word):
+    {"verdict": "fine" | "risky", "why"} - its sentence on one line, at most WHY_CHARS; None for
+    anything else."""
+    got = whole_object(answer)
+    if got is None or got.get("verdict") not in VERDICTS:
         return None
     # (masked before the cut: a secret cut in half would no longer be known to hide)
     why = masked(str(got.get("why") or ""))[:WHY_CHARS]

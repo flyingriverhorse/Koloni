@@ -38,15 +38,14 @@ class StatusToolMixin:
         """Whether this agent is offered read_status.
         Only the Orchestrator at its own work in a project (depth 0, a project root) whose role
         has the To-do list (what it reads is of that list's). Not a sub-agent, an answer, a
-        discussion, a side of a comparison (as run_checks), nor a CLI that cannot be handed
-        KOLONİ's tools. The answer is the same all through a turn (the prompt cache's prefix)."""
+        discussion (as run_checks), nor a CLI that cannot be handed KOLONİ's tools. The answer is
+        the same all through a turn (the prompt cache's prefix)."""
         return bool(
             ctx.depth == 0
             and ctx.root
             and "read_backlog" in ctx.tools
             and not ctx.answering
             and not ctx.discussion
-            and ctx.run_id not in self._sides
             and getattr(ctx.model, "collaborates", True)
         )
 

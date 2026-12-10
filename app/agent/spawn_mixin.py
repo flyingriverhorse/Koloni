@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import git
 from app import memory as kept
+from app.agent import asks_open
 from app.agent.candidates_mixin import CANDIDATE_MODEL_KEPT as CANDIDATE_MODEL_KEPT
 from app.agent.candidates_mixin import CANDIDATE_MODEL_OFF as CANDIDATE_MODEL_OFF
 from app.agent.candidates_mixin import CANDIDATE_TASK as CANDIDATE_TASK
@@ -103,7 +104,7 @@ from app.llm.providers import (
 from app.memory import knowledge, knows, project_notes
 from app.shapes.schemas import WhoCandidates
 from app.shapes.serialize import question_out
-from app.teams import handoff, recipe_run, team_requests
+from app.teams import candidates_apart, handoff, recipe_run, team_requests
 from app.teams.recipes import model_refused
 from app.teams.roles import (
     chat_teams,
@@ -792,7 +793,12 @@ class SpawnMixin:
         on (MCP's notifications/cancelled: `ToolServer`), its session over (its tool server
         closes with the call open), or Stop - is closed "interrupted" with what hangs on it, as
         Stop closes it: in a turn that completes no Stop comes (seen 20 Nov, Codex as the
-        Orchestrator: its run_command, wait_for_team and message_agent stayed "running")."""
+        Orchestrator: its run_command, wait_for_team and message_agent stayed "running"). Not a
+        question or a read's card, which stays the user's (`asks_open`); meanwhile it only reads."""
+        if (refused := asks_open.refused(self, ctx, call_id, request.name)) is not None:
+            return "denied", refused
+        if request.name in asks_open.HELD:  # (in an answer or a discussion: closed if let go)
+            return await asks_open.held(self, ctx, call_id, request)
         try:
             return await self._cli_call(ctx, call_id, request)
         except asyncio.CancelledError:
@@ -1773,6 +1779,8 @@ class SpawnMixin:
             found = _agent_named(session, ctx.run_id, source)
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
+            if found.id in self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id):
+                raise ToolError(candidates_apart.NO_SIBLING_FINDINGS.format(name=found.name))
             if not found.findings:
                 # (Once a Tester opened findings_from the Debugger that fixed its tests.)
                 raise ToolError(
@@ -1944,7 +1952,7 @@ class SpawnMixin:
     def _offer_notes(self: "AgentRunner", ctx: Ctx) -> None:
         """As a turn completes, what it fixed and changed in docs/ joins the project's waiting "Add
         to Project notes?" offer (`project_notes.offer`), on a card under this turn (not a night's
-        job's, a plan's or a comparison's) - answered whenever the user likes, on the app's own
+        job's or a plan's) - answered whenever the user likes, on the app's own
         page: it never holds the turn, at any level (it adds to the project's knowledge: the user's
         call, never the Orchestrator's)."""
         made = project_id = None

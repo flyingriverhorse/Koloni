@@ -10,7 +10,7 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL
-from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS
+from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS, typed_of
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
@@ -248,6 +248,7 @@ async def approve_plan(
     plan = (body.text or "").strip() or proposed["text"]
     run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
     work, message = new_turn(session, run.conversation_id, run.topic_id, APPROVED + plan)
+    message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
     conversation.updated_at = now()  # (activity, as a message is)
     session.commit()
     if not run.by_user:  # (a plan for a message from no page: its work holds the level too)
@@ -307,6 +308,7 @@ async def fix_held(
             reply=" ".join(body.reply.split()),
         ),
     )
+    message.typed = " ".join(body.reply.split())  # (the question is the model's, not the user's)
     runner.resume_on(work.id, body.merge_id)
     conversation.updated_at = now()
     session.commit()

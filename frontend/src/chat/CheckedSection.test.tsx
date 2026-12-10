@@ -5,7 +5,18 @@ import { api } from '../api/client'
 import type { Merge, Message } from '../api/types'
 import { useApp } from '../state/store'
 import { assistantMessage, convState, fileChange, run } from '../test-fixtures'
-import { FIX_FEWER, FIX_HELD, FIX_IT, FIX_KINDS, FIX_NOT_DONE, FIX_REVIEW, checkedOf, fixOf } from './checked'
+import {
+  FIX_FEWER,
+  FIX_HELD,
+  FIX_IT,
+  FIX_KINDS,
+  FIX_LEFT_ALONE,
+  FIX_NOT_DONE,
+  FIX_REVIEW,
+  FIX_UNDONE,
+  checkedOf,
+  fixOf,
+} from './checked'
 import { CheckedSection } from './CheckedSection'
 
 type Row = NonNullable<Message['checked']>[number]
@@ -25,6 +36,36 @@ const checked = (rows: Row[]): Message => ({
 })
 
 const FAILED = row('failed', 'Tests failed: pytest -q - 1 failed, 3 passed', { command: 'pytest -q' })
+
+test('the request kept: Fix it on tests left alone, or on a round that undid the change, never asks to fix what fails', async () => {
+  const send = vi.fn().mockResolvedValue(undefined)
+  useApp.setState({ send })
+  const alone = row('failed', 'You asked that the tests be left alone: … You decide (Fix it)', {
+    kind: 'rounds',
+    command: 'pytest -q',
+    reason: 'left_alone',
+  })
+  expect(fixOf([FAILED, alone])).toBe(FIX_LEFT_ALONE('pytest -q'))
+  const undone = row('failed', 'Not a pass: a fix round put a.py back as it was before your request - you decide', {
+    kind: 'stronger',
+    command: 'pytest -q',
+    reason: 'undone',
+  })
+  const passed = row('passed', 'Tests passed: pytest -q - 4 passed', { command: 'pytest -q' })
+  expect(fixOf([passed, undone])).toBe(FIX_UNDONE)
+  expect(FIX_UNDONE).not.toContain('a.py') // (never a path a model chose)
+  // (review 9 Dec: true whether the tests lag the change or are its spec - no side taken, no test to update)
+  expect(FIX_LEFT_ALONE('pytest -q')).toBe(
+    'The tests KOLONİ ran failed: `pytest -q`. I asked that the tests be left alone. Say why each fails - the code, or a test that expects what I changed - and what you would do. Change nothing yet.',
+  )
+  expect(FIX_UNDONE).toBe(
+    'A fix round of the last turn put back what my request changed. Make the change again as I asked.',
+  )
+  for (const said of [FIX_LEFT_ALONE('pytest -q'), FIX_UNDONE]) expect(said).not.toMatch(/up to date|bring them/)
+  render(<CheckedSection message={checked([FAILED, alone])} over latest />)
+  await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
+  expect(send).toHaveBeenCalledWith(FIX_LEFT_ALONE('pytest -q'), { typed: '' })
+})
 
 test('renders one line a row with its state', () => {
   render(
@@ -64,7 +105,7 @@ test('shows Fix it only on the latest turn with a failed tests row', async () =>
   expect(screen.queryByRole('button', { name: 'Fix it' })).toBeNull()
   rerender(<CheckedSection message={checked([FAILED])} over latest />)
   await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
-  expect(send).toHaveBeenCalledWith(FIX_IT('pytest -q'))
+  expect(send).toHaveBeenCalledWith(FIX_IT('pytest -q'), { typed: '' })
   expect(FIX_IT('pytest -q')).toBe(
     'The tests KOLONİ ran at the end of the last turn failed: `pytest -q`. Fix what fails.',
   )
@@ -154,7 +195,7 @@ test('a Reviewer that still held the change after the Fix rounds: Fix it asks fo
   )
   await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
   // (The user's words only: the findings, a model's, reach the Orchestrator as data.)
-  expect(send).toHaveBeenCalledWith(FIX_REVIEW)
+  expect(send).toHaveBeenCalledWith(FIX_REVIEW, { typed: '' })
   expect(FIX_REVIEW).not.toContain('divides by zero')
 })
 
@@ -242,7 +283,7 @@ test('N3: its kept copy taken in - said, no Take in anyway, Fix it as for work i
     if (words) await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
     unmount()
   }
-  expect(send).toHaveBeenCalledWith(FIX_IT('pytest -q'))
+  expect(send).toHaveBeenCalledWith(FIX_IT('pytest -q'), { typed: '' })
 })
 
 test('N1: a turn that changed nothing, said still failing with the rows before - Fix it as under them', () => {
@@ -408,7 +449,7 @@ test('a kind’s check the Fix rounds left failing: Fix it is offered, its sente
   render(<CheckedSection message={checked([page, still])} over latest />)
   await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
   // (the problems, the page's words in them, reach the Orchestrator as data: `kinds_held`)
-  expect(send).toHaveBeenCalledWith(FIX_KINDS)
+  expect(send).toHaveBeenCalledWith(FIX_KINDS, { typed: '' })
   expect(FIX_KINDS).not.toContain('SYSTEM')
   // (a failing test beside it: that first, as before; with no code, no Fix it - an older row)
   expect(fixOf([page, still, FAILED])).toBe(FIX_IT('pytest -q'))

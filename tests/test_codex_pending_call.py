@@ -2,8 +2,8 @@
 tools was still running - its MCP item begun and never ended, then its final answer ("It is still
 running") and turn/completed - and KOLONİ ended the call with the turn: the command killed, the
 call interrupted, the turn Done. The turn now waits for that call, which ends by its own bound,
-and says so with Codex's answer; Stop still ends it; a question is not waited for (nobody will
-read its card). Only the stand-in (`fake_codex_app_server.py`) runs here, in that order: it ends
+and says so with Codex's answer; Stop still ends it; a question is let go of with the turn (its
+CLI would never read the answer) and kept the user's by KOLONİ (`test_question_waits`). Only the stand-in (`fake_codex_app_server.py`) runs here, in that order: it ends
 its turn only once KOLONİ has its call at work (`after`)."""
 
 import asyncio
@@ -153,8 +153,9 @@ def test_a_native_turn_waits_too_and_stop_still_ends_it(codex):
     assert (held.ended, held.cancelled) == ([], ["run_command"])
 
 
-def test_a_question_left_open_is_not_waited_for(codex):
-    # (Nobody reads its card once the turn is over: it is closed with it, as before.)
+def test_a_question_left_open_is_let_go_of_with_the_turn_for_koloni_to_keep(codex):
+    # (Its CLI would never read the answer: the turn lets the call go, and KOLONİ keeps the
+    # question the user's apart from it - `test_question_waits`.)
     held = Held(codex, forever=True)
     asyncio.run(asyncio.wait_for(native(codex, held, tool="ask_user"), scaled(60)))
     assert (held.ended, held.cancelled) == ([], ["ask_user"])

@@ -566,9 +566,9 @@ export function TeamsBoard({ lead, teams, activity, ...row }: Props) {
     <div className="teams-board">
       {lead && (
         <div className={`lead-strip${row.selected === lead.id ? ' lead-strip-chosen' : ''}`}>
-          <Avatar name="Lead" colour="var(--accent-fill)" />
+          <Avatar name={ORCHESTRATOR} colour="var(--accent-fill)" />
           <span className="lead-strip-what">
-            <b>Lead</b> <span className="muted">— shown as {ORCHESTRATOR}</span>
+            <b>{ORCHESTRATOR}</b>
             {(activity?.running[lead.name] ?? 0) > 0 && <span className="role-card-now">now</span>}
             <span className="muted">
               {' '}

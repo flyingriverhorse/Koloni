@@ -43,7 +43,7 @@ from app.shapes.serialize import board_post_out, message_out
 from app.shell import command_wait
 from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
-from app.teams import board, recipe_run, team_requests
+from app.teams import board, candidates, candidates_apart, recipe_run, team_requests
 from app.teams.discussion import MEMORY_HEAD
 from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, pickable, team_roles, tools_off
 from app.teams.team import guide, quoted
@@ -72,6 +72,9 @@ from app.workspace import Workspace, WorkspaceError, copies, views
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+
+# The turn's steps of candidates and its agents' openers (`TalkMixin._candidates_of_turn`).
+Turn = tuple[list[set[str]], dict[str, str | None]]
 
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
@@ -249,7 +252,7 @@ class TalkMixin:
         door, running = None, False
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.
-            off = tools_off(session)
+            off = tools_off(session) | self._kept_from_candidates(session, ctx)
             tools = [tool for tool in tools if tool not in off]
             conversation = session.get_one(Conversation, ctx.cid)
             roles = []
@@ -300,9 +303,10 @@ class TalkMixin:
             # (No team's tools for KOLONİ's Reviewer: it reads, `_review_refuses`.)
             between = (
                 []
-                if ctx.run_id in self._sides or ctx.agent_id in (self._read_only_agents)
+                if ctx.agent_id in (self._read_only_agents)
                 else team_requests.schemas(self, session, ctx)
             )
+            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
         facts = self._who(ctx.run_id) if {"message_agent", "discuss"} & set(tools) else {}
         reachable = (
             [
@@ -317,6 +321,7 @@ class TalkMixin:
                 who_line(other.name, other.role, *known)
                 for agent_id, known in facts.items()
                 if agent_id != ctx.agent_id
+                and agent_id not in apart
                 and (other := self._ctxs.get(agent_id))
                 and known[2] in ("running", "queued", "waiting", "blocked", "completed", "failed")
             ]
@@ -531,10 +536,11 @@ class TalkMixin:
                 .where(Agent.run_id == ctx.run_id)
                 .order_by(Agent.created_at, literal_column("agents.rowid"))
             ).all()
+            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
         found: list[tuple[Ctx, str]] = []
         for agent_id, status in rows:
             other = self._ctxs.get(agent_id)
-            if other is None or agent_id == ctx.agent_id:
+            if other is None or agent_id == ctx.agent_id or agent_id in apart:
                 continue
             # One that is answering somebody is, for everyone else, still what it was.
             status = self._answering.get(agent_id, status)
@@ -599,6 +605,11 @@ class TalkMixin:
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
+        with self._factory() as session:  # (before `how`: leave and now are refused too)
+            rows = self._rows_of_turn(session, ctx.cid, ctx.run_id)
+            states = [self._live_state(row, ctx.run_id) or {} for row, _team, _lead in rows]
+        if candidates.picked_work(states, target.agent_id):
+            raise ToolError(candidates.WORK_PICKED.format(name=target.name))
         self._within_limit(ctx)
         if how != "reply":
             return await message_modes.left(
@@ -663,6 +674,11 @@ class TalkMixin:
                 if self._a_lead(session, ctx.cid, to):
                     raise ToolError(f"{to} is not at work yet: {LEADS_LATER}")
             raise ToolError(f"there is no agent named {to} in this turn. {can}")
+        with self._factory() as session:
+            if known.agent_id in self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id):
+                raise ToolError(
+                    f"{candidates_apart.NOT_TO_A_SIBLING.format(name=known.name)}. {can}"
+                )
         why = self._message_why_not(known)
         raise ToolError(f"{known.name} cannot be messaged by you now: {why}. {can}")
 
@@ -1108,14 +1124,85 @@ class TalkMixin:
             for _row, _team, lead in self._rows(session, ctx.cid)
         )
 
-    def _reader(self: "AgentRunner", session, ctx: Ctx) -> Callable[[BoardPost], bool]:
+    def _reader(
+        self: "AgentRunner", session, ctx: Ctx, turn: Turn | None = None
+    ) -> Callable[[BoardPost], bool]:
         """Which notes an agent reads: the Lead every team's; any other its own team's, the
-        whole turn's (a note of no team) and one for every team."""
+        whole turn's (a note of no team) and one for every team - but none by an agent it is kept
+        apart from (`_candidates_apart`: a candidate beside it; `turn`, where read already)."""
         if ctx.depth == 0:
             return lambda _post: True
         team = self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
         mine = team[0] if team else None
-        return lambda post: post.team_id is None or post.everyone or post.team_id == mine
+        apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
+        return lambda post: (
+            post.agent_id not in apart
+            and (post.team_id is None or post.everyone or post.team_id == mine)
+        )
+
+    def _candidates_apart(
+        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str, turn: Turn | None = None
+    ) -> set[str]:
+        """The agents of the turn kept apart from this one, each way (no note, message or talk):
+        the other candidates of its step and their helpers (`candidates_apart`); none for an agent
+        that is no candidate's. `turn`: `_candidates_of_turn`, where the caller read it already."""
+        groups, parents = turn or self._candidates_of_turn(session, cid, run_id)
+        return candidates_apart.kept_from(agent_id, groups, parents)
+
+    def _a_candidate(
+        self: "AgentRunner", session, cid: str, run_id: str, agent_id: str, turn: Turn | None = None
+    ) -> bool:
+        """Whether this agent is a candidate of a step, or a helper of one - before the others
+        beside it are on record too."""
+        groups, parents = turn or self._candidates_of_turn(session, cid, run_id)
+        return candidates_apart.candidate_of(agent_id, set().union(*groups), parents) is not None
+
+    def _candidates_of_turn(self: "AgentRunner", session, cid: str, run_id: str) -> Turn:
+        """The turn's steps of candidates as seen so far (`candidates_apart.grown`), and each agent
+        of the turn with the one that opened it - ([], {}) in a turn with none, its agents unread.
+        shortcut: what was seen is kept on the runner for the turn (`_apart_seen`), so a restart
+        forgets a step whose row began again; keep it on the turn's record if that is met."""
+        rows = [
+            (row.team_id, row.state or {})
+            for row, _team, _lead in self._rows_of_turn(session, cid, run_id)
+        ]
+        groups = self._saw_candidates(rows, run_id)
+        if not groups:
+            return [], {}
+        return groups, self._turn_parents(session, run_id)
+
+    def _saw_candidates(self: "AgentRunner", rows: list[tuple[str, dict]], run_id: str) -> list:
+        """What is seen of the turn's steps of candidates in these rows (each its team's id and
+        its state), added to what was seen before (`_apart_seen`, the one place that holds it):
+        as each is opened (`_change_rows`) and as the rule is read. Kept only while the turn is
+        at work - a turn over, or one with none, holds nothing."""
+        held = self.__dict__.setdefault("_apart_seen", {})
+        live = any(one.run_id == run_id for one in self._ctxs.values())
+        groups = candidates_apart.grown(
+            held.setdefault(run_id, {}) if live else {},
+            candidates_apart.steps(rows, run_id),
+        )
+        if not groups:
+            held.pop(run_id, None)
+        return groups
+
+    def _turn_parents(self: "AgentRunner", session, run_id: str) -> dict[str, str | None]:
+        """Each agent of the turn by its id, with the agent that opened it."""
+        return dict(
+            session.execute(
+                select(Agent.id, Agent.parent_agent_id).where(Agent.run_id == run_id)
+            ).all()
+        )
+
+    def _kept_from_candidates(self: "AgentRunner", session, ctx: Ctx) -> frozenset[str]:
+        """The tools a candidate, or a helper of one, is not offered: none of what it keeps in the
+        project's memory may reach the candidates beside it (`candidates_apart.NO_MEMORY`)."""
+        mine = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id)
+        return frozenset({"remember"} if mine else ())
+
+    def _forget_apart(self: "AgentRunner", run_id: str) -> None:
+        """The turn is over: what was seen of its candidates goes (`_candidates_of_turn`)."""
+        self.__dict__.get("_apart_seen", {}).pop(run_id, None)
 
     # --- the shared notebook ---------------------------------------------------
 
@@ -1208,40 +1295,49 @@ class TalkMixin:
             team = self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
             if everyone and team is not None and not self._leads_teams(session, ctx):
                 raise ToolError(board.NOT_A_LEAD)
+            turn = self._candidates_of_turn(session, ctx.cid, ctx.run_id)
+            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
+            alone = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
         payload = self._write_note(
             ctx.run_id, ctx.cid, ctx.agent_id, note, team, everyone and team is not None
         )
+        # (Not a candidate's: the job's notebook is read by every agent of the job.)
         kept = (
             self._into_notebook(ctx.run_id, ctx.name or ctx.role, note)
-            if team is None or everyone
+            if (team is None or everyone) and not alone
             else None
         )
         also = f" {kept[0].upper()}{kept[1:]}." if kept else ""
         with self._factory() as session:
             post = session.get_one(BoardPost, payload["id"])
-            # (Those that read it: not another team's.)
+            # (Those that read it: not another team's, nor a candidate beside it.)
             at_work = sum(
                 1
                 for agent_id, known in self._who(ctx.run_id).items()
                 if agent_id != ctx.agent_id
+                and agent_id not in apart
                 and known[2] in ("running", "queued", "waiting", "blocked")
                 and (
-                    agent_id not in self._ctxs or self._reader(session, self._ctxs[agent_id])(post)
+                    agent_id not in self._ctxs
+                    or self._reader(session, self._ctxs[agent_id], turn)(post)
                 )
             )
         # No promise that it is read: an agent that takes no further step, or a CLI at
         # work with its own tools that asks KOLONİ for nothing, is never handed it.
         if not at_work:
             return (
-                "noted: nobody else is at work right now; an agent that starts or goes on "
-                "later in this turn sees it if it takes a step." + also
-            )
+                candidates_apart.NOTED_NONE_APART
+                if alone
+                else "noted: nobody else is at work right now; an agent that starts or goes on "
+                "later in this turn sees it if it takes a step."
+            ) + also
         who = (
             "1 other agent at work sees this at its next step, if it takes one"
             if at_work == 1
             else f"{at_work} other agents at work see this at their next step, if they take one"
         )
-        return f"noted: {who}. Nobody replies to a note; go on with your own work.{also}"
+        but = f" {candidates_apart.NOTED_APART}" if alone else ""
+        return f"noted: {who}.{but} Nobody replies to a note; go on with your own work.{also}"
 
     async def _record_made(
         self: "AgentRunner", ctx: Ctx, root: Path, paths: Collection[str], copy: copies.Copy | None

@@ -153,12 +153,14 @@ def test_test_wrong_with_the_requests_words_may_change_the_test(
     assert "Tests passed: python check.py - 4 passed in 0.1s" in texts, texts
 
 
-def test_test_wrong_without_the_requests_words_is_fix_incomplete(
+def test_test_wrong_without_the_requests_words_changes_nothing(
     team,
     wait_run,  # noqa: F811
     project_dir,
 ):
-    texts, _snap, _executor = one_tier(
+    # (it holds the code right: told to fix the code it put back the very change asked for, live
+    # 9 Dec - now nothing more is changed, the user decides)
+    texts, snap, _executor = one_tier(
         team,
         wait_run,
         project_dir,
@@ -168,8 +170,11 @@ def test_test_wrong_without_the_requests_words_is_fix_incomplete(
         },
         [failing(), PASS],
     )
-    assert s11.NOT_QUOTED.format(model="big-model") in texts, texts
+    assert s11.NOT_QUOTED.format(model="big-model", question="May the total be zero?") in texts, (
+        texts
+    )
     assert not any(one.startswith("Test changed") for one in texts), texts
+    assert "Coder 3" not in [a["name"] for a in snap["agents"]]
 
 
 def test_approach_wrong_in_the_project_goes_on_from_the_work(
@@ -374,7 +379,8 @@ def test_a_round_that_loosens_the_test_without_leave_is_no_pass(
         [failing(), PASS],
     )
     assert s11.TESTS_TOUCHED.format(model="big-model", paths="test_a.py") in texts, texts
-    assert s11.STILL_HANDED.format(by="fast-model and big-model") in texts, texts
+    # (its tests pass: the closing line says it was no pass - never "still failing" beside them)
+    assert s11.NOT_PASSED_HANDED.format(by="fast-model and big-model") in texts, texts
     # (each says it with the failing command: Fix it's, as a failing tests row's)
     rows = [
         r

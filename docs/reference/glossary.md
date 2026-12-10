@@ -43,7 +43,10 @@ KOLONİ's own words, as they appear on screen.
 **Candidates**
 : Attached to a recipe step (**+ Candidates**): the step's job given to 2 to 5 agents of its role at once,
   each in its own working copy. Each one's work is scored from 0 to 100 by the project's **Measure
-  command**, and the best one is kept. **Evolve** (**+ Evolve**) is Candidates round after round. Drawn
+  command**, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
+  and the best of the rest is kept - at Full auto with no card only where its score is the highest and
+  nothing flags it, else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
+  (**+ Evolve**) is Candidates round after round. Drawn
   left of the step as a comb: one cell a candidate, one row a round.
 
 **Card**
@@ -63,8 +66,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Candidates (from the chat)**
 : `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
-  Orchestrator picks a role and has 2 to 5 of it try the task, each in its own working copy; the best goes
-  on. A number you type is kept. See [Candidates from the chat](../use/candidates.md).
+  Orchestrator picks a role and has 2 to 5 of it try the task, each in its own working copy; the best that
+  passes KOLONİ's gate goes on. A number you type is kept. See [Candidates from the chat](../use/candidates.md).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -81,7 +84,8 @@ KOLONİ's own words, as they appear on screen.
 : Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
   card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
-  **Change** takes your own words); the commands KOLONİ's judge refused (with **Refuse and go on**); and the commands **Check what
+  **Change** takes your own words); the commands KOLONİ's judge refused (with **Refuse and go on**); the reads outside the project it let
+  through at Full auto; and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 
@@ -97,6 +101,13 @@ KOLONİ's own words, as they appear on screen.
 : The built-in role that keeps the To-do list: it turns a goal into stories and tasks, each with what
   makes it done, and puts them in order. The rough note's **Split into tasks** on To-do asks the Hive keeper for its
   way of writing a note as stories and their tasks. See [To-do](../automation/todo.md).
+
+**Judge (role)**
+: The built-in role made to compare **Candidates**' work: KOLONİ is to ask it once, with your message and
+  each candidate's change under a letter, for a score from 0 to 100 and a reason each; it has no tools
+  and no agent opens it. It is not Settings' **Judge model**, the model Full auto's judge asks about
+  commands and reads outside the project. Nothing asks
+  it yet. See [Roles](../agents/roles.md#the-roles).
 
 **Journal**
 : The notes in a project's memory: what agents wrote while they worked. Agents find notes only

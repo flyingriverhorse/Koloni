@@ -4,7 +4,7 @@ name or a send off this machine, none of it asked at every level) is first check
 they wrote - their preferences, the project's rules and their messages in the chat. A sentence
 of theirs that names it lets it run with no card, one that forbids it refuses it, and otherwise
 it keeps its card - `JudgeMixin`. It works in a turn of a Full auto chat that is no job's (one
-the user watches, a To-do task's; never a side of a comparison) and in a job's turn at Full
+the user watches, a To-do task's) and in a job's turn at Full
 auto (`_away_full_auto`), which reads the chat the user went away from while its night runs.
 In a job, and in the chat gone from, only a delete in the project's folder may run on their
 words (`_away_holds`). It is live only where the app's settings `full_auto_judge` and
@@ -180,7 +180,7 @@ class JudgeMixin:
         record; (reason, record) - the check found none, and its card says so, or (record
         "refuse") a sentence of theirs forbids it, and it is neither asked nor run;
         (reason, None) - not checked: no reason, one asked at every level (`asked_anyway`,
-        `harm_class` other than "soft"), a side of a comparison, a turn whose chat is not at
+        `harm_class` other than "soft"), a turn whose chat is not at
         Full auto (`_full_auto`, a To-do task's turn too; a job's: `_away_full_auto`), the app's
         judge or
         words check off, or its judge model not measured and the older choice "judge" not
@@ -212,8 +212,8 @@ class JudgeMixin:
         (`judge.action_of`) at the project's root quotes the sentence of the user's own messages
         of this turn that asked for it: `kind` "said", an ask - a card all the same, one click,
         with its `action`. Only in a turn the user started from the app's own page
-        (`Run.by_user`: not a trigger's, a plan's nor a task's), not a job's while they are away
-        and not a side of a comparison, for a line no measured judge model let run whose harm
+        (`Run.by_user`: not a trigger's, a plan's nor a task's), not a job's while they are away,
+        for a line no measured judge model let run whose harm
         is one the check may let go (`harm_class` "soft"). The words
         are the user's own messages of this turn - the one that started it and the words they
         sent into it (Send now, from the app's own page), the newest deciding - an earlier
@@ -227,7 +227,6 @@ class JudgeMixin:
             doing is None
             or cwd not in ("", ".")
             or ctx.root is None
-            or ctx.run_id in self._sides
             or ctx.run_id in self._away_jobs
             or harm_class(command) != "soft"
         ):
@@ -270,7 +269,6 @@ class JudgeMixin:
         if (
             not reason
             or asked_anyway
-            or ctx.run_id in self._sides
             or self._stood_aside(ctx.run_id)
             # (In a job an instruction file is no file the check may let go: `standing_asked`.)
             or harm_class(line, job) != "soft"

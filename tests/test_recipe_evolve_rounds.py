@@ -12,7 +12,8 @@ from app.db.models import BoardPost, ConversationTeam, Team
 from app.judge import injection
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
-from app.teams.evolve import ROUND_RESULT, beats, lessons, names_one
+from app.teams.candidates import beats
+from app.teams.evolve import ROUND_RESULT, lessons, names_one
 from app.teams.recipes import problems
 from tests.conftest import Gate
 from tests.test_chat_flow import text

@@ -235,14 +235,40 @@ A step cannot take one, and the tool says why, where:
 - for Candidates in a group, the group has one already, or goes on once the first branch is done.
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
-a command whose last line of output is a number from 0 to 100. A card then lists the scores and asks
-which candidate's work goes on. At Full auto the best score goes on by itself. A candidate's copy no pick
+a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the test
+lines its end check would run for that change, asked about as the end check asks (your own test command
+with no card; one the Orchestrator named, on its card once a turn), one run at a time; where that needs
+no card, a failure is run again on the work the round started from, and one that fails there too is not
+held against it. A card
+then lists, for each candidate, its score and KOLONİ's words on it - "Coder (Local): 70 - related tests
+passed: 2; 1 file, +4 −0" - and asks which candidate's work goes on. "tests not run (…)" is not known, never
+passed; flags such as *deleted a test* or *changed a test file* are said beside it (see
+[Candidates from the chat](../use/candidates.md#what-happens)). **KOLONİ's gate** puts out of the pick
+a candidate that did not finish, changed nothing, or has new failures against the start; the rest are
+ordered by code - an own time-out or failures not checked against the start last, then the score, a
+whole pass with no flag, no flag, the smaller change, the first opened - and the card says KOLONİ's pick
+and why ("KOLONİ's pick: Coder 2, because it has the highest score"), a recommendation - none where
+only the size or the order opened tells them apart; its buttons are
+those that passed, the pick first. At Full auto KOLONİ's pick goes on with no card only where a score
+separates it - strictly the highest of those that passed - and it has no flag (a changed test file or
+a changed measure script is one); every other case is the card, which the Orchestrator answers. Where
+none passes, Evolve's next round starts (or the work kept goes on); else nothing goes in, and the one
+with the fewest new failures can be held for you. A candidate whose work was picked takes no more
+messages. A candidate's copy no pick
 brought on - one that failed, or each one after **Stop** on that card - stays a kept copy of its own in
 [Ready for you](../use/ready.md), yours to take in or discard: a later turn never takes one of them in for you.
 
+Candidates work apart: none is given another candidate's notes, messages, report or findings - nor what a
+helper one of them opened wrote -, a message from one to another is refused, and none joins a discussion
+with another. A candidate writes no shared file and keeps nothing in the project's memory (it says what it
+learned in its report); its notes reach the agent that opened it and the steps after its own. They still get the notes of the steps before theirs; the Orchestrator, and a team's lead that opened them, read everything. A next round of
+an Evolve is given KOLONİ's round note (whose work went on, each candidate's score and the first sentence
+of its report) and starts from the work kept - never the earlier round's own notes.
+
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
-only if it scores higher. The ready recipe **Evolve** works this way: three Coders try the job, each their
-own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
+only if it scores higher. Its note of each round, which the next round's candidates read, carries the
+same words: the pick's after its score, each other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
+their own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
 only, and its card says so.
 
 A recipe made before this opens the same way: a step of candidates shows its comb, and one that went

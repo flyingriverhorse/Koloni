@@ -245,7 +245,7 @@ function Row({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: str
           {row.quote && (
             <>
               {': '}
-              {row.kind === 'command' ? <code>{row.quote}</code> : <q>{row.quote}</q>}
+              {row.kind === 'command' || row.kind === 'read' ? <code>{row.quote}</code> : <q>{row.quote}</q>}
             </>
           )}
           {row.answer && (

@@ -209,7 +209,8 @@ export function FixIt({ asked }: { asked: string }) {
         onClick={() =>
           useApp
             .getState()
-            .send(asked)
+            // (KOLONİ's words, not the user's: none of them is the request the fix ladder reads)
+            .send(asked, { typed: '' })
             .then(
               () => setError(null),
               err => setError(errorText(err)),
@@ -277,7 +278,7 @@ function Answer({
   const sent = () =>
     held
       ? postShown(`/runs/${held.runId}/held/fix`, { merge_id: held.mergeId, reply }, chatOfRun(held.runId))
-      : useApp.getState().send(FIX_HELD(question, reply, reason))
+      : useApp.getState().send(FIX_HELD(question, reply, reason), { typed: reply.trim() })
   return (
     <form
       className="checked-answer"

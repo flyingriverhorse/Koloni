@@ -74,7 +74,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     // Teams & roles (slice 63b): the Lead's strip on top, every role once in the library by category, how many teams it is in.
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await expect(page.locator('.lead-strip')).toContainText('Lead — shown as Orchestrator · Talks with the user')
+    await expect(page.locator('.lead-strip')).toContainText('Orchestrator · Talks with the user')
     await expect(page.locator('.lead-strip')).toContainText('Last: fake-qwen')
     const library = page.getByRole('complementary', { name: 'Roles' })
     for (const kind of ['Plan', 'Build', 'Data', 'ML', 'Ops', 'Check', 'Write & keep up'])

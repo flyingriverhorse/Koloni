@@ -185,11 +185,12 @@ export function RolePanel({
       <div>
         <h2>
           <Avatar name={role.name} colour={kindColour(categories, role.kind)} />
-          {role.name}
+          {/* (The Lead is the Orchestrator everywhere on the page: said by that name alone.) */}
+          {role.name === 'Lead' ? titleOf(role.name) : role.name}
           {/* (A team's lead is on or off with its team: said on its team's row.) */}
           {!teamLead && <span className={`tag${role.enabled ? ' tag-ok' : ''}`}>{role.enabled ? 'on' : 'off'}</span>}
         </h2>
-        {titleOf(role.name, teams) !== role.name && (
+        {role.name !== 'Lead' && titleOf(role.name, teams) !== role.name && (
           <span className="muted">— shown as {titleOf(role.name, teams)}</span>
         )}
         <span className="muted">{role.description}</span>

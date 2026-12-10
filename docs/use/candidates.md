@@ -25,16 +25,105 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    each with the whole task. The line over the message box says what runs - "Candidates · 3 × Coder", or
    "Candidates · Web app · 2 × Coder" where they run on a team's row (below) - and the Canvas draws them
    in one frame (on a team's row, that team's), with its **Stop**. A candidate has no Stop of its own:
-   the frame's Stop stops them all.
+   the frame's Stop stops them all. They work apart: none is given another's notes, messages or report
+   ([Recipes and candidates](../agents/recipes.md#candidates)); the Orchestrator sees them all.
 3. **Each one that finishes is measured** with the project's measure command ([The Project
-   page](project-page.md#tests-and-git) › **Measure command**), in its own copy.
-4. **The pick.** A card lists the scores and asks which candidate's work goes on. At Full auto the best
-   score goes on by itself; with no score at all, the card asks at every level. A candidate whose work
+   page](project-page.md#tests-and-git) › **Measure command**), in its own copy. **Its tests run there
+   too**: the lines KOLONİ's own end check would run for that change - the project's test command,
+   narrowed to the tests related to the files it changed that were there at the start where the end
+   check narrows it (never to a test file the candidate added: its own new test does not stand for the
+   suite) -, asked about exactly as the end check asks: your own command with no card; one the
+   Orchestrator named, on its card once a turn (and again where the candidate changed the file it runs).
+   A candidate whose role runs no command has its tests run only on a card (below Full auto), or not at
+   all at Full auto ("its role runs no command"). One run at a time; where one candidate's run went past
+   the end check's wait, the round's others do not run that line again ("the round's test time is used
+   up"). Where the end check would run a test again with no card (your own command, or at Full auto), a
+   test that fails is run once more on the work the candidates started from, in a throwaway copy of its
+   own - once a round, whichever candidate failed it: failing there too, it is said "failing at the
+   start too" and is not held against the candidate; a test whose file the start does not have is the
+   candidate's own, new. Where that run could not be made, the failure is said "not checked against the
+   start" - never new. A candidate that changed nothing runs none.
+4. **The pick.** A card lists, for each candidate, its score and KOLONİ's words on it, and asks which
+   candidate's work goes on:
+   `Coder 2 (Local): 85 - related tests failed: 1 new ("test_last_two"); 1 file, +5 −1 · Coder (Local):
+   70 - related tests passed: 2; 1 file, +4 −0`. The words say what its tests did in its copy -
+   *related tests* where only the tests related to its change ran: they say nothing of the rest of the
+   suite, which the end check still runs -, how many files it changed and how many code lines it added
+   and removed (tests and documents apart), how many new test files it wrote, and what KOLONİ flags:
+   *deleted a test*, *skipped a test*, *changed a test file*, *changed how the tests run (conftest.py)*
+   (a runner's config, `conftest.py`, `pyproject.toml`, `package.json`, a module named like the
+   runner…), *a secret file changed*, *an added line reads like instructions*. A pass is what the
+   candidate's own code printed: the flags are there to say where it may have steered it. **tests not run (…)** means KOLONİ does
+   not know - the suite is slow and none of its tests is related to the change, the run went past the
+   end check's wait (*timed out*), or you turned its card down (*not allowed*) - never that they passed.
+   A test's name is what the candidate's code printed: it is shown only where it is plain (letters,
+   digits and `_ . - [ ] / :`), quoted and cut - else "(a name held back)".
+
+   **KOLONİ's gate.** A candidate is *out* - never a button, never picked - where it did not finish
+   (stopped or failed), changed nothing, or its tests fail where they passed at the start (*new*
+   failures); the card says so: "Coder 3 is out: it changed nothing". The rest are put in an order,
+   by code, from these facts and the score alone - never from anything a candidate wrote:
+
+   1. a candidate whose own tests timed out in its copy (where they did not at the start - a suite
+      that times out at the start too is slow by itself, and says nothing of anyone), or whose
+      failures could not be checked against the start, goes below the others, whatever its score: a
+      hanger that finishes first leaves the others "the round's test time is used up";
+   2. the higher score (none lowest);
+   3. tests that passed - the whole suite, not *related tests* alone - and no flag: a pass is what the
+      candidate's own code printed, so with a flag it counts as not known;
+   4. no flag over a flag;
+   5. (a judge's word, in a later version);
+   6. the smaller change (code lines, test files not counted);
+   7. the one opened first.
+
+   The card says **KOLONİ's pick** and why, in its own words: "KOLONİ's pick: Coder 2, because Coder
+   is flagged and it is not" - a recommendation. The buttons are the candidates that passed, KOLONİ's
+   pick first, then **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
+   Where only the size of the change or the order opened tells them apart, that is no evidence: the
+   card says "KOLONİ has no pick: neither a score nor the tests tell them apart", the buttons in the
+   same order. Where the recipe's copy changed while the candidates worked in a way KOLONİ has no
+   record of - a candidate's own code can write there behind its back, or alter a file another agent
+   wrote - the card says so with the files ("The recipe's copy changed while the candidates worked
+   (smuggled.py): … look before you pick"), and there is a card even where a score would have picked
+   alone; the changed file is not taken out. What the Orchestrator, another team or a step beside the
+   candidates wrote there through KOLONİ is on record, and changes nothing of the pick.
+   Flags include any change to a test file that was there at the start (added lines too) and any change
+   to a file the measure command names (*changed what the measure runs (measure.py)*).
+
+   **At Full auto** there is no card only where a **score** separates them: KOLONİ's pick has the
+   strictly highest score of those that passed (or passed alone, with a score) and no flag. Its work
+   goes on, and the turn's [Checked](checked.md#what-each-line-means) section says who and why (as does
+   the step's result in the chat) - or, in an Evolve's later round where it did not beat the work kept,
+   that the kept work stays. This is stricter than before 0.1.12: a top score that fails tests or is
+   flagged no longer goes on by itself. Every other case - no score, equal scores, a flagged top score,
+   a pick made by the tests, the flags, the size or the order opened - is the card as before, KOLONİ's
+   pick shown on it. The Orchestrator answers it with its reason only where it may
+   [answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
+   anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
+   away, so in a chat you watch that card comes to you. Since any change to a test file that was there
+   at the start is a flag, a candidate that adds its test to such a file is flagged, and its step asks. What KOLONİ cannot see - code that answers right only under the
+   test runner, a new test file that patches the code, a file one candidate's code plants in another's
+   copy - so wins with no card only where its score is truly higher.
+
+   Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, `-`
+   and `_`; any other - one that reads as KOLONİ's words, as a button ("Stop"), or as orders - is said
+   by its place: "candidate 2".
+
+   **Where none passes**, Evolve with a round left starts the next round from the work as it was (no
+   card), and work kept from an earlier round goes on. Otherwise nothing goes into the project: the
+   card offers **Take nothing in, hold the closest** - the one with the fewest new failures waits for
+   you at [Ready for you](ready.md), the others' copies go (one that did not finish keeps its own) - or
+   **Stop**; at Full auto KOLONİ says the first by itself, and Checked says so. A failure that the start
+   would excuse is not excused where the recipe's copy changed during the round ("not checked against
+   the start: the recipe's copy changed under the round"). A candidate whose work was picked takes no more messages ("its work was picked:
+   open a new agent for more"): the work picked does not change after the pick. A candidate that was
+   not opened is said on the card - with its reason where the reason is yours (a model you chose
+   cannot be had, you declined it), else only "Coder 3 was not opened". A candidate whose work
    no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped
    there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
    later turn never takes one of them in for you, not even at Full auto.
 
-   ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) · Coder 2 (Local): no score (no measure command). Which candidate's work goes on?" with the buttons Coder, Coder 2 and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
+   ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) - 1 file, +1 −0 · Coder 2 (Local): no score (no measure command) - 1 file, +1 −0. KOLONİ has no pick: neither a score nor the tests tell them apart. Which candidate's work goes on?" with the buttons for the candidates that passed KOLONİ's gate, and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)
    sends the step back: the candidates are opened again with what you wrote - each answer so is another

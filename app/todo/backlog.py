@@ -1041,7 +1041,7 @@ PROPOSE = (
 def po_asked(session: Session, run: Run) -> bool:
     """Whether the Scout is asked about a turn that ended: not a discussion's, and one that did
     something - a file changed, a command, a step that failed, or work handed to a sub-agent.
-    (The caller rules out the rest: a plan, a side of a comparison.)"""
+    (The caller rules out the rest: a plan.)"""
 
     def has(model, *where) -> bool:
         return (

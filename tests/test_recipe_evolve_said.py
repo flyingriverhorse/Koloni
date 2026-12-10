@@ -96,7 +96,10 @@ def test_a_call_for_one_candidate_too_many_is_not_on_the_card_nor_in_the_note(
         (t["status"], t["result"]) for t in snap["tool_calls"]
     ]
     question = asked(snap)["question"]
-    assert "Coder 2 (Local): 3 · Coder (Local): 1. Which candidate's work goes on?" in question
+    assert (
+        "Coder 2 (Local): 3 - 1 file, +1 −0 · Coder (Local): 1 - 1 file, +1 −0. KOLONİ's pick: "
+        "Coder 2, because it has the highest score. Which candidate's work goes on?" in (question)
+    )
     assert not [one for one in REFUSAL if one in question], question
     answer(client, asked(snap), "Coder 2")
     snap = until(
@@ -144,7 +147,9 @@ def test_one_too_many_is_not_said_where_a_candidate_declined_after_it_is(
         if "Which candidate's work goes on?" in (t["result"] or "")
     ]
     assert cards and all(
-        "Coder was not opened: it was declined. Which candidate's work goes on?" in one
+        "Coder was not opened: it was declined. KOLONİ's pick: Coder 2, because no other passed "
+        "KOLONİ's gate. Which candidate's work goes on?"
+        in one
         and not [word for word in TOO_MANY if word in one]
         for one in cards
     ), [t["result"] for t in snap["tool_calls"]]
@@ -187,7 +192,12 @@ def test_a_candidate_that_failed_leaves_its_place_and_why_none_took_it_is_on_the
     runner._name_of = {"a1": "Coder", "a2": "Coder 2"}.get
     build = recipe_run.graph_of(state).steps[0]
     text_, _options = runner._pick_card("r", "Web app", build, state, False)
-    assert f". {line}. Which candidate's work goes on?" in text_, text_
+    # (0.1.12: the one that failed is out of the pick, and said so; a reason written for the user
+    # stays whole - O3)
+    assert (
+        f". {line}. Coder 2 is out: it did not finish. KOLONİ's pick: Coder, because no other "
+        "passed KOLONİ's gate. Which candidate's work goes on?" in text_
+    ), text_
 
 
 def test_a_refusal_before_the_step_filled_is_not_on_the_card_once_it_did(

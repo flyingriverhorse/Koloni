@@ -32,6 +32,7 @@ from app.db.settings_models import app_settings
 from app.llm.model_native import CodexNativeClient
 from app.llm.providers import NotListed, allowed
 from app.shapes.serialize import discussion_out, discussion_post_out
+from app.teams import candidates_apart
 from app.teams.discussion import (
     NOT_BETWEEN,
     SPEECH_STEPS,
@@ -209,12 +210,15 @@ class DiscussionsMixin:
                 shown_name(r.name) for r in list_roles(session) if not closed(r, teams, named)
             )
             here = {c.name.casefold(): c for c in self._ctxs.values() if c.run_id == ctx.run_id}
+            apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
             # Every invitation is checked before anything is opened or written down.
             plans: list[tuple] = []
             for name in invited:
                 if name.casefold() == ctx.name.casefold():
                     raise ToolError("leave yourself out of `with`: you take part yourself")
                 known = here.get(name.casefold())
+                if known is not None and known.agent_id in apart:
+                    raise ToolError(candidates_apart.NOT_WITH_A_SIBLING.format(name=known.name))
                 if known is not None:
                     self._discuss_joins(ctx, known, states)
                     plans.append((known, None))

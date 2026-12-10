@@ -37,7 +37,7 @@ OWN = {"Origin": "http://127.0.0.1:8790"}
 # What a candidates step is refused with where nobody watches (`CANDIDATES_WATCHED`), as said.
 REFUSED = (
     "Build it: candidates need the user watching and the recipe's own copy - not in a job while "
-    "the user is away, a turn on a branch of its own, or a comparison"
+    "the user is away or a turn on a branch of its own"
 )
 
 
@@ -97,9 +97,7 @@ def test_a_candidates_step_is_refused_on_a_branch_turn(
 ):
     """A To-do task's turn in a git project works on a branch of its own (`_turn_on_branch`):
     candidates each need a copy seeded from the recipe's, so the step is refused there, with why -
-    no Coder opened, nothing written. (A comparison's side, the third place `CANDIDATES_WATCHED`
-    names, cannot reach the step at all: its Lead has no spawn_agent, message_agent or discuss -
-    `NOT_IN_A_SIDE` - so it is not pinned here.)"""
+    no Coder opened, nothing written."""
     client, _model = make_client({"Lead": [TWO, text("could not")], **scripts("x\n", "ab\n")})
     cid, pid = todo_turn(client, git_folder(project_dir, monkeypatch))
     todo_ended(client, wait_run, pid)

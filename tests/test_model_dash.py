@@ -19,7 +19,6 @@ from tests.test_claude_native import (  # noqa: F401  (claude_app: a fixture)
     claude_app,
     turn,
 )
-from tests.test_compare_scenarios import two  # noqa: F401  (the fixture)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 BAD = ["-x", "  --flag", "-"]

@@ -407,8 +407,9 @@ def verdict(
     names: Callable[[str], bool] | None = None,
     where: str | None = ".",
 ) -> dict | None:
-    """The judge's word, read from its JSON (the first "{" to the last "}"); None for no JSON
-    object. "run" and "refuse" hold only on a quote that is a whole sentence of the user's words
+    """The judge's word, where its answer is one JSON object alone (`strict.whole_object`: an
+    object it only quotes - from an agent's command - is not its word); None for anything else.
+    "run" and "refuse" hold only on a quote that is a whole sentence of the user's words
     (`source_of`), kept as they wrote it. A "run" never holds on a line of their preferences (they
     may only refuse), on a line with a question, on one whose line or heading forbids or sets a
     condition (`_forbids`), beside another line that forbids its target (`set_against`, where
@@ -417,11 +418,10 @@ def verdict(
     that ends in ":" says nothing of what it forbids: the agent would be told no item), says no and
     sets no condition (its line's other sentences and its heading aside). Anything else is "ask",
     with the judge's one line only where it said "ask" itself."""
-    try:
-        got = json.loads(answer[answer.find("{") : answer.rfind("}") + 1])
-    except ValueError:
-        return None
-    if not isinstance(got, dict):
+    from app.judge.strict import whole_object  # (here, as `masked` below)
+
+    got = whole_object(answer)
+    if got is None:
         return None
     word, quote, why = (got.get(key) for key in ("verdict", "quote", "why"))
     quote = whole(quote) if isinstance(quote, str) else ""

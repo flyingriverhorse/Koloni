@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import func, or_, select
 
 from app import memory as kept
+from app.agent import asks_open
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
@@ -162,11 +163,6 @@ NOTHING_LEFT = (
     "shorter message, or use a model with a larger context window."
 )
 
-# A side of a comparison works only in a copy of its own.
-NO_COPY_FOR_A_SIDE = (
-    "the project could not be copied (too big, or a file of it could not be read): a side "
-    "of a comparison works only in a copy of its own, and changed nothing"
-)
 # A job of a night's run while the user is away (`app.nights.away`): its one copy.
 NO_COPY_FOR_A_JOB = (
     "the project could not be copied (too big, or a file of it could not be read): a job "
@@ -539,12 +535,6 @@ class LoopMixin:
             await self._take(ctx)
             self._still_allowed(ctx)
             if (
-                self._sides.get(run_id) == ctx.agent_id
-                and await self._working_copy(ctx, ctx.agent_id) is None
-            ):
-                # Made before its first step: a side that cannot be copied changes nothing.
-                return "failed", NO_COPY_FOR_A_SIDE
-            if (
                 self._away_jobs.get(run_id) == ctx.agent_id
                 and await self._working_copy(ctx, ctx.agent_id) is None
             ):
@@ -622,21 +612,24 @@ class LoopMixin:
             )
         return "\n".join(lines)
 
-    def _force_fail(self: "AgentRunner", run_id: str, error: str) -> str | None:
-        """Last resort: mark the run failed without relying on anything else working."""
+    def _force_fail(
+        self: "AgentRunner", run_id: str, error: str, status: str = "failed"
+    ) -> str | None:
+        """Last resort: mark the run failed (or `status`) without relying on anything else
+        working."""
         try:
             with self._factory() as session:
                 run = session.get(Run, run_id)
                 if run is None:
                     return None
                 if run.status not in TERMINAL:
-                    run.status, run.error, run.ended_at = "failed", error, now()
-                    backlog.turn_ended(session, run, "failed")
-                    away.turn_ended(session, run, "failed")
+                    run.status, run.error, run.ended_at = status, error, now()
+                    backlog.turn_ended(session, run, status)
+                    away.turn_ended(session, run, status)
                     session.commit()
                 cid, payload = run.conversation_id, run_out(run)
             self.bus.emit(cid, run_id, "run.finished", payload)
-            self._close_agents(run_id, cid, "failed", error)
+            self._close_agents(run_id, cid, status, error)
             return cid
         except Exception:
             return None
@@ -738,7 +731,8 @@ class LoopMixin:
                 and await team_requests.woken(self, ctx, status)
                 and status == "completed"
             ):
-                if ctx.agent_id not in self._listening:  # (woken to answer a word)
+                # (Not woken to answer a word, nor by its question's answer alone: its note says.)
+                if ctx.agent_id not in self._listening and not asks_open.only_answers(self, ctx):
                     self._answer_again.add(ctx.agent_id)
                 continue
             # Nor is the Orchestrator's answer the turn's end while any agent of it is
@@ -803,6 +797,7 @@ class LoopMixin:
         later = []
         if not (ctx.answering or ctx.discussion):
             team_requests.drop(self, ctx)
+            asks_open.let_go(agent_id=ctx.agent_id)  # (its questions its CLI let go of: unread now)
             # Stopped, the sub-agents it did not wait for stop with it - and the Orchestrator's
             # however it ended: the turn's end comes next (its copies, its record), and
             # nobody above is left to read them. (A sub-opener that failed leaves them at
@@ -994,6 +989,7 @@ class LoopMixin:
         transcript = _Transcript(self, ctx, held=True, opened=before)
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str, list[dict]]:
+            asks_open.claim()  # (first: a question or read its CLI lets go of: `asks_open.held`)
             self._last_word_over(last)  # (after its last step's word, a call ends it)
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])

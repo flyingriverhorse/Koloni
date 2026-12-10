@@ -93,13 +93,13 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         """Whether the tools beside the turn's agents are this agent's - offered
         (`_at_work_offered`) and taken (`_at_work_call`) alike: the Orchestrator at its own work
         whose tools let it open agents - not a sub-agent, an answer, a discussion, a plan turn
-        (`PLAN_TOOLS`), a comparison's side (`NOT_IN_A_SIDE`) or a role with no spawn_agent.
+        (`PLAN_TOOLS`) or a role with no spawn_agent.
         update_plan and git's pr_comments hold to more where they are called."""
         return not (ctx.depth or ctx.answering or ctx.discussion) and "spawn_agent" in ctx.tools
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
-        agents (spawn_agent is offered: not a plan turn, nor a comparison's side) - each where it
+        agents (spawn_agent is offered: not a plan turn) - each where it
         is this one's. The same all through a turn: the tools are the prompt cache's first part -
         but try_changes_together, offered only while two agents' work waits (`TogetherMixin`)."""
         if self._background_offered(ctx):  # (an API model's: a CLI's own plan is its own)

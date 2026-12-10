@@ -30,7 +30,7 @@ How the section reads:
 
 ![The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it the folded line Not checked · 2 (it holds No review: a small change and Not checked: a test for the change switched off in Settings)](../images/checked-section.png)
 
-[![Proven finish: the Orchestrator's answer, the related tests, the whole suite after the answer, the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
+[![Proven finish: the Orchestrator's answer, the related tests, the whole suite (waited for where its last run took at most 30 s, else after the answer, a failure there said in the chat), the documents, diagrams, data, slides, config files and scripts, the project's own code style and type checks and pages (console, width, accessibility), a Reviewer's look (long documents read against the request), the live try, a test for the change, then Checked; a failure goes back as a fix round, then to a stronger model that says what is wrong first, and failing work is not taken in; apart from them, a sub-agent's own tests before its work is taken in; and where Settings sets each part](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
 
 *What KOLONİ checks at a turn's end, and where you set each part. ([full size](../diagrams/proven-finish.svg))*
 
@@ -38,7 +38,7 @@ In order, the first check that sends work back ends the pass, and the Orchestrat
 checked again:
 
 1. **The tests** - the ones related to the change first, the whole suite after the answer
-   ([Which tests](#which-tests), [Asking](#asking), [How long it waits](#how-long-it-waits)). What
+   (before it, where the suite is known to take 30 seconds or less) ([Which tests](#which-tests), [Asking](#asking), [How long it waits](#how-long-it-waits)). What
    is not this turn's - a flaky test, one failing before - is told apart
    ([Not this turn's](#not-this-turns-flaky-tests-and-failures-from-before)).
 2. **What it wrote besides code** - documents, diagrams, data, slides, config files and scripts,
@@ -65,7 +65,7 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
 ## When it runs
 
 - After a turn in a project folder that changed a file. A turn that changed nothing, a plain
-  chat, a plan, and a side of a comparison get no Checked section - except a turn that changed
+  chat and a plan get no Checked section - except a turn that changed
   nothing right after one whose checks still failed: it says "Still failing as last checked - this
   turn changed nothing" with those failing lines, and **Fix it** stays under the newest turn (not
   once the turn they came from is undone - also after turns that said them again, and no Fix it
@@ -92,7 +92,8 @@ step ([The Checks step](../agents/recipes.md#the-checks-step)).
 - Once, after the turn's work is in: the agents run only the tests near their change while
   they work, and KOLONİ runs the whole test command at the end, like a pull request's CI - in a
   turn you watch, the tests related to the change first and the whole suite after, in the
-  background (see [How long it waits](#how-long-it-waits)).
+  background - or before the answer, where the suite is known to be short (see
+  [How long it waits](#how-long-it-waits)).
 - KOLONİ runs one such test run at a time across the app, unless Settings say more (see
   [How many run at once](#how-many-run-at-once)). A second turn that ends meanwhile waits for
   the first. A run whose card waits for your yes holds up no other: it takes its turn once you
@@ -580,8 +581,12 @@ stronger model first says what is wrong, in one line of its own, before it chang
 
 - **fix-incomplete** - the fix is not finished: it goes on from the work as it is.
 - **test-wrong** - the test asks for something the request does not: it may change the test, only
-  with its reason in the request's words - never deleting or loosening one silently. The section
-  says "Test changed: `why`", and the Reviewer reads that change too.
+  where its answer quotes your request - three of its words or more, inside one sentence of what you
+  typed, in quotation marks, in a `>` quote or after "Your request says:", on any line of the
+  answer; never deleting or loosening one silently. The section says "Test changed: `why`", and the
+  Reviewer reads that change too (its fresh MERGE is still needed). Words that are the tests' own or
+  the code's (in the failing output or the work's diff) are no quote of yours, and neither is a
+  sentence of yours that asks the tests be left alone: a prohibition is no leave.
 - **approach-wrong** - the way the work went cannot pass: where the work is in its own working
   copy, what it changed there is dropped and the work starts again from the start state in a
   fresh copy, the stronger model told only what was tried and why it failed - "Started over in a
@@ -590,7 +595,62 @@ stronger model first says what is wrong, in one line of its own, before it chang
 
 A line that only looks like a verdict - in the work itself, in a quote or a code block of its
 answer - is not one; with none, or two different ones, it goes on as fix-incomplete. A test-wrong
-without the request's own words in quotation marks goes on as fix-incomplete too.
+that does not quote your request changes nothing: the model has said the code is right, so it is
+never told to fix the code until the old tests pass - that is how a change you asked for could be
+undone. The section says "`model` said test-wrong without the request's words: nothing more is
+changed - you decide. Its question: “…”", and no stronger tier is tried after it. An approach-wrong
+on work already in the project goes on from the work as it is - that model holds the tests right -
+under the rule below.
+
+**Your request, as the fix rounds read it.** What counts is what you typed for the turn: your own
+message from KOLONİ's page, or - where KOLONİ wrote the message around your words - those words
+alone: your answer on a "Not taken in" row's Fix it, the request of the turn whose plan you
+approved. A Fix it button's own sentence, a trigger's, a To-do task's, a night's or an agent's words
+are never taken for yours: such a turn has no request here - nothing is left alone, and a test-wrong
+cannot quote it (you are asked instead).
+
+**What guards the change you asked for.** Every prompt that sends a model at red tests carries
+your request, as data, and one rule: what the request asked for stays - a fix that would undo it
+is no fix, then change nothing and say why. That is the Orchestrator's own fix round, run_checks'
+answer when it says to fix, and each stronger model's fix. And KOLONİ checks by code, after the
+end check first failed: where a fix round put a file of the turn's change back exactly as it was
+before your request - by a change on record or by a command - that pass is no pass, whatever its
+tests say: "Not a pass: a fix round put `shop/pricing.py` back as it was before your request - you
+decide" (with "(a command did it, with no record of the change)" where a command did it), the
+same line after "After the answer above: " under the Orchestrator's answer, and no round or stronger tier after it. **KOLONİ takes
+nothing back by itself**: the round's change stands where it is, and its own Undo, on its card, is
+yours. Fix it on that line asks for your change again. Work in a copy of its own is not taken in.
+This is a net, not a guarantee. It does not see a change undone only in part (the old value back
+but a comment kept) or written another way, nor one the Orchestrator puts back right after a red
+run_checks, before the end check first fails (only the line of where the turn's work is tells),
+and it does not guard a recipe's own test loop, a Fix it turn after the card, a later turn, or
+candidates' rounds. Nor does it know a limit you set on which files may change ("only these two
+files"), or what you answered on a card during the turn - only what you typed to start it: a stronger
+model that says test-wrong with your words may still change a test outside that limit, said under
+Checked as not a pass. A round
+that rightly restores a file your change broke by mistake is said the same way: you decide.
+
+**You asked that the tests be left alone.** Where what you typed says so and the end check's tests
+fail, no fix round, review or kind's round starts, and no stronger model is handed anything:
+nothing is changed, the section shows the failing tests and says "You asked that the tests be left
+alone: they still fail, and no fix round was started - you decide (Fix it)". KOLONİ does not know
+whether the tests lag your change or are what the code must meet, so no line takes a side: Fix it
+there asks the Orchestrator why each fails - the code, or a test that expects what you changed -
+and what it would do, changing nothing yet. run_checks' answer, inside the Orchestrator's own work,
+carries your request and says: do not change a test, and do not undo what the request asked for to
+make one pass; a test that fails only because it expects what the request changed stays red - say
+so. The words read, in English: "do not touch / change / edit / update the tests", "you
+must not change the tests", "avoid changing the tests", "hands off the tests", "leave the tests
+alone", "keep the tests unchanged", "without touching the tests", "the tests stay as they are", "the
+tests are off limits", "no changes to the tests", "I will update the tests myself"; in Turkish:
+"testlere / testlerime / test dosyalarına dokunma", "testleri değiştirme / elleme / düzeltme /
+güncelleme", "testleri ben
+güncellerim / düzeltirim / halledeceğim", "testler aynı kalsın / olduğu gibi kalacak", "testlere
+dokunmadan". A way out beside them lets the rounds go on ("unless needed", "only if", "except";
+"gerekmedikçe", "gerekirse", "sadece", "hariç", "dışında"), and so does "testlere dokunmadan önce
+sor" (ask before touching them) and other words about tests ("do not skip the tests", "do not change
+the test command"). A scoped one ("do not touch the tests in legacy/") holds for the whole turn: you
+are asked.
 
 Each of its rounds is judged on the whole test run's own verdict, run to its end there and then -
 never one that goes on after the answer. A new test it adds is fine; a test it changed or deleted,
@@ -614,7 +674,16 @@ it turn, both buttons go (after a reload as well). Taken in, discarded or gone o
 the turn's line of where its work is ("Not in the project yet: …") is written anew.
 An Away job ends
 there, and its report lists it. Work that is already in the project (no copy) gets the stronger
-model's rounds, then the failing line: "Still failing after rounds by `A` and `B`". A recipe whose
+model's rounds, then the failing line: "Still failing after rounds by `A` and `B`" - or, where its
+tests pass but its round was no pass (a test changed without leave, your change undone), "Not a pass
+after rounds by `A` and `B`": never "Still failing" beside tests that passed. A round's tests that
+first ran only the related tests are passed by the whole suite - where that pass did not run the
+related line itself. Where a stronger model changed the project after the Orchestrator's answer, a
+line of KOLONİ's under that answer says so: "After the answer above, KOLONİ's fix ladder handed the
+tests to `B`: it changed `file`". And the turn's line of where its work is counts each file from the
+turn's first record to its last, and as it is on disk: one changed and changed back - by a change
+or by a command - reads "Nothing of this turn is in the project now: `file` changed back." (or, where
+a command did it, "No file change on record reached the project, but commands ran in it."). A recipe whose
 own check ran nothing still waits on its Ready for you card, as before - never taken in unasked.
 A Reviewer's hold at the end of the Fix rounds is not handed to a stronger model yet: the user
 decides (Fix it). Work in a copy - a recipe's, before Ready for you - that a look still holds is
@@ -1073,7 +1142,7 @@ work or tells you. It never assumes the condition holds.
   own checks or its card are open; Ready for you does not start in the middle of one.
 - **Who has it:** the Orchestrator at its own work in a project - an API model's, and a CLI's
   working with its own tools, over KOLONİ's bridge, as its other KOLONİ tools. Not a sub-agent, a
-  plan, a side of a comparison, an answer to a message, nor a chat with no folder.
+  plan, an answer to a message, nor a chat with no folder.
 
 At **Full auto** a commit in the project runs without a card; a push still asks as the level says
 ([Permission levels](permissions.md)). In the Checks box's panel such a pass is "Round 1 · asked by
@@ -1115,12 +1184,26 @@ itself, the end works like a pull request's CI:
     are named. vitest's `related` keeps the config's `exclude` itself. An `npm test` with a
     `pretest` script gets no vitest related step (it would skip the `pretest`).
 
-2. **Then the whole suite.** After related tests it goes on in the background at once. Without
-   them the answer waits up to **1 minute** for it: one that ends by then is said, and a
-   failure goes back as above. One that runs on goes on after the answer. The section says
-   "Full tests running: `command` (2:14)", and the line over the message box says
+2. **Then the whole suite.** After related tests that passed, the answer still waits for it
+   where it is known to be short: KOLONİ's own last whole run of the same command, in the same
+   folder of the project, took at most **30 seconds** and ended by itself (pass or fail). The
+   answer then waits up to 40 seconds for it, and a failure goes back to the Orchestrator as above.
+   Where KOLONİ has no run of its own of that command there yet (a project's first turn), an
+   agent's own last run of it counts the same way. A run that was stopped, timed out or replaced
+   by a newer run is no record. With no record, or a longer one, it goes on in the background at
+   once. Without related tests the answer waits up to **1 minute** for
+   it: one that ends by then is said, and a failure goes back as above. One that runs on goes on
+   after the answer. So does a short suite that this time runs past its 40 seconds. The section
+   says "Full tests running: `command` (2:14)", and the line over the message box says
    "Full tests running… (2:14)". When it ends, its line is written again with the result.
-   A failure then offers **Fix it**: nothing starts by itself.
+   A failure then offers **Fix it**: nothing starts by itself. KOLONİ also says it once in the
+   chat, under the answer: "The full tests finished after the answer and failed: \`python -m
+   pytest\` - 65 passed, 17 failed. Nothing was sent back to fix: you decide (Fix it under
+   Checked)." The counts are the ones KOLONİ read from the run. The line comes once the turn's
+   end check is over, and only where that run's row still stands in Checked: if another check of
+   the turn sent work back meanwhile, the next round runs the whole suite again, and that newer
+   run's row - and its own result - takes the place of the first. There is no such line for a
+   pass, for a run you stopped, for one that timed out, or for one a newer run replaced.
 
     If the related tests fail on the last round, the whole suite is not run: "Full tests not
     run: the related tests fail".
@@ -1135,7 +1218,9 @@ the line says "Full tests stopped by you at 1:02 - not checked" (counted from wh
 or "before they started" if it was still waiting for the machine. It works at every permission
 level. The canvas's Checks node has it too, in its **⋯** menu, also while the answer waits for
 the related tests (see [On the canvas](#on-the-canvas)). Stopped while the answer still waits for
-them, the line says "Tests not run: you stopped the check".
+them, the line says "Tests not run: you stopped the check". It also stops a short whole suite
+the answer waits for: its line says "Full tests stopped by you at 0:04 - not checked", and the
+turn ends without it.
 
 ![The Checked section after Stop this check: Full tests stopped by you at 0:00 - not checked, and under it the folded line Not checked · 2](../images/checked-stopped.png)
 
@@ -1273,14 +1358,15 @@ the Orchestrator's window, whose record holds the runs.
 | – Tests could not start: `why` | The program was not found, the command could not start, or KOLONİ's check itself broke. Nothing is sent back. A run whose runner counted tests started, whatever a test printed ("command not found" in an assertion): it passed or failed. |
 | – Tests not run: `why` | It was declined on its card, the web is off and it reaches the internet, you stopped it while the answer waited for it, or the turn ended first. |
 | – Tests timed out / not waited for | It did not end in time. This is neither a pass nor a failure: the checks are not complete (never green, even where another part's tests passed). |
-| ✓ Related tests passed: `command` `files` - `summary` | The tests related to the changed files passed. The whole suite runs after them. |
-| … Full tests running: `command` (2:14) | The whole suite goes on after the answer. Its line is written again when it ends. |
+| ✓ Related tests passed: `command` `files` - `summary` | The tests related to the changed files passed. The whole suite runs after them - before the answer where it is known to be short. |
+| … Full tests running: `command` (2:14) | The whole suite goes on after the answer. Its line is written again when it ends; a failure is said once in the chat too. |
 | … Full tests waiting for another test run to end: `command` | It waits its turn: see How many run at once. |
 | – Full tests not run: the related tests fail | The related tests still failed on the last round. |
 | – Full tests stopped by you at `m:ss` - not checked | You stopped it. Nothing it had run is counted. |
 | – Tests not finished: `why` | Stopped, a newer run took its place, or KOLONİ restarted while it ran. |
 | – `…` - the project changed while they ran | The project changed under the run. Its result stands for no state of the work, and a pass is not shown as passed. |
 | – Tests not run on the last change: `why` | A file changed after the last run, and the turn ended before KOLONİ could run the tests again. The lines above it are of the earlier run. Kept work Fix it went on in, taken in at the turn's end, is no change after the run. |
+| – Build it: KOLONİ's pick: Coder 2, because it has the highest score - with no card, at Full auto | At **Full auto** KOLONİ picked a step's candidate itself, with no card - only where its score was strictly the highest of those that passed [its gate](candidates.md#what-happens) and nothing flags it: who, and why. In an Evolve's later round whose best did not beat the work kept: "KOLONİ's pick did not beat the work kept - No one beat 40: …". Where none passed: "None passed KOLONİ's gate (…): nothing of theirs went into the project - Coder's work, with the fewest new failures, is kept for the user at Ready for you". Kept in sight. Names as on the card ("candidate 2" for one KOLONİ does not say as given). A pick made on a card has no such line: the card said it. |
 | – Still failing as last checked - this turn changed nothing | The turn changed no file, right after a turn whose checks still failed: the failing lines below are that turn's, said again, and **Fix it** is offered under them. |
 | – No test command | There was nothing to run; the line says where to set one: the project map's whole project's row or a part's, on the [Project page](project-page.md#tests-and-git). |
 | – Were failing before this turn: `files` (from CI: `command`) | A lint, format or type check failed only on files the turn did not change, and each of its findings is there on the old code too. Not sent back. |
@@ -1334,7 +1420,11 @@ the Orchestrator's window, whose record holds the runs.
 | – Not checked: off for this chat | This chat's **Test and review changes** is off. |
 | – Handed to `model` (Strongest) after 2 rounds by `model` | The Fix rounds were spent with a test still failing: the next stronger tier tries. Its model's use counts. |
 | – `model` says fix-incomplete: `why` | The stronger model's diagnosis, before it changed anything (fix-incomplete, test-wrong, approach-wrong). |
-| – Test changed: `why` | The stronger model changed a test, with its reason in the request's words. The Reviewer reads it, whatever the change's size. |
+| – Test changed: `why` | The stronger model changed a test, quoting your request. The Reviewer reads it, whatever the change's size. |
+| – `model` said test-wrong without the request's words: nothing more is changed - you decide. Its question: “…” | The stronger model holds the code right but quoted nothing you typed: no code is changed to make the old tests pass, and no stronger tier is tried. |
+| ✗ You asked that the tests be left alone: they still fail, and no fix round was started - you decide (Fix it) | Your message asked that the tests be left alone: nothing is changed. **Fix it** asks the Orchestrator why each test fails and what it would do, changing nothing yet ([A stronger model](#a-stronger-model)). |
+| ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own Undo. Work in a copy of its own adds ", and the work stays out of the project". Under the answer it reads "After the answer above: Not a pass: …". |
+| – Not checked for an undo of your request: `why` | KOLONİ's look for a fix round that undid your change could not be made. It is said, never taken for a pass. |
 | ✗ Not a pass: `model` changed a test without leave (`files`) | Its diagnosis was not test-wrong, yet it changed or deleted a test - or what says which tests run: a `conftest.py`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`, `package.json`, a Vitest, Vite, Jest, Karma, Mocha or Playwright config: the tests passing then is no pass, and the work stays as failing. **Fix it** asks for the fix, saying why in KOLONİ's own words (never the file names or output a model chose). `pytest.toml` and `.pytest.ini` count, and a Vitest workspace. |
 | ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE: the work stays as failing. |
 | ✗ Not a pass: the Reviewer did not read `model`'s test change (`why`) | Its test-wrong change needs a fresh MERGE from the Reviewer; the Reviewer could not look, gave no verdict, or the turn's token limit was reached: the work stays as failing. |
@@ -1345,6 +1435,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Not taken in: KOLONİ's checks of what it wrote still fail after its fix rounds | Work in a copy (a recipe's, an Away job's, a branch turn's) whose page, document, config file or script still fails its check by kind of work stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
 | Taken in anyway. | You took the held work in as it was: said under the lines, not as a line of its own. **Fix it** now asks for the fix as for work in the project, where a line still fails; a turn that changes nothing after it says the work still fails. |
 | ✗ Still failing after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; the stronger models' rounds did not make it pass. |
+| ✗ Not a pass after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; its tests pass, but a round was no pass (a test changed without leave, your change undone). |
 | – Not checked: this recipe's Checks step checks nothing | The recipe's Checks step is set for the recipe with every check off. |
 | – Tests not checked: off in this recipe's Checks step · No review: off in this recipe's Checks step · Not checked: `kind` off in this recipe's Checks step | The recipe's Checks step leaves that check off. |
 | ✗ Checked only: this recipe's Checks step sends nothing back to fix - you decide (Fix it) | The recipe's Fix rounds are 0: the tests failed and nothing went back. |
