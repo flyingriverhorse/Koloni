@@ -139,6 +139,14 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   card saying "Climbs out of .koloni/tmp…".
 - A delete is a card at Ask and Auto-edit as any delete is; at Full auto a plain delete inside `tmp/`
   runs with no card - inside `worktrees/` or `copies/` it is a card.
+- `.koloni` named only to be left out of a listing or a search is no card of `.koloni`'s - the value of
+  `Get-ChildItem -Exclude`, of a `Where-Object` stage's `-notmatch` / `-notlike`, of `rg -g '!…'`,
+  `grep --exclude-dir=`, `find -not -path`, `ls --ignore=` / `--hide=`, `tree -I`, git's excluding
+  pathspecs (`':!.koloni'`, `':^…'`, `':(exclude)…'`, of a git that only reads), and the one pattern of
+  `findstr /V`, `grep -v` or `Select-String -NotMatch` reading what a pipe hands them. Only as written
+  out: a value with a variable or a substitution in it, `-Include`, a parameter cut short (`-Ex`), any
+  other program, or `.koloni` named anywhere else on the line (a path, a redirection, a second command)
+  is still the card.
 - The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
   writes a team's folder only, and each file says who wrote it); agents read and write it with their
   `read_shared` and `write_shared` tools.

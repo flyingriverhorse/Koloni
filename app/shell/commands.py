@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import copy_venv, read_edges
+from app.shell import copy_venv, passed_by, read_edges
 from app.shell.quoting import hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
@@ -3457,22 +3457,23 @@ _HOME_VARIABLE = re.compile(r"(?i)(?<![\w-])(?:CLAUDE_CONFIG_DIR|CODEX_HOME|COPI
 _POSIX_SHELL = re.compile(r"(?i)(?<![\w.-])(?:sh|bash|zsh|wsl)(?:\.exe)?(?![\w.-])")
 
 
-# What a search is told to pass by - `rg -g '!.koloni'`, `--glob=!x`, `grep
-# --exclude-dir=.koloni`, `find -not -path x`, `! -path x` - is not a path it opens (not
-# `--exclude-from x`: that one reads x). Only in a part of the line a searcher, a grep or find
-# runs, and none past a bare `--`: to `cp -- --exclude .koloni/x` they are a file's names.
-# shortcut: such a word given as another option's value (`grep -e --exclude .koloni/x`) passes too.
-_PASSED_BY = re.compile(
-    r"""(?i)\s(?:(?:-g|--i?glob)[\s=]+['"]?!|--exclude(?:-dir)?[\s=]+"""
-    r"""|(?:-not|!)\s+-i?path\s+)['"]?[^\s'"]+['"]?"""
-)
-
-
 def _passed_by(part: str) -> str:
-    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked; another as it is."""
+    """A part of a line with what it is told to pass by blanked (`passed_by.blanked`: a search's
+    `-g '!.koloni'`, Get-ChildItem's `-Exclude`, Where-Object's `-notmatch` ...): not a path it
+    opens. To `cp -- --exclude .koloni/x` they are a file's names."""
     words = _words(part.strip())
-    searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
-    return _PASSED_BY.sub(" ", part) if searches else part
+    program = _program(words[0]) if words else ""
+    program = "" if program == "git" and not _git_looks(words[1:]) else program  # (git's reads)
+    return passed_by.blanked(part, words, program, program in _SEARCHERS | _GREPS | {"find"})
+
+
+def _unexcluded(command: str) -> str:
+    """A line with what each of its commands is told to pass by blanked (`_passed_by`), the rest
+    as written: its parts, cut blind to quotes, hold no piece of an exclusion (`_reasons`)."""
+    pieces = re.split(f"({_PARTS.pattern})", hidden(command))
+    return "".join(
+        shown(one) if at % 2 else _passed_by(shown(one)) for at, one in enumerate(pieces)
+    )
 
 
 def _path_names(command: str) -> set[str]:
@@ -3486,7 +3487,8 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     command = as_own(command)  # (an agent's own tree by its full path is its own)
     # Quotes and escapes taken out first: `.ko`loni`, `.ko""loni` and `.k^oloni` are the name
     # to PowerShell and cmd. (Split at `:` too: `-Path:.koloni\x`, `.koloni::$DATA`.)
-    kept = " ".join(map(_passed_by, _PARTS.split(command)))
+    # (cut where a `|` or `;` joins commands, never in quotes: `-notmatch '(\.git|\.koloni)'`)
+    kept = " ".join(_passed_by(shown(part)) for part in _PARTS.split(hidden(command)))
     # `.koloni/tmp/` is the agents' scratch, no standing name - its `.koloni`
     # is left out, the rest of the path judged as any. Not where the line can climb back out
     # of it or build a path from it (`_climbs`: `cd .koloni/tmp; echo x > ../rules.md`,
@@ -5973,7 +5975,8 @@ def _reasons(command: str, instructions: bool) -> Iterator[str]:
     yield danger(command, instructions)
     # (A part's stop is judged with its line: the line may have started what it stops.)
     stops = _stops_by_name(command)
-    for words in _commands_in(command[entered.end() if entered else 0 :], at=_BLOCKS):
+    rest = _unexcluded(command[entered.end() if entered else 0 :])  # (cut blind to quotes)
+    for words in _commands_in(rest, at=_BLOCKS):
         if words and (said := danger(read_edges.rejoined(words), instructions)) == KILLS_BY_NAME:
             yield said if stops else ""
         elif words:
