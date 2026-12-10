@@ -58,6 +58,7 @@ from app.toolbox.tools import (
 )
 from app.workspace import (
     LINKED_ELSEWHERE,
+    MAX_READ_BYTES,
     SECRET_CARD,
     CliHome,
     Outside,
@@ -796,8 +797,13 @@ class OutsideMixin:
         if name not in outside_read.READS:
             return False
         try:
+            level = self._outside_level(ctx)
+            # (where no kind is judged at this level the answer is the card whatever the file
+            # holds: nothing of it is read)
+            if all(outside_read.decide(level, name, one) != "judge" for one in outside_read.JUDGED):
+                return False
             kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
-            if outside_read.decide(self._outside_level(ctx), name, kind) != "judge":
+            if outside_read.decide(level, name, kind) != "judge":
                 return False
             if self._reads_judged(ctx.run_id) >= MOST_JUDGED_READS:
                 self._koloni_line(ctx.cid, ctx.run_id, MANY_READS)
@@ -863,7 +869,8 @@ class OutsideMixin:
         (`outside_read.odd`) or it is not there; and, a file to read, "odd" for a hard link (the
         tool refuses one), "key" where read_file would show a key in it (`_shows_a_key`: asked,
         as in the project) - in programs' data also where a line holds a login
-        (`outside_read.holds_a_login`), and "odd" where it is not text. Blocking."""
+        (`outside_read.holds_a_login`), and "odd" where it is not text, holds a NUL or is larger
+        than MAX_READ_BYTES (by its size: nothing of it read). Blocking."""
         if outside_read.odd(os.path.normpath(path)) or not os.path.lexists(real):
             return "odd"
         kind = outside_read.kind_of(
@@ -876,11 +883,15 @@ class OutsideMixin:
         granted = Workspace(ws.root, ws.links, [*ws.also, real])
         if kind != "app_data":
             return "key" if _shows_a_key(granted, path) else kind
+        if real.stat().st_size > MAX_READ_BYTES:
+            return "odd"  # (more than read_file shows of a file: not read here, never judged)
         try:
-            lines = granted.lines(path, MAX_LINE_CHARS)
-            return "key" if any(outside_read.holds_a_login(one) for one, _n in lines) else kind
+            lines = [one for one, _n in granted.lines(path, MAX_LINE_CHARS)]
         except WorkspaceError:
             return "odd"  # (not text: never put to the judge)
+        if any("\x00" in one for one in lines):
+            return "odd"  # (UTF-16 with no mark reads as UTF-8 with a NUL in every other place)
+        return "key" if any(outside_read.holds_a_login(one) for one in lines) else kind
 
     async def _read_asked(
         self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path, kind: str

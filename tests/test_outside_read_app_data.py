@@ -336,7 +336,8 @@ HELD = [
         '{"mcpServers":{"x":{"env":{"NOTION_API_KEY":"ntn_' + "aB3dE5" * 7 + '"}}}}\n',
         "key",
     ),
-    ("<APPDATA>/AnyDesk/service.conf", "ad.anynet.pwd_hash=" + HX * 4 + "\n", "key"),
+    # (by its folder's name: `pwd_hash` is no secret's name to `commands.secret_name`)
+    ("<APPDATA>/AnyDesk/service.conf", "ad.anynet.pwd_hash=" + HX * 4 + "\n", "secret"),
     (
         "<APPDATA>/Slack/storage/root-state.json",
         '{"workspaces":{"T01":{"token":"xoxc-1234567890-abc"}}}\n',
@@ -438,6 +439,42 @@ def test_a_file_in_programs_data_that_is_not_text_is_never_judged(kind_of_file, 
     assert kind_of_file("<APPDATA>/KeyProbe/sub/blob.bin", body) == "odd"
 
 
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_utf_16_with_no_mark_is_never_judged(kind_of_file, encoding):
+    # (valid UTF-8 with a NUL in every other place: read as text, its secret unseen)
+    body = "password=Sup3rS3cretPw!\r\n".encode(encoding)
+    assert kind_of_file("<APPDATA>/KeyProbe/sub/settings.ini", body) == "odd"
+
+
+def test_a_file_larger_than_read_file_shows_is_never_read_nor_judged(kind_of_file, monkeypatch):
+    from app.workspace import MAX_READ_BYTES
+
+    read_ = []
+    monkeypatch.setattr(Workspace, "lines", lambda self, rel, keep: read_.append(rel) or iter(()))
+    body = "2026-12-10 INFO ok\n" * (MAX_READ_BYTES // 19 + 1)
+    assert kind_of_file("<LOCAL>/Tidewave/logs/main.log", body) == "odd" and read_ == []
+    assert kind_of_file("<LOCAL>/Tidewave/logs/short.log", "2026-12-10 INFO ok\n") == "app_data"
+
+
+# Lines that only look like a secret's: the same rule as the environment's names
+# (`commands.secret_name`); the last four from the output mask's own tests.
+ORDINARY_LINES = [
+    "pwd: /home/me/project",
+    "token_endpoint = https://login.example.com/oauth2/token",
+    '"credential.helper": "manager-core"',
+    "2026-12-10 INFO Tokenizer: initialized in 12 ms",
+    "max_tokens = 4096",
+    "password_hint: none",
+    "AUTH_URL=http://localhost:3000",
+    "SESSION_DIR=C:/tmp/sessions",
+]
+
+
+@pytest.mark.parametrize("line", ORDINARY_LINES)
+def test_a_line_that_only_looks_like_a_secret_is_judged(kind_of_file, line):
+    assert kind_of_file("<APPDATA>/tool/sub/settings.ini", f"[core]\n{line}\n") == "app_data"
+
+
 # --- through the runner -----------------------------------------------------------------------
 
 
@@ -509,6 +546,29 @@ def test_a_judge_that_does_not_say_fine_leaves_the_card(
     (made,) = wait_run(client, cid, run_id)["tool_calls"]
     assert made["status"] == "denied" and kept(client) == []
     assert len(asked_of(judge)) == (1 if how in ("risky", "unread") else 0)
+
+
+@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
+    judging, wait_run, project_dir, data, monkeypatch, mode
+):
+    target = data / "settings.toml"
+    looked, lines = [], Workspace.lines
+
+    def counted(self, rel, keep):
+        looked.append(rel)
+        return lines(self, rel, keep)
+
+    monkeypatch.setattr(Workspace, "lines", counted)
+    client, _lead, judge, _ = judging([read(target), text("left it")], [said("risky")], [])
+    _pid, cid, run_id = start(client, project_dir, TASK, mode=mode)
+    decide(client, card(client, cid), "reject")  # (the card at every level: risky at Full auto)
+    wait_run(client, cid, run_id)
+    assert kept(client) == []
+    if mode == "full_auto":  # (looked into before the judge, and again once it answered)
+        assert len(looked) >= 1 and len(asked_of(judge)) == 1
+    else:
+        assert looked == [] and asked_of(judge) == []
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit"])

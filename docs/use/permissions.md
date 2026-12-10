@@ -938,8 +938,11 @@ logins, mail, chat histories, keys and another program's private store are risky
 a list of such a folder itself or of one program's folder right in it (`%APPDATA%\Code`,
 `~/.config/<app>`), stay the card. So does a file read there, before the judge is asked, where KOLONİ
 sees a login in it: by its name (a store's or a tool's, in the list below) or by a line it holds - a
-key, a value given to a name such as `password`, `token`, `secret`, `api_key` or `access_key`, a
-`Bearer` token, an address with a password in it (`postgres://me:…@host`) - or where it is not text. A
+key, a value given to a name such as `password`, `token`, `secret`, `api_key` or `access_key` (as
+KOLONİ reads an environment variable's name: `token_endpoint`, `credential.helper` or `pwd` are
+none), a `Bearer` token, an address with a password in it (`postgres://me:…@host`) - or where it is
+not text, holds a NUL (UTF-16 with no mark) or is larger than `read_file` shows (256 KB: it is not
+read). Below Full auto nothing of such a file is read before its card. A
 file right in your home, APPDATA, LOCALAPPDATA, `~/.config`, `~/.local/share` or `~/Library`
 (`%APPDATA%\x.json`, `~/.gitconfig`) is never opened: each of those folders holds a place KOLONİ never
 opens; a file right in `~/.cache`, `~/.local/state`, `%USERPROFILE%\AppData\LocalLow` and the like is
@@ -1037,7 +1040,8 @@ project, read as before.
 ### The judge is not a wall
 
 - A password or token kept in an ordinarily named settings file - one that none of KOLONİ's names or
-  key shapes recognises (a value under a name such as `pwd_hash`, `apikey` in XML, `"key": "…"`) - is
+  key shapes recognises (an XML element such as `<apikey>…</apikey>`, a value on the line after its
+  name, a name such as `passphrase` or `sid`, `Authorization: Basic …`, `"key": "…"`) - is
   decided by the judge alone. At Full auto such a file can be read where the judge finds the read fits
   your request ("look at my deploy tool's settings" can read the token in them); below Full auto it is
   always a card.

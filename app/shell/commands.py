@@ -5586,13 +5586,13 @@ _ASSIGNED = re.compile(
     r"""[^\s"'`,;]{8,}""",
     re.IGNORECASE,
 )
-# ...but not a variable whose name ends in one of these: it names a place or a kind, and
-# an address of it must stay readable (`AUTH_URL=http://localhost:3000`).
+# ...but not a name ending in one of these: a place or a kind (`AUTH_URL=http://localhost:3000`).
 # shortcut: a secret kept in such a one (`APP_ID`, `X_URL`) is hidden only by its shape or as
 # an address's password; name the variable here if one turns up.
 _NOT_SECRET_LAST = frozenset(
     {
         "URL",
+        "ENDPOINT",
         "HOST",
         "HOSTNAME",
         "DOMAIN",

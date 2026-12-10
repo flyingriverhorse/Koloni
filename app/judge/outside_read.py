@@ -15,7 +15,7 @@ from pathlib import Path, PurePath
 
 from app import judge
 from app.judge import risk_judge
-from app.shell.commands import _ADDRESS_PASSWORD, _ASSIGNED, _BEARER, holds_a_key
+from app.shell.commands import _ADDRESS_PASSWORD, _ASSIGNED, _BEARER, holds_a_key, secret_name
 from app.workspace import _cased, _home, _name, copies, far_or_device, is_secret, never
 
 READS = frozenset({"read_file", "list_dir", "search"})
@@ -105,7 +105,7 @@ DATA_STORES = re.compile(
     r"|local state|web data|local storage|indexeddb|leveldb|user data|preferences"
     r"|secure preferences|bookmarks|.*\.(sqlite3?|db|vscdb|ldb|keys|remmina)"
     r"|\.kube|\.m2|\.gradle|\.boto|\.s3cfg|\.terraform\.d|\.password-store|\.?thunderbird|\.mozilla"
-    r"|signal|op|hub|rclone|gcloud|github-copilot|gnupg|kaggle"
+    r"|signal|anydesk|op|hub|rclone|gcloud|github-copilot|gnupg|kaggle"
     r"|pgpass(\..*)?|pip\.conf|nuget\.config|sitemanager\.xml|recentservers\.xml|keystores?"
     r"|id\.json|winscp\.ini|mobaxterm\.ini|confcons\.xml|rclone\.conf|wg.*\.conf|tailscaled\.state"
 )
@@ -295,11 +295,14 @@ def not_own(real: Path) -> bool:
 
 def holds_a_login(line: str) -> bool:
     """Whether a line of a file in programs' data closes it before the judge: a key read_file would
-    show (`holds_a_key`), a value given to a secret's name, a bearer token or an address with a
-    password in it - the shapes `commands.OutputMask` hides in a command's output. A login kept in
-    a file named as settings (`password = ...` in a `.conf`) is no name's to catch."""
-    return holds_a_key(line) or any(
-        one.search(line) for one in (_ASSIGNED, _BEARER, _ADDRESS_PASSWORD)
+    show (`holds_a_key`), a bearer token, an address with a password in it, or a value given to a
+    name the environment's rule takes for a secret's (`_ASSIGNED`'s name, by `secret_name`: not
+    `pwd`, `Tokenizer`, `credential.helper`, `token_endpoint`). A login kept in a file named as
+    settings (`password = ...` in a `.conf`) is no name's to catch."""
+    return (
+        holds_a_key(line)
+        or bool(_BEARER.search(line) or _ADDRESS_PASSWORD.search(line))
+        or any(secret_name(found[1].strip("\"' \t:=")) for found in _ASSIGNED.finditer(line))
     )
 
 
