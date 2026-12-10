@@ -84,6 +84,11 @@ FLAT_STOP = (
     " Two rounds in a row did not beat the work kept: no more rounds - the work kept goes on."
 )
 FULL_MARKS = " The Judge gave the work kept 100 and the step has no target: no more rounds."
+# With no measure command the checks passing is the goal too: the work kept's tests passed whole in
+# its copy and the Reviewer let it go on before the pick (`candidates_review`, `standing`).
+CHECKS_PASS = (
+    " The work kept's tests pass and the Reviewer said MERGE before the pick: no more rounds."
+)
 
 
 def one_round(kept: dict | None) -> str:
@@ -300,7 +305,8 @@ def goes_again(state: dict, picked: dict) -> bool:
     kept unbeaten (`state["flat"]`, `candidates.keep`); and the work kept - `picked`, its row
     (`standing`) - is below the step's target. With no target a measure's rounds all run, a
     Judge's stop at 100. A Judge's score is the lower of its readings: a target is reached only
-    where every reading reaches it (`candidates_judged.score`)."""
+    where every reading reaches it (`candidates_judged.score`). A Judge's - no measure command -
+    stops too where the work kept's checks pass (`CHECKS_PASS`)."""
     graph, at = graph_of(state), state["at"]
     loop = next((one for one in graph.loops if part_of(graph, one.from_) == at), None)
     who = next((s.who for s in steps_of(graph, at) if isinstance(s.who, WhoCandidates)), None)
@@ -315,6 +321,7 @@ def goes_again(state: dict, picked: dict) -> bool:
         and picked.get("why") != NO_MEASURE
         and state.get("unscored") != at
         and (picked.get("by") != JUDGE or state.get("flat", {}).get(at, 0) < FLAT_ROUNDS)
+        and (picked.get("by") != JUDGE or not picked.get("checks"))
         and (target is None or won is None or won < target)
     )
 
@@ -326,18 +333,32 @@ def _stopped(state: dict, at: str, picked: dict, who, rounds: bool) -> str:
         return ""
     if state.get("flat", {}).get(at, 0) >= FLAT_ROUNDS:
         return FLAT_STOP
+    if picked.get("checks"):
+        return CHECKS_PASS
     return FULL_MARKS if who.target is None and picked.get("score") == 100 else ""
 
 
 def standing(state: dict, agent: str) -> dict:
     """`agent`'s row of `state["scores"]`, with the score of the work kept where `agent`'s is that
     work (`kept_best`): read again in each round's request where the Judge scores
-    (`candidates_judged.score`), its row is of an earlier round."""
+    (`candidates_judged.score`), its row is of an earlier round. `checks`: its tests passed whole
+    in its copy and the Reviewer said MERGE of it before a pick of this part (`state["looked"]`)."""
     row = state.get("scores", {}).get(agent) or {}
+    row = row | ({"checks": True} if checks_pass(state, agent) else {})
     top = state.get("kept_best", {}).get(state["at"]) or {}
     if not agent or top.get("agent") != agent:
         return row
     return row | {key: top[key] for key in ("score", "by", "why") if key in top}
+
+
+def checks_pass(state: dict, agent: str) -> bool:
+    """Whether `agent`'s work passed the checks before a pick of the part at work: looked at by
+    the Reviewer (`candidates_review`), MERGE, its tests passed whole in its copy."""
+    return any(
+        (one.get(agent) or {}).get("checks") is True
+        for key, one in state.get("looked", {}).items()
+        if key.rsplit(" ", 1)[0] == state["at"]
+    )
 
 
 def all_candidates(state: dict, step: RecipeStep) -> bool:
@@ -1360,6 +1381,53 @@ def drawn(step: RecipeStep) -> list[tuple[str, ...]]:
     shortcut: a role switched off is counted, and a team's experts or stages count one slot -
     read them as a run does (`AgentRunner._slots_of`) if the list's numbers are seen to mislead."""
     return [(role_of(step) or "",)]
+
+
+# What a step of candidates can cost at most, in KOLONİ's words (`cost`): the recipe's numbers.
+COST = (
+    "At most, each time the recipe comes to it: {agents} agent runs ({most} candidates × {rounds} "
+    "round{s}), {judge} Judge requests and {looks} Reviewer looks (2 a round each), and each of "
+    "the project's test lines run {tests} times ({most} candidates' and once where a round "
+    "started, a round)."
+)
+REVIEWER_ROLES = ("reviewer", "security reviewer")  # (`review_mixin.REVIEWERS`, casefolded)
+
+
+def reviewed_after(graph: RecipeGraph, part: str) -> bool:
+    """Whether a part after `part` on the way (`strip`) is a review of the recipe's own: a step
+    done when no findings are left, or one of a Reviewer's role."""
+    way = strip(graph)
+    after = way[way.index(part) + 1 :] if part in way else []
+    return any(
+        s.done_when == "no_findings" or (role_of(s) or "").casefold() in REVIEWER_ROLES
+        for one in after
+        for s in steps_of(graph, one)
+    )
+
+
+def cost(step: RecipeStep, graph: RecipeGraph, looks: bool = True) -> str:
+    """`COST` of a step of candidates: its candidates and its rounds (its loop to itself, the
+    rounds in all), the Judge's requests and the Reviewer's looks before the pick - two a round at
+    most each (none of the Reviewer's where the recipe reviews in a later step, or `looks` is
+    False: none is had) - and the test runs of each test line, from the drawing alone; "" for any
+    other step."""
+    if not isinstance(step.who, WhoCandidates):
+        return ""
+    part = part_of(graph, step.id)
+    loop = next(
+        (one for one in graph.loops if part_of(graph, one.from_) == part_of(graph, one.to) == part),
+        None,
+    )
+    rounds, most = (loop.rounds or 0) + 1 if loop else 1, step.who.most
+    return COST.format(
+        agents=most * rounds,
+        most=most,
+        rounds=rounds,
+        s="" if rounds == 1 else "s",
+        judge=2 * rounds,
+        looks=2 * rounds if looks and not reviewed_after(graph, part) else 0,
+        tests=(most + 1) * rounds,
+    )
 
 
 def round_at(state: dict, graph: RecipeGraph, part: str) -> int:

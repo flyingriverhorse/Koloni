@@ -6571,8 +6571,7 @@ class AgentRunner(
             f" - up to {s.who.most} {s.who.candidates} as candidates, asked for in one reply: "
             "each gets the whole task to do its own way, in a copy of its own; KOLONİ measures "
             "each as it finishes, and the best one's work goes on"
-            # Whose their models are.
-            + (
+            + (  # (whose their models are; then what the step can cost, the recipe's numbers)
                 ". Their models are yours to choose where spawn_agent takes tier or provider: the "
                 "same for all, or each its own, with why, in each call; left out, the role's own"
                 if s.who.models == "auto"
@@ -6580,6 +6579,7 @@ class AgentRunner(
                 if s.who.models == "same"
                 else ". The recipe gives each its model: leave provider, model and tier out"
             )
+            + f". {recipe_run.cost(s, graph)[:-1]}"
             for s in recipe_run.steps_of(graph, at)
             if isinstance(s.who, WhoCandidates)
         )

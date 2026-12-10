@@ -130,11 +130,13 @@ def make(settings_env):
 
 def two(first=GOOD, second=OTHER):
     """The Lead opens two Coders; each writes its a.py - no measure, no test command: no score,
-    tests alike (none), both flagless - the Judge's case."""
+    tests alike (none), both flagless - the Judge's case. A big change is looked at by the Reviewer
+    before the pick (0.1.12, `candidates_review`): it lets it go on."""
     return {
         "Lead": [TWO, text("done"), *FILL],
         "Coder": [step(write("a.py", first)), text("built"), *FILL],
         "Coder 2": [step(write("a.py", second, id="w2")), text("built"), *FILL],
+        "Reviewer": [text("I read a.py.\nVerdict: MERGE\n\nFindings: none"), *FILL],
     }
 
 

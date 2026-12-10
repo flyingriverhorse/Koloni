@@ -186,6 +186,7 @@ OUT = "{name} is out: {why}"
 # apart. `{other}` is the one it went before.
 BECAUSE_HUNG = "{other}'s tests timed out in its own copy"
 BECAUSE_UNCHECKED = "{other}'s tests failed and were not checked against the start"
+BECAUSE_HELD = "the Reviewer held {other}'s work"
 BECAUSE_SCORE = "it has the highest score"
 BECAUSE_TESTS = "its tests pass and {other}'s are not known"
 BECAUSE_FLAGGED = "{other} is flagged and it is not"
@@ -746,12 +747,14 @@ def said(evidence: Evidence | None) -> str:
 
 class Candidate(NamedTuple):
     """One candidate of a step as the gate and the order see it: its agent's name, whether it
-    finished, its score (None: none) and KOLONİ's evidence of it (None: none made)."""
+    finished, its score (None: none), KOLONİ's evidence of it (None: none made) and whether the
+    Reviewer held its work before the pick (`app.agent.candidates_review`: a demotion alone)."""
 
     name: str
     finished: bool
     score: float | None
     evidence: Evidence | None
+    held: bool = False
 
 
 def gate(one: Candidate) -> str | None:
@@ -810,11 +813,13 @@ def _size(found: Evidence | None) -> float:
 
 def _key(cands: list[Candidate], ranks: list[int], at: int) -> tuple:
     """The place of the candidate at `at`, as a tuple read from the left - each part a rule, in
-    `_RULES`' order: failed-like last, then the highest score (none lowest), tests that passed,
-    flagless, the judge, the smaller change, the first opened. By position, never by value."""
+    `_RULES`' order: failed-like last, then one the Reviewer held behind the rest, the highest
+    score (none lowest), tests that passed, flagless, the judge, the smaller change, the first
+    opened. By position, never by value."""
     one = cands[at]
     return (
         _failed_like(one.evidence) is not None,
+        one.held,
         (one.score is None, -(one.score or 0)),
         not _passed(one),
         not flagless(one),
@@ -827,6 +832,7 @@ def _key(cands: list[Candidate], ranks: list[int], at: int) -> tuple:
 # What is said where a part of `_key` told two apart (the failed-like part: `_failed_like`).
 _RULES = (
     None,
+    BECAUSE_HELD,
     BECAUSE_SCORE,
     BECAUSE_TESTS,
     BECAUSE_FLAGGED,
