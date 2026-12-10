@@ -101,13 +101,15 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    through another fixture, or because the fixture is autouse - a module-, package- or session-wide
    parametrised fixture an old test also uses: pytest groups tests by such a fixture and may run the
    appended one before a later old test.
-   A name added to an import line that was there is not a flag either, where no old test can see it:
-   `from shop.parcels import weight_class` may become `from shop.parcels import fragile,
-   weight_class` - the same module, every old name kept as it was, the line written plainly on one
-   line (as Python prints it, the old line's own comment after it); the new name is none of the old
-   file's names, a builtin's, a fixture's an old test or fixture asks for, nor any word of the old
-   file (in its code, comments or strings - `usefixtures("fragile")` too); and the old file looks no
-   name up by a string (no `globals()`, `getattr`, `vars`, `eval`, `sys.modules`,
+   A name added to an import line that was there is not a flag either, where no old test asks
+   for it by its name: `from shop.parcels import weight_class` may become `from shop.parcels
+   import fragile, weight_class` - the same module, every old name kept as it was, the line written
+   plainly on one line (as Python prints it, the old line's own comment after it); the new name is
+   none of the old file's names, a builtin's, nor any word of the old file (in its code,
+   comments or strings - `usefixtures("fragile")` too), nor a name a `conftest.py` from the test
+   file's folder up to the project asks for (a fixture's parameter, a string; one KOLONİ cannot
+   read refuses every added name) - the same holds for an import appended at the end; and the
+   old file looks no name up by a string (no `globals()`, `getattr`, `vars`, `eval`, `sys.modules`,
    `request.getfixturevalue`, `__dict__` …). A bracketed import over several lines, a relative one,
    `import shop, os`, or a name added to an import inside `if TYPE_CHECKING:` or `try:` stays a flag.
    In an Evolve, "there at the start" means at the start of the **step**: a test file that was not
@@ -216,8 +218,10 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    also adds its new name to the file's import line, as above; one that puts it between the old
    tests or also edits an old test is flagged, and its step asks. What KOLONİ cannot see - the
    candidate's own code under test that answers right only under the test runner (the old test file
-   already imports that module, so its code runs for the old tests too, and a name added to the
-   import line may be a fixture pytest runs around every test of the file, the old ones as well), a
+   already imports that module, so its code runs for the old tests too; and what a name added to
+   the import line, or imported at the end, IS is known only by importing it: an autouse fixture
+   pytest runs around every test of the file, the old ones as well, a fixture registered under
+   another name, a `unittest.TestCase` subclass under a plain name that pytest collects and runs), a
    new test file (the related run of the old tests does
    not run it), a project whose tests run in a shuffled order (pytest-randomly, once installed: an
    appended test may then run first), an appended test that shares a module-, package- or

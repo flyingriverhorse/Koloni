@@ -49,7 +49,8 @@ such a fixture and may run the appended one before a later old test (a limit bel
 every parent module is read too (`_loads`). An old `from m import a` may come back as `from m
 import a, c` (`_extended`): one line, as `ast.unparse` writes it, every old name kept, each added
 name one an added import may bind and no word of the old file, which reads names plainly
-(`_reads_plainly`, an allow-list) - so no old test can look it up. So a test changed, removed,
+(`_reads_plainly`, an allow-list), nor one a conftest.py over it asks for - so no old test
+looks it up by name (what it IS: a limit below). So a test changed, removed,
 reordered, redefined, rebound, deleted or decorated, a test put between old ones, a name added to
 an old import line any other way, a method added to an old class, a fixture, `pytestmark`, `from
 x import *`, `from __future__`, an import of a new module, a default or a decorator's argument
@@ -61,7 +62,8 @@ the candidates' own, and an old one is read against its text then (`_test_change
 What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
 right only under the test runner - an old test file's own imports run it, and an added import from
 it (`from a import first`, or `first` added to the old import line) may run its module's
-`__getattr__`, or bring an autouse fixture pytest runs around the old tests too -, or a NEW test
+`__getattr__`, or bring an autouse fixture pytest runs around the old tests too, or a
+`unittest.TestCase` subclass under a plain name pytest runs (`_one`) -, or a NEW test
 file that patches the code (no flag reads either; the related run of the old tests does not run a
 new file); a run that does not keep a file's order - pytest-randomly reorders once it is
 installed, unasked, and nothing here reads what is installed: there an appended test may run
@@ -389,7 +391,12 @@ def _steers(path: str) -> str | None:
     return pattern and (name if PLAIN_NAME.fullmatch(name) else pattern)
 
 
-def _test_changed(change: Change, made: frozenset[str], since: list[Change] | None = None) -> bool:
+def _test_changed(
+    change: Change,
+    made: frozenset[str],
+    since: list[Change] | None = None,
+    asked: frozenset[str] | None = frozenset(),
+) -> bool:
     """Whether `change` - a test file there at the start and still there - is `CHANGED_TEST`: any
     change, but where it is Python, both its texts are read and it only appended tests
     (`_only_added`; `made`: `_made` of all the candidate's changes). The one decision:
@@ -403,7 +410,7 @@ def _test_changed(change: Change, made: frozenset[str], since: list[Change] | No
     the copies match paths, `copies._key`) is old, read as at the round's start. None: the step's
     start not known (one round, the first, a restart, a row from before it) or a test file it
     began with gone since (moved: `changes_of`) - every test file there at the round's start is
-    old, as ever."""
+    old, as ever. `asked`: what the conftest.py files over it ask for (`conftest_names`)."""
     if since is not None:
         key = copies._key(change.path.replace("\\", "/"))
         then = next((one for one in since if copies._key(one.path.replace("\\", "/")) == key), None)
@@ -415,7 +422,7 @@ def _test_changed(change: Change, made: frozenset[str], since: list[Change] | No
         change.path.casefold().endswith(".py")
         and change.before is not None
         and change.after is not None
-        and _only_added(change.before, change.after, made)
+        and _only_added(change.before, change.after, made, asked)
     )
 
 
@@ -439,7 +446,12 @@ def _made(changes: list[Change]) -> frozenset[str]:
     return frozenset(found)
 
 
-def _only_added(before: str, after: str, made: frozenset[str] = frozenset()) -> bool:
+def _only_added(
+    before: str,
+    after: str,
+    made: frozenset[str] = frozenset(),
+    asked: frozenset[str] | None = frozenset(),
+) -> bool:
     """Whether `after` begins with every top-level statement of `before` - the same lines,
     decorators in, in the same order, but an import line with names added (`_extended`) -, keeps
     its coding line, and after the last of them holds only added tests (`_added`). By their
@@ -453,7 +465,7 @@ def _only_added(before: str, after: str, made: frozenset[str] = frozenset()) -> 
         kept, added = now_tree.body[: len(was.body)], now_tree.body[len(was.body) :]
         if _coding(then) != _coding(now) or len(kept) != len(was.body):
             return False
-        old = _old_of(was, made, before)
+        old = _old_of(was, made, before, asked)
         return all(
             _lines_of(one, then) == _lines_of(two, now) or _extended(one, two, old, then, now)
             for one, two in zip(was.body, kept, strict=True)
@@ -480,7 +492,8 @@ class _Old(NamedTuple):
     binding. `modules`: the modules it imports, whole; `roots`: their first names. `classes`: its
     top-level classes. `safe`: names bound to the standard library or pytest - a dotted name from
     one runs none of the candidate's code. `made`: `_made`. `words`: every word of its text and
-    of its strings' values (`_words`). `plain`: it reads names plainly (`_reads_plainly`)."""
+    of its strings' values (`_words`). `plain`: it reads names plainly (`_reads_plainly`).
+    `asked`: the names the conftest.py files over it ask for (`conftest_names`; None: not read)."""
 
     taken: set[str]
     modules: set[str]
@@ -490,11 +503,14 @@ class _Old(NamedTuple):
     made: frozenset[str]
     words: frozenset[str]
     plain: bool
+    asked: frozenset[str] | None
 
 
-def _old_of(tree: ast.Module, made: frozenset[str], text: str) -> _Old:
+def _old_of(
+    tree: ast.Module, made: frozenset[str], text: str, asked: frozenset[str] | None
+) -> _Old:
     words, plain = _words(text, tree), _reads_plainly(tree)
-    old = _Old(set(dir(builtins)), set(), set(), set(), set(), made, words, plain)
+    old = _Old(set(dir(builtins)), set(), set(), set(), set(), made, words, plain, asked)
     for one in ast.walk(tree):
         if isinstance(one, ast.Name):
             old.taken.add(one.id)
@@ -573,7 +589,14 @@ def _imports(node: ast.Import | ast.ImportFrom, old: _Old) -> bool:
 
 
 def _one(node: ast.Import | ast.ImportFrom, alias: ast.alias, old: _Old) -> bool:
-    """`_imports`' rule for one name it imports - taken, once it passes."""
+    """`_imports`' rule for one name it imports (and `_extended`'s) - taken, once it passes: no
+    name a conftest.py over the file asks for either (`old.asked`: a parameter, a string - pytest
+    finds a fixture by name: one imported as `scale` would be the old tests' `scale`; not read:
+    every name refused). What cannot be known without importing the module stays a limit: what
+    the name IS - an autouse fixture (pytest runs it around the old tests too), a fixture
+    registered under another name (`@pytest.fixture(name=…)`), a `unittest.TestCase` subclass
+    under a plain name (pytest collects and runs it) -; the module's own code already runs for
+    the old tests where the old file imports it."""
     loads, name = _loads(node, alias), _bound(alias)
     root, written = loads[0].split(".")[0], loads[-1]
     if (
@@ -583,6 +606,8 @@ def _one(node: ast.Import | ast.ImportFrom, alias: ast.alias, old: _Old) -> bool
         or (root == "pytest" and alias.asname is not None)
         or {"pytest": "pytest", "mark": "pytest.mark"}.get(name, written) != written
         or not _fresh(name, old)
+        or old.asked is None
+        or {name, alias.name} & old.asked
     ):
         return False
     old.taken.add(name)
@@ -599,7 +624,8 @@ def _extended(was: ast.stmt, now: ast.stmt, old: _Old, then: list[str], lines: l
     else). Each added name binds as an added import may (`_one`: a module no candidate wrote - a
     submodule `m.c` too -, a name not taken), is no word of the old file (`words`: a name, an
     attribute, a parameter - a fixture asked for -, a string - `usefixtures("c")`), nor is its
-    alias; and the old file reads names plainly (`plain`), so none of its tests can look `c` up.
+    alias; and the old file reads names plainly (`plain`), so none of its tests looks `c` up by
+    name. What `c` is - read only by importing - is `_one`'s stated limit.
     shortcut: one line, as `ast.unparse` writes it - a bracketed import over lines is a change;
     take one where its lines are seen to hide nothing, if such projects are met."""
     if not (
@@ -672,6 +698,32 @@ def _reads_plainly(tree: ast.Module) -> bool:
         and not attrs & READS_BY_NAME
         and not {"request", "*"} & bound
     )
+
+
+CONFTESTS_READ = 16  # (conftest.py files over the changed test files, at most; more: not read)
+
+
+def conftest_names(texts: list[str | None]) -> frozenset[str] | None:
+    """What the conftest.py files over a test file ask for by name - every parameter of every
+    function (a fixture asks for another by its parameter: one imported into the test file under
+    that name takes its place for the old tests there) and every word of every string
+    (`usefixtures("scale")`, `getfixturevalue("scale")`): an added import binds none of them
+    (`_one`). None - fail closed, every added name refused - where one is not read (`None`: too
+    big, not text), does not parse, nests too deep, or there are more than `CONFTESTS_READ`.
+    shortcut: what cannot be known without importing - a fixture registered under another name
+    (`@pytest.fixture(name=…)`), an autouse fixture, a `unittest.TestCase` subclass imported
+    under a plain name (pytest collects and runs it) - stays a stated limit."""
+    if len(texts) > CONFTESTS_READ or any(one is None for one in texts):
+        return None
+    found: set[str] = set()
+    try:
+        for text in texts:
+            tree = ast.parse(text or "")
+            found |= _words("", tree)
+            found |= {one.arg for one in ast.walk(tree) if isinstance(one, ast.arg)}
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    return frozenset(found)
 
 
 def _defined_safely(node: ast.FunctionDef | ast.AsyncFunctionDef, old: _Old) -> bool:
@@ -751,7 +803,10 @@ def _a_type(node: ast.expr, old: _Old) -> bool:
 
 
 def flags_of(
-    changes: list[Change], measured: tuple[str, ...] = (), since: list[Change] | None = None
+    changes: list[Change],
+    measured: tuple[str, ...] = (),
+    since: list[Change] | None = None,
+    asked: frozenset[str] | None = frozenset(),
 ) -> tuple[str, ...]:
     """What of the change is flagged, in `FLAGS`' order: a test file deleted, or a test defined at
     the start that no line defines now (`DELETED_TEST`); a skip or an expected failure added to a
@@ -781,7 +836,7 @@ def flags_of(
                 found[DELETED_TEST] = DELETED_TEST
             if any(SKIPS.search(line) for line in added):
                 found[SKIPPED_TEST] = SKIPPED_TEST
-            if _old_kept(change, since) and _test_changed(change, made, since):
+            if _old_kept(change, since) and _test_changed(change, made, since, asked):
                 found[CHANGED_TEST] = CHANGED_TEST
         for line in added[: max(0, LINES_SCANNED - scanned)]:
             if injection.scan(line):
@@ -823,12 +878,14 @@ def evidence_of(
     nothing: bool = False,
     measured: tuple[str, ...] = (),
     since: list[Change] | None = None,
+    asked: frozenset[str] | None = frozenset(),
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`), its test lines' runs in its copy
     (`runs`; none: no line runs for this project) and each failed or timed-out line's run at the
     start, by `key_of` (`start`; None, missing or not run there: not checked, never said new).
     `nothing`: it changed nothing, and nothing was run. `measured`: the changed files the measure
-    command names (flagged). `since`: its change since an Evolve step's start (`_test_changed`)."""
+    command names (flagged). `since`: its change since an Evolve step's start (`_test_changed`).
+    `asked`: what the conftest.py files over its test files ask for (`conftest_names`)."""
     new: list[str] = []
     old: list[str] = []
     new_n = old_n = unknown_n = 0
@@ -861,7 +918,7 @@ def evidence_of(
     tested = [one for one in changes if is_test(one.path)]
     kept = [one for one in tested if _old_kept(one, since)]
     made = _made(changes)  # (the rest only appended tests: new tests, said so)
-    changed = sum(_test_changed(one, made, since) for one in kept)
+    changed = sum(_test_changed(one, made, since, asked) for one in kept)
     return {
         "tests": tests,
         "narrowed": any(one.get("narrowed") for one in runs),
@@ -887,7 +944,7 @@ def evidence_of(
             "changed": changed,
             "deleted": sum(one.existed and one.gone for one in tested),
         },
-        "flags": list(flags_of(changes, measured, since)),
+        "flags": list(flags_of(changes, measured, since, asked)),
         "nothing": nothing,
         "hung": any(
             one["why"] == TIMED_OUT and (start.get(key_of(one)) or {}).get("why") != TIMED_OUT

@@ -558,7 +558,7 @@ class CandidatesMixin:
                 moved = await asyncio.to_thread(copy.moved_since, seeded[0])
                 if not moved or await self._changed_nothing(copy):
                     return evidence_of([], [], {}, nothing=True)
-                changes, measured, since = await asyncio.to_thread(
+                changes, measured, since, asked = await asyncio.to_thread(
                     candidates_judged.changes_of, self, child, copy, seeded[0], moved
                 )
                 old = [path for path in moved if seeded[0].get(path) is not None]
@@ -568,7 +568,7 @@ class CandidatesMixin:
                 ]
                 start = await self._at_start(child, copy, moved, old, failed) if failed else {}
                 return await asyncio.to_thread(
-                    evidence_of, changes, runs, start, False, measured, since
+                    evidence_of, changes, runs, start, False, measured, since, asked
                 )
         except asyncio.CancelledError:
             raise

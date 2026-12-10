@@ -177,7 +177,9 @@ def _flagged_measured(command: str, path: str) -> bool:
         _candidates_round=lambda _c: None,
     )
     child = SimpleNamespace(run_id="r", cid="c")
-    _changes, measured, _since = candidates_judged.changes_of(runner, child, None, {}, [path])
+    _changes, measured, _since, _asked = candidates_judged.changes_of(
+        runner, child, None, {}, [path]
+    )
     return measured == (path,)
 
 

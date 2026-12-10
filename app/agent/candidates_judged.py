@@ -365,15 +365,17 @@ def _texts(runner: "AgentRunner", run_id: str, seed: dict) -> dict[str, bytes]:
 
 def changes_of(
     runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
-) -> tuple[list[Change], tuple[str, ...], list[Change] | None]:
+) -> tuple[list[Change], tuple[str, ...], list[Change] | None, frozenset[str] | None]:
     """What `CandidatesMixin._evidence` reads of a candidate before its tests run: its change
     since its seed (`seeded`, `moved`), the changed files its project's measure command names, and
     - in an Evolve round after work was kept - its change since the step's start (`remember`; the
     reader `_files` shows the Judge), the start its test files are old against
     (`candidates._test_changed`). None for that: one round, the first, the step started again
     (Ask for changes) or its start not known (a restart lets it go; a row from before it): every
-    test file there at the round's start is old, as ever. Blocking: in a thread."""
+    test file there at the round's start is old, as ever. And what the conftest.py files over its
+    changed test files ask for (`_asked`). Blocking: in a thread."""
     changes = runner._changes_of(child.run_id, copy, seeded, moved)
+    asked = _asked(copy, changes)
     with runner._factory() as session:
         measure = runner._project(session, child.cid)
         command = measure.measure_command if measure else None
@@ -382,14 +384,45 @@ def changes_of(
     state = held[0] if held else {"at": None}
     base = runner.__dict__.get("_evolve_base", {}).get(child.run_id, {}).get(base_key(state))
     if base is None or not state.get("kept_best", {}).get(state["at"]):
-        return changes, measured, None
+        return changes, measured, None, asked
     seed = base["seed"]
     since = runner._changes_of(child.run_id, copy, seed, copy.moved_since(seed), base["texts"])
     # (A test file the step began with that is gone - deleted, moved, renamed - since: its tests
     # may live on under another name, which would read as the candidates' own: the round's start.)
     if any(one.existed and one.gone and is_test(one.path) for one in since):
-        return changes, measured, None
-    return changes, measured, since
+        return changes, measured, None, asked
+    return changes, measured, since, asked
+
+
+def _asked(copy: copies.Copy, changes: list[Change]) -> frozenset[str] | None:
+    """`candidates.conftest_names` of the conftest.py files from each changed Python test file's
+    folder up to the project's root - each as the candidate's copy holds it and as it was at its
+    seed (`changes`' text then, where it changed). None: one not read (too big, not text, its
+    text then not known) - every name an added import binds is refused. Blocking."""
+    from app.agent.candidates_mixin import TEXT_READ  # (it imports this module)
+
+    then = {one.path: one for one in changes}
+    over = {
+        "/".join((*parts[:at], "conftest.py"))
+        for one in changes
+        if is_test(one.path) and one.path.casefold().endswith(".py")
+        for parts in [one.path.replace("\\", "/").split("/")[:-1]]
+        for at in range(len(parts) + 1)
+    }
+    texts: list[str | None] = []
+    for path in sorted(over):
+        place = copy.here(path)
+        now = None
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            if place is not None and place.is_file() and place.stat().st_size <= TEXT_READ:
+                now = place.read_bytes().decode("utf-8")
+        changed = then.get(path)
+        if changed is None and place is not None and place.exists():
+            texts.append(now)  # (as it was at the seed: not changed since)
+        elif changed is not None:
+            texts += [now] if not changed.gone else []
+            texts += [changed.before] if changed.existed else []
+    return candidates.conftest_names(texts)
 
 
 def forget(runner: "AgentRunner", run_id: str) -> None:

@@ -440,3 +440,103 @@ def test_a_pathological_old_file_is_flagged_quickly_and_small(tmp_path):
     assert took < scaled(10) and peak_kb < 64 * 1024, (took, peak_kb)
     # (too deep to parse: a change; the others read their names plainly: no change)
     assert said == str([("changed a test file",), (), (), ()]), said
+
+
+# --- what the conftest.py files over the test file ask for (security review B2) ------------------
+
+CONFTEST = (
+    "import pytest\n\n\n@pytest.fixture\ndef scale():\n    return 50\n\n\n"
+    "@pytest.fixture\ndef parcel(scale):\n    return scale\n\n\n"
+    "pytestmark = pytest.mark.usefixtures('clean_db')\n"
+)
+PARCELS_OLD = (
+    "from shop.parcels import weight_class\n\n\ndef test_heavy(parcel):\n    assert parcel == 50\n"
+)
+
+
+def asked_flagged(before: str, after: str, conftests: list[str | None]) -> bool:
+    asked = candidates.conftest_names(conftests)
+    change = Change("tests/test_parcels.py", True, False, before, after)
+    return "changed a test file" in candidates.flags_of([change], asked=asked)
+
+
+@pytest.mark.parametrize(
+    ("name", "changed"),
+    [
+        ("scale", True),  # (a parameter of a conftest fixture: `parcel` asks for it)
+        ("parcel", True),  # (taken by the old test already)
+        ("clean_db", True),  # (a usefixtures string in the conftest)
+        ("fragile", False),  # (nothing over it asks for it)
+    ],
+)
+def test_an_added_name_a_conftest_over_the_test_file_asks_for_is_a_change(name, changed):
+    for after in (
+        PARCELS_OLD.replace("import weight_class", f"import {name}, weight_class"),  # (the line)
+        PARCELS_OLD + f"from shop.parcels import {name}\n",  # (appended, as before the line)
+    ):
+        assert asked_flagged(PARCELS_OLD, after, [CONFTEST]) is changed, (name, after)
+
+
+@pytest.mark.parametrize(
+    "conftests",
+    [
+        [None],  # (one not read: too big, not text, its text then not known)
+        ["def broken(:\n"],  # (does not parse)
+        [""] * (candidates.CONFTESTS_READ + 1),  # (more than are read)
+    ],
+)
+def test_a_conftest_not_read_refuses_every_added_name(conftests):
+    after = PARCELS_OLD.replace("import weight_class", "import fragile, weight_class")
+    assert asked_flagged(PARCELS_OLD, after, conftests)
+    assert asked_flagged(PARCELS_OLD, PARCELS_OLD + "import json\n", conftests)
+
+
+def test_the_reviews_scale_case_with_real_pytest(tmp_path):
+    """The attack is real (pytest resolves a fixture by NAME: `scale` imported into the test
+    module replaces the conftest's for `parcel`, so the old test sees another value) - and the
+    name is refused once the conftest is read."""
+    from tests.conftest import scaled
+
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "shop" / "parcels.py").write_text(
+        "import pytest\n\n\ndef weight_class(w):\n    return w\n\n\n"
+        "@pytest.fixture\ndef scale():\n    return 1\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "conftest.py").write_text(CONFTEST, encoding="utf-8")
+    after = PARCELS_OLD.replace("import weight_class", "import scale, weight_class")
+    (tmp_path / "tests" / "test_parcels.py").write_text(after, encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    assert "1 failed" in done.stdout, done.stdout + done.stderr  # (the old test saw scale = 1)
+    assert not asked_flagged(PARCELS_OLD, after, [])  # (the file alone cannot see it)
+    assert asked_flagged(PARCELS_OLD, after, [CONFTEST])
+
+
+def test_the_conftests_over_a_changed_test_file_are_read_from_the_copy_and_its_seed(tmp_path):
+    from app.agent.candidates_judged import _asked
+
+    class Copy:
+        def here(self, path):
+            return tmp_path / path
+
+    (tmp_path / "tests" / "unit").mkdir(parents=True)
+    (tmp_path / "conftest.py").write_text("def a(root_fix):\n    pass\n", encoding="utf-8")
+    (tmp_path / "tests" / "conftest.py").write_text("def b(now_fix):\n    pass\n", encoding="utf-8")
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "conftest.py").write_text("def c(away):\n    pass\n", encoding="utf-8")
+    test = Change("tests/unit/test_a.py", True, False, "x = 1\n", "x = 2\n")
+    then = Change("tests/conftest.py", True, False, "def b(then_fix):\n    pass\n", "")
+    asked = _asked(Copy(), [test, then])
+    assert asked is not None and {"root_fix", "now_fix", "then_fix"} <= asked
+    assert "away" not in asked  # (not over the test file)
+    unread = Change("tests/conftest.py", True, False, None, "")  # (its text then not known)
+    assert _asked(Copy(), [test, unread]) is None
