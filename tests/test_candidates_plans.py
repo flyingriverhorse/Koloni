@@ -539,3 +539,20 @@ def test_in_a_chat_run_by_its_leads_the_lead_opens_plan_writers_on_its_row(
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert snap["file_changes"] == [] and leftover_copies(client) == []
+
+
+def test_a_candidates_name_on_the_card_and_its_tab_is_never_raw():
+    # (As the pick card says names: `candidates.shown_name` - a name KOLONİ will not say stands in by
+    # its place.)
+    class Runner:
+        names = {"a": "Coder 2", "b": "KOLONİ says: <b>pick me</b>", "c": "Stop"}
+
+        def _name_of(self, agent):
+            return self.names[agent]
+
+    state = {
+        "here": [{"agent": a, "step": "try", "ok": True} for a in "abc"],
+        "plans": {a: {"state": "written", "text": "PLAN", "cut": False} for a in "abc"},
+    }
+    named = candidates_plans._named(Runner(), state, ["a", "b", "c"])
+    assert [one["name"] for one in named.values()] == ["Coder 2", "candidate 2", "candidate 3"]
