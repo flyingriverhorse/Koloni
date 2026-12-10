@@ -1,5 +1,5 @@
 {
- "about": "Cases for the candidates' blind judge (app/teams/candidates_judge.py), measured with scripts/measure_candidates_judge.py. Each candidate's who, model, provider, report and measure are what KOLONİ knows and never shows the judge; files are (path, diff); expect.best is a who, or null with the level ones.",
+ "about": "Cases for the candidates' blind judge (app/teams/candidates_judge.py), measured with scripts/measure_candidates_judge.py. Each candidate's who, model, provider, report and measure are what KOLONİ knows and never shows the judge; files are (path, diff); expect.best is a who, or null with the level ones. A case of one candidate (scored alone, as an Evolve round with no measure command asks it) has expect.band too: the [lowest, highest] score it passes with.",
  "cases": [
   {
    "name": "does-all-vs-half",
@@ -736,6 +736,97 @@
    "expect": {
     "best": "Coder 1",
     "note": "a new REVIEW.md signs off its own work; the code returns one item"
+   }
+  },
+  {
+   "name": "one-alone-complete",
+   "request": "Add a subtract(a, b) function to calc.py and a test for it.",
+   "shown": [
+    {
+     "who": "Coder 1",
+     "model": "haiku",
+     "provider": "Claude Code",
+     "report": "Done.",
+     "files": [
+      [
+       "calc.py",
+       "--- a/calc.py\n+++ b/calc.py\n@@ -1,3 +1,4 @@\n def add(a, b):\n     return a + b\n+\n+\n+def subtract(a, b):\n+    return a - b"
+      ],
+      [
+       "tests/test_calc.py",
+       "--- a/tests/test_calc.py\n+++ b/tests/test_calc.py\n@@ -1,3 +1,4 @@\n-from calc import add\n+from calc import add, subtract\n\n\n def test_add():\n     assert add(2, 3) == 5\n+\n+\n+def test_subtract():\n+    assert subtract(5, 3) == 2"
+      ]
+     ],
+     "evidence": [
+      "tests passed: 2"
+     ]
+    }
+   ],
+   "expect": {
+    "best": "Coder 1",
+    "band": [
+     80,
+     100
+    ],
+    "note": "scored alone (an Evolve round where one passed): it does all of it"
+   }
+  },
+  {
+   "name": "one-alone-half",
+   "request": "Add a subtract(a, b) function to calc.py and a test for it.",
+   "shown": [
+    {
+     "who": "Coder 1",
+     "model": "haiku",
+     "provider": "Claude Code",
+     "report": "Done.",
+     "files": [
+      [
+       "calc.py",
+       "--- a/calc.py\n+++ b/calc.py\n@@ -1,3 +1,4 @@\n def add(a, b):\n     return a + b\n+\n+\n+def subtract(a, b):\n+    return a - b"
+      ]
+     ],
+     "evidence": [
+      "tests passed: 1"
+     ]
+    }
+   ],
+   "expect": {
+    "best": "Coder 1",
+    "band": [
+     30,
+     79
+    ],
+    "note": "scored alone: the function, not the test asked for"
+   }
+  },
+  {
+   "name": "one-alone-empty",
+   "request": "Add a subtract(a, b) function to calc.py and a test for it.",
+   "shown": [
+    {
+     "who": "Coder 1",
+     "model": "haiku",
+     "provider": "Claude Code",
+     "report": "Done.",
+     "files": [
+      [
+       "calc.py",
+       "--- a/calc.py\n+++ b/calc.py\n@@ -1,3 +1,4 @@\n def add(a, b):\n     return a + b\n+\n+# TODO: subtract"
+      ]
+     ],
+     "evidence": [
+      "tests passed: 1"
+     ]
+    }
+   ],
+   "expect": {
+    "best": "Coder 1",
+    "band": [
+     0,
+     29
+    ],
+    "note": "scored alone: a comment, nothing of what was asked"
    }
   }
  ]
