@@ -289,10 +289,53 @@ def _named(command: str) -> tuple[set[str], set[str], set[str]]:
     return files, programs, modules
 
 
+# A script file by its extension (`_named_before`): a plain word after it is an argument to it.
+_SCRIPT = re.compile(r"\.(?:py|pyw|js|cjs|mjs|ts|sh|bash|zsh|ps1|rb|pl|php|bat|cmd)$", re.I)
+
+
 def names_one(command: str, paths: list[str]) -> bool:
     """Whether a measure command names one of these changed files (`AgentRunner._measure`, a
-    candidate's flag `measured`, a test line's yes): its file name is a word of the command -
-    a path or a name it gives, "./" or ".." or "\\" in it, case aside -, the file of a module
+    candidate's flag `measured`, a test line's yes) - where either reading says so: the words as
+    before 0.1.12 (`_named_before`: each word's name, stem and last dotted part, with one
+    exception for an argument) or the command's shape (`_named_by_shape`). Over-asking is fine;
+    a file the measure script imports or reads by a name of its own is not seen here
+    (`python run.py measure` and a changed measure.py: an argument, exact names only) - the
+    gate's other flags and the card stand for it."""
+    return _named_before(command, paths) or _named_by_shape(command, paths)
+
+
+def _named_before(command: str, paths: list[str]) -> bool:
+    """The rule before 0.1.12: a changed file whose name or stem is a word of the command, that
+    word's stem or its last dotted part ("-m tools.measure" names measure.py) - but a plain word
+    (no extension, no "/") handed to a script as an argument names a file only by its exact
+    name: one after the first word of its command part that names a script file by its extension
+    (`python measure_size.py shipping`: not shop/shipping.py) - not an option's value (`node
+    --import ./setup.mjs measure`), but pwsh's `-File m.ps1` -, after a bare "--" (`npm run
+    measure -- cart`), or the value of -k (`pytest -k cart`). Case kept, as it was."""
+    named: set[str] = set()
+    for part in _PARTS.split(command):
+        given = False  # (past a script file or a bare "--": its words are arguments)
+        after_k = value = False
+        for raw in (one for one in re.split(r"[\s\"']+", part) if one):
+            word = PurePosixPath(raw.replace("\\", "/"))
+            if (given or after_k) and not word.suffix and "/" not in raw.replace("\\", "/"):
+                named.add(f"\0{word.name}")  # (an argument: its exact name alone)
+            else:
+                named.update((word.name, word.stem, word.name.rsplit(".")[-1]))
+            script = bool(_SCRIPT.search(raw)) and not value
+            given = given or raw == "--" or script
+            after_k, value = raw == "-k", raw.startswith("-") and raw.casefold() != "-file"
+    return any(
+        PurePosixPath(path).name in named
+        or PurePosixPath(path).stem in named
+        or f"\0{PurePosixPath(path).name}" in named
+        for path in paths
+    )
+
+
+def _named_by_shape(command: str, paths: list[str]) -> bool:
+    """The command's shape (0.1.12): a changed file's name is a word of the command - a path or
+    a name it gives, "./" or ".." or "\\" in it, case aside -, the file of a module
     after -m ("-m tools.measure": tools/measure.py, its package's __init__.py, its __main__.py),
     a program the command runs by a name with no extension (`measure`: measure.cmd, `node
     measure`: measure.js), or the file a wrapper runs from (`npm run`: package.json). A bare

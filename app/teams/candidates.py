@@ -75,11 +75,14 @@ of these wins with no card unless its score is truly higher. A recipe's copy cha
 round is caught (`CandidatesMixin._at_start`): the start made of it excuses no failure; and at the
 pick it makes the card (`candidates_pick.card`) - the changed file itself is not taken out.
 
-The measure flag (`MEASURE_CHANGED`) fires only where a word of the measure command names the
-changed file: it misses `python -m bench`, a folder, a glob, `make bench`, a module the script
-imports, a quoted name with a space. Names outside this module family are still said as they are:
-the recipe's `_where` prose and a failed step's card ("Build it failed (<name>)") in the same tool
-result, `WORK_PICKED` echoing the name its sender wrote, the scores strip, the turn-done note."""
+The measure flag (`MEASURE_CHANGED`) fires where the measure command names the changed file
+(`evolve.names_one`): a word's name, stem or last dotted part as before 0.1.12 - an argument handed
+to a script (`python measure_size.py shipping`) by its exact name alone -, or the command's shape
+(a module after -m, a program, a wrapper's file). It misses a module the script imports or reads
+by a name of its own (`python run.py measure`), a folder, a glob. Names outside this module
+family are still said as they are: the recipe's `_where` prose and a failed step's card ("Build
+it failed (<name>)") in the same tool result, `WORK_PICKED` echoing the name its sender wrote,
+the scores strip, the turn-done note."""
 
 import ast
 import builtins

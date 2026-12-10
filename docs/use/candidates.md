@@ -128,10 +128,15 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    no extension (`./measure`, `bash measure`; `measure` alone: `measure.cmd`, `measure.bat`;
    `node measure`: `measure.js`), or through a wrapper (`npm run …`: `package.json`; `uv run …`,
    `poetry run …`: `pyproject.toml`; `make`: `Makefile`) - also inside `sh -c "…"` or `cmd /c`.
-   A bare word is no file's name: `python measure_size.py shipping` names `measure_size.py`, not
-   `shop/shipping.py`, and `pytest -k cart` names no file at all. A file the measure script imports or
-   reads is not named by the command and is not flagged so: the gate's other flags and the card still
-   stand for it.
+   Any other word names a file by its name, its stem or its last dotted part too (`-c "from
+   tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure`).
+   Only a plain word handed to a script as an argument - after the script file, after `--`, or the
+   value of `-k` - names a file by its exact name alone: `python measure_size.py shipping` names
+   `measure_size.py`, not `shop/shipping.py`, and `pytest -k cart` does not name `cart.py`. The
+   cost of that: a script that imports what its argument names (`python run.py measure`, with
+   `measure.py` changed) is not flagged so. A file the measure script imports or reads is not
+   named by the command and is not flagged so: the gate's other flags and the card still stand
+   for it.
 
    **The Judge.** Where two or more candidates that passed are level on every rule above it - no
    score or the same score, their tests alike, no flag on any of them - and the recipe's copy did not
