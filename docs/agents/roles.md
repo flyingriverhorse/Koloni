@@ -96,11 +96,16 @@ Click a role to open its panel. It has four tabs:
   team guide, tried in order before the choice above; **+ Add a model** adds one. See
   [Tiers](../models/tiers.md).
 
-  Whatever the choice, an agent of the role starts only on a model its provider's list lets agents
-  use (**Agents may use**), also when the Orchestrator goes on with it in a later turn: then it runs
-  on the model it ran on before, if that is still allowed, else on the tier it was first opened on.
-  Where the list has no model for it (a role's **One model** switched off for agents, or a CLI that
-  would run on its own default), the agent does not open, and the Orchestrator is told why.
+  Whatever the choice, an agent KOLONİ starts runs on a model you allowed for agents; where a
+  provider has no list, on its Default. Where it has a list, that is a row with **Agents may use**
+  on, the provider's **Default model** too only where it is such a row. Also when the Orchestrator
+  goes on with an agent in a later turn: it runs on the model it ran on before if that model is
+  still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
+  **Try first** passes over a model off the list. Where nothing allowed is left for it (a role's
+  **One model** off the list or switched off for agents, or a tier none of the list's models has),
+  the agent does not open, and the Orchestrator is told what you can do about it. Not covered: a
+  role run inside a CLI by the CLI itself (**Run inside the CLI**) and a CLI's web search - see
+  [Agents may use](../models/tiers.md#agents-may-use).
 
   **How hard it thinks** (Thinking) is **Auto** or **One fixed level**, and one ladder of the levels Off
   to Max:

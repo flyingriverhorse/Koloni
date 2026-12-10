@@ -28,7 +28,9 @@ after not answering for two minutes. Where every model of a tier looks so, the f
 ## Agents may use
 
 Each model has an **Agents may use** switch. On, agents may pick the model by themselves, for
-example by its tier. Off, only you pick it: in a chat's model picker, or as a role's own model.
+example by its tier. Off, only you pick it, in a chat's model picker: KOLONİ starts no agent on it,
+not even for a role whose own model it is (that agent does not open, and the Orchestrator is told
+why).
 
 A provider with no list of models has one switch for the whole provider: **Agents may use this
 provider**. **Never run a model that is not on this list** keeps agents to the listed models. A web
@@ -36,16 +38,25 @@ search follows it too: a Codex, Claude Code or agy provider, or an Anthropic key
 default model, so where that model is not listed, or the provider has no default model, the search
 goes the next way.
 
-Where a provider has a list of models, KOLONİ starts an agent on it only on a model of that list that
-has **Agents may use** on (or on the provider's **Default model**, where no row of the list turns it
-off). That holds for every agent KOLONİ starts: one the Orchestrator opens, one
-it goes on with in a later turn, a candidate, a recipe's helper, KOLONİ's own reviewers and testers, a
-discussion's new member, and a move to the next model after a failure. An agent gone on with runs on
-the model it ran on before, if that is still allowed; else on what its role gives it today, on the
-tier it was first opened on. A CLI is never started with no model where it has a list: its own
-default is not on the list. KOLONİ takes the list's model of the agent's tier instead, and where the
-list has none, the agent does not open and the Orchestrator is told which provider's list has
-nothing for it. Your chat's own model (the Orchestrator's) is your pick and is not held to this.
+An agent KOLONİ starts runs on a model you allowed for agents; where a provider has no list, on its
+Default. Where a provider has a list, an allowed model is a row of that list with **Agents may use**
+on; the provider's **Default model** counts only where it is such a row itself. That holds for every
+agent KOLONİ starts: one the Orchestrator opens, one it goes on with in a later turn, a candidate, a
+recipe's helper, KOLONİ's own reviewers and testers, a discussion's new member, and a move to the
+next model after a failure. An agent gone on with runs on the model it ran on before, if that model
+is still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
+A provider with a list is never started with no model named (a CLI's own default, a model server's
+first): KOLONİ takes the list's model of the agent's tier instead. Where the list has none, the
+agent does not open, and the Orchestrator is told what you can do: add the model to the list, tick
+**Agents may use**, or give one of its models that tier. A role's **Try first** list passes over a
+model off the list and tries the next. Your chat's own model (the Orchestrator's) is your pick and
+is not held to this.
+
+**Not covered:** a role run inside a CLI by the CLI itself (**Run inside the CLI**, for example
+Claude Code's own sub-agents): its own model is not held to **Agents may use** (only to a model
+switched off or outside **Never run a model that is not on this list**), and with no model of its
+own it runs on the chat's model unless that one is off for agents. And a CLI's web search, which
+starts on that provider's **Default model** (its own default where it has none).
 
 **What it is good for** (for a provider) and **Its note for agents** (for a model) are short notes that
 agents read when they choose.
