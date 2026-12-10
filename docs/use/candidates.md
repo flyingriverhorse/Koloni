@@ -203,6 +203,21 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    there) - stays a kept copy of its own at [Ready for you](ready.md), yours to take in or discard: a
    later turn never takes one of them in for you, not even at Full auto.
 
+   **On the Canvas** (since 0.1.12). Where the Judge was asked, a small **Judge** node stands in the
+   recipe's frame under the candidates it read, a line from each into it - in an Evolve, in its round,
+   folded with that round, and with a line from the work kept too where it was read again beside the
+   round. Its card says the model asked, each one's scores by its name, one number a reading ("Coder 2:
+   90 · 90, Coder: 60 · 60"; the work kept "(the work kept)"), how many readings, and KOLONİ's line
+   where they did not count ("Judge not counted: it scored them level"; outside an Evolve no scores
+   are kept then). Names and words are shown as plain text and cut short. Where the Judge was due but
+   not asked there is no node - the card and Checked say why. Once a pick is made, the picked
+   candidate's card says whose word it was - "picked by you", "by the Orchestrator", "by KOLONİ" or "by
+   the Judge" -, and the line into KOLONİ's [Checks](checked.md#on-the-canvas) node, and the work line on
+   to the next step or round, leave only the work that went on; the other candidates stay drawn. While
+   the card waits, every candidate that worked is joined to Checks, as before.
+
+   ![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by the Judge"; under them the Judge node - its model, "Coder: 60 · 60, Coder 2: 90 · 90", "two readings" - with a line from each candidate into it; one line from Coder 2 alone into the Checks · KOLONİ box, and from it on to Ready for you](../images/candidates-judge.png)
+
    ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) - 1 file, +1 −0 · Coder 2 (Local): no score (no measure command) - 1 file, +1 −0. KOLONİ has no pick: neither a score nor the tests tell them apart. Which candidate's work goes on?" with the buttons for the candidates that passed KOLONİ's gate, and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)

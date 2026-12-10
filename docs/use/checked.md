@@ -1315,8 +1315,10 @@ The Orchestrator's own box gets one line: "● checking…" while a run goes on,
 tests passed, a Reviewer or the Tester holds) or "not checked". In a recipe's turn the box is the
 frame's last part - inside it, right of the recipe's steps; the Orchestrator's line reaches the
 frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
-worked - each candidate of an Evolve's last round, each agent of a step at once; not one that failed
-or was stopped -, the arrows joined on one line before the box, one with another beside it leaving
+worked - each agent of a step at once; of a step of candidates, the work that went on once a pick is
+made (the picked candidate's - in an Evolve round that did not beat the work kept, that work's, of
+the round before), every candidate that worked while the pick's card waits; not one that failed or
+was stopped -, the arrows joined on one line before the box, one with another beside it leaving
 from below the row, none along the frame's foot where its done line is written (the round's own line
 comes into a candidate under another at its side, from the gap down the row); dragged out of the
 frame, the box keeps its arrows; and the line on to **Ready for you** leaves from the box once its Checked section
