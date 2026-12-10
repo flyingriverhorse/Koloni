@@ -37,6 +37,7 @@ from app.agent.words import (
     STOP_ASKED,
     STOP_DONE,
     STOP_FINISHED,
+    STOP_KOLONIS,
     STOP_NONE,
     STOP_NOT_SPAWNED,
     STOP_NOT_YOURS,
@@ -476,7 +477,9 @@ class AtWorkMixin:
         if by is not None and not (
             mine and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
         ):
-            return STOP_NOT_YOURS.format(name=agent.name)
+            # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
+            opened = agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
+            return (STOP_KOLONIS if opened else STOP_NOT_YOURS).format(name=agent.name)
         work = self._own_work.get(agent_id)
         if agent.status in AGENT_TERMINAL or (
             work is not None and (work.done() or work.cancelling())

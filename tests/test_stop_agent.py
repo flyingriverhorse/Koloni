@@ -173,7 +173,10 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     gate.release()
     snap = wait_run(client, cid, run_id)
     results = {c["provider_call_id"]: c["result"] for c in snap["tool_calls"]}
-    assert results["x1"] == "error: Reviewer is not one you opened in this turn"
+    assert results["x1"] == (
+        "error: Reviewer is at work for a step of the recipe (or is KOLONİ's own check): "
+        "the recipe decides when it ends - only the user's Stop of the team stops it"
+    )
     assert results["x2"] == "error: Helper is not one you opened in this turn"
     assert results["x3"] == "error: Writer has finished"
     assert results["x4"] == "error: no agent named Nobody in this turn"

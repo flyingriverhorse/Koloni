@@ -378,6 +378,10 @@ STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
+STOP_KOLONIS = (
+    "{name} is at work for a step of the recipe (or is KOLONİ's own check): the recipe decides "
+    "when it ends - only the user's Stop of the team stops it"
+)
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 STOP_ASKED = "{name} waits for the user's answer on its card: Reject it there"
