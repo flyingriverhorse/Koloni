@@ -10,6 +10,7 @@ import { deriveGraph, type TeamData } from './deriveGraph'
 import { type LookData, lookData } from './lookNode'
 import { LookNode } from './nodes'
 import { drawScene, evolved, underCards } from './scenes.fixtures'
+import { timeline } from './timeline'
 
 afterEach(() => {
   cleanup()
@@ -202,4 +203,14 @@ test('drawn: the look nodes under their candidates and the Judge under them - no
   expect(drawn.nodes.filter(n => n.kind === 'look').length).toBe(2)
   expect(over).toEqual([])
   expect(underCards(drawn)).toEqual([])
+})
+
+test('the timeline strip: a look’s reviewers under their candidate, named the look’s - a row from before as it was', () => {
+  const lanes = (state: ConvState) => timeline(state, 'r', Date.parse('2026-10-05T11:00:00Z'))!.lanes
+  const looked = lanes(scene({ look_rounds: HELD }, ...LOOKERS))
+  const of = (id: string) => looked.find(l => l.id === id)!
+  expect(of('rv1')).toMatchObject({ name: 'Reviewer · review before the pick', parent: 'c3' })
+  expect(of('sr2')).toMatchObject({ name: 'Security reviewer · review before the pick', parent: 'c4' })
+  expect(of('c3').name).toBe('Coder 3')
+  expect(lanes(scene({}, ...LOOKERS)).find(l => l.id === 'rv1')!.name).toBe('Reviewer')
 })

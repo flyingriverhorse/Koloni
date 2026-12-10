@@ -1,3 +1,4 @@
+import { turnTeams } from '../agents/teamRun'
 import type { Agent, ChatTeamState, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { takeOut } from './checksLoop'
@@ -31,6 +32,12 @@ function lookers(state: ConvState, look: Look): Agent[] {
     state.toolCalls.filter(c => c.agent_id === look.agent && c.provider_call_id.startsWith(PROOF_CALL)).map(c => c.id),
   )
   return state.agents.filter(a => look.by.includes(a.id) || calls.has(a.tool_call_id ?? ''))
+}
+
+/** Every look's agents of a turn (`lookers`): the timeline strip says their lanes are the look's. */
+export function lookAgents(state: ConvState, runId: string): Set<string> {
+  const looks = turnTeams(state, runId).flatMap(row => row.state.look_rounds ?? [])
+  return new Set(looks.flatMap(look => lookers(state, look).map(a => a.id)))
 }
 
 /** The card's words of a look. */
