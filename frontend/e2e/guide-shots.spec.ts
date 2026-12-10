@@ -19,6 +19,7 @@ import {
   todo,
   putAppBack,
 } from './helpers'
+import { judgedTurn } from './judge-turn'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -1231,5 +1232,23 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await settled(page)
     await picture(page, 'candidates-pick')
     rmSync(path.join(PROJECT_DIR, 'c1e.py'), { force: true })
+  })
+
+  test('the Judge on the canvas: asked at a pick no number separates, its pick alone into Checks', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000)
+    const putBack = await judgedTurn(page, request)
+    try {
+      await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
+      await page.getByRole('button', { name: 'Hide chat' }).click()
+      await settled(page)
+      for (let times = 0; times < 2; times++) await page.locator('.react-flow__controls-zoomin').click()
+      await settled(page)
+      await picture(page, 'candidates-judge')
+    } finally {
+      await putBack()
+    }
   })
 })
