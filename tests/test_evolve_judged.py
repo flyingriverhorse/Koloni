@@ -13,7 +13,7 @@ import json
 import pytest
 from sqlalchemy import select
 
-from app.agent import candidates_judged
+from app.agent import candidates_judged, candidates_pick
 from app.db.models import Agent, BoardPost, ConversationTeam
 from app.teams import candidates_judge, evolve, recipe_run
 from app.teams.candidates import beats, keep
@@ -423,8 +423,16 @@ def test_one_candidate_alone_is_scored_not_compared():
 
 def test_b_where_the_work_kept_rides_no_letter_carries_its_change_counts():
     line = "tests passed: 4; 2 files, +18 −3; new tests: 1"
-    assert candidates_judged._items(line, True) == ("tests passed: 4", "new tests: 1")
+    assert candidates_judged._items(line, True) == ("tests passed: 4",)
     assert candidates_judged._items("1 file, lines not counted", True) == ()
+    # Only facts of the same kind for every letter: tests passed or not run - nothing counted from
+    # a letter's own start (failures against it, the change's counts, new tests).
+    seed_counted = (
+        'tests failed: 1 new ("test_x"); 1 failing at the start too; 1 file, +1 −0; new tests: 2'
+    )
+    assert candidates_judged._items(seed_counted, True) == ()
+    kept = "related tests passed: 2; tests not run (the round's test time is used up)"
+    assert candidates_judged._items(kept, True) == tuple(kept.split("; "))
     assert candidates_judged._items(line, False) == tuple(line.split("; "))  # (no work kept)
 
 
@@ -503,6 +511,7 @@ def test_full_auto_the_judge_scores_each_round_and_the_kept_work_is_read_again_b
         assert all("-def last_two(xs):" in one for one in parts), parts  # (one base for all)
         # (b) No letter's change counts where the work kept rides: only its own would match.
         assert not any(candidates_judged.COUNTS.search(one) for one in parts), parts
+        assert not any("new tests" in one for one in parts), parts
     assert all("1 file, +1 −2" in one for one in blocks(judge.briefs[0]).values())  # (round 1)
     state = state_of(client)
     names = {a["id"]: a["name"] for a in snap["agents"]}
@@ -701,6 +710,10 @@ def test_c_a_kept_work_the_judge_cannot_be_shown_whole_stays_and_the_round_asks(
     assert brought(project_dir) == odd  # (95 is of another request: the work kept stays)
     top = state_of(client)["kept_best"]["build"]
     assert (top["name"], top["score"], state_of(client)["flat"]) == ("Coder 2", 70, {"build": 1})
+    # (Not read again in round 2's request: its note says nothing of what it misses - nothing was
+    # held back, nothing was read.)
+    (second,) = [one for one in notes(client) if one.startswith(f"{evolve.ROUND_RESULT}2 ")]
+    assert "missing" not in second and "held back" not in second, second
 
 
 def test_a_step_before_the_evolve_is_part_of_the_start_every_letter_is_shown_from(
@@ -847,11 +860,15 @@ def test_kept_by_the_judge_then_a_measure_command_set_the_kept_work_stays(
     assert (
         "Coder 4 (Local): 40 - " in card["question"] and "Coder 3 (Local): 30" in card["question"]
     )
-    assert "Best so far: 70 by the Judge, Coder 2's work" in card["question"], card["question"]
+    apart = candidates_pick.KINDS_APART.format(score="70 by the Judge", name="Coder 2")
+    assert apart in card["question"], card["question"]  # (no measured number can beat it)
     answer(client, card, "Coder 4")
     ready_and_take_in(client, cid, run_id, wait_run)
     assert brought(project_dir) == "y" * 10 and len(judge.briefs) == 1  # (no second request)
     assert state_of(client)["kept_best"]["build"]["by"] == "judge"
+    (second,) = [one for one in notes(client) if one.startswith(f"{evolve.ROUND_RESULT}2 ")]
+    assert "no one beat 70 by the Judge" in second, second
+    assert "The Judge" not in second  # (a measured round: nothing of the Judge's said, none held)
 
 
 def test_kept_by_a_measure_then_the_command_taken_away_no_judge_and_the_kept_work_stays(
@@ -862,16 +879,21 @@ def test_kept_by_a_measure_then_the_command_taken_away_no_judge_and_the_kept_wor
     Judge round (it would set its numbers against the measure's): the card, as before 0.1.12."""
     judge = Judge(*[scored({"w" * 40: 95})] * 2)
     client = make({**lead(2), **coders("x" * 10, "y" * 20, "z" * 30, "w" * 40)}, judge)
-    cid, run_id = go(client, project_dir, "auto_edit", drawn=rounds(most=1), measure=MEASURE)
+    cid, run_id = go(client, project_dir, "auto_edit", drawn=rounds(most=2), measure=MEASURE)
     card = asked_when(client, cid, QUESTION)
     set_measure(client, "")
     answer(client, card, "Coder 2")
     card = asked_when(client, cid, "Coder 4")
     assert "no score (no measure command)" in card["question"], card["question"]
-    assert "by the Judge" not in card["question"] and ONE_ROUND in card["question"]
+    assert "by the Judge" not in card["question"] and ONE_ROUND not in card["question"]
+    # Its words are what happens: the work kept stays, and this round is the step's last.
+    assert recipe_run.KEPT_MEASURED in card["question"], card["question"]
+    apart = candidates_pick.KINDS_APART.format(score="20", name="Coder 2")
+    assert apart in card["question"], card["question"]
     answer(client, card, "Coder 4")
-    ready_and_take_in(client, cid, run_id, wait_run)
+    snap = ready_and_take_in(client, cid, run_id, wait_run)
     assert judge.briefs == [] and brought(project_dir) == "y" * 20
+    assert sum(a["name"].startswith("Coder") for a in snap["agents"]) == 4  # (no third round)
 
 
 def test_a_measured_evolve_with_two_flat_rounds_goes_on_to_its_next_round(
@@ -887,3 +909,40 @@ def test_a_measured_evolve_with_two_flat_rounds_goes_on_to_its_next_round(
     assert row(snap)["status"] == "in", row(snap)
     assert sum(a["name"].startswith("Coder") for a in snap["agents"]) == 8  # (round 4 ran)
     assert brought(project_dir) == "y" * 20
+
+
+def test_round_one_broken_by_all_each_note_s_next_round_comes(make, wait_run, project_dir):
+    """A measure command set and every candidate of every round breaks it (the verification's 1a):
+    round 1's tie is S6's (the Judge's recommendation), each round after is a card (no score, the
+    work kept has none either). Each note that says a next round starts is followed by one. (At
+    Full auto those cards are the Orchestrator's to answer - in the test harness the scripted Lead,
+    whose replies run out: the "stopped" seen there is the harness's, as it was on 5e5cf145.)"""
+    judge = Judge(scored({"z" * 30: 95}, 90))
+    broken = ("bad" + "x" * 10, "bad" + "z" * 30, "bad" + "a" * 5, "bad" + "b" * 6)
+    client = make({**lead(3), **coders(*broken, "bad" + "c" * 5, "bad" + "d" * 6)}, judge)
+    cid, run_id = go(client, project_dir, "auto_edit", drawn=rounds(most=2), measure=MEASURE)
+
+    def done(snap) -> bool:
+        for one in snap["commands"]:
+            if one["status"] == "proposed":
+                client.post(f"/api/commands/{one['id']}/approve", json={"remember": False})
+        if (card := asked(snap)) and QUESTION in card["question"]:
+            answer(client, card, card["options"][0])
+        elif card and "Ready for you" in card["question"]:
+            answer(client, card, "Take in")
+        run = next(r for r in snap["runs"] if r["id"] == run_id)
+        return run["status"] not in ("running", "queued", "waiting_approval")
+
+    snap = until(client, cid, done, 240)
+    said = sorted(notes(client))
+    promised = sum("a next round starts" in one for one in said)
+    assert sum(a["name"].startswith("Coder") for a in snap["agents"]) == 2 * (promised + 1), said
+    assert promised == 2 and row(snap)["status"] == "in", (said, row(snap))
+    assert len(judge.briefs) == 1  # (round 1's tie alone; no score of the Judge's)
+
+
+def test_1_the_work_kept_carries_whether_koloni_noted_orders_in_what_the_judge_read():
+    state = evolve_state(scores={"a1": None})
+    state["scores"]["a1"] |= judged_row(60, [60, 60]) | {"asked": "r1", "noted": False}
+    keep(state, "a1", "Coder")
+    assert state["kept_best"]["build"]["noted"] is False
