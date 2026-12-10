@@ -295,7 +295,8 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch. It is still
 the **Read outside the project?** card where the judge finds it risky or cannot answer, after 20 such reads
 in a turn, in a turn nobody watches (a To-do task's, a chat you went away from, a ☾ Away job), and for places
-that always ask: where programs keep their data, another user's home, a place KOLONİ keeps (another
+that always ask: a search of your programs' data, a store of logins, cookies or chats there by its
+name, ProgramData, another user's home, a place KOLONİ keeps (another
 project's `.koloni/`, its working copies in your user-data folder), a file that holds a key, or a folder too
 wide to judge. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
 

@@ -1008,8 +1008,9 @@ Nobody watching is the card, as for the list's own cards a command meets: a To-d
 turn of a chat you went away from at Full auto, and a ☾ Away job (its card waits for you). At **Ask
 before changes** and **Auto-edit files**, in a chat with no folder, and for a CLI run **Native** with
 its own tools, a read outside is the card as before. A search of an outside folder - one you allowed
-too - passes another project's `.koloni/` by, and passes by a file that holds a key or has one of the
-names above, counted with the secret files it did not search; a line it shows has its keys hidden
+too - passes another project's `.koloni/` by, and passes by a file that holds a key or has a secret's
+name a read is asked for (`token`, `keys.txt`, `hosts.yml`, `pip.ini`, … - not the store names of
+programs' data), counted with the secret files it did not search; a line it shows has its keys hidden
 before it is cut. The scratch folder KOLONİ gives agents is the project's own `.koloni/tmp`: inside the
 project, read as before.
 

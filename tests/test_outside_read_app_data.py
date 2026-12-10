@@ -72,6 +72,13 @@ PLACES = [
     ("~/AppData/LocalLow/Game/save.json", False, "app_data"),
     ("~/.gitconfig", False, "app_data"),
     ("<LOCAL>/Temp/x.txt", False, "plain"),
+    # (by whole names: a folder whose name only starts like a root's is any folder)
+    ("~/snapshots/notes.md", False, "plain"),
+    ("~/Library Books/notes.md", False, "plain"),
+    # a browser `workspace.never` does not list: closed by its stores' names alone
+    ("<LOCAL>/Chromium/User Data/Default/Cookies", False, "secret"),
+    ("<LOCAL>/Chromium/User Data/Local State", False, "secret"),
+    ("<LOCAL>/Chromium/User Data/Default/Preferences", False, "app_data"),
     ("<LOCAL>/Programs/Python/os.py", False, "plain"),
     # what KOLONİ never opens, by `workspace.never`, before all else
     ("<LOCAL>/Google/Chrome/User Data/Default/Login Data", False, "never"),
