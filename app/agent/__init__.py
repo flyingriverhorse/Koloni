@@ -3815,7 +3815,7 @@ class AgentRunner(
             copy.root,
             copy.branch or "",
             [path for path in changed if path not in held],
-            self._commit_message(ctx, copy.branch or "", first),
+            self._commit_message(ctx, copy, first),
             self.settings.runtime_root / "no-hooks",
         )
         return held

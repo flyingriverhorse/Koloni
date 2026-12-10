@@ -8,7 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
-- **Workspace**: a turn no longer waits for you with nothing to answer after the Orchestrator sent an agent on while its "Merge into" or Take in card waited. That gave two cards for one piece of work; deciding either - or the Orchestrator giving up the call that sent it on, as Codex does after a while - closed both, and the turn stayed "waiting for approval" until you stopped it. Now the other card's wait ends with it and the Orchestrator is told what became of the work (taken in by the other card, turned down, or nothing taken and the branch kept). KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"), no longer with the first line of the task its Orchestrator wrote, which goes in the commit's body ([docs](use/workspace.md#branches)).
+- **Workspace**: a turn no longer waits for you with nothing to answer after the Orchestrator sent an agent on while its "Merge into" or Take in card waited. That gave two cards for one piece of work; deciding either - or the Orchestrator giving up the call that sent it on - closed both, and the turn stayed "waiting for approval" until you stopped it. Now the other card's wait ends with it and the Orchestrator is told what became of the work (taken in by the other card, turned down, or nothing taken and the branch kept). KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"), no longer with the first line of the task its Orchestrator wrote, which goes in the commit's body ([docs](use/workspace.md#branches)).
 
 ## [0.1.12] - 2026-12-10
 
