@@ -48,6 +48,7 @@ WAITING = "waiting"
 # Its turn's agents still work on it.
 OPEN = (RUNNING, READY)
 RESTARTED = "Interrupted by a server restart"
+BY_YOU = "Stopped by you"  # (the user reads it so; a model is told `told(why)`)
 # Why a step that runs only if a problem was found (`when`) is passed: the strip's word - or,
 # where the user skipped the check before it (Skip, on its failure card), that none was made.
 NO_PROBLEM = "no problem found"
@@ -1403,3 +1404,8 @@ def step_agents(teams: object) -> set[str] | None:
         return None
     found = [_opened_in(one) for one in teams]
     return None if any(one is None for one in found) else {a for one in found for a in one or []}
+
+
+def told(why: str) -> str:
+    """A row's `why` as an agent reads it: "you" there is the user, whom it does not know."""
+    return why.replace(BY_YOU, "Stopped by the user")

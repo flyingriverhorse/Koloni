@@ -1357,7 +1357,7 @@ class AtWorkMixin:
                     (f"finished by you at its {at} step: what was found so far is left to you"),
                 )
                 if finish
-                else (recipe_run.STOPPED, "Stopped by you")
+                else (recipe_run.STOPPED, recipe_run.BY_YOU)
             )
             stopping.extend(state["agents"])
             why[0] = None

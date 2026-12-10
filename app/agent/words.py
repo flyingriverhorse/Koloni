@@ -148,7 +148,7 @@ NO_MORE_GO_ON = (
     "message. Hand what is left to another agent, or say what is left undone."
 )
 
-TEAM_STOPPED = "Stopped by you: the user stopped this team"
+TEAM_STOPPED = "Stopped by the user: the user stopped this team"
 
 # A minute of a turn's budget, in seconds.
 MINUTE = 60.0
