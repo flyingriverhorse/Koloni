@@ -55,6 +55,7 @@ from app.teams.candidates import (
     beats,
     evidence_of,
     key_of,
+    no_better,
 )
 from app.teams.recipes import problems
 from app.teams.roles import chat_teams, closed, effective_tools, find_agent_role
@@ -265,6 +266,15 @@ class CandidatesMixin:
         work = rows.get(name[winner], {}) if stays is None else stays
         missing = work.get("tail") if work.get("by") == recipe_run.JUDGE else None
 
+        def ahead(state: dict) -> dict:
+            """The row's state as `keep` will leave it: a round that did not beat the work kept
+            counted (`no_better`) - its note says whether a next round runs."""
+            if stays is None:
+                return state
+            state = {**state, "flat": dict(state.get("flat", {}))}
+            no_better(state)
+            return state
+
         def note() -> None:
             with self._factory() as session:
                 said = {
@@ -282,7 +292,7 @@ class CandidatesMixin:
                     and recipe_run.entry_of(state, winner)
                 ]
                 again = any(
-                    recipe_run.goes_again(state, recipe_run.standing(state, kept))
+                    recipe_run.goes_again(ahead(state), recipe_run.standing(state, kept))
                     for state in states
                 )
             # (KOLONİ's evidence of each, as kept with its score: its words in the note too)
@@ -547,10 +557,12 @@ class CandidatesMixin:
         copy: copies.Copy,
         seeded: dict[str, str | None],
         moved: list[str],
+        texts: dict[str, bytes] | None = None,
     ) -> list[Change]:
         """Each file of `moved` as it was when the copy was seeded and as it is: its text then is
-        the recipe's copy's file, or the one the copy was made from, where its digest is the seed's
-        (else not known); a secret's is never read. Blocking: called in a thread."""
+        the recipe's copy's file, the one the copy was made from, or `texts`' (an Evolve's base:
+        `candidates_judged.remember`), where its digest is the seed's (else not known); a secret's
+        is never read. Blocking: called in a thread."""
         recipe = self._copies.get(self._recipe_copy.get(run_id, ""))
 
         def read(place) -> bytes | None:
@@ -570,7 +582,11 @@ class CandidatesMixin:
             gone = here is None or not here.is_file()
             look = at < FILES_READ and not secret_in_project(path)
             then = (
-                [read(recipe.here(path)) if recipe else None, copy.started_from(path)]
+                [
+                    read(recipe.here(path)) if recipe else None,
+                    copy.started_from(path),
+                    (texts or {}).get(path),
+                ]
                 if look and was
                 else []
             )

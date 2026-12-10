@@ -63,7 +63,7 @@ from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, quoted, would_run
-from app.workspace import copies, unified_diff
+from app.workspace import copies, secret_in_project, unified_diff
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -73,6 +73,9 @@ log = logging.getLogger(__name__)
 
 NOT_ASKED = "Judge not asked: {why}"
 NOT_COUNTED = "Judge not counted: {why}"
+# Where its readings are an Evolve round's scores (`by_judge`) but put no one first: the scores
+# stand, the pick is the card's.
+ORDER_ONLY = "The Judge's scores stand, not its order: {why}"
 ROLE_OFF = "the Judge role is off"
 NO_MODEL = "no model can be asked"
 TURN_LIMIT = "the turn is past its token limit"
@@ -88,6 +91,8 @@ CHANGED = "the work changed after it was read"
 # Where its two orders agree but the pick still asks (a recommendation): why.
 PARTIAL = "The Judge was not shown all of {names}'s work: its word is a recommendation"
 NOTED = "KOLONİ noted instructions in what the Judge read: its word is a recommendation"
+KEPT_UNSEEN = "The Judge was not shown all of the work kept: it stays, whatever this round scores"
+MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
 ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
 
@@ -130,21 +135,23 @@ def ranks(verdict: dict | None, here: list[str], level: list[int]) -> tuple[list
 def said(verdict: dict | None, names: dict[str, str]) -> str:
     """What the card says of the verdict: the Judge's own words on the work it put first - quoted,
     masked and marked as Decided for you shows them -, and why its word is a recommendation here
-    (`PARTIAL`, `NOTED`); or its constant line; "" for none. `names`: by agent, as KOLONİ says
-    them."""
+    (`PARTIAL`, `NOTED`); or its constant line; "" for none. Where the work kept was not shown
+    whole (`score`), that too (`KEPT_UNSEEN`). `names`: by agent, as KOLONİ says them."""
     from app.nights.decisions import said as shown  # (the nights import the agent's modules)
 
     if not verdict:
         return ""
+    held = (verdict.get("read") or {}).get("kept")
+    unseen = [KEPT_UNSEEN] if held and held in verdict.get("partial", ()) else []
     if not verdict["first"]:
-        return verdict["line"]
+        return ". ".join([verdict["line"], *unseen])
     words = shown(verdict["why"])
     lines = [WORDS.format(name=names[verdict["first"]], why=quoted(words))] if words else []
     if partial := [names[one] for one in verdict.get("partial", ()) if one in names]:
         lines.append(PARTIAL.format(names=", ".join(partial)))
     if verdict.get("noted"):
         lines.append(NOTED)
-    return ". ".join(lines)
+    return ". ".join(lines + unseen)
 
 
 def alone(verdict: dict | None, agent: str, its_word: bool) -> bool:
@@ -208,8 +215,11 @@ def _record(agents: list[str], line: str, model: str = "") -> dict:
     return {"who": agents, "both": False, "first": None, "line": line, "model": model}
 
 
-def _counted(agents: list[str], readings: list[Judged], model: str) -> dict:
-    """The readings as a verdict: counted where one candidate is first - in both, where two."""
+def _counted(
+    agents: list[str], readings: list[Judged], model: str, said: str = NOT_COUNTED
+) -> dict:
+    """The readings as a verdict: counted where one candidate is first - in both, where two; else
+    `said` with why (where the readings are the round's scores, `ORDER_ONLY`: they stand)."""
     if len(readings) == 2:
         rank = candidates_judge.agree(readings[0], readings[1]).ranks
     else:
@@ -222,7 +232,7 @@ def _counted(agents: list[str], readings: list[Judged], model: str) -> dict:
         level = any(
             list(one.scores.values()).count(max(one.scores.values())) > 1 for one in readings
         )
-        return _record(agents, NOT_COUNTED.format(why=LEVEL if level else APART), model)
+        return _record(agents, said.format(why=LEVEL if level else APART), model)
     return {
         "who": agents,
         "both": len(readings) == 2,
@@ -278,8 +288,8 @@ def _files(
     if copy is None or seeded is None:
         return [], ""
     digest = _digest(runner, agent)
-    since = seeded[0] if base is None else base
-    changes = runner._changes_of(run_id, copy, since, copy.moved_since(since))
+    since, texts = (seeded[0], None) if base is None else (base["seed"], base["texts"])
+    changes = runner._changes_of(run_id, copy, since, copy.moved_since(since), texts)
     return [(one.path, _shown(one)) for one in changes], digest
 
 
@@ -289,7 +299,8 @@ def _kept_files(runner: "AgentRunner", run_id: str, base: dict) -> list | None:
     recipe = runner._copies.get(runner._recipe_copy.get(run_id, ""))
     if recipe is None:
         return None
-    changes = runner._changes_of(run_id, recipe, base, recipe.moved_since(base))
+    since = base["seed"]
+    changes = runner._changes_of(run_id, recipe, since, recipe.moved_since(since), base["texts"])
     return [(one.path, _shown(one)) for one in changes]
 
 
@@ -299,8 +310,33 @@ def remember(runner: "AgentRunner", run_id: str, state: dict, here: list[str]) -
     if not recipe_run.goes_round(state) or state.get("kept_best", {}).get(state["at"]):
         return
     seed = next((runner._seeded[one][1] for one in here if one in runner._seeded), None)
-    if seed is not None:
-        runner.__dict__.setdefault("_evolve_base", {}).setdefault(run_id, {})[state["at"]] = seed
+    bases = runner.__dict__.setdefault("_evolve_base", {}).setdefault(run_id, {})
+    if seed is not None and (bases.get(state["at"]) or {}).get("seed") is not seed:
+        bases[state["at"]] = {"seed": seed, "texts": _texts(runner, run_id, seed)}
+
+
+def _texts(runner: "AgentRunner", run_id: str, seed: dict) -> dict[str, bytes]:
+    """What the files of the recipe's copy that a step before changed held at `seed` - neither
+    the copy (the work kept changes them) nor the project (`Copy.started_from`) holds that later,
+    and `_changes_of` takes them as a file's text then. By digest, never a secret's.
+    shortcut: read on the event loop at the card, `MOST_TEXTS` files of `TEXT_READ` at most; past
+    them a file is named alone (partial: a card) - read them in a thread if many are met."""
+    from app.agent.candidates_mixin import TEXT_READ  # (it imports this module)
+
+    recipe = runner._copies.get(runner._recipe_copy.get(run_id, ""))
+    texts: dict[str, bytes] = {}
+    if recipe is None:
+        return texts
+    for path, digest in seed.items():
+        if len(texts) >= MOST_TEXTS or digest in (None, recipe.base.get(copies._key(path))):
+            continue  # (as the project has it: `started_from` reads it)
+        place = None if secret_in_project(path) else recipe.here(path)
+        with contextlib.suppress(OSError):
+            if place is not None and place.is_file() and place.stat().st_size <= TEXT_READ:
+                data = place.read_bytes()
+                if hashlib.sha256(data).hexdigest() == digest:
+                    texts[path] = data
+    return texts
 
 
 def forget(runner: "AgentRunner", run_id: str) -> None:
@@ -354,9 +390,11 @@ def score(state: dict, here: list[str], verdict: dict | None, scorable: bool) ->
     - again at each build, from the measure's rows (`_base`), so a verdict let go (`fresh`) leaves
     none: each candidate's row, and the work kept's (`kept_best`) with its score in the same
     request - only where it was shown whole (`partial`): else it keeps its earlier one, which no
-    score of this request beats (`candidates.beats`). `scorable`: some candidate was the Judge's to
-    score - where none got a score, the round is said unscored (`state["unscored"]`: the step goes
-    no further round, `recipe_run.goes_again`)."""
+    score of this request beats (`candidates.beats`). `scorable`: some candidate passed with no
+    flag - where none of them got a reading (the Judge not asked, not read, the recipe's copy
+    moved), the round is said unscored (`state["unscored"]`): the step goes no further round
+    (`recipe_run.goes_again`). Where none passed with no flag, nothing was the Judge's to score:
+    it goes on as a measured step does - with no measure command, as before (`_none_passed`)."""
     read = (verdict or {}).get("read")
     rows, at = state.setdefault("scores", {}), state["at"]
     for agent in here:
@@ -444,7 +482,8 @@ async def _verdict(
     mine = [Judged({one: got.scores[one] for one in agents}, got.why, {}) for got in readings]
     # (The work kept not shown - no base, no copy to read: not shown whole.)
     unshown = {work[0]} if work is not None and held is None else set()
-    verdict = _counted(agents, mine, model) | {
+    order = NOT_COUNTED if scoring is None else ORDER_ONLY
+    verdict = _counted(agents, mine, model, order) | {
         "seen": {agent: digest for agent, (_files, digest) in read.items()},
         "partial": sorted(seen.partial | unshown),
         "noted": seen.noted,

@@ -191,7 +191,8 @@ def judge_missing(missing: list[str]) -> str:
     data; none: `MISSING_NONE`; any that reads like orders - to the agents after it, or to KOLONİ -
     holds back them all (`MISSING_HELD`), never said in part."""
     items = [one for one in missing if isinstance(one, str) and one.strip()]
-    if any(injection.scan(one) for one in items):  # (every rule: not only an agent's)
+    # (Every rule, not only an agent's; read together: an order split across two items too.)
+    if injection.scan(" ".join(items)):
         return MISSING_HELD
     return MISSING.format(items="; ".join(map(as_data, items))) if items else MISSING_NONE
 

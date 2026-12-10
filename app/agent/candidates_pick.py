@@ -171,8 +171,12 @@ def card(
         pick=f"{chosen[1]}. {words + ' ' if words else ''}" if chosen else NONE_PASSED,
     )
     text += _kept_said(top, held)
+    # (No score to go round on: the Judge's to give that it did not give; else, with none to give
+    # it - none passed with no flag -, no measure command.)
     unmeasured = (
-        state.get("unscored") == state["at"] if scoring else recipe_run.NO_MEASURE in why.values()
+        state.get("unscored") == state["at"]
+        if scoring and flagless
+        else recipe_run.NO_MEASURE in (own[a].get("why") for a in here)
     )
     if unmeasured and recipe_run.goes_round(state):
         text += " " + recipe_run.ONE_ROUND
