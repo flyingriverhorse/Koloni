@@ -449,7 +449,7 @@ def test_with_a_measure_a_failing_higher_score_is_out_and_the_passing_one_goes_o
     wait_run(client, cid, run_id, timeout=120)
     (note,) = [one for one in notes(client, run_id) if one.startswith(evolve.ROUND_RESULT)]
     assert note.startswith(
-        f"K-evrim round 1 of Tries: Coder on Local went on ({len(GOOD)}); the recipe goes on from "
+        f"Evolve round 1 of Tries: Coder on Local went on ({len(GOOD)}); the recipe goes on from "
         "its work. KOLONİ on its work: related tests passed: 2; 1 file, +4 −0. "
     ), note
     assert (

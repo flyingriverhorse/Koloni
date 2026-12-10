@@ -922,7 +922,7 @@ def test_a_forging_name_is_a_stand_in_on_the_card_the_row_and_the_round_note(
         notes_ = "\n".join(
             one
             for one in session.scalars(select(BoardPost.content).where(BoardPost.koloni))
-            if one.startswith("K-evrim round ")  # (the round's note: this slice's sentences)
+            if one.startswith("Evolve round ")  # (the round's note: this slice's sentences)
         )
     said = results(snap)
     assert "KOLONİ's pick: candidate 1, because it has the highest score" in said, said
@@ -1084,7 +1084,7 @@ def test_a_stand_in_names_one_agent_across_an_evolves_rounds(make_client, wait_r
         (note,) = [
             one
             for one in session.scalars(select(BoardPost.content).where(BoardPost.koloni))
-            if one.startswith("K-evrim round 2")
+            if one.startswith("Evolve round 2")
         ]
     assert "candidate 2's work stays" in note and "candidate 4 on Local (3)" in note, note
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 40
