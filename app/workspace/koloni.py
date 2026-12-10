@@ -125,10 +125,10 @@ def write(root: str, name: str, text: str | None) -> None:
     (422) says why it was not."""
     rel = f"{FOLDER}/{name}"
     try:
-        target = project_files._where(Path(root).resolve(), rel)
         # (No read of it by this server is open meanwhile: `_replace`'s tries are for another
-        # program's - an editor's, a virus scan's.)
-        with project_files.held(target):
+        # program's - an editor's, a virus scan's. Every check of it is made under the lock.)
+        with project_files.held(Path(root).resolve() / rel):
+            target = project_files._where(Path(root).resolve(), rel)
             if target.exists() and has_other_names(target):
                 raise Refused(422, "it is another name of a file elsewhere")
             WROTE[(str(Path(root).resolve()), rel)] = (
