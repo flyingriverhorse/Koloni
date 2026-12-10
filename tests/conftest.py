@@ -279,6 +279,7 @@ REVIEW_ON = {
     "test_look_where_scenarios",
     "test_before_gates_scenarios",
     "test_checks_passes_scenarios",
+    "test_candidates_review",
 }
 # S7: a failing run is run again alone and on the old code, and a pass is held to the last green
 # state - in a test, runs of the scripted executor more. On only where tested.

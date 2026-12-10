@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app.agent import candidates_judged as judged
+from app.agent import candidates_review
 from app.checked import proof
 from app.checked.proof import Row
 from app.db.models import FileChange, Question, Run
@@ -148,6 +149,7 @@ def card(
     models = {name: one.get("model") for name, one in held.items()}
     evidence = {name: one.get("evidence") for name, one in held.items()}
     ranks, because = judged.ranks(verdict, here, level)
+    cands = candidates_review.marked(state, here, cands)  # (a HOLD before the pick: a demotion)
     ranked, chosen = candidates.order(cands, ranks), candidates.pick(cands, ranks, because)
     # (The Judge's words after KOLONİ's pick: its own sentence, quoted - or why it was not had.)
     words = judged.said(verdict, dict(zip(here, (one.name for one in cands), strict=True)))
@@ -203,7 +205,9 @@ def card(
     won, agent = cands[chosen[0]].name, here[chosen[0]]
     # (The Judge's two orders, where its word made the pick: `candidates_judged.alone`.)
     alone = judged.alone(verdict, agent, bool(because) and because in chosen[1])
-    if full and not moved and (alone or candidates.silent(cands, chosen[0])):
+    # (The Reviewer's one requirement: its candidate looked at and MERGE, or "No review: …".)
+    cleared = candidates_review.cleared(runner, run_id, state, step, agent)
+    if full and not moved and (alone or candidates.silent(cands, chosen[0])) and cleared:
         # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
         decided = (agent, verdict["why"], verdict["model"]) if alone and verdict else None
         _pending(runner)[run_id] = (won, step.name, chosen[1], decided)

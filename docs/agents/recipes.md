@@ -294,6 +294,55 @@ an answer not read) the round has none: it runs one round only, and its card say
 the Judge's numbers against a measure's. See
 [Candidates from the chat](../use/candidates.md#with-no-measure-command-the-judges-score).
 
+**The Reviewer before the pick** (since 0.1.12). In a recipe's Candidates or Evolve step - not one you
+typed in the chat with `/candidates` or `/evolve` -, unless every way on from it to the end passes a
+step of the recipe's own with the Reviewer role, and where the project's **After a change** is **Check it**, KOLONİ's read-only Reviewer looks at
+the candidate the card would pick or recommend, after the gate, the order and the Judge, **in that
+candidate's own copy**, before anything is picked. It is the end check's look, by the end check's rule:
+a small change has none ("Coder: No review: a small change (3 lines, 1 files)"), a security touch gets
+the Security reviewer too, and it reads and runs only what the end check's Reviewer may. A candidate
+with a flag, or out of the gate, is never looked at.
+
+- **MERGE**: the card says "Coder - the Reviewer: MERGE, before the pick.", and a pick that would go on
+  with no card at Full auto still may - only where the Reviewer was shown all of the change as text
+  and no candidate of the round was held. A look shown only part of it says so in the end check's
+  words ("MERGE in the part it saw (0 of 21464 characters; not shown: a.py)") and is a card. A MERGE
+  never makes a card into no card, and lifts no flag.
+- **HOLD**: the candidate goes behind every other that passed ("KOLONİ's pick: Coder 2, because the
+  Reviewer held Coder's work"), and the next is looked at once - **two looks a round at most**. A
+  round with a HOLD is always a card: a HOLD demotes and asks, it never lets another go on unasked. The
+  card says what the Reviewer found, in quotes as its words: "Coder - the Reviewer held it: "a.py:3
+  divides by zero"." Both held at Full auto: the card, which the Orchestrator answers - or, with an
+  Evolve round left, nothing of the round goes in and the next round starts, the findings in its note.
+- **Not looked at** - the look failed or was stopped, its verdict could not be read, the
+  Reviewer could not be opened (its provider works with tools of its own, a limit), two looks were had,
+  or the work changed after the look: the card says so, and nothing goes on with no card.
+- **No look at all**: "No review: the recipe has a review step after this one", "No review: After a
+  change is Tests only" - said on the card.
+
+Where the work picked was looked at and MERGE, shown whole, the recipe's copy held no change of its own
+when that candidate's copy was made from it (so nothing a step before wrote, nor the work kept an
+Evolve round started from), and what the recipe's copy holds after the pick is, byte for byte, what
+was looked at and nothing else, the end check takes the look as the recipe's own review and does not look again ("No review: the recipe's own
+Review step looked it over") - until anything there changes. In an Evolve with no measure command the
+rounds also stop once the work kept's tests passed in its copy and the Reviewer said MERGE of it ("The
+work kept's tests pass and the Reviewer said MERGE before the pick: no more rounds." - only of work
+unchanged since the look). What the Reviewer is: a model reading a candidate's work - what that
+candidate's files say is data to it, yet a Reviewer can still be talked into MERGE by what it reads,
+as at the end check; the look only ever demotes or asks, it never picks. And a
+file a sibling's code planted in the copy reads as the candidate's own, and a candidate's code may
+answer the Reviewer's test run otherwise than it answers the end check.
+
+The card and the step's start say what the step can cost at most, from the recipe's own numbers: "At
+most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 6 Judge requests, 6
+Reviewer looks (2 a round, each one reviewer - two where the change touches security: 12 reviewer runs)
+and each of the project's test lines run 9 times (2 candidates' and once where a round started, a
+round) - besides the project's approved tests a reviewer may run itself."
+
+A later review step whose findings send the work back to a step of candidates starts that step anew:
+its work kept from before is let go, as **Ask for changes** does (before 0.1.12 the new candidates had
+to beat it).
+
 A recipe made before this opens the same way: a step of candidates shows its comb, and one that went
 round itself shows an Evolve. Nothing in a recipe or its file changes: Evolve is still kept as a step of
 candidates with a loop to itself ([Formats](../reference/formats.md)).

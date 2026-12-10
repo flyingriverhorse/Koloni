@@ -1041,6 +1041,20 @@ also what does not fit in the diff the Reviewer is shown.
   that were failing before this turn: said, not sent back, they hold no look back), a turn
   over its token limit, or a recipe whose own Review step looked already - rounds never stack.
   A recipe without a Review step gets this review at its end.
+- **Before a pick** (since 0.1.12): in a recipe's Candidates or Evolve step the Reviewer looks at the
+  candidate the card would pick, in that candidate's own copy, before the pick
+  ([Recipes and candidates](../agents/recipes.md#candidates)). Checked says which candidate it looked
+  at and that it was before the pick, in this section's form: "Review before the pick, of Coder's
+  work: Reviewer (Local · gpt-luna) - HOLD, 1 findings, 1 blocking", then its findings as its quoted
+  words ("Coder - the Reviewer held it: "a.py:3 divides by zero"."), all held back where any reads
+  like orders; one that did not count says why ("… - not counted, its verdict could not be read").
+  Where it was shown the whole change, the work picked is byte for byte what it looked at, and the
+  recipe's copy held nothing else - neither when the candidate began nor after the pick -, this look
+  is the recipe's review: "No review: the recipe's own Review step looked it over". Anything
+  else - another candidate picked, a file changed after the look, a step before that changed
+  something, an Evolve round started from the work kept, a change it was shown only part of ("…
+  MERGE, no findings in the part it saw (0 of 21464 characters; not shown: a.py)") - and this review
+  looks as always.
 
 ### Documents read against your request
 

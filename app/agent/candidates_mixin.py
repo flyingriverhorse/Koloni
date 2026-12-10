@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import ColumnElement, and_, select
 
-from app.agent import candidates_judged, candidates_pick, proof_mixin
+from app.agent import candidates_judged, candidates_pick, candidates_review, proof_mixin
 from app.agent.cards import _role_asked
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.merge import _few
@@ -229,14 +229,17 @@ class CandidatesMixin:
         gate, order and pick (`candidates_pick.card`); None: none passed, and the step goes on
         unpicked. Its names are kept for the word (`_pick_names`). Built again and again to the
         same card: it keeps nothing it reads; its one option `JUDGE_DUE` while the Judge is due
-        for the round (`_judge_now`, then built again)."""
-        return candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
+        for the round (`_judge_now`, then built again) - or a look of the Reviewer's is due
+        before the pick (`candidates_review.after`)."""
+        made = candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
+        return candidates_review.after(self, run_id, step, state, full, made)
 
     def _picked_rows(self: "AgentRunner", run_id: str, drop: bool = False) -> list:
         """The turn's Checked rows of a pick KOLONİ made with no card (`candidates_pick`); let go
         with the turn (`drop`), with its Evolve bases (`candidates_judged.remember`)."""
         if drop:
             candidates_judged.forget(self, run_id)
+            candidates_review.forget(self, run_id)
         return candidates_pick.checked_rows(self, run_id, drop)
 
     def _none_picked(self: "AgentRunner", child: Ctx) -> str:
@@ -333,6 +336,7 @@ class CandidatesMixin:
                         evidence,
                         by,
                         judge,
+                        candidates_review.for_note(self, states),
                     ),
                     koloni=True,
                 )
@@ -381,6 +385,7 @@ class CandidatesMixin:
             copies.remove(self.settings.runtime_root, copy.name)
         self._release(winner)
         self._set_agent(ctx.cid, winner, copy={"state": "parent"})
+        candidates_review.counted(self, ctx, winner, left, was)  # (as the recipe's review)
         note()
         return NOT_BROUGHT.format(name=name[winner], files=_few(left)) if left else ""
 
@@ -995,9 +1000,11 @@ class CandidatesMixin:
         )
 
     async def _judge_now(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
-        """The Judge asked for a pick's card that waits on it (`candidates_judged.now`); whether
-        the chat is at Full auto now - read again after the wait, as the card is built again."""
+        """The Judge asked for a pick's card that waits on it (`candidates_judged.now`), or the
+        Reviewer's look before the pick (`candidates_review.now`); whether the chat is at Full auto
+        now - read again after the wait, as the card is built again."""
         await candidates_judged.now(self, ctx, child)
+        await candidates_review.now(self, ctx, child)
         return self._full_auto(ctx)
 
     async def _pick_taken(

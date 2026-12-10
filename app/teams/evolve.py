@@ -123,6 +123,7 @@ def lessons(
     evidence: dict[str, candidates.Evidence | None] | None = None,
     by: dict[str, str | None] | None = None,
     judge: dict | None = None,
+    looked: str = "",
 ) -> str:
     """KOLONİ's note of a round of candidates, for those after it.
     It says whose work went on and how it scored, and each other candidate's score and the first
@@ -142,7 +143,9 @@ def lessons(
     (`Judged.misses`: read strictly, masked, cut) - said after the head as its words, each quoted,
     all held back where one reads like orders, or where KOLONİ noted orders in what the Judge read
     (`noted`; `MISSING_HELD`: the Judge read candidates' text, and may echo it) - `missing` None:
-    the work kept was not read in this round's request, and nothing is said of it; None: not."""
+    the work kept was not read in this round's request, and nothing is said of it; None: not.
+    `looked`: what the Reviewer said before the pick of those it looked at - its findings quoted
+    and scanned by `judge_missing`'s reader (`candidates_review.lines`) - after the head."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
@@ -203,6 +206,7 @@ def lessons(
             else judge_missing(judge["missing"])
         )
         head += JUDGE_SCORED.format(which=which) + held_back
+    head += looked
     return (
         f"{head}{told(picked, ' KOLONİ on its work: {words}.') if kept is None else ''} Lessons, "
         "in each one's own words:"
@@ -215,15 +219,18 @@ def lessons(
     )
 
 
-def judge_missing(missing: list[str]) -> str:
+def judge_missing(
+    missing: list[str], said: str = MISSING, held: str = MISSING_HELD, none: str = MISSING_NONE
+) -> str:
     """What the Judge found missing, as a round's note says it (`lessons`): each item quoted as
     data; none: `MISSING_NONE`; any that reads like orders - to the agents after it, or to KOLONİ -
-    holds back them all (`MISSING_HELD`), never said in part."""
+    holds back them all (`MISSING_HELD`), never said in part. The Reviewer's findings before a
+    pick are said by the same reader, in their own words (`said`, `held`, `none`)."""
     items = [one for one in missing if isinstance(one, str) and one.strip()]
     # (Every rule, not only an agent's; read together: an order split across two items too.)
     if injection.scan(" ".join(items)):
-        return MISSING_HELD
-    return MISSING.format(items="; ".join(map(as_data, items))) if items else MISSING_NONE
+        return held
+    return said.format(items="; ".join(map(as_data, items))) if items else none
 
 
 def best(scores: dict[str, float | None]) -> list[str]:
