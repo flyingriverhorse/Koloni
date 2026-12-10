@@ -26,6 +26,7 @@ import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { checksDots } from './checksLoop'
 import { checksInWays, footOf } from './checksWays'
+import { ChipBoard } from './chipPlaces'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
 import {
@@ -382,9 +383,11 @@ function focusOf(
   talkEdge: GraphEdge | undefined,
   lightId: string | null,
   shown: GraphNode | undefined,
+  hovered?: GraphEdge,
 ): string | null {
   return (
     talkEdge?.id ??
+    hovered?.id ??
     (lightId && byId.has(lightId) ? lightId : null) ??
     (shown && FOCUSED.has(shown.kind) ? shown.id : null)
   )
@@ -510,6 +513,10 @@ export function CanvasView({
   // K-shared-bagli: a card, or a team's frame, picked: it, its team and its line stay lit - as a talk line does.
   const [light, setLight] = useState<{ id: string; under: string | null } | null>(null)
   const lightId = light?.under === selectedId ? light.id : null
+  // A talk line hovered or focused (its 💬, or the line): it and its two cards are marked, as a talk line picked; and where
+  // each 💬 sits, none over another (`chipPlaces`).
+  const [hover, setHover] = useState<string | null>(null)
+  const chips = useMemo(() => new ChipBoard(), [])
   const selectedNow = useRef(selectedId)
   useEffect(() => {
     selectedNow.current = selectedId
@@ -883,11 +890,13 @@ export function CanvasView({
       stopTeam: async teamId => onStopTeam?.(teamId),
       finishTeam: async teamId => onFinishTeam?.(teamId),
       showTalk: line => setTalk({ line, under: selectedNow.current }),
+      hoverTalk: setHover,
+      chips,
       light: id => setLight({ id, under: selectedNow.current }),
       openMemory: () => onOpenNode?.('memory', ''),
       openTodo: () => onOpenNode?.('backlog', ''),
     }),
-    [onOpenNode, onOpenList, onStopTeam, onFinishTeam],
+    [onOpenNode, onOpenList, onStopTeam, onFinishTeam, chips],
   )
   const selectHere = useCallback(
     (id: string) => {
@@ -1011,7 +1020,13 @@ export function CanvasView({
   // What is lit: the talk line whose words are shown, or the agent selected and its lines; the rest fades (W).
   // (A line of another turn's is not on this one.)
   const talkEdge = talkLine ? graph.edges.find(e => e.id === talkLine) : undefined
-  const focus = focusOf(byId, talkEdge, lightId, shown)
+  const focus = focusOf(
+    byId,
+    talkEdge,
+    lightId,
+    shown,
+    graph.edges.find(e => e.id === hover && e.messages),
+  )
   const { lit, litNodes } = litOf(graph, byId, focus, lightId)
   const faded = (id: string): boolean => {
     const node = byId.get(id)
@@ -1277,6 +1292,8 @@ export function CanvasView({
                 if (!userMoved.current && !centre.current) requestAnimationFrame(fit)
               }}
               onNodesChange={onNodesChange}
+              onEdgeMouseEnter={(_, edge) => setHover(edge.id)}
+              onEdgeMouseLeave={() => setHover(null)}
               onNodeClick={(_, node) => {
                 const source = graph.nodes.find(n => n.id === node.id)
                 // (A frame's header's own buttons do what they do; the frame itself, or a card, lights the two: K-shared-bagli.)

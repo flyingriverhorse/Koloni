@@ -192,7 +192,9 @@ counted. The window icon at the right of its name opens its window. An agent at 
 (where its CLI tells them) and its tier or model: "pytest -q · 12s · ↓ 1.2k tokens · Fast". Where the box is
 narrow, the tier goes first, then the tokens, then the time; what it does is cut last. Its tools, commands and files are in the Inspector and its window (below). Lines show work
 handed to a sub-agent, agents that talked, findings handed on, and an agent waiting for a file another
-holds. **Canvas legend** explains every line and sign.
+holds. **Canvas legend** explains every line and sign. A 💬 count sits on its own line, never on top of
+another; hover it (or tab to it) to see whose it is: its line and the two agents stay, the rest fades, and
+its name says both ends ("Coder and Reviewer talked: 2 messages").
 
 Click an agent that talked and **What *X* said and was told** opens on the right, under the Teams
 button: its messages and findings as a short conversation. Click a line between two agents and the same

@@ -852,7 +852,7 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
       null,
     ])
     expect(
-      screen.getByRole('button', { name: 'Orchestrator ↔ Reviewer: 1 message, the last: Look.' }),
+      screen.getByRole('button', { name: 'Orchestrator and Reviewer talked: 1 message, the last: Look.' }),
     ).toHaveTextContent('💬 1')
     // (The Coder it was handed to is at work on it.)
     expect(look('findings:f1')).toEqual([
@@ -1274,8 +1274,24 @@ test('the user’s (6 Nov): talk between two agents of a team is drawn on an arc
   expect(path.getAttribute('d')).toMatch(/ C /)
   expect(path.getAttribute('marker-start')).toMatch(/^url\(/)
   expect(path.getAttribute('marker-end')).toBeNull()
-  const words = screen.getByRole('button', { name: /^(spec ↔ rev|rev ↔ spec): 2 messages, the last: Yes\.$/ })
+  const words = screen.getByRole('button', {
+    name: /^(spec and rev|rev and spec) talked: 2 messages, the last: Yes\.$/,
+  })
   expect(words).toHaveTextContent('💬 2 messages')
+  // Whose is it (the owner's, 10 Dec): hovered or focused, its line and its two cards stay, the rest fades - and back.
+  const card = (id: string) => document.querySelector(`.react-flow__node[data-id="agent:${id}"]`)!
+  for (const [on, off] of [
+    ['mouseEnter', 'mouseLeave'],
+    ['focus', 'blur'],
+  ] as const) {
+    fireEvent[on](words)
+    await waitFor(() => expect(card('coder')).toHaveClass('canvas-faded'))
+    expect(card('spec')).not.toHaveClass('canvas-faded')
+    expect(card('rev')).not.toHaveClass('canvas-faded')
+    expect(talk).toHaveClass('edge-lit')
+    fireEvent[off](words)
+    await waitFor(() => expect(card('coder')).not.toHaveClass('canvas-faded'))
+  }
   fireEvent.click(words)
   expect(screen.getByRole('region', { name: 'What was said' })).toHaveTextContent('Is 0 right for []?')
 })
