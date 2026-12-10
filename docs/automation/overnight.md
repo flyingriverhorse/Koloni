@@ -140,7 +140,10 @@ every job:
   where the task asks for a push or a pull request, ask for it with the git tool: KOLONİ pushes
   the branch itself where KOLONİ's judge finds your own words asked for it. A CLI's instructions say the same. Only the files git tracks are in the
   worktree; what git ignores (`.env`, data, build output) is read in the project.
-- **Its git:** `git status`, `diff`, `log`, `add` and `commit` on its own branch run without a card. Its
+- **Its git:** `git status`, `diff` (its whitespace check `git diff --check` too), `log`, `add` and
+  `commit` on its own branch run without a card - a commit with the name and e-mail it is made with
+  given on the line, `git -c user.name=… -c user.email=… commit`, too (those two keys alone, a plain
+  name and address; any other `-c` is asked). Its
   own `git push` in a shell is refused ("not with git push: where the task asks for a push or a pull
   request, the Orchestrator asks for it with its git tool …") - no card, nothing parked. What reaches
   the rest of your repository (switching branches, reset, stash, fetch, config) is parked for you as

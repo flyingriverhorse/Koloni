@@ -8,6 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Away**: a job's own `git diff --check`, and its commit with the name and e-mail given on the line (`git -c user.name=… -c user.email=… commit`), run without a card on its own branch - before, both were parked; any other `-c`, and `--check` anywhere but `diff`, is still asked ([docs](automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
 - **Away**: a parked command's reason says what it is - "Shared git: your own repository", "A place built when it runs", "The CLI asked to leave its sandbox" - not "Another reason" ([docs](automation/overnight.md#waiting-for-you)).
 
 ### Security

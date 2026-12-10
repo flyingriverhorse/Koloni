@@ -1924,6 +1924,7 @@ _OWN_FLAGS: dict[str, tuple[frozenset[str], frozenset[str], tuple[str, ...]]] = 
     "diff": (
         frozenset(
             {
+                "--check",  # (whitespace errors, said; with `--output` it would write: not listed)
                 "--stat",
                 "--name-only",
                 "--name-status",
@@ -2041,6 +2042,13 @@ _OWN_FLAGS: dict[str, tuple[frozenset[str], frozenset[str], tuple[str, ...]]] = 
 }
 # Options before the subcommand that change nothing of where git works or what it runs.
 _GLOBAL_OWN = frozenset({"--no-pager", "--literal-pathspecs", "--no-optional-locks"})
+# ...and before `commit` alone, the identity it is made with, for that commit (F605: a job's own
+# commit on a machine with none): `-c user.name=<a plain name>`, `-c user.email=<a plain address>`.
+# Never another key (`core.*`, `alias.*`, `credential.*`, `include.*`, hooks, an editor: they run
+# or read something), nor a value with a path, a variable, a `!` or a quote in it.
+_IDENTITY = re.compile(
+    r"(?i:user\.name)=\w[\w .-]{0,63}|(?i:user\.email)=[\w.+-]{1,64}@[\w.-]{1,253}"
+)
 # The one bundle of short options taken (agents write `commit -am`):
 # of commit's, `a` and `q`, each once, `m` last where it is - its value the next word. A letter
 # twice is refused where it is read (`_own_git`).
@@ -2076,6 +2084,11 @@ def _outside(path: str) -> bool:
     return plain.startswith("/") or bool(re.match(r"[A-Za-z]:", plain)) or ".." in plain.split("/")
 
 
+def _identity(before: list[str], at: int) -> bool:
+    """Whether `before[at]` is the value of a `-c` pair before it that sets a commit's identity."""
+    return 0 < at < len(before) and before[at - 1] == "-c" and bool(_IDENTITY.fullmatch(before[at]))
+
+
 def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
     """Whether one git invocation is an agent's own work in its branch's worktree: a subcommand of
     `_OWN_FLAGS` with only its options, each exactly as listed (a value only where listed - the
@@ -2085,6 +2098,8 @@ def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
     only onto `own` - the worktree's own branch - or of paths after `--`."""
     sub, rest = _git_sub(words)
     before = words[1 : len(words) - len(rest) - (1 if sub else 0)]
+    if sub == "commit":  # (`-c <identity>` pairs taken out: `_IDENTITY`)
+        before = [w for at, w in enumerate(before) if not _identity(before, at + (w == "-c"))]
     if not set(before) <= _GLOBAL_OWN:
         return False
     if sub is None:
