@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import literal_column, select
 
-from app.agent import merge
+from app.agent import candidates_plans, merge
 from app.agent.context_mixin import FINDINGS_PROMPT
 from app.agent.ctx import Ctx
 from app.agent.spawn_mixin import BEFORE_THE_WORK, CUT_SHORT, MAX_REVIEW_DIFF
@@ -951,6 +951,8 @@ class ReviewMixin:
             and not (ctx.agent_id in self._try_agents and tool in BROWSER)
         ):  # (the live try's Tester)
             raise ToolError(NOT_FOR_REVIEW.format(tool=tool))
+        if refused := candidates_plans.refuses(self, ctx.agent_id, tool):  # (a plan's candidate)
+            raise ToolError(refused)
 
     async def _review_runs(
         self: "AgentRunner", ctx: Ctx, root: Path, planned: PlannedCommand

@@ -300,10 +300,12 @@ class TalkMixin:
             files = self._files_of(session, ctx)
             # (what run_command's schema says is its most - the app's longest command)
             cap = longest_seconds(session)
-            # (No team's tools for KOLONİ's Reviewer: it reads, `_review_refuses`.)
+            # (No team's tools for KOLONİ's Reviewer, nor a plan's candidate: they read,
+            # `_review_refuses`.)
             between = (
                 []
                 if ctx.agent_id in (self._read_only_agents)
+                or ctx.agent_id in self.__dict__.get("_plan_writers", ())
                 else team_requests.schemas(self, session, ctx)
             )
             apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)

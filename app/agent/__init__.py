@@ -66,7 +66,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
-from app.agent import candidates_pick
+from app.agent import candidates_pick, candidates_plans
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -1773,13 +1773,13 @@ class AgentRunner(
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
-            if t.planning or t.root is None or t.job:
+            if t.planning or t.root is None or t.job or candidates_plans.of(self, run_id):
                 # No MCP server's tool either: such a tool may change anything (`_mcp`), and
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
                 self._set_agent(cid, ctx.agent_id, mcp=[])
             if (
-                t.planning
+                (t.planning or candidates_plans.of(self, run_id))
                 and getattr(t.model, "native", False)
                 and not (getattr(t.model, "asks", False) or getattr(t.model, "reads", False))
             ):
@@ -1950,7 +1950,7 @@ class AgentRunner(
     ) -> tuple[Role | None, list[str], str, bool]:
         """The lead's role, its tools and instructions in this turn, and whether it plans."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
-        lead_tools = list(lead.tools if lead else ALL_TOOLS)
+        lead_tools = candidates_plans.lead_tools(run, list(lead.tools if lead else ALL_TOOLS))
         if project is None:  # a plain chat: what needs no folder, and so for all under it
             lead_tools = [tool for tool in lead_tools if tool in PLAIN_TOOLS]
         elif not app_settings(session).notify_desktop:
@@ -7759,7 +7759,7 @@ class AgentRunner(
                 continue
             held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
             ids: list[str] = []
-            if full and len(ask[1]) == 1:
+            if full and len(ask[1]) == 1 and not candidates_plans.users_only(self, child.run_id):
                 # (KOLONİ's one word on a failed step or a scored pick, `_on_row` - no card.)
                 word = ask[1][0]
                 went += FULL_AUTO_STEP.format(card=ask[0], word=word)

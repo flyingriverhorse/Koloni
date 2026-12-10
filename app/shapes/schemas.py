@@ -547,12 +547,12 @@ RunStatus = Literal[
 class PlanOut(BaseModel):
     text: str
     status: Literal["proposed", "approved", "rejected"]
-    # The model that wrote it, as it said; and whether it was the team's strongest one
-    # (otherwise the conversation's own).
+    # The model that wrote it, as it said; whether it was the team's strongest (else the chat's).
     model_id: str | None
     strongest: bool
     # Why the user turned it down, in their words; None where they gave no reason.
     why: str | None = None
+    picked: str | None = None  # the candidate whose plan the user picked (`candidates_plans`)
 
 
 class PoDropped(BaseModel):

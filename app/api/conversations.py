@@ -1233,11 +1233,13 @@ def _users_turn(
         spoken=body.spoken.model_dump(exclude_none=True) if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
         # approved plan never plan first - nor a plain chat, with no project to plan in, nor a
-        # message that asked for candidates (their pick is the user's look before the work).
+        # message that asked for candidates: with Plan first on, its candidates write the plans
+        # (`candidates_plans`; not `/evolve`), and the turn's Orchestrator opens them.
         plan_turn=conversation.plan_first and project is not None and body.candidates is None,
     )
     if body.candidates is not None:  # (the turn holds it: `candidates_chat`)
-        run.teams = [candidates_chat.entry(run.id, body.candidates)]
+        plans = conversation.plan_first and body.candidates.kind == "candidates"
+        run.teams = [candidates_chat.entry(run.id, body.candidates, plans)]
     return run, message, None, why
 
 

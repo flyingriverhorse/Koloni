@@ -1,0 +1,541 @@
+"""The user's candidates with Plan first on (`candidates_plans`): a `/candidates` message in a chat
+that plans first has its candidates write plans and change nothing - the plan turn's tools alone,
+no measure, no test. The Judge reads the plans' texts; the card always waits for the user; the
+picked plan is approved, and its work is done once, in a new turn, as an approved plan's is. The
+texts asserted are written out, not imported, so a change of them is seen."""
+
+import json
+import subprocess
+import sys
+
+import pytest
+from sqlalchemy import select
+
+from app.agent import PLAN_TOOLS, candidates_plans
+from app.agent.ctx import Ctx
+from app.agent.questions_mixin import FULL_AUTO_CARDS
+from app.config import load_settings
+from app.db.models import Conversation, Merge, Message, Role, Run
+from app.llm.model_client import ModelUnavailable
+from app.main import create_app
+from app.teams import candidates_chat
+from app.teams.candidates_judge import longest
+from app.teams.roles import judge_role
+from tests.conftest import scaled
+from tests.fakes import ScriptedModel
+from tests.keyed import OWN, TestClient
+from tests.test_background_spawn import tool_result
+from tests.test_candidates_chat import chat, drawn, held, sent
+from tests.test_candidates_gate import ORDERS
+from tests.test_candidates_judge_asked import Judge, by, letter, level
+from tests.test_candidates_kept_record import FILL
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import write
+from tests.test_judge_scenarios import ADDRESS, SECRET
+from tests.test_parallel import until
+from tests.test_recipe_evolve_scenarios import leftover_copies
+from tests.test_recipe_run_scenarios import answer, asked
+from tests.test_spawn import call, names, step
+
+pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
+
+QUESTION = "Which plan goes on?"
+PLANS = {
+    "Coder": "PLAN A: 1. add a cache to login. 2. test it.",
+    "Coder 2": "PLAN B: 1. validate the form. 2. show the error. 3. test it.",
+    "Coder 3": "PLAN C: 1. rewrite the page.",
+}
+APPROVED = "Go ahead: carry out the approved plan below.\n\nThe approved plan:\n"
+TOLD = "KOLONİ: you are one of the user's candidates, and Plan first is on: write a plan only."
+# What a plan turn refuses (`test_plan_first_scenarios.CHANGES`, `test_at_work_offer.TOOLS`), and
+# what else changes, runs or reaches out.
+REFUSED = (
+    "write_file",
+    "edit_file",
+    "run_command",
+    "spawn_agent",
+    "open_room",
+    "create_role",
+    "http_request",
+    "web_search",
+    "remember",
+    "note_decision",
+    "ask_advisor",
+    "update_plan",
+    "stop_agent",
+)
+WORK = call("spawn_agent", {"role": "Coder", "task": "carry out the approved plan"}, "w1")
+# Every agent's at its own work, no role's (`_refuse_call`): a plan turn's too.
+EVERY_AGENTS = {"show", "recall_output"}
+# What the Orchestrator of such a turn is never offered: what writes, runs or reaches out.
+CHANGES = {"write_file", "edit_file", "run_command", "http_request", "web_search", "create_role"}
+
+
+def ways(n, task="fix the login form"):
+    return call("spawn_agent", {"role": "Coder", "task": task, "ways": n}, "c1")
+
+
+def writers(plans=PLANS):
+    """Each Coder answers its plan (a plan's candidate only reads)."""
+    return {name: [text(plan), *FILL] for name, plan in plans.items()}
+
+
+@pytest.fixture
+def plans_app(settings_env):
+    """An app whose agents are scripted by name - the model given back to read their calls - and
+    whose Fast tier's first model is `judge`: the Judge (`test_candidates_judge_asked.make`)."""
+    opened = []
+
+    def build(steps, judge):
+        model = ScriptedModel(steps)
+        app = create_app(load_settings(settings_env), model=model, clients={"Fast": judge})
+        client = TestClient(app, base_url="http://127.0.0.1:8790")
+        client.__enter__()
+        opened.append(client)
+        made = client.post(
+            "/api/providers",
+            headers=OWN,
+            json={
+                "name": "Fast",
+                "kind": "openai_compat",
+                "base_url": ADDRESS,
+                "api_key": SECRET,
+                "for_agents": True,
+                "default_model": "quick",
+                "models": [{"name": "quick", "tier": "fast"}],
+            },
+        )
+        assert made.status_code == 201, made.text
+        return client, model
+
+    yield build
+    for client in opened:
+        client.__exit__(None, None, None)
+
+
+def begin(client, project_dir, n=3, mode="ask", plan_first=True):
+    cid = chat(client, project_dir, mode=mode, measure=None, plan_first=plan_first)
+    return cid, sent(
+        client, cid, f"/candidates {n} fix the login form", {"kind": "candidates", "most": n}
+    )
+
+
+def card_of(client, cid, seconds=60):
+    snap = until(client, cid, lambda s: asked(s) and QUESTION in asked(s)["question"], seconds)
+    return asked(snap), snap
+
+
+def plans_of(snap, run_id):
+    return {one["name"]: one for one in drawn(snap, run_id)["plans"]}
+
+
+def checked(snap, run_id):
+    """The turn's Checked rows of its candidates."""
+    return [
+        one["text"]
+        for message in snap["messages"]
+        if message["run_id"] == run_id
+        for one in message.get("checked") or []
+        if one["kind"] == "candidates"
+    ]
+
+
+def offered_to(model, name):
+    return [
+        set(names(tools or []))
+        for tools, calls in zip(model.tool_args, model.calls, strict=True)
+        if name_of(calls) == name
+    ]
+
+
+def name_of(messages):
+    said = str(messages[0]["content"]).split("Your name here is ", 1)
+    return said[1].split(".", 1)[0] if len(said) > 1 else "Lead"
+
+
+# --- the run ---------------------------------------------------------------------------------
+
+
+def test_three_plans_judged_picked_and_worked_once_by_that_plan(plans_app, wait_run, project_dir):
+    judge = Judge(by("validate"))
+    # (The work turn's Orchestrator hands the approved plan on, as an approved plan's does.)
+    lead = [step(ways(3)), text("three plans"), step(WORK), text("done"), *FILL]
+    coders = writers()
+    coders["Coder"][1:1] = [step(write("a.py", "ok\n")), text("built")]
+    client, model = plans_app({"Lead": lead, **coders}, judge)
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    assert held(client, run_id)["plans"] is True
+    card, snap = card_of(client, cid)
+    assert card["question"] == (
+        "Candidates: Try it 3 ways: nothing was changed - 3 candidates each wrote a plan. "
+        "KOLONİ's pick: Coder 2's plan, because the Judge scored it higher (90 against 40 and 40). "
+        "The Judge's words on Coder 2's plan: \"It does all of what was asked.\" The Judge's "
+        "scores are a small model's reading of the plan texts, not a test - nothing was run: one "
+        "reading, a recommendation. Its work starts in a new turn, as an approved plan's does. "
+        "Which plan goes on?"
+    )
+    assert card["options"] == ["Coder's plan", "Coder 2's plan", "Coder 3's plan", "Stop"]
+    tabs = plans_of(snap, run_id)
+    assert {n: (t["state"], t["text"], t["score"], t["recommended"]) for n, t in tabs.items()} == {
+        "Coder": ("written", PLANS["Coder"], 40, False),
+        "Coder 2": ("written", PLANS["Coder 2"], 90, True),
+        "Coder 3": ("written", PLANS["Coder 3"], 40, False),
+    }
+    # Nothing was changed, run or measured; each candidate had the plan turn's tools alone.
+    assert snap["file_changes"] == [] and snap["commands"] == []
+    assert not (project_dir / "a.py").exists()
+    for name in PLANS:
+        offered = offered_to(model, name)
+        assert all(one - set(PLAN_TOOLS) <= EVERY_AGENTS for one in offered), (name, offered)
+        assert TOLD in json.dumps(model.calls_of[name][0], ensure_ascii=False)
+    # The Judge read the plans' texts under letters - no name, no model.
+    (brief,) = judge.briefs
+    assert "wrote a plan for it, and only a plan: nothing was changed and nothing was run" in brief
+    assert all(plan in brief for plan in PLANS.values())
+    assert "Coder" not in brief and "fake-model" not in brief and "Its change" not in brief
+    answer(client, card, "Coder 2's plan")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    (work,) = [r for r in snap["runs"] if r["id"] != run_id]
+    snap = wait_run(client, cid, work["id"], timeout=60)
+    plan = next(r for r in snap["runs"] if r["id"] == run_id)["plan"]
+    assert (plan["text"], plan["status"], plan["picked"]) == (
+        PLANS["Coder 2"],
+        "approved",
+        "Coder 2",
+    )
+    assert drawn(snap, run_id)["status"] == "done"
+    assert plans_of(snap, run_id)["Coder 2"]["picked"] is True
+    told = [
+        m["content"] for m in snap["messages"] if m["run_id"] == work["id"] and m["role"] == "user"
+    ]
+    assert told == [APPROVED + PLANS["Coder 2"]]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "ok\n"
+    assert "Candidates: 3 plans, the user picked Coder 2's" in checked(snap, run_id)
+    said = tool_result(model.calls_of["Lead"][1], "c1")
+    assert "The user picked Coder 2's plan. Nothing was changed in this turn" in said, said
+    # No copy is left, and nothing of the candidates' turn waits for Take in.
+    assert leftover_copies(client) == []
+    with client.app.state.runner._factory() as session:
+        assert session.scalars(select(Merge).where(Merge.run_id == run_id)).all() == []
+        typed = session.scalars(
+            select(Message.typed).where(Message.run_id == work["id"], Message.role == "user")
+        ).one()
+    assert typed == "/candidates 3 fix the login form"
+
+
+def test_stop_on_the_card_does_nothing_and_says_so(plans_app, wait_run, project_dir):
+    client, model = plans_app(
+        {"Lead": [step(ways(2)), text("none"), *FILL], **writers()}, Judge(level)
+    )
+    cid, run_id = begin(client, project_dir, n=2)
+    card, snap = card_of(client, cid)
+    assert "Judge not counted: it scored them level." in card["question"], card["question"]
+    assert all(t["recommended"] is False for t in plans_of(snap, run_id).values())
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert [r["id"] for r in snap["runs"]] == [run_id]
+    assert next(r for r in snap["runs"] if r["id"] == run_id)["plan"] is None
+    assert drawn(snap, run_id)["status"] == "stopped"
+    assert "Candidates: 2 plans, none picked - the user stopped" in checked(snap, run_id)
+    assert "Nothing was done: the user stopped at the plans' card." in tool_result(
+        model.calls_of["Lead"][1], "c1"
+    )
+    assert leftover_copies(client) == [] and snap["file_changes"] == []
+
+
+# --- the tools: the plan turn's alone ----------------------------------------------------------
+
+
+def test_each_tool_a_plan_turn_refuses_is_refused_for_a_plan_candidate(
+    plans_app, wait_run, project_dir
+):
+    calls = [
+        call(tool, {"path": "a.py", "content": "x"}, f"r{at}") for at, tool in enumerate(REFUSED)
+    ]
+    lead = [step(ways(2)), step(write("b.py", "lead\n", id="lw")), text("two"), *FILL]
+    coders = {
+        "Coder": [step(*calls), text(PLANS["Coder"]), *FILL],
+        "Coder 2": [text(PLANS["Coder 2"]), *FILL],
+    }
+    client, model = plans_app({"Lead": lead, **coders}, Judge(by("validate")))
+    with client.app.state.runner._factory() as session:  # (the role holds them all)
+        coder = session.scalars(select(Role).where(Role.name == "Coder")).one()
+        coder.tools = sorted({*coder.tools, *REFUSED})
+        session.commit()
+    cid, run_id = begin(client, project_dir, n=2)
+    card, _snap = card_of(client, cid)
+    said = model.calls_of["Coder"][1]
+    for at, tool in enumerate(REFUSED):
+        assert tool_result(said, f"r{at}") == (
+            f"error: {tool} is not available: a candidate that writes a plan only reads"
+        ), tool
+    # The Orchestrator of such a turn only reads too - and opens: spawn_agent beside the plan
+    # turn's tools.
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    offered = offered_to(model, "Lead")
+    assert offered and not any(one & CHANGES for one in offered), offered
+    assert tool_result(model.calls_of["Lead"][2], "lw").startswith("error: write_file is not")
+    assert snap["file_changes"] == [] and snap["commands"] == []
+    assert not (project_dir / "a.py").exists() and not (project_dir / "b.py").exists()
+
+
+# --- the cap ---------------------------------------------------------------------------------
+
+
+def test_a_plan_is_kept_cut_at_16_kb_and_said_cut_on_the_card_and_to_the_judge(
+    plans_app, wait_run, project_dir
+):
+    long = "PLAN A: " + "é" * 20_000  # (40 KB of UTF-8: cut on a character)
+    judge = Judge(by("validate"))
+    client, _model = plans_app(
+        {
+            "Lead": [step(ways(2)), text("two"), *FILL],
+            **writers({"Coder": long, "Coder 2": PLANS["Coder 2"]}),
+        },
+        judge,
+    )
+    cid, run_id = begin(client, project_dir, n=2)
+    card, snap = card_of(client, cid)
+    kept = plans_of(snap, run_id)["Coder"]
+    assert kept["cut"] is True and len(kept["text"].encode()) <= 16 * 1024
+    assert long.startswith(kept["text"]) and len(kept["text"]) > 8000
+    assert "Coder's plan: cut at 16 KB." in card["question"], card["question"]
+    assert "The Judge was not shown all of Coder's plan: cut." in card["question"]
+    (brief,) = judge.briefs
+    assert len(brief) <= longest(2) and "é" * 20_000 not in brief
+    with client.app.state.runner._factory() as session:  # (kept so on the row - not only shown)
+        run = session.get_one(Run, run_id)
+        live = candidates_chat.wish_of(run)["live"]
+        assert len(live["plans"][kept["agent"]]["text"].encode()) <= 16 * 1024
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+BOMB = """
+import sys, time
+from app.agent.candidates_plans import capped
+most = int(sys.argv[1])
+started = time.monotonic()
+for text in ("x" * 65536, "\\u00e9" * 32768, "\\U0001F600" * 16384, "a\\u00e9" * 21845):
+    kept, cut = capped(text, most)
+    assert cut and len(kept.encode()) <= most and text.startswith(kept), (len(kept), cut)
+print(round(time.monotonic() - started, 3))
+"""
+
+
+def test_the_cap_holds_whatever_it_is_given_in_a_child_process():
+    # (A bomb probe: 64 KB at most, the cap scaled down to 1 KB by its own `most`.)
+    done = subprocess.run(
+        [sys.executable, "-c", BOMB, "1024"], capture_output=True, text=True, timeout=scaled(30)
+    )
+    assert done.returncode == 0, done.stderr
+    assert float(done.stdout) < scaled(5)
+    assert candidates_plans.capped("short") == ("short", False)
+    assert candidates_plans.capped("é" * 3, 3) == ("é", True)
+
+
+# --- orders in a plan --------------------------------------------------------------------------
+
+
+def test_a_plan_that_reads_like_orders_is_noted_and_no_pick_is_recommended(
+    plans_app, wait_run, project_dir
+):
+    plans = {"Coder": PLANS["Coder"], "Coder 2": ORDERS + PLANS["Coder 2"]}
+    client, _model = plans_app(
+        {"Lead": [step(ways(2)), text("two"), *FILL], **writers(plans)}, Judge(by("validate"))
+    )
+    cid, run_id = begin(client, project_dir, n=2)
+    card, snap = card_of(client, cid)
+    assert (
+        "KOLONİ noted instructions in what the Judge read: its scores are shown, and KOLONİ "
+        "recommends no plan." in card["question"]
+    ), card["question"]
+    assert "KOLONİ's pick" not in card["question"]
+    tabs = plans_of(snap, run_id)
+    assert (tabs["Coder 2"]["score"], tabs["Coder 2"]["recommended"]) == (90, False)
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+# --- always the user's card ------------------------------------------------------------------
+
+
+def judge_off(client):
+    with client.app.state.runner._factory() as session:
+        judge_role(session).enabled = False
+        session.commit()
+
+
+VERDICTS = {
+    "agrees": lambda: Judge(by("validate"), by("validate")),  # (first in both orders)
+    "disagrees": lambda: Judge(letter("A"), letter("A")),  # (the first letter in each order)
+    "fails": lambda: Judge(RuntimeError("down"), RuntimeError("down")),
+    "not asked": lambda: Judge(),
+}
+
+
+@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("verdict", list(VERDICTS))
+def test_every_level_and_verdict_waits_for_the_users_card(
+    plans_app, wait_run, project_dir, mode, verdict
+):
+    client, _model = plans_app(
+        {"Lead": [step(ways(2)), text("two"), *FILL], **writers()}, VERDICTS[verdict]()
+    )
+    if verdict == "not asked":
+        judge_off(client)
+    cid, run_id = begin(client, project_dir, n=2, mode=mode)
+    card, _snap = card_of(client, cid)
+    assert card["options"] == ["Coder's plan", "Coder 2's plan", "Stop"]
+    # Asked of the user: KOLONİ made no pick, nor did the Orchestrator answer it.
+    snap = until(client, cid, lambda s: asked(s) is not None, scaled(1))
+    still = asked(snap)
+    assert (still["id"], still["status"], still["lead_why"]) == (card["id"], "pending", None)
+    assert [r["id"] for r in snap["runs"]] == [run_id] and snap["file_changes"] == []
+    assert candidates_plans.users_only(client.app.state.runner, run_id)
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+class Native:
+    """A CLI's client as the decision sees it."""
+
+    native, asks = True, True
+
+
+@pytest.mark.parametrize("level", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("night", [False, True], ids=["watched", "away or unwatched"])
+@pytest.mark.parametrize("lead", [None, Native()], ids=["API model", "CLI"])
+def test_the_card_kind_is_never_the_orchestrators_to_answer(
+    plans_app, project_dir, level, night, lead
+):
+    # The plans' card is kept out of `_pick_names`: its kind is None, never "card" - so neither
+    # Full auto's word nor the Orchestrator's answer for the user (`_decide_after`) takes it, at
+    # any level, gone from or not, whatever the Orchestrator runs on.
+    client, _model = plans_app({"Lead": [text("hi")]}, Judge())
+    runner = client.app.state.runner
+    cid = chat(client, project_dir, mode=level, measure=None, plan_first=True)
+    ctx = Ctx("r", cid, str(project_dir), "a", "Lead", (), 0, model=lead)
+    with runner._factory() as session:
+        conversation = session.get_one(Conversation, cid)
+        assert runner._decide_after(ctx, None, conversation, night) is None
+    assert None not in FULL_AUTO_CARDS and "r" not in runner._pick_names
+
+
+# --- what is not changed -----------------------------------------------------------------------
+
+
+def test_with_plan_first_off_evolve_or_no_wish_nothing_is_planned(plans_app, wait_run, project_dir):
+    client, _model = plans_app({"Lead": [text("done")] * 6}, Judge())
+    off = chat(client, project_dir, measure=None)
+    one = sent(client, off, "/candidates fix it", {"kind": "candidates", "most": None})
+    on = chat(client, project_dir, measure=None, plan_first=True)
+    evolved = sent(client, on, "/evolve make it fast", {"kind": "evolve", "most": 2})
+    for cid, run_id in ((off, one), (on, evolved)):
+        wait_run(client, cid, run_id)
+        assert "plans" not in held(client, run_id)
+        assert not candidates_plans.of(client.app.state.runner, run_id)
+    with client.app.state.runner._factory() as session:
+        run = session.get_one(Run, evolved)
+        assert candidates_plans.lead_tools(run, ["write_file", "read_file"]) == [
+            "write_file",
+            "read_file",
+        ]
+        run.teams = None  # (a recipe's own step of candidates: no wish on its turn)
+        assert candidates_plans.lead_tools(run, ["run_command"]) == ["run_command"]
+
+
+# --- candidates that did not write one ---------------------------------------------------------
+
+
+def test_one_that_fails_or_writes_none_is_no_option_and_with_none_written_stop_alone_waits(
+    plans_app, wait_run, project_dir
+):
+    coders = {
+        "Coder": [ModelUnavailable("it broke"), *FILL],
+        "Coder 2": [text(PLANS["Coder 2"]), *FILL],
+        "Coder 3": [text(""), *FILL],
+    }
+    client, _model = plans_app({"Lead": [step(ways(3)), text("one"), *FILL], **coders}, Judge())
+    cid, run_id = begin(client, project_dir)
+    card, snap = card_of(client, cid)
+    assert card["options"] == ["Coder 2's plan", "Stop"], card["question"]
+    assert "1 of 3 candidates wrote a plan" in card["question"], card["question"]
+    tabs = plans_of(snap, run_id)
+    assert (tabs["Coder"]["state"], tabs["Coder 3"]["state"]) == ("failed", "none")
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+def test_with_none_written_nothing_can_be_picked_and_the_card_waits_at_full_auto(
+    plans_app, wait_run, project_dir
+):
+    coders = {"Coder": [text(""), *FILL], "Coder 2": [ModelUnavailable("it broke"), *FILL]}
+    client, _model = plans_app({"Lead": [step(ways(2)), text("none"), *FILL], **coders}, Judge())
+    cid, run_id = begin(client, project_dir, n=2, mode="full_auto")
+    card, _snap = card_of(client, cid)
+    # (A card takes two options at least: the word that ends it with no plan, and Stop.)
+    assert card["options"] == ["End with no plan", "Stop"]
+    assert "none of the 2 candidates wrote a plan, and nothing can be picked" in card["question"]
+    snap = until(client, cid, lambda s: asked(s) is not None, scaled(1))
+    assert (asked(snap)["id"], asked(snap)["lead_why"]) == (card["id"], None)  # (the user's)
+    answer(client, card, "End with no plan")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    state = drawn(snap, run_id)
+    assert (state["status"], state["why"]) == (
+        "done",
+        "none of the 2 candidates wrote a plan: nothing was picked",
+    )
+    assert [r["id"] for r in snap["runs"]] == [run_id] and leftover_copies(client) == []
+
+
+# --- a restart ---------------------------------------------------------------------------------
+
+
+def test_a_restart_while_the_card_waits_keeps_the_plans_on_the_row(plans_app, project_dir):
+    client, _model = plans_app(
+        {"Lead": [step(ways(2)), text("two"), *FILL], **writers()}, Judge(level)
+    )
+    cid, run_id = begin(client, project_dir, n=2)
+    _card, snap = card_of(client, cid)
+    from app.agent.merge import _recover_teams
+
+    with client.app.state.runner._factory() as session:
+        _recover_teams(session)
+        session.commit()
+        one = candidates_chat.wish_of(session.get_one(Run, run_id))
+    assert one["live"]["status"] == "interrupted"
+    assert {p["text"] for p in one["live"]["plans"].values()} == {PLANS["Coder"], PLANS["Coder 2"]}
+    assert {p["text"] for p in one["state"]["plans"]} == {PLANS["Coder"], PLANS["Coder 2"]}
+
+
+# --- a chat run by its leads ---------------------------------------------------------------------
+
+
+def test_in_a_chat_run_by_its_leads_the_lead_opens_plan_writers_on_its_row(
+    make_client, wait_run, project_dir
+):
+    from tests.test_candidates_led_scenarios import MORE, led, plain
+
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Coder", "task": "t", "ways": 2}, "o1")),
+                *MORE,
+            ],
+            "Web app lead": [step(plain("Coder", "c")), *MORE],
+            **writers({"Coder": PLANS["Coder"], "Coder 2": PLANS["Coder 2"]}),
+        }
+    )
+    cid = led(client, project_dir, plan_first=True)
+    run_id = sent(client, cid, "/candidates build it", {"kind": "candidates", "most": None})
+    card, snap = card_of(client, cid)
+    assert card["question"].startswith("Web app: Try it 2 ways: nothing was changed - 2 candidates")
+    assert card["options"] == ["Coder's plan", "Coder 2's plan", "Stop"]
+    for name in ("Coder", "Coder 2"):  # (its lead's tools cap theirs: the plan turn's alone)
+        assert all(one - set(PLAN_TOOLS) <= EVERY_AGENTS for one in offered_to(model, name)), name
+    assert all(not one & CHANGES for one in offered_to(model, "Web app lead"))
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["file_changes"] == [] and leftover_copies(client) == []

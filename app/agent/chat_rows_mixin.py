@@ -431,6 +431,8 @@ class ChatRowsMixin:
                     rounds=rounds, target=candidates_chat.EVOLVE_TARGET
                 )
                 if one["wish"]["kind"] == "evolve"
+                else candidates_chat.PLANS_HOW
+                if one.get("plans")
                 else "/candidates",
                 count=f" = {n}, the user's number" if n else f" = how many, 2 to {most}",
             )

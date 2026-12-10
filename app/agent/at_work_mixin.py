@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
+from app.agent import candidates_plans
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
@@ -578,6 +579,9 @@ class AtWorkMixin:
             self._set_agent(ctx.cid, child.agent_id, status="running", started_at=now())
             if why := await self._candidate_copy(child):
                 return "failed", why
+            child, why = candidates_plans.held(self, child)  # (a plan's candidate only reads)
+            if why:
+                return "failed", why
             try:
                 ended, error = await self._run_child(child)
             except asyncio.CancelledError:
@@ -589,6 +593,9 @@ class AtWorkMixin:
             if ended == "completed" and child.agent_id in self._candidates:
                 # Measured, and its tests run, as its last act, its place still held - a card
                 # for the command waits as for any command of its own.
+                if (planned := await candidates_plans.written(self, child)) is not None:
+                    self._scored[child.agent_id] = planned  # (a plan: no measure, no test)
+                    return ended, error
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}
             return ended, error

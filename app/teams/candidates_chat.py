@@ -88,6 +88,10 @@ NONE_OPENED = (
     "Candidates were not opened in this turn: their step was set, but no {role} was opened."
 )
 EVOLVE_HOW = "/evolve: round after round, up to {rounds} rounds, until one scores {target}"
+PLANS_HOW = (
+    "/candidates with Plan first on: each writes a plan only and changes nothing, the user picks "
+    "one, and its work is done once, in a new turn - this turn only reads"
+)
 WAYS_NOT_HERE = (
     "ways is the Orchestrator's, and only in a turn whose message asked for candidates (the "
     "user's /candidates or /evolve): open one agent without it"
@@ -123,9 +127,11 @@ def led(session: Session, conversation: Conversation | None) -> list[str]:
     ]
 
 
-def entry(run_id: str, wish: CandidatesWish) -> dict:
-    """The entry a wish message's Run holds before its step is opened: shown waiting (not drawn)."""
+def entry(run_id: str, wish: CandidatesWish, plans: bool = False) -> dict:
+    """The entry a wish message's Run holds before its step is opened: shown waiting (not drawn).
+    `plans`: Plan first is on - its candidates write plans (`candidates_plans`)."""
     return {
+        **({"plans": True} if plans else {}),
         "team_id": CANDIDATES_TEAM,
         "recipe_id": None,
         "no_recipe": False,
