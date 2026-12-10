@@ -305,7 +305,11 @@ def test_a_role_can_run_on_the_conversations_model_as_before(team, wait_run, pro
     client, _default, _fast = team(
         [step(spawn("Coder")), step(spawn("Coder", "fast", WHY, "s2")), text("coded"), text("done")]
     )
-    tiered(team, client)
+    local, _fast_id = tiered(team, client)
+    # (Local has a list: started with no model it would serve its own first, which is no row of
+    # it - no agent starts so, `model_gate`. Its Default named, a row, the conversation's runs.)
+    named = client.patch(f"/api/providers/{local['id']}", json={"default_model": "big-model"})
+    assert named.status_code == 200, named.text
     assert patch_role(client, "Coder", tier="conversation").status_code == 200
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)

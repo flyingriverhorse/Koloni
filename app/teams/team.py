@@ -894,6 +894,8 @@ def describe(entries: Iterable[Entry]) -> str:
             line += " It has no default: name one of its models."
         elif entry.default:
             line += f" Default model: {quoted(entry.default)}."
+        elif entry.models:  # (none named: the list's model of the agent's tier, `for_agent`)
+            line += " No default: with no model named, its listed model of the agent's tier."
         else:
             line += " Default model: its own choice."
         lines.append(line)

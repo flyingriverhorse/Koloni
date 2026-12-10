@@ -56,7 +56,8 @@ is not held to this.
 Claude Code's own sub-agents): its own model is not held to **Agents may use** (only to a model
 switched off or outside **Never run a model that is not on this list**), and with no model of its
 own it runs on the chat's model unless that one is off for agents. And a CLI's web search, which
-starts on that provider's **Default model** (its own default where it has none).
+starts on that provider's **Default model** whether or not **Agents may use** is on for it (on its
+own default where it has none, unless **Never run a model that is not on this list** is on).
 
 **What it is good for** (for a provider) and **Its note for agents** (for a model) are short notes that
 agents read when they choose.
