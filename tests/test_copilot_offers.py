@@ -612,6 +612,8 @@ def test_a_fill_and_a_models_list_offer_only_what_the_account_offers(client, mon
     ).json()
     fill = client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN).json()
     assert [m["name"] for m in fill["models"]] == ["auto", "fusion"]
+    # (Fusion proposed with no tier: agents never pick it by themselves.)
+    assert fill["models"][1].get("tier") is None
     assert fill["note"] == NONE_LISTED
     listed = client.get(f"/api/providers/{made['id']}/models", headers=ORIGIN).json()
     assert listed == {"models": ["auto", "fusion"], "note": NONE_LISTED}

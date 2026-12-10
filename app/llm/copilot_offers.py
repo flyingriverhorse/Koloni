@@ -140,10 +140,10 @@ def why_not(name: str, offers: dict, no_premium: bool) -> str:
 
 
 def _listed_off(name: str, why: str) -> bool:
-    """Whether an `off_why` is one KOLONİ wrote for auto or fusion by the account's list
-    (`why_not`): such a row goes back on whenever the list offers it. (A rule that did not count
-    Standard as fusion's switched fusion off on an account that had it.)"""
-    return name in (AUTO, FUSION) and (why.startswith(SAYS) or why == NOT_LISTED)
+    """Whether an `off_why` is one KOLONİ wrote for fusion by the account's list (`why_not`):
+    such a row goes back on whenever the list offers it. (A rule that did not count Standard as
+    fusion's switched fusion off on an account that had it.)"""
+    return name == FUSION and (why.startswith(SAYS) or why == NOT_LISTED)
 
 
 def switched(
@@ -153,7 +153,7 @@ def switched(
     A row the account does not offer is switched off with why (`off_why`). A row KOLONİ switched
     off (it has an `off_why`) is switched back on where the account offers it now and was not
     known to when last asked (`before`: an answer with no tiers says nothing of auto or fusion) -
-    or, for auto and fusion, where its why is the list's own (`_listed_off`), whatever `before`.
+    or, for fusion, where its why is the list's own (`_listed_off`), whatever `before` says.
     It is never switched back on if Copilot refused it while it was listed (`LISTED_REFUSED`),
     or it would fail the next agent again. A row the user switched off has no `off_why`: it
     stays off."""
