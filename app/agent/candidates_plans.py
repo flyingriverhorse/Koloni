@@ -247,7 +247,7 @@ def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> list[dict
 
 
 def step_said(run_id: str) -> str:
-    """What the opener of a step of candidates is told they do (`_where`, a static method: by the
+    """What the opener of a step of candidates is told they do (`_where`: by the
     turns `of` found to be plans' - read as each turn starts, before any opener is told)."""
     return STEP_PLANS if run_id in _TURNS else STEP_MEASURED
 

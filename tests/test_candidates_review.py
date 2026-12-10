@@ -170,9 +170,11 @@ def test_only_the_provisional_first_is_looked_at_in_its_own_copy(
     )
     # (A look due: the step's start and the card both count it, a recipe's words.)
     cost = (
-        "At most, each time the recipe comes to it: 2 agent runs (2 candidates × 1 round), 2 Judge"
+        "At most, each time the recipe comes to it: 2 agent runs (2 candidates × 1 round), 2 Judge "
+        "requests, 2 Reviewer looks"
     )
-    assert told.count(f"{cost} requests, 2 Reviewer looks") >= 2, told
+    assert f"MERGE, before the pick. {cost}" in told, told  # (the card's)
+    assert told.count(cost) > told.count(f"before the pick. {cost}"), told  # (the step's start)
     assert drawn_looks(snap) == [("Coder", "build 0", ("Reviewer",), "MERGE", None, False)]
 
 
@@ -186,21 +188,22 @@ def test_the_cost_line_counts_agents_judge_requests_reviews_and_test_runs():
     assert candidates_review.cost(build, evolve) == (
         "At most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 6 "
         "Judge requests, 6 Reviewer looks (2 a round, each one reviewer - two where the change "
-        "touches security: 12 reviewer runs) and each of the project's test lines run 9 times (2 "
-        "candidates' and once where a round started, a round) - besides the project's approved "
-        "tests a reviewer may run itself."
+        "touches security: 12 reviewer runs) and each test command runs up to 9 times: once for "
+        "each candidate and once on the starting code, every round - besides the project's "
+        "approved tests a reviewer may run itself."
     )
     # (No look due - a review step after it, or a reason for none -: the line says nothing of it.)
     reviewed = RecipeGraph.model_validate(REVIEWED)
     assert candidates_review.cost(reviewed.steps[0], reviewed) == (
         "At most, each time the recipe comes to it: 2 agent runs (2 candidates × 1 round), 2 Judge "
-        "requests and each of the project's test lines run 3 times (2 candidates' and once where a "
-        "round started, a round)."
+        "requests and each test command runs up to 3 times: once for each candidate and once on "
+        "the starting code, every round."
     )
     tests_only = candidates_review.cost(build, evolve, "No review: After a change is Tests only")
     assert "Reviewer" not in tests_only and "reviewer" not in tests_only, tests_only
-    # (The chat's candidates: no recipe comes to them.)
-    assert candidates_review.cost(build, evolve, "").startswith("At most: 6 agent runs")
+    # (The chat's candidates: no recipe comes to them - Ask for changes opens them again.)
+    chat = candidates_review.cost(build, evolve, "")
+    assert chat.startswith("At most, each time they are opened: 6 agent runs"), chat
     assert candidates_review.cost(reviewed.steps[1], reviewed) == ""  # (no step of candidates)
 
 

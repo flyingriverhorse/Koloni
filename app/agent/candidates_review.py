@@ -103,13 +103,14 @@ ROUND_HELD = (
     "next round starts from the work as the recipe's copy holds it."
 )
 # What a step of candidates can cost at most, in KOLONİ's words (`cost`): the recipe's numbers -
-# the Reviewer's looks only where one can be due, "each time the recipe comes to it" in a recipe.
+# the Reviewer's looks only where one can be due; each time the recipe comes to it, or (the chat's)
+# each time its candidates are opened - Ask for changes and a fix round open them again.
 COST = (
     "At most{each}: {agents} agent runs ({most} candidates × {rounds} round{s}), {judge} Judge "
-    "requests{looks} and each of the project's test lines run {tests} times ({most} candidates' "
-    "and once where a round started, a round){may}."
+    "requests{looks} and each test command runs up to {tests} times: once for each candidate and "
+    "once on the starting code, every round{may}."
 )
-COST_EACH = ", each time the recipe comes to it"
+COST_EACH = (", each time the recipe comes to it", ", each time they are opened")
 COST_LOOKS = (
     ", {looks} Reviewer looks (2 a round, each one reviewer - two where the change touches "
     "security: {readers} reviewer runs)"
@@ -142,7 +143,7 @@ def cost(step: RecipeStep, graph: RecipeGraph, why: str | None = None) -> str:
     after = recipe_run.reviewed_after(graph, recipe_run.part_of(graph, step.id))
     looks = 2 * rounds if why is None and not after else 0
     return COST.format(
-        each=COST_EACH if why != "" else "",
+        each=COST_EACH[why == ""],
         agents=most * rounds,
         most=most,
         rounds=rounds,
@@ -154,11 +155,15 @@ def cost(step: RecipeStep, graph: RecipeGraph, why: str | None = None) -> str:
     )
 
 
-def at_start(runner: "AgentRunner | None", state: dict, step: RecipeStep) -> str:
-    """`cost` as the step's start tells it to its opener - the card's own words (`step_why`);
-    with no runner (a test reading the drawing alone), the recipe's: a look counted."""
-    why = step_why(runner, state["run_id"], state, step) if runner is not None else None
-    return cost(step, recipe_run.graph_of(state), why)
+def at_start(runner: "AgentRunner", state: dict, step: RecipeStep) -> str:
+    """`cost` as the step's start tells it to its opener - the card's own words (`step_why`), read
+    once a step of a turn: its opener is told it at each of its model's steps."""
+    said = runner.__dict__.setdefault("_start_cost", {})
+    key = (state["run_id"], step.id)
+    if key not in said:
+        why = step_why(runner, state["run_id"], state, step)
+        said[key] = cost(step, recipe_run.graph_of(state), why)
+    return said[key]
 
 
 def looked(state: dict) -> dict[str, dict]:

@@ -319,7 +319,7 @@ def test_a_stop_is_told_to_an_agent_as_the_users():
 
     state = {"status": "stopped", "why": recipe_run.BY_YOU, "recipe": "Build"}
     assert (
-        AgentRunner._where("Web", state)
+        AgentRunner.__new__(AgentRunner)._where("Web", state)
         == "the Build recipe of Web is stopped (Stopped by the user)"
     )
 
@@ -329,7 +329,9 @@ def test_a_ready_rows_why_reaches_a_model_with_no_you():
     from app.teams import recipe_run
 
     why = recipe_run.FINISHED_BY_YOU.format(at="Build it")
-    told = AgentRunner._where("Web", {"status": "ready", "why": why, "recipe": "Build"})
+    told = AgentRunner.__new__(AgentRunner)._where(
+        "Web", {"status": "ready", "why": why, "recipe": "Build"}
+    )
     assert told == (
         "the Build recipe of Web is ready (finished by the user at its Build it step: "
         "what was found so far is left to the user)"
