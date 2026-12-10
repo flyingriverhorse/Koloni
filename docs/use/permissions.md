@@ -938,15 +938,17 @@ logins, mail, chat histories, keys and another program's private store are risky
 a list of such a folder itself or of one program's folder right in it (`%APPDATA%\Code`,
 `~/.config/<app>`), stay the card. So does a file read there, before the judge is asked, where KOLONİ
 sees a login in it: by its name (a store's or a tool's, in the list below) or by a line it holds - a
-key, a value given to a name such as `password`, `token`, `secret`, `api_key` or `access_key` (as
-KOLONİ reads an environment variable's name: `token_endpoint`, `credential.helper` or `pwd` are
-none), a `Bearer` token, an address with a password in it (`postgres://me:…@host`) - or where it is
-not text, holds a NUL (UTF-16 with no mark) or is larger than `read_file` shows (256 KB: it is not
-read). Below Full auto nothing of such a file is read before its card. A
-file right in your home, APPDATA, LOCALAPPDATA, `~/.config`, `~/.local/share` or `~/Library`
+key, a value given to a name holding `password`, `pwd`, `secret`, `token`, `api_key`, `access_key`,
+`private_key` or `credential`, a `Bearer` token, an address with a password in it
+(`postgres://me:…@host`) - or where it is not text, holds a NUL (UTF-16 with no mark) or is larger
+than `read_file` shows (256 KB: it is not read). That has a cost: a file with an innocent line of
+such a shape (`pwd: /home/me/project`, `token_endpoint = https://…`) is a card too, and so is a file
+larger than 256 KB - logs often are. Below Full auto nothing of such a file is read before its card.
+A file right in your home, APPDATA, LOCALAPPDATA, `~/.config`, `~/.local/share` or `~/Library`
 (`%APPDATA%\x.json`, `~/.gitconfig`) is never opened: each of those folders holds a place KOLONİ never
-opens; a file right in `~/.cache`, `~/.local/state`, `%USERPROFILE%\AppData\LocalLow` and the like is
-judged.
+opens - and so is a file right in your cache folder on Linux and macOS (`~/.cache`, or
+`XDG_CACHE_HOME`; `~/Library/Caches`), which holds KOLONİ's own folder for MCP servers. A file right in
+`~/.local/state`, `%USERPROFILE%\AppData\LocalLow` and the like is judged.
 
 A path you type in a message is your word for its folder: when your message holds a file's full path
 (`C:\Users\you\AppData\Roaming\Code\User\settings.json`), that file's folder joins the chat's folders to

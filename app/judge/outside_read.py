@@ -15,7 +15,7 @@ from pathlib import Path, PurePath
 
 from app import judge
 from app.judge import risk_judge
-from app.shell.commands import _ADDRESS_PASSWORD, _ASSIGNED, _BEARER, holds_a_key, secret_name
+from app.shell.commands import _ADDRESS_PASSWORD, _ASSIGNED, _BEARER, holds_a_key
 from app.workspace import _cased, _home, _name, copies, far_or_device, is_secret, never
 
 READS = frozenset({"read_file", "list_dir", "search"})
@@ -295,14 +295,11 @@ def not_own(real: Path) -> bool:
 
 def holds_a_login(line: str) -> bool:
     """Whether a line of a file in programs' data closes it before the judge: a key read_file would
-    show (`holds_a_key`), a bearer token, an address with a password in it, or a value given to a
-    name the environment's rule takes for a secret's (`_ASSIGNED`'s name, by `secret_name`: not
-    `pwd`, `Tokenizer`, `credential.helper`, `token_endpoint`). A login kept in a file named as
-    settings (`password = ...` in a `.conf`) is no name's to catch."""
-    return (
-        holds_a_key(line)
-        or bool(_BEARER.search(line) or _ADDRESS_PASSWORD.search(line))
-        or any(secret_name(found[1].strip("\"' \t:=")) for found in _ASSIGNED.finditer(line))
+    show (`holds_a_key`), a value given to a secret's name, a bearer token or an address with a
+    password in it - the shapes `commands.OutputMask` hides in a command's output. A login kept in
+    a file named as settings (`password = ...` in a `.conf`) is no name's to catch."""
+    return holds_a_key(line) or any(
+        one.search(line) for one in (_ASSIGNED, _BEARER, _ADDRESS_PASSWORD)
     )
 
 

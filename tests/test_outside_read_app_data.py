@@ -273,27 +273,6 @@ def test_koloni_s_own_mcp_folder_closes_the_hosts_cache_folder(
     assert kind(home / cache / "App" / "sub" / "x.json", False) == "app_data"
 
 
-def test_endpoint_names_a_place_for_the_environments_rule_too():
-    # (`ENDPOINT` joined `commands._NOT_SECRET_LAST` with the content net, 0.1.12: what it changed
-    # outside programs' data, in one place for the review)
-    from app.shell.commands import OutputMask, secret_name, secret_values
-
-    # a name that ends in ENDPOINT is no secret's name any more ...
-    for name in ("TOKEN_ENDPOINT", "OAUTH_TOKEN_ENDPOINT", "AUTH_ENDPOINT", "SECRET_ENDPOINT"):
-        assert not secret_name(name), name
-    # ... one with ENDPOINT elsewhere is as before, and so are the others
-    assert secret_name("ENDPOINT_TOKEN") and secret_name("AUTH_TOKEN") and secret_name("API_KEY")
-    url = "https://login.example.com/oauth2/token"
-    assert secret_values({"OAUTH_TOKEN_ENDPOINT": url, "OAUTH_TOKEN": "t" * 20}) == ["t" * 20]
-    # an address with a password in it is still hidden by its shape, whatever its variable's name
-    held = "https://me:Sup3rS3cretPw@login.example.com/token"
-    assert "Sup3rS3cretPw" not in OutputMask(secret_values({"TOKEN_ENDPOINT": held})).hide(
-        f"{held}\n"
-    )
-    # and a command's output line `token_endpoint = ...` is hidden as before (no exemption there)
-    assert url not in OutputMask([]).hide(f"token_endpoint = {url}\n")
-
-
 # --- what a file holds, before the judge (`OutsideMixin._outside_kind`) ------------------------
 
 HX = "0123456789abcdef"
@@ -395,7 +374,7 @@ HELD = [
         '{"mcpServers":{"x":{"env":{"NOTION_API_KEY":"ntn_' + "aB3dE5" * 7 + '"}}}}\n',
         "key",
     ),
-    # (by its folder's name: `pwd_hash` is no secret's name to `commands.secret_name`)
+    # (by its folder's name, before its line is read)
     ("<APPDATA>/AnyDesk/service.conf", "ad.anynet.pwd_hash=" + HX * 4 + "\n", "secret"),
     (
         "<APPDATA>/Slack/storage/root-state.json",
@@ -515,23 +494,32 @@ def test_a_file_larger_than_read_file_shows_is_never_read_nor_judged(kind_of_fil
     assert kind_of_file("<LOCAL>/Tidewave/logs/short.log", "2026-12-10 INFO ok\n") == "app_data"
 
 
-# Lines that only look like a secret's: the same rule as the environment's names
-# (`commands.secret_name`); the last four from the output mask's own tests.
-ORDINARY_LINES = [
-    "pwd: /home/me/project",
-    "token_endpoint = https://login.example.com/oauth2/token",
-    '"credential.helper": "manager-core"',
-    "2026-12-10 INFO Tokenizer: initialized in 12 ms",
-    "max_tokens = 4096",
-    "password_hint: none",
-    "AUTH_URL=http://localhost:3000",
-    "SESSION_DIR=C:/tmp/sessions",
+# A line as `commands.OutputMask` reads one (`_ASSIGNED`, no exemption): a login's shape is a card
+# - and so, the known cost, is an innocent line of that shape (`pwd: /path`, `token_endpoint`);
+# the last four from the output mask's own tests stay judged.
+LINES = [
+    ("spring.datasource.password=Sup3rS3cretPw", "key"),
+    ("mail.smtp.password = Sup3rS3cretPw", "key"),
+    ('"dbPassword": "Sup3rS3cretPw"', "key"),
+    ('"smtpPassword": "Sup3rS3cretPw"', "key"),
+    ("proxyPassword=Sup3rS3cretPw", "key"),
+    ("db-password: Sup3rS3cretPw", "key"),
+    ("vault.token.value=s.aB3dE5fG7hJ9kL1m", "key"),
+    ("Driver={PostgreSQL};Server=db;Uid=me;Pwd=Sup3rS3cretPw;", "key"),
+    ("pwd: /home/me/project", "key"),
+    ("token_endpoint = https://login.example.com/oauth2/token", "key"),
+    ('"credential.helper": "manager-core"', "key"),
+    ("2026-12-10 INFO Tokenizer: initialized in 12 ms", "key"),
+    ("max_tokens = 4096", "app_data"),
+    ("password_hint: none", "app_data"),
+    ("AUTH_URL=http://localhost:3000", "app_data"),
+    ("SESSION_DIR=C:/tmp/sessions", "app_data"),
 ]
 
 
-@pytest.mark.parametrize("line", ORDINARY_LINES)
-def test_a_line_that_only_looks_like_a_secret_is_judged(kind_of_file, line):
-    assert kind_of_file("<APPDATA>/tool/sub/settings.ini", f"[core]\n{line}\n") == "app_data"
+@pytest.mark.parametrize("line, want", LINES)
+def test_a_line_shaped_as_a_login_is_a_card_whatever_it_means(kind_of_file, line, want):
+    assert kind_of_file("<APPDATA>/tool/sub/settings.ini", f"[core]\n{line}\n") == want
 
 
 # --- through the runner -----------------------------------------------------------------------
