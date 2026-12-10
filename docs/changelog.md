@@ -10,6 +10,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Away**: a parked command's reason says what it is - "Shared git: your own repository", "A place built when it runs", "The CLI asked to leave its sandbox" - not "Another reason" ([docs](automation/overnight.md#waiting-for-you)).
 
+### Security
+
+- **Tools**: **What does it do?** on an MCP server's package lists an address on `*.github.io` (a page anyone can put up) or a short link (`goo.gl`, `goo.gle`) as one the package can reach - before, it was only counted among its documentation links ([docs](tools/mcp.md)).
+
 ## [0.1.12] - 2026-12-10
 
 ### Added
