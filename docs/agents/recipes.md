@@ -273,13 +273,15 @@ an Evolve is given KOLONİ's round note (whose work went on, each candidate's sc
 of its report) and starts from the work kept - never the earlier round's own notes.
 
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
-only if it scores higher; it stops after two rounds in a row with nothing better too. Its note of each
+only if it scores higher (on the Judge's scores it stops after two rounds in a row with nothing better
+too). Its note of each
 round, which the next round's candidates read, carries the same words: the pick's after its score, each
 other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
 their own way, for up to 4 rounds.
 
-With no measure command (or none that gave a number in a round), the **Judge** scores Evolve's rounds
-(since 0.1.12): each candidate that passed the gate with no flag - one alone too - gets a score from 0 to
+Only where no measure command is set (each candidate's row says "no measure command", and the work kept
+has no measure's number), the **Judge** scores Evolve's rounds (since 0.1.12) - with a measure command
+set, Evolve works as before, a round the measure gave no number has none: each candidate that passed the gate with no flag - one alone too - gets a score from 0 to
 100, a small model's reading of the diffs against the request, not a test ("70 by the Judge"). At Full
 auto it is asked twice and a score is the lower of the two readings; below Full auto once, a
 recommendation. From round 2 on the work kept is read again in the same request as one more unnamed

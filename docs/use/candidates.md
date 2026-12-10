@@ -214,17 +214,20 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 ## Evolve
 
 `/evolve` does the same round after round: each new round starts from the best work so far, and it stops
-once one scores 80, after two rounds in a row with nothing better, or after **Evolve rounds** rounds in
-all (Settings › Limits and money › **More limits**, 4 unless you change it). A later round's work
+once one scores 80 (with the Judge's scores, also after two rounds in a row with nothing better), or
+after **Evolve rounds** rounds in all (Settings › Limits and money › **More limits**, 4 unless you change it). A later round's work
 replaces the kept one only where it scores higher. Scores come from the project's measure command;
 with none, from the Judge (below).
 
 ### With no measure command: the Judge's score
 
-Where no candidate of a round has a measure's number - no measure command, or one that gave none -
-the built-in **Judge** scores the round (since 0.1.12). A round with any measure number is the
-measure's, and the Judge there only breaks a tie, as above: a step never sets the Judge's numbers
-against a measure's.
+Only where **no measure command is set** - each candidate of the round says "no score (no measure
+command)" and the work kept, if any, has no measure's number - the built-in **Judge** scores the
+round (since 0.1.12). Where a measure command is set, Evolve works as before, even in a round where
+it gave no candidate a number (it failed, or printed none): that round has no score, and the Judge
+there only breaks a tie, as above. A step never sets the Judge's numbers against a measure's: set a
+measure command between rounds and the work kept by the Judge's score stays (no measured number
+beats it); take it away and the work kept by a measure's number stays, the round has no score.
 
 - **Who is scored.** Each candidate that passed KOLONİ's gate with no flag - one alone too: its score
   is what the target is read against ("KOLONİ asks you to score 1 candidate"). A flagged one is not
@@ -232,7 +235,10 @@ against a measure's.
   request**, as one more letter shuffled with the others, its change and KOLONİ's evidence line shown
   as theirs are; every letter's change is shown against the step's start (the recipe's copy as round 1
   began - what a step before the Evolve changed is part of it), so the work kept and the round's work
-  are read the same way. Nothing names it as the work kept - no word, no round number, no place.
+  are read the same way. KOLONİ's words do not name it as the work kept - no word, no round number,
+  no place -, and in such a request no letter's evidence carries its change's counts ("1 file, +3
+  −1": only the work kept's would match its diff). Blind is best effort: the round's changes are
+  made on top of the work kept, so its lines show up in theirs too.
 - **What a score is.** A small model's reading of the diffs against your request, 0 to 100 - not a
   test, not a measure, not a review: it cannot run the code, and a diff can still praise itself or
   run down the work beside it - a judge it persuades is persuaded in both orders.
@@ -250,11 +256,17 @@ against a measure's.
   disagree), its scores stand and the pick is a card: "The Judge's scores stand, not its order: …".
 - **Stopping.** The step stops once the work kept reaches its **Target** in every reading (at Full
   auto both; below it the one); with no target, at 100; after **two rounds in a row** in which nothing
-  beat the work kept (a measured Evolve too, since 0.1.12); and never after more rounds than its own.
+  beat the work kept (an Evolve on a measure runs its rounds, as before); and never after more rounds
+  than its own. Each stop says its own reason ("Two rounds in a row did not beat the work kept: no
+  more rounds - the work kept goes on.", "The Judge gave the work kept 100 and the step has no
+  target: no more rounds.").
 - **What the next round is told.** KOLONİ's round note says the scores are the Judge's and gives
   what the Judge found missing in the work kept, each item in quotes as its words - never as
   KOLONİ's. The Judge read the candidates' text and may echo it: where any item reads like orders,
-  the note holds them all back and says so.
+  or KOLONİ noted orders anywhere in what the Judge read, the note holds them all back and says so.
+  What remains: the items are the Judge's opinion handed on as quoted words - a Judge talked round
+  by a candidate's work can steer what the next round works on (never pose as KOLONİ or as you),
+  and that round's work still goes through the gate and the pick.
 - **When Full auto picks with no card.** As above: only where the Judge's two orders put one of the
   round first, having been shown all of their work - the work kept's too -, with no KOLONİ note in
   what it read, the work unchanged since, and the chat still at Full auto. One candidate alone that
