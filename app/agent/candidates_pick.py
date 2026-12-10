@@ -113,10 +113,10 @@ def card(
     users: tuple[str, ...],
 ) -> tuple[str, list[str]] | None:
     """`_pick_card`: the card, and its options - those that pass the gate, KOLONİ's pick first
-    (no pick: in the order opened, `candidates.options`), then Stop; at Full auto KOLONİ's pick
-    alone where `candidates.silent` (its word, no card), else the card, which the Orchestrator
-    answers (kind "card"). None: none passed, and the step goes on (`state["picked"]` set: the
-    work kept, or `NO_PICK` to a next round)."""
+    (no pick: those level in the order opened, `candidates.options`), then Stop; at Full auto
+    KOLONİ's pick alone where `candidates.silent` (its word, no card), else the card, which the
+    Orchestrator answers (kind "card"). None: none passed, and the step goes on
+    (`state["picked"]` set: the work kept, or `NO_PICK` to a next round)."""
     here = [e["agent"] for e in recipe_run.at_work(state) if e["step"] == step.id]
     # (One name an agent for the whole row - an Evolve's rounds too: a stand-in is numbered
     # across them, kept on the row, so "candidate 2" is never two agents.)
@@ -187,7 +187,9 @@ def card(
     text = PICK_CARD.format(
         team=team,
         step=step.name,
-        table=evolve.table(scores, why, models, evidence, by)
+        table=evolve.table(
+            scores, why, models, evidence, by, candidates.listed(cands, ranks, chosen)
+        )
         + "".join(f". {one.rstrip('.')}" for one in lines),
         pick=f"{chosen[1]}. {words + ' ' if words else ''}" if chosen else NONE_PASSED,
     )

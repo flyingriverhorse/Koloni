@@ -86,7 +86,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    pick first, then **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
    Where only the size of the change or the order opened tells them apart, that is no evidence: the
    card says "KOLONİ has no pick: neither a score nor the tests tell them apart", and its buttons are
-   in the order the candidates were opened, as its text lists them - none put first. Where the recipe's copy changed while the candidates worked in a way KOLONİ has no
+   in the order the candidates were opened among those level with each other, as its text lists
+   them - none put first; one below them (a lower score, a flag, tests not known, held by the
+   Reviewer) comes after them. Where the recipe's copy changed while the candidates worked in a way KOLONİ has no
    record of - a candidate's own code can write there behind its back, or alter a file another agent
    wrote - the card says so with the files ("The recipe's copy changed while the candidates worked
    (smuggled.py): … look before you pick"), and there is a card even where a score would have picked

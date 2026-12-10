@@ -50,8 +50,10 @@ def table(
     models: dict[str, str | None] | None = None,
     evidence: dict[str, candidates.Evidence | None] | None = None,
     by: dict[str, str | None] | None = None,
+    first: list[str] | None = None,
 ) -> str:
-    """The candidates' scores as a card says them, best first.
+    """The candidates' scores as a card says them, best first - `first`'s names before them, in
+    that order (a card with no pick: as its buttons, `candidates.listed`).
     For example "Coder 2: 85 · Coder: 70 · Coder 3: no score (no number)". `why` gives the reason a
     candidate has no score. With `models`, each name is followed by its model: "Coder 2
     (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
@@ -72,7 +74,7 @@ def table(
         f"{shown(name)}: {score:g}{whose(name)}{told(name)}"
         if (score := scores[name]) is not None
         else f"{shown(name)}: no score ({why.get(name) or 'none'}){told(name)}"
-        for name in best(scores)
+        for name in [*(first or []), *(one for one in best(scores) if one not in (first or []))]
     )
 
 

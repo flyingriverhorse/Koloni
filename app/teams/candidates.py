@@ -1093,7 +1093,8 @@ def pick(
     the candidates by their names as given (`shown`); where the Judge's `ranks` decided, its
     because is `judge` (KOLONİ's words and the Judge's numbers). Where only the size or the order
     opened tells them apart - no evidence - there is no pick: the first in the order, said
-    `NO_PICK_SAID` (the card's options are then in the order opened: `options`)."""
+    `NO_PICK_SAID` (the card's options then start with those level, in the order opened:
+    `options`)."""
     ranked = order(cands, ranks)
     if not ranked:
         return None
@@ -1115,12 +1116,25 @@ def pick(
 
 def options(cands: list[Candidate], ranks: list[int] | None, chosen: tuple[int, str]) -> list[str]:
     """The pick card's options (`pick`'s `chosen`): KOLONİ's pick first, then the rest in the
-    order (`order`); where it has no pick (`NO_PICK_SAID`), all in the order opened - as the
-    card's text lists them -, so that none reads as first."""
+    order (`order`). Where it has no pick (`NO_PICK_SAID`), those level with the first on every
+    rule but the size and the order opened come first, in the order opened - so that none of them
+    reads as first -, then the rest in the order: never one below them first (a lower score, a
+    flag, failed-like, held by the Reviewer - `candidates_review.after` looks at the first)."""
     ranked = order(cands, ranks)
+    first = [chosen[0]]
     if chosen[1] == NO_PICK_SAID:
-        return [cands[at].name for at in sorted(ranked)]
-    return [cands[at].name for at in (chosen[0], *(at for at in ranked if at != chosen[0]))]
+        held = judged(cands, ranks)
+        top = _key(cands, held, chosen[0])[:-2]
+        first = sorted(at for at in ranked if _key(cands, held, at)[:-2] == top)
+    return [cands[at].name for at in (*first, *(at for at in ranked if at not in first))]
+
+
+def listed(
+    cands: list[Candidate], ranks: list[int] | None, chosen: tuple[int, str] | None
+) -> list[str]:
+    """The names a no-pick card's text lists first, as its buttons are (`options`); none where
+    there is a pick (the text then best score first) or none passed."""
+    return options(cands, ranks, chosen) if chosen and chosen[1] == NO_PICK_SAID else []
 
 
 def silent(cands: list[Candidate], won: int) -> bool:
