@@ -981,7 +981,8 @@ export interface paths {
         /**
          * Seen
          * @description The user's OK on a command the check of their words let run without a card, or
-         *     did not run - it leaves Decided for you.
+         *     did not run, or one run as with Full auto's judge off as its model had no room - it leaves
+         *     Decided for you.
          */
         post: operations["seen_api_commands__command_id__seen_post"];
         delete?: never;
@@ -9079,8 +9080,10 @@ export interface components {
          *     (it was asked; `why` is the check's own sentence where it said so). Full auto's judge is `kind`
          *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
-         *     where none was asked) or "refuse" (not run; its agent was told the judge's sentence - the
-         *     app's setting Refuse and go on). `kind` "said" is a verdict "ask" - the command still got its
+         *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
+         *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
+         *     off: the model it would ask had no room on its provider - `why` says which; `model` "").
+         *     `kind` "said" is a verdict "ask" - the command still got its
          *     card, one click - whose card quotes the sentence of the user's own message in this turn
          *     (`quote`, `source` "message") that asked for this push, pull request or merge
          *     (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any other
@@ -9121,7 +9124,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "run" | "ask" | "refuse" | "fine" | "risky";
+            verdict: "run" | "ask" | "refuse" | "fine" | "risky" | "unasked";
             /**
              * Why
              * @default

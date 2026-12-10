@@ -455,25 +455,26 @@ def test_a_failure_in_the_gate_itself_is_a_card(judging, wait_run, project_dir, 
     assert judge.calls == [] and executor.started == []
 
 
-def test_over_budget_is_a_card_not_a_stand_aside(judging, wait_run, project_dir, monkeypatch):
-    # (review M2: an agent's own requests spend the room - none of it stands the judge aside)
+def test_over_budget_is_done_as_with_the_judge_off(judging, wait_run, project_dir, monkeypatch):
+    # (0.1.12, the owner's word of 10 Dec 2026 - it was review M2's card till then: an agent's
+    # own requests spend the room, and that is the accepted cost; more in
+    # test_full_auto_judge_no_room)
     monkeypatch.setattr(
         "app.agent.po_mixin.over_month", lambda *_: "over this month's budget (1 of 1 USD)"
     )
     client, _lead, judge, executor = judging(
-        [cmd("python a.py", id="k1"), cmd("python b.py", id="k2"), text("left")], [said("fine")], []
+        [cmd("python a.py", id="k1"), cmd("python b.py", id="k2"), text("left")],
+        [said("fine")],
+        [Script([])] * 2,
     )
     _, cid, run_id = go(client, project_dir)
-    asked = [card(client, cid) for _ in range(2)]
-    wait_run(client, cid, run_id)
-    assert {one["danger"] for one in asked} == {
-        "KOLONİ's judge: it could not be asked: Fast has no room for it now"
-    }
-    assert judge.calls == [] and executor.started == []
-    # (once in the turn, as each command it would look at asks: round 2)
+    snap = wait_run(client, cid, run_id)
+    assert [one["status"] for one in snap["commands"]] == ["exited", "exited"]
+    assert {one["judged"]["verdict"] for one in snap["commands"]} == {"unasked"}
+    assert judge.calls == [] and len(executor.started) == 2
+    # (once in the turn: round 2)
     assert koloni_lines(client, cid) == [
-        "Full auto's judge could not be asked this turn: Fast has no room for it now. Each "
-        "command it would look at asks you."
+        "Judge not asked: Fast has no room now - done as with Full auto's judge off."
     ]
 
 
@@ -1166,17 +1167,16 @@ def test_a_python_line_in_a_copy_is_kept_only_isolated(
     wait_run(client, cid, run_id)
 
 
-@pytest.mark.parametrize("why", ["late", "unread", "room"])
+@pytest.mark.parametrize("why", ["late", "unread"])
 def test_a_card_the_judge_did_not_look_at_keeps_no_line(
     judging, wait_run, project_dir, monkeypatch, why
 ):
     # (final review: the box on a card no model judged would keep a line nobody looked at - here
     # one that would be kept by its words, `curl`)
-    answer = {"late": hang, "unread": text("I think it is fine"), "room": said("fine")}[why]
+    # (no room: no card at all since 0.1.12 - test_full_auto_judge_no_room)
+    answer = {"late": hang, "unread": text("I think it is fine")}[why]
     if why == "late":
         monkeypatch.setattr(risk_judge, "API_SECONDS", 0.05)
-    if why == "room":
-        monkeypatch.setattr("app.agent.po_mixin.over_month", lambda *_: "over this month's budget")
     line = "curl https://example.com/x"
     client, *_ = judging([cmd(line, id="k1"), text("left")], [answer], [Script([])])
     _, cid, run_id = go(client, project_dir)

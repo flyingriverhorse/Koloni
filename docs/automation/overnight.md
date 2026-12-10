@@ -292,7 +292,10 @@ its jobs started, with a link back to their report.
   on. (In a job while you're away it is always parked for the morning; in a chat you watch, and in the
   chat you went away from, it waits for you on its card - or is refused where you chose **Refuse and go
   on**.) KOLONİ's own test line goes the same way where it is not your own - one the Orchestrator named
-  (since 0.1.11).
+  (since 0.1.11). Since 0.1.12, where the judge's model has no room on its provider (its window used up
+  as KOLONİ read it, its money limit, the month's budget), such a command runs unlooked-at, as with the
+  judge switched off - at night too: it is on its record and under **Decided for you**, not parked
+  ([Full auto's judge](../use/permissions.md#full-autos-judge)). The list's own parks stay parks.
 - Since 0.1.11, in a job at **Full auto** with the judge on, a plain delete or throw-away inside the
   job's own copy - `rm src/old.py`, `rm -rf docs`, `git checkout -- src/app.py` in its branch's
   worktree - is no longer parked by rule: the judge decides it, as it does in a chat you watch. **fine**

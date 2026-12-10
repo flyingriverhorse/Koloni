@@ -351,6 +351,12 @@ COMMANDS: dict[tuple[str, str], tuple[Literal["judge", "your_words"], str, str]]
         "KOLONİ's judge did not run a command; the agent went on",
         "it did not run",
     ),
+    # (its model had no room: run as with the judge's switch off - nobody looked at it)
+    ("risk", "unasked"): (
+        "judge",
+        "Ran a command Full auto's judge did not look at",
+        "it ran",
+    ),
     ("words", "run"): (
         "your_words",
         "Ran a command without asking, on a line of {source}",
@@ -394,8 +400,10 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
             fine += 1
         said_of = COMMANDS.get((kind, judged.get("verdict", "")))
         # (A card of KOLONİ's the judge gave no verdict of its own for - not asked, no answer it
-        # could read, the program changed while it looked - is no decision of the judge's.)
-        if said_of is None or kind == "risk" and judged.get("looked") is not True:
+        # could read, the program changed while it looked - is no decision of the judge's; one run
+        # as with it off, as its model had no room, is a row all the same: it ran unlooked-at.)
+        unlooked = kind == "risk" and judged.get("looked") is not True
+        if said_of is None or unlooked and judged.get("verdict") != "unasked":
             continue
         build = partial(_command, command_id, line, judged, utc(at), (cid, title), said_of)
         rows.append((utc(at), _command_seen(judged), build))

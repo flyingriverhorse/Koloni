@@ -631,16 +631,32 @@ verdict, the decision is yours, never a silent refusal. A command over 4,000 cha
 the program an agent wrote that
 it runs, or one of the earlier commands it would be shown - reads like orders to a model, is a card without
 asking. So is one the judge gave no answer for in 20 seconds (90 for a model on a CLI), gave an answer it
-could not read for, or could not be asked about now - no model to ask, no room on its model's provider (its
-limit, this month's budget) or the turn past its token limit: "it could not be asked: …", and the chat says once in
-the turn `Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you.` -,
-and one whose program changed while the judge looked (a link pointed elsewhere too): every time - an agent
-can write a command that slows, confuses or spends the judge, so none of these lets a command run.
+could not read for, or could not be asked about now - no model to ask or the turn past its token limit: "it
+could not be asked: …", and the chat says once in the turn `Full auto's judge could not be asked this turn:
+{why}. Each command it would look at asks you.` -, and one whose program changed while the judge looked (a link
+pointed elsewhere too): every time - an agent can write a command that slows or confuses the judge, so none of
+these lets a command run.
+
+**When the judge's model has no room** (since 0.1.12) - its provider at its limit as KOLONİ last read it
+(a 5-hour or weekly window full, its plan used up, its credits out), over that provider's money limit, or
+over this month's budget - the judge is not asked, and the command is done **as with the judge's switch
+off**: a command it would have looked at runs without a card (an agent's own script, `node --version`, a
+program it builds and runs). What asks at every level still asks, the list's own cards the judge would
+decide (a delete in the project, git work thrown away, a stop by name, a push of your feature branch) stay
+the list's cards, a read outside the project stays its card, and Ask and Auto-edit ask as always. Two
+cards stay that the switch off would not keep: a line the judge already called risky in the turn, and one
+that reads like orders to a model. Each command run this way says so on its record and under **Decided for
+you** ("Ran a command Full auto's judge did not look at", with `Judge not asked: {provider} has no room now -
+done as with Full auto's judge off`), and the chat says that line once in the turn. Its agent is told nothing
+it is not told with the switch off. "No room" is only what KOLONİ itself measured of the provider - never
+what a model, a CLI's text or a command's output says. An agent's own work spends the same window, so a
+long turn can use up the judge's room: if you would rather have a card then, choose a Judge model on another
+provider (Settings › When you're asked).
 
 **Its card** (Ask me, a job while you're away, or one it gave no verdict for) offers **Run once** and
 **Reject**, and, where KOLONİ can keep the line, a box, **Don't ask about this line again here**. Run once runs the line, and the judge does not ask about it again in that
 turn; with the box ticked, not in this project either. Both are kept only where the judge itself looked at
-the line - never on a card it gave no verdict for (too long, orders in it, no room to ask, no answer in
+the line - never on a card it gave no verdict for (too long, orders in it, no answer in
 time or none it could read, its program changed meanwhile) -, the folder the line runs in is known and
 KOLONİ knows all the line runs, as it is:
 
@@ -703,7 +719,8 @@ waits for you on a card, "KOLONİ's judge: it could not be asked: no judge model
 says once in the turn `Full auto's judge could not be asked this turn: no judge model answered - choose a
 Judge model in Settings › When you’re asked, or give a model the Fast tier. Each command it would look at
 asks you.` To have Full auto as it was before the judge, turn the judge's switch off (Settings › When you're asked,
-for every project).
+for every project). A model that has no room is not "no model": its command is done as with the switch off
+(above).
 
 **Which model:** Settings › When you're asked › **Judge model**, under the judge's rows - **Fast tier's first (now: …)** unless you
 choose one of the models listed (those of every tier that answer with no tools - a CLI with tools of its
@@ -826,7 +843,7 @@ Who decides what, at each level:
 | Reading, ordinary work | As before | Runs | Runs |
 | A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **fine** runs, **risky** is its card; any other model: the list's card | Parked, as before |
 | A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | In the job's own copy, at Full auto: the judge - **fine** runs, **risky** is parked with its sentence; a recursive delete where dependency folders are linked in, and git that reaches your repository's shared state, parked |
-| Anything else | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | As before |
+| Anything else | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on); its model with no room: runs, as with the judge off ([above](#full-autos-judge)) | At Full auto the judge: **fine** runs, **risky** is parked; its model with no room: runs, as with the judge off |
 
 Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
 `origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)
@@ -1016,7 +1033,8 @@ commands decides it as before:
   `/var/tmp`; a file or a folder in one is judged), a drive's root or a folder right in it, or a folder
   that holds the project - the same folders an agent's **ask_folder** may not ask for. Under WSL a
   Windows home (`/mnt/c/Users/<name>`) counts as a home folder, by its path;
-- a read with the judge switched off, no judge model to answer, an answer it cannot read, an earlier
+- a read with the judge switched off, no judge model to answer, its model with no room (a read stays its
+  card then, as with the switch off - since 0.1.12 a command runs), an answer it cannot read, an earlier
   action, path or pattern that reads like orders to a model, or your words changed while it looked;
 - a file of a CLI's own settings (`~/.codex`, `~/.claude`, …): its own card.
 

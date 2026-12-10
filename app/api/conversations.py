@@ -313,7 +313,7 @@ def _waits_in(session: Session, runs: list[Run]) -> set[str]:
     return held | {
         run_id
         for run_id, said in judged
-        if said.get("verdict") in ("run", "refuse") and not said.get("seen")
+        if said.get("verdict") in ("run", "refuse", "unasked") and not said.get("seen")
     }
 
 

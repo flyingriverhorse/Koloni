@@ -445,9 +445,15 @@ What is not framed:
   may still be called fine, and the morning's diff is where you see it. With the judge off, no model
   to answer, at Ask or Auto-edit, in a To-do task's turn or a job below Full auto those are the list's
   cards as before. Its own "risky" is a card
-  (Ask me, the default since 0.1.11) or, where you chose Refuse and go on, a refusal - an error, a slow answer, an unreadable one, no model to ask or one it
-  may not ask now (no room, the turn's token limit) is a card, never a run nor a refusal (it fails
-  closed); a refused agent is told a general reason, never the judge's sentence (it read your messages,
+  (Ask me, the default since 0.1.11) or, where you chose Refuse and go on, a refusal - an error, a slow answer, an unreadable one, no model to ask or the
+  turn past its token limit is a card, never a run nor a refusal (it fails closed). Since 0.1.12 a judge
+  model with **no room** on its provider (its window or plan used up as KOLONİ read it, its money limit,
+  the month's budget) is the one exception, on your word: the command is done as with the judge's switch
+  off - one it would have looked at runs unlooked-at, in a job at night too; what asks at every level, the
+  list's own cards it would decide, a line it called risky that turn and one that reads like orders stay
+  cards. Each such run is on its record and under Decided for you. An agent's own work spends the same
+  window, so a long turn can bring that about: a Judge model on another provider keeps the judge looking.
+  "No room" is KOLONİ's own reading of the provider, never a model's or a command's words. A refused agent is told a general reason, never the judge's sentence (it read your messages,
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20
   in a turn, by any of its agents, the rest of the turn's risky commands are cards. A narrow **Always
   run** rule (`npm run build`) lets its very line by unjudged, at the project's root in a chat you watch -

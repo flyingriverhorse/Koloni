@@ -455,6 +455,27 @@ test('a command Full auto’s judge refused waits under Decided for you with its
   vi.unstubAllGlobals()
 })
 
+test('a command run unlooked-at as the judge’s model had no room waits under Decided for you until OK', () => {
+  const why = 'Judge not asked: Fast has no room now - done as with Full auto’s judge off'
+  const judged = { kind: 'risk' as const, verdict: 'unasked' as const, quote: '', source: '' as const, why, model: '' }
+  const ran = command('c1', 'r', { agent_id: 'lead', command: 'python gen.py', judged: { ...judged, seen: false } })
+  const seen = command('c2', 'r', { judged: { ...judged, seen: true } })
+  render(
+    <WaitingList
+      state={boxState({ runs: [run('r', 'running')], agents: [lead], commands: [ran, seen] })}
+      on={on}
+      onDecidePlan={vi.fn()}
+      known={known}
+    />,
+  )
+  const section = screen.getByRole('region', { name: /Decided for you/ })
+  const item = within(section).getByRole('button', { name: 'OK' }).closest('.decided-item') as HTMLElement
+  expect(item).toHaveTextContent('Lead ran python gen.py without asking')
+  expect(within(item).getByText("KOLONİ's judge")).toHaveClass('decided-who')
+  expect(item).toHaveTextContent(`“${why}”`)
+  expect(within(section).getAllByRole('button', { name: 'OK' })).toHaveLength(1)
+})
+
 test('a command a line of yours kept from running waits under Decided for you until OK, with no Run it', async () => {
   const rule = 'Never push to main.'
   const judged = {
