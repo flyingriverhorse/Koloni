@@ -521,6 +521,14 @@ It is not asked about:
   it runs) and
   `npm run <script>` - but not where an agent wrote what it runs (the program, or the project's
   `package.json`);
+- a program asked only its version or its help - `node --version`, `git --help`, `python -V`: one
+  bare name and only `--version` or `--help` (`-V` for Python, cargo and rustc, `-v` for node and npm;
+  never `-h`, which is a hibernation to Windows' `shutdown`), nothing else on the line - where the
+  program is found on your PATH outside the project and the folder the line runs in, and outside
+  Windows' own folder (whose tools take an unknown word for a target), with no PATH folder in the
+  project and none relative. `./tool --version` runs the folder's own file, which an agent may have
+  written: it is judged. So are a name PowerShell takes as its own (`mkdir`, `tee`, `curl` …) and a
+  line whose folder is not known;
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above
   and nothing after it - where the interpreter's folder, links and junctions followed, is the `Scripts`

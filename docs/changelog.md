@@ -10,6 +10,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Away**: a job's own `git diff --check`, and its commit with the name and e-mail given on the line (`git -c user.name=… -c user.email=… commit`), run without a card on its own branch - before, both were parked; any other `-c`, and `--check` anywhere but `diff`, is still asked ([docs](automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
 - **Away**: a `|` or `;` inside quotes is no longer read as a pipe - `git log --format="%an | %cn"`, or a PowerShell here-string holding one, is no longer parked as "Runs a command through a shell"; a real pipe into anything but a filter still is ([docs](automation/overnight.md#stricter-rules-while-youre-away)).
+- **Settings**: at **Full auto** a program asked only its version or its help (`node --version`, `git --help`, `python -V`) runs without asking the judge - one bare name found on your PATH outside the project, nothing else on the line; a night with no room for the judge no longer parks it, and `./tool --version` (the folder's own file) is still judged ([docs](use/permissions.md#full-autos-judge)).
 - **Away**: a parked command's reason says what it is - "Shared git: your own repository", "A place built when it runs", "The CLI asked to leave its sandbox" - not "Another reason" ([docs](automation/overnight.md#waiting-for-you)).
 
 ### Security
