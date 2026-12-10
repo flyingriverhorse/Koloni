@@ -5,6 +5,7 @@ opens is listed or read - by its name, nor by a short name that leads to it (`EN
 
 Plain functions: they read files, and run in the server's threads, off its loop."""
 
+import contextlib
 import itertools
 import os
 import threading
@@ -17,6 +18,7 @@ from app.workspace import (
     MAX_READ_BYTES,
     Workspace,
     _cased,
+    _name,
     _never_places,
     copies,
     has_other_names,
@@ -31,16 +33,23 @@ from app.workspace.views import Refused
 
 # shortcut: first 2000 entries of a folder; add a "more" row if a real project needs it.
 MOST_LISTED = 2000
-# A file is read (`text_of`, `bytes_of`) or written (`koloni.write`) by one of the server's
-# threads at a time, by the lock its path falls to: Windows refuses to replace a file that is
-# open, and the Knowledge tab reads learned.json as a learning writes it. One lock at a time,
-# never held across an await. (A fixed set: no lock kept for every file ever read.)
+# A file of `.koloni/` is read (`text_of`, `bytes_of`) or written (`koloni.write`) by one of the
+# server's threads at a time, by the lock its path falls to: Windows refuses to replace a file
+# that is open, and the Knowledge tab reads learned.json as a learning writes it. One lock at a
+# time, never held across an await. (A fixed set: no lock kept for every file ever read.)
 _LOCKS = tuple(threading.Lock() for _ in range(64))
 
 
 def held(target: Path) -> threading.Lock:
     """The lock a file's reads and writes take (`_LOCKS`), by its path as `_where` gives it."""
     return _LOCKS[hash(os.path.normcase(str(target))) % len(_LOCKS)]
+
+
+def _read_held(rel: str, target: Path) -> contextlib.AbstractContextManager:
+    """`held` for a read of a file in `.koloni/` (named as Windows opens it: `_name`), the one
+    folder KOLONİ writes while it may be read; none for any other: a slow read of another file
+    (a cloud placeholder, a network drive) never holds up a write of `.koloni/`."""
+    return held(target) if _name(rel.split("/")[0]) == ".koloni" else contextlib.nullcontext()
 
 
 def _inside(root: Path) -> list:
@@ -132,7 +141,7 @@ def text_of(root_path: str, rel: str) -> dict:
     if has_other_names(target):  # a hard link: another name of it may be a key anywhere
         raise Refused(404, "not shown")
     try:
-        with held(target), open(target, "rb") as file:
+        with _read_held(rel, target), open(target, "rb") as file:
             size = os.fstat(file.fileno()).st_size
             data = file.read(MAX_READ_BYTES + 1)
     except OSError:
@@ -258,7 +267,7 @@ def bytes_of(root_path: str, rel: str, most: int) -> bytes:
     if not rel or not target.is_file() or has_other_names(target):
         raise Refused(404, "no such file")
     try:
-        with held(target), open(target, "rb") as file:
+        with _read_held(rel, target), open(target, "rb") as file:
             data = file.read(most + 1)
     except OSError:
         raise Refused(404, "it could not be read") from None

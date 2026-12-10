@@ -451,6 +451,27 @@ def test_a_file_this_server_is_reading_is_written_only_once_the_read_is_over(
     assert (project_dir / ".koloni" / "learned.json").read_bytes() == b"NEW\n"
 
 
+def test_only_a_read_of_koloni_takes_a_lock(project_dir, monkeypatch):
+    """The lock is for `.koloni/`, which KOLONİ writes while it may be read: a slow read of any
+    other file (a cloud placeholder, a network drive) never holds up a write of it."""
+    from app.workspace import project_files
+
+    root = str(project_dir)
+    koloni.write(root, "learned.json", "{}")
+    (project_dir / "data.bin").write_bytes(b"x")
+    locked = []
+    held = project_files.held
+    monkeypatch.setattr(
+        project_files, "held", lambda target: locked.append(target.name) or held(target)
+    )
+    project_files.text_of(root, "hello.py")
+    project_files.bytes_of(root, "data.bin", 10)
+    assert locked == []
+    project_files.text_of(root, ".koloni/learned.json")
+    project_files.bytes_of(root, ".koloni/learned.json", 10)
+    assert locked == ["learned.json", "learned.json"]
+
+
 def test_the_lead_is_given_the_folders_agents_md_cut_to_the_rules_size(
     make_client, wait_run, project_dir
 ):

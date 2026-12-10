@@ -474,7 +474,14 @@ def test_a_measure_another_program_kept_from_being_written_fails_the_learning_wi
 
     def held_elsewhere(temp, target):  # (the measure's record: the one with `unknown`)
         if target.name == knowledge.LEARNED and '"unknown"' in temp.read_text("utf-8"):
-            raise PermissionError(13, "Access is denied")
+            # (As Windows says it: the user's folders twice - never shown on the page.)
+            raise PermissionError(
+                13,
+                "Access is denied",
+                r"C:\Users\someone\proj\.koloni\x.tmp",
+                5,
+                r"C:\Users\someone\proj\.koloni\x",
+            )
         replace(temp, target)
 
     monkeypatch.setattr(koloni, "_replace", held_elsewhere)
@@ -483,6 +490,7 @@ def test_a_measure_another_program_kept_from_being_written_fails_the_learning_wi
     state = wait_learned(client, role["id"], pid)
     assert state["failed"] == (
         "what it does not know was not kept: .koloni/knowledge/pay/learned.json could not be "
-        "written: [Errno 13] Access is denied"
+        "written: Access is denied"
     ), state
+    assert "C:" not in state["failed"] and "Users" not in state["failed"]
     assert state["guide"] is not None and state["learned"]["unknown"] is None

@@ -148,8 +148,10 @@ def write(root: str, name: str, text: str | None) -> None:
                 temp.unlink(missing_ok=True)  # (never written through one a command left there)
                 temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
                 _replace(temp, target)
-    except (Refused, OSError) as exc:
+    except Refused as exc:
         raise Refused(422, f"{rel} could not be written: {exc}") from None
+    except OSError as exc:  # (its reason only: its message names the user's folders - shown)
+        raise Refused(422, f"{rel} could not be written: {exc.strerror or exc}") from None
 
 
 def save_settings(root: str, changed: dict) -> None:
