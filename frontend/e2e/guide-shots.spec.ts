@@ -20,6 +20,7 @@ import {
   putAppBack,
 } from './helpers'
 import { judgeOnFast, judgedTurn } from './judge-turn'
+import { lookedTurn } from './look-turn'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -1275,6 +1276,25 @@ test.describe('Candidates from the chat (0.1.12)', () => {
       for (let times = 0; times < 2; times++) await page.locator('.react-flow__controls-zoomin').click()
       await settled(page)
       await picture(page, 'candidates-judge')
+    } finally {
+      await putBack()
+    }
+  })
+
+  test('the look before a pick on the canvas: a node in the frame under the candidate looked at', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(150_000)
+    const putBack = await lookedTurn(page, request)
+    try {
+      await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
+      await expect(page.locator('.react-flow__node-look')).toContainText('MERGE')
+      await page.getByRole('button', { name: 'Hide chat' }).click()
+      await settled(page)
+      for (let times = 0; times < 4; times++) await page.locator('.react-flow__controls-zoomin').click()
+      await settled(page)
+      await picture(page.locator('.react-flow__node-team'), 'candidates-look')
     } finally {
       await putBack()
     }

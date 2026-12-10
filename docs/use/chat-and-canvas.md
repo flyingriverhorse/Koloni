@@ -233,7 +233,11 @@ open that round's agents in place.
 In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
 under the candidates it read, a line from each into it: its model, each one's scores and how many
 readings. The picked candidate's card says whose word it was ("picked by you"), and only the work that
-went on is joined to the Checks node. See [Candidates](candidates.md#what-happens).
+went on is joined to the Checks node. Where KOLONİ's Reviewer looked at a candidate before the pick, a
+small **Review before the pick** node stands right under that candidate, a line from it: the verdict
+in KOLONİ's words (MERGE, HOLD, or "not looked at: …" and why) and who looked - a click on a name opens
+that reviewer's window, as in the Checks box. Those reviewers are not drawn as cards of their own. See
+[Candidates](candidates.md#what-happens).
 
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists
 the last five turns (and older ones that wait for you) to pick which turn is drawn.

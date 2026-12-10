@@ -227,6 +227,22 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 
    ![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by KOLONİ, on the Judge's word"; under them the Judge node - its model, "Coder: 60 · 60, Coder 2: 90 · 90", "two readings" - with a line from each candidate into it; one line from Coder 2 alone into the Checks · KOLONİ box, and from it on to Ready for you](../images/candidates-judge.png)
 
+   Where KOLONİ's Reviewer looked at a candidate before the pick (in a recipe's step, see
+   [Recipes and candidates](../agents/recipes.md#candidates)), a small **Review before the pick** node
+   stands in the frame right under that candidate, a line from it into the node - one for each
+   candidate looked at, so two where a HOLD put the first behind and the next was looked at; in an
+   Evolve, in its round, folded with it. Its card names the candidate and says what came of the look
+   in KOLONİ's words - **MERGE**, **HOLD**, "not looked at: …" with KOLONİ's reason (the look failed,
+   its verdict could not be read, two looks a round at most …), "looking…" while it looks - and "in the
+   part it saw" where it was shown only part of the change (the whole sentence under the pointer). Under
+   it, who looked: the Reviewer, and the Security reviewer where it ran; a click on a name opens that
+   reviewer's window, as a reviewer in the Checks box does. The Reviewer's findings are not on the
+   Canvas - the pick card and [Checked](checked.md#the-review) quote them. Those reviewers are not drawn
+   as cards of their own under the frame any more, nor in KOLONİ's Checks box. The Judge's node, where
+   it was asked in the same round, stays under all the candidates.
+
+   ![The Web app frame of a recipe's turn: Coder and Coder 2, Coder 2's card saying "picked by KOLONİ"; right under Coder 2 the Review before the pick node - "MERGE", "Reviewer" - with a line from Coder 2 into it; beside them the Checks · KOLONİ box saying "No review: the Reviewer looked at this work before the pick"](../images/candidates-look.png)
+
    ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) - 1 file, +1 −0 · Coder 2 (Local): no score (no measure command) - 1 file, +1 −0. KOLONİ has no pick: neither a score nor the tests tell them apart. Which candidate's work goes on?" with the buttons for the candidates that passed KOLONİ's gate, and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and
    decide later: the work waits for **Take in** or **Discard**. **Ask for changes** (with your words)

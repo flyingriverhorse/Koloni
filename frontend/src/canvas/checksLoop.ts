@@ -2,7 +2,7 @@ import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
 import { turnTeams } from '../agents/teamRun'
 import type { Agent, Message, Run, ToolCall } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { type ChecksData, KINDS, type Line, lineOf, linesOf, PROOF_CALL, stripOf, toolOf } from './checksNode'
+import { type ChecksData, KINDS, type Line, lineOf, linesOf, lookedAt, PROOF_CALL, stripOf, toolOf } from './checksNode'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
 import { wentOn } from './judgeNode'
 
@@ -142,7 +142,10 @@ function boxOf(state: ConvState, run: Run, passes: Pass[] | null): Box {
   }
   const calls = new Map(state.toolCalls.filter(c => c.run_id === run.id).map(c => [c.id, c.provider_call_id]))
   const kind = (agent: Agent) => /^koloni_proof_([a-z]+)_/.exec(calls.get(agent.tool_call_id ?? '') ?? '')?.[1] ?? null
-  const kolonis = mine.filter(a => (calls.get(a.tool_call_id ?? '') ?? '').startsWith(PROOF_CALL))
+  const looked = lookedAt(state, run.id) // (a look before a pick's agents: in its own node, `lookNode`)
+  const kolonis = mine.filter(
+    a => (calls.get(a.tool_call_id ?? '') ?? '').startsWith(PROOF_CALL) && !looked.has(a.parent_agent_id ?? ''),
+  )
   const fixes = kolonis.filter(a => kind(a) === 'fix')
   return {
     looks: kolonis.filter(a => kind(a) !== 'fix' && kind(a) !== 'diagnose'),
@@ -571,7 +574,7 @@ export function readyLines(state: ConvState, run: Run, frames: Frame[], nodes: G
 const TURN_OVER: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
 /** The nodes `gone` names, and what sits in them, taken out of `nodes`; returns all their ids. */
-function takeOut(nodes: GraphNode[], gone: Set<string>): Set<string> {
+export function takeOut(nodes: GraphNode[], gone: Set<string>): Set<string> {
   for (let size = -1; size !== gone.size;) {
     size = gone.size
     for (const node of nodes) if (node.parent && gone.has(node.parent)) gone.add(node.id)
