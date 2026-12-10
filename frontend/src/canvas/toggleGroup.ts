@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { ChipBoard } from './chipPlaces'
 
 /** Opens or closes a group by the id of its node; the canvas provides it. */
 export const ToggleGroup = createContext<(nodeId: string) => void>(() => {})
@@ -13,6 +14,10 @@ export interface Actions {
   finishTeam?: (teamId: string) => Promise<void>
   /** Show who said what on a talk line, by its id, and only that line (K-canvas-dili). */
   showTalk?: (edgeId: string) => void
+  /** A talk line hovered or focused - its 💬 or the line - marks it and its two cards; null: none. */
+  hoverTalk?: (edgeId: string | null) => void
+  /** Where each 💬 count sits, none over another (`chipPlaces`). */
+  chips?: ChipBoard
   /** K-shared-bagli: light a card and its team's line - or a team's frame and its card - by its node's id. */
   light?: (nodeId: string) => void
   /** Open the Memory page, from a block's memory row. */

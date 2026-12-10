@@ -390,7 +390,7 @@ test('the legend: its button among the canvas’s opens what the states, lines a
     'failed',
     'Handed to a sub-agent',
     // (A night's jobs: the line to the Orchestrator's is the work's, one waiting for you dashed as a wait.)
-    'The work: to the Orchestrator, and in a team from its door, step by step - the line splits into a step’s agents and joins again after them; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report; in a team, from a step’s candidates down into the Judge where KOLONİ asked it to compare them - once one is picked, its work alone goes on',
+    'The work: to the Orchestrator, and in a team from its door, step by step - the line splits into a step’s agents and joins again after them; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report; in a team, from a step’s candidates down into the Judge where KOLONİ asked it to compare them, and from a candidate into the Reviewer’s look at it before the pick - once one is picked, its work alone goes on',
     'Waits for a file another agent holds; or, from a night’s job that waits for your word, to the night’s report',
     // (Talk on a spawn or door line keeps that line's colour: only a line of its own has the pair's.)
     'Talk between two agents, of a team or of none: on the line that already joins them, or else on a line of its own - in a team, an arc over or under the work line, round its agents, like findings back - “💬 2 messages”; between two teams, agent to agent in the margin beside their frames. A line of its own has its pair’s colour (talk on a line already there keeps that line’s), and a click shows what was said',
@@ -852,7 +852,7 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
       null,
     ])
     expect(
-      screen.getByRole('button', { name: 'Orchestrator ↔ Reviewer: 1 message, the last: Look.' }),
+      screen.getByRole('button', { name: 'Orchestrator and Reviewer talked: 1 message, the last: Look.' }),
     ).toHaveTextContent('💬 1')
     // (The Coder it was handed to is at work on it.)
     expect(look('findings:f1')).toEqual([
@@ -1274,8 +1274,24 @@ test('the user’s (6 Nov): talk between two agents of a team is drawn on an arc
   expect(path.getAttribute('d')).toMatch(/ C /)
   expect(path.getAttribute('marker-start')).toMatch(/^url\(/)
   expect(path.getAttribute('marker-end')).toBeNull()
-  const words = screen.getByRole('button', { name: /^(spec ↔ rev|rev ↔ spec): 2 messages, the last: Yes\.$/ })
+  const words = screen.getByRole('button', {
+    name: /^(spec and rev|rev and spec) talked: 2 messages, the last: Yes\.$/,
+  })
   expect(words).toHaveTextContent('💬 2 messages')
+  // Whose is it (the owner's, 10 Dec): hovered or focused, its line and its two cards stay, the rest fades - and back.
+  const card = (id: string) => document.querySelector(`.react-flow__node[data-id="agent:${id}"]`)!
+  for (const [on, off] of [
+    ['mouseEnter', 'mouseLeave'],
+    ['focus', 'blur'],
+  ] as const) {
+    fireEvent[on](words)
+    await waitFor(() => expect(card('coder')).toHaveClass('canvas-faded'))
+    expect(card('spec')).not.toHaveClass('canvas-faded')
+    expect(card('rev')).not.toHaveClass('canvas-faded')
+    expect(talk).toHaveClass('edge-lit')
+    fireEvent[off](words)
+    await waitFor(() => expect(card('coder')).not.toHaveClass('canvas-faded'))
+  }
   fireEvent.click(words)
   expect(screen.getByRole('region', { name: 'What was said' })).toHaveTextContent('Is 0 right for []?')
 })

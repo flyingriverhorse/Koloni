@@ -7,6 +7,7 @@ import {
   FileText,
   Lightbulb,
   ListChecks,
+  MagnifyingGlass,
   Moon,
   Robot,
   Scales,
@@ -48,6 +49,7 @@ import { runClock } from '../chat/checked'
 import { DOT_WORDS, type Loop, type LoopCard, saysRounds } from './checksLoop'
 import { type ChecksData, toolOf } from './checksNode'
 import type { JudgeData } from './judgeNode'
+import type { LookData } from './lookNode'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
 type Tone = 'idle' | 'running' | 'approval'
@@ -442,6 +444,36 @@ const own = (act: () => void) => ({
   onDoubleClick: (event: { stopPropagation: () => void }) => event.stopPropagation(),
   onKeyDown: (event: { stopPropagation: () => void }) => event.stopPropagation(),
 })
+
+/**
+ * The Reviewer's look before a pick at one candidate (0.1.12): what came of it in KOLONİ's words, and who looked - each a
+ * button to its window, as a reviewer in the Checks box (`ChecksCard`). Names are plain text, cut (`lookData`); never its
+ * findings.
+ */
+export function LookNode({ data, selected }: NodeProps<Node<LookData>>) {
+  return (
+    // (Its line comes in from its candidate over it; none leaves it.)
+    <Card icon={<MagnifyingGlass size={13} />} title="Review before the pick" selected={selected} unused="both">
+      {/* (Its candidate's name here, not in the head: there the card's width cut it - "which candidate" is the point.) */}
+      <div className="node-line" title={`${data.name} - ${data.seen ?? data.said}`}>
+        {data.name} - {data.said}
+      </div>
+      <div className="node-meta">
+        {data.by.map(one => (
+          <button
+            key={one.id}
+            type="button"
+            className="link-btn nodrag"
+            aria-label={`Open ${one.name}'s window`}
+            {...own(() => useApp.getState().openAgentWindow(one.id))}
+          >
+            {one.name}
+          </button>
+        ))}
+      </div>
+    </Card>
+  )
+}
 
 /**
  * A role in the box: its latest agent's name and what it said, as an agent's card; ×N and two shadows behind it where there were

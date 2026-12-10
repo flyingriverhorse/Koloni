@@ -20,7 +20,7 @@ test('the lead carries on with its Reviewer by sending it a message', async ({ p
   // (The message and its reply, K-canvas-dili: on the spawn line, its 💬 a button naming the two - 21 Nov.)
   const talk = page.locator('.edge-talk')
   await expect(talk).toHaveText('💬 2')
-  await expect(talk).toHaveAttribute('aria-label', / ↔ Reviewer: 2 messages, the last: /)
+  await expect(talk).toHaveAttribute('aria-label', / and Reviewer talked: 2 messages, the last: /)
 
   // The Reviewer's own window shows what it was sent, and what it then said.
   await page.locator('.react-flow__node-agent', { hasText: 'Reviewer' }).click()

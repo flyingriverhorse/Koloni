@@ -218,7 +218,10 @@ def after(
     if why is None and full and _go_round_due(state):
         return _go_round(runner, run_id, state)
     for agent, one in looked(state).items():  # (its checks pass only on the work looked at)
-        one["checks"] = one.get("checks") is True and _same(runner, agent, one)
+        same = one.get("verdict") == "MERGE" and _same(runner, agent, one)
+        one["checks"] = one.get("checks") is True and same
+        # (A MERGE on work changed since: "not looked at", as `lines` says it - for `on_canvas`.)
+        one["changed"] = one.get("verdict") == "MERGE" and not same
     names = state.get("shown", {})
     text += lines(runner, state, names) if why is None else (f" {why}." if why else "")
     if first is not None and why is None and first not in looked(state) and _flagless(state, first):
@@ -627,3 +630,30 @@ def forget(runner: "AgentRunner", run_id: str) -> None:
     _counts(runner).pop(run_id, None)
     asked = runner.__dict__.get("_review_asked", set())
     asked -= {one for one in asked if one[0] == run_id}
+
+
+def on_canvas(state: dict) -> list[dict]:
+    """Each look before a pick of this row, of every round (`state["looked"]`), as the canvas draws
+    it (`ChatTeamState.look_rounds`): the candidate, its round and name, the look's agents, its
+    verdict or KOLONİ's why not, and the part it saw - as kept, never the findings. A small change
+    no one looked at ("No review: …") is none. A MERGE on work changed since, as the card last said
+    it (`after`: `changed`), is "not looked at" here too."""
+    names = state.get("shown", {})
+    return [
+        {
+            "agent": agent,
+            "round": key,
+            "name": names.get(agent, ""),
+            "by": one.get("by") or [],
+            "verdict": None if one.get("changed") else one.get("verdict"),
+            "why": CHANGED
+            if one.get("changed")
+            else None
+            if one.get("verdict")
+            else one.get("why") or LOOKING,
+            "seen": one.get("seen") or "",
+        }
+        for key, held in state.get("looked", {}).items()
+        for agent, one in held.items()
+        if not one.get("none")
+    ]

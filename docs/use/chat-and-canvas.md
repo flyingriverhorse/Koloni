@@ -193,7 +193,11 @@ counted. The window icon at the right of its name opens its window. An agent at 
 (where its CLI tells them) and its tier or model: "pytest -q · 12s · ↓ 1.2k tokens · Fast". Where the box is
 narrow, the tier goes first, then the tokens, then the time; what it does is cut last. Its tools, commands and files are in the Inspector and its window (below). Lines show work
 handed to a sub-agent, agents that talked, findings handed on, and an agent waiting for a file another
-holds. **Canvas legend** explains every line and sign.
+holds. **Canvas legend** explains every line and sign. A 💬 count sits on its own line, and moves off
+another along it where its line has room. Two agents one under the other that talked are joined by a
+bracket round their right side, its count in the middle of it - their left sides keep the lines of
+whoever opened them. Hover a count (or tab to it) to see whose it is: its line and the two agents stay, the rest fades, and
+its name says both ends ("Coder and Reviewer talked: 2 messages").
 
 Click an agent that talked and **What *X* said and was told** opens on the right, under the Teams
 button: its messages and findings as a short conversation. Click a line between two agents and the same
@@ -234,7 +238,11 @@ open that round's agents in place.
 In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
 under the candidates it read, a line from each into it: its model, each one's scores and how many
 readings. The picked candidate's card says whose word it was ("picked by you"), and only the work that
-went on is joined to the Checks node. See [Candidates](candidates.md#what-happens).
+went on is joined to the Checks node. Where KOLONİ's Reviewer looked at a candidate before the pick, a
+small **Review before the pick** node stands right under that candidate, a line from it: the verdict
+in KOLONİ's words (MERGE, HOLD, or "not looked at: …" and why) and who looked - a click on a name opens
+that reviewer's window, as in the Checks box. Those reviewers are not drawn as cards of their own. See
+[Candidates](candidates.md#what-happens).
 
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists
 the last five turns (and older ones that wait for you) to pick which turn is drawn.

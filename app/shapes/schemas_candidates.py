@@ -1,6 +1,6 @@
 """What the canvas is given of a row's steps of candidates (`ChatTeamState`): where the Judge was
-due at a pick, and each pick - from the row's record of them (`candidates_pick`); nothing is decided
-by them."""
+due at a pick, the Reviewer's looks before it, and each pick - from the row's record of them
+(`candidates_pick`, `candidates_review`); nothing is decided by them."""
 
 from typing import Literal
 
@@ -24,6 +24,25 @@ class JudgeRound(BaseModel):
     readings: list[dict[str, int]] = []
     # KOLONİ's line where its readings did not count, or why it was not asked; None: they counted.
     line: str | None = None
+
+
+class LookRound(BaseModel):
+    """The Reviewer's look before a pick at one candidate (`candidates_review.on_canvas`), as KOLONİ
+    kept it on the row - never the Reviewer's findings (model text: the card and Checked quote
+    them)."""
+
+    # The candidate looked at (an agent id), and the round it was of ("build 1").
+    agent: str
+    round: str
+    # Its name as KOLONİ says it (`candidates.shown_name`); "" before its card was built.
+    name: str = ""
+    # The look's agents (the Reviewer; the Security reviewer where it ran), once it ended.
+    by: list[str] = []
+    # None: not looked at - `why` says why, in KOLONİ's words.
+    verdict: Literal["MERGE", "HOLD"] | None = None
+    why: str | None = None
+    # Where it was shown part of the change: KOLONİ's "in the part it saw (…)"; "": all of it.
+    seen: str = ""
 
 
 class CandidatesPick(BaseModel):
@@ -57,11 +76,12 @@ class PlanTab(BaseModel):
 
 
 class CandidatesCanvas(BaseModel):
-    """A row's Judge rounds and picks, in order; empty for a row from before (not required in the
-    page's type: `default_factory`). `plans`: the plans its candidates wrote, in the order they
-    were opened (kept on the row by agent: `state["plans"]`)."""
+    """A row's Judge rounds, looks before a pick and picks, in order; empty for a row from before
+    (not required in the page's type: `default_factory`). `plans`: the plans its candidates wrote,
+    in the order they were opened (kept on the row by agent: `state["plans"]`)."""
 
     judge_rounds: list[JudgeRound] = Field(default_factory=list)
+    look_rounds: list[LookRound] = Field(default_factory=list)
     pick_rounds: list[CandidatesPick] = Field(default_factory=list)
     plans: list[PlanTab] = Field(default_factory=list)
 

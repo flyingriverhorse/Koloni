@@ -20,6 +20,7 @@ import { outputCards } from './outputs'
 import { readyLines, settleChecks } from './checksLoop'
 import { type ChecksData, checksNode } from './checksNode'
 import { type JudgeData, judgeNodes } from './judgeNode'
+import { type LookData, lookNodes } from './lookNode'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
 
@@ -47,6 +48,7 @@ export type NodeKind =
   // Kanıtlı bitiş (plan decision 12): KOLONİ's own checks after the Orchestrator's work (`checksNode`).
   | 'checks'
   | 'judge' // 0.1.12: the Judge asked at a pick of a step's candidates (`judgeNode`).
+  | 'look' // 0.1.12: the Reviewer's look before a pick, at one candidate (`lookNode`).
 
 /** The Scout's request after a turn, as it was recorded (`Run.po`). */
 export type PoData = NonNullable<Run['po']>
@@ -246,6 +248,7 @@ export interface GraphNode {
     | PoData
     | ChecksData
     | JudgeData
+    | LookData
     | TeamData
     | ReadyData
     | AwayJobData
@@ -770,7 +773,7 @@ export function deriveGraph(
   const numbers = turnNumbers(state)
   // A comparison's later sides, by run: each with the turn it is drawn in.
   const laterSides = new Map<string, string>()
-  // The agents drawn in a turn's Checks box (`settleChecks`): no nodes, nor lines, of their own.
+  // The agents drawn in a turn's Checks box (`settleChecks`) or a look's node (`lookNodes`): no nodes, nor lines, of their own.
   const inChecks = new Set<string>()
 
   for (const run of state.runs) {
@@ -803,6 +806,7 @@ export function deriveGraph(
     // drawn instead of the spawn lines. A loop back is no work line (its findings are). A helper keeps its spawn line.
     for (const row of frames) workLines(state, run, row, nodes, edges, unspawned)
     judgeNodes(run, frames, nodes, edges)
+    for (const id of lookNodes(state, run, frames, nodes, edges)) inChecks.add(id)
 
     // K-takimlar-arasi: a request between teams is one short line from the asker's frame to the asked lead's; who asked
     // whom is on their badges. Several from one frame to another are one line (on one place, their labels stacked): each

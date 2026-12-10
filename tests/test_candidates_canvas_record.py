@@ -219,3 +219,30 @@ def test_a_card_the_orchestrator_answered_is_its_pick(make, wait_run, project_di
     snap = wait_run(client, cid, run_id, timeout=120)
     assert row(snap)["status"] == "in", row(snap)
     assert picks(snap) == [("Coder 2", "orchestrator", "Coder 2")]
+
+
+def test_a_row_from_before_has_no_looks_and_a_small_change_draws_none():
+    from app.agent import candidates_review
+
+    old = ChatTeamState.model_validate({"run_id": "r1", "status": "in", "looked": {"build 1": {}}})
+    assert old.look_rounds == []
+    state = {
+        "shown": {"a1": "Coder"},
+        "looked": {
+            "build 1": {
+                "a1": {"none": "No review: a small change (1 lines, 1 files)", "digest": "d"},
+                "a2": {"verdict": None, "why": "the look did not end"},
+            }
+        },
+    }
+    assert candidates_review.on_canvas(state) == [
+        {
+            "agent": "a2",
+            "round": "build 1",
+            "name": "",
+            "by": [],
+            "verdict": None,
+            "why": "the look did not end",
+            "seen": "",
+        }
+    ]

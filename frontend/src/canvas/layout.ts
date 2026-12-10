@@ -869,7 +869,7 @@ export const stacked = (s: Point & Size, t: Point & Size) => t.x < s.x + s.width
 export const arced = (e: GraphEdge) => e.findings !== undefined || (!!e.talk && !!e.messages)
 
 // How far an arc goes out right of its agent (in the room the layout leaves, ARC_ROOM), and how round it turns.
-const ARC_HOOK = 40
+export const ARC_HOOK = 40
 const ARC_TURN = 16
 // (Half way between a column and the fork into it, DOOR_PAD / 2 left of it.)
 const ARC_SIDE = DOOR_PAD / 4
