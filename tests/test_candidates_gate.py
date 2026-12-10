@@ -778,7 +778,9 @@ def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
     text_, options = runner._pick_card("r", "Web app", build, state, True)
     assert options == ["Çevirmen"]  # (a score separates it, flagless: no card)
     assert forged not in text_ and "candidate 2" in text_, text_
-    candidates_pick.picked_row(runner, SimpleNamespace(run_id="r"), "Çevirmen", "")
+    candidates_pick.picked_row(
+        runner, SimpleNamespace(run_id="r", agent_id="a1"), "Çevirmen", "", []
+    )
     said = [
         "Build it: KOLONİ's pick: Çevirmen, because it has the highest score - with no card, at Full auto"
     ]

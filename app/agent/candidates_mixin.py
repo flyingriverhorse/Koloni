@@ -1001,17 +1001,22 @@ class CandidatesMixin:
         return self._full_auto(ctx)
 
     async def _pick_taken(
-        self: "AgentRunner", ctx: Ctx, child: Ctx, word: str | None, options: list[str]
+        self: "AgentRunner",
+        ctx: Ctx,
+        child: Ctx,
+        word: str | None,
+        options: list[str],
+        ids: list[str],
     ) -> str:
         """The word at a row's card, where it is a pick's (`_pick_card` kept its names, kept again
         for the row's state: `candidates_pick.heard`): one of them, what `_pick` says was left
-        out."""
+        out. `ids`: the card's question, whose answerer the pick is kept with."""
         more = ""
         picks = self._pick_names.pop(child.run_id, {})
         self.__dict__.setdefault("_picks_heard", {})[child.agent_id] = picks
         if word in picks and word in options:
             left = await self._pick(ctx, picks[word], picks)
-            candidates_pick.picked_row(self, child, word, left)  # (a pick with no card: Checked)
+            candidates_pick.picked_row(self, child, word, left, ids)  # (no card's: Checked)
             more = f"\n\n{left}" if left else ""
         elif picks and word not in (None, "Stop"):
             self._pick_names[child.run_id] = picks  # (asked again)

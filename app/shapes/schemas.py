@@ -23,6 +23,7 @@ from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_away import AwayJobOut, AwayTried
+from app.shapes.schemas_candidates import CandidatesCanvas
 from app.shapes.schemas_tests import RunsNowOut
 from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
@@ -169,7 +170,7 @@ class RecipePass(BaseModel):
     agents: list[str]
 
 
-class ChatTeamState(BaseModel):
+class ChatTeamState(CandidatesCanvas):
     run_id: str
     team: str = ""
     recipe: str = ""

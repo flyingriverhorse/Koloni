@@ -6876,6 +6876,22 @@ export interface components {
             provider_id: string;
         };
         /**
+         * CandidatesPick
+         * @description A pick of a step's candidates: the one picked (an agent id), whose word it was, and the
+         *     work that went on - the pick, or the work kept from a round before that it did not beat.
+         */
+        CandidatesPick: {
+            /** Agent */
+            agent: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "user" | "orchestrator" | "koloni" | "judge";
+            /** Goes On */
+            goes_on: string;
+        };
+        /**
          * CandidatesWish
          * @description The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
          *     and the models, and how many unless `most` - the user's own number, never changed by it.
@@ -7086,11 +7102,15 @@ export interface components {
             agents: string[];
             /** Ended Ready */
             ended_ready?: boolean | null;
+            /** Judge Rounds */
+            judge_rounds?: components["schemas"]["JudgeRound"][];
             /**
              * Passes
              * @default []
              */
             passes: components["schemas"]["RecipePass"][];
+            /** Pick Rounds */
+            pick_rounds?: components["schemas"]["CandidatesPick"][];
             /**
              * Recipe
              * @default
@@ -8966,6 +8986,39 @@ export interface components {
             now: components["schemas"]["JudgeModel"] | null;
             /** Provider Id */
             provider_id: string | null;
+        };
+        /**
+         * JudgeRound
+         * @description Where the Judge was due at a pick of a step's candidates (`candidates_pick.on_canvas`).
+         */
+        JudgeRound: {
+            /**
+             * Asked
+             * @default true
+             */
+            asked: boolean;
+            /** Kept */
+            kept?: string | null;
+            /** Line */
+            line?: string | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Names
+             * @default {}
+             */
+            names: {
+                [key: string]: string;
+            };
+            /** Read */
+            read: string[];
+            /**
+             * Readings
+             * @default []
+             */
+            readings: {
+                [key: string]: number;
+            }[];
         };
         /**
          * Judged
