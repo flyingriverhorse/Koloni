@@ -319,9 +319,13 @@ work N ways: each candidate **writes a plan**, you pick one, and its work is don
    or its `.koloni/` folder changes before your pick: every agent of the turn may call only a short
    list of tools, and every other tool is refused before it runs and is not offered - a tool KOLONİ
    gains later too. A candidate has a plan turn's tools - list, read and search files, look at
-   images, ask you, read notes, recall memory - and what reads its own output and your message's
-   files (**show**, **recall_output**, **read_attachment**); the Orchestrator, a led team's lead and
-   any agent they open have those and **spawn_agent**, **stop_agent** and **agents_at_work**. So
+   images, ask you, read notes, recall memory - and what reads its own output (**show**,
+   **recall_output**) and the attached files it may read (**read_attachment**: the Orchestrator the
+   files sent with the chat's messages, any other agent only those handed to it); the
+   Orchestrator, a led team's lead and any agent they open have those and **spawn_agent**,
+   **stop_agent** and **agents_at_work**. An Orchestrator that is a CLI working with tools of its
+   own is offered only that list over KOLONİ's bridge, but its own reading tools are not on it:
+   they go through KOLONİ's approvals, as in any turn, with writing and running switched off. So
    git, a team's shared notes (write_shared, request_work, wait_for_team), writing, running a
    command, the web, MCP and skills are refused. A CLI whose own tools KOLONİ cannot hold to reading
    (they would not go through that list) is not run as a candidate: its step fails at its start,
@@ -346,9 +350,12 @@ work N ways: each candidate **writes a plan**, you pick one, and its work is don
    · 84", "Coder 3 · 62" - opening on KOLONİ's pick; the arrow keys go from tab to tab. **Go with
    this plan** under the visible one picks it; **Stop** does nothing more. Each plan stands in a
    frame as its candidate's words ("Coder 2 wrote:"), under KOLONİ's own head; **As written** shows
-   the exact text that is handed on. Where a formatted view would hide part of it - a link reference,
-   a link's or a picture's title, a link with no text, an HTML comment - the tab opens as written
-   and says so. If your chat was raised above the level the page showed you, the pick is refused, as
+   the exact text that is handed on - the card says so beside it. The tab opens as written where
+   the plan holds one of the things KOLONİ knows a formatted view hides: a link reference line, a
+   link's or a picture's title, a link with no text, a picture by reference, a footnote line, an HTML
+   comment. A formatted view can still fold other things away (a code block's first-line label, a
+   table's extra cell, a link's address): **As written** always shows exactly the text that is
+   handed on. If your chat was raised above the level the page showed you, the pick is refused, as
    an approval is; read the card again and pick. A candidate that failed,
    was stopped, wrote nothing or changed a file has a tab that says so and no button. Where none wrote
    a plan, nothing can be picked: **End with no plan** or **Stop**. Where every one of them failed,
