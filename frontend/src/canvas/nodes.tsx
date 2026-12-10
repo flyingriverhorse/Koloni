@@ -9,6 +9,7 @@ import {
   ListChecks,
   Moon,
   Robot,
+  Scales,
   User,
 } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
@@ -46,6 +47,7 @@ import {
 import { runClock } from '../chat/checked'
 import { DOT_WORDS, type Loop, type LoopCard, saysRounds } from './checksLoop'
 import { type ChecksData, toolOf } from './checksNode'
+import type { JudgeData } from './judgeNode'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
 type Tone = 'idle' | 'running' | 'approval'
@@ -261,6 +263,32 @@ export function PoNode({ data, selected }: NodeProps<Node<PoData & Record<string
         >
           To-do →
         </button>
+      </div>
+    </Card>
+  )
+}
+
+/**
+ * The Judge asked at a pick of a step's candidates (0.1.12): its model, each one it read with its scores, how many readings
+ * and KOLONİ's line where they did not count. What a model or an agent wrote is plain text here, cut (`judgeData`).
+ */
+export function JudgeNode({ data, selected }: NodeProps<Node<JudgeData>>) {
+  return (
+    // (Its lines come in at its top, from the candidates over it; none leaves it.)
+    <Card
+      icon={<Scales size={13} />}
+      title="Judge"
+      label={data.model ?? 'model not known'}
+      selected={selected}
+      unused="both"
+    >
+      {data.scores && (
+        <div className="node-line" title={data.scores}>
+          {data.scores}
+        </div>
+      )}
+      <div className="node-meta mono" title={data.said}>
+        {data.said}
       </div>
     </Card>
   )
@@ -563,11 +591,12 @@ function AgentChip({ id, data, selected }: AgentProps) {
       <button
         type="button"
         className="node-chip-button"
-        aria-label={`${name}: ${chip.said}`}
+        aria-label={[`${name}: ${chip.said}`, data.picked].filter(Boolean).join(' · ')}
         title={data.findings?.detail ?? data.activity}
       >
         <span className="node-chip-name">{name}</span>
         <span style={{ color: chip.colour }}>{chip.said}</span>
+        {data.picked && <span className="muted">{data.picked}</span>}
       </button>
       <OpenWindow id={id} name={name} />
       <Handle type="source" position={Position.Right} isConnectable={false} />
@@ -683,8 +712,8 @@ function AgentCard({ id, data, selected }: AgentProps) {
         {/* Its state's colour, as everywhere; its dot blinks while it is at work. Waiting for your answer, what it asks is
             under the pointer. */}
         <StateLine id={id} data={data} said={said} />
-        {(data.summary || data.spent) && (
-          <div className="node-meta mono">{[data.summary, data.spent].filter(Boolean).join(' · ')}</div>
+        {(data.summary || data.spent || data.picked) && (
+          <div className="node-meta mono">{[data.picked, data.summary, data.spent].filter(Boolean).join(' · ')}</div>
         )}
         <CheckedStrip line={data.checked} />
       </div>
