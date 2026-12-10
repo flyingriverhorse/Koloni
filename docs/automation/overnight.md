@@ -275,7 +275,12 @@ its jobs started, with a link back to their report.
   anything but a filter (`| Select-Object -Last 20`, `| grep x`, `| sort`); and one that
   installs into the project's shared dependency folders. A `|` or `;` inside quotes is text, not a
   pipe (`git log --format="%an | %cn"`, a PowerShell `@'…'@` here-string's lines) - but where a line
-  has an escaped quote, a comment or a heredoc it is read as if quotes did not count.
+  has an escaped quote, a comment, a heredoc or a `$( … )` it is read as if quotes did not count, and
+  so is every line of agy's (its shell is not measured; to `cmd`, `'` is no quote). So a line whose
+  only pipe is quoted - `python -c 'a | b'`, `docker exec c sh -c 'a | b'`, `find . -exec sh -c '…'`,
+  `git -c 'alias.x=!a | b' x` - is no longer parked for that pipe: like the same lines without a pipe,
+  it goes to Full auto's judge (or its card below Full auto), and a delete or a send beside such a
+  quoted pipe is one the judge may take, as any plain one.
 - **Ordinary file changes** in the job's copy never ask: they are kept for your Take in. Files that
   steer agents, secret files and places outside the project wait for you as in a watched turn, and the
   job with them.

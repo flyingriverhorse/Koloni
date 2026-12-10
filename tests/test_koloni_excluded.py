@@ -14,9 +14,9 @@ LIVE = (
 EXCLUDED = [
     LIVE,
     # PowerShell
-    "Get-ChildItem -Recurse -Exclude .koloni",
-    "gci -Recurse -Exclude .git,.koloni",
-    "Get-ChildItem -Recurse -Exclude '.git', '.koloni' | Select-Object FullName",
+    "Get-ChildItem -Exclude .koloni",
+    "gci -Exclude .git,.koloni",
+    "Get-ChildItem -Exclude '.git', '.koloni' | Select-Object FullName",
     r"Get-ChildItem -Recurse | Where-Object { $_.FullName -notlike '*\.koloni\*' }",
     r"gci -r | ? FullName -NotMatch '\.koloni'",
     r'Get-ChildItem -Recurse | Where-Object FullName -cnotmatch "\.koloni"',
@@ -42,6 +42,14 @@ EXCLUDED = [
     "git log --oneline -- . ':(exclude,glob).koloni/**'",
 ]
 STILL_NAMED = [
+    # (with -Recurse PowerShell still lists what is inside the folder it excludes)
+    "Get-ChildItem -Recurse -Exclude .koloni",
+    "gci -Recurse -Exclude .git,.koloni | Set-Content -Value x",
+    "gci -r -Exclude .koloni | Get-Content",
+    # (by its name alone a filter drops the folder, never what is in it)
+    r"gci -r | ? { $_.Name -notmatch '\.koloni' } | Get-Content",
+    # (find's action before its exclusion runs on every path)
+    "find . -exec cat {} + -not -path './.koloni/*'",
     "Get-ChildItem .koloni",
     "Get-ChildItem -Recurse -Include .koloni",
     "Get-ChildItem -Ex .koloni",  # (the parameter whole: never cut short)
@@ -125,3 +133,37 @@ def test_an_exclusion_that_runs_code_is_never_blanked(line):
 
     assert _unexcluded(line) == line
     assert harm_class(line) == "always" or harms(line), line
+
+
+# T1 review: an exclusion-shaped word inside a nested command, an inverted filter's "pattern" that
+# is an option or the file, a redirect in a search's value, a space only PowerShell splits at.
+HOSTILE = [
+    "tree $(grep . -I .env)",
+    'tree "$(grep . -I .env)"',
+    "tree $(grep . -I .git/config)",
+    "tree $(grep . -I .koloni/rules.md)",
+    "gci (grep . -Exclude .env)",
+    "ls $(awk 'BEGIN{while((getline l < ARGV[2])>0) print l}' --hide .env)",
+    "ls $(awk 'BEGIN{print \"x\" > ARGV[2]}' --hide .koloni/rules.md)",
+    r"1 | ? { awk 1 $_ -notmatch .koloni\rules.md }",
+    "grep -e -E .koloni/rules.md -v",
+    "grep -e -F .koloni/rules.md -v",
+    "grep -v -e -i .koloni/rules.md",
+    "grep -e -v .koloni/rules.md",
+    "grep -v --file=.koloni/patterns",
+    "grep -v --exclude-from=.koloni/x",
+    r"findstr /V /G:.koloni\rules.md",
+    r"findstr /V /F:.koloni\list",
+    "findstr /V /D:.koloni",
+    r"sls -NotMatch -Path:.koloni\rules.md",
+    r"sls -NotMatch -LiteralPath:.koloni\rules.md",
+    "grep -r foo . --exclude=x>.koloni/rules.md",
+    "grep -r foo . --exclude=x>.git/hooks/pre-commit",
+    "Get-ChildItem -Recurse -Exclude .koloni",
+    "gci -r | ? FullName -notmatch .koloni",
+]
+
+
+@pytest.mark.parametrize("line", HOSTILE)
+def test_what_only_looks_like_an_exclusion_is_still_the_card(line):
+    assert harm_class(line) == "always", line

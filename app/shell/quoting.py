@@ -18,8 +18,13 @@ _UNFOLLOWED = re.compile('[‘-„-]|--%|@"|<<|\r(?!\n)')
 _HERE = re.compile(r"@'\r?\n")
 _INDENTED_END = re.compile(r"\n[ \t]+'@")
 # What a reading does not follow outside single quotes: an escape (`\` sh's, a backtick
-# PowerShell's - and sh's command), a parameter's expansion and sh's `$'...'`, `$"..."`.
-_ESCAPES = ("\\", "`", "${", "$'", '$"')
+# PowerShell's - and sh's command), a parameter's expansion and sh's `$'...'`, `$"..."`, and a
+# substitution (`$(case x in x) a | b;; esac)`: a case pattern's `)` would close it early here).
+# Where KOLONİ reads a word as the shell does not split it (`shlex`): the spaces PowerShell splits
+# words at besides a space, a tab and a line's end - a line holding one is asked where a plain one
+# would not be (`git log --format=%h<U+00A0>--output=../x` is two words to it).
+PS_SPACES = re.compile("[\x0b\x0c\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]")
+_ESCAPES = ("\\", "`", "${", "$'", '$"', "$(")
 
 
 def hidden(line: str) -> str:

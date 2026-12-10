@@ -19,7 +19,7 @@ from sqlalchemy import or_, select
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, passed_by, read_edges
-from app.shell.quoting import hidden, shown
+from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
     NET_PATH,
@@ -2098,6 +2098,8 @@ def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
     listed, a stash only looked at (a push lands in the user's own list), a checkout or switch
     only onto `own` - the worktree's own branch - or of paths after `--`."""
     sub, rest = _git_sub(words)
+    if any(PS_SPACES.search(word) for word in words):  # (PowerShell's words are not these)
+        return False
     before = words[1 : len(words) - len(rest) - (1 if sub else 0)]
     if sub == "commit":  # (`-c <identity>` pairs taken out: `_IDENTITY`)
         before = [w for at, w in enumerate(before) if not _identity(before, at + (w == "-c"))]
@@ -6190,7 +6192,7 @@ def _filters(stage: str) -> bool:
     return program in _FILTERS or program.startswith("format-")
 
 
-def runs_another(command: str) -> str:
+def runs_another(command: str, blind: bool = False) -> str:
     """Why a command runs what cannot be looked at here: a part of it hands its rest to a shell or a
     word that runs another command (`cmd /c`, `bash -c`, `env`, `sudo`, `timeout 60`, `VAR=1 cmd`),
     or a pipe hands its output to anything but a filter (`_filters`: not `| python`, `| iex`,
@@ -6201,13 +6203,16 @@ def runs_another(command: str) -> str:
     runs is not what the quotes show).
     A `|`, `;` or line's end in quotes - in sh's reading and PowerShell's both, a here-string's body
     too - is text, no stage (`quoting.hidden`: `git log --format="%an | %cn"`); a line those
-    readings do not follow is split blind to quotes, as before.
+    readings do not follow is split blind to quotes, as before - and so is every line of `blind`'s
+    (agy's: shortcut: its shell is not measured and its hook runs through `cmd /c`, where `'` is no
+    quote; read quotes once measured).
     shortcut: `reg add` is in no rule (`taskkill` is a stop by name, `py -m pip` an install), and a
     name renamed and run outside a pipe (`Set-Alias` splicing) is not seen; add them when met."""
     renames = bool(_RENAMES.search(command))
     if _CALLED.search(_JOINED.sub(" ", command)):
         return ANOTHER
-    for part in _CHAIN.split(hidden(_JOINED.sub(" ", command))):
+    joined = _JOINED.sub(" ", command)
+    for part in _CHAIN.split(joined if blind or renames else hidden(joined)):  # (as before)
         first, *stages = map(shown, part.split("|"))
         part = shown(part)  # (its blocks read blind to quotes: `(cmd /c x)`, as before)
         if (

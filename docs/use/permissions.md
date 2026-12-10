@@ -140,11 +140,13 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 - A delete is a card at Ask and Auto-edit as any delete is; at Full auto a plain delete inside `tmp/`
   runs with no card - inside `worktrees/` or `copies/` it is a card.
 - `.koloni` named only to be left out of a listing or a search is no card of `.koloni`'s - the value of
-  `Get-ChildItem -Exclude`, of a `Where-Object` stage's `-notmatch` / `-notlike`, of `rg -g '!…'`,
+  `Get-ChildItem -Exclude`, of a `Where-Object` stage that is only `{ $_.FullName -notmatch … }` or
+  `FullName -notlike …`, of `rg -g '!…'`,
   `grep --exclude-dir=`, `find -not -path`, `ls --ignore=` / `--hide=`, `tree -I`, git's excluding
   pathspecs (`':!.koloni'`, `':^…'`, `':(exclude)…'`, of a git that only reads), and the one pattern of
   `findstr /V`, `grep -v` or `Select-String -NotMatch` reading what a pipe hands them. Only as written
-  out: a value with a variable or a substitution in it, `-Include`, a parameter cut short (`-Ex`), any
+  out: a value with a variable or a substitution in it, a command inside `$( … )` or brackets,
+  `-Include`, a parameter cut short (`-Ex`), any
   other program, or `.koloni` named anywhere else on the line (a path, a redirection, a second command)
   is still the card.
 - The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
@@ -529,14 +531,16 @@ It is not asked about:
   it runs) and
   `npm run <script>` - but not where an agent wrote what it runs (the program, or the project's
   `package.json`);
-- a program asked only its version or its help - `node --version`, `git --help`, `python -V`: one
-  bare name and only `--version` or `--help` (`-V` for Python, cargo and rustc, `-v` for node and npm;
+- one of `node`, `npm`, `python`, `python3`, `pip`, `git`, `cargo` and `rustc` asked only its version
+  or its help - `node --version`, `git --help`, `python -V`: its bare name and only `--version` or
+  `--help` (`-V` for Python, cargo and rustc, `-v` for node and npm;
   never `-h`, which is a hibernation to Windows' `shutdown`), nothing else on the line - where the
   program is found on your PATH outside the project and the folder the line runs in, and outside
   Windows' own folder (whose tools take an unknown word for a target), with no PATH folder in the
   project and none relative. `./tool --version` runs the folder's own file, which an agent may have
-  written: it is judged. So are a name PowerShell takes as its own (`mkdir`, `tee`, `curl` …) and a
-  line whose folder is not known;
+  written: it is judged. So is any other program (`rails --version` runs the project's `bin/rails`),
+  a line with a space only PowerShell splits at (U+00A0 and the like), and a line whose folder is not
+  known;
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above
   and nothing after it - where the interpreter's folder, links and junctions followed, is the `Scripts`

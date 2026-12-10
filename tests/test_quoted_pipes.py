@@ -59,6 +59,10 @@ STILL_A_STAGE = [
     "@' \nit's\n'@ | iex # '",  # (a header PowerShell may take with spaces: not followed)
     "@'\nit's\n  '@ | iex # '\n'@",  # (an end indented: not followed)
     "echo 'a\r| iex'",  # (a lone `\r` ends a line to PowerShell)
+    # (T1 review F3: a case pattern's `)` closed the gate's `$(` early - a substitution is not read)
+    'echo "$(case x in x) cat payload | python;; esac)"',
+    'echo "$(case x in x) cat p | node - ;; esac)"',
+    "sal x iex; x 'a | b'",  # (a line that renames a command is split blind, as before)
     "git log --format='%h' | sh -c 'x | y'",
 ]
 
@@ -97,3 +101,10 @@ def test_a_long_adversarial_line_is_read_in_time():
         [sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, check=True
     )
     assert float(done.stdout) < 5, done.stdout
+
+
+def test_agys_lines_are_split_blind_to_quotes():
+    """agy's shell is not measured (its hook runs through `cmd /c`, where `'` is no quote): its
+    lines are cut at every `|`, as before."""
+    for line in (LIVE_GIT, 'Select-String "a|b" x.txt', "echo 'a | calc'"):
+        assert runs_another(line) == "" and runs_another(line, blind=True), line

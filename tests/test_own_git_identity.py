@@ -39,6 +39,9 @@ STILL_ASKED = [
     "git diff --check --ext-diff",
     "git log --check",  # (`--check` is diff's alone)
     "git -c user.name=x commit -m x && git stash pop",
+    # (T1 review P2: PowerShell splits at U+00A0 - `--output=../x` is a word of its own there)
+    "git log --format=%h\u00a0--output=../x",
+    "git diff --check\u00a0--output=../x",
 ]
 
 

@@ -248,16 +248,10 @@ _ASKED_ONLY: dict[str, frozenset[str] | None] = {
     "-V": frozenset({"python", "python3", "cargo", "rustc"}),
     "-v": frozenset({"node", "npm"}),
 }
-# Names a shell runs as its own before a program on PATH, where the word becomes a target
-# (PowerShell's `mkdir --help` makes a folder, `tee --version` writes a file, `r` runs history
-# again) - and sh's own that run a word.
-_SHELLS_OWN = frozenset(
-    {"mkdir", "md", "ni", "tee", "sc", "ac", "set", "sv", "nv", "start", "saps", "r", "iex", "ii"}
-    | {"kill", "spps", "rm", "del", "erase", "rd", "rmdir", "ri", "cp", "copy", "cpi", "mv"}
-    | {"move", "mi", "ren", "rni", "curl", "wget", "iwr", "irm", "sleep", "echo", "write", "cd"}
-    | {"chdir", "sl", "pushd", "popd", "h", "history", "ihy", "type", "cat", "gc", "where"}
-    | {"exec", "eval", "source", "trap", "command", "builtin"}
-)
+# ...and only of these programs, the ones seen asked so live: any other may run the project's own
+# files when asked its version (`rails` runs `bin/rails`, `mvn` reads `.mvn/jvm.config`, a shim
+# reads the project's version file) - judged as any line.
+_PROBED = frozenset({"node", "npm", "python", "python3", "pip", "git", "cargo", "rustc"})
 # The system's own folders: Windows' tools take an unknown word for a target (`logoff --help`: a
 # session), and these hold the ones that stop the machine.
 _SYSTEM_FOLDERS = ("/sbin", "/usr/sbin", "/usr/local/sbin")
@@ -381,8 +375,8 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
 
 def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
     """Whether `word asked` (`node --version`) only asks a program its version or its help: the
-    word a bare name (no path, no drive), not one a shell runs as its own (`_SHELLS_OWN`), `asked`
-    one of `_ASKED_ONLY` that program reads so, and the program found on PATH (`on_path`) - never
+    word a bare name (no path, no drive) of `_PROBED`, `asked` one of `_ASKED_ONLY` that program
+    reads so, and the program found on PATH (`on_path`) - never
     one under the folder it runs in or the project (an agent's `./tool --version` runs its file).
     `here` None (where it runs not known): not. Blocking: a look at the disk."""
     name = word.strip("'\"")
@@ -390,8 +384,8 @@ def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
     allowed = _ASKED_ONLY.get(asked)
     return (
         here is not None
-        and bool(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name))
-        and program not in _SHELLS_OWN
+        and bool(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name, re.ASCII))
+        and program in _PROBED
         and (allowed is None or program in allowed)
         and on_path(name, here)
     )
