@@ -13,7 +13,10 @@ account listed ~14 models: the list follows the plan, and is read again
 (`app.llm.limits.Limits.refresh`). The Standard tier, the one that carries `fusionTier:
 "standard"`, is one thing for both: measured on 1.0.124 (10 Dec 2026, one prompt to each,
 `scripts/measure_copilot_fusion.py`), fusion at Standard and auto at `balance` both said
-autoTier=balance, named the model `auto`, ran on mai-code-2-flash, 1 premium request each.
+autoTier=balance, named the model `auto`, ran on mai-code-2-flash, 1 premium request each. So
+since 0.1.13 the account offers one routed row, `fusion` (`offered_names`), whose routings are its
+Fusion tiers and Auto's hidden Fast tier (`fusion_routings`); an `auto` row was carried over to it
+(migration 0213). An `auto` typed by hand still counts by Auto's tiers.
 
 A row of a Copilot provider that its account does not offer is switched off, with why, as a
 model Copilot refused is (`app.agent.AgentRunner._refused`). One KOLONİ switched off is
@@ -29,6 +32,8 @@ from app.llm.model_session import ROUTINGS
 
 # Copilot's own names for its routed models (`model_session.ROUTINGS`).
 AUTO, FUSION = "auto", "fusion"
+# Auto's hidden tier (enabled, not in Copilot's picker) that fusion's row reaches as its Fast.
+FAST = "fast"
 MOST_MODELS = 200
 MOST_TIERS = 20
 MAX_TEXT = 300
@@ -91,12 +96,19 @@ def offers_of(listed: object) -> dict | None:
     }
 
 
+def _routing(tier: dict) -> str | None:
+    """The routing fusion's row takes for a tier: the one its Fusion takes (standard, high, max),
+    or `fast` for Auto's Fast tier; None for any other."""
+    return tier["fusion"] or (FAST if tier["type"] == AUTO and tier["id"] == FAST else None)
+
+
 def _of(name: str, tier: dict) -> bool:
     """Whether a tier is one of `name`'s: auto's by its type; fusion's by the routing its Fusion
     takes for it, one KOLONİ can send (`ROUTINGS`) - whatever its type: Standard is an auto tier,
     `balance`, whose `fusionTier` is standard (the owner ran Fusion Standard on such an account,
     10 Dec 2026). A fusion tier with no such routing counts for nothing, as the page offers none
-    (frontend/src/models/routing.ts `routingChoices`)."""
+    (frontend/src/models/routing.ts `routingChoices`). Auto's Fast is a routing of fusion's row
+    (`fusion_routings`), not a tier that offers fusion by itself."""
     return tier["type"] == AUTO if name == AUTO else tier["fusion"] in ROUTINGS[FUSION]
 
 
@@ -113,8 +125,8 @@ def offered(name: str, offers: dict) -> bool | None:
 
 
 def fusion_routings(offers: dict) -> set[str]:
-    """The Fusion routings the account has on."""
-    return {t["fusion"] for t in offers["tiers"] if t["enabled"] and _of(FUSION, t)}
+    """The routings of fusion's row the account has on: its Fusion tiers', and Auto's Fast."""
+    return {r for t in offers["tiers"] if t["enabled"] and (r := _routing(t)) in ROUTINGS[FUSION]}
 
 
 def fusion_routing(stored: str | None, offers: dict | None) -> str | None:
@@ -129,9 +141,9 @@ def fusion_routing(stored: str | None, offers: dict | None) -> str | None:
 
 
 def offered_names(offers: dict) -> list[str]:
-    """The models the account offers now, by the names a row takes: its list, then auto and fusion
-    where they are offered."""
-    return [*offers["models"], *(name for name in (AUTO, FUSION) if offered(name, offers))]
+    """The models the account offers now, by the names a row takes: its list, then fusion where it
+    is offered - its one routed row (Auto's Standard and Fast are fusion's routings)."""
+    return [*offers["models"], *([FUSION] if offered(FUSION, offers) else [])]
 
 
 def premium_none(told: object) -> bool:

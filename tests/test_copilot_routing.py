@@ -37,12 +37,13 @@ def test_a_routing_is_only_for_copilots_auto_and_fusion_on_a_github_account(clie
         ("Copilot 2", [{"name": "gpt-x", "routing": "balance"}]),  # not auto or fusion
         ("Copilot 3", [{**AUTO, "routing": "high"}]),  # fusion's, on auto
         ("Copilot 4", [{**FUSION, "routing": "balance"}]),  # auto's, on fusion
-        ("Copilot 5", [{**FUSION, "routing": "fast"}]),  # auto's, on fusion
     ):
         assert made(client, name=name, models=models).status_code == 422, name
-    # An account's own `fast` (on, though not in its picker: models.list, 24 Nov 2026) is kept.
-    fast = made(client, name="Copilot 7", models=[{**AUTO, "routing": "fast"}])
-    assert fast.status_code == 201 and fast.json()["models"][0]["routing"] == "fast"
+    # An account's own `fast` (on, though not in its picker: models.list, 24 Nov 2026) is kept:
+    # on auto typed by hand, and as fusion's Fast (M1: sent as auto's, `test_fusion_fast_...`).
+    for name, row in (("Copilot 7", AUTO), ("Copilot 5", FUSION)):
+        fast = made(client, name=name, models=[{**row, "routing": "fast"}])
+        assert fast.status_code == 201 and fast.json()["models"][0]["routing"] == "fast"
     own_server = made(client, name="Copilot 6", base_url="http://localhost:8080/v1", models=[AUTO])
     assert own_server.status_code == 422 and "GitHub account" in own_server.text
     claude = client.post(
@@ -131,6 +132,25 @@ def test_only_the_row_that_asks_for_it_runs_with_its_routing(settings_env, tmp_p
         assert not {"--auto-tier", "--fusion-tier"} & set(argv(client))
 
 
+@pytest.mark.parametrize("mode", ["session", "native"])
+def test_fusions_fast_is_sent_as_autos_fast_tier_as_it_always_was(settings_env, tmp_path, mode):
+    # M1: Fast, a routing of fusion's row, is Auto's hidden tier: `--model auto --auto-tier fast`,
+    # the one line with it that was run (a native run that went well), never `--fusion-tier fast`.
+    providers = Providers(load_settings(settings_env))
+    row = {"name": "fusion", "routing": "fast"}
+    client = providers._build(
+        Provider(id="p", name="Copilot", kind="copilot_cli", mode=mode, models=[row]), "fusion"
+    )
+    if mode == "session":
+        line = client._account_arguments()
+        assert line[line.index("--model") + 1] == "auto"
+        assert line[line.index("--auto-tier") + 1] == "fast" and "--fusion-tier" not in line
+    else:
+        assert client._model == "auto"
+        assert client._session.capi() == {"capi": {"autoTier": "fast"}}
+    assert client.efforts == () and client.level_named  # (auto takes no level either)
+
+
 def test_fusion_takes_no_thinking_level_as_auto_does():
     for client in (CopilotSessionClient(None, "fusion"), CopilotNativeClient(None, "fusion")):
         assert client.efforts == () and client.level_named
@@ -138,10 +158,11 @@ def test_fusion_takes_no_thinking_level_as_auto_does():
     assert told["efforts"] == [] and said["efforts"] == "Copilot picks it (auto)"
 
 
-def test_the_catalogue_offers_fusion_with_no_tier():
+def test_the_catalogue_offers_fusion_at_the_tier_auto_had_and_no_auto():
+    # (M1: Fusion Standard is Auto's balance - one row, fusion, where auto was)
     rows = {row["name"]: row for row in catalog.models_for("copilot_cli")}
-    assert rows["fusion"]["tier"] is None and "costs more than auto" in rows["fusion"]["note"]
-    assert rows["auto"]["tier"] == "fast"
+    assert rows["fusion"]["tier"] == "fast" and "High and Max" in rows["fusion"]["note"]
+    assert "auto" not in rows
 
 
 @pytest.mark.parametrize(

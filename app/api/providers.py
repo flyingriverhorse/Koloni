@@ -1063,7 +1063,7 @@ async def _own_list(provider: Provider, providers) -> tuple[list[str], str | Non
     if provider.kind in ("openai_compat", "copilot_cli", *SERVER_CLIS) and provider.base_url:
         return await _served_list(provider, provider.base_url)
     if (offers := _offers(provider)) is not None:
-        # What its account offered when last asked (`read_offers`), auto and fusion among them.
+        # What its account offered when last asked (`read_offers`), fusion among them.
         return offered_names(offers), None if offers["models"] else NONE_LISTED, False
     if provider.kind == "copilot_cli":
         return (

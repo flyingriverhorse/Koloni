@@ -21,6 +21,7 @@ from app.llm.copilot_offers import (
     NO_PREMIUM,
     NOT_LISTED,
     fusion_routing,
+    fusion_routings,
     offered,
     offered_names,
     offers_of,
@@ -97,7 +98,7 @@ OFFERS = offers_of(MEASURED_LIST)
 # --- what the account offers, as KOLONİ keeps it ------------------------------------------------
 
 
-def test_the_measured_list_offers_auto_at_standard_and_fast_and_nothing_by_name():
+def test_the_measured_list_offers_fusion_at_standard_and_fast_and_nothing_by_name():
     assert OFFERS is not None and OFFERS["models"] == []
     assert [(t["id"], t["name"], t["type"], t["enabled"]) for t in OFFERS["tiers"]] == [
         ("balance", "Standard", "auto", True),
@@ -111,7 +112,9 @@ def test_the_measured_list_offers_auto_at_standard_and_fast_and_nothing_by_name(
     # Standard on this account, 10 Dec 2026; until then only a tier of type "fusion" counted).
     assert (offered("auto", OFFERS), offered("fusion", OFFERS)) == (True, True)
     assert offered("gpt-6-luna", OFFERS) is False
-    assert offered_names(OFFERS) == ["auto", "fusion"]
+    # One routed row since 0.1.13 (M1): fusion, at Standard and at Auto's hidden Fast.
+    assert offered_names(OFFERS) == ["fusion"]
+    assert fusion_routings(OFFERS) == {"standard", "fast"}
     assert premium_none(MEASURED_QUOTA)
 
 
@@ -669,12 +672,12 @@ def test_a_fill_and_a_models_list_offer_only_what_the_account_offers(client, mon
         "/api/providers", headers=ORIGIN, json={"name": "Copilot", "kind": "copilot_cli"}
     ).json()
     fill = client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN).json()
-    assert [m["name"] for m in fill["models"]] == ["auto", "fusion"]
-    # (Fusion proposed with no tier: agents never pick it by themselves.)
-    assert fill["models"][1].get("tier") is None
+    assert [m["name"] for m in fill["models"]] == ["fusion"]  # (its one routed row, M1)
+    # (Fusion proposed at Fast, the tier auto had: Standard is auto's balance.)
+    assert fill["models"][0].get("tier") == "fast"
     assert fill["note"] == NONE_LISTED
     listed = client.get(f"/api/providers/{made['id']}/models", headers=ORIGIN).json()
-    assert listed == {"models": ["auto", "fusion"], "note": NONE_LISTED}
+    assert listed == {"models": ["fusion"], "note": NONE_LISTED}
     # Not added yet: its account is not known, and GitHub's whole catalogue is not proposed.
     new = client.post(
         "/api/providers/fill-from-catalogue",
@@ -696,8 +699,8 @@ def test_fill_tiers_holds_copilot_to_its_account_or_leaves_it_as_it_is(client, m
     filled = client.post("/api/providers/fill-all", headers=ORIGIN).json()
     (copilot,) = [p for p in filled["providers"] if p["name"] == "Copilot"]
     names = [m["name"] for m in copilot["models"]]
-    if isinstance(answer, dict):  # (its own row kept, as a fill keeps it; auto and fusion offered)
-        assert copilot["catalogued"] and names == ["gpt-6-luna", "auto", "fusion"]
+    if isinstance(answer, dict):  # (its own row kept, as a fill keeps it; fusion offered)
+        assert copilot["catalogued"] and names == ["gpt-6-luna", "fusion"]
     else:  # its account did not say: no GitHub catalogue in its stead
         assert not copilot["catalogued"] and names == ["gpt-6-luna"]
 

@@ -883,12 +883,15 @@ def _finds(said: dict, key: str) -> bool:
 # and Max cost more). Each by its model's name, sent as its flag to a session and as
 # session.create's `capi` field natively - never both of them. Which the user's account offers
 # is its own `models.list`'s (`app.llm.copilot_offers`): on 24 Nov 2026 only balance and fast.
+# Since 0.1.13 a GitHub account's one routed row is fusion (Fusion Standard is Auto's balance,
+# measured 10 Dec 2026): its `fast` is Auto's hidden Fast tier, sent as it was, `--model auto
+# --auto-tier fast` (`app.llm.providers.Providers._build`).
 # shortcut: `fast` is offered by the account (models.list, enabled, not in its picker) and was
 # given to a native run that went well, but that session.create took it as such (not as the
 # default) is not measured; check `session.model.getCurrent` once on a run with it.
 ROUTINGS = {
     "auto": ("efficiency", "balance", "intelligence", "fast"),
-    "fusion": ("standard", "high", "max"),
+    "fusion": ("standard", "high", "max", "fast"),
 }
 ROUTE_FLAGS = {"auto": ("--auto-tier", "autoTier"), "fusion": ("--fusion-tier", "fusionTier")}
 

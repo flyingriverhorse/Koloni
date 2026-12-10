@@ -171,15 +171,17 @@ def test_copilot_on_a_model_server_of_ones_own_is_offered_that_servers_models_no
     assert [m["name"] for m in offer["models"]] == ["my-local-model"]
 
 
-def test_copilot_offers_its_own_auto_beside_models_devs_models_with_no_level():
+def test_copilot_offers_its_own_fusion_beside_models_devs_models_with_no_level():
+    # (M1: fusion is its one routed row; auto, typed by hand, still takes no level)
     rows = {row["name"]: row for row in catalog.models_for("copilot_cli")}
-    assert "auto" in rows and "gpt-6-luna" in rows  # (models.dev's github-copilot: still there)
-    assert rows["auto"]["tier"] == "fast" and "no thinking level" in rows["auto"]["note"]
-    told, said = catalog.facts("copilot_cli", None, "auto")
+    assert "fusion" in rows and "auto" not in rows and "gpt-6-luna" in rows
+    assert rows["fusion"]["tier"] == "fast" and "no thinking level" in rows["fusion"]["note"]
+    told, said = catalog.facts("copilot_cli", None, "fusion")
     assert told["efforts"] == [] and told["tier"] == "fast" and said["tier"] == "catalog"
     assert said["efforts"] == "Copilot picks it (auto)"  # (its own words, not B-404's)
+    assert catalog.facts("copilot_cli", None, "auto")[0]["efforts"] == []
     assert catalog.facts("copilot_cli", None, "gpt-6-luna")[0]["efforts"]  # (others: Off–Max)
-    assert "auto" in [row["name"] for row in catalog.fill("copilot_cli", [], [])[0]]
+    assert "fusion" in [row["name"] for row in catalog.fill("copilot_cli", [], [])[0]]
     # Not on a model server of one's own: that has its own models.
     assert catalog.catalogue_of("copilot_cli", "http://127.0.0.1:8080/v1") is None
 

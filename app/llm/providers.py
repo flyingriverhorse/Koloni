@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
 from app.llm import own_models
-from app.llm.copilot_offers import FUSION, fusion_routing
+from app.llm.copilot_offers import AUTO, FUSION, fusion_routing
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
 from app.llm.model_agy import AgyClient, AgySearch
 from app.llm.model_anthropic import AnthropicClient
@@ -975,15 +975,18 @@ class Providers:
             # says its session's own (`session.usage_info`), kept on that turn's agent; run as a
             # session (`-p`) its window is not read.
             row = next((m for m in provider.models or [] if m["name"] == model_id), {})
+            routing = None if provider.base_url else routing_of(provider, model_id)
             copilot = build(
                 provider.executable,
-                model_id,
+                # Fusion's Fast is Auto's hidden `fast` tier, sent as it always was (measured on a
+                # native run): `--model auto --auto-tier fast` (`model_session.ROUTINGS`).
+                AUTO if (model_id, routing) == (FUSION, "fast") else model_id,
                 timeout=settings.model_first_token_seconds,
                 base_url=provider.base_url,
                 api_key=provider.api_key,
                 options=provider.options or {},
                 context=None if provider.base_url else row.get("context"),
-                routing=None if provider.base_url else routing_of(provider, model_id),
+                routing=routing,
                 # Natively its session is kept for the topic's next turn, in a home there.
                 **(  # pyrefly: ignore[bad-argument-type]  # (Copilot's own keywords)
                     {
