@@ -13,6 +13,7 @@ from app.teams import recipe_run
 from tests import test_recipe_evolve_scenarios as evolve_scenarios
 from tests.test_candidates_evidence import START, _this_python_first  # noqa: F401  (a fixture)
 from tests.test_candidates_gate import picked_rows, results
+from tests.test_candidates_judge_asked import make  # noqa: F401  (a fixture)
 from tests.test_candidates_kept_record import FILL
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -54,9 +55,10 @@ def scripts(first=FIRST, second=SECOND, **more):
     }
 
 
-def go(client, project_dir, monkeypatch, mode="full_auto", drawn=None, tests=False):
-    """The recipe's turn on a.py, scored by `SCORE`; `tests`: the project's own test command set
-    (the end gate then runs its tests, and looks after them)."""
+def go(client, project_dir, monkeypatch, mode="full_auto", drawn=None, tests=False, measured=True):
+    """The recipe's turn on a.py, scored by `SCORE` (`measured`: else no measure command - the
+    Judge's case); `tests`: the project's own test command set (the end gate then runs its tests,
+    and looks after them)."""
     from tests.test_candidates_evidence import PYTEST, TESTS
     from tests.test_chat_teams_scenarios import teams_of
     from tests.test_recipe_run_scenarios import made
@@ -68,7 +70,7 @@ def go(client, project_dir, monkeypatch, mode="full_auto", drawn=None, tests=Fal
     if tests:
         (project_dir / "test_a.py").write_text(TESTS, encoding="utf-8")
     patch = {
-        "measure_command": evolve_scenarios.MEASURE,
+        **({"measure_command": evolve_scenarios.MEASURE} if measured else {}),
         **({"check_command": PYTEST} if tests else {}),
     }
     done = client.patch(f"/api/projects/{pid}", json=patch, headers=evolve_scenarios.OWN)
@@ -566,7 +568,40 @@ def test_the_end_checks_do_not_look_again_at_unchanged_looked_at_work(
     snap = wait_run(client, cid, run_id, timeout=180)
     assert row(snap)["status"] == "in", row(snap)
     assert lookers(client) == [("Reviewer", "Coder")]
-    assert "No review: the recipe's own Review step looked it over" in checked_texts(snap)
+    assert "No review: the Reviewer looked at this work before the pick" in checked_texts(snap)
+
+
+@pytest.mark.parametrize("then", [False, True])
+def test_a_judges_pick_with_no_card_after_a_merge_and_the_orchestrator_after_it(
+    make, wait_run, project_dir, monkeypatch, _this_python_first, then
+):
+    """The live run of 10 Dec: no measure, the Judge agrees in both orders at Full auto, the look
+    before the pick says MERGE - KOLONİ picks with no card. The Orchestrator done at once: the end
+    gate does not look again, and Checked says why in its own words. The Orchestrator going on
+    after the recipe (a test run, as in that run): the end gate's pass then comes after the
+    recipe's work was taken in - its copy no longer holds what was looked at (`stale`), and the
+    turn's last change (the take-in) is after the look (`_recipe_reviewed`'s `since`) - so it looks
+    again: fail-closed, as written."""
+    from tests.test_candidates_judge_asked import Judge, by
+
+    judge = Judge(by("# B"), by("# B"))
+    lines = scripts(Reviewer=[MERGE, *FILL], **{"Reviewer 2": [MERGE, *FILL]})
+    if then:
+        tested = step(call("run_command", {"command": "python -m pytest -q"}, "lt"))
+        lines["Lead"] = [TWO, tested, text("done"), *FILL]
+    client = make(lines, judge)
+    cid, run_id = go(client, project_dir, monkeypatch, tests=True, measured=False)
+    snap = wait_run(client, cid, run_id, timeout=180)
+    assert row(snap)["status"] == "in", row(snap)
+    assert not [q for q in snap["questions"] if QUESTION in q["question"]]
+    rows = checked_texts(snap)
+    said = "No review: the Reviewer looked at this work before the pick"
+    if then:
+        assert sorted(lookers(client)) == [("Reviewer", "Coder 2"), ("Reviewer 2", "Lead")], rows
+        assert said not in rows and f"Review: Reviewer ({SIGN}) - MERGE, no findings" in rows
+    else:
+        assert lookers(client) == [("Reviewer", "Coder 2")], rows
+        assert said in rows and "No review: the recipe's own Review step looked it over" not in rows
 
 
 def changed_after_the_look(client, monkeypatch, path, content):
@@ -595,7 +630,7 @@ def end_look_after_a_change(make_client, wait_run, project_dir, monkeypatch, pat
     snap = wait_run(client, cid, run_id, timeout=180)
     # (The end gate looked: what goes on is not what was looked at.)
     assert sorted(lookers(client)) == [("Reviewer", "Coder"), ("Reviewer 2", "Lead")]
-    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
+    assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
     return snap
 
 
@@ -815,7 +850,7 @@ def test_an_earlier_steps_work_in_the_same_file_is_looked_at_by_the_end_gate(
     assert sorted(name.split(" 2")[0] for name, _ in ended) == ["Reviewer", "Security reviewer"]
     for name, _lead in ended:
         assert any("+import subprocess" in str(one) for one in model.calls_of[name]), name
-    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
+    assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
 
 
 def test_an_evolve_round_seeded_from_the_work_kept_is_looked_at_by_the_end_gate(
@@ -838,7 +873,7 @@ def test_an_evolve_round_seeded_from_the_work_kept_is_looked_at_by_the_end_gate(
     assert (project_dir / "a.py").read_text(encoding="utf-8") == AGAIN + "# D\n"
     assert ("Reviewer 2", "Coder 3") in lookers(client)
     assert [one for one in lookers(client) if one[1] == "Lead"], lookers(client)
-    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
+    assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
 
 
 HUGE = "".join(f"value_number_{i} = {i}\n" for i in range(900))
@@ -868,7 +903,7 @@ def test_a_look_at_a_change_cut_short_clears_nothing_and_says_what_it_saw(
         for one in rows
     ), rows
     assert ("Reviewer 2", "Lead") in lookers(client)  # (never counted: the end gate looked)
-    assert "No review: the recipe's own Review step looked it over" not in rows
+    assert "No review: the Reviewer looked at this work before the pick" not in rows
 
 
 def three_held_state(client, monkeypatch):

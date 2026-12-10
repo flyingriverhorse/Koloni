@@ -372,7 +372,18 @@ def test_only_a_recipe_steps_reviewer_after_the_last_change_means_no_second_look
         runner._recipe_reviewers["r"] = {"early"}  # (a step's, before the last change)
         assert not runner._recipe_reviewed(session, "r", at)
         runner._recipe_reviewers["r"] = {"early", "step"}
-        assert runner._recipe_reviewed(session, "r", at)
+        assert runner._recipe_reviewed(session, "r", at) == review_mixin.RECIPE_DID
+        # A look before a pick that counted (`candidates_review.counted`) is said as such; with a
+        # step's own Reviewer beside it ("own" here), the step's sentence.
+        from app.agent import candidates_review
+
+        candidates_review._counts(runner)["r"] = {"step": {"a.py": None}}
+        with pytest.MonkeyPatch.context() as patched:
+            patched.setattr(candidates_review, "stale", lambda *_a: set())
+            assert runner._recipe_reviewed(session, "r", at) == review_mixin.BEFORE_PICK_DID
+            runner._recipe_reviewers["r"] = {"step", "own"}
+            assert runner._recipe_reviewed(session, "r", at) == review_mixin.RECIPE_DID
+        candidates_review.forget(runner, "r")
         runner._recipe_reviewers.pop("r")
 
 

@@ -154,6 +154,7 @@ SMALL = "No review: a small change ({lines} lines, {files} files)"
 TESTS_ONLY = "No review: After a change is Tests only"
 TESTS_FAIL = "No review: the tests still fail"
 RECIPE_DID = "No review: the recipe's own Review step looked it over"
+BEFORE_PICK_DID = "No review: the Reviewer looked at this work before the pick"
 REVIEW_OFF = "No review: off in this recipe's Checks step"
 # A turn whose only change a command made - its diff is on no record.
 UNRECORDED = "No review: changes made by a command are not recorded"
@@ -391,10 +392,11 @@ class ReviewMixin:
         after each fix it sent back, until MERGE or the Fix rounds are spent. Returns what the
         Orchestrator is told to fix, or None where nothing goes back. Its rows replace the last
         pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
-        the recipe's own Review step looked, the tests still fail, nothing changed since the last
-        look, the change is small, the turn's token limit is reached, or the turn's only change was
-        made by a command (no record of it) - but a change in which a stronger model changed a test
-        is always looked at. A big change to documents alone is read once instead (`_docs_look`)."""
+        the recipe's own Review step (or a look before a pick) looked, the tests still fail, nothing
+        changed since the last look, the change is small, the turn's token limit is reached, or the
+        turn's only change was made by a command (no record of it) - but a change in which a
+        stronger model changed a test is always looked at. A big change to documents alone is read
+        once instead (`_docs_look`)."""
         held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -417,7 +419,7 @@ class ReviewMixin:
             else (
                 off
                 if "review" not in held.checks.on
-                else RECIPE_DID
+                else reviewed
                 if reviewed
                 else TESTS_FAIL
                 if failing
@@ -1087,23 +1089,26 @@ class ReviewMixin:
             else tools
         )
 
-    def _recipe_reviewed(self: "AgentRunner", session, run_id: str, since) -> bool:
-        """Whether a recipe step of the turn had its own Reviewer look: one a recipe opened
-        (`_recipe_reviewer`) that was at work since `since`, the turn's last change (at any time,
-        where there is none). The gate then adds no look of its own, so rounds never stack. A look
+    def _recipe_reviewed(self: "AgentRunner", session, run_id: str, since) -> str | None:
+        """Why the gate adds no look of its own, where a recipe step of the turn had its own
+        Reviewer look: one a recipe opened (`_recipe_reviewer`) that was at work since `since`, the
+        turn's last change (at any time, where there is none) - so rounds never stack. A look
         before a pick counts only while the recipe's copy holds what it looked at, byte for byte
-        (`candidates_review.stale`)."""
+        (`candidates_review.stale`). `RECIPE_DID` where a Review step's own looked; where only
+        looks before a pick did (`candidates_review.counted`), `BEFORE_PICK_DID`. None: neither."""
         from app.agent import candidates_review  # (it imports this module)
 
         stepped = (self._recipe_reviewers.get(run_id) or set()) - candidates_review.stale(
             self, run_id
         )
-        return (
-            bool(stepped)
-            and session.scalar(
-                select(Agent.id)
-                .where(Agent.id.in_(stepped), *([Agent.last_event_at >= since] if since else []))
-                .limit(1)
+        found = set(
+            session.scalars(
+                select(Agent.id).where(
+                    Agent.id.in_(stepped), *([Agent.last_event_at >= since] if since else [])
+                )
             )
-            is not None
+            if stepped
+            else ()
         )
+        picked = set(candidates_review._counts(self).get(run_id, {}))
+        return None if not found else BEFORE_PICK_DID if found <= picked else RECIPE_DID

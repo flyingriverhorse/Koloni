@@ -1050,11 +1050,13 @@ also what does not fit in the diff the Reviewer is shown.
   like orders; one that did not count says why ("… - not counted, its verdict could not be read").
   Where it was shown the whole change, the work picked is byte for byte what it looked at, and the
   recipe's copy held nothing else - neither when the candidate began nor after the pick -, this look
-  is the recipe's review: "No review: the recipe's own Review step looked it over". Anything
-  else - another candidate picked, a file changed after the look, a step before that changed
-  something, an Evolve round started from the work kept, a change it was shown only part of ("…
-  MERGE, no findings in the part it saw (0 of 21464 characters; not shown: a.py)") - and this review
-  looks as always.
+  counts as the recipe's review, and Checked says so in its own words: "No review: the Reviewer
+  looked at this work before the pick" (a recipe's own Review step keeps "No review: the recipe's
+  own Review step looked it over"). Anything else - another candidate picked, a file changed after
+  the look, a step before that changed something, an Evolve round started from the work kept, a
+  change it was shown only part of ("… MERGE, no findings in the part it saw (0 of 21464
+  characters; not shown: a.py)"), the Orchestrator going on after the recipe (by then the recipe's
+  work is taken in, after the look) - and this review looks as always.
 
 ### Documents read against your request
 
@@ -1406,7 +1408,7 @@ the Orchestrator's window, whose record holds the runs.
 | – A command of this turn may have changed files KOLONİ did not record: `files` - `command` (+2 more commands) | A command (a `sed -i`, a formatter, a script) wrote files no record holds; in a git project the files git lists are named. The first such command of the turn is named, with how many more there were. The tests ran on them. |
 | – Review not run: `why` | It could not look: it failed, it was refused, or the turn's token limit was reached. |
 | – No review: a small change (12 lines, 1 files) | Not big, and no security touch. |
-| – No review: After a change is Tests only / the tests still fail / the recipe's own Review step looked it over | Why no Reviewer looked. |
+| – No review: After a change is Tests only / the tests still fail / the recipe's own Review step looked it over / the Reviewer looked at this work before the pick | Why no Reviewer looked. |
 | ✗ Still on hold after 2 fix rounds: you decide (Fix it) | The Fix rounds were spent with blocking findings left. |
 | ✗ Still on hold: `role` could not look again (`why`) - you decide (Fix it) | A look after a fix round could not be had: the hold stands. |
 | ✓ `file`: 3 links, all found · `file`: 120 rows × 4 columns · `file`: 12 slides, 3 with notes | A document, diagram, data file or deck KOLONİ checked and found right. |
