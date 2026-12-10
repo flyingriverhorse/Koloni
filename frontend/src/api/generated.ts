@@ -11514,6 +11514,8 @@ export interface components {
         RecipePart: {
             /** Best */
             best?: number | null;
+            /** Best Said */
+            best_said?: string | null;
             /** Branches */
             branches?: components["schemas"]["RecipeBranchStep"][][] | null;
             /** Draws */

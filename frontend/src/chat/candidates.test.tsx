@@ -144,6 +144,13 @@ test('the line over the box says the Candidates from the turn’s entry; a waiti
     })
   expect(candidatesLine(evolve(4))).toBe('Evolve · 3 × Coder · Round 2 of 4 · best 71 · target 80')
   expect(candidatesLine(evolve())).toBe('Evolve · 3 × Coder · Round 2 · best 71 · target 80') // (an old turn: no total)
+  // The Judge's number says so, in the server's words.
+  const judged = drawn({
+    team: 'Evolve',
+    recipe: 'Evolve',
+    steps: [step({ name: 'Evolve it', round: 1, best: 71, best_said: '71 by the Judge', rounds: 4 })] as never,
+  })
+  expect(candidatesLine(judged)).toBe('Evolve · 3 × Coder · Round 2 of 4 · best 71 by the Judge · target 80')
 })
 
 test('in a chat run by its leads the line says the team’s row that runs them; its waiting entry is not drawn', () => {

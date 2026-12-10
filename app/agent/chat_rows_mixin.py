@@ -282,6 +282,7 @@ class ChatRowsMixin:
                         ),
                     )
                 ),
+                "best_said": evolve.best_said(state, part, best),
                 # (Its rounds over, the target not reached - the best went on.)
                 "missed": next(
                     (

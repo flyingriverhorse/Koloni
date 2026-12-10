@@ -823,8 +823,8 @@ export function TeamNode({ id, data }: NodeProps<Node<TeamData & Record<string, 
               {step.branches &&
                 `: ${step.branches.map(line => line.map(one => one.name + BRANCH_MARK[one.state]).join(' → ')).join(' · ')}`}
               {data.many?.[step.id]?.map(many => ` · ${many}`)}
-              {/* K-evrim: a step of candidates, the best score its measure gave. */}
-              {step.best != null && ` · best ${step.best}`}
+              {/* K-evrim: a step of candidates, its best score - whose, as the server says it ("71 by the Judge"). */}
+              {step.best != null && ` · best ${step.best_said ?? step.best}`}
               {/* K-evrim-model: this round's, each with its model - "Coder 2 (gpt-luna): 85 · Coder (sonnet): 61". */}
               {step.scores && ` · ${step.scores}`}
               {step.missed != null && ` · target ${step.missed} not reached`}

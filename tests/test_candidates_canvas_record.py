@@ -62,6 +62,8 @@ def test_a_pick_a_number_made_is_koloni_s_and_no_judge_is_on_record(make, wait_r
     assert row(snap)["status"] == "in", row(snap)
     assert picks(snap) == [("Coder 2", "koloni", "Coder 2")]  # (the longer a.py scores higher)
     assert row(snap)["judge_rounds"] == [] and judge.briefs == []
+    step = row(snap)["steps"][0]  # (a measure's best: the number alone)
+    assert step["best"] is not None and step["best_said"] == f"{step['best']:g}", step
     # A row from before: none of it on record - the page still opens it, with neither.
     with client.app.state.runner._factory() as session:
         (saved,) = session.scalars(
@@ -149,6 +151,8 @@ def test_an_evolve_of_two_rounds_each_round_its_judge_and_its_pick(make, wait_ru
         ("Coder 4", "Coder 4"),
     ]
     assert [whose for _one, whose, _goes in made] == ["judge", "judge"], made
+    step = row(snap)["steps"][0]  # (the Judge's best says so, in the server's words)
+    assert (step["best"], step["best_said"]) == (90, "90 by the Judge"), step
 
 
 def test_a_row_from_before_opens_with_neither():
