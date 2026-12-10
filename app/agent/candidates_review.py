@@ -218,7 +218,7 @@ def after(
     if why is None and full and _go_round_due(state):
         return _go_round(runner, run_id, state)
     for agent, one in looked(state).items():  # (its checks pass only on the work looked at)
-        same = _same(runner, agent, one)
+        same = one.get("verdict") == "MERGE" and _same(runner, agent, one)
         one["checks"] = one.get("checks") is True and same
         # (A MERGE on work changed since: "not looked at", as `lines` says it - for `on_canvas`.)
         one["changed"] = one.get("verdict") == "MERGE" and not same

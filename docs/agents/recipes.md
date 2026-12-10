@@ -323,8 +323,9 @@ with a flag, or out of the gate, is never looked at.
 Where the work picked was looked at and MERGE, shown whole, the recipe's copy held no change of its own
 when that candidate's copy was made from it (so nothing a step before wrote, nor the work kept an
 Evolve round started from), and what the recipe's copy holds after the pick is, byte for byte, what
-was looked at and nothing else, the end check takes the look as the recipe's own review and does not look again ("No review: the recipe's own
-Review step looked it over") - until anything there changes. In an Evolve with no measure command the
+was looked at and nothing else, the end check takes the look as the recipe's own review and does not
+look again ("No review: the Reviewer looked at this work before the pick") - until anything there
+changes, the Orchestrator going on after the recipe included. In an Evolve with no measure command the
 rounds also stop once the work kept's tests passed in its copy and the Reviewer said MERGE of it ("The
 work kept's tests pass and the Reviewer said MERGE before the pick: no more rounds." - only of work
 unchanged since the look). What the Reviewer is: a model reading a candidate's work - what that

@@ -604,6 +604,7 @@ def test_the_end_checks_do_not_look_again_at_unchanged_looked_at_work(
     assert row(snap)["status"] == "in", row(snap)
     assert lookers(client) == [("Reviewer", "Coder")]
     assert "No review: the Reviewer looked at this work before the pick" in checked_texts(snap)
+    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
 
 
 @pytest.mark.parametrize("then", ["", "tests", "card"])
@@ -675,6 +676,7 @@ def end_look_after_a_change(make_client, wait_run, project_dir, monkeypatch, pat
     # (The end gate looked: what goes on is not what was looked at.)
     assert sorted(lookers(client)) == [("Reviewer", "Coder"), ("Reviewer 2", "Lead")]
     assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
+    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
     # On the canvas, as the card said it: not looked at - never MERGE beside that card.
     changed = "its work changed after the look"
     assert ("Coder", "build 0", ("Reviewer",), None, changed, False) in drawn_looks(snap), snap
@@ -898,6 +900,7 @@ def test_an_earlier_steps_work_in_the_same_file_is_looked_at_by_the_end_gate(
     for name, _lead in ended:
         assert any("+import subprocess" in str(one) for one in model.calls_of[name]), name
     assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
+    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
 
 
 def test_an_evolve_round_seeded_from_the_work_kept_is_looked_at_by_the_end_gate(
@@ -921,6 +924,7 @@ def test_an_evolve_round_seeded_from_the_work_kept_is_looked_at_by_the_end_gate(
     assert ("Reviewer 2", "Coder 3") in lookers(client)
     assert [one for one in lookers(client) if one[1] == "Lead"], lookers(client)
     assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
+    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
 
 
 HUGE = "".join(f"value_number_{i} = {i}\n" for i in range(900))
@@ -956,6 +960,7 @@ def test_a_look_at_a_change_cut_short_clears_nothing_and_says_what_it_saw(
         one["seen"].startswith(" in the part it saw (0 of ") and "not shown: a.py)" in one["seen"]
     )
     assert "No review: the Reviewer looked at this work before the pick" not in rows
+    assert "No review: the recipe's own Review step looked it over" not in rows
 
 
 def three_held_state(client, monkeypatch):
