@@ -42,15 +42,18 @@ class PlanTab(BaseModel):
     agent: str
     # Its name as KOLONİ says it (`candidates.shown_name`); "" before its card was built.
     name: str = ""
-    # written: one of the card's options; out: it changed a file; none: it answered nothing;
-    # failed / stopped: it did not finish.
-    state: Literal["written", "out", "none", "failed", "stopped"]
+    # written: one of the card's options; out: it changed a file (or that is not known); none:
+    # it answered nothing; failed / stopped: it did not finish; refused: its CLI works with tools
+    # of its own, which KOLONİ cannot hold to reading - not run.
+    state: Literal["written", "out", "none", "failed", "stopped", "refused"]
     # Its text as answered, at most `candidates_plans.MOST` bytes; None: none kept.
     text: str | None = None
     cut: bool = False  # (longer: cut there, and said so wherever it is shown or judged)
     score: int | None = None  # the Judge's, where it read the plans (a mean of two readings)
     recommended: bool = False  # KOLONİ's pick on the card, by the Judge's readings
     picked: bool = False  # the user's pick: its work went on
+    # A formatted view would hide part of it (`candidates_plans.hides`): the tab opens as written.
+    as_written: bool = False
 
 
 class CandidatesCanvas(BaseModel):

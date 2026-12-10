@@ -951,7 +951,7 @@ class ReviewMixin:
             and not (ctx.agent_id in self._try_agents and tool in BROWSER)
         ):  # (the live try's Tester)
             raise ToolError(NOT_FOR_REVIEW.format(tool=tool))
-        if refused := candidates_plans.refuses(self, ctx.agent_id, tool):  # (a plan's candidate)
+        if refused := candidates_plans.refuses(self, ctx, tool):  # (a plan's candidate)
             raise ToolError(refused)
 
     async def _review_runs(

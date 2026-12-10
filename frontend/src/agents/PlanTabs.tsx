@@ -9,6 +9,7 @@ const NO_PLAN: Record<Exclude<PlanTab['state'], 'written'>, string> = {
   none: 'It wrote no plan.',
   failed: 'It did not finish: no plan.',
   stopped: 'It was stopped before its end: no plan.',
+  refused: 'Its CLI works with tools of its own, which KOLONİ cannot hold to reading: it was not run.',
 }
 
 /** A tab's label: the candidate's name, and the Judge's score where it read the plans. */
@@ -29,6 +30,13 @@ export function PlanTabs({
   busy: boolean
   onPick: (option: string) => void
 }) {
+  // (A plans' card whose plans this page does not hold: no plan can be picked unseen - `planCard`.)
+  if (!plans.length)
+    return <div className="muted">The plans could not be shown here: open their chat to see and pick one.</div>
+  return <Tabs plans={plans} busy={busy} onPick={onPick} />
+}
+
+function Tabs({ plans, busy, onPick }: { plans: PlanTab[]; busy: boolean; onPick: (option: string) => void }) {
   const [at, setAt] = useState(() =>
     Math.max(
       0,
@@ -69,7 +77,7 @@ export function PlanTabs({
         ))}
       </div>
       <div className="plan-tab-panel" role="tabpanel" id={panel} aria-labelledby={`plan-tab-${shown.agent}`}>
-        <PlanShown tab={shown} />
+        <PlanShown key={shown.agent} tab={shown} />
         {shown.state === 'written' && (
           <div>
             <button
@@ -98,7 +106,28 @@ function PlanShown({ tab }: { tab: PlanTab }) {
       </div>
       {tab.state === 'written' ? null : <div className="muted">{NO_PLAN[tab.state]}</div>}
       {tab.cut && <div className="muted">Cut at 16 KB: the rest of it was not kept.</div>}
-      {tab.text && <Markdown written>{tab.text}</Markdown>}
+      {tab.text && <PlanText tab={tab} text={tab.text} />}
     </>
+  )
+}
+
+/**
+ * The candidate's words, framed as theirs under KOLONİ's own head: formatted as an answer is, or as written - the exact
+ * text that is handed on, in a box that wraps. Where a formatted view would hide part of it (the server's
+ * `as_written`), it opens as written and says why.
+ */
+function PlanText({ tab, text }: { tab: PlanTab; text: string }) {
+  const [raw, setRaw] = useState(tab.as_written)
+  return (
+    <div className="plan-said">
+      <div className="plan-said-head">
+        <span className="card-who">{tab.name} wrote:</span>
+        <button type="button" className="link-btn" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+          As written
+        </button>
+      </div>
+      {tab.as_written && <div className="muted">Shown as written: a formatted view would hide part of it.</div>}
+      {raw ? <pre className="plan-as-written">{text}</pre> : <Markdown written>{text}</Markdown>}
+    </div>
   )
 }

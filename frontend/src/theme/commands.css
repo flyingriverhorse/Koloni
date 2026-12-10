@@ -3953,6 +3953,29 @@ button.recipe-attached {
   gap: 6px;
 }
 
+/* A plan, framed as its candidate's words under KOLONİ's own head. */
+.plan-said {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.plan-said-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plan-as-written {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font-size: var(--text-mono);
+}
+
 .plan-tab-panel {
   display: flex;
   flex-direction: column;

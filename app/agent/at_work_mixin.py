@@ -76,7 +76,6 @@ from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
-from app.teams.candidates_chat import WAYS_PROPERTY
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import ToolError, parse_arguments
@@ -202,7 +201,9 @@ class AtWorkMixin:
         if self._wish_open(ctx):  # (a CLI's too: only `ways` opens the user's candidates)
             told = self._wish_told(ctx)
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-                spawn["parameters"]["properties"]["ways"] = dict(WAYS_PROPERTY)
+                spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
+                    self, ctx.run_id
+                )
                 spawn["description"] += f"\nNow: {told}." if told else ""
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:

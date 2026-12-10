@@ -2247,8 +2247,7 @@ class QuestionOut(Out):
     tool_call_id: str | None  # (None: a card of the turn's own - its model is slow)
     question: str
     options: list[str]
-    # KOLONİ's own question, not the agent's: leave for a tool. Its options are the only
-    # answers there are.
+    # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
     leave: bool
     status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "parked"]
     answer: str | None
@@ -2264,6 +2263,7 @@ class AnswerIn(BaseModel):
     """The user's answer to a question card."""
 
     answer: str = Field(max_length=4000)
+    shown_level: PermissionMode | None = None  # (the plans' pick, as an approval: `answer`)
 
 
 class WarningOut(BaseModel):

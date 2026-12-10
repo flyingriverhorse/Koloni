@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, select, update
 
 from app import git
-from app.agent import message_modes
+from app.agent import candidates_plans, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
@@ -300,12 +300,10 @@ class TalkMixin:
             files = self._files_of(session, ctx)
             # (what run_command's schema says is its most - the app's longest command)
             cap = longest_seconds(session)
-            # (No team's tools for KOLONİ's Reviewer, nor a plan's candidate: they read,
-            # `_review_refuses`.)
+            # (No team's tools for KOLONİ's Reviewer: it reads, `_review_refuses`.)
             between = (
                 []
                 if ctx.agent_id in (self._read_only_agents)
-                or ctx.agent_id in self.__dict__.get("_plan_writers", ())
                 else team_requests.schemas(self, session, ctx)
             )
             apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id)
@@ -400,14 +398,17 @@ class TalkMixin:
             # are the cache's first part.
             schemas = [*schemas, RECALL_OUTPUT_SCHEMA]
         schemas += self._serving_offered(ctx, tools)
-        return (
+        # (A turn of plans' candidates: its allow-list alone - `candidates_plans.allowed`.)
+        return candidates_plans.offered(
+            self,
+            ctx,
             schemas
             + between
             + [mcp_client.schema(server.name, tool) for server, tool in self._mcp(ctx).values()]
             + skill_schemas(
                 known, "run_command" in tools and ctx.agent_id not in (self._read_only_agents)
             )
-            + pick
+            + pick,
         )  # (a skill's script: not for KOLONİ's Reviewer)
 
     def _offered_step(

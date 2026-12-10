@@ -2667,7 +2667,7 @@ class AgentRunner(
         taken = (
             IN_A_JOB
             if ctx.run_id in self._away_jobs
-            else IN_A_CANDIDATE + self._measure_as_is(ctx)
+            else candidates_plans.in_a_candidate(self, ctx)
             if owner in self._candidates
             else IN_A_RECIPE
             if owner == self._recipe_copy.get(ctx.run_id)
@@ -6420,7 +6420,7 @@ class AgentRunner(
             ctx.answering
             or ctx.discussion
             or not self._gives_slots(ctx)
-            or session.get_one(Run, ctx.run_id).plan_turn
+            or candidates_plans.reads_only(session.get_one(Run, ctx.run_id))
         )
 
     @staticmethod
@@ -6569,8 +6569,7 @@ class AgentRunner(
         # Candidates do not split it - each does all of it, its own way.
         split += "".join(
             f" - up to {s.who.most} {s.who.candidates} as candidates, asked for in one reply: "
-            "each gets the whole task to do its own way, in a copy of its own; KOLONİ measures "
-            "each as it finishes, and the best one's work goes on"
+            + candidates_plans.step_said(state["run_id"])
             + (  # (whose their models are; then what the step can cost, the recipe's numbers)
                 ". Their models are yours to choose where spawn_agent takes tier or provider: the "
                 "same for all, or each its own, with why, in each call; left out, the role's own"

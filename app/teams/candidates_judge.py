@@ -103,9 +103,11 @@ FORMAT = (
     "Answer with one JSON object and nothing else, in this form:\n{form}\n"
     '"scores" has every letter above and no other, each {each}. "why": for each letter one '
     'sentence, at most 200 characters. "misses": for each letter at most 3 short items its '
-    "change still lacks against {against} ([] where nothing is missing). Write the "
+    "{what} still lacks against {against} ([] where nothing is missing). Write the "
     "object alone: an answer with any word before or after it is not counted."
 )
+# A plan cut where it was kept, before the brief's own cut (`Shown.cut`): said whatever the window.
+KEPT_CUT = "(cut where it was kept: the rest of this plan was not kept)"
 EACH_OF = "an object of exactly those things, each "
 
 
@@ -119,6 +121,7 @@ class Shown(NamedTuple):
     # test's, a file's) stands in quotes inside an item. Each item is shown quoted, cut, masked.
     evidence: Sequence[str] = ()
     plan: str | None = None
+    cut: bool = False  # its plan was cut before it came here (`KEPT_CUT`): never shown whole
 
 
 @dataclass(frozen=True)
@@ -314,13 +317,16 @@ def briefed(
         plan_cut = plan_noted = False
         if one.plan:
             plan, plan_cut, plan_noted = _data(PLAN, one.plan, chars)
-            lines += plan
-        if cut or plan_cut or not whole:
+            lines += [*plan, *([KEPT_CUT] if one.cut else [])]
+        if cut or plan_cut or not whole or one.cut:
             partial.add(one.who)
         noted = noted or said_noted or change_noted or plan_noted
         parts.append("\n".join(lines))
     each = (EACH_OF if criteria else "") + "a whole number from 0 to 100"
-    parts.append(FORMAT.format(form=_form(letters, criteria), each=each, against=against))
+    what = "plan" if plans else "change"
+    parts.append(
+        FORMAT.format(form=_form(letters, criteria), each=each, against=against, what=what)
+    )
     return (
         "\n\n".join(parts),
         {letter: shown[at].who for letter, at in zip(letters, order, strict=True)},

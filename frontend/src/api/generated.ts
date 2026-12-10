@@ -5874,6 +5874,8 @@ export interface components {
         AnswerIn: {
             /** Answer */
             answer: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * AnswerLanguage
@@ -10675,6 +10677,11 @@ export interface components {
             /** Agent */
             agent: string;
             /**
+             * As Written
+             * @default false
+             */
+            as_written: boolean;
+            /**
              * Cut
              * @default false
              */
@@ -10700,7 +10707,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "written" | "out" | "none" | "failed" | "stopped";
+            state: "written" | "out" | "none" | "failed" | "stopped" | "refused";
             /** Text */
             text?: string | null;
         };

@@ -1028,7 +1028,8 @@ class CandidatesMixin:
         """The word at a row's card, where it is a pick's (`_pick_card` kept its names, kept again
         for the row's state: `candidates_pick.heard`): one of them, what `_pick` says was left
         out. `ids`: the card's question, whose answerer the pick is kept with."""
-        if (planned := await candidates_plans.taken(self, ctx, child, word, options)) is not None:
+        planned = await candidates_plans.taken(self, ctx, child, word, options, ids)
+        if planned is not None:
             return planned
         more = ""
         picks = self._pick_names.pop(child.run_id, {})
@@ -1109,7 +1110,7 @@ class CandidatesMixin:
                 ]
                 for one, (entry, model) in zip(more, free, strict=False):
                     one.update(provider=entry.name, model=model, why=OTHER_CANDIDATE_MODEL)
-            return users + CANDIDATES_BESIDE.format(
+            return users + candidates_plans.beside(self, ctx.run_id).format(
                 step=step.name,
                 most=who.most,
                 opened=here + len(asked),
@@ -1171,7 +1172,7 @@ class CandidatesMixin:
             task = quoted(str(args.get("task") or ""))
             return kept | {
                 "role": lead.name,
-                "task": candidates_chat.LEAD_WISH_TASK.format(
+                "task": candidates_plans.lead_task(self, ctx.run_id).format(
                     n=most, role=role.name, said=said, task=task
                 ),
             }

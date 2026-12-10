@@ -18,17 +18,28 @@ function plansOf(chats: (ConvState | null)[], runId: string): PlanTab[] | null {
   return null
 }
 
+/** The plans' card's question, as the server ends it (app/agent/candidates_plans.py CARD). */
+const PLANS_CARD = /Which plan goes on\?$/
+
 /**
  * The plans a card's options pick, where it is the plans' card: KOLONİ's own (`leave`), still asked, every option a
- * written plan's or one that is no plan's - its other options (Stop) are the card's own. Null: any other card, or one
- * from before the plans were kept (it renders as ever).
+ * written plan's or one that is no plan's - its other options (Stop) are the card's own. A plans' card whose plans this
+ * page does not hold (`missing`): no plan's option is offered without its plan, only the others. Null: any other card
+ * (it renders as ever).
  */
-export function planCard(plans: PlanTab[] | null, question: Question): { plans: PlanTab[]; rest: string[] } | null {
-  if (!plans?.length || !question.leave || question.status !== 'pending') return null
-  const offered = new Set(plans.filter(tab => tab.state === 'written').map(planOption))
-  const fits = question.options.every(option => offered.has(option) || NOT_A_PLAN.has(option))
-  if (!fits || [...offered].some(option => !question.options.includes(option))) return null
-  return { plans, rest: question.options.filter(option => !offered.has(option)) }
+export function planCard(
+  plans: PlanTab[] | null,
+  question: Question,
+): { plans: PlanTab[]; rest: string[]; missing?: boolean } | null {
+  if (!question.leave || question.status !== 'pending') return null
+  if (plans?.length) {
+    const offered = new Set(plans.filter(tab => tab.state === 'written').map(planOption))
+    const fits = question.options.every(option => offered.has(option) || NOT_A_PLAN.has(option))
+    if (fits && [...offered].every(option => question.options.includes(option)))
+      return { plans, rest: question.options.filter(option => !offered.has(option)) }
+  }
+  if (!PLANS_CARD.test(question.question)) return null
+  return { plans: [], rest: question.options.filter(option => NOT_A_PLAN.has(option)), missing: true }
 }
 
 /** `planCard` of a question, from the page's store. */
