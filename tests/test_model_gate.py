@@ -6,12 +6,12 @@ no model at all, so it ran on the CLI's own default - a model off the list, pick
 
 import pytest
 
-from app.agent.model_gate import listed_as, on_list, reported_off
+from app.agent.model_gate import for_agent, listed_as, on_list, reported_off
 from app.config import load_settings
-from app.db.models import Agent, Provider
+from app.db.models import Agent, Provider, Role
 from app.llm.model_client import ModelUnavailable, StepResult
 from app.main import create_app
-from app.teams.team import Entry, guide
+from app.teams.team import Entry, Would, guide
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -184,8 +184,8 @@ def opened(snap, run):
         # the provider named, no model: the list's model of the role's tier (as before this
         # gate: the Coder's tier gives Brook's "mid" anyway, so naming Brook is no choice) ...
         ({"provider": "Brook", "why": "The quick one."}, WITH_BALANCED, "mid"),
-        # ... and where the list has none of that tier, it is not opened
-        ({"provider": "Brook", "why": "The quick one."}, LISTED, None),
+        # ... and where the list has none of that tier (nor a Default), its first allowed one
+        ({"provider": "Brook", "why": "The quick one."}, LISTED, "tiny"),
         # a model of the list closed to agents, and one the list does not hold: refused
         ({"provider": "Brook", "model": "huge", "why": "The big one."}, LISTED, None),
         ({"provider": "Brook", "model": "vast", "why": "The big one."}, LISTED, None),
@@ -205,9 +205,10 @@ def test_a_spawned_agent_starts_only_on_a_listed_model(brook, wait_run, args, mo
     assert brook.opened == [("Brook", None if expected == "default" else expected)]
 
 
-def test_where_the_list_has_no_model_of_the_tier_the_agent_is_not_started(brook, wait_run):
-    """No model named and none of the role's tier on the list: KOLONİ does not fall back on the
-    CLI's own default - the opener is told which provider's list has nothing for it."""
+def test_where_the_list_has_no_model_of_the_tier_its_first_allowed_one_is_taken(brook, wait_run):
+    """No model named, none of the role's tier on the list and no Default: KOLONİ does not fall
+    back on the CLI's own default - it takes the list's first model agents may use, and the
+    agent's record says so."""
     untiered = [{"name": "tiny"}]  # on the list, given no tier
     client, cid, started = brook(
         [spawn_with({"provider": "Brook", "why": "The quick one."}), text("done")],
@@ -216,9 +217,9 @@ def test_where_the_list_has_no_model_of_the_tier_the_agent_is_not_started(brook,
     )
     snap, run = turn(client, wait_run, cid, FIRST)
     coders, status, said = opened(snap, run)
-    assert not coders and status == "failed", said
-    assert "Brook would run on its own default model" in said and "balanced model" in said, said
-    assert not brook.cli.calls_of.get("Coder")
+    assert status == "succeeded" and brook.opened == [("Brook", "tiny")], said
+    took = "No model named: took tiny, the first allowed for agents on Brook"
+    assert took in (coders[0]["chosen_why"] or ""), coders[0]
 
 
 @pytest.mark.parametrize(
@@ -390,7 +391,7 @@ def on_provider(client, **more):
 @pytest.mark.parametrize(
     "how,expected",
     [
-        ("named_provider", None),  # "needs a model named": "vast" is no model of the list
+        ("named_provider", ("Brook", "mid")),  # the tier's listed model, not the Default
         ("named_default", None),  # "has no model named vast"
         ("role_on_provider", ("Brook", "mid")),  # the tier's listed model, not the Default
     ],
@@ -442,8 +443,8 @@ API = {"kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"}
 @pytest.mark.parametrize(
     "how,models,expected",
     [
-        ("named_provider", LISTED, None),  # no balanced model listed: refused
-        ("role_on_provider", LISTED, None),
+        ("named_provider", LISTED, ("Brook", "tiny")),  # no balanced one: the first allowed
+        ("role_on_provider", LISTED, ("Brook", "tiny")),
         ("role_on_provider", WITH_BALANCED, ("Brook", "mid")),
     ],
 )
@@ -546,6 +547,20 @@ def test_the_table_of_who_uses_what_says_what_the_gate_refuses(brook, wait_run):
     assert status == "failed" and row["cannot_run"].split(" Tick")[0] in said, (row, said)
 
 
+def test_the_table_shows_the_first_allowed_model_the_gate_takes(brook, wait_run):
+    """The role on Brook, a model server, with no model, no balanced model listed, no Default: the
+    table of who uses what shows "tiny" (the gate's first allowed one) and why, as the spawn opens
+    it. (A CLI is named one before the gate: `stand_in`.)"""
+    client, cid, started = brook([PLAIN, text("done")], [text("ON-BROOK")], **API)
+    on_provider(client)
+    table = client.get("/api/roles/models", params={"conversation_id": cid}).json()
+    (row,) = [one for one in table if one["role"] == "Coder"]
+    assert (row["model_id"], row["cannot_run"]) == ("tiny", None), row
+    assert "took tiny, the first allowed for agents on Brook" in (row["moved"] or ""), row
+    turn(client, wait_run, cid, FIRST)
+    assert brook.opened == [("Brook", "tiny")], brook.opened
+
+
 def test_a_roles_list_passes_over_a_model_off_the_list(brook, wait_run):
     """The role's list: "vast" (no row) first, then "tiny": it runs on "tiny" (before: refused
     whole, for "vast")."""
@@ -563,8 +578,8 @@ def test_a_roles_list_passes_over_a_model_off_the_list(brook, wait_run):
 @pytest.mark.parametrize(
     "models,lead,own,says,not_says",
     [
-        # a row agents may use, with no tier: the remedy is a tier, not the tick
-        ([{"name": "tiny"}], NAMED, None, "balanced tier", '"Agents may use"'),
+        # no row agents may use at all, the role on that provider with no model: the tick
+        ([{"name": "tiny", "agents": False}], PLAIN, "", 'Tick "Agents may use"', "tier"),
         # a model with no row: it is not on the list
         (LISTED, PLAIN, "vast", "not on its list", "Tick"),
         # a row with agents off: the tick
@@ -573,12 +588,13 @@ def test_a_roles_list_passes_over_a_model_off_the_list(brook, wait_run):
 )
 def test_a_refusal_says_the_true_remedy(brook, wait_run, models, lead, own, says, not_says):
     client, cid, started = brook([lead, text("done")], [text("ON-BROOK")], models)
-    if own:
-        on_provider(client, model_id=own)
+    if own is not None:
+        on_provider(client, **({"model_id": own} if own else {}))
     snap, run = turn(client, wait_run, cid, FIRST)
     coders, status, said = opened(snap, run)
     assert not coders and status == "failed", said
     assert says in said and not_says not in said, said
+    assert not brook.cli.calls_of.get("Coder")
 
 
 @pytest.mark.parametrize(
@@ -600,3 +616,44 @@ def test_the_pages_offer_is_the_gate(models, default):
     for name in names:
         assert entry.allows(name) == on_list(provider, name), name
     assert (entry.default is not None) == bool(default and on_list(provider, default))
+    # no model named: what the gate starts on is one the page offers (or, with no list, none)
+    model, off, _took = for_agent(Would(provider, None, "role", [entry]), CODER, provider, None)
+    assert off is None and (entry.allows(model) if models else model is None), model
+
+
+CODER = Role(name="Coder", tools=[])
+
+
+@pytest.mark.parametrize(
+    "models,default,expected,said",
+    [
+        # 1. the role's tier (balanced) on the list
+        (
+            [{"name": "tiny", "tier": "fast"}, {"name": "mid", "tier": "balanced"}],
+            None,
+            "mid",
+            None,
+        ),
+        # 2. else the Default, a row agents may use
+        ([{"name": "tiny", "tier": "fast"}, {"name": "base"}], "base", "base", None),
+        # 3. else the list's first row agents may use, in the user's order - and said
+        (
+            [{"name": "huge", "agents": False}, {"name": "tiny"}, {"name": "mid"}],
+            None,
+            "tiny",
+            "no model named: took tiny, the first allowed for agents on Brook",
+        ),
+        # 4. no row agents may use at all: refused
+        ([{"name": "huge", "agents": False}], None, None, 'Tick "Agents may use"'),
+    ],
+)
+def test_no_model_named_takes_the_tier_then_the_default_then_the_first_allowed(
+    models, default, expected, said
+):
+    provider = brook_row(models, default_model=default)
+    would = Would(provider, None, "role", guide([provider]))
+    model, off, took = for_agent(would, CODER, provider, None)
+    if expected is None:
+        assert off is not None and said in str(off) and model is None, off
+    else:
+        assert (model, off, took) == (expected, None, said)

@@ -1611,7 +1611,7 @@ class SpawnMixin:
             if chosen and role is not None and mine is None:
                 # A model named is held to the role's tier rule as a tier is.
                 shut = shut or outside_rule(role, provider, model_name)
-            unmoved = aside
+            unmoved, took = aside, None
             if tier is not None and would.source != "tier":
                 # Said with the result: the opener is not left to think it was heeded.
                 unmoved = "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
@@ -1620,7 +1620,9 @@ class SpawnMixin:
                 # agent's pick: no sub-agent is opened, and nobody is asked, for a model
                 # its provider may not run.
                 refused = not_listed(provider, model_name) if chosen else would.refused
-                model_name, refused = for_agent(would, role, provider, model_name, tier, refused)
+                model_name, refused, took = for_agent(
+                    would, role, provider, model_name, tier, refused
+                )
                 not_to_be_had = refused.to_agent if refused else None
                 if isinstance(refused, ClosedToAgents) and role is not None:
                     self._closed_said.setdefault(ctx.run_id, {})[role.name] = str(refused)
@@ -1676,7 +1678,7 @@ class SpawnMixin:
             effort = capped_effort(AUTO_START, role)
         # Why the tier's model is not its first one, said after the opener's why.
         # (And why it is not the conversation's provider - one a step cannot run on.)
-        moved = would.moved if not chosen else None
+        moved = _then((would.moved if not chosen else None) or "", took) or None
         said = kept.one_line(why) if why else ""
         said = _then(said, moved)[:MAX_WHY] if moved else said
         await self._recipe_copy_ready(ctx)
@@ -2090,7 +2092,7 @@ class SpawnMixin:
                 provider, model_name = session.get_one(Provider, before[0]), before[1]
                 chosen = True
             refused = not_listed(provider, model_name) if chosen else would.refused
-            model_name, refused = for_agent(would, role, provider, model_name, tier, refused)
+            model_name, refused, _took = for_agent(would, role, provider, model_name, tier, refused)
             if isinstance(refused, ClosedToAgents):  # (the user's, at the end)
                 self._closed_said.setdefault(ctx.run_id, {})[role.name] = str(refused)
             not_to_be_had = (refused.to_agent if refused else None) or past_its_limit(

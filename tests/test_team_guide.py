@@ -695,12 +695,11 @@ def test_a_default_the_provider_may_not_run_with_is_not_offered_as_one():
         choose(held, "Fast", "base")
     assert choose(held, "Fast", "deep")[1] == "deep"
     # with its default on the list the default stands; the list not binding, a default that is
-    # no row of it is still no model for agents (`on_list`: agents start only on a listed one)
+    # no row of it is still not offered (`on_list`): left out, the gate takes a listed one
     listed = guide([_row(default_model="deep", models=[{"name": "deep"}], only_listed=True)])
     assert choose(listed, "Fast", None)[1] == "deep"
     free = guide([_row(default_model="base", models=[{"name": "deep"}], only_listed=False)])
     assert 'Default model: "base"' not in describe(free)
-    with pytest.raises(ValueError, match='needs a model named. You can choose: "deep"'):
-        choose(free, "Fast", None)
+    assert choose(free, "Fast", None)[1] is None
     unlisted = guide([_row(default_model="base", models=[], only_listed=False)])
     assert choose(unlisted, "Fast", None)[1] == "base"  # no list: its Default, as before

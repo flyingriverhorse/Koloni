@@ -537,10 +537,10 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
             except OwnStop as exc:  # no provider at all: there is nothing to say of any role
                 raise HTTPException(409, str(exc)) from None
             if role.name != roles.LEAD:  # (as a spawn holds it: the gate's model, or its why)
-                model, off = for_agent(
+                model, off, took = for_agent(
                     would, role, would.provider, would.model_id, None, would.refused
                 )
-                would = replace(would, model_id=model, refused=off)
+                would = replace(would, model_id=model, refused=off, moved=took or would.moved)
             asks = None
             if lead is not None and role.id == lead.id:
                 asks = asked_how_hard(session, would, request.app.state.providers)

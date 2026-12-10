@@ -4,9 +4,10 @@ A provider whose models are listed (the Models page) starts an agent only on a r
 that agents may use ("Agents may use") and that is switched on (`on_list`, which the team guide
 offers by too). The provider's Default model is no exception, and no model at all - a CLI's own
 default, a model server's first, which KOLONİ does not choose and cannot see - is not on it: the
-list's model of the agent's tier is taken (`Would.tried`, the tier's order the user set), and
-where the list has none the agent is not started and its opener is told what to do about it
-(`for_agent`). A provider with no list runs as before. The Orchestrator's own model - the
+list's model of the agent's tier is taken (`Would.tried`, the tier's order the user set), else
+the Default where it is such a row, else the list's first such row; only where the list has
+none is the agent not started, and its opener is told what to do about it (`for_agent`). A
+provider with no list runs as before. The Orchestrator's own model - the
 chat's, the user's pick - is no agent's and is not held here; nor is a model the user chose for
 KOLONİ's judges or for learning, a role run inside a CLI by the CLI itself (`_inside_roles`), or
 a CLI's web search (`providers.search_clients`)."""
@@ -44,13 +45,8 @@ NO_MODEL_LISTED = (
 NONE_OPEN = (
     'that list has no model agents may use. Tick "Agents may use" for one on the Models page.'
 )
-NONE_OF_TIER = (
-    "none of its models for agents is a {tier} model. Give one the {tier} tier on the Models page."
-)
-NO_TIER = (
-    "the role is given no tier to choose one by. Give it one of that list's models on the "
-    "Agents page."
-)
+# Said with an agent's reason where no model was named and its tier had none on the list.
+TOOK_FIRST = "no model named: took {model}, the first allowed for agents on {provider}"
 # On an agent's row (`Agent.effort_note`) where its provider reported another model
 # (`reported_off`).
 ASKED_FOR = "Asked for {asked}; {provider} reported running on {model}."
@@ -63,15 +59,17 @@ def for_agent(
     model: str | None,
     tier: str | None = None,
     refused: NotListed | None = None,
-) -> tuple[str | None, NotListed | None]:
-    """The model an agent of `role` is started on at `provider`, and why it may not be (None: it
-    may). Called by everything that starts an agent, just before its client is made, and by the
-    table of who uses what. `model`: what it would be started on; None, or the provider's Default
-    where that is no row of its list (what its provider alone gives), becomes the list's first
-    model of `tier` (the opener's, else the role's own by `tier_for`). `refused`: a reason found
-    before, kept."""
+) -> tuple[str | None, NotListed | None, str | None]:
+    """The model an agent of `role` is started on at `provider`, why it may not be (None: it may),
+    and why it is the list's first (`TOOK_FIRST`, said with its reason; None: it is not). Called
+    by everything that starts an agent, just before its client is made, and by the table of who
+    uses what. `model`: what it would be started on. None, or the provider's Default where that
+    is no row of its list (what its provider alone gives), becomes, in this order: the list's
+    first model of `tier` (the opener's, else the role's own by `tier_for`), the Default where it
+    is a row agents may use, the list's first row agents may use in the user's order - refused
+    only where the list has none. `refused`: a reason found before, kept."""
     if refused is not None or role is None or on_list(provider, model):
-        return model, refused
+        return model, refused, None
     try:
         wanted = tier_for(role, tier)
     except ValueError:  # (a tier its rule no longer allows: the role's own)
@@ -81,24 +79,27 @@ def for_agent(
         model == provider.default_model and all(m["name"] != model for m in rows)
     )
     open_ones = guide([provider])
-    if unnamed and wanted:
-        listed = replace(would, pick_from=open_ones).tried(wanted, blocked_too=True)
-        if listed:
-            return listed[0][1], None
     shown, named = shown_name(provider.name), json.dumps(model, ensure_ascii=False)
     if unnamed:
-        lacks = (
-            NONE_OPEN if not open_ones else NONE_OF_TIER.format(tier=wanted) if wanted else NO_TIER
+        listed = (
+            replace(would, pick_from=open_ones).tried(wanted, blocked_too=True) if wanted else []
         )
+        if listed:
+            return listed[0][1], None, None
+        if on_list(provider, provider.default_model):
+            return provider.default_model, None, None
+        if open_ones and open_ones[0].models:
+            first = open_ones[0].models[0][0]
+            return first, None, TOOK_FIRST.format(model=first, provider=shown)
         what = f"its Default model {named}" if model else "its own default model"
         said = NO_MODEL_LISTED.format(
-            role=shown_name(role.name), provider=shown, what=what, lacks=lacks
+            role=shown_name(role.name), provider=shown, what=what, lacks=NONE_OPEN
         )
     elif any(m["name"] == model for m in rows):  # (a row agents may not use)
         said = CLOSED_TO_AGENTS.format(role=shown_name(role.name), what=f"{shown}'s {named} is not")
     else:
         said = NOT_ON_LIST.format(role=shown_name(role.name), provider=shown, model=named)
-    return model, ClosedToAgents(said, said + (PICK_AN_OPEN_ONE if would.pick_from else ""))
+    return model, ClosedToAgents(said, said + (PICK_AN_OPEN_ONE if would.pick_from else "")), None
 
 
 def carried(

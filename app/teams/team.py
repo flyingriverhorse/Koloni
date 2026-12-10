@@ -168,14 +168,14 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
                 noted.append((m["name"], said, (day or "")[:10] or None))
         # What is shown is what would run: a default the provider may not run with is
         # not offered as one.
-        # (Nor, where it has a list, one that is no row of it agents may use: as the gate
-        # starts one, `on_list`.)
+        # (Nor is one the user said agents may not use.)
+        off = [m["name"] for m in provider.models or [] if m not in mine]
         held = (
             (
                 bool(provider.only_listed)  # pyrefly: ignore[unnecessary-type-conversion]  # (a row's value, kept as it was)
                 and provider.default_model not in [name for name, _note in models]
             )
-            or (bool(provider.default_model) and not on_list(provider, provider.default_model))
+            or provider.default_model in off
             or dashed(provider.default_model)  # (an old row: not offered, not run)
             or (
                 # (The Anthropic API has no default of its own: `allowed`.)
@@ -192,7 +192,11 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
                 runs=_runs(provider),
                 note=provider.note,
                 models=models,
-                default=None if held else provider.default_model,
+                # (Where it has a list, a Default that is no row of it is not offered either,
+                # as the gate starts none on it, `on_list`; left out, `for_agent` takes one.)
+                default=None
+                if held or not on_list(provider, provider.default_model)
+                else provider.default_model,
                 must_name=held,
                 tiers=tuple((m["name"], m["tier"]) for m in mine if m.get("tier")),
                 places=tuple(
@@ -894,8 +898,11 @@ def describe(entries: Iterable[Entry]) -> str:
             line += " It has no default: name one of its models."
         elif entry.default:
             line += f" Default model: {quoted(entry.default)}."
-        elif entry.models:  # (none named: the list's model of the agent's tier, `for_agent`)
-            line += " No default: with no model named, its listed model of the agent's tier."
+        elif entry.models:  # (none named: `for_agent`'s order)
+            line += (
+                " No default: with no model named, its listed model of the agent's tier, else its"
+                " first listed one."
+            )
         else:
             line += " Default model: its own choice."
         lines.append(line)

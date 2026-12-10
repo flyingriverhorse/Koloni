@@ -236,7 +236,7 @@ class DiscussionsMixin:
                 self._discuss_paid(session, ctx, role, conversation, provider, tools, approval)
                 self._discuss_on(session, ctx, role, would, tools, recipe)
                 # (The user's list for agents holds for a new member too: `model_gate`.)
-                model_name, off = for_agent(would, role, provider, model_name)
+                model_name, off, _took = for_agent(would, role, provider, model_name)
                 if off is not None:
                     raise ToolError(off.to_agent)
                 plans.append(

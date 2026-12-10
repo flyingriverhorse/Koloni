@@ -101,9 +101,10 @@ Click a role to open its panel. It has four tabs:
   on, the provider's **Default model** too only where it is such a row. Also when the Orchestrator
   goes on with an agent in a later turn: it runs on the model it ran on before if that model is
   still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
-  **Try first** passes over a model off the list. Where nothing allowed is left for it (a role's
-  **One model** off the list or switched off for agents, or a tier none of the list's models has),
-  the agent does not open, and the Orchestrator is told what you can do about it. Not covered: a
+  **Try first** passes over a model off the list. With no model named, it takes the list's model of
+  its tier, else the allowed Default, else the list's first allowed model. Where nothing allowed is
+  left for it (a role's **One model** off the list or switched off for agents, or a list with no
+  allowed model), the agent does not open, and the Orchestrator is told what you can do about it. Not covered: a
   role run inside a CLI by the CLI itself (**Run inside the CLI**), a CLI's web search, and a role
   set to a provider with no list whose **Agents may use this provider** is off - see
   [Agents may use](../models/tiers.md#agents-may-use).
