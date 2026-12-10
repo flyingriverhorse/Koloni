@@ -25,7 +25,7 @@ from app.agent.words import (
     SAME_MESSAGE,
     WEB_REJECTED,
 )
-from app.db.judge_models import JudgedRead
+from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     AllowedWeb,
     Conversation,
@@ -840,7 +840,9 @@ class OutsideMixin:
         with self._factory() as session:
             return (
                 session.scalar(
-                    select(func.count()).select_from(JudgedRead).where(JudgedRead.run_id == run_id)
+                    select(func.count())
+                    .select_from(JudgedRead)
+                    .where(JudgedRead.run_id == run_id, JudgedRead.action != PICK)
                 )
                 or 0
             )

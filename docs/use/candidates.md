@@ -73,7 +73,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    3. tests that passed - the whole suite, not *related tests* alone - and no flag: a pass is what the
       candidate's own code printed, so with a flag it counts as not known;
    4. no flag over a flag;
-   5. (a judge's word, in a later version);
+   5. the Judge's word, where it is asked (below);
    6. the smaller change (code lines, test files not counted);
    7. the one opened first.
 
@@ -104,14 +104,71 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    change to a test file in another language. Any change to a file the measure command names is a
    flag too (*changed what the measure runs (measure.py)*).
 
-   **At Full auto** there is no card only where a **score** separates them: KOLONİ's pick has the
-   strictly highest score of those that passed (or passed alone, with a score) and no flag. Its work
+   **The Judge.** Where two or more candidates that passed are level on every rule above it - no
+   score or the same score, their tests alike, no flag on any of them - and the recipe's copy did not
+   change under the round in a way KOLONİ has no record of, KOLONİ asks the built-in **Judge** role's model to compare their work before
+   the card comes. It is shown your request (the words you typed for the turn; a turn with none
+   typed - a trigger's, a To-do task's: the step's task, said to be an agent's words, never called
+   yours), each candidate's change as a diff and KOLONİ's evidence line, under a letter in a shuffled
+   order - never an agent's, model's or provider's name, never a score. Each diff is cut where the
+   judge's model's window asks (as the model catalogue gives it; unknown: 8,000 characters), and a
+   file a diff would not show as it is - too long or too many files to read, not text, a new empty
+   file, a line break a diff splits on but cannot show (a form feed, a lone carriage return …) - is
+   named, not shown.
+   Only those level candidates are shown, and its answer can only reorder them: one that is out, or
+   flagged, is never brought back by it. Its answer counts only where it is one JSON object naming
+   exactly the letters it was given, with one of them scored above the others; anything else is
+   "not counted".
+
+   - **Below Full auto** it is asked once, and its order is KOLONİ's recommendation on the card:
+     "KOLONİ's pick: Coder 2, because the Judge scored its work higher (88 against 61)", then the
+     Judge's own sentence, in quotes - its words, not KOLONİ's: "The Judge's words on Coder 2's work:
+     "…"". The card still asks you.
+   - **At Full auto** it is asked twice, the second time with the candidates in the opposite order (the
+     one shown first is shown last, and none keeps its letter). Its word is enough for **no card**
+     only where all of this holds: both answers are read and put the same candidate first; it was
+     shown **all** of each level candidate's work exactly as written (no diff cut, no file named
+     alone, no character left out or masked - so a diff holding a non-breaking space, an invisible
+     character or a secret KOLONİ masks asks you too); KOLONİ put no note of instructions on
+     anything it was shown; the work picked is still exactly what it read (KOLONİ keeps a digest of
+     the files' bytes and compares it when the card is built); the pick was made by the Judge's
+     word, not by another rule; and the chat is still at Full auto once it answered. Then the
+     work goes on: "KOLONİ's pick: Coder 2, because the Judge scored its work higher in both orders
+     (88 against 61, then 85 against 60) - with no card, at Full auto" in
+     [Checked](checked.md#what-each-line-means), and a row of [Decided for you](decisions.md).
+     Otherwise its order is a recommendation on the card, as below Full auto, with the reason: "The
+     Judge was not shown all of Coder 2's work: its word is a recommendation", or "KOLONİ noted
+     instructions in what the Judge read: its word is a recommendation". Two orders that disagree,
+     level scores, an answer that is not read, a failure, a time-out, or the work changed after it
+     was read: "Judge not counted: …" on the card, and the card as before.
+   - Where it is not asked - the Judge role is off, no model can be asked, the turn is past its token
+     limit, or its model has no room (the month's budget, the provider's limits) - the card says
+     "Judge not asked: …" and goes on as before.
+
+   Whom: the model you gave the Judge role on the [Roles](../agents/roles.md) page (its models, its own
+   model or a tier), where it can answer with every tool off; else your Judge model in Settings; else
+   the Fast tier's first - never the strongest unless you set the role so. A model on a CLI is asked by
+   a one-shot run with its tools off. Each request is KOLONİ's own, in the turn's usage and the month's
+   budget: one a round below Full auto, two at Full auto - an Evolve of 6 rounds asks it 12 times at
+   most - and never twice for the same round; not at all in an Evolve round whose level candidates
+   score no higher than the work kept, which they could not beat. To stop it being asked, switch the
+   **Judge** role off on
+   the Roles page (Settings' switch for Full auto's judge is for commands, not this). What it gives
+   is a small model's reading of the diffs - not a test, not a review: it cannot run the code, it
+   reads what a candidate wrote, and a diff can still praise itself, claim things of the other one or
+   forge an evidence line in a comment - a judge it persuades is persuaded in both orders. An added
+   line that reads like orders is flagged (a flagged candidate is never shown to it), and where
+   KOLONİ notes such words anywhere in what it shows, its word asks you. Blind is best effort.
+
+   **At Full auto** there is no card only where a **score** separates them, or the Judge's two orders
+   agree: KOLONİ's pick has the strictly highest score of those that passed (or passed alone, with a
+   score) and no flag - or is the Judge's first in both orders (above). Its work
    goes on, and the turn's [Checked](checked.md#what-each-line-means) section says who and why (as does
    the step's result in the chat) - or, in an Evolve's later round where it did not beat the work kept,
    that the kept work stays. This is stricter than before 0.1.12: a top score that fails tests or is
-   flagged no longer goes on by itself. Every other case - no score, equal scores, a flagged top score,
-   a pick made by the tests, the flags, the size or the order opened - is the card as before, KOLONİ's
-   pick shown on it. The Orchestrator answers it with its reason only where it may
+   flagged no longer goes on by itself. Every other case - no score or equal scores with no Judge's
+   word that counts, a flagged top score, a pick made by the tests, the flags, the size or the order
+   opened - is the card as before, KOLONİ's pick shown on it. The Orchestrator answers it with its reason only where it may
    [answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
    anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
    away, so in a chat you watch that card comes to you. A candidate that only appends its test to a
@@ -124,7 +181,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    session-wide parametrised fixture with an old test - by name, through another fixture, or
    because it is autouse (pytest may run it before a later old test) -, a file one
    candidate's code plants in another's copy - so wins
-   with no card only where its score is truly higher.
+   with no card only where its score is truly higher, or the Judge puts it first in both orders.
 
    Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, `-`
    and `_`; any other - one that reads as KOLONİ's words, as a button ("Stop"), or as orders - is said

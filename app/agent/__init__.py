@@ -66,6 +66,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
+from app.agent import candidates_pick
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -395,7 +396,7 @@ from app.shell.commands import (
     spellings_of,
     web_off_reason,
 )
-from app.teams import candidates, handoff, recipe_run, team_requests
+from app.teams import handoff, recipe_run, team_requests
 from app.teams.recipes import problems
 from app.teams.roles import (
     ALL_TOOLS,
@@ -473,7 +474,7 @@ ASK_ME = ["Go on", "Ask for changes", "Stop"]
 FAILED_WORDS = frozenset({"Try again", "Skip", "Stop"})
 FULL_AUTO_STEP = (
     "\n\nFull auto: no card (a failed step: tried once more, then skipped; candidates: the one a "
-    "score puts first, or nothing taken in). KOLONİ's word on {card!r}: {word}."
+    "score or the Judge puts first, or nothing taken in). KOLONİ's word on {card!r}: {word}."
 )
 # Its card again, where the files of its step changed after the user said Go on.
 CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again. "
@@ -7681,12 +7682,11 @@ class AgentRunner(
         word: str | None,
         options: list[str],
         offer: tuple | None,
-        picks: dict[str, str],
         changes: list[tuple[str, str]],
     ) -> None:
-        """The word at a row's card (`_step_over`), taken into the row's state. `changes`: the
-        user's Ask for changes is put there, with its step."""
-        if state["status"] != recipe_run.RUNNING:
+        """The word at a row's card (`_step_over`), taken into the row's state (a pick's:
+        `candidates_pick.heard`). `changes`: the user's Ask for changes goes in, with its step."""
+        if candidates_pick.heard(self, child, state, word, options):  # (or not running)
             return
         if options[1:] and options[-2].endswith((ITSELF, THEMSELVES)) and word != "Stop":
             self._checker_heard(state, word, options)
@@ -7694,8 +7694,6 @@ class AgentRunner(
             state["status"], state["why"] = recipe_run.STOPPED, "nobody was there to ask"
         elif word == "Stop":
             state["status"], state["why"] = recipe_run.STOPPED, "Stopped by you"
-        elif word in picks and word in options:  # (the work kept goes on: `candidates.keep`)
-            candidates.keep(state, picks[word], word)
         elif entry["ok"] is False and word == "Try again":
             state.setdefault("retried", []).append(entry["step"])  # (for `_failure_card`)
             state["here"].remove(entry)
@@ -7755,6 +7753,10 @@ class AgentRunner(
         changes: list[tuple[str, str]] = []  # (the user's Ask for changes, as `heard` took it)
         changed = ""
         while ask is not None:
+            if ask[1] == [candidates_pick.JUDGE_DUE]:  # (the Judge asked, the card built again)
+                full = await self._judge_now(ctx, child)  # (the level read again after it)
+                said, ask = self._on_row(child, lambda _state, _entry: None, offer, cant, full)
+                continue
             held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
             ids: list[str] = []
             if full and len(ask[1]) == 1:
@@ -7805,8 +7807,7 @@ class AgentRunner(
                 said, ask = self._on_row(child, again, offer, cant, full)
                 continue
 
-            picks, more = await self._pick_taken(ctx, child, word, ask[1])
-            went += more
+            went += await self._pick_taken(ctx, child, word, ask[1])
 
             def heard(
                 state: dict,
@@ -7814,9 +7815,8 @@ class AgentRunner(
                 word: str | None = word,
                 options: list[str] = ask[1],
                 offer: tuple | None = offer,
-                picks: dict[str, str] = picks,
             ) -> None:
-                self._word_heard(child, state, entry, word, options, offer, picks, changes)
+                self._word_heard(child, state, entry, word, options, offer, changes)
 
             said, ask = self._on_row(child, heard, offer, cant, full)
             if changes:

@@ -8,6 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.models import Base, new_id, now
 
+PICK = "pick"  # (`JudgedRead.action` of a pick with no card, on the Judge's word)
+
 
 class JudgeAllowed(Base):
     """A line the user said on a card of Full auto's judge not to ask about again in a project:
@@ -28,7 +30,9 @@ class JudgedRead(Base):
     """A read outside the project that Full auto's judge let through with no card (0.1.12): the
     agent's tool and the path where it really led, the judge's sentence (masked, cut) and the
     model that answered - a row of Decided for you (`app.nights.decisions`). Never a leave: the
-    next read is judged again."""
+    next read is judged again. Its `action` `PICK` is no read: a candidate KOLONİ picked with no
+    card on the Judge's two orders (`candidates_judged`) - the candidate, KOLONİ's own sentence of
+    the pick in `path` (the Checked row's), the Judge's sentence on its work, the model."""
 
     __tablename__ = "judged_reads"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
