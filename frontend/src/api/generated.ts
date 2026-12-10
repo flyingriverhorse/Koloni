@@ -981,8 +981,8 @@ export interface paths {
         /**
          * Seen
          * @description The user's OK on a command the check of their words let run without a card, or
-         *     did not run, or one run as with Full auto's judge off as its model had no room - it leaves
-         *     Decided for you.
+         *     did not run, or one run as with Full auto's judge off as every judge was refused for want of
+         *     room - it leaves Decided for you.
          */
         post: operations["seen_api_commands__command_id__seen_post"];
         delete?: never;
@@ -7879,7 +7879,9 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked";
+            /** Lines */
+            lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
             /** Options */
             options?: string[] | null;
@@ -7907,6 +7909,17 @@ export interface components {
             who: "orchestrator" | "judge" | "your_words";
             /** Why */
             why: string | null;
+        };
+        /**
+         * DecisionLine
+         * @description A command of a row of several (`kind` "unasked"): its id - the row's OK is its OK too - and
+         *     its line, as `quote` is shown.
+         */
+        DecisionLine: {
+            /** Command */
+            command: string;
+            /** Id */
+            id: string;
         };
         /**
          * DecisionLink
@@ -9082,7 +9095,8 @@ export interface components {
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
          *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
          *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
-         *     off: the model it would ask had no room on its provider - `why` says which; `model` "").
+         *     off: every judge model asked was refused by its provider for want of room - `why` names the
+         *     providers; `model` "").
          *     `kind` "said" is a verdict "ask" - the command still got its
          *     card, one click - whose card quotes the sentence of the user's own message in this turn
          *     (`quote`, `source` "message") that asked for this push, pull request or merge

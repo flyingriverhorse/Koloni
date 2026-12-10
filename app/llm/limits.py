@@ -69,7 +69,7 @@ NOT_THE_PLANS = {"seven_day_overage_included"}
 FROM_RUNS = "its last run"
 SHORT_RUN = "a short run to read it"
 FROM_SESSION = "your Claude Code session"
-BY_SESSION = "session"  # (a window the status line said: `room.of_session`, `room.out_of_room`)
+BY_SESSION = "session"  # (a status line's window, `of_session`: anyone with its key may say one)
 CLAUDE_SECONDS = 60.0  # Claude Code's one short turn, from its start to its end
 # The status line's numbers: a reset after 2100 is no reset time anyone was told.
 LATEST_RESET = 4_102_444_800
@@ -751,6 +751,28 @@ def of_claude(info: dict, read_at: datetime) -> dict:
     }
 
 
+def of_session(told: object, read_at: datetime) -> dict:
+    """Claude Code's status line's `rate_limits` as `of_claude` shows them: {"five_hour" |
+    "seven_day": {"used_percentage": 0-100, "resets_at": epoch s}}, each marked `BY_SESSION` (a
+    run's window replaces it). ValueError else - a reset further off than its window is long too."""
+    if not isinstance(told, dict) or not told or set(told) - set(CLAUDE_MINUTES):
+        raise ValueError("not the status line's rate_limits")
+    named = {}
+    for name, part in told.items():
+        if not isinstance(part, dict) or set(part) != {"used_percentage", "resets_at"}:
+            raise ValueError("not the status line's rate_limits")
+        used, resets = _number(part["used_percentage"]), _number(part["resets_at"])
+        latest = min(LATEST_RESET, read_at.timestamp() + CLAUDE_MINUTES[name] * 60 + 60)
+        if not (
+            used is not None and 0 <= used <= 100 and resets is not None and 0 <= resets <= latest
+        ):
+            raise ValueError("a number of the status line's rate_limits is out of range")
+        named[name] = {"utilization": used / 100, "resetsAt": resets}
+    reading = of_claude({"unifiedWindows": named}, read_at)
+    windows = [{**w, BY_SESSION: True} for w in reading["windows"]]
+    return {**reading, "windows": windows, "source": FROM_SESSION}
+
+
 def _as_of(reading: dict, now: datetime) -> dict:
     """A reading as it stands now: a window that has reset since is stale, and what was
     used of it then is not what is used of it now - not shown, never a zero. Nor is a
@@ -1092,7 +1114,6 @@ class Limits:
         taken, said = False, set()
         for window in told["windows"]:
             was = windows.get(window["name"])
-            # (a window the status line said gives way to one a run said: anyone may say it)
             was = None if was and was.get(BY_SESSION) and not window.get(BY_SESSION) else was
             if was is not None and was["resets_at"] and window["resets_at"]:
                 apart = (window["resets_at"] - was["resets_at"]).total_seconds()
@@ -1165,7 +1186,7 @@ class Limits:
             return
         with self._taking:
             # (an answer began: a plan key's quota used up is unsaid - `why` says it again)
-            gone = ("unknown", "failed", "used_up", "used_up_at")
+            gone = ("unknown", "failed", "used_up")
             kept = {k: v for k, v in self._known(of).items() if k not in gone}
             self._kept[of] = {
                 "plan": None,
@@ -1370,13 +1391,11 @@ class Limits:
                 if (w["used_percent"] or 0) >= 100 and w["resets_at"]
             ]
             resets = max(full) if full else None
-            # (unsaid by the next answer that begins, `api_said`; held by `room.out_of_room`
-            # only for its FRESH from when it was seen)
+            # (unsaid by the next answer that begins: `api_said`)
             if provider.plan and _USED_UP.search(str(exc).lower()):
-                seen = datetime.now(UTC)
-                used_up = {"used_up": True, "used_up_at": seen.timestamp()}
+                used_up = {"read_at": datetime.now(UTC), "windows": [], "used_up": True}
                 with self._taking:
-                    self._keep(account(provider), {"read_at": seen, "windows": [], **used_up})
+                    self._keep(account(provider), used_up)
         return failure, resets
 
     def room(

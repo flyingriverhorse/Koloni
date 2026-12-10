@@ -15,7 +15,8 @@ class Judged(BaseModel):
     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
-    off: the model it would ask had no room on its provider - `why` says which; `model` "").
+    off: every judge model asked was refused by its provider for want of room - `why` names the
+    providers; `model` "").
     `kind` "said" is a verdict "ask" - the command still got its
     card, one click - whose card quotes the sentence of the user's own message in this turn
     (`quote`, `source` "message") that asked for this push, pull request or merge

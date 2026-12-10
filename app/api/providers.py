@@ -28,7 +28,7 @@ from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
 from app.llm import catalog, limits, models_dev
 from app.llm.copilot_offers import offered_names
-from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home
+from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
 from app.llm.model_cli import HOMES
 from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient, OwnStop
 from app.llm.providers import (
@@ -54,7 +54,6 @@ from app.llm.providers import (
     looked_down,
     mode_of,
 )
-from app.llm.room import of_session
 from app.shapes.schemas import (
     AvailabilityOut,
     CatalogueFillIn,

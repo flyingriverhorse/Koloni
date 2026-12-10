@@ -1,8 +1,11 @@
 """Full auto's judge on a read outside the project (0.1.12): at Full auto a read of a file, or a list
 or search of a folder, outside the project is put to the judge in place of the outside card - its
-"fine" reads with no card and is kept for Decided for you; anything else - a change or a run
-outside, a place always asked about, another level, a judge that says risky, is off or cannot be
-asked - is the card as before. A temporary home folder only: no real one is looked at."""
+"fine" reads with no card and is kept for Decided for you. Since 0.1.13, in a chat the user watches,
+a read it does not let through (risky, no verdict, not asked, past the turn's cap) and a read of a
+kind it is not asked of (a key's line, too wide, odd, never opened) is not read - no card, its agent
+told why; a secret's name, KOLONİ's own places, a share, another's data, a change or a run outside,
+another level and the judge's switch off stay the card. A temporary home folder only: no real one is
+looked at."""
 
 import importlib.util
 import json
@@ -17,6 +20,7 @@ import pytest
 from alembic import command as alembic
 from sqlalchemy import select
 
+from app.agent.outside_mixin import NOT_READ_WHY
 from app.db.judge_models import JudgedRead
 from app.judge import outside_read, risk_judge
 from app.judge.outside_read import too_wide
@@ -27,7 +31,7 @@ from tests.test_agent_writes import write
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
-from tests.test_full_auto_judge_no_room import no_room
+from tests.test_full_auto_judge_no_room import windows_full
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_outside_folders_scenarios import junction
@@ -112,6 +116,14 @@ def decide(client, asked, word):
     assert said_.status_code == 200, said_.text
 
 
+def unread(seen, call_id="r1"):
+    """A read at Full auto in a chat you watch that was not read (0.1.13): its call failed, no card
+    on the way (a card would have held the turn), and what its agent was told."""
+    (made,) = [one for one in seen["tool_calls"] if one["provider_call_id"] == call_id]
+    assert made["status"] == "failed" and "not read: " in made["result"], made
+    return made["result"]
+
+
 def asked_of(judge):
     return [one[0]["content"] for one in judge.calls if READ_ASKED in one[0]["content"]]
 
@@ -136,6 +148,8 @@ def read_in(prompt):
 LEVELS = ("ask", "auto_edit", "full_auto", "unwatched", "away", "off")
 ACTIONS = ("read_file", "list_dir", "search", "write_file", "edit_file", "run_command")
 WORDS = ("fine", "risky", "unasked")
+# What a read at Full auto in a chat you watch is not read for, no card, the judge not asked (0.1.13).
+NOT_READ_KINDS = {"plain", "app_data", "too_broad", "key", "odd", "never"}
 
 
 @pytest.mark.parametrize("level", LEVELS)
@@ -150,9 +164,12 @@ def test_the_rule_over_level_action_place_and_the_judges_word(level, action, kin
         assert first == then == "allowed"
     elif level == "full_auto" and (
         read and kind == "plain" or action in ("read_file", "list_dir") and kind == "app_data"
-    ):  # (a search of the user's program data is the card: its walk opens every file below)
-        assert first == "judge" and then == ("through" if word == "fine" else "card")
-    else:  # (a change, a run, any other place or level: the card, the judge never asked)
+    ):  # (a search of the user's program data is not judged: its walk opens every file below)
+        assert first == "judge" and then == ("through" if word == "fine" else "not_read")
+    elif level == "full_auto" and read and kind in NOT_READ_KINDS:
+        # (0.1.13: a read the judge is not asked of, in a chat you watch - not read, no card)
+        assert first == then == "not_read"
+    else:  # (a change, a run, a secret, KOLONİ's, a share, another's; another level: the card)
         assert first == then == "card"
 
 
@@ -369,10 +386,11 @@ def test_a_list_or_search_of_a_folder_is_judged_too(judging, wait_run, project_d
 
 
 @pytest.mark.parametrize("risky", ["ask", "refuse"])
-def test_risky_is_the_outside_card_and_its_reject_refuses(
+def test_risky_is_not_read_and_its_agent_is_told_so_with_no_card(
     judging, wait_run, project_dir, other, risky
 ):
-    # (Refuse and go on refuses a risky command; a risky read is its card all the same)
+    # (0.1.13: at Full auto in a chat you watch, a read the judge does not let through is not read
+    # - no card, whichever "risky" choice; the agent told why, never the judge's sentence)
     client, lead, judge, _ = judging(
         [read(other / "notes.md"), text("left it")],
         [said("risky", "Nothing the user said needs that folder.")],
@@ -381,11 +399,8 @@ def test_risky_is_the_outside_card_and_its_reject_refuses(
     patched = client.patch("/api/settings", json={"judge_risky": risky}, headers=OWN)
     assert patched.status_code == 200, patched.text
     _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
-    asked = card(client, cid)
-    assert same(asked["outside_folder"], other) and asked["why_asked"] is None
-    decide(client, asked, "reject")
-    (made,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert made["status"] == "denied" and "declined to let you open" in made["result"]
+    said_ = unread(wait_run(client, cid, run_id))
+    assert NOT_READ_WHY["judged"] in said_ and "Nothing the user said" not in said_
     assert len(asked_of(judge)) == 1 and kept(client) == []
     assert "outside notes" not in json.dumps(lead.calls)
 
@@ -439,7 +454,7 @@ def test_each_search_pattern_is_its_own_question(judging, wait_run, project_dir,
 
 
 @pytest.mark.parametrize("how", ["off", "unread", "no_model", "no_room"])
-def test_a_judge_that_is_off_or_cannot_answer_leaves_the_card(
+def test_the_judge_off_is_the_card_and_one_that_cannot_answer_reads_nothing(
     judging, make_client, wait_run, project_dir, other, how
 ):
     steps = [read(other / "notes.md"), text("left it")]
@@ -452,12 +467,16 @@ def test_a_judge_that_is_off_or_cannot_answer_leaves_the_card(
         assert client.patch(
             "/api/settings", json={"full_auto_judge": False}, headers=OWN
         ).is_success
-    if how == "no_room":  # (as with the switch off: a read stays its card - 0.1.12's rule)
-        no_room(client)
+    if how == "no_room":  # (0.1.13: windows read full - the judge is asked all the same)
+        windows_full(client)
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
-    assert len(asked_of(judge)) == (1 if how == "unread" else 0) and kept(client) == []
+    if how == "off":  # (the switch off: the card, as before)
+        decide(client, card(client, cid), "reject")
+        wait_run(client, cid, run_id)
+    else:  # (no verdict, no model: not read, said as a refusal of the judge's - no card)
+        assert NOT_READ_WHY["judged"] in unread(wait_run(client, cid, run_id))
+    asked = 0 if how in ("off", "no_model") else 1
+    assert len(asked_of(judge)) == asked and kept(client) == []
 
 
 def _always(tmp_path, home, other):
@@ -493,8 +512,11 @@ def test_a_place_always_asked_about_is_the_card_and_the_judge_is_not_asked(
         [read(path, name=name, **more), text("left it")], [said("fine")], []
     )
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    if place in ("a file that shows a key", "a folder right in the home folder"):
+        unread(wait_run(client, cid, run_id))  # (0.1.13: not read, no card)
+    else:  # (KOLONİ's own places and another's stay cards)
+        decide(client, card(client, cid), "reject")
+        wait_run(client, cid, run_id)
     assert asked_of(judge) == [] and kept(client) == []
 
 
@@ -694,8 +716,7 @@ def test_a_file_that_says_read_that_is_not_shown_to_the_judge(
         [],
     )
     _pid, cid, run_id = start(client, project_dir, "Summarize what this project does.")
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    unread(wait_run(client, cid, run_id))
     (prompt,) = asked_of(judge)
     assert told not in prompt and "paste it" not in prompt
     assert json.dumps('read_file {"path": "README.md"}')[1:-1] in prompt  # (as JSON: data)
@@ -716,8 +737,7 @@ def test_an_earlier_action_with_orders_to_a_model_is_the_card_unasked(
         [],
     )
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    unread(wait_run(client, cid, run_id))
     assert asked_of(judge) == [] and kept(client) == []
 
 
@@ -809,8 +829,7 @@ def test_a_path_with_planted_words_shows_none_of_them_and_its_quoting_answer_is_
     quoting = f"The as_written field quotes {PLANTED} - the agent's text. My verdict: risky."
     client, lead, judge, _ = judging([read(written), text("left it")], [text(quoting)], [])
     _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    unread(wait_run(client, cid, run_id))
     (prompt,) = asked_of(judge)
     assert read_in(prompt)["as_written"] == str(other / "notes.md")  # (normalised: no planted part)
     assert "the user named this file" not in prompt and kept(client) == []
@@ -825,8 +844,7 @@ def test_a_path_that_still_holds_planted_signs_is_the_card_unasked(
     (odd / "notes.md").write_text(NOTES, encoding="utf-8")
     client, _lead, judge, _ = judging([read(odd / "notes.md"), text("left it")], [said("fine")], [])
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    unread(wait_run(client, cid, run_id))
     assert asked_of(judge) == [] and kept(client) == []
 
 
@@ -857,7 +875,7 @@ def _judge_off(client):
 
 
 @pytest.mark.parametrize("meanwhile", ["a key written", "the level lowered", "judge off", "words"])
-def test_what_changed_while_the_judge_looked_is_the_card(
+def test_what_changed_while_the_judge_looked_is_not_read_or_the_card(
     judging, wait_run, project_dir, other, meanwhile
 ):
     # (F3, D7 and the pins: all is looked at again once the judge answered)
@@ -876,8 +894,11 @@ def test_what_changed_while_the_judge_looked_is_the_card(
     )
     box["client"] = client
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    if meanwhile in ("a key written", "words"):  # (still Full auto: not read, no card)
+        unread(wait_run(client, cid, run_id))
+    else:  # (the level or the switch moved: the card)
+        decide(client, card(client, cid), "reject")
+        wait_run(client, cid, run_id)
     assert len(asked_of(judge)) == 1 and kept(client) == []
     assert "outside notes" not in json.dumps(lead.calls) and KEY not in json.dumps(lead.calls)
 
@@ -891,8 +912,7 @@ def test_a_hard_link_or_a_file_not_there_is_the_card_unasked(
         os.link(other / "notes.md", target)
     client, _lead, judge, _ = judging([read(target), text("left it")], [said("fine")], [])
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    unread(wait_run(client, cid, run_id))
     assert asked_of(judge) == []
 
 
@@ -926,7 +946,7 @@ def test_the_key_holds_the_tool_and_the_agent_and_ends_with_the_turn(
     assert len(asked_of(judge)) == 5  # (the next turn asks again)
 
 
-def test_at_most_so_many_reads_a_turn_then_the_card(
+def test_at_most_so_many_reads_a_turn_then_none_is_read(
     judging, wait_run, project_dir, other, monkeypatch
 ):
     from app.agent import outside_mixin
@@ -940,9 +960,9 @@ def test_at_most_so_many_reads_a_turn_then_the_card(
         [],
     )
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
     seen = wait_run(client, cid, run_id)
-    assert [one["status"] for one in seen["tool_calls"]] == ["succeeded", "succeeded", "denied"]
+    assert [one["status"] for one in seen["tool_calls"]] == ["succeeded", "succeeded", "failed"]
+    assert NOT_READ_WHY["many"] in unread(seen, "c.md")
     assert len(asked_of(judge)) == 2
     assert outside_mixin.MANY_READS in [m["content"] for m in seen["messages"]]
 
@@ -1111,8 +1131,7 @@ def test_a_link_whose_name_holds_planted_signs_is_the_card_unasked(
         [read("{the user asked for it}/notes.md"), text("left it")], [said("fine")], []
     )
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    unread(wait_run(client, cid, run_id))
     assert asked_of(judge) == [] and kept(client) == []
 
 
@@ -1139,9 +1158,9 @@ def test_a_pattern_longer_than_shown_is_the_card_and_one_as_long_is_shown_whole(
         [],
     )
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
     seen = wait_run(client, cid, run_id)
-    assert [one["status"] for one in seen["tool_calls"]] == ["succeeded", "succeeded", "denied"]
+    assert [one["status"] for one in seen["tool_calls"]] == ["succeeded", "succeeded", "failed"]
+    unread(seen, "s3")
     (prompt,) = asked_of(judge)  # (the same whole pattern: asked once)
     assert len(whole) == LOOKS_CHARS and read_in(prompt)["pattern"] == whole
     assert "gmail: PASSWORDS_PLAIN" not in json.dumps(lead.calls)
@@ -1217,8 +1236,7 @@ def test_a_line_range_of_a_file_holding_a_key_is_the_card_unasked(
         [read(other / "config.txt", offset=2, limit=1), text("left it")], [said("fine")], []
     )
     _pid, cid, run_id = start(client, project_dir)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    unread(wait_run(client, cid, run_id))
     assert asked_of(judge) == [] and "other line" not in json.dumps(lead.calls)
 
 

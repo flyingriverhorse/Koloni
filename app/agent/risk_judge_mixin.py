@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from app import judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, _GateRefused
+from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof, proof_style
 from app.db.judge_models import JudgeAllowed
 from app.db.models import (
@@ -31,7 +32,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import push_judge, risk_judge
+from app.judge import no_room, push_judge, risk_judge
 from app.llm import raw
 from app.llm.providers import ask_once
 from app.nights import away
@@ -57,7 +58,7 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.teams.roles import LEAD, find_role
-from app.teams.team import judge_chosen, judge_pick, would_run
+from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
 from app.workspace import far_or_device, in_scratch, project_map
 
 if TYPE_CHECKING:
@@ -66,17 +67,13 @@ if TYPE_CHECKING:
 log = logging.getLogger("app.agent")
 CARD = risk_judge.CARD
 # Its card where it may not be asked now - no model to ask (fails closed, as Claude Code's
-# auto mode does where its classifier cannot answer); for a read outside, none with room either -,
-# or was asked and gave no answer to go by: never a run.
+# auto mode does where its classifier cannot answer) or the turn past its token limit -, or was
+# asked and gave no answer to go by: never a run.
 NO_MODEL = (
     "no judge model answered - choose a Judge model in Settings › When you’re asked, or give a "
     "model the Fast tier"
 )
-NO_ROOM = "{name} has no room for it now"
-# Where the model it would ask has no room on its provider now, the line is done as with the judge's
-# switch off (the owner's word, 10 Dec 2026: "run without looking") - on its record, as its "why",
-# and said once a turn in the chat (`_judge_off`, `_as_off`). Nothing of it is said to the agent.
-UNASKED = "Judge not asked: {name} has no room now - done as with Full auto's judge off"
+NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' Judge's)
 # What the list's own card of a force push adds where the model that would answer was not
 # measured for it (`risk_judge.MEASURED_FOR`) - true of a model asked as the chosen one could not
 # be too; worded as the night's `JUDGE_NONE`.
@@ -119,9 +116,6 @@ UNREAD = "its answer could not be read"
 FAILED = "it could not be asked"
 NOT_LOOKED = "it could not look at this command"
 NO_REASON = risk_judge.NO_REASON
-# Said once a turn where the judge's refusals reach `risk_judge.refusals`' limits: the rest of the
-# turn's risky commands are cards.
-CAPPED = "Full auto's judge refused {count} this turn; each risky one asks you now."
 
 # An option word of an interpreter's after which the line holds its code itself (`python -c`,
 # `node -e`, `-p`, `-r`): no file of its own runs (`python -m x` is read as its module's file). A
@@ -585,7 +579,7 @@ class _Seen(NamedTuple):
     earlier: list[str]
 
 
-class RiskJudgeMixin:
+class RiskJudgeMixin(JudgeRoomMixin):
     """The part of `AgentRunner` that asks Full auto's judge whether a command is risky
     (`_risk_judged`)."""
 
@@ -669,8 +663,8 @@ class RiskJudgeMixin:
         card the user's); not judged: any other turn, a line the user lets
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
-        (`AppSettings.full_auto_judge`, read at each command; its model with no room is done as
-        that: `_judge_off`), one that only reads (and an
+        (`AppSettings.full_auto_judge`, read at each command; every judge refused for want of
+        room is done as that: `_as_off`), one that only reads (and an
         ordinary line: git's at the root alone, `risk_judge.git_below`), their own test
         command (but where the program it runs is an agent's or in the agents' scratch), one asked
         at every level anyway
@@ -932,7 +926,7 @@ class RiskJudgeMixin:
             project = project_of(session, conversation)
             if (
                 project is None
-                or self._judge_off(session) is not None
+                or not app_settings(session).full_auto_judge
                 or (only_reads(command) and not below)
                 or names_secret(line)
                 or standing_asked(line, False)
@@ -1047,16 +1041,17 @@ class RiskJudgeMixin:
         self: "AgentRunner", ctx: Ctx, why: str, record: dict | None
     ) -> tuple[str, dict | None]:
         """The judge's own "risky" (its model looked at the line: `looked`), where the user chose
-        Refuse and go on (`AppSettings.judge_risky` "refuse"; "ask", its card, is the default -
-        read at each command): no card, its record's verdict "refuse" - the command is not run
-        and its agent is told so. Any other card stays
-        one - KOLONİ's own before it was asked, or one the model gave no verdict for (fails
-        closed: the user decides) -, and so does each once the turn's refusals, by all its agents,
-        reached `risk_judge.refusals`' limits - 3 in a row (a command that started ends a row), 20
-        in all - read from the turn's records (said once in the chat: `CAPPED`). The turn's kept
-        verdict stays "risky" (a new record).
+        Refuse and go on (`AppSettings.judge_risky` "refuse", the default since 0.1.13; "ask" is its
+        card - read at each command): no card, its record's verdict "refuse" - the command is not
+        run and its agent is told so. Any other card stays one - KOLONİ's own before it was asked,
+        or one the model gave no verdict for (fails closed: the user decides). Where the turn's
+        refusals, by all its agents, reach `risk_judge.refusals`' limits - 3 in a row (a command
+        that started ends a row), 20 in all, read from the turn's records - the agent is told once
+        more, in that refusal's result (`capped`: `risk_judge.STOP_TRYING`), to stop trying such
+        commands; each later one is refused all the same, never a card. The turn's kept verdict
+        stays "risky" (a new record).
         shortcut: two commands judged at once both read the records before either refusal is
-        kept - a row may go one past its limit; hold a count in memory if that is seen."""
+        kept - the word to stop may be said twice; hold a count in memory if that is seen."""
         if not (record and record["looked"] and record["verdict"] == "risky"):
             return why, record
         with self._factory() as session:
@@ -1070,21 +1065,16 @@ class RiskJudgeMixin:
         row, total, capped = risk_judge.refusals(
             (_refused(judged), started is not None) for judged, started in turn
         )
-        if capped:
-            return why, record
-        if row + 1 >= risk_judge.MOST_REFUSED_IN_A_ROW:
-            self._koloni_line(
-                ctx.cid, ctx.run_id, CAPPED.format(count=f"{row + 1} commands in a row")
-            )
-        elif total + 1 >= risk_judge.MOST_REFUSED_IN_A_TURN:
-            self._koloni_line(ctx.cid, ctx.run_id, CAPPED.format(count=f"{total + 1} commands"))
-        return "", {**record, "verdict": "refuse"}
+        reached = (
+            row + 1 >= risk_judge.MOST_REFUSED_IN_A_ROW
+            or total + 1 >= risk_judge.MOST_REFUSED_IN_A_TURN
+        )
+        return "", {**record, "verdict": "refuse", "capped": reached and not capped}
 
     def _risk_no_room(self: "AgentRunner", session, ctx: Ctx, picked, project) -> str:
         """Why the judge's model may not be asked now: the turn past its token limit, no room on
         its provider - an agent may bring either about (its own request spends), so its card;
-        "" for none. (Full auto's judge of a command then asks `_judge_off`: a provider measured
-        out of room is done as with the switch off.)"""
+        "" for none. (Full auto's judge itself is always asked: `_judges_now`.)"""
         limit = app_settings(session).turn_token_limit
         if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
             return OVER_LIMIT
@@ -1093,35 +1083,34 @@ class RiskJudgeMixin:
             "" if self._has_room(session, provider, project) else NO_ROOM.format(name=provider.name)
         )
 
-    def _judge_off(self: "AgentRunner", session, picked: tuple | None = None) -> str | None:
-        """Whether Full auto's judge of a command is not asked, the line done as with its switch
-        off - the one place that says so: "" its switch is off (`AppSettings.full_auto_judge`,
-        read at each command); `UNASKED` where the model it would ask (`picked`) is measured out
-        of room on its provider now (`_out_of_room`: KOLONİ's own reading of it, the month's
-        budget, its money limit - never a word of a model's, a CLI's or a command's this turn);
-        None - not off. Only the model the user chose as Judge (Settings › Judge model) or, none
-        chosen, the Fast tier's first: one picked in place of a chosen model that cannot be asked
-        is never "off" by its room. A room only not known (its last run failed), no model to ask,
-        the turn past its token limit, a model asked that gave no answer: none of these is "off"
-        - its card (`_risk_asked`)."""
-        if not app_settings(session).full_auto_judge:
-            return ""
-        chosen = judge_chosen(session)
-        if picked is None or chosen is not None and (picked[0].provider_id, picked[1]) != chosen:
-            return None
-        provider = session.get_one(Provider, picked[0].provider_id)
-        return UNASKED.format(name=provider.name) if self._out_of_room(session, provider) else None
-
-    def _as_off(self: "AgentRunner", ctx: Ctx, off: str, record: dict) -> tuple[str, dict | None]:
-        """A line done as with Full auto's judge off (`_judge_off`'s `off`): it runs there as it
-        would with the switch off (the list's own card the judge would take stays the list's:
-        `_risk_judged`) - where its model had no room, with that on its record (verdict
-        "unasked": not the judge's "fine", never kept for the turn nor for a Run on a card) and
-        said once a turn in the chat. Its agent is told nothing of it."""
-        if not off:
-            return "", None
-        self._koloni_line(ctx.cid, ctx.run_id, f"{off}.")
-        return "", {**record, "verdict": "unasked", "why": off}
+    def _judges_now(
+        self: "AgentRunner",
+        session,
+        ctx: Ctx,
+        conversation: Conversation,
+        lock: frozenset[tuple[str, str]] | None,
+    ) -> tuple[list[tuple[Ctx, str | None, str]], str]:
+        """Full auto's judges to ask now, in order, each (as it is asked, its mode, its provider's
+        id): the one `judge_pick` picks and after it `no_room.chain`'s - none after it for a force
+        push (`lock`: a model measured for it alone, `_measured_pick`). Or none, and why: no model
+        (`NO_MODEL`), the one picked not measured for a force push (`NOT_MEASURED`), the turn past
+        its token limit (`OVER_LIMIT`). No reading of a provider's room nor the month's budget
+        holds it back (the owner's word, 10 Dec 2026): at a full window it spends as agents do."""
+        would = would_run(session, find_role(session, LEAD), conversation)
+        picked = judge_pick(session, would, self.providers, judge_chosen(session))
+        if picked is None:
+            return [], NO_MODEL
+        if lock is not None and not _measured_pick(session, picked, lock):
+            return [], NOT_MEASURED
+        limit = app_settings(session).turn_token_limit
+        if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
+            return [], OVER_LIMIT
+        models = (
+            [picked]
+            if lock is not None
+            else no_room.chain(picked, judge_choices(session, would, self.providers))
+        )
+        return [(*self._on(session, ctx, *one), one[0].provider_id) for one in models], ""
 
     async def _risk_asked(
         self: "AgentRunner",
@@ -1138,12 +1127,14 @@ class RiskJudgeMixin:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are (`takes`, the list's own card: its "fine" never kept) -, what it reads masked
         (`raw.hidden`); a verdict whose program changed while it was asked is a card (`CHANGED`).
-        Where no model can be asked (`NO_MODEL`: fails closed) or one may not be asked now
-        (`_risk_no_room`), its card - said once a turn in the chat; but where the model it would
-        ask is measured out of room on its provider, the line is done as with the judge off
-        (`_judge_off`, `_as_off`) - a line it called risky earlier in the turn and kept by its
-        key (the cache, above: a plain line, its file hashed) and one that reads like orders
-        (`risky_unasked`, before it) stay cards. A "fine" runs nothing where
+        Where no model can be asked (`NO_MODEL`: fails closed) or the turn is past its token limit,
+        its card - said once a turn in the chat. Else the judges are asked one by one
+        (`_judge_chain`): where every one was refused by its provider for want of room, the line
+        is done as with the judge off (`_as_off`) - a line it called risky earlier in the turn and
+        kept by its key (the cache, above) and one that reads like orders (`risky_unasked`,
+        before it) stay cards; where none gave a verdict for any other reason, its card. The
+        record names the model that answered (and, one asked in place of the first, that one:
+        `instead_of`). A "fine" runs nothing where
         the user's words, gathered again once it answered, are not those it was shown
         (`_words_still`) - it is asked once more of the words now (`again`), and where they
         changed again, its card (`WORDS_MOVED_RISK`). `lock` (a force push's): the model picked
@@ -1162,19 +1153,13 @@ class RiskJudgeMixin:
             if isinstance(found, dict) and not (takes and found["verdict"] == "fine"):
                 why = found["why"] or NO_REASON
                 return ("" if found["verdict"] == "fine" else CARD.format(why=why)), found
-            would = would_run(session, find_role(session, LEAD), conversation)
-            picked = judge_pick(session, would, self.providers, judge_chosen(session))
-            if picked and lock is not None and not _measured_pick(session, picked, lock):
+            judges, why = self._judges_now(session, ctx, conversation, lock)
+            if why == NOT_MEASURED:
                 return CARD.format(why=NOT_MEASURED), {**record, "why": NOT_MEASURED}
-            why = NO_MODEL if picked is None else self._risk_no_room(session, ctx, picked, project)
-            # (its model measured out of room: as with the switch off - the owner's word, 10 Dec)
-            if why not in ("", NO_MODEL, OVER_LIMIT) and (off := self._judge_off(session, picked)):
-                return self._as_off(ctx, off, record)
-            if picked is None or why:
+            if why:
                 self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
                 why = NOT_ASKED.format(why=why)
                 return CARD.format(why=why), {**record, "why": why}
-            asking, mode = self._on(session, ctx, *picked)
         program = seen.program
         asked = risk_judge.prompt(
             said,
@@ -1188,8 +1173,10 @@ class RiskJudgeMixin:
             if program
             else None,
         )
-        record = {**record, "model": f"{asking.provider} · {asking.model_name}"}
-        got, failed = await self._risk_asks(ctx, asking, mode, asked)
+        got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
+        if got is None and len(refused) == len(judges):
+            return self._as_off(ctx, refused, record, takes)
+        record = {**record, **answered}
         if got is None:
             return CARD.format(why=failed), {**record, "why": failed}
         if got["verdict"] == "fine" and not self._words_still(ctx, digest):
@@ -1220,21 +1207,34 @@ class RiskJudgeMixin:
         return path != seen.path or path is not None and _digest(path) != seen.digest
 
     async def _risk_asks(
-        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        asking: Ctx,
+        mode: str | None,
+        asked: str,
+        room: list | None = None,
     ) -> tuple[dict | None, str]:
-        """The judge's one request (`_judge_once`): its word (`risk_judge.verdict`), or None and
-        why - it timed out, failed or said nothing that can be read. Stop goes on as Stop."""
-        said, failed = await self._judge_once(ctx, asking, mode, asked)
+        """The judge's one request (`_judge_once`, `room` with it): its word
+        (`risk_judge.verdict`), or None and why - it timed out, failed or said nothing that can be
+        read. Stop goes on as Stop."""
+        said, failed = await self._judge_once(ctx, asking, mode, asked, room)
         got = risk_judge.verdict(said) if said is not None else None
         return got, failed or ("" if got else UNREAD)
 
     async def _judge_once(
-        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        asking: Ctx,
+        mode: str | None,
+        asked: str,
+        room: list | None = None,
     ) -> tuple[str | None, str]:
         """One request of a judge of KOLONİ's - Full auto's, the Judge at a pick
         (`candidates_judged`) -, with no tools, in the turn's usage (`_own_request`), bounded
         (`API_SECONDS`, a CLI's `CLI_SECONDS`): what it said, its thinking taken off, or None and
-        why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as Stop."""
+        why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as Stop. Where it failed as
+        its provider refused this very request for want of room (`no_room.refused_for_room`: the
+        client's own class of that answer), the reset it named goes into `room` (None: none)."""
         try:
             try:
                 limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS
@@ -1250,7 +1250,10 @@ class RiskJudgeMixin:
             raise
         except TimeoutError:
             return None, LATE
-        except Exception:
+        except Exception as exc:
+            refused, resets = no_room.refused_for_room(exc)
+            if refused and room is not None:
+                room.append(resets)
             log.warning("run %s: a judge of KOLONİ's was not answered", ctx.run_id, exc_info=True)
             return None, FAILED
         return _answer(said), ""

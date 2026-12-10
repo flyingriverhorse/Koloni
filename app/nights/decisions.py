@@ -39,8 +39,8 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.turn_models import NotedDecision
-from app.judge import injection, whole
-from app.shapes.schemas_decisions import Decision, DecisionLink, DecisionLog
+from app.judge import injection, no_room, whole
+from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
 from app.todo.stories import BLANK_LOOKING
 
@@ -351,12 +351,6 @@ COMMANDS: dict[tuple[str, str], tuple[Literal["judge", "your_words"], str, str]]
         "KOLONİ's judge did not run a command; the agent went on",
         "it did not run",
     ),
-    # (its model had no room: run as with the judge's switch off - nobody looked at it)
-    ("risk", "unasked"): (
-        "judge",
-        "Ran a command Full auto's judge did not look at",
-        "it ran",
-    ),
     ("words", "run"): (
         "your_words",
         "Ran a command without asking, on a line of {source}",
@@ -382,6 +376,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
             Run.conversation_id,
             Conversation.title,
             Command.status,
+            Command.run_id,
         )
         .join(Run, Run.id == Command.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -394,22 +389,27 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     ).all()
     rows: list[Later] = []
     fine = 0
-    for command_id, line, judged, at, cid, title, status in found:
+    unasked: dict[str, list] = {}
+    for command_id, line, judged, at, cid, title, status, run_id in found:
         judged = judged or {}
         kind = "risk" if judged.get("kind") == "risk" else "words"
         if kind == "risk" and judged.get("verdict") == "fine":
             fine += 1
+        # (run as with the judge off, every judge refused for room: one row a turn, below - not
+        # one refused for another reason, an agent's program with nobody to ask)
+        if kind == "risk" and judged.get("verdict") == "unasked" and status != "refused":
+            unasked.setdefault(run_id, []).append((command_id, line, judged, utc(at), cid, title))
+            continue
         said_of = COMMANDS.get((kind, judged.get("verdict", "")))
         # (A card of KOLONİ's the judge gave no verdict of its own for - not asked, no answer it
-        # could read, the program changed while it looked - is no decision of the judge's; one run
-        # as with it off, as its model had no room, is a row all the same: it ran unlooked-at -
-        # where it was not refused for another reason, an agent's program with nobody to ask.)
-        unlooked = kind == "risk" and judged.get("looked") is not True
-        ran = judged.get("verdict") == "unasked" and status != "refused"
-        if said_of is None or unlooked and not ran:
+        # could read, the program changed while it looked - is no decision of the judge's.)
+        if said_of is None or kind == "risk" and judged.get("looked") is not True:
             continue
         build = partial(_command, command_id, line, judged, utc(at), (cid, title), said_of)
         rows.append((utc(at), _command_seen(judged), build))
+    for ran in unasked.values():
+        seen = all(_command_seen(one[2]) for one in ran)
+        rows.append((max(one[3] for one in ran), seen, partial(_unasked, ran)))
     return rows, fine
 
 
@@ -442,6 +442,32 @@ def _command(
         source=next((one for one in FROM if one == judged.get("source")), None)
         if who == "your_words"
         else None,
+    )
+
+
+def _unasked(ran: list[tuple]) -> Decision:
+    """The one row of a turn's commands run as with Full auto's judge off, every judge refused for
+    want of room (`JudgeRoomMixin._as_off`): its sentence (`no_room.unasked_said`: when, which
+    providers, how many) and the lines, each with its command's id - its OK is theirs, all."""
+    first = min(ran, key=lambda one: one[3])
+    names = list(dict.fromkeys(name for one in ran for name in one[2].get("names") or []))
+    shown = [said(name) or "" for name in names]
+    what = no_room.unasked_said([one[3] for one in ran], shown, len(ran))
+    return Decision(
+        id=f"unasked:{first[0]}",
+        at=max(one[3] for one in ran),
+        kind="unasked",
+        who="judge",
+        what=what,
+        quote=None,
+        why=None,
+        conversation_id=first[4],
+        chat=said(first[5]),
+        link=DecisionLink(kind="command", id=first[0]),
+        undo="none",
+        undo_reason="they ran",
+        seen=all(_command_seen(one[2]) for one in ran),
+        lines=[DecisionLine(id=one[0], command=said(one[1]) or "") for one in ran],
     )
 
 

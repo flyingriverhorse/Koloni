@@ -28,7 +28,7 @@ class AppSettings(Base):
     full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
     full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    judge_risky: Mapped[str] = mapped_column(String(6), default="ask", server_default="ask")
+    judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
     # Who answers while the user is away ("lead", "waits"), after how many minutes;
     # and when opening a sub-agent asks ("auto", "always", "never").
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")

@@ -16,6 +16,14 @@ class DecisionLink(BaseModel):
     id: str
 
 
+class DecisionLine(BaseModel):
+    """A command of a row of several (`kind` "unasked"): its id - the row's OK is its OK too - and
+    its line, as `quote` is shown."""
+
+    id: str
+    command: str
+
+
 class Decision(BaseModel):
     """One thing decided for the user. `what` is KOLONİ's own sentence; `quote`, `answer` and `why`
     are agents' and models' words (and, of Check what I said first, the user's own line): every
@@ -24,7 +32,7 @@ class Decision(BaseModel):
 
     id: str  # "<kind>:<record id>"
     at: datetime
-    kind: Literal["answer", "command", "task", "spawn", "noted", "read"]
+    kind: Literal["answer", "command", "task", "spawn", "noted", "read", "unasked"]
     who: Literal["orchestrator", "judge", "your_words"]
     what: str
     # The question, the command or the task's title.
@@ -55,6 +63,10 @@ class Decision(BaseModel):
     # not run on their words or refused by the judge, a To-do choice; None for one with no OK (a
     # command the judge asked about on its card).
     seen: bool | None
+    # A turn's commands run as with Full auto's judge off, every judge refused for want of room
+    # (`kind` "unasked": one row a turn, `what` says when, which providers and how many): each
+    # line. None on the others.
+    lines: list[DecisionLine] | None = None
 
 
 class DecisionLog(BaseModel):

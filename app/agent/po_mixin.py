@@ -5,7 +5,6 @@ At Full auto, after any turn but a night job's, the Orchestrator's word on them 
 import asyncio
 import logging
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import literal_column, select
@@ -30,7 +29,6 @@ from app.judge.masking import masked
 from app.llm import raw
 from app.llm.limits import has_room
 from app.llm.providers import ask_once, mode_of
-from app.llm.room import out_of_room
 from app.memory import earlier
 from app.shapes.serialize import run_out
 from app.teams.roles import LEAD, find_role
@@ -430,17 +428,6 @@ class PoMixin:
                 session, provider, self.providers.limits.last(provider), never_ran_is_room=True
             )
             is not None
-        )
-
-    def _out_of_room(self: "AgentRunner", session, provider: Provider) -> bool:
-        """Whether `provider` is known to have no room now, the strict word Full auto's judge is
-        switched off by: KOLONİ's month's budget, the provider's money limit, or what the provider
-        itself reported, fresh, of its whole account (`room.out_of_room`: never the status line's).
-        Not where its room is only not known (`has_room`'s "its last run did not end well")."""
-        return bool(
-            over_month(session)
-            or past_its_limit(session, provider)
-            or out_of_room(self.providers.limits.last(provider), datetime.now(UTC))
         )
 
     async def _asked_once(

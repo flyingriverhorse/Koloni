@@ -32,6 +32,7 @@ from tests.test_outside_read_full_auto import (  # noqa: F401  (`home`: an autou
     read_in,
     same,
     start,
+    unread,
 )
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -178,6 +179,8 @@ PLACES = [
     ("~/Games/pfx/drive_c/users/me/AppData/LocalLow/App/save.json", False, "app_data"),
 ]
 LEVELS = ("ask", "auto_edit", "full_auto", "unwatched", "away", "off")
+# What a read at Full auto in a chat you watch is not read for, no card (0.1.13): the rest the card.
+NOT_READ_KINDS = {"plain", "app_data", "too_broad", "key", "odd", "never"}
 # What Full auto's judge is asked of, written out: anything else is the card.
 ASKED_OF = {
     "plain": {"read_file", "list_dir", "search"},
@@ -212,11 +215,14 @@ def test_the_kind_of_each_place_and_the_rule_at_every_level(
     for level in LEVELS:
         for action in [*actions, "write_file", "edit_file", "run_command"]:
             judged = level == "full_auto" and action in ASKED_OF.get(kind, ())
-            assert outside_read.decide(level, action, kind) == ("judge" if judged else "card")
+            # (0.1.13: at Full auto in a chat you watch a read not let through is not read)
+            unread = level == "full_auto" and action in actions and kind in NOT_READ_KINDS
+            other = "not_read" if unread else "card"
+            assert outside_read.decide(level, action, kind) == ("judge" if judged else other)
             assert outside_read.decide(level, action, kind, "fine") == (
-                "through" if judged else "card"
+                "through" if judged else other
             )
-            assert outside_read.decide(level, action, kind, "risky") == "card"
+            assert outside_read.decide(level, action, kind, "risky") == other
 
 
 def test_a_link_is_decided_by_where_it_really_leads(tmp_path, home, project_dir):
@@ -570,7 +576,7 @@ def test_a_folder_two_levels_in_is_listed_on_fine(judging, wait_run, project_dir
 
 
 @pytest.mark.parametrize("how", ["risky", "off", "unread", "no_model"])
-def test_a_judge_that_does_not_say_fine_leaves_the_card(
+def test_a_judge_that_does_not_say_fine_reads_nothing(
     judging, make_client, wait_run, project_dir, data, how
 ):
     from types import SimpleNamespace
@@ -587,11 +593,15 @@ def test_a_judge_that_does_not_say_fine_leaves_the_card(
             "/api/settings", json={"full_auto_judge": False}, headers=OWN
         ).is_success
     _pid, cid, run_id = start(client, project_dir, TASK)
-    asked = card(client, cid)
-    assert same(asked["outside_folder"], data)
-    decide(client, asked, "reject")
-    (made,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert made["status"] == "denied" and kept(client) == []
+    if how == "off":  # (the switch off: the card, as before)
+        asked = card(client, cid)
+        assert same(asked["outside_folder"], data)
+        decide(client, asked, "reject")
+        (made,) = wait_run(client, cid, run_id)["tool_calls"]
+        assert made["status"] == "denied"
+    else:  # (0.1.13: not read, no card)
+        unread(wait_run(client, cid, run_id))
+    assert kept(client) == []
     assert len(asked_of(judge)) == (1 if how in ("risky", "unread") else 0)
 
 
@@ -609,8 +619,11 @@ def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
     monkeypatch.setattr(Workspace, "lines", counted)
     client, _lead, judge, _ = judging([read(target), text("left it")], [said("risky")], [])
     _pid, cid, run_id = start(client, project_dir, TASK, mode=mode)
-    decide(client, card(client, cid), "reject")  # (the card at every level: risky at Full auto)
-    wait_run(client, cid, run_id)
+    if mode == "full_auto":  # (risky at Full auto: not read, no card - 0.1.13)
+        unread(wait_run(client, cid, run_id))
+    else:
+        decide(client, card(client, cid), "reject")
+        wait_run(client, cid, run_id)
     assert kept(client) == []
     if mode == "full_auto":  # (looked into before the judge, and again once it answered)
         assert len(looked) >= 1 and len(asked_of(judge)) == 1
@@ -660,10 +673,15 @@ def test_the_cap_holds_for_program_data_too(judging, wait_run, project_dir, data
         [],
     )
     _pid, cid, run_id = start(client, project_dir, TASK)
-    decide(client, card(client, cid), "reject")
     seen = wait_run(client, cid, run_id)
-    assert [one["status"] for one in seen["tool_calls"]] == ["succeeded", "succeeded", "denied"]
+    assert [one["status"] for one in seen["tool_calls"]] == ["succeeded", "succeeded", "failed"]
+    unread(seen, "c.toml")
     assert len(asked_of(judge)) == 2
+
+
+# Of `_closed`'s places, those a card still at Full auto in a chat watched (0.1.13): the rest are not
+# read there.
+CARDS_STILL = {"a store's name", "another user's program data", "the machine's ProgramData"}
 
 
 def _closed(tmp_path, data):
@@ -706,7 +724,7 @@ def _closed(tmp_path, data):
         "the machine's ProgramData",
     ],
 )
-def test_what_stays_a_card_is_never_put_to_the_judge(
+def test_what_the_judge_is_never_asked_of_is_not_read_or_the_card(
     judging, wait_run, project_dir, tmp_path, data, place
 ):
     name, path = _closed(tmp_path, data)[place]
@@ -715,8 +733,11 @@ def test_what_stays_a_card_is_never_put_to_the_judge(
         [read(path, name=name, **more), text("left it")], [said("fine")], []
     )
     _pid, cid, run_id = start(client, project_dir, TASK)
-    decide(client, card(client, cid), "reject")
-    wait_run(client, cid, run_id)
+    if place in CARDS_STILL:
+        decide(client, card(client, cid), "reject")
+        wait_run(client, cid, run_id)
+    else:  # (0.1.13, a chat watched at Full auto: not read, no card)
+        unread(wait_run(client, cid, run_id))
     assert asked_of(judge) == [] and kept(client) == []
     assert KEY not in json.dumps(lead.calls) and "dark" not in json.dumps(lead.calls)
 

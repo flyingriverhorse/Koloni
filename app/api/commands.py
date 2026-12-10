@@ -160,8 +160,8 @@ async def stop(command_id: str, request: Request, session: Session = Depends(get
 )
 async def seen(command_id: str, request: Request, session: Session = Depends(get_session)):
     """The user's OK on a command the check of their words let run without a card, or
-    did not run, or one run as with Full auto's judge off as its model had no room - it leaves
-    Decided for you."""
+    did not run, or one run as with Full auto's judge off as every judge was refused for want of
+    room - it leaves Decided for you."""
     command = session.get(Command, command_id)
     judged = command.judged if command is not None else None
     if command is None or not judged or judged.get("verdict") not in ("run", "refuse", "unasked"):

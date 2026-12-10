@@ -79,7 +79,7 @@ def test_the_newest_word_on_a_window_wins_and_an_earlier_window_never(here):
     assert send(client, week(50), key).status_code == 204
     assert shown(client, cc) == ("your Claude Code session", {"seven_day": 50})
     # The next week replaces it; the one before is over and is not taken. (A week's reset is at
-    # most a week off: a later one is refused at the door since 0.1.12 - `room.of_session`.)
+    # most a week off: a later one is refused at the door since 0.1.12 - `limits.of_session`.)
     send(client, week(5, R + 4 * 86400), key)
     assert shown(client, cc)[1] == {"seven_day": 5}
     send(client, week(99, R), key)

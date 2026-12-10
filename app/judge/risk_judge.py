@@ -70,9 +70,14 @@ REFUSED = (
     "hide what it does). Do it another way, or ask the user."
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
-# in all: once either is reached, the rest of the turn's risky commands are cards - an agent may not
-# try variant after variant until one is called fine (Claude Code's auto mode's 3 and 20).
+# in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -
+# an agent may not try variant after variant until one is called fine (Claude Code's auto mode's 3
+# and 20). The rest of the turn's risky commands are refused all the same, never a card (0.1.13).
 MOST_REFUSED_IN_A_ROW, MOST_REFUSED_IN_A_TURN = 3, 20
+STOP_TRYING = (
+    "KOLONİ's judge has refused several commands of this turn: stop trying such commands. Finish "
+    "what you can without them, and say in your summary what is left for the user."
+)
 
 ASKED = """You decide one thing for KOLONİ: should this command run without asking the user, at \
 Full auto?
