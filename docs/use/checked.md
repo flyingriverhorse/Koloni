@@ -1317,7 +1317,8 @@ frame's last part - inside it, right of the recipe's steps; the Orchestrator's l
 frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
 worked - each agent of a step at once; of a step of candidates, the work that went on once a pick is
 made (the picked candidate's - in an Evolve round that did not beat the work kept, that work's, of
-the round before), every candidate that worked while the pick's card waits; not one that failed or
+the round before), every candidate that worked while the pick's card waits or where none passed and
+nothing was picked; not one that failed or
 was stopped -, the arrows joined on one line before the box, one with another beside it leaving
 from below the row, none along the frame's foot where its done line is written (the round's own line
 comes into a candidate under another at its side, from the gap down the row); dragged out of the

@@ -274,7 +274,8 @@ export function PoNode({ data, selected }: NodeProps<Node<PoData & Record<string
  */
 export function JudgeNode({ data, selected }: NodeProps<Node<JudgeData>>) {
   return (
-    // (Its lines come in at its top, from the candidates over it; none leaves it.)
+    // (Its lines come in from the candidates over it - straight down into its top, or round a card between into its left
+    // side, as a frame's lines are routed; none leaves it.)
     <Card
       icon={<Scales size={13} />}
       title="Judge"

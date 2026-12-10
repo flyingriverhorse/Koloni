@@ -28,6 +28,22 @@ function scene(record: Held = {}): ConvState {
   }
 }
 
+/** Round 2 (c3, c4) did not beat round 1's pick (c2); a third round (c5, c6) starts from c2's work. */
+function thirdRound(): ConvState {
+  const state = scene({
+    pick_rounds: [
+      { agent: 'c2', by: 'user', goes_on: 'c2' },
+      { agent: 'c3', by: 'user', goes_on: 'c2' },
+    ],
+  })
+  const web = state.conversation.teams[0]
+  web.state!.agents.push('c5', 'c6')
+  web.state!.passes.push({ part: 'build', agents: ['c5', 'c6'] })
+  const like = state.agents.find(a => a.id === 'c4')!
+  state.agents.push({ ...like, id: 'c5', name: 'Coder 5' }, { ...like, id: 'c6', name: 'Coder 6' })
+  return state
+}
+
 const FRAME = 'team:r:web'
 const ROUND_2 = {
   read: ['c3', 'c4', 'c2'],
@@ -70,7 +86,7 @@ describe('the Judge on the canvas', () => {
     expect(ids.indexOf(first.id)).toBe(ids.indexOf('agent:c2') + 1)
   })
 
-  test('due but not asked: no node (Checked says why)', () => {
+  test('due but not asked: no node (its card says why)', () => {
     const line = 'Judge not asked: the Judge role is off'
     const graph = deriveGraph(scene({ judge_rounds: [{ ...ROUND_2, asked: false, readings: [], line }] }))
     expect(graph.nodes.filter(n => n.kind === 'judge')).toEqual([])
@@ -79,7 +95,9 @@ describe('the Judge on the canvas', () => {
   test('once picked, the Checks line leaves the work that went on alone, its card says so', () => {
     const graph = deriveGraph(scene({ pick_rounds: [{ agent: 'c4', by: 'judge', goes_on: 'c4' }] }))
     expect(into(graph, 'checks:r')).toEqual(['agent:c4'])
-    expect((graph.nodes.find(n => n.id === 'agent:c4')!.data as AgentData).picked).toBe('picked by the Judge')
+    expect((graph.nodes.find(n => n.id === 'agent:c4')!.data as AgentData).picked).toBe(
+      "picked by KOLONİ, on the Judge's word",
+    )
     expect((graph.nodes.find(n => n.id === 'agent:c3')!.data as AgentData).picked).toBeUndefined()
   })
 
@@ -94,7 +112,19 @@ describe('the Judge on the canvas', () => {
     const out = graph.edges.filter(e => e.work && ['agent:c1', 'agent:c2'].includes(e.source))
     expect(new Set(out.map(e => e.source))).toEqual(new Set(['agent:c2']))
     expect(out.map(e => e.target).sort()).toEqual(['agent:c3', 'agent:c4'])
-    expect((graph.nodes.find(n => n.id === 'agent:c3')!.data as AgentData).picked).toBe('picked by the Orchestrator')
+    expect((graph.nodes.find(n => n.id === 'agent:c3')!.data as AgentData).picked).toBe(
+      'picked by the Orchestrator · did not beat the work kept, which went on',
+    )
+    expect((graph.nodes.find(n => n.id === 'agent:c2')!.data as AgentData).picked).toBe('picked by you')
+  })
+
+  test('a third round after one that did not beat the work kept starts from that work: its line on from it', () => {
+    const state = thirdRound()
+    const graph = deriveGraph(state)
+    const out = graph.edges.filter(e => e.work && ['agent:c3', 'agent:c4', 'agent:c2'].includes(e.source))
+    const on = out.filter(e => ['agent:c5', 'agent:c6'].includes(e.target))
+    expect(new Set(on.map(e => e.source))).toEqual(new Set(['agent:c2']))
+    expect(on.map(e => e.target).sort()).toEqual(['agent:c5', 'agent:c6'])
   })
 
   test('its card: scores by name, readings, KOLONİ’s line - what a model wrote cut', () => {
@@ -152,4 +182,12 @@ test('drawn: the work kept of a folded round goes on - one line into Checks, fro
   const drawn = await drawScene(scene({ judge_rounds: [ROUND_1, ROUND_2], pick_rounds: picks }))
   expect(drawn.edges.filter(e => e.target === 'checks:r').map(e => e.source)).toEqual(['round:team:r:web:build:0'])
   expect(underCards(drawn)).toEqual([])
+})
+
+test('drawn: a third round starting from the work kept of the first - its lines behind no card', async () => {
+  for (const folds of [{}, { 'round:team:r:web:build:0': true, 'round:team:r:web:build:1': true }]) {
+    expect(underCards(await drawScene(thirdRound(), folds)), JSON.stringify(folds)).toEqual([])
+    cleanup()
+    vi.restoreAllMocks()
+  }
 })

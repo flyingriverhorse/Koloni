@@ -209,14 +209,20 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    round. Its card says the model asked, each one's scores by its name, one number a reading ("Coder 2:
    90 · 90, Coder: 60 · 60"; the work kept "(the work kept)"), how many readings, and KOLONİ's line
    where they did not count ("Judge not counted: it scored them level"; outside an Evolve no scores
-   are kept then). Names and words are shown as plain text and cut short. Where the Judge was due but
-   not asked there is no node - the card and Checked say why. Once a pick is made, the picked
-   candidate's card says whose word it was - "picked by you", "by the Orchestrator", "by KOLONİ" or "by
-   the Judge" -, and the line into KOLONİ's [Checks](checked.md#on-the-canvas) node, and the work line on
-   to the next step or round, leave only the work that went on; the other candidates stay drawn. While
-   the card waits, every candidate that worked is joined to Checks, as before.
+   are kept then). It shows what the card counted: where the card let its word go ("Judge not counted:
+   the work changed after it was read") it shows that line and no scores, and where the work kept was
+   not shown whole it gives that no score of the round, with the card's line ("The Judge was not shown
+   all of the work kept: …"). Names and words are shown as plain text and cut short. Where the Judge
+   was due but not asked there is no node - the card says why. Once a pick is made, the picked
+   candidate's card says whose word it was - "picked by you", "by the Orchestrator", "by KOLONİ" or,
+   where KOLONİ picked on the Judge's two orders, "by KOLONİ, on the Judge's word" (the Judge never
+   picks) - and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept,
+   which went on". The line into KOLONİ's [Checks](checked.md#on-the-canvas) node, and the work line on
+   to the next step or round, leave only the work that went on - the work kept of a round before from
+   its own card -; the other candidates stay drawn. While the card waits, or where none passed and
+   nothing was picked, every candidate that worked is joined to Checks, as before.
 
-   ![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by the Judge"; under them the Judge node - its model, "Coder: 60 · 60, Coder 2: 90 · 90", "two readings" - with a line from each candidate into it; one line from Coder 2 alone into the Checks · KOLONİ box, and from it on to Ready for you](../images/candidates-judge.png)
+   ![A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying "picked by KOLONİ, on the Judge's word"; under them the Judge node - its model, "Coder: 60 · 60, Coder 2: 90 · 90", "two readings" - with a line from each candidate into it; one line from Coder 2 alone into the Checks · KOLONİ box, and from it on to Ready for you](../images/candidates-judge.png)
 
    ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) - 1 file, +1 −0 · Coder 2 (Local): no score (no measure command) - 1 file, +1 −0. KOLONİ has no pick: neither a score nor the tests tell them apart. Which candidate's work goes on?" with the buttons for the candidates that passed KOLONİ's gate, and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and

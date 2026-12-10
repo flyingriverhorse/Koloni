@@ -37,7 +37,7 @@ test('the Judge on the canvas: under the candidates it read, their lines into it
     await expect(into(read)).toHaveCount(2)
     await expect(page.getByTestId(`rf__edge-${await idOf(card('Coder 2'))}>${box}`)).toHaveCount(1)
     await expect(into(box)).toHaveCount(1)
-    await expect(card('Coder 2')).toContainText('picked by the Judge')
+    await expect(card('Coder 2')).toContainText("picked by KOLONİ, on the Judge's word")
     await expect(card('Coder')).not.toContainText('picked')
     // In the frame, under the two; no line behind a card.
     const frame = (await page.locator('.react-flow__node-team').boundingBox())!

@@ -4,7 +4,7 @@ import { type APIRequestContext, expect, type Page } from './fixtures'
 import { OWN, openFreshConversation, setProject } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
-const RECIPE = 'Two tries, the Judge picks'
+const RECIPE = 'Two tries, one goes on'
 
 /**
  * The Judge on the canvas (0.1.12), played by the fake model: a recipe of one step of two Coder candidates, no measure

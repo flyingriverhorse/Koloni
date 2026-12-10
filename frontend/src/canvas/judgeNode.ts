@@ -23,13 +23,15 @@ const cut = (text: string, most: number) => {
   return chars.length > most ? `${chars.slice(0, most - 1).join('')}…` : text
 }
 
-/** Whose word a pick was, as the agent's card says it. */
+/** Whose word a pick was, as the agent's card says it: the Judge never picks - KOLONİ does, on its word (its two orders). */
 const BY: Record<Pick['by'], string> = {
   user: 'you',
   orchestrator: 'the Orchestrator',
   koloni: 'KOLONİ',
-  judge: 'the Judge',
+  judge: "KOLONİ, on the Judge's word",
 }
+/** A pick that did not beat the work kept from a round before (Checked's "… did not beat the work kept"): that went on. */
+export const KEPT_WENT_ON = 'did not beat the work kept, which went on'
 
 /** The card's words of a Judge round. */
 export function judgeData(judged: JudgeRound): JudgeData {
@@ -57,9 +59,9 @@ export function wentOn(state: ChatTeamState | undefined, agents: string[]): stri
 
 /**
  * Where the Judge was asked at a pick in a turn's frames: a Judge node in its frame, under the candidates it read (in an
- * Evolve, in that round - folded with it), a line from each it read into it. Where it was due but not asked: none (the
- * Checked section says why). And each pick: its candidate marked, and the work line on from its step leaves the work that
- * went on alone.
+ * Evolve, in that round - folded with it), a line from each it read into it. Where it was due but not asked: none (its
+ * card says why). And each pick: its candidate marked, and the work line on from its step leaves the work that went on
+ * alone - where that is the work kept of a round before, from that work's card.
  */
 export function judgeNodes(run: Run, rows: Row[], nodes: GraphNode[], edges: GraphEdge[]) {
   for (const row of rows) {
@@ -98,9 +100,10 @@ function judgeNode(run: Run, frame: string, judged: JudgeRound, nodes: GraphNode
 /** A pick: its candidate's card says so, and the work line out of its pass leaves only the work that went on. */
 function picked(state: ChatTeamState, pick: Pick, nodes: GraphNode[], edges: GraphEdge[]) {
   const card = nodes.find(n => n.id === `agent:${pick.agent}`)
-  if (card) (card.data as AgentData).picked = `picked by ${BY[pick.by]}`
+  const kept = pick.goes_on === pick.agent ? '' : ` · ${KEPT_WENT_ON}`
+  if (card) (card.data as AgentData).picked = `picked by ${BY[pick.by]}${kept}`
   const pass = state.passes.find(one => one.agents.includes(pick.agent))
-  if (!pass?.agents.includes(pick.goes_on)) return // (the work kept of a round before: as drawn)
+  if (!pass || !nodes.some(n => n.id === `agent:${pick.goes_on}`)) return
   const ours = new Set(pass.agents.map(one => `agent:${one}`))
   const from = `agent:${pick.goes_on}`
   const out = edges.filter(e => e.work && ours.has(e.source) && !ours.has(e.target))
