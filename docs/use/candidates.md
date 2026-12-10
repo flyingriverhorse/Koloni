@@ -99,10 +99,25 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    through another fixture, or because the fixture is autouse - a module-, package- or session-wide
    parametrised fixture an old test also uses: pytest groups tests by such a fixture and may run the
    appended one before a later old test.
+   A name added to an import line that was there is not a flag either, where no old test can see it:
+   `from shop.parcels import weight_class` may become `from shop.parcels import fragile,
+   weight_class` - the same module, every old name kept as it was, the line written plainly on one
+   line (as Python prints it, the old line's own comment after it); the new name is none of the old
+   file's names, a builtin's, a fixture's an old test or fixture asks for, nor any word of the old
+   file (in its code, comments or strings - `usefixtures("fragile")` too); and the old file looks no
+   name up by a string (no `globals()`, `getattr`, `vars`, `eval`, `sys.modules`,
+   `request.getfixturevalue`, `__dict__` …). A bracketed import over several lines, a relative one,
+   `import shop, os`, or a name added to an import inside `if TYPE_CHECKING:` or `try:` stays a flag.
+   In an Evolve, "there at the start" means at the start of the **step**: a test file an earlier
+   round wrote (and the work kept brought) is the candidates' own - a later round may change it, and
+   its line counts it among *new tests*; a test file the project had is read against what it held
+   when the step began, in every round - so a later round cannot hide what the work kept did to it.
+   Where KOLONİ does not know the step's start (after a server restart), every test file there at
+   the round's start counts as old, as in a step of one round.
    Changing, removing, reordering, skipping, decorating or redefining a test that was there is
    *changed a test file* - so is a test put between or before the old ones, and anything else added
-   to that file: a helper function, a fixture, an assignment, `del`, `pytestmark`, a name added to an
-   import line that was there, a method added to a test class that was there, an import of a module
+   to that file: a helper function, a fixture, an assignment, `del`, `pytestmark`, any other change
+   to an import line that was there, a method added to a test class that was there, an import of a module
    the candidate wrote, a default value, annotation or decorator argument that is not a plain literal
    or name (it runs when the file is loaded). So is a file KOLONİ cannot read as Python, and any
    change to a test file in another language. Any change to a file the measure command names is a
@@ -187,10 +202,13 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    [answer for you](../automation/answering-for-you.md) (only one of the card's buttons is taken;
    anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
    away, so in a chat you watch that card comes to you. A candidate that only appends its test to a
-   test file that was there is not flagged, so a score can still pick it with no card; one that puts
-   it between the old tests, also edits an old test, or adds a name to an old import line is
-   flagged, and its step asks. What KOLONİ cannot see - the candidate's own code under test that
-   answers right only under the test runner, a new test file (the related run of the old tests does
+   test file that was there is not flagged, so a score can still pick it with no card - nor one that
+   also adds its new name to the file's import line, as above; one that puts it between the old
+   tests or also edits an old test is flagged, and its step asks. What KOLONİ cannot see - the
+   candidate's own code under test that answers right only under the test runner (the old test file
+   already imports that module, so its code runs for the old tests too, and a name added to the
+   import line may be a fixture pytest runs around every test of the file, the old ones as well), a
+   new test file (the related run of the old tests does
    not run it), a project whose tests run in a shuffled order (pytest-randomly, once installed: an
    appended test may then run first), an appended test that shares a module-, package- or
    session-wide parametrised fixture with an old test - by name, through another fixture, or
@@ -317,9 +335,15 @@ one: …").
   under the round - the round has no score: the card says "Judge not asked: …" or "Judge not
   counted: …" where it was due, and Evolve runs no further round ("No measure command, and the Judge
   gave the round no score: one round only - …"); work kept from an earlier round goes on. Where none
-  passed with no flag, nothing was the Judge's to score: with work kept, the next round starts, as a
-  measured Evolve's does; with none, nothing goes in, as before. Set a measure command for scores a
-  test gives.
+  passed with no flag, nothing was the Judge's to score. Where candidates passed but **every one of
+  them has a flag**, the card says that is why: "Every candidate that passed has a flag, and the
+  Judge is shown only work with no flag: no score this round" - then "; a next round starts from the
+  work kept" where one does (nothing of the round beats the work kept, and the step goes on as its
+  stop rules say), or ", and no more rounds run" where none does (no work kept yet, or two rounds in
+  a row with nothing better). The card says "one round only" or "no more rounds" only where no
+  further round is opened. Where none passed the gate at all: with work kept, the next round starts,
+  as a measured Evolve's does; with none, nothing goes in, as before. Set a measure command for
+  scores a test gives.
 
 ## With Plan first on: the candidates write plans
 
