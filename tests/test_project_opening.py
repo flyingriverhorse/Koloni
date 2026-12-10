@@ -1,0 +1,287 @@
+"""The Workspace's Show in folder and Open (0.1.12): a file of the project handed to the system.
+
+`POST /api/projects/{id}/reveal` and `POST /api/projects/{id}/open-file`, `{path}` relative to the
+project's folder, from the app's own page only. The path is vetted as the Workspace window reads
+it; what the system gets is a list, of characters no program reads as something else; Open only
+for a document's suffix (`opening.OPENED`). Nothing is really started: `conftest` stands in
+`opening.popen` and `opening.startfile`, and these tests record what they were handed."""
+
+import ntpath
+import subprocess
+import sys
+import uuid
+from pathlib import Path, PureWindowsPath
+
+import pytest
+
+from app.workspace import opening
+from tests.keyed import NO_ORIGIN, OWN
+from tests.test_rules_and_standing_files import junction
+
+REFUSED_SUFFIXES = [
+    # macro-enabled and old Office
+    ".pptm",
+    ".xlsm",
+    ".docm",
+    ".dotm",
+    ".xlsb",
+    ".xls",
+    ".doc",
+    ".ppt",
+    # programs, scripts and what runs one
+    ".exe",
+    ".bat",
+    ".cmd",
+    ".com",
+    ".ps1",
+    ".psm1",
+    ".vbs",
+    ".js",
+    ".jse",
+    ".wsf",
+    ".hta",
+    ".msi",
+    ".scr",
+    ".lnk",
+    ".url",
+    ".jar",
+    ".py",
+    ".sh",
+    ".app",
+    ".command",
+    ".desktop",
+    ".reg",
+    ".cpl",
+    ".dll",
+    # archives, and pages a browser runs the script of
+    ".zip",
+    ".7z",
+    ".svg",
+    ".html",
+    ".htm",
+]
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """What would have been started: ("popen", command, kwargs) or ("startfile", path)."""
+    calls: list = []
+    monkeypatch.setattr(
+        opening, "popen", lambda command, **kw: calls.append(("popen", command, kw))
+    )
+    monkeypatch.setattr(opening, "startfile", lambda path: calls.append(("startfile", path)))
+    return calls
+
+
+@pytest.fixture
+def project(client, project_dir):
+    (project_dir / "reports").mkdir()
+    (project_dir / "reports" / "sales-review.pptx").write_bytes(b"PK\x03\x04deck")
+    (project_dir / ".env").write_text("TOKEN=s3cr3t\n", encoding="utf-8")
+    (project_dir / "sub").mkdir()
+    return client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+
+
+def reveal(client, pid, path, headers=OWN):
+    return client.post(f"/api/projects/{pid}/reveal", json={"path": path}, headers=headers)
+
+
+def open_file(client, pid, path, headers=OWN):
+    return client.post(f"/api/projects/{pid}/open-file", json={"path": path}, headers=headers)
+
+
+def expected_open(real: Path):
+    command = opening.open_command(real, sys.platform)
+    return ("startfile", str(real)) if command is None else ("popen", command)
+
+
+# --- what each system is handed -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin", "linux"])
+def test_each_system_is_handed_a_list_with_the_file(platform, started, monkeypatch, tmp_path):
+    monkeypatch.setenv("SYSTEMROOT", "C:\\Windows")
+    path = tmp_path / "a b" / "deck.pptx"
+    opening.reveal(path, platform)
+    opening.open_document(path, platform)
+    shown, opened = started
+    quiet = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    if platform == "win32":
+        # Explorer by its full path; `/select,` and the path ONE argument; Open by the file's own program.
+        assert shown == ("popen", ["C:\\Windows\\explorer.exe", f"/select,{path}"], quiet)
+        assert opened == ("startfile", str(path))
+    elif platform == "darwin":
+        assert shown == ("popen", ["open", "-R", str(path)], quiet)
+        assert opened == ("popen", ["open", str(path)], quiet)
+    else:
+        # (xdg-open selects nothing: the file's folder)
+        assert shown == ("popen", ["xdg-open", str(path.parent)], quiet)
+        assert opened == ("popen", ["xdg-open", str(path)], quiet)
+
+
+def test_explorer_gets_a_path_with_a_space_as_one_quoted_argument():
+    path = PureWindowsPath("C:\\Users\\me\\my project\\reports\\deck (2).pptx")
+    command = opening.reveal_command(path, "win32")
+    assert command[0] == ntpath.join(command[0].rsplit("\\", 1)[0], "explorer.exe")
+    assert subprocess.list2cmdline(command).endswith(
+        ' "/select,C:\\Users\\me\\my project\\reports\\deck (2).pptx"'
+    )
+
+
+# --- Show in folder -----------------------------------------------------------------------
+
+
+def test_show_in_folder_hands_the_file_manager_the_file(client, project, project_dir, started):
+    answer = reveal(client, project, "reports/sales-review.pptx")
+    assert answer.status_code == 204, answer.text
+    real = (project_dir / "reports" / "sales-review.pptx").resolve()  # (macOS: /private/var)
+    assert started == [("popen", opening.reveal_command(real, sys.platform), started[0][2])]
+    assert started[0][2] == {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+
+
+def test_a_folder_of_the_project_is_shown_too(client, project, started):
+    assert reveal(client, project, "sub").status_code == 204
+    assert len(started) == 1
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("../x.pdf", 400),  # out of the project
+        ("..", 400),
+        ("sub/../../x.pdf", 400),
+        ("sub/../reports/sales-review.pptx", 400),  # a way up, even one that stays in
+        ("C:/Windows/win.ini", 400),  # an absolute path
+        ("/etc/passwd", 400),
+        ("sub\\a.pdf", 400),  # a backslash
+        ("", 400),
+        (".env", 404),  # a secret's name
+        ("missing.pdf", 404),  # not there
+        ("a.pdf.", 400),  # a trailing dot or space: Windows would drop it
+        ("a.pdf ", 400),
+        ("a.pdf:x", 400),  # an alternate data stream
+        ("a,b.pdf", 400),  # explorer's /select, splits at a comma
+        ("a&b.pdf", 400),
+        ("%TEMP%.pdf", 400),
+        ('a"b.pdf', 400),
+        ("a'b.pdf", 400),
+        ("a^b.pdf", 400),
+        ("-rf.pdf", 400),  # read as an option
+        ("sub/-x.pdf", 400),
+    ],
+)
+def test_show_in_folder_refuses_what_the_workspace_would_not_read(
+    client, project, project_dir, started, path, status
+):
+    # (a name refused by itself is there, where this system can hold it: refused by its name, not
+    # by its absence; Windows holds no `"`, no trailing dot or space and no `:` in a name)
+    if status == 400 and path and "/" not in path and path != ".." and sys.platform != "win32":
+        (project_dir / path).write_bytes(b"%PDF-1.4")
+    answer = reveal(client, project, path)
+    assert answer.status_code == status, answer.text
+    assert "s3cr3t" not in answer.text
+    assert started == []
+
+
+@pytest.mark.parametrize("path", ["a,b.pdf", "a&b.pdf", "%TEMP%.pdf", "-rf.pdf", "a^b.pdf"])
+def test_a_character_no_program_should_read_is_refused_before_the_disk(
+    client, project, project_dir, started, path
+):
+    (project_dir / path).write_bytes(b"%PDF-1.4")
+    answer = reveal(client, project, path)
+    assert (answer.status_code, answer.json()["detail"]) == (400, opening.CANNOT)
+    assert open_file(client, project, path).status_code == 400
+    assert started == []
+
+
+def test_a_junction_that_leads_out_is_refused(client, project, project_dir, tmp_path, started):
+    away = tmp_path / "away"
+    away.mkdir()
+    (away / "deck.pdf").write_bytes(b"%PDF-1.4")
+    junction(project_dir / "out", away)
+    for path in ("out/deck.pdf", "out"):
+        assert reveal(client, project, path).status_code == 404
+    assert open_file(client, project, "out/deck.pdf").status_code == 404
+    assert started == []
+
+
+def test_a_place_koloni_never_opens_in_the_project_is_refused(
+    client, tmp_path, monkeypatch, started
+):
+    around = tmp_path / "around"
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(around / "runtime"))
+    (around / "runtime").mkdir(parents=True)
+    (around / "runtime" / "koloni.pdf").write_bytes(b"%PDF-1.4")
+    pid = client.post("/api/projects", json={"root_path": str(around)}).json()["id"]
+    assert reveal(client, pid, "runtime/koloni.pdf").status_code == 404
+    assert reveal(client, pid, "runtime").status_code == 404
+    assert open_file(client, pid, "runtime/koloni.pdf").status_code == 404
+    assert started == []
+
+
+def test_only_from_the_apps_own_page_with_its_key(client, project, started):
+    path = "reports/sales-review.pptx"
+    for ask in (reveal, open_file):
+        assert ask(client, project, path, headers=NO_ORIGIN).status_code == 403
+        assert (
+            ask(client, project, path, headers={"Origin": "http://evil.example"}).status_code == 403
+        )
+        keyless = {**OWN, "X-KOLONI-Key": ""}
+        assert ask(client, project, path, headers=keyless).status_code == 401
+    assert started == []
+
+
+def test_another_projects_id_reaches_none_of_this_ones_files(client, project, tmp_path, started):
+    other = tmp_path / "other"
+    other.mkdir()
+    oid = client.post("/api/projects", json={"root_path": str(other)}).json()["id"]
+    for ask in (reveal, open_file):
+        assert ask(client, oid, "reports/sales-review.pptx").status_code == 404
+        assert ask(client, uuid.uuid4().hex, "reports/sales-review.pptx").status_code == 404
+    assert started == []
+
+
+# --- Open ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name", [f"doc{suffix}" for suffix in sorted(opening.OPENED)] + ["SCAN.PDF"]
+)
+def test_a_document_is_opened_with_its_own_program(client, project, project_dir, started, name):
+    (project_dir / name).write_bytes(b"x")
+    answer = open_file(client, project, name)
+    assert answer.status_code == 204, answer.text
+    expected = expected_open((project_dir / name).resolve())
+    assert [call[:2] for call in started] == [expected]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [f"tool{suffix}" for suffix in REFUSED_SUFFIXES]
+    + ["Makefile", "report.pdf.exe", "deck.pptx.bat", "SETUP.EXE", "run.Bat", "notes.Js"],
+)
+def test_anything_but_a_document_is_never_opened(client, project, project_dir, started, name):
+    (project_dir / name).write_bytes(b"MZ")
+    answer = open_file(client, project, name)
+    assert (answer.status_code, answer.json()["detail"]) == (400, opening.ONLY_DOCUMENTS)
+    # (Show in folder runs nothing of it: that is still offered)
+    assert reveal(client, project, name).status_code == 204
+    assert [call[0] for call in started] == ["popen"]
+
+
+@pytest.mark.parametrize(
+    "path", ["sub", "a.pdf.", "a.pdf ", "a.pdf:x", "missing.pdf", ".env", "../x.pdf"]
+)
+def test_open_refuses_a_folder_and_what_is_no_plain_file_of_the_project(
+    client, project, started, path
+):
+    assert open_file(client, project, path).status_code in (400, 404)
+    assert started == []

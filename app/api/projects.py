@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
@@ -71,6 +72,7 @@ from app.workspace import (
     koloni,
     listed_folder,
     not_a_project,
+    opening,
     project_files,
     project_map,
     shared,
@@ -526,6 +528,29 @@ def project_file_history(project_id: str, path: str, session: Session = Depends(
     if not path or _answer(project_files._where, root, path) == root:
         raise HTTPException(404, "no such file")
     return handoff.on_file(session, project_id, path)
+
+
+class ProjectPathIn(BaseModel):
+    """A file of the project, by its path in it ('/' between folders)."""
+
+    path: str = Field(max_length=1000)
+
+
+# The Workspace's Show in folder and Open (the user's word: from the app's own page only): a
+# file of the project handed to the system - vetted as the window reads it (`opening`).
+@router.post("/{project_id}/reveal", status_code=204, dependencies=[Depends(require_own_origin)])
+def reveal_file(project_id: str, body: ProjectPathIn, session: Session = Depends(get_session)):
+    """The system's file manager on a file of the project, the file selected (Linux: its
+    folder). 400 / 404 as the Workspace refuses to read it, or where its path holds what is not
+    handed to the system."""
+    opening.reveal(_answer(opening.located, _root(session, project_id), body.path))
+
+
+@router.post("/{project_id}/open-file", status_code=204, dependencies=[Depends(require_own_origin)])
+def open_file(project_id: str, body: ProjectPathIn, session: Session = Depends(get_session)):
+    """A document of the project opened with the system's own program: only a plain file whose
+    last suffix is on `opening.OPENED` - a program, a script or a macro file never (400)."""
+    opening.open_document(_answer(opening.document, _root(session, project_id), body.path))
 
 
 # The teams' shared folder, on the canvas; a file of it taken into the project
