@@ -836,10 +836,11 @@ class CandidatesMixin:
         if round_ is None or recipe is None:
             return {}
         state, part = round_
-        seed = self._seeded.get(child.agent_id)
-        if seed is not None and await asyncio.to_thread(recipe.moved_since, seed[1]):
+        if await asyncio.to_thread(
+            candidates_pick._recipe_moved, self, child.run_id, [child.agent_id]
+        ):
             # (A candidate's own code can write the recipe's copy, which the start is made of:
-            # changed under the round, the start excuses nothing - never checked against it.)
+            # changed under the round off the record, the start excuses nothing.)
             return {
                 key_of(one): {**one, "state": "not_run", "failed": [], "why": RECIPE_MOVED}
                 for one in failed
