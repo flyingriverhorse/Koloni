@@ -94,6 +94,11 @@ NOTED = "KOLONİ noted instructions in what the Judge read: its word is a recomm
 KEPT_UNSEEN = "The Judge was not shown all of the work kept: it stays, whatever this round scores"
 # A change's counts in KOLONİ's evidence line (`candidates.said`): "2 files, +18 −3".
 COUNTS = re.compile(r"\d+ files?, (?:\+\S+ −\S+|lines not counted)")
+# The items that are the same kind of fact for every letter, the work kept's too: whether its
+# tests passed in its copy, or were not run, and why. Every other item (`candidates.said`) is
+# counted from a letter's own start - its seed, or the step's for the work kept: the change's
+# counts, new test files, failures against the start and its names, a flag.
+SAME_KIND = re.compile(r"(?:related )?tests passed(?:: \d+)?|tests not run \(.+\)")
 MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
 ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
@@ -372,6 +377,22 @@ def by_judge(state: dict, agents: list[str]) -> bool:
     )
 
 
+def kept_measured(state: dict, agents: list[str]) -> bool:
+    """An Evolve round whose candidates all say "no measure command" while its work kept holds a
+    measure's number (the command taken away between rounds): not the Judge's (`by_judge`), and
+    nothing of it can beat that work - its last round (`recipe_run.KEPT_MEASURED`)."""
+    rows = state.get("scores", {})
+    top = state.get("kept_best", {}).get(state["at"])
+    kept = _base(top) if top else {}
+    return (
+        recipe_run.goes_round(state)
+        and bool(agents)
+        and all(_base(rows.get(one) or {}).get("why") == recipe_run.NO_MEASURE for one in agents)
+        and kept.get("score") is not None
+        and kept.get("by") != recipe_run.JUDGE
+    )
+
+
 def _base(row: dict) -> dict:
     """A score row as its measure left it, before the Judge's score was written on it (`score`)."""
     return row.get("measured", row)
@@ -522,11 +543,11 @@ async def _verdict(
 
 def _items(line: str, kept: bool) -> tuple[str, ...]:
     """KOLONİ's evidence line of a letter as items; where the work kept rides in the request
-    (`kept`), without its change's counts ("1 file, +3 −1", `COUNTS`): the round's are counted from
-    each one's own seed, the work kept's from the step's start - only its counts would match its
-    diff. Left out of every letter, not counted again."""
+    (`kept`), only those of `SAME_KIND`: any item counted from a letter's own start (its seed, or
+    the step's start for the work kept: the change's counts, "new tests: N", failures against the
+    start) would tell the work kept apart. Left out of every letter, never counted again."""
     items = tuple(line.split("; ")) if line else ()
-    return tuple(one for one in items if not COUNTS.fullmatch(one)) if kept else items
+    return tuple(one for one in items if SAME_KIND.fullmatch(one)) if kept else items
 
 
 def _scoring(runner: "AgentRunner", state: dict, found: tuple[str, ...]) -> tuple | None:

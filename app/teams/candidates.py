@@ -994,7 +994,7 @@ def beats(one: dict | float | None, kept: dict | None) -> bool:
 
 
 # What the work kept carries of a Judge's score row (`keep`), beside its agent, name and score.
-JUDGED_KEYS = ("by", "why", "readings", "asked", "line", "tail")
+JUDGED_KEYS = ("by", "why", "readings", "asked", "line", "tail", "noted")
 
 
 def keep(state: dict, agent: str, name: str) -> None:

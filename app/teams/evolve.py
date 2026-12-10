@@ -127,7 +127,8 @@ def lessons(
     by the Judge, how many readings its score is of and what the Judge found missing in it
     (`Judged.misses`: read strictly, masked, cut) - said after the head as its words, each quoted,
     all held back where one reads like orders, or where KOLONİ noted orders in what the Judge read
-    (`noted`; `MISSING_HELD`: the Judge read candidates' text, and may echo it); None: not."""
+    (`noted`; `MISSING_HELD`: the Judge read candidates' text, and may echo it) - `missing` None:
+    the work kept was not read in this round's request, and nothing is said of it; None: not."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
@@ -180,7 +181,13 @@ def lessons(
         )
     if judge is not None:
         which = LOWER if judge["readings"] == 2 else ONE_READING
-        held_back = MISSING_HELD if judge["noted"] else judge_missing(judge["missing"])
+        held_back = (
+            ""  # (the work kept was not read in this round's request: nothing to say of it)
+            if judge["missing"] is None
+            else MISSING_HELD
+            if judge["noted"]
+            else judge_missing(judge["missing"])
+        )
         head += JUDGE_SCORED.format(which=which) + held_back
     return (
         f"{head}{told(picked, ' KOLONİ on its work: {words}.') if kept is None else ''} Lessons, "

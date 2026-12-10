@@ -62,6 +62,14 @@ ONE_ROUND = (
     "command on the Project page, under Tests and git, or let the Judge be asked (its role on, a "
     "model for it), to let the candidates try again until the target."
 )
+# Where the measure command was taken away between rounds and the work kept holds a measure's
+# number: the Judge does not score the round (no number of its is set against a measure's), nothing
+# of it can beat that work - and so no more rounds run (`one_round`).
+KEPT_MEASURED = (
+    "No measure command now, but the work kept was scored by one: the Judge does not score this "
+    "round, nothing of it can beat that work, and no more rounds run - set the measure command "
+    "again to let the candidates try on."
+)
 # A score's source where it is not a measure's: the Judge's reading of the diffs (`state["scores"]`
 # rows and `kept_best`: "by"), said after its number wherever it is shown or told (`number`).
 JUDGE = "judge"
@@ -74,6 +82,13 @@ FLAT_STOP = (
     " Two rounds in a row did not beat the work kept: no more rounds - the work kept goes on."
 )
 FULL_MARKS = " The Judge gave the work kept 100 and the step has no target: no more rounds."
+
+
+def one_round(kept: dict | None) -> str:
+    """Why a round with no score is the step's last (`ONE_ROUND`), in the words true of its work
+    kept: one kept on a measure's number is `KEPT_MEASURED`."""
+    measured = kept is not None and kept.get("score") is not None and kept.get("by") != JUDGE
+    return KEPT_MEASURED if measured else ONE_ROUND
 
 
 def number(score: float | None, by: str | None = None) -> str:
@@ -1117,7 +1132,7 @@ def advance(state: dict) -> str:
             else ""
         )
         + _stopped(state, at, picked, who, rounds)
-        + (f" {ONE_ROUND}" if rounds and unmeasured else "")
+        + (f" {one_round(picked)}" if rounds and unmeasured else "")
         + (f" Left out by the user's choice: {', '.join(out)}." if out else "")
         + "".join(
             f" Skipped, {why}: "

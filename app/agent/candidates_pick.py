@@ -29,6 +29,10 @@ PICK_CARD = "{team}: {step}: {table}. {pick}Which candidate's work goes on?"
 JUDGE_DUE = "(the Judge first)"  # (the card's one option while the Judge is due: `_step_over`)
 # The best is kept - a later round's pick goes on only where it beats it.
 BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one picked scores higher."
+KINDS_APART = (
+    "Best so far: {score}, {name}'s work - a measure's number and the Judge's are never set "
+    "against each other: it stays."
+)
 # Where the Judge scored the round (`candidates_judged.by_judge`): what its numbers are.
 JUDGE_TWICE = (
     "The scores are the Judge's - a small model's reading of the diffs against the request, not "
@@ -171,16 +175,18 @@ def card(
         + "".join(f". {one.rstrip('.')}" for one in lines),
         pick=f"{chosen[1]}. {words + ' ' if words else ''}" if chosen else NONE_PASSED,
     )
-    text += _kept_said(top, held)
+    text += _kept_said(top, held, scoring)
     # (No score to go round on: the Judge's to give that it did not give; else, with none to give
     # it - none passed with no flag -, no measure command.)
+    if judged.kept_measured(state, here):  # (its last round: as the card says)
+        state["unscored"] = state["at"]
     unmeasured = (
         state.get("unscored") == state["at"]
         if scoring and flagless
         else recipe_run.NO_MEASURE in (own[a].get("why") for a in here)
     )
     if unmeasured and recipe_run.goes_round(state):
-        text += " " + recipe_run.ONE_ROUND
+        text += " " + recipe_run.one_round(top)
     if moved:  # (never with no card: what changed it is no candidate's the pick vouches for)
         text += " " + RECIPE_MOVED.format(files=_files(moved))
     if chosen is None:
@@ -218,13 +224,19 @@ def _whom(
     return scoring, flagless, level
 
 
-def _kept_said(top: dict | None, held: dict[str, dict]) -> str:
+def _kept_said(top: dict | None, held: dict[str, dict], scoring: bool) -> str:
     """What the card says of the work kept (`BEST_SO_FAR`: a pick that does not beat it is not
-    taken) and of the Judge's scores where they are the round's; "" for neither."""
+    taken; `KINDS_APART` where its score and the round's are of two kinds - kept on the Judge's
+    in a measured round, on a measure's in a round with none -: it stays) and of the Judge's
+    scores where they are the round's; "" for neither."""
     said = ""
     if top is not None:
         score = recipe_run.number(top["score"], top.get("by"))
-        said += " " + BEST_SO_FAR.format(score=score, name=top["name"])
+        judge = top.get("by") == recipe_run.JUDGE
+        measured = top["score"] is not None and not judge
+        unmeasured = all(one.get("why") == recipe_run.NO_MEASURE for one in held.values())
+        apart = not scoring and (judge or measured and unmeasured)
+        said += " " + (KINDS_APART if apart else BEST_SO_FAR).format(score=score, name=top["name"])
     if readings := next((one["readings"] for one in held.values() if "readings" in one), None):
         said += " " + (JUDGE_TWICE if len(readings) == 2 else JUDGE_ONCE)
     return said

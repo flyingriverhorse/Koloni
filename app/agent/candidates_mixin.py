@@ -264,13 +264,16 @@ class CandidatesMixin:
         stays = None if beats(rows.get(name[winner]), top) else top
         # (Where the Judge scored the round: what it found missing in the work kept, for the next.)
         work = rows.get(name[winner], {}) if stays is None else stays
+        # (Where the Judge scored the round: what its scores are; and where it read the work kept in
+        # this round's request, what it found missing there - else nothing of it was read now.)
+        asked = {row["asked"] for row in rows.values() if row.get("by") == recipe_run.JUDGE}
         judge = (
             {
                 "readings": len(work.get("readings") or ()),
-                "missing": work.get("tail") or [],
+                "missing": (work.get("tail") or []) if work.get("asked") in asked else None,
                 "noted": work.get("noted", True),  # (not known: held back)
             }
-            if work.get("by") == recipe_run.JUDGE
+            if work.get("by") == recipe_run.JUDGE and asked
             else None
         )
         by = {one: row.get("by") for one, row in rows.items()}
