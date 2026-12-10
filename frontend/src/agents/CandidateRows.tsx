@@ -197,7 +197,7 @@ export function EvolveRows({
             }
           />
           <span id={`${id}-measure`} className="muted">
-            Only with a measure command
+            A measure command's number - with none, the Judge's score
           </span>
         </div>
       </div>
