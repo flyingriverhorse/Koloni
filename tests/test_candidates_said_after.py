@@ -8,6 +8,7 @@ import pytest
 
 from app.checked import ledger
 from app.db.models import FileChange, ToolCall
+from app.teams import candidates_chat
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_ledger_tests import factory  # noqa: F401 (a fixture)
@@ -112,3 +113,19 @@ def test_what_it_wrote_counts_what_was_written_and_says_what_is_kept(factory, ro
             s.commit()
         said = ledger.did(s, "t")
     assert f"{line}, ran" in said, said
+
+
+def test_the_orchestrator_is_told_to_give_each_candidate_its_own_approach(
+    make_client, wait_run, project_dir
+):
+    # (Seen live: one task given to every candidate of one model came out alike.)
+    told = candidates_chat.APPROACHES
+    assert told in candidates_chat.WISH_TOLD and told in candidates_chat.LEAD_WISH_TASK
+    assert "a different approach to try" in told and "identical tasks give identical work" in told
+    client, _model = make_client(scripts("x\n", "ab\n"))
+    cid, run_id = plain_started(client, project_dir, "auto_edit", measure=None)
+    snap = until(client, cid, lambda s: picking(s) and any(results(s)), 30)
+    # (A recipe's step of candidates says it too: in the first one's result, the step at work.)
+    assert told in " ".join(one for one in results(snap) if one), results(snap)
+    answer(client, asked(snap), "Stop")
+    wait_run(client, cid, run_id, timeout=30)

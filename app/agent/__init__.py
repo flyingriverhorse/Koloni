@@ -396,7 +396,7 @@ from app.shell.commands import (
     spellings_of,
     web_off_reason,
 )
-from app.teams import handoff, recipe_run, team_requests
+from app.teams import candidates_chat, handoff, recipe_run, team_requests
 from app.teams.recipes import problems
 from app.teams.roles import (
     ALL_TOOLS,
@@ -6570,7 +6570,7 @@ class AgentRunner(
         split += "".join(
             f" - up to {s.who.most} {s.who.candidates} as candidates, asked for in one reply: "
             "each gets the whole task to do its own way, in a copy of its own; KOLONİ measures "
-            "each as it finishes, and the best one's work goes on"
+            f"each as it finishes, and the best one's work goes on. {candidates_chat.APPROACHES}"
             + (  # (whose their models are; then what the step can cost, the recipe's numbers)
                 ". Their models are yours to choose where spawn_agent takes tier or provider: the "
                 "same for all, or each its own, with why, in each call; left out, the role's own"
