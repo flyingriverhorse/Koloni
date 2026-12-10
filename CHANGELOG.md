@@ -19,6 +19,12 @@ How to write an entry (every release looks the same):
   `([docs](docs/use/ready.md))`; the release notes point them at the version's tag.
 -->
 
+## [Unreleased]
+
+### Fixed
+
+- **Away**: a parked command's reason says what it is - "Shared git: your own repository", "A place built when it runs", "The CLI asked to leave its sandbox" - not "Another reason" ([docs](docs/automation/overnight.md#waiting-for-you)).
+
 ## [0.1.12] - 2026-12-10
 
 ### Added

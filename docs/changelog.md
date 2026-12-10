@@ -4,6 +4,12 @@
 
 All notable changes to KOLONİ are listed here, newest first. English only.
 
+## [Unreleased]
+
+### Fixed
+
+- **Away**: a parked command's reason says what it is - "Shared git: your own repository", "A place built when it runs", "The CLI asked to leave its sandbox" - not "Another reason" ([docs](automation/overnight.md#waiting-for-you)).
+
 ## [0.1.12] - 2026-12-10
 
 ### Added

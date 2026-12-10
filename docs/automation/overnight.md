@@ -459,6 +459,15 @@ card's reason, the judge's sentence, the Orchestrator's reason in quotes); and a
 like orders to a model. It is in [Ready for you](../use/ready.md)'s waiting list (first, the push first
 of all), on the summary and on the report.
 
+A card's reason is one of: Deletes or overwrites · Sends off this machine · Installs packages · Runs a
+command through a shell · A secret file · A file that steers later turns · Stops programs by name · Out
+of its working copy · The web, with web tools off · Starts a server · No rule covers it · Full auto's
+judge found it risky · A test command the Orchestrator named · Shared git: your own repository (in a
+job's own branch worktree, git beyond its own work there - your stash, branches, history, settings,
+remotes) · A place built when it runs (a write to a path made by `$(...)`, a variable or `git
+rev-parse`, which may be that shared git) · The CLI asked to leave its sandbox (its own words are on
+the card) · Another reason.
+
 - **Run** or **Reject** a command; a question takes one of its options, or a line and **Answer**.
 - **Stop this task**, on the task's line: what waits of it is closed, the task is stopped, and nothing
   of it runs.
