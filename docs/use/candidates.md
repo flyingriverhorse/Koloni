@@ -97,27 +97,31 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    Appending new tests to a Python test file that was there at the start is not a flag: new `test_…`
    functions or `Test…` classes, and import lines for them (of the standard library, pytest, or a
    module the file already imports), after the last of the old tests. The tests that were there are
-   collected as they were, and an appended test runs after them - except where it uses - by name,
-   through another fixture, or because the fixture is autouse - a module-, package- or session-wide
-   parametrised fixture an old test also uses: pytest groups tests by such a fixture and may run the
-   appended one before a later old test.
-   A name added to an import line that was there is not a flag either, where no old test asks
-   for it by its name: `from shop.parcels import weight_class` may become `from shop.parcels
-   import fragile, weight_class` - the same module, every old name kept as it was, the line written
-   plainly on one line (as Python prints it, the old line's own comment after it); the new name is
-   none of the old file's names, a builtin's, nor any word of the old file (in its code,
-   comments or strings - `usefixtures("fragile")` too), nor a name a `conftest.py` from the test
-   file's folder up to the project asks for (a fixture's parameter, a string; one KOLONİ cannot
-   read refuses every added name), nor one of pytest's own fixtures (`tmp_path_factory` …) - the
-   same holds for an import appended at the end; and the old file looks no name up by a string
-   (no `globals()`, `getattr`, `vars`, `eval`, `sys.modules`, `request.getfixturevalue`,
-   `__dict__` …). Where fixtures may come from elsewhere - a `conftest.py` over the file imports
-   anything but the standard library and pytest, or names `pytest_plugins`, or the project's
-   `pytest.ini`, `pyproject.toml`, `setup.cfg` or `tox.ini` names a plugin with `-p` - no added
-   name is allowed at all. What this still cannot see: a plugin pytest loads by itself (one
-   installed in the environment, or given with `-p` on the test command or in `PYTEST_ADDOPTS`).
-   A bracketed import over several lines, a relative one, `import shop, os`, or a name added to an
-   import inside `if TYPE_CHECKING:` or `try:` stays a flag.
+   collected as they were, and an appended test runs after them - unless the new test shares a
+   parametrised setup (a fixture) with an old one: pytest may then run it before a later old test.
+   A new name added to an existing import line is fine too when it is plainly new - no old test,
+   fixture or `conftest.py` uses that word, and the file does not look names up by text:
+   `from shop.parcels import weight_class` may become `from shop.parcels import fragile,
+   weight_class`.
+
+??? note "The exact rule for an added import name"
+
+    The same module, every old name kept as it was, the line written plainly on one line (as
+    Python prints it, the old line's own comment after it); the new name is none of the old
+    file's names, a builtin's, nor any word of the old file (in its code, comments or strings -
+    `usefixtures("fragile")` too), nor a name a `conftest.py` from the test file's folder up to
+    the project asks for (a fixture's parameter, a string; one KOLONİ cannot read refuses every
+    added name), nor one of pytest's own fixtures (`tmp_path_factory` …) - the same holds for an
+    import appended at the end; and the old file looks no name up by a string (no `globals()`,
+    `getattr`, `vars`, `eval`, `sys.modules`, `request.getfixturevalue`, `__dict__` …). Where
+    fixtures may come from elsewhere - a `conftest.py` over the file imports anything but the
+    standard library and pytest, or names `pytest_plugins`, or the project's `pytest.ini`,
+    `pyproject.toml`, `setup.cfg` or `tox.ini` names a plugin with `-p` - no added name is
+    allowed at all. What this still cannot see: a plugin pytest loads by itself (one installed in
+    the environment, or given with `-p` on the test command or in `PYTEST_ADDOPTS`). A bracketed
+    import over several lines, a relative one, `import shop, os`, or a name added to an import
+    inside `if TYPE_CHECKING:` or `try:` stays a flag.
+
    In an Evolve, "there at the start" means at the start of the **step**: a test file that was not
    in the recipe's copy when the step began - one an earlier round wrote and the work kept brought,
    or one another agent of the turn wrote there between rounds - is the candidates' own: a later
@@ -133,24 +137,29 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    to an import line that was there, a method added to a test class that was there, an import of a module
    the candidate wrote, a default value, annotation or decorator argument that is not a plain literal
    or name (it runs when the file is loaded). So is a file KOLONİ cannot read as Python, and any
-   change to a test file in another language. Any change to a file the measure command names is a
-   flag too (*changed what the measure runs (measure.py)*). The command names a file by a path or a
-   file name it gives (`./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`,
-   `tests/test_x.py::test_y`; case aside), by a module after `-m` (`python -m tools.measure`:
-   `tools/measure.py`, its package's `__init__.py`, its `__main__.py`), by the program it runs with
-   no extension (`./measure`, `bash measure`; `measure` alone: `measure.cmd`, `measure.bat`;
-   `node measure`: `measure.js`), or through a wrapper (`npm run …`: `package.json`; `uv run …`,
-   `poetry run …`: `pyproject.toml`; `make`: `Makefile`) - also inside `sh -c "…"` or `cmd /c`.
-   Any other word names a file by its name, its stem or its last dotted part too (`-c "from
-   tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure`).
-   Only a plain word handed to a script as an argument - after the script file (a word with no `=`,
-   no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, or the value
-   of pytest's `-k` - names a file by its exact name alone: `python measure_size.py shipping` names
-   `measure_size.py`, not `shop/shipping.py`, and `pytest -k cart` does not name `cart.py`. The
-   cost of that: a script that imports what its argument names (`python run.py measure`, with
-   `measure.py` changed) is not flagged so. A file the measure script imports or reads is not
-   named by the command and is not flagged so: the gate's other flags and the card still stand
-   for it.
+   change to a test file in another language. Any change to a file the measure command runs is a
+   flag too (*changed what the measure runs (measure.py)*): KOLONİ reads your measure command for
+   the files it runs - the script, a module after `-m`, the program, or the wrapper's file
+   (`package.json`, `pyproject.toml`, `Makefile`) - and flags a candidate that changes one. A plain
+   word you hand to your script (`python measure_size.py shipping`) counts only for a file named
+   exactly that, so a candidate that writes `shop/shipping.py` is not flagged. A file the measure
+   script imports or reads is not named by the command and is not flagged so: the gate's other
+   flags and the card still stand for it.
+
+??? note "How the measure command names a file"
+
+    | The command | The files it names |
+    |---|---|
+    | a path or a file name: `./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`, `tests/test_x.py::test_y` | that file (case aside) |
+    | a module after `-m`: `python -m tools.measure` | `tools/measure.py`, its package's `__init__.py`, its `__main__.py` |
+    | the program it runs, with no extension: `./measure`, `bash measure`, `measure`, `node measure` | that file; for `measure` alone also `measure.cmd` and `measure.bat`; for `node measure`, `measure.js` |
+    | a wrapper: `npm run …`, `uv run …`, `poetry run …`, `make` | `package.json`; `pyproject.toml`; `Makefile` |
+    | any other word: `-c "from tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure` | a file by that name, its stem or its last dotted part |
+    | a plain word handed to a script: after the script file (no `=`, no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, the value of pytest's `-k` | a file of exactly that name: `python measure_size.py shipping` names `measure_size.py`, not `shop/shipping.py`; `pytest -k cart` does not name `cart.py` |
+
+    Inside `sh -c "…"` or `cmd /c` too. The cost of the last row: a script that imports what its
+    argument names (`python run.py measure`, with `measure.py` changed) is not flagged so.
+
 
    **The Judge.** Where two or more candidates that passed are level on every rule above it - no
    score or the same score, their tests alike, no flag on any of them - and the recipe's copy did not
@@ -163,7 +172,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    file a diff would not show as it is - too long or too many files to read, not text, a new empty
    file, a line break a diff splits on but cannot show (a form feed, a lone carriage return …) - is
    named, not shown.
-   Only those level candidates are shown, and its answer can only reorder them: one that is out, or
+   Only the candidates tied with each other are shown, and its answer can only reorder them: one that is out, or
    flagged, is never brought back by it. Its answer counts only where it is one JSON object naming
    exactly the letters it was given, with one of them scored above the others; anything else is
    "not counted".
@@ -175,12 +184,14 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    - **At Full auto** it is asked twice, the second time with the candidates in the opposite order (the
      one shown first is shown last, and none keeps its letter). Its word is enough for **no card**
      only where all of this holds: both answers are read and put the same candidate first; it was
-     shown **all** of each level candidate's work exactly as written (no diff cut, no file named
+     shown **all** of each tied candidate's work exactly as written (no diff cut, no file named
      alone, no character left out or masked - so a diff holding a non-breaking space, an invisible
      character or a secret KOLONİ masks asks you too); KOLONİ put no note of instructions on
-     anything it was shown; the work picked is still exactly what it read (KOLONİ keeps a digest of
-     the files' bytes and compares it when the card is built); the pick was made by the Judge's
-     word, not by another rule; and the chat is still at Full auto once it answered. Then the
+     anything it was shown; the work picked is still exactly what it read (KOLONİ notes exactly
+     what the files held when the Judge read them, and looks again before the card); the pick was
+     made by the Judge's word, not by another rule; in a recipe's step, the Reviewer's look before
+     the pick let it go on ([Recipes](../agents/recipes.md#candidates)); and the chat is still at
+     Full auto once it answered. Then the
      work goes on: "KOLONİ's pick: Coder 2, because the Judge scored its work higher in both orders
      (88 against 61, then 85 against 60) - with no card, at Full auto" in
      [Checked](checked.md#what-each-line-means), and a row of [Decided for you](decisions.md).
@@ -211,7 +222,10 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 
    **At Full auto** there is no card only where a **score** separates them, or the Judge's two orders
    agree: KOLONİ's pick has the strictly highest score of those that passed (or passed alone, with a
-   score) and no flag - or is the Judge's first in both orders (above). Its work
+   score) and no flag - or is the Judge's first in both orders (above) - and, in a recipe's step,
+   KOLONİ's Reviewer looked at it before the pick and said MERGE on all of its change with no
+   candidate of the round held, or no look was due ([Recipes](../agents/recipes.md#candidates);
+   candidates you asked for here get no such look). Its work
    goes on, and the turn's [Checked](checked.md#what-each-line-means) section says who and why (as does
    the step's result in the chat) - or, in an Evolve's later round where it did not beat the work kept,
    that the kept work stays. This is stricter than before 0.1.12: a top score that fails tests or is
@@ -231,9 +245,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    another name, a `unittest.TestCase` subclass under a plain name that pytest collects and runs), a
    new test file (the related run of the old tests does
    not run it), a project whose tests run in a shuffled order (pytest-randomly, once installed: an
-   appended test may then run first), an appended test that shares a module-, package- or
-   session-wide parametrised fixture with an old test - by name, through another fixture, or
-   because it is autouse (pytest may run it before a later old test) -, a file one
+   appended test may then run first), an appended test that shares a parametrised setup with an
+   old one (above), a file one
    candidate's code plants in another's copy - so wins
    with no card only where its score is truly higher, or the Judge puts it first in both orders.
 
@@ -246,8 +259,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    card offers **Take nothing in, hold the closest** - the one with the fewest new failures waits for
    you at [Ready for you](ready.md), the others' copies go (one that did not finish keeps its own) - or
    **Stop**; at Full auto KOLONİ says the first by itself, and Checked says so. A failure that the start
-   would excuse is not excused where the recipe's copy changed during the round ("not checked against
-   the start: the recipe's copy changed under the round"). A candidate whose work was picked takes no more messages ("its work was picked:
+   would excuse is not excused where the recipe's copy changed during the round in a way KOLONİ has
+   no record of ("not checked against the start: the recipe's copy changed under the round"). A candidate whose work was picked takes no more messages ("its work was picked:
    open a new agent for more"): the work picked does not change after the pick. KOLONİ's record under
    a candidate not picked still counts the files it wrote, and says none of them is kept ("wrote 2
    ("a.py", "b.py"), none kept"). A candidate that was
@@ -270,7 +283,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    was due but not asked there is no node - the card says why. Once a pick is made, the picked
    candidate's card says whose word it was - "picked by you", "by the Orchestrator", "by KOLONİ" or,
    where KOLONİ picked on the Judge's two orders, "by KOLONİ, on the Judge's word" (the Judge never
-   picks) - and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept,
+   picks; where a narrow card cuts the line, point at it for all of it) - and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept,
    which went on". The line into KOLONİ's [Checks](checked.md#on-the-canvas) node, and the work line on
    to the next step or round, leave only the work that went on - the work kept of a round before from
    its own card -; the other candidates stay drawn. While the card waits, or where none passed and
@@ -363,13 +376,17 @@ one: …").
   and that round's work still goes through the gate and the pick.
 - **When Full auto picks with no card.** As above: only where the Judge's two orders put one of the
   round first, having been shown all of their work - the work kept's too -, with no KOLONİ note in
-  what it read, the work unchanged since, and the chat still at Full auto. One candidate alone that
+  what it read, the work unchanged since, in a recipe's step the Reviewer's MERGE before the pick
+  (or no look due), and the chat still at Full auto. One candidate alone that
   passed is scored, but its pick is a card: "no other passed" is no order of the Judge's.
-- **Cost.** At most two requests of the Judge's model a round - the work kept rides in them - so an
-  Evolve of N rounds asks it 2 × N times at most, each in the turn's usage.
+- **Cost.** At most two requests of the Judge's model a round - the work kept is read in the same
+  requests - so an Evolve of N rounds asks it 2 × N times at most, each in the turn's usage. The
+  pick card ends with what the turn can cost at most: agent runs, Judge requests and test runs ("At
+  most: 6 agent runs (2 candidates × 3 rounds), 6 Judge requests and each of the project's test lines
+  run 9 times …").
 - **Where the Judge gives no score** - the Judge role off, no model to ask, a limit reached, an answer
   not read, a request that failed, the work changed after it was read, or the recipe's copy changed
-  under the round - the round has no score: the card says "Judge not asked: …" or "Judge not
+  under the round in a way KOLONİ has no record of - the round has no score: the card says "Judge not asked: …" or "Judge not
   counted: …" where it was due, and Evolve runs no further round ("No measure command, and the Judge
   gave the round no score: one round only - …"); work kept from an earlier round goes on. Where none
   passed with no flag, nothing was the Judge's to score. Where candidates passed but **every one of
@@ -391,16 +408,14 @@ work N ways: each candidate **writes a plan**, you pick one, and its work is don
 1. **The plans.** The Orchestrator opens the role N times, as above. Nothing of the project, its git
    or its `.koloni/` folder changes before your pick: every agent of the turn may call only a short
    list of tools, and every other tool is refused before it runs and is not offered - a tool KOLONİ
-   gains later too. A candidate has a plan turn's tools - list, read and search files, look at
-   images, ask you, read notes, recall memory - and what reads its own output (**show**,
-   **recall_output**) and the attached files it may read (**read_attachment**: the Orchestrator the
-   files sent with the chat's messages, any other agent only those handed to it); the
-   Orchestrator, a led team's lead and any agent they open have those and **spawn_agent**,
-   **stop_agent** and **agents_at_work**. An Orchestrator that is a CLI working with tools of its
-   own is offered only that list over KOLONİ's bridge, but its own reading tools are not on it:
-   they go through KOLONİ's approvals, as in any turn, with writing and running switched off. So
-   git, a team's shared notes (write_shared, request_work, wait_for_team), writing, running a
-   command, the web, MCP and skills are refused. A CLI whose own tools KOLONİ cannot hold to reading
+   gains later too. A candidate may only read: list, read and search files, look at pictures and
+   the chat's attached files (the Orchestrator those sent with the chat's messages, any other agent
+   only those handed to it), read its own earlier output, notes and memory, and ask you. The
+   Orchestrator, a led team's lead and the agents they open may also open, watch and stop agents.
+   An Orchestrator that is a CLI working with tools of its own is offered only that list, and its
+   own reading tools go through KOLONİ's approvals, as in any turn, with writing and running
+   switched off. Writing, running commands, git, a team's shared notes, the web, MCP and skills are
+   refused. A CLI whose own tools KOLONİ cannot hold to reading
    (they would not go through that list) is not run as a candidate: its step fails at its start,
    saying why, and its tab says "Its CLI works with tools of its own, which KOLONİ cannot hold to
    reading: it was not run." Its answer is its plan, kept up to 16 KB - what no one sees in it
@@ -435,7 +450,7 @@ work N ways: each candidate **writes a plan**, you pick one, and its work is don
    the step ends as any step whose agents failed (at Full auto: tried once more, then skipped):
    nothing is picked and no work starts.
 
-   ![The plans' pick card: "Which plan goes on?" - nothing was changed, 2 candidates each wrote a plan, KOLONİ's pick Coder 2's plan because the Judge scored it higher (90 against 60), the Judge's scores a small model's reading of the plan texts, not a test; the tabs "Coder · 60" and "Coder 2 · 90", Coder 2's open with "90 by the Judge" and "KOLONİ's pick", its plan, Go with this plan, and Stop](../images/plan-candidates-tabs.png)
+   ![The plans' pick card: "Which plan goes on?" - nothing was changed, 2 candidates each wrote a plan, KOLONİ's pick Coder 2's plan because the Judge scored it higher (90 against 60), the Judge's scores a small model's reading of the plan texts, not a test; the tabs "Coder · 60" and "Coder 2 · 90", Coder 2's open with "90 by the Judge" and "KOLONİ's pick", its plan framed as "Coder 2 wrote:" with As written beside it, Go with this plan, and Stop](../images/plan-candidates-tabs.png)
 4. **The plan picked is the approved plan.** It goes on exactly as an approved Plan-first plan: its work
    starts in a new turn that carries it, with the chat's own model and tools, and ends with the checks
    and Take in as any work does. The turn of the plans says "Approved plan · Coder 2's, picked by
@@ -471,7 +486,8 @@ the message waits for it - though the button still reads **Send now**, it goes a
 
 ## And the rest of the chat
 
-- **Not planned first**, even with [Plan first](plan-first.md) on.
+- **With [Plan first](plan-first.md) on**, `/candidates` has its candidates write plans
+  ([above](#with-plan-first-on-the-candidates-write-plans)); `/evolve` is not planned first.
 - **Who opens them.** Where no team of the chat is run by its lead, the Orchestrator opens them itself,
   and the chat's teams sit out that one turn; they work again at your next message. Where one is (two
   teams or more, that team's lead on), the Orchestrator still picks the role and how many, and the

@@ -212,7 +212,7 @@ best one goes on", "Evolve · 3 candidates a round · up to 4 rounds · target 8
 candidates; a new Evolve has 3, a target of 80 and the rounds of Settings' **Evolve rounds**
 ([Settings](../settings.md)).
 
-![The ready Evolve in the editor: its step Try it three ways with Evolve attached, drawn left of it as a comb of 3 cells across and 4 rows with its plate "Evolve, 3 candidates a round, up to 4 rounds, target 80"; the comb chosen, and its panel on the right with How many, Models, Rounds (up to 4 rounds, as in Settings), Target 80 (only with a measure command) and On step](../images/recipe-evolve-attached.png)
+![The ready Evolve in the editor: its step Try it three ways with Evolve attached, drawn left of it as a comb of 3 cells across and 4 rows with its plate "Evolve, 3 candidates a round, up to 4 rounds, target 80"; the comb chosen, and its panel on the right with How many, Models, Rounds (up to 4 rounds, as in Settings), Target 80 (a measure command's number - with none, the Judge's score) and On step](../images/recipe-evolve-attached.png)
 
 Click the comb (or the step's **Attached** row) to open its panel:
 
@@ -257,7 +257,7 @@ At Full auto KOLONİ's pick goes on with no card only where a score separates it
 of those that passed - or the Judge put it first in both orders, and it has no flag (a changed test
 file or a changed measure script is one; new tests appended to a test file that was there are
 not); every other case is the card, which the Orchestrator answers.
-Each round of an Evolve asks the Judge on its own, at most twice - the work kept rides in the same
+Each round of an Evolve asks the Judge on its own, at most twice - the work kept is read in the same
 request where the Judge scores the round. Where
 none passes, Evolve's next round starts (or the work kept goes on); else nothing goes in, and the one
 with the fewest new failures can be held for you. A candidate whose work was picked takes no more
@@ -279,8 +279,8 @@ round, which the next round's candidates read, carries the same words: the pick'
 other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
 their own way, for up to 4 rounds.
 
-Only where no measure command is set (each candidate's row says "no measure command", and the work kept
-has no measure's number), the **Judge** scores Evolve's rounds (since 0.1.12) - with a measure command
+Only where no measure command is set (each candidate's line on the card says "no score (no measure
+command)", and the work kept has no measure's number), the **Judge** scores Evolve's rounds (since 0.1.12) - with a measure command
 set, Evolve works as before, a round the measure gave no number has none: each candidate that passed the gate with no flag - one alone too - gets a score from 0 to
 100, a small model's reading of the diffs against the request, not a test ("70 by the Judge"). At Full
 auto it is asked twice and a score is the lower of the two readings; below Full auto once, a
@@ -290,7 +290,10 @@ it scores higher in each reading of that request - scores of two requests are ne
 target is reached only where every reading reaches it (with no target: 100); the round note gives the
 Judge's words on what the work kept still misses, quoted, held back where they read like orders. At
 most two Judge requests a round. Where the Judge gives no score (its role off, no model to ask, a limit,
-an answer not read) the round has none: it runs one round only, and its card says why. A step never sets
+an answer not read, the work changed after it was read, the recipe's copy changed in a way KOLONİ has no
+record of) the round has none: no further round runs, and its card says why. Where every candidate that
+passed has a flag, the round has no score, and a next round starts from the work kept where there is
+one and the step's stop rules allow it. A step never sets
 the Judge's numbers against a measure's. See
 [Candidates from the chat](../use/candidates.md#with-no-measure-command-the-judges-score).
 
@@ -338,7 +341,11 @@ The card and the step's start say what the step can cost at most, from the recip
 most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 6 Judge requests, 6
 Reviewer looks (2 a round, each one reviewer - two where the change touches security: 12 reviewer runs)
 and each of the project's test lines run 9 times (2 candidates' and once where a round started, a
-round) - besides the project's approved tests a reviewer may run itself."
+round) - besides the project's approved tests a reviewer may run itself." Where no look is due - a
+review step after it, **After a change** is **Tests only**, or candidates you typed in the chat - the
+line counts none, and only a recipe's step says "each time the recipe comes to it": "At most: 2 agent
+runs (2 candidates × 1 round), 2 Judge requests and each of the project's test lines run 3 times (2
+candidates' and once where a round started, a round)."
 
 A later review step whose findings send the work back to a step of candidates starts that step anew:
 its work kept from before is let go, as **Ask for changes** does (before 0.1.12 the new candidates had

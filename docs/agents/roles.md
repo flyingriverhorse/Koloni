@@ -23,7 +23,9 @@ instructions on its panel are your guidance on what matters when it compares; KO
 own request, and the form of the answer stays KOLONİ's. Since 0.1.12 KOLONİ asks it at a candidates'
 pick that no score, test or flag decides: once below Full auto (its order is KOLONİ's recommendation on
 the card), twice at Full auto (the second in the opposite order; where both put the same candidate
-first, its work goes on with no card) - see [Candidates](../use/candidates.md). It is asked on the
+first, its work can go on with no card - see [Candidates](../use/candidates.md#what-happens) for when).
+It also scores an Evolve's rounds where no measure command is set, and reads the plans of
+`/candidates` with Plan first on. It is asked on the
 model you give the role here (its models, its own model or a tier), else your Judge model in Settings,
 else the Fast tier's first - never the strongest unless you set it so. Switch the role off and it is
 never asked: the card says "Judge not asked: the Judge role is off". A role already named Judge (in any case) - yours or one an agent

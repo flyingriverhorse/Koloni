@@ -30,7 +30,15 @@ shows as interrupted, and its comparison can still be chosen or discarded.
 A built-in **Judge** role joins the Agents page. Where you already have a role named Judge, yours keeps its
 name and the built-in one is listed as "Judge (built-in)" ([Roles](../agents/roles.md#the-roles)). At **Full
 auto**, a plain read outside the project in a chat you watch no longer waits on its card: Full auto's judge
-decides it ([A read outside the project](../use/permissions.md#a-read-outside-the-project)).
+decides it ([A read outside the project](../use/permissions.md#a-read-outside-the-project)) - your own
+programs' data too, no longer always a card.
+
+An Evolve with no measure command now goes round on the Judge's score - more model requests than its one
+round before; set a measure command, or switch the Judge role off, to keep it to one round
+([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). A recipe's step of
+candidates has KOLONİ's Reviewer look at the one it would pick, before the pick - more model requests -
+unless a review step of the recipe's own follows it or **After a change** is **Tests only**
+([Recipes](../agents/recipes.md#candidates)).
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
