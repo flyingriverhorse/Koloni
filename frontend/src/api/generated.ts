@@ -11974,6 +11974,11 @@ export interface components {
             /** Efforts */
             efforts?: ("off" | "low" | "medium" | "high" | "xhigh" | "max")[] | null;
             /**
+             * Follows Chat
+             * @default false
+             */
+            follows_chat: boolean;
+            /**
              * Level Named
              * @default false
              */

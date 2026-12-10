@@ -57,6 +57,7 @@ const row = (over: Partial<RoleModel>): RoleModel => ({
   run_on: [],
   asks_how_hard: null,
   level_named: false,
+  follows_chat: false,
   ...over,
 })
 const categories: Category[] = [

@@ -295,6 +295,26 @@ def test_the_table_says_a_role_would_not_run_in_the_words_its_opener_is_told(
     assert rows["Coder"]["cannot_run"] is None and fast.calls == []
 
 
+def test_the_table_says_which_roles_follow_the_chat_s_model(team, project_dir):  # noqa: F811
+    client, default, fast = team([])
+    fast_id = team.providers["Fast"]["id"]
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": fast_id, "model_id": "deep"})
+    # On the chat's provider with no model of its own: its role's choice, on the chat's model.
+    on_chat = {"provider_id": fast_id, "model_id": None}
+    assert client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=on_chat).is_success
+    own = {"provider_id": fast_id, "model_id": "quick"}
+    assert client.patch(f"/api/roles/{role_id(client, 'Coder')}", json=own).is_success
+    rows = table(client, cid)
+    said = {
+        name: (row["source"], row["model_id"], row["follows_chat"]) for name, row in rows.items()
+    }
+    assert said["Reviewer"] == ("role", "deep", True)
+    assert said["Coder"] == ("role", "quick", False)
+    assert said["Lead"] == ("conversation", "deep", True)
+
+
 def test_the_table_says_so_when_the_lead_itself_would_not_run(team, wait_run, project_dir):  # noqa: F811
     client, default, fast = team([])
     fast_id = team.providers["Fast"]["id"]

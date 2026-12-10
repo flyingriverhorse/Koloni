@@ -100,8 +100,9 @@ The model button under the message box opens **Model for this conversation**: a 
 first option is the default) and a **Model name**. **Use this model** applies it from the next turn.
 It runs the Orchestrator. The agents it opens run on their roles' models - a role with no model of its
 own takes its tier's first, not the chat's - and the window lists them for this chat: "This model runs the
-Orchestrator. Agents run on their roles' models: Coder → gpt-6.1-sol · Reviewer → haiku". A role whose
-**Which model** is **As the chat** runs on the chat's model and shows the one you are choosing.
+Orchestrator. Agents run on their roles' models: gpt-6.1-sol: Coder, Debugger · haiku: Reviewer", grouped
+by model. A role whose **Which model** is **As the chat**, or that is set to the chat's provider with no model
+of its own, runs on the chat's model and shows the one you are choosing.
 
 An agent's model is chosen in this order:
 
