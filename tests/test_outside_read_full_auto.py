@@ -129,8 +129,9 @@ def asked_of(judge):
 
 
 def kept(client):
+    """The reads the judge let through (not those not read: the turn's list's, 0.1.13)."""
     with client.app.state.session_factory() as session:
-        return list(session.scalars(select(JudgedRead)))
+        return list(session.scalars(select(JudgedRead).where(JudgedRead.unread.is_(None))))
 
 
 def same(one, two):

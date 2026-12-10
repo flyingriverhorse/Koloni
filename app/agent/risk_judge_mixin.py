@@ -918,6 +918,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         no Run on its card nor "don't ask again" is kept for its line, nor its "fine" (what the
         turn did before it changes); its "risky" is, as any line's: not asked again and again.
         `lock`: the judge models measured for it (`_lock`, `_risk_asked`)."""
+        if self._allowed_once(ctx, ("command", command.strip(), cwd or "")):
+            return "", None  # (the user's Allow on "Not done this turn": this turn's, once)
         line = with_cwd(command, cwd)
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)

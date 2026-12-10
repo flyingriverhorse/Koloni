@@ -783,6 +783,8 @@ class OutsideMixin:
         if said == "through":
             return Workspace(ws.root, ws.links, [*ws.also, real])
         if said == "not_read":
+            if why != "never":  # (for the turn's list: "Not done this turn")
+                self._not_read_kept(ctx, call_id, name, str(real), why)
             raise ToolError(
                 NEVER_READ if why == "never" else NOT_READ.format(why=NOT_READ_WHY[why])
             )
@@ -824,6 +826,8 @@ class OutsideMixin:
                 return "card", ""
             kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
             said = outside_read.decide(level, name, kind)
+            if self._read_allowed(ctx, said, kind, (name, str(real))):
+                return "through", kind
             if said != "judge":
                 return said, kind
             if self._reads_judged(ctx.run_id) >= MOST_JUDGED_READS:
@@ -857,6 +861,18 @@ class OutsideMixin:
             log.warning("run %s: Full auto's judge failed on a read", ctx.run_id, exc_info=True)
             return "card", ""
 
+    def _read_allowed(
+        self: "AgentRunner", ctx: Ctx, said: str, kind: str, read: tuple[str, str]
+    ) -> bool:
+        """Whether a read the judge would be asked of, or that would not be read, was allowed by
+        the user's Allow on "Not done this turn" in this very turn - once (`_allowed_once`); never
+        a place KOLONİ never opens, nor what is the card at every level."""
+        return (
+            said in ("judge", "not_read")
+            and kind != "never"
+            and self._allowed_once(ctx, ("read", *read))
+        )
+
     def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
         """The turn's level for `outside_read.decide`: "away" in a ☾ Away job's; "off" where Full
         auto's judge is switched off (read each time); "unwatched" at Full auto where nobody
@@ -877,7 +893,11 @@ class OutsideMixin:
                 session.scalar(
                     select(func.count())
                     .select_from(JudgedRead)
-                    .where(JudgedRead.run_id == run_id, JudgedRead.action != PICK)
+                    .where(
+                        JudgedRead.run_id == run_id,
+                        JudgedRead.action != PICK,
+                        JudgedRead.unread.is_(None),
+                    )
                 )
                 or 0
             )

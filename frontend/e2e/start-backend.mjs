@@ -180,12 +180,16 @@ else writeFileSync(FAKE_LLAMA, `#!/bin/sh\nexec "${python}" "${fakeLlama}" "$@"\
 const llamaArgs = ['-m', path.join('models', 'e2e-model.gguf'), '--port', String(LLAMA_PORT), '-c', '8192', '--jinja']
 writeFileSync(path.join(E2E_ROOT, 'local-server.json'), JSON.stringify({ executable: FAKE_LLAMA, args: llamaArgs }))
 
+const PATH_KEY = Object.keys(process.env).find(name => name.toUpperCase() === 'PATH') ?? 'PATH'
 const server = spawn(python, ['-m', 'app.main'], {
   cwd: REPO_ROOT,
   stdio: ['ignore', 'pipe', 'pipe'],
   env: {
     // Never the runner's PYTHONPATH (none in CI): with one, KOLONİ keeps no Python line for its judge (109's box).
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PYTHONPATH')),
+    // The venv's Python first on PATH: a spec's own `python check.py` runs it, not whatever the shell found first
+    // (Windows' Store stand-in exits 9009).
+    [PATH_KEY]: path.dirname(python) + path.delimiter + (process.env[PATH_KEY] ?? ''),
     KOLONI_PORT: String(APP_PORT),
     KOLONI_RUNTIME_ROOT: E2E_ROOT,
     // Never this machine's llama-server or graphics card: the stand-in, and no nvidia-smi ("–").

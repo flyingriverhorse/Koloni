@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
+from app.agent.not_done_mixin import NotDoneMixin
 from app.db.models import Command, Message
 from app.judge import no_room
 from app.shapes.serialize import message_out
@@ -24,7 +25,7 @@ if TYPE_CHECKING:
 UNASKED = "Judge could not be asked ({names}: no room) - done as with Full auto's judge off"
 
 
-class JudgeRoomMixin:
+class JudgeRoomMixin(NotDoneMixin):
     """The part of `AgentRunner` that picks Full auto's judges and asks them one by one."""
 
     @property

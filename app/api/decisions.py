@@ -16,7 +16,7 @@ from app.api.usage import over_budget
 from app.db.models import Conversation, Message, Project, Run, now, project_of
 from app.db.turn_models import NotedDecision
 from app.judge import masking
-from app.nights import away, decisions
+from app.nights import away, decisions, not_done
 from app.shapes.schemas_at_work import MessageIn, PostMessageOut
 from app.shapes.schemas_decisions import DecisionLog
 from app.shapes.serialize import message_out, run_out
@@ -138,3 +138,58 @@ async def noted_change(
     if run.status == "running":
         request.app.state.runner.start(run.id)
     return {"message": message_out(message), "run": run_out(run), "queued_why": None}
+
+
+# --- the turn's "Not done this turn": the user's Allow and Leave (0.1.13) ----------
+
+
+class NotDoneIn(BaseModel):
+    """The user's word on lines of a turn's "Not done this turn" (`not_done.Line.id`s): Allow (a
+    going-on turn in which each may be done once) or Leave (nothing runs)."""
+
+    allow: list[str] = Field(default_factory=list, max_length=200)
+    leave: list[str] = Field(default_factory=list, max_length=200)
+
+
+# (async: the runner starts a turn on the event loop)
+@noted_router.post("/not-done/{run_id}", status_code=200)
+async def not_done_said(
+    run_id: str, body: NotDoneIn, request: Request, session: Session = Depends(get_session)
+) -> dict:
+    """The user's Allow and Leave on turn `run_id`'s list - from the app's own page alone (the
+    router's guard: never an agent's command). Each line said is seen. Where any is allowed: ONE
+    going-on turn of its chat on KOLONİ's message (`not_done.told`), queued behind a turn at work,
+    and in it each allowed call passes once (`NotDoneMixin.allow_once`) - nothing runs from here.
+    {"run": the going-on turn or None}. 404 no such line, 409 said already, the user away, or a
+    budget spent."""
+    try:
+        turn = not_done.chat_of(session, run_id)
+        cid = turn.conversation_id
+        project = project_of(session, session.get_one(Conversation, cid))
+        if body.allow and project is not None and away.running(session, project.id) is not None:
+            raise not_done.Refused(409, away.AWAY_NOW)
+        if body.allow and (over := over_budget(session, session.get_one(Conversation, cid))):
+            raise not_done.Refused(409, f"KOLONİ is {over}.")
+        allowed = not_done.decide(session, run_id, body.allow, body.leave)
+    except not_done.Refused as exc:
+        session.rollback()
+        raise HTTPException(exc.status, str(exc)) from None
+    if not allowed:
+        session.commit()
+        return {"run": None}
+    run = Run(conversation_id=cid, topic_id=turn.topic_id)
+    queue_or_start(session, run)
+    session.add(run)
+    session.flush()
+    message = Message(
+        conversation_id=cid, run_id=run.id, role="user", content=not_done.told(allowed)
+    )
+    session.add(message)
+    session.commit()
+    runner = request.app.state.runner
+    runner.allow_once(run.id, [line.key for line in allowed])
+    runner.bus.emit(cid, run.id, "run.started", run_out(run))
+    runner.bus.emit(cid, run.id, "message.created", message_out(message))
+    if run.status == "running":
+        runner.start(run.id)
+    return {"run": run_out(run)}

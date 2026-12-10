@@ -36,12 +36,15 @@ Fast tier a model on a second provider to keep the judge looking
 
 **A read outside the project at Full auto no longer opens a card** in a chat you watch: a read the judge does
 not let through, and a file or folder that was always its card (a line that looks like a login, over 256 KB,
-too wide a folder), is not read, and the agent is told why. A secret's name, KOLONİ's own places, a share,
+too wide a folder), is not read, and the agent is told why. What the judge refused and the reads not read are
+the turn's **Not done this turn** under Ready for you's Decided for you: **Allow and go on** opens one new turn
+in which the agent may make each such call once; **Leave** lets it be. A secret's name, KOLONİ's own places, a share,
 another's data and any change outside stay cards
 ([A read outside the project](../use/permissions.md#a-read-outside-the-project)).
 
 | Migration | What it does to your data |
 |---|---|
+| 0214 | Reads outside the project keep why one was not read at Full auto, and your Leave or Allow on it, for **Not done this turn**. Going back drops both: those reads leave the list. |
 | 0213 | **When the judge finds a command risky** defaults to **Refuse and go on**: the column's default, and the app's row where the database has no chat yet (a new install - its row cannot otherwise be told from one you upgrade). A KOLONİ with a chat keeps its row as it is. Going back puts the column's default back to Ask me and leaves the row. |
 
 ### 0.1.12

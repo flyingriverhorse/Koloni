@@ -139,13 +139,16 @@ test('a command the judge finds risky is refused and the agent goes on where Ref
   }
   await decidedChip.click()
   const decided = page.getByRole('region', { name: /^Decided for you/ })
+  // (0.1.13: the turn's "Not done this turn" - its line, the judge's sentence, Allow and go on or Leave)
   const row = decided.getByRole('listitem').filter({ hasText: COMMAND }).first()
-  await expect(row).toContainText("KOLONİ's judge did not run a command; the agent went on")
+  await expect(row).toContainText('Not done this turn: 1')
   await expect(row.locator('.decision-who')).toHaveText("KOLONİ's judge")
-  await expect(row.locator('.decision-why')).toHaveText('The stand-in judge was told it is risky.')
-  await expect(row).toContainText("can't be undone: it did not run")
-  await row.getByRole('button', { name: 'OK' }).click()
-  await expect(row.getByRole('button', { name: 'OK' })).toHaveCount(0)
+  const line = row.getByRole('list', { name: 'Not done this turn' }).getByRole('listitem').filter({ hasText: COMMAND })
+  await expect(line.locator('.decision-why')).toHaveText('The stand-in judge was told it is risky.')
+  await expect(line.getByRole('button', { name: 'Allow and go on' })).toBeVisible()
+  await expect(row).toContainText('or tell the Orchestrator what you want done')
+  await line.getByRole('button', { name: 'Leave' }).click()
+  await expect(line.getByRole('button', { name: 'Leave' })).toHaveCount(0)
   await rail(page, 'Canvas').click()
 
   // Ask me, chosen in Settings › When you’re asked › More (0.1.11): its card.

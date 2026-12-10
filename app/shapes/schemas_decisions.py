@@ -17,11 +17,16 @@ class DecisionLink(BaseModel):
 
 
 class DecisionLine(BaseModel):
-    """A command of a row of several (`kind` "unasked"): its id - the row's OK is its OK too - and
-    its line, as `quote` is shown."""
+    """A line of a row of several: a command run as with the judge off (`kind` "unasked": its id -
+    the row's OK is its OK too) - or of a turn's "Not done this turn" (`kind` "not_done": its id
+    "command:<id>" / "read:<id>", what it is, why it was not done, whether the user said Allow or
+    Leave on it). `command`: the line or the path, as `quote` is shown."""
 
     id: str
     command: str
+    kind: Literal["command", "read"] = "command"
+    why: str | None = None
+    seen: bool | None = None
 
 
 class Decision(BaseModel):
@@ -32,7 +37,7 @@ class Decision(BaseModel):
 
     id: str  # "<kind>:<record id>"
     at: datetime
-    kind: Literal["answer", "command", "task", "spawn", "noted", "read", "unasked"]
+    kind: Literal["answer", "command", "task", "spawn", "noted", "read", "unasked", "not_done"]
     who: Literal["orchestrator", "judge", "your_words"]
     what: str
     # The question, the command or the task's title.

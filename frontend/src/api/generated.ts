@@ -1530,6 +1530,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decisions/not-done/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Done Said
+         * @description The user's Allow and Leave on turn `run_id`'s list - from the app's own page alone (the
+         *     router's guard: never an agent's command). Each line said is seen. Where any is allowed: ONE
+         *     going-on turn of its chat on KOLONİ's message (`not_done.told`), queued behind a turn at work,
+         *     and in it each allowed call passes once (`NotDoneMixin.allow_once`) - nothing runs from here.
+         *     {"run": the going-on turn or None}. 404 no such line, 409 said already, the user away, or a
+         *     budget spent.
+         */
+        post: operations["not_done_said_api_decisions_not_done__run_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions/{decision_id}/change": {
         parameters: {
             query?: never;
@@ -7879,7 +7904,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "not_done";
             /** Lines */
             lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
@@ -7912,14 +7937,26 @@ export interface components {
         };
         /**
          * DecisionLine
-         * @description A command of a row of several (`kind` "unasked"): its id - the row's OK is its OK too - and
-         *     its line, as `quote` is shown.
+         * @description A line of a row of several: a command run as with the judge off (`kind` "unasked": its id -
+         *     the row's OK is its OK too) - or of a turn's "Not done this turn" (`kind` "not_done": its id
+         *     "command:<id>" / "read:<id>", what it is, why it was not done, whether the user said Allow or
+         *     Leave on it). `command`: the line or the path, as `quote` is shown.
          */
         DecisionLine: {
             /** Command */
             command: string;
             /** Id */
             id: string;
+            /**
+             * Kind
+             * @default command
+             * @enum {string}
+             */
+            kind: "command" | "read";
+            /** Seen */
+            seen?: boolean | null;
+            /** Why */
+            why?: string | null;
         };
         /**
          * DecisionLink
@@ -10410,6 +10447,17 @@ export interface components {
             title: string | null;
             /** Why */
             why: string;
+        };
+        /**
+         * NotDoneIn
+         * @description The user's word on lines of a turn's "Not done this turn" (`not_done.Line.id`s): Allow (a
+         *     going-on turn in which each may be done once) or Leave (nothing runs).
+         */
+        NotDoneIn: {
+            /** Allow */
+            allow?: string[];
+            /** Leave */
+            leave?: string[];
         };
         /**
          * NotedChangeIn
@@ -15986,6 +16034,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarningOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    not_done_said_api_decisions_not_done__run_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

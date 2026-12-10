@@ -466,7 +466,10 @@ What is not framed:
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20
   in a turn, by any of its agents, it is told once to stop trying such commands; the rest are refused
   too, never a card. At Full auto in a chat you watch, a read outside the project the judge does not
-  let through is not read, the agent told why, never a card; a change outside stays a card. A narrow **Always
+  let through is not read, the agent told why, never a card; a change outside stays a card. Refused lines
+  and reads not read are the turn's "Not done this turn": only the user's Allow from their own page (its
+  origin and page key) gives ONE going-on turn of the chat a one-use allowance of each exact call, in
+  that turn alone and in the refusal's place only - nothing runs from the list itself. A narrow **Always
   run** rule (`npm run build`) lets its very line by unjudged, at the project's root in a chat you watch -
   not a broad one (`npm`, `python`, `npm install`, `docker run`), nor a line that runs a program an agent
   wrote. It reads your words

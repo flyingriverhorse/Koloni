@@ -256,7 +256,7 @@ function Row({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: str
           )}
         </span>
         {row.why && <q className="muted decision-why">{row.why}</q>}
-        {row.lines && <Lines lines={row.lines} />}
+        {row.kind === 'not_done' ? <NotDone row={row} onDone={onDone} /> : row.lines && <Lines lines={row.lines} />}
         <RowActions row={row} onOpenChat={onOpenChat} onDone={onDone} />
       </div>
     </li>
@@ -276,6 +276,89 @@ function Lines({ lines }: { lines: NonNullable<Decision['lines']> }) {
         ))}
       </ul>
     </details>
+  )
+}
+
+/** A turn's "Not done this turn" (0.1.13): what the judge refused and the reads not read, each with why. Nothing runs
+ *  from here: Allow and go on opens one turn of the chat in which the agent may do each allowed call once; Leave lets it
+ *  be. Your own words in the chat work too. */
+function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
+  const { busy, error, ask } = useAsk()
+  const open = (row.lines ?? []).filter(line => !line.seen)
+  const say = (allow: string[], leave: string[]) =>
+    void ask(() => api.post(`/decisions/not-done/${recordOf(row)}`, { allow, leave })).then(fine =>
+      onDone(fine ? (allow.length ? 'A new turn of its chat started' : undefined) : undefined),
+    )
+  return (
+    <div className="decision-lines">
+      <ul aria-label="Not done this turn">
+        {(row.lines ?? []).map(line => (
+          <NotDoneLine key={line.id} line={line} busy={busy} say={say} />
+        ))}
+      </ul>
+      {open.length > 1 && (
+        <p className="decision-actions">
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={busy}
+            onClick={() =>
+              say(
+                open.map(l => l.id),
+                [],
+              )
+            }
+          >
+            Allow all and go on
+          </button>
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={busy}
+            onClick={() =>
+              say(
+                [],
+                open.map(l => l.id),
+              )
+            }
+          >
+            Leave all
+          </button>
+        </p>
+      )}
+      {open.length > 0 && <p className="muted memory-hint">or tell the Orchestrator what you want done</p>}
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  )
+}
+
+type Line = NonNullable<Decision['lines']>[number]
+
+/** A line of "Not done this turn": the command or the read, why it was not done, and what you can say on it. */
+function NotDoneLine({ line, busy, say }: { line: Line; busy: boolean; say: (a: string[], l: string[]) => void }) {
+  return (
+    <li>
+      {line.kind === 'read' ? 'Read ' : 'Run '}
+      <code>{line.command}</code>
+      {line.why && <q className="muted decision-why">{line.why}</q>}
+      {line.seen ? (
+        <span className="muted decided-note"> said</span>
+      ) : (
+        <>
+          {' '}
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([line.id], [])}>
+            Allow and go on
+          </button>
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([], [line.id])}>
+            Leave
+          </button>
+        </>
+      )}
+    </li>
   )
 }
 
@@ -375,7 +458,7 @@ function RowActions({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (
   return (
     <div className="decision-actions">
       <RowLink row={row} onOpenChat={onOpenChat} />
-      {row.seen === false && (
+      {row.seen === false && row.kind !== 'not_done' && (
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => act(() => ok(row))}>
           OK
         </button>
