@@ -66,7 +66,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
-from app.agent import candidates_pick, candidates_plans, candidates_review
+from app.agent import candidates_pick, candidates_plans, candidates_review, card_closed
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -171,7 +171,6 @@ from app.agent.merge import MAX_LINES_COMPARED as MAX_LINES_COMPARED
 from app.agent.merge import (
     _as_branch,
     _branch_files,
-    _check_is_over,
     _cli,
     _digest_now,
     _few,
@@ -206,6 +205,7 @@ from app.agent.merge import (
     prune_commit_sides,
     unchosen,
 )
+from app.agent.merge import _check_is_over as _check_is_over
 from app.agent.merge import _command_names as _command_names
 from app.agent.merge import _projects_lines as _projects_lines
 from app.agent.merge import _put_back as _put_back
@@ -2770,9 +2770,7 @@ class AgentRunner(
             asked = session.scalars(
                 select(Merge).where(Merge.agent_id == owner, Merge.status == "pending")
             ).all()
-            for merge in asked:
-                merge.status, merge.decided_at = "discarded", now()
-                _check_is_over(merge)
+            card_closed.close(self._merge_decisions, session, asked, owner)
             left = session.scalars(
                 select(FileChange).where(
                     FileChange.agent_id.in_(self._line_of(owner)),
@@ -3414,6 +3412,8 @@ class AgentRunner(
                 left_out = await self._merge(owner, copy, status, once, asked)
                 if why := self._no_branch.pop(owner.agent_id, None):
                     left_out = NO_BRANCH.format(name=owner.name, why=why) + left_out
+        except card_closed.Closed as closed:  # (its card closed with its copy: `_drop_copy`)
+            return closed.told(owner.name, copy.branch)
         except asyncio.CancelledError:
             if owner.agent_id in self._given_back:  # (kept at the turn's end)
                 raise
@@ -3815,7 +3815,7 @@ class AgentRunner(
             copy.root,
             copy.branch or "",
             [path for path in changed if path not in held],
-            f"{self._shown_name(ctx)}: {first}\n\nKoloni-Agent: {ctx.name}",
+            self._commit_message(ctx, copy.branch or "", first),
             self.settings.runtime_root / "no-hooks",
         )
         return held

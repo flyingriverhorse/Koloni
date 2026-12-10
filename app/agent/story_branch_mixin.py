@@ -256,6 +256,17 @@ class StoryBranchMixin:
         with self._factory() as session:
             return self._title(session, ctx.cid, ctx.name)
 
+    def _commit_message(self: "AgentRunner", ctx: Ctx, branch: str, first: str) -> str:
+        """KOLONİ's commit on a branch (`_commit_line`): who, what, and the `Koloni-Agent:`
+        trailer. What: the user's words on the Orchestrator's own branch; on a sub-agent's, its
+        branch's name made readable - the task line its opener wrote goes in the body (a model's
+        sentence, a lead-in ending in ":" among them, is no title for a commit that may go out:
+        seen live 10 Dec 2026)."""
+        if not ctx.depth:
+            return f"{self._shown_name(ctx)}: {first}\n\nKoloni-Agent: {ctx.name}"
+        named = branch.removeprefix(git.BRANCH_PREFIX).replace("-", " ")
+        return f"{self._shown_name(ctx)}: {named}\n\n{first}\n\nKoloni-Agent: {ctx.name}"
+
     def _kept_branch_gone(
         self: "AgentRunner",
         ctx: Ctx,

@@ -1,0 +1,135 @@
+"""A branch's "Merge into" card closed while its agent's spawn_agent waits on it (live, 10 Dec
+2026: a CLI Lead's turn stayed `waiting_approval` for 25 minutes with nothing to answer, both
+merge rows "discarded" by nobody's click) - the wait is let go and its opener is told."""
+
+import pytest
+
+from tests.conftest import Gate
+from tests.test_chat_flow import text
+from tests.test_dal_takim import repo, runtime  # noqa: F401  (fixtures)
+from tests.test_git_view import run
+from tests.test_parallel import until
+from tests.test_session_agent import OWN, role_id, session_app  # noqa: F401  (a fixture)
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import CHECK, LINES, LONG, card, edit, needs_git, start
+
+pytestmark = needs_git
+
+SPAWN = {"role": "Coder", "task": "fix two", "on_branch": "fix"}
+TOLD = {"to": "Coder", "message": "and more"}
+
+
+def coder():
+    return [step(edit("two", "TWO-agent")), text("A done"), text("nothing more")]
+
+
+def committed(repo):
+    (repo / "lines.txt").write_bytes(LINES.encode())
+    (repo / "check.py").write_bytes(CHECK.encode())
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "lines")
+
+
+def statuses(snap):
+    return sorted(m["status"] for m in snap["merges"])
+
+
+def test_a_cli_leads_message_given_up_on_lets_the_spawns_card_go_and_the_turn_ends(
+    session_app, wait_run, repo, tmp_path
+):
+    # The tester's turn: a CLI Lead opens a Coder on a branch (answered at once, it goes on); the
+    # Coder's card asks; the Lead messages the Coder (a second card), then gives that call up
+    # (its tool timeout). Both cards closed with it - the spawn's wait was never let go.
+    committed(repo)
+    one, two = tmp_path / "one", tmp_path / "two"
+    client, provider, _ = session_app(
+        [
+            {"call": "spawn_agent", "args": SPAWN},
+            {"wait_for": str(one)},
+            {"send": "message_agent", "args": TOLD},
+            {"wait_for": str(two)},
+            {"cancel": True},
+            {"say": "Opened the pull request myself."},
+        ],
+        default_steps={"Coder": coder()},
+        later_script=[{"say": "Read it."}],
+        later_when="card was closed",
+    )
+    local = next(p for p in client.get("/api/providers").json() if p["name"] != "Session")
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(
+        f"/api/conversations/{cid}",
+        json={"permission_mode": "ask", "provider_id": provider["id"], "spawn_approval": "never"},
+        headers=OWN,
+    )
+    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
+        "run"
+    ]["id"]
+    card(client, cid)
+    one.touch()
+    until(client, cid, lambda s: statuses(s) == ["pending", "pending"], timeout=LONG)
+    two.touch()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["discarded", "discarded"]
+    (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert spawned["status"] == "succeeded", spawned
+    assert "card was closed without a word on it: nothing of it was taken in" in spawned["result"]
+    assert "its branch koloni/fix stays" in spawned["result"], spawned["result"]
+    assert run(repo, "branch", "--list", "koloni/fix").strip().endswith("koloni/fix")
+    # (Its commit is titled by its branch, not by the task line its Lead wrote: that is below.)
+    said = run(repo, "log", "-1", "--format=%s%n%b", "koloni/fix").splitlines()
+    assert said[0] == "Coder: fix" and "fix two" in said and "Koloni-Agent: Coder" in said, said
+    assert run(repo, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+
+
+def spawned_then_told(make_client, repo, spawn=SPAWN, **conversation):
+    """An API Lead that opens a Coder on `koloni/fix` (or, `spawn`, in a plain copy) in the
+    background and - once the test lets it, the Coder's card up - messages it to go on: a second
+    card for the same copy."""
+    committed(repo)
+    held = Gate()
+    lead = [
+        step(call("spawn_agent", {**spawn, "background": True}, "s")),
+        held.step(step(call("message_agent", TOLD, "m"))),
+        text("done"),
+        text("read its report"),
+    ]
+    client, _pid, cid, run_id = start(make_client, repo, coder(), lead=lead, **conversation)
+    card(client, cid)
+    held.release()
+    snap = until(client, cid, lambda s: statuses(s) == ["pending", "pending"], timeout=LONG)
+    return client, cid, run_id, snap
+
+
+@pytest.mark.parametrize(
+    ("older", "decision", "became"),
+    [(True, "approve", "applied"), (False, "approve", "applied"), (False, "reject", "rejected")],
+)
+def test_either_card_of_one_branch_decided_ends_the_other_and_the_turn(
+    make_client, wait_run, repo, older, decision, became
+):
+    client, cid, run_id, snap = spawned_then_told(make_client, repo, permission_mode="ask")
+    cards = sorted(snap["merges"], key=lambda m: m["created_at"])
+    mine = cards[0] if older else cards[1]
+    assert client.post(f"/api/merges/{mine['id']}/{decision}").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert statuses(snap) == sorted([became, "discarded"])
+
+
+def test_a_plain_copys_two_take_in_cards_one_taken_ends_the_other_and_the_turn(
+    make_client, wait_run, repo
+):
+    plain = {key: value for key, value in SPAWN.items() if key != "on_branch"}
+    client, cid, run_id, snap = spawned_then_told(make_client, repo, plain, permission_mode="ask")
+    newer = max(snap["merges"], key=lambda m: m["created_at"])
+    assert newer["branch"] is None
+    assert client.post(f"/api/merges/{newer['id']}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert statuses(snap) == ["applied", "discarded"]
+    (told,) = [m for m in snap["messages"] if "card was closed" in (m["content"] or "")]
+    assert "went in by another card of Coder's" in told["content"], told["content"]
