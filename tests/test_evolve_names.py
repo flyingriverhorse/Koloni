@@ -89,6 +89,26 @@ FLAG = [
     ("python -m measure", "measure.pyd"),
     ("python -m measure", "measure.so"),
     ("timeout 30 measure", "measure.cmd"),
+    # The verification's: the argument rule fired where no script was run (no "=" in the script
+    # word, no "-" before it; "--" only after a package manager's `run <script>`; -k only under
+    # pytest).
+    ("CFG=a.py tsx measure", "measure.ts"),
+    ("CONFIG=bench.py tsx measure", "measure.ts"),
+    ("env CFG=a.py tsx measure", "measure.ts"),
+    ("X=a.py measure", "measure.ts"),
+    ("tsx --import=./setup.mjs measure", "measure.ts"),
+    ("ts-node --require=./r.js measure", "measure.ts"),
+    ("node --import=./setup.mjs measure", "measure.ts"),
+    ("npx -- tsx measure", "measure.ts"),
+    ("pnpm exec -- tsx measure", "measure.ts"),
+    ("uv run -- measure", "measure.ts"),
+    ("env -- measure", "measure.ts"),
+    ("time -- measure", "measure.ts"),
+    ('tsx "--" measure', "measure.ts"),
+    ("tsx -k measure", "measure.ts"),
+    ("make -k measure", "measure.ts"),
+    ("sh -k measure", "measure.ts"),
+    ("pytest tests/test_a.py -p measure", "measure.py"),  # (a test file is no script)
 ]
 
 PASS = [
@@ -115,6 +135,8 @@ PASS = [
     ("python measure.py", "tests/test_measure.py"),
     ("python measure.py", "a.py"),
     ("pwsh -File measure.ps1 cart", "cart.ps1"),
+    ("python -m pytest -k cart", "cart.py"),
+    ("pnpm run measure -- cart", "cart.ts"),
     # THE ACCEPTED COST of the argument rule, pinned so nobody reads it as covered: a script that
     # imports what its argument names - run.py importing measure - is not seen (an argument is
     # read by its exact name alone); the gate's other flags and the card stand for it.

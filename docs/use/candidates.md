@@ -137,8 +137,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    `poetry run …`: `pyproject.toml`; `make`: `Makefile`) - also inside `sh -c "…"` or `cmd /c`.
    Any other word names a file by its name, its stem or its last dotted part too (`-c "from
    tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure`).
-   Only a plain word handed to a script as an argument - after the script file, after `--`, or the
-   value of `-k` - names a file by its exact name alone: `python measure_size.py shipping` names
+   Only a plain word handed to a script as an argument - after the script file (a word with no `=`,
+   no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, or the value
+   of pytest's `-k` - names a file by its exact name alone: `python measure_size.py shipping` names
    `measure_size.py`, not `shop/shipping.py`, and `pytest -k cart` does not name `cart.py`. The
    cost of that: a script that imports what its argument names (`python run.py measure`, with
    `measure.py` changed) is not flagged so. A file the measure script imports or reads is not
