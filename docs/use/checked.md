@@ -1048,10 +1048,13 @@ also what does not fit in the diff the Reviewer is shown.
   work: Reviewer (Local · gpt-luna) - HOLD, 1 findings, 1 blocking", then its findings as its quoted
   words ("Coder - the Reviewer held it: "a.py:3 divides by zero"."), all held back where any reads
   like orders; one that did not count says why ("… - not counted, its verdict could not be read").
-  Where the work picked is byte for byte what it looked at and the recipe's copy holds nothing else,
-  this look is the recipe's review: "No review: the recipe's own Review step looked it over". Anything
+  Where it was shown the whole change, the work picked is byte for byte what it looked at, and the
+  recipe's copy held nothing else - neither when the candidate began nor after the pick -, this look
+  is the recipe's review: "No review: the recipe's own Review step looked it over". Anything
   else - another candidate picked, a file changed after the look, a step before that changed
-  something - and this review looks as always.
+  something, an Evolve round started from the work kept, a change it was shown only part of ("…
+  MERGE, no findings in the part it saw (0 of 21464 characters; not shown: a.py)") - and this review
+  looks as always.
 
 ### Documents read against your request
 
