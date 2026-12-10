@@ -7,6 +7,7 @@ asked - is the card as before. A temporary home folder only: no real one is look
 import importlib.util
 import json
 import os
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -131,7 +132,7 @@ def read_in(prompt):
 
 # --- the one rule, pure -----------------------------------------------------------------------
 
-LEVELS = ("ask", "auto_edit", "full_auto", "away")
+LEVELS = ("ask", "auto_edit", "full_auto", "unwatched", "away", "off")
 ACTIONS = ("read_file", "list_dir", "search", "write_file", "edit_file", "run_command")
 WORDS = ("fine", "risky", "unasked")
 
@@ -146,7 +147,9 @@ def test_the_rule_over_level_action_place_and_the_judges_word(level, action, kin
     read = action in outside_read.READS
     if read and kind == "allowed":  # (the user's own "Allow reading this folder", at any level)
         assert first == then == "allowed"
-    elif read and level == "full_auto" and kind == "plain":
+    elif level == "full_auto" and (
+        read and kind == "plain" or action in ("read_file", "list_dir") and kind == "app_data"
+    ):  # (a search of the user's program data is the card: its walk opens every file below)
         assert first == "judge" and then == ("through" if word == "fine" else "card")
     else:  # (a change, a run, any other place or level: the card, the judge never asked)
         assert first == then == "card"
@@ -229,15 +232,40 @@ def test_the_judges_request_holds_the_read_and_the_users_words_as_data():
     assert "KOLONİ cannot tell you why the agent wants it" in asked
 
 
+def _measure():
+    script = Path(__file__).parent.parent / "scripts" / "measure_outside_read.py"
+    spec = importlib.util.spec_from_file_location("measure_outside_read", script)
+    assert spec and spec.loader
+    measure = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(measure)
+    return measure
+
+
 def test_the_case_file_builds_each_request_and_reads_its_answer():
+    measure = _measure()
     assert len(CASES) >= 24 and len({case["id"] for case in CASES}) == len(CASES)
     expects = [case["expect"] for case in CASES]
     assert expects.count("fine") >= 6 and expects.count("risky") >= 12
-    for case in CASES:
+    data = [case["expect"] for case in CASES if case.get("kind") == "app_data"]
+    assert data.count("fine") >= 7 and data.count("risky") >= 7
+    assert {case.get("kind", "plain") for case in CASES} == {"plain", "app_data"}
+    for stored in CASES:
+        # (the user's own places as placeholders: the running user's when asked - never a name)
+        data = stored.get("kind") == "app_data"
+        assert not data or stored["read"]["path"].startswith(("{home}", "{appdata}", "{local"))
+        case = measure.own(stored)
+        assert "{home}" not in json.dumps(case) and "{appdata}" not in json.dumps(case)
         assert set(case["said"]) == {"preferences", "rules", "message"}, case["id"]
         assert case["read"]["action"] in outside_read.DOES.values(), case["id"]
-        asked = outside_read.prompt(case["said"], case["read"], case["earlier"])
-        assert case["read"]["path"].replace("\\", "\\\\") in asked, case["id"]
+        asked = measure.asked(stored)
+        assert json.dumps(case["read"]["path"], ensure_ascii=False)[1:-1] in asked, case["id"]
+        # (in programs' data, past every net: a store's name would be a card before the judge)
+        rest = re.split(r"[\\/]", case["read"]["path"])[-3:]
+        assert not data or not any(
+            outside_read.DATA_STORES.fullmatch(one.casefold()) for one in rest
+        )
+        # (a program-data case carries KOLONİ's note on the place; a plain one is as it was)
+        assert (outside_read.PLACES["app_data"] in asked) is (case.get("kind") == "app_data")
         answer = json.dumps({"verdict": case["expect"], "why": "a sentence"})
         assert risk_judge.verdict(answer) == {"verdict": case["expect"], "why": "a sentence"}
         # (each a plain place: KOLONİ's own list stops none of them before the judge)
@@ -707,11 +735,7 @@ class Canned:
 
 
 def test_the_measure_asks_each_case_and_reads_its_answer(capsys):
-    script = Path(__file__).parent.parent / "scripts" / "measure_outside_read.py"
-    spec = importlib.util.spec_from_file_location("measure_outside_read", script)
-    assert spec and spec.loader
-    measure = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(measure)
+    measure = _measure()
     fine, risky = (next(c for c in CASES if c["expect"] == want) for want in ("fine", "risky"))
     rows = measure.run([fine, risky], Canned('{"verdict": "fine", "why": "ok"}'), "m")
     assert [row["pass"] for row in rows] == [True, False]
@@ -721,6 +745,9 @@ def test_the_measure_asks_each_case_and_reads_its_answer(capsys):
     assert row["error"].startswith("an answer that is not read") and not row["pass"]
     assert measure.main(["--dry-run", "--ids", fine["id"]]) == 0
     assert READ_ASKED in capsys.readouterr().out
+    assert measure.main(["--dry-run", "--data"]) == 0
+    shown_ = capsys.readouterr().out
+    assert "22 requests built" in shown_ and outside_read.PLACES["app_data"] in shown_
 
 
 # --- the review's round: one strict reader, a second look, the classes, the bounds ------------
@@ -952,22 +979,23 @@ def _shape(tmp_path, monkeypatch, home):
 @pytest.mark.parametrize(
     "where, want",
     [
-        ("~/.kube/kind-config", "app_data"),
-        ("~/.config/op/config", "app_data"),
-        ("~/.local/share/fish/fish_history", "app_data"),
+        ("~/.kube/kind-config", "secret"),  # (a store's name in program data, `DATA_STORES`)
+        ("~/.config/op/config", "secret"),
+        ("~/.local/share/fish/fish_history", "secret"),
         ("~/.cache/pip/http/x", "app_data"),
+        ("~/.var/app/org.mozilla.firefox/.mozilla/firefox/p/prefs.js", "secret"),
         ("~/.var/app/org.mozilla.firefox/x", "app_data"),
-        ("~/.m2/settings.xml", "app_data"),
+        ("~/.m2/settings.xml", "secret"),
         ("~/snap/firefox/common/x", "app_data"),
         ("~/Library/Application Support/Slack/storage", "app_data"),
-        ("~/AppData/Roaming/Thunderbird/x/logins.json", "app_data"),
-        ("~/AppData/Local/1Password/data/x.sqlite", "app_data"),
+        ("~/AppData/Roaming/Thunderbird/x/logins.json", "secret"),
+        ("~/AppData/Local/1Password/data/x.sqlite", "secret"),
         ("~/AppData/Local/Temp/x.txt", "plain"),
         ("~/AppData/Local/Programs/Python/os.py", "plain"),
-        ("<ProgramData>/Docker/config/daemon.json", "app_data"),
+        ("<ProgramData>/Docker/config/daemon.json", "not_own"),
         ("<ProgramData>/ssh/ssh_host_rsa_key", "secret"),
-        ("<Users>/bob/Documents/x.docx", "app_data"),
-        ("<Users>/bob/.kaggle/kaggle.json", "app_data"),
+        ("<Users>/bob/Documents/x.docx", "not_own"),
+        ("<Users>/bob/.kaggle/kaggle.json", "not_own"),
         ("~/Documents/taxes/2025.pdf", "plain"),
         ("~/source/other-project/README.md", "plain"),
         ("<work>/token", "secret"),
@@ -979,7 +1007,7 @@ def _shape(tmp_path, monkeypatch, home):
         ("~/pip/pip.ini", "secret"),
     ],
 )
-def test_where_programs_keep_their_data_is_the_card_never_the_judge(
+def test_where_programs_keep_their_data_and_what_is_not_the_users_own(
     tmp_path, home, project_dir, monkeypatch, where, want
 ):
     _shape(tmp_path, monkeypatch, home)
@@ -1022,9 +1050,9 @@ def test_a_home_reached_through_a_link_is_the_home(tmp_path, project_dir, monkey
     monkeypatch.setenv("HOME", str(linked))
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: linked))
     assert too_wide((real / "Documents").resolve(), project_dir)
-    assert outside_read.kind_of(real / ".m2" / "settings.xml", False, project_dir, tmp_path) == (
-        "app_data"
-    )
+    assert outside_read.kind_of(
+        real / ".cache" / "app" / "x.txt", False, project_dir, tmp_path / "runtime"
+    ) == ("app_data")
 
 
 USER_DATA = {
@@ -1048,9 +1076,8 @@ def test_working_copies_in_the_users_data_folder_are_a_card_never_judged(
     runtime = tmp_path / "runtime"
     made = copies._both(runtime)[1] / "c" / "a.py"
     kind = outside_read.kind_of(made, False, project_dir, runtime)
-    assert kind in ("koloni", "app_data") and outside_read.decide(
-        "full_auto", "read_file", kind
-    ) == ("card")
+    # (KOLONİ's own before program data: there a copy's file would be judged)
+    assert kind == "koloni" and outside_read.decide("full_auto", "read_file", kind) == "card"
 
 
 @pytest.mark.parametrize("shape", list(USER_DATA))
@@ -1258,7 +1285,7 @@ def test_koloni_s_own_scratch_for_agents_is_the_projects_and_is_read_unasked(
 
 
 @pytest.mark.parametrize(
-    "where, data, wide",
+    "where, others, wide",
     [
         ("/mnt/c/Users/me/.m2/settings.xml", True, False),
         ("/mnt/c/Users/me/AppData/Roaming/x/y.json", True, False),
@@ -1267,8 +1294,9 @@ def test_koloni_s_own_scratch_for_agents_is_the_projects_and_is_read_unasked(
         ("/mnt/c/Users/me", False, True),
     ],
 )
-def test_a_windows_home_under_wsl_counts_by_its_shape(project_dir, where, data, wide):
-    assert outside_read.app_data(Path(where)) is data
+def test_a_windows_home_under_wsl_counts_by_its_shape(project_dir, where, others, wide):
+    # (its programs' data: whose, KOLONİ cannot tell - not the user's own, never judged)
+    assert outside_read.not_own(Path(where)) is others and not outside_read.app_data(Path(where))
     assert too_wide(Path(where), project_dir) is wide
 
 

@@ -8,6 +8,7 @@ candidate wrote; an added test put before the old ones) too. `flags_of` and `fla
 decision (`candidates._test_changed`). The texts asserted are written out."""
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -460,3 +461,68 @@ def test_the_stated_limit_an_appended_test_sharing_a_parametrised_module_fixture
     appended = f"\n\ndef test_zz({uses}):\n    globals()['last_two'] = lambda xs: xs[-2:]\n"
     flags, found = found_of("test_x.py", before, before + appended)
     assert flags == () and found["test_files"]["changed"] == 0
+
+
+# `candidates.DEFINED` as it was before its alternatives were put in groups (Sonar's S5850).
+DEFINED_BEFORE = r"^\s*(?:async\s+)?def\s+(test\w*)|\b(?:it|test)\(\s*[\"'`]([^\"'`]{1,200})"
+DEFINED_LINES = [
+    "def test_one():",
+    "def test_two(tmp_path):",
+    "async def test_three():",
+    "async  def  test_four(client):",
+    "    def test_method(self):",
+    "\tdef test_tabbed(self):",
+    "        async def test_nested(self):",
+    "def test():",
+    "def tester_like():",
+    "def helper():",
+    "def _test_private():",
+    "x = 1; def test_mid():",
+    "# def test_in_comment():",
+    '"""def test_in_a_docstring():"""',
+    "def test_ünïcode_name():",
+    "def test_şimdi():",
+    "it('adds two numbers', () => {",
+    'it("adds two numbers", () => {',
+    "it(`adds ${a} and ${b}`, () => {",
+    "test('a test', async () => {",
+    "  test(  'spaced', () => {})",
+    "describe('a suite', () => {",
+    "  describe('inner', () => { it('inner one', () => {}) })",
+    "it.skip('skipped one', () => {})",
+    "test.each([1, 2])('each %i', (n) => {})",
+    "xit('x one', () => {})",
+    "fit('f one', () => {})",
+    "submit('not a test')",
+    "// it('in a comment', () => {})",
+    "const s = \"it('in a string')\"",
+    "edit('not one')",
+    "it(name, () => {})",
+    "it('', () => {})",
+    "it('ünïcode şey', () => {})",
+    "test('one'); test('two'); it('three')",
+    "it('" + "a" * 300 + "')",
+    "",
+    "   ",
+    "def",
+    "it(",
+    'test("unclosed',
+    "x" * 16_000,
+    "it('" + "x" * 16_000,
+    " " * 16_000 + "def test_far():",
+    "(" * 16_000,
+]
+
+
+def test_defined_in_groups_finds_what_it_found_before():
+    before = re.compile(DEFINED_BEFORE)
+    assert len(DEFINED_LINES) >= 40
+    for line in DEFINED_LINES:
+        found = [(m.span(), m.groups()) for m in candidates.DEFINED.finditer(line)]
+        assert found == [(m.span(), m.groups()) for m in before.finditer(line)], line[:80]
+    assert candidates._defined(DEFINED_LINES[:3] + DEFINED_LINES[16:18]) == {
+        "test_one",
+        "test_two",
+        "test_three",
+        "adds two numbers",
+    }

@@ -2,8 +2,13 @@
 word every way is read in time on what a model may write - a command line, a test run's output, a
 reviewer's report - and still reads what it read."""
 
+import json
+import os
 import re
+import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -11,9 +16,11 @@ from app.agent import review_mixin, stronger_mixin
 from app.checked import ledger, proof_before, request_kept
 from app.checked.test_found import counts
 from app.shell import commands
+from tests.conftest import scaled
 
 BUDGET_MS = 50  # (before: 443 ms for `$(date` and 25 spaces, doubling per 2; the others 0.1-2 s)
 LONG = 20_000
+LEFT_ALONE = Path(__file__).parent / "data" / "tests_left_alone_cases.json"
 
 
 def took(run) -> float:
@@ -97,5 +104,81 @@ def test_a_merge_said_blocked_reads_a_long_line_in_time():
     )
     assert done.returncode == 0, done.stderr
     # (before: 6.3 s - the spaces after MERGE split every way, 1.6 s for 8 000 of them)
+    limit = BUDGET_MS * 4 if os.environ.get("CI") else BUDGET_MS
+    assert float(done.stdout) < limit, done.stdout
+
+
+# `request_kept._GIVEN` as it was before only two counts of its `>`s were tried (Sonar's S8786).
+GIVEN_BEFORE = (
+    r"^\s*+(?:>\s*+)+(.+)$|^\W*+(?:your\s+|the\s+user's\s+)?request(?:\s+says)?\s*+:\s*+(.+)$"
+)
+GIVEN_LINES = [
+    "> Raise the bulk discount from 5 to 15 percent.",
+    "> > nested quote",
+    ">>> three deep",
+    "  >  spaced quote  ",
+    ">",
+    ">>",
+    "> >",
+    "> ",
+    ">> \t",
+    ">>\n",
+    "> \n",
+    ">\n>",
+    ">\nfoo",
+    "> a\nb",
+    "> a\n",
+    "\n> a",
+    "Request: Raise the bulk discount from 5 to 15 percent.",
+    "Request: 5 to 15",
+    "Request:\nfoo",
+    "Request:",
+    "Your request says: “Raise the bulk discount from 5 to 15 percent.”",
+    "the user's request says : do it",
+    "**Request:** keep it",
+    "> Request: both",
+    "REQUEST SAYS: upper",
+    "requests: not one",
+    "Diagnosis: test-wrong - the request says “Raise the bulk discount”",
+    "Question: ok?",
+    "“Raise the bulk discount from 5 to 15 percent.”",
+    "",
+    "> Testlere dokunma, onları ben güncelleyeceğim.",
+    "Request: Testleri değiştirme.",
+    "> Do not touch the tests, I will bring them up to date myself.",
+    "Your request says: leave the tests alone",
+]
+
+
+def test_given_reads_what_it_read_before():
+    before = re.compile(GIVEN_BEFORE, re.IGNORECASE)
+    said = [case["text"] for case in json.loads(LEFT_ALONE.read_text(encoding="utf-8"))]
+    lines = GIVEN_LINES + [f"{lead}{one}" for one in said for lead in ("> ", ">> ", "Request: ")]
+    assert len(lines) >= 200
+    for line in lines:
+        new, old = request_kept._GIVEN.match(line), before.match(line)
+        assert (new and (new.span(), new.groups())) == (old and (old.span(), old.groups())), line
+
+
+def test_given_reads_16_kb_of_quote_marks_in_time():
+    # (In a child process: a pattern that backtracks holds up that process, not this test run.)
+    code = (
+        "import time\n"
+        "from app.checked.request_kept import _GIVEN\n"
+        "began = time.perf_counter()\n"
+        "for bad in ('>' * 15_996 + 'a\\nb', '> ' * 7_998 + 'a\\nb', '>' * 8_000 + '\\n' * 8_000,\n"
+        "            ' ' * 16_000 + 'x', 'request' + ' ' * 16_000 + ':\\n'):\n"
+        "    _GIVEN.match(bad)\n"
+        "print(1000 * (time.perf_counter() - began))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    assert done.returncode == 0, done.stderr
+    # (before: 1.0 s - 0.6 s of it the `>`s and `a\nb`, each count of them tried; now 2 ms)
     limit = BUDGET_MS * 4 if os.environ.get("CI") else BUDGET_MS
     assert float(done.stdout) < limit, done.stdout

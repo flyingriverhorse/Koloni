@@ -143,7 +143,9 @@ LINES_SCANNED = 2000  # added lines looked at for orders, at most (a whole new f
 # shortcut: by these words alone, in the test files' added and removed lines - a test skipped
 # through a helper or a config is not seen; read a runner's own collection if that is met. (An
 # old file's test changed by added lines alone is `CHANGED_TEST`: `_test_changed`.)
-DEFINED = re.compile(r"^\s*(?:async\s+)?def\s+(test\w*)|\b(?:it|test)\(\s*[\"'`]([^\"'`]{1,200})")
+DEFINED = re.compile(
+    r"(?:^\s*(?:async\s+)?def\s+(test\w*))|(?:\b(?:it|test)\(\s*[\"'`]([^\"'`]{1,200}))"
+)
 SKIPS = re.compile(
     r"\b(?:skip|skipif|skipIf|skipTest|skipUnless|xfail|xit|xdescribe|xtest|todo"
     r"|importorskip|SkipTest)\b"

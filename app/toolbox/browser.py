@@ -503,9 +503,10 @@ SHOTS_KEPT = 7 * 24 * 3600
 _URL_JS = _tag("url") + "location.href"
 _TITLE_JS = _tag("title") + "document.title"
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
-_SCROLL_JS = _tag("scrolly") + (  # (at the wheel's frame: Chrome moves the window then, measured)
-    "new Promise(r => { requestAnimationFrame(() => r(String(scrollY))); setTimeout(() => r("
-    "scrollY + ' (no frame came in 0.5 s: it may still move)'), 500) })"
+_MOVED_JS = _tag("scrolly") + (  # (moved from %s, held a frame: on Linux it may land frames late)
+    "(f => new Promise(r => { let n = 0, l = f; const k = () => scrollY != f && scrollY == l ? "
+    "r(String(scrollY)) : n++ < 60 && (l = scrollY, requestAnimationFrame(k)); k(); setTimeout(() "
+    "=> r(scrollY + (n > 1 ? '' : ' (no frame came in 0.5 s: it may still move)')), 500) }))(%s)"
 )
 # Whether the page scrolls sideways - wider than its layout's width (a pixel of rounding
 # aside; at a phone's width the window zooms out to what is wider, so not the window's own).
@@ -906,9 +907,8 @@ SIGN_WORDS = re.compile(
     re.IGNORECASE,
 )
 FORM_HELD = (
-    "{url}: the page tried to send a form; it was not sent - a form goes only after "
-    "the user's yes: browser_click its submit button, or browser_key Enter in its "
-    "field, and they are asked"
+    "{url}: the page tried to send a form; it was not sent - a form goes only after the user's "
+    "yes: browser_click its submit button, or browser_key Enter in its field, and they are asked"
 )
 
 
@@ -1563,12 +1563,12 @@ class Browser:
     async def scroll(self, dy: float) -> str:
         """Scroll the window by `dy` pixels (up if negative); returns a line with the page's y."""
         # (A box inside the page may scroll where the window does not: `_HERE` would not see it.)
-        self.marked = ("", [])
+        self.marked, y = ("", []), json.dumps(await self._world(_tag("scrolly") + "scrollY"))
         await self._call(
             "Input.dispatchMouseEvent",
             {"type": "mouseWheel", "x": WIDTH / 2, "y": HEIGHT / 2, "deltaX": 0, "deltaY": dy},
         )
-        return f"scrolled {dy:+.0f}; the page is at y={await self._world(_SCROLL_JS, wait=True)}"
+        return f"scrolled {dy:+.0f}; the page is at y={await self._world(_MOVED_JS % y, wait=True)}"
 
     async def read(self) -> str:
         """The page's visible text, then an outline of its accessibility tree, within MAX_READ."""
