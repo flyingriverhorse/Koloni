@@ -12,7 +12,8 @@ the pick's sentence is the Judge's, and the chat is still at Full auto when the 
 else its readings are a recommendation on the card, as below Full auto. Anything else - the role
 off, no model, a limit reached, a time-out, a failure, an answer not read, level scores, two
 orders that disagree, the work changed after it was read - is a constant line on the card and the
-order's next rule (no pick). Not asked in an Evolve round whose tie cannot beat the work kept.
+order's next rule (no pick). Not asked in a measured Evolve round whose tie cannot beat the work
+kept (where the Judge scores the round, the work kept is read again in its request: below).
 
 Whom: the Judge role's own model where the user gave it one (its list, its model, its tier) and it
 can answer with every tool off now (`judge_choices`); else the judges' model (`judge_pick`:
@@ -29,6 +30,16 @@ it, fenced as data and never called the user's), each candidate's diff - cut whe
 asks (`candidates_judge.fitted`, from the catalogue's window of its model) - and KOLONİ's evidence
 line - never a name, a model, a score. Its sentence on the
 work picked is said as its words, quoted and masked as Decided for you shows a judge's.
+
+Evolve's scores (`by_judge`, the one rule: a round of an Evolve step none of whose candidates has a
+measure's number): the Judge is asked of each flagless candidate that passed - one alone too -, and
+from round 2 on the work kept rides in the same request(s) as one more letter, shuffled with them,
+every letter's change shown from the step's start (`remember`: the recipe's copy as its first round
+was seeded) - read with the same reader. Its readings are kept on the verdict (`read`, with the
+request's own id); its order and the no-card rules are the round's candidates' alone, as above - a
+lone candidate's pick is a card. `score` writes them on the row as the card is built: each row's
+score is the lower of its readings; the work kept's, of this request - only where it was shown
+whole. `candidates.beats` compares readings of one request alone.
 
 Later: the gate's own reading of a change (`candidates._lines`: the flags and the "+N −M" count)
 has the same blind spot - a line break a diff cannot show, a dropped character - for a score's
@@ -47,7 +58,7 @@ from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.agent.stronger_mixin import typed_of
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project
-from app.teams import candidates_judge, recipe_run
+from app.teams import candidates, candidates_judge, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
@@ -102,8 +113,9 @@ def kept(state: dict, agents: list[str]) -> dict | None:
 
 def ranks(verdict: dict | None, here: list[str], level: list[int]) -> tuple[list[int] | None, str]:
     """The Judge's ranks by position (`candidates.judged`) and KOLONİ's because with its numbers,
-    from a counted verdict; (None, "") from none."""
-    if not verdict or not verdict["first"] or not level:
+    from a counted verdict of two or more level candidates; (None, "") from none - one scored
+    alone (an Evolve round, `by_judge`) is no order of the Judge's."""
+    if not verdict or not verdict["first"] or len(level) < 2:
         return None, ""
     first, scores = verdict["first"], verdict["scores"]
     pairs = [(one[first], max(n for a, n in one.items() if a != first)) for one in scores]
@@ -164,14 +176,18 @@ def _digest(runner: "AgentRunner", agent: str) -> str:
 
 
 def fresh(runner: "AgentRunner", run_id: str, verdict: dict | None) -> dict | None:
-    """The verdict, where the work it put first is still what it read: the same change, read the
-    same way (`_digest`), gives the same digest; else one not counted (`CHANGED`). Read at the
-    card, before it may go on.
+    """The verdict, where the work it put first - every candidate it read, where its scores are the
+    round's (`by_judge`) - is still what it read: the same change, read the same way (`_digest`),
+    gives the same digest; else one not counted (`CHANGED`), with no scores. Read at the card,
+    before it may go on.
     shortcut: the copy is read on the event loop, the first's alone, at each card built (as
     `_recipe_moved` walks it); hand it to a thread if a large change is felt."""
-    if not verdict or not verdict["first"]:
+    if not verdict or not (verdict["first"] or verdict.get("read")):
         return verdict
-    if _digest(runner, verdict["first"]) == verdict.get("seen", {}).get(verdict["first"]):
+    # (Where its scores are the round's (`by_judge`), any of them may be picked: each read again.)
+    seen = verdict.get("seen", {})
+    who = list(seen) if verdict.get("read") else [verdict["first"]]
+    if all(_digest(runner, one) == seen.get(one) for one in who):
         return verdict
     return _record(verdict["who"], NOT_COUNTED.format(why=CHANGED), verdict.get("model", ""))
 
@@ -249,24 +265,126 @@ def _shown(change: Change) -> str | None:
     return unified_diff(change.before, change.after or "", change.path)[0] or None
 
 
-def _files(runner: "AgentRunner", run_id: str, agent: str) -> tuple[list, str]:
+def _files(
+    runner: "AgentRunner", run_id: str, agent: str, base: dict | None = None
+) -> tuple[list, str]:
     """A candidate's changed files as the Judge is shown them (`_shown`; KOLONİ's read caps:
     `_changes_of`), and the digest of their bytes (`_digest`) - taken first, so a change made
-    while they are read shows as one at the card (`fresh`). Blocking: in a thread."""
+    while they are read shows as one at the card (`fresh`). Its change since its seed, or since
+    `base` (`remember`: the recipe's copy as the step's first round started - from round 2 on,
+    every letter's change is from there, the work kept's too: one base, the same reader).
+    Blocking: in a thread."""
     copy, seeded = runner._copies.get(agent), runner._seeded.get(agent)
     if copy is None or seeded is None:
         return [], ""
     digest = _digest(runner, agent)
-    moved = copy.moved_since(seeded[0])
-    changes = runner._changes_of(run_id, copy, seeded[0], moved)
+    since = seeded[0] if base is None else base
+    changes = runner._changes_of(run_id, copy, since, copy.moved_since(since))
     return [(one.path, _shown(one)) for one in changes], digest
 
 
+def _kept_files(runner: "AgentRunner", run_id: str, base: dict) -> list | None:
+    """The work kept as the Judge is shown it (`_files`' reader): what the recipe's copy holds
+    against `base`; None: no recipe's copy. Blocking: in a thread."""
+    recipe = runner._copies.get(runner._recipe_copy.get(run_id, ""))
+    if recipe is None:
+        return None
+    changes = runner._changes_of(run_id, recipe, base, recipe.moved_since(base))
+    return [(one.path, _shown(one)) for one in changes]
+
+
+def remember(runner: "AgentRunner", run_id: str, state: dict, here: list[str]) -> None:
+    """An Evolve step's base (`_files`): the recipe's copy as its candidates were seeded, kept at
+    each card of a round with no work kept yet - the first, or one after Ask for changes."""
+    if not recipe_run.goes_round(state) or state.get("kept_best", {}).get(state["at"]):
+        return
+    seed = next((runner._seeded[one][1] for one in here if one in runner._seeded), None)
+    if seed is not None:
+        runner.__dict__.setdefault("_evolve_base", {}).setdefault(run_id, {})[state["at"]] = seed
+
+
+def forget(runner: "AgentRunner", run_id: str) -> None:
+    """The turn's bases let go with it (`_forget_turn`)."""
+    runner.__dict__.get("_evolve_base", {}).pop(run_id, None)
+
+
+def by_judge(state: dict, agents: list[str]) -> bool:
+    """Measure or Judge - the one rule: a round of an Evolve step (its part loops to itself) is
+    scored by the Judge where none of its candidates (`agents`) has a measure's number - no measure
+    command, or none that gave one; a round with any such number is the measure's, the Judge
+    there only breaking a tie (`candidates.tied`). Read from each row's own measure (`_base`)."""
+    rows = state.get("scores", {})
+    return recipe_run.goes_round(state) and all(
+        _base(rows.get(one) or {}).get("score") is None for one in agents
+    )
+
+
+def _base(row: dict) -> dict:
+    """A score row as its measure left it, before the Judge's score was written on it (`score`)."""
+    return row.get("measured", row)
+
+
+def base_of(state: dict, agent: str) -> dict:
+    """`agent`'s score row as its measure left it (`_base`); {}: none."""
+    return _base(state.get("scores", {}).get(agent) or {})
+
+
+def _judged(base: dict, read: dict | None, agent: str) -> dict:
+    """`base` with the Judge's score of `agent` in that request, where it has one: the lower of its
+    readings (so a target is reached only where each reading reaches it), its words and what it
+    found missing, the readings and the request they are of (`candidates.beats`)."""
+    if read is None or agent not in read["scores"]:
+        return base
+    readings = read["scores"][agent]
+    return {
+        **base,
+        "score": min(readings),
+        "why": None,
+        "by": recipe_run.JUDGE,
+        "line": read["why"].get(agent) or None,
+        "tail": read["misses"].get(agent, []),
+        "readings": readings,
+        "asked": read["asked"],
+        "measured": base,
+    }
+
+
+def score(state: dict, here: list[str], verdict: dict | None, scorable: bool) -> None:
+    """The Judge's scores of an Evolve round (`by_judge`) written on the row, as the card is built
+    - again at each build, from the measure's rows (`_base`), so a verdict let go (`fresh`) leaves
+    none: each candidate's row, and the work kept's (`kept_best`) with its score in the same
+    request - only where it was shown whole (`partial`): else it keeps its earlier one, which no
+    score of this request beats (`candidates.beats`). `scorable`: some candidate was the Judge's to
+    score - where none got a score, the round is said unscored (`state["unscored"]`: the step goes
+    no further round, `recipe_run.goes_again`)."""
+    read = (verdict or {}).get("read")
+    rows, at = state.setdefault("scores", {}), state["at"]
+    for agent in here:
+        if agent in rows:
+            rows[agent] = _judged(_base(rows[agent]), read, agent)
+    tops = state.get("kept_best", {})
+    if tops.get(at):
+        whole = read is not None and tops[at]["agent"] not in (verdict or {}).get("partial", ())
+        tops[at] = _judged(_base(tops[at]), read if whole else None, tops[at]["agent"])
+    if scorable and read is None:
+        state["unscored"] = at
+    else:
+        state.pop("unscored", None)
+
+
 async def _verdict(
-    runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str]], full: bool
+    runner: "AgentRunner",
+    ctx: "Ctx",
+    shown: list[tuple[str, str]],
+    full: bool,
+    scoring: tuple[tuple[str, str] | None, dict | None] | None = None,
 ) -> dict:
     """The Judge asked of the tied candidates (`shown`: each one's agent and KOLONİ's line of its
-    evidence) - once, or at Full auto twice -, as a verdict to keep."""
+    evidence) - once, or at Full auto twice -, as a verdict to keep. `scoring`: the round's scores
+    are the Judge's (`by_judge`) - the work kept (its agent and evidence line; None: none yet) and
+    the step's base (`remember`): the work kept rides in the same request(s) as one more letter,
+    shuffled with the others, and the verdict keeps every reading (`read`); its order and its
+    count are of the round's candidates alone."""
     agents = [agent for agent, _line in shown]
     with runner._factory() as session:
         judge = judge_role(session)
@@ -284,12 +402,22 @@ async def _verdict(
         guidance = judge.instructions
         window = runner._catalogued_window(session, asking, asking.model_name)
     model = f"{asking.provider} · {asking.model_name}"
-    read = {agent: await asyncio.to_thread(_files, runner, ctx.run_id, agent) for agent in agents}
+    work, base = scoring or (None, None)
+    read = {
+        agent: await asyncio.to_thread(_files, runner, ctx.run_id, agent, base) for agent in agents
+    }
     files = {agent: one for agent, (one, _digest) in read.items()}
     each = [
         candidates_judge.Shown(agent, files[agent], (line.split("; ") if line else ()))
         for agent, line in shown
     ]
+    held = (
+        None
+        if work is None or base is None
+        else await asyncio.to_thread(_kept_files, runner, ctx.run_id, base)
+    )
+    if work is not None and held is not None:
+        each.append(candidates_judge.Shown(work[0], held, work[1].split("; ") if work[1] else ()))
     chars = candidates_judge.fitted(len(each), window)
     seed = secrets.randbelow(2**31)  # (one a round: the second order is the first backwards)
     readings: list[Judged] = []
@@ -313,11 +441,37 @@ async def _verdict(
         if got is None:
             return _record(agents, NOT_COUNTED.format(why=failed or UNREAD), model)
         readings.append(got)
-    return _counted(agents, readings, model) | {
+    mine = [Judged({one: got.scores[one] for one in agents}, got.why, {}) for got in readings]
+    # (The work kept not shown - no base, no copy to read: not shown whole.)
+    unshown = {work[0]} if work is not None and held is None else set()
+    verdict = _counted(agents, mine, model) | {
         "seen": {agent: digest for agent, (_files, digest) in read.items()},
-        "partial": sorted(seen.partial),
+        "partial": sorted(seen.partial | unshown),
         "noted": seen.noted,
     }
+    if scoring is not None:  # (every reading, the work kept's too, by agent: `score`)
+        verdict["read"] = {
+            "asked": secrets.token_hex(8),  # (this request's: `candidates.beats`)
+            "scores": {who: [got.scores[who] for got in readings] for who in readings[0].scores},
+            "why": dict(readings[0].why),
+            "misses": {who: list(lacks) for who, lacks in readings[0].misses.items()},
+            "kept": work and work[0],
+        }
+    return verdict
+
+
+def _scoring(runner: "AgentRunner", state: dict, found: tuple[str, ...]) -> tuple | None:
+    """What `_verdict` takes where the round's scores are the Judge's (`by_judge`): the work kept
+    - its agent and KOLONİ's line of its evidence, of the same form as a candidate's - and the
+    step's base; None: the measure's round."""
+    if not by_judge(state, list(found[1:])):
+        return None
+    top = state.get("kept_best", {}).get(state["at"])
+    if not top:
+        return None, None
+    row = _base(state.get("scores", {}).get(top["agent"]) or {})
+    base = runner.__dict__.get("_evolve_base", {}).get(found[0], {}).get(state["at"])
+    return (top["agent"], candidates.said(row.get("evidence"))), base
 
 
 async def now(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:
@@ -339,7 +493,7 @@ async def now(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:
             if held is None or held[1] != key or kept(held[0], agents) is not None:
                 return
             try:
-                verdict = await _verdict(runner, ctx, shown, full)
+                verdict = await _verdict(runner, ctx, shown, full, _scoring(runner, held[0], found))
             except asyncio.CancelledError:
                 raise
             except Exception:

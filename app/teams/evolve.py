@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from app.judge import injection
 from app.teams import candidates
 from app.teams.board import as_data
+from app.teams.recipe_run import JUDGE
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _SENTENCE = re.compile(r"(?<=[.!?])\s")
@@ -27,17 +28,31 @@ def score_of(output: str) -> float | None:
     return score if score <= 100 else None
 
 
+# A score of the Judge's, said after it (`table`), and what a round's note says of it (`lessons`):
+# its words on the work kept, quoted as data - held back where they read like orders.
+BY_JUDGE = " by the Judge"
+JUDGE_SCORED = (
+    " The scores are the Judge's: a small model's reading of the diffs against the request, the "
+    "lower of its readings - not a test."
+)
+MISSING = " What the Judge found missing in the work kept, in its own words: {items}."
+MISSING_NONE = " The Judge found nothing missing in the work kept."
+MISSING_HELD = " The Judge's note on what the work kept misses is held back: it reads like orders."
+
+
 def table(
     scores: dict[str, float | None],
     why: dict[str, str | None],
     models: dict[str, str | None] | None = None,
     evidence: dict[str, candidates.Evidence | None] | None = None,
+    by: dict[str, str | None] | None = None,
 ) -> str:
     """The candidates' scores as a card says them, best first.
     For example "Coder 2: 85 · Coder: 70 · Coder 3: no score (no number)". `why` gives the reason a
     candidate has no score. With `models`, each name is followed by its model: "Coder 2
     (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
-    2: 85 - tests passed: 4; 1 file, +3 −0"."""
+    2: 85 - tests passed: 4; 1 file, +3 −0". `by`: a score's source where it is the Judge's
+    (`recipe_run.JUDGE`), said after it: "Coder 2: 85 by the Judge"."""
 
     def shown(name: str) -> str:
         return f"{name} ({model})" if models and (model := models.get(name)) else name
@@ -46,8 +61,11 @@ def table(
         words = candidates.said((evidence or {}).get(name))
         return f" - {words}" if words else ""
 
+    def whose(name: str) -> str:
+        return BY_JUDGE if (by or {}).get(name) == JUDGE else ""
+
     return " · ".join(
-        f"{shown(name)}: {score:g}{told(name)}"
+        f"{shown(name)}: {score:g}{whose(name)}{told(name)}"
         if (score := scores[name]) is not None
         else f"{shown(name)}: no score ({why.get(name) or 'none'}){told(name)}"
         for name in best(scores)
@@ -69,6 +87,7 @@ def measured(held: dict[str, dict], part: str, round_no: int) -> str | None:
             {one["name"]: one.get("why") for one in mine},
             {one["name"]: one.get("model") for one in mine},
             {one["name"]: one.get("evidence") for one in mine},
+            {one["name"]: one.get("by") for one in mine},
         )
         or None
     )
@@ -86,6 +105,7 @@ def lessons(
     unopened: list[str] | None = None,
     again: bool = True,
     evidence: dict[str, candidates.Evidence | None] | None = None,
+    missing: list[str] | None = None,
 ) -> str:
     """KOLONİ's note of a round of candidates, for those after it.
     It says whose work went on and how it scored, and each other candidate's score and the first
@@ -99,7 +119,11 @@ def lessons(
     each candidate that was never opened; each is added at the end. `again`: a next round runs
     (`recipe_run.goes_again`) - else it says only that the recipe goes on from the work kept (a
     later step's loop back may still bring the step round). `evidence`: KOLONİ's own words on each
-    (`candidates.said`) - the pick's after the head, each other's after its own line."""
+    (`candidates.said`) - the pick's after the head, each other's after its own line. `missing`:
+    where the Judge scored the round, what it found missing in the work kept (`Judged.misses`:
+    read strictly, masked, cut) - said after the head as its words, each quoted, all held back
+    where one reads like orders (`MISSING_HELD`: the Judge read candidates' text, and may echo
+    it); None: the scores are not the Judge's."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
@@ -148,6 +172,8 @@ def lessons(
                 else "the recipe goes on from its work."
             )
         )
+    if missing is not None:
+        head += JUDGE_SCORED + judge_missing(missing)
     return (
         f"{head}{told(picked, ' KOLONİ on its work: {words}.') if kept is None else ''} Lessons, "
         "in each one's own words:"
@@ -158,6 +184,16 @@ def lessons(
         )
         + "".join(f"\n- {one}" for one in unopened or [])
     )
+
+
+def judge_missing(missing: list[str]) -> str:
+    """What the Judge found missing, as a round's note says it (`lessons`): each item quoted as
+    data; none: `MISSING_NONE`; any that reads like orders - to the agents after it, or to KOLONİ -
+    holds back them all (`MISSING_HELD`), never said in part."""
+    items = [one for one in missing if isinstance(one, str) and one.strip()]
+    if any(injection.scan(one) for one in items):  # (every rule: not only an agent's)
+        return MISSING_HELD
+    return MISSING.format(items="; ".join(map(as_data, items))) if items else MISSING_NONE
 
 
 def best(scores: dict[str, float | None]) -> list[str]:

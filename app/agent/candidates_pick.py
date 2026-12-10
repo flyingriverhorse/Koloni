@@ -29,6 +29,15 @@ PICK_CARD = "{team}: {step}: {table}. {pick}Which candidate's work goes on?"
 JUDGE_DUE = "(the Judge first)"  # (the card's one option while the Judge is due: `_step_over`)
 # The best is kept - a later round's pick goes on only where it beats it.
 BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one picked scores higher."
+# Where the Judge scored the round (`candidates_judged.by_judge`): what its numbers are.
+JUDGE_TWICE = (
+    "The scores are the Judge's - a small model's reading of the diffs against the request, not "
+    "a test: the lower of its two readings."
+)
+JUDGE_ONCE = (
+    "The scores are the Judge's - a small model's reading of the diffs against the request, not "
+    "a test: one reading, a recommendation."
+)
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
 # `state["picked"]` where the step goes on with none of the round picked (`advance` reads it).
 NO_PICK = "(none passed)"
@@ -98,25 +107,21 @@ def card(
         if agent not in shown:
             shown[agent] = candidates.shown_name(runner._name_of(agent), len(shown), (NOTHING_IN,))
     names = {agent: shown[agent] for agent in here}
-    held = {names[a]: state.get("scores", {}).get(a) or {} for a in here}
-    scores = {name: one.get("score") for name, one in held.items()}
-    why = {name: one.get("why") for name, one in held.items()}
-    models = {name: one.get("model") for name, one in held.items()}
-    evidence = {name: one.get("evidence") for name, one in held.items()}
+    # (The gate and the order read each one's measure alone - never the Judge's score
+    # (`candidates_judged.score`): no pick goes on with no card by it but on the Judge's terms.)
+    own = {a: judged.base_of(state, a) for a in here}
     cands = [
         candidates.Candidate(
-            name,
+            names[a],
             bool((e := recipe_run.entry_of(state, a)) and e["ok"]),
-            scores[name],
-            evidence[name],
+            own[a].get("score"),
+            own[a].get("evidence"),
         )
-        for a, name in names.items()
+        for a in here
     ]
+    judged.remember(runner, run_id, state, here)
     moved = _recipe_moved(runner, run_id, here)
-    level = [] if moved else candidates.tied(cands)  # (whom the Judge orders: `candidates_judged`)
-    top = state.get("kept_best", {}).get(state["at"])
-    if level and top is not None and not candidates.beats(cands[level[0]].score, top):
-        level = []  # (an Evolve round whose tie cannot beat the work kept: nothing to ask)
+    scoring, flagless, level = _whom(state, here, cands, moved)
     verdict = judged.fresh(runner, run_id, judged.kept(state, [here[at] for at in level]))
     if level and verdict is None:  # (before anything is kept for the card: it is built again)
         lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
@@ -126,6 +131,14 @@ def card(
             full,
         )
         return "", [JUDGE_DUE]
+    if scoring:  # (the Judge's scores on the row - or none, again at each build)
+        judged.score(state, here, verdict, bool(flagless))
+    top = state.get("kept_best", {}).get(state["at"])
+    held = {names[a]: state.get("scores", {}).get(a) or {} for a in here}
+    scores = {name: one.get("score") for name, one in held.items()}
+    why = {name: one.get("why") for name, one in held.items()}
+    models = {name: one.get("model") for name, one in held.items()}
+    evidence = {name: one.get("evidence") for name, one in held.items()}
     ranks, because = judged.ranks(verdict, here, level)
     ranked, chosen = candidates.order(cands, ranks), candidates.pick(cands, ranks, because)
     # (The Judge's words after KOLONİ's pick: its own sentence, quoted - or why it was not had.)
@@ -135,20 +148,32 @@ def card(
     if recipe_run.all_candidates(state, step):
         unopened = []  # (refused before the step filled, then asked again: no candidate lost)
     round_no = state["rounds"].get(state["at"], 0) + 1
-    runner._round_scores[run_id] = (scores, why, round_no, state["recipe"], top, models, unopened)
+    # (For `_pick`: the scores and why each has none, by name - KOLONİ's round note -, the round,
+    # the recipe, the work kept a pick has to beat, each one's model and score row (`beats`), and
+    # those not opened.)
+    runner._round_scores[run_id] = (
+        scores,
+        why,
+        round_no,
+        state["recipe"],
+        top,
+        models,
+        held,
+        unopened,
+    )
     lines = [*unopened, *candidates.outs(cands)]
+    by = {name: one.get("by") for name, one in held.items()}
     text = PICK_CARD.format(
         team=team,
         step=step.name,
-        table=evolve.table(scores, why, models, evidence)
+        table=evolve.table(scores, why, models, evidence, by)
         + "".join(f". {one.rstrip('.')}" for one in lines),
         pick=f"{chosen[1]}. {words + ' ' if words else ''}" if chosen else NONE_PASSED,
     )
-    if top is not None:  # (a pick that does not beat it is not taken - said here)
-        text += " " + BEST_SO_FAR.format(
-            score="no score" if top["score"] is None else f"{top['score']:g}", name=top["name"]
-        )
-    unmeasured = recipe_run.NO_MEASURE in why.values()
+    text += _kept_said(top, held)
+    unmeasured = (
+        state.get("unscored") == state["at"] if scoring else recipe_run.NO_MEASURE in why.values()
+    )
     if unmeasured and recipe_run.goes_round(state):
         text += " " + recipe_run.ONE_ROUND
     if moved:  # (never with no card: what changed it is no candidate's the pick vouches for)
@@ -172,6 +197,35 @@ def card(
     return text, [won, *(cands[at].name for at in ranked if at != chosen[0]), "Stop"]
 
 
+def _whom(
+    state: dict, here: list[str], cands: list[candidates.Candidate], moved: list[str]
+) -> tuple[bool, list[int], list[int]]:
+    """Whom the Judge is shown (`candidates_judged`), by position: where it scores the round
+    (`by_judge`), each flagless one that passed - one alone too -; else those level before its
+    rule (`candidates.tied`), unless their score cannot beat the work kept. None where the
+    recipe's copy moved. With whether it scores the round, and the flagless that passed."""
+    scoring = judged.by_judge(state, here)
+    flagless = [at for at in candidates.order(cands) if candidates.flagless(cands[at])]
+    level = [] if moved else flagless if scoring else candidates.tied(cands)
+    top = state.get("kept_best", {}).get(state["at"])
+    if level and not scoring and top and not candidates.beats(cands[level[0]].score, top):
+        level = []  # (a measured round whose tie cannot beat the work kept: nothing to ask)
+    return scoring, flagless, level
+
+
+def _kept_said(top: dict | None, held: dict[str, dict]) -> str:
+    """What the card says of the work kept (`BEST_SO_FAR`: a pick that does not beat it is not
+    taken) and of the Judge's scores where they are the round's; "" for neither."""
+    said = ""
+    if top is not None:
+        score = "no score" if top["score"] is None else f"{top['score']:g}"
+        whose = evolve.BY_JUDGE if top.get("by") == recipe_run.JUDGE else ""
+        said += " " + BEST_SO_FAR.format(score=score + whose, name=top["name"])
+    if readings := next((one["readings"] for one in held.values() if "readings" in one), None):
+        said += " " + (JUDGE_TWICE if len(readings) == 2 else JUDGE_ONCE)
+    return said
+
+
 def _none_passed(
     runner: "AgentRunner",
     run_id: str,
@@ -193,6 +247,8 @@ def _none_passed(
     done = [a for a, one in zip(here, cands, strict=True) if one.finished]
     if top is not None or (not unmeasured and recipe_run.goes_again(state, {})):
         state["picked"] = top["agent"] if top else NO_PICK
+        if top is not None:
+            candidates.no_better(state)  # (nothing beat it: `recipe_run.FLAT_ROUNDS`)
         state.pop("unopened", None)  # (said: the next round's are its own)
         n, recipe = state["rounds"].get(state["at"], 0) + 1, state["recipe"]
         note = ROUND_NOTE.format(head=evolve.ROUND_RESULT, n=n, recipe=recipe, outs=outs)

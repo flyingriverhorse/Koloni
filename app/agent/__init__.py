@@ -1473,10 +1473,10 @@ class AgentRunner(
         self._candidates: set[str] = set()
         self._scored: dict[str, dict] = {}
         self._pick_names: dict[str, dict[str, str]] = {}
-        # ... and its scores and why each has none, by name: KOLONİ's round note (`_pick`); and
-        # the work kept from a round before, which a pick has to beat; and each one's
-        # model; and those not opened.
-        self._round_scores: dict[str, tuple[dict, dict, int, str, dict | None, dict, list]] = {}
+        # ... and its round, as `_pick` reads it (`candidates_pick.card` says what it holds).
+        self._round_scores: dict[
+            str, tuple[dict, dict, int, str, dict | None, dict, dict, list]
+        ] = {}
         # ... and each candidate's copy and the recipe's, as they were once it was seeded: what
         # the winner changed, and what the recipe's copy changed meanwhile (`_pick`).
         self._seeded: dict[str, tuple[dict, dict]] = {}
