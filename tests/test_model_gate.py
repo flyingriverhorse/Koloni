@@ -6,12 +6,12 @@ no model at all, so it ran on the CLI's own default - a model off the list, pick
 
 import pytest
 
-from app.agent.model_gate import listed_as, on_list
+from app.agent.model_gate import listed_as, on_list, reported_off
 from app.config import load_settings
 from app.db.models import Agent, Provider
 from app.llm.model_client import ModelUnavailable, StepResult
 from app.main import create_app
-from app.teams.team import Entry
+from app.teams.team import Entry, guide
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -181,8 +181,8 @@ def opened(snap, run):
     [
         # a tier: the list's model of that tier
         ({"tier": "fast", "why": "A small change."}, LISTED, "tiny"),
-        # the provider named, no model: the CLI's own default is no model of the list - the
-        # list's of the role's tier is taken (before: the CLI was started with none) ...
+        # the provider named, no model: the list's model of the role's tier (as before this
+        # gate: the Coder's tier gives Brook's "mid" anyway, so naming Brook is no choice) ...
         ({"provider": "Brook", "why": "The quick one."}, WITH_BALANCED, "mid"),
         # ... and where the list has none of that tier, it is not opened
         ({"provider": "Brook", "why": "The quick one."}, LISTED, None),
@@ -339,9 +339,11 @@ def test_on_list():
     assert not on_list(listed, None)  # the CLI's own default
     assert not on_list(brook_row([{"name": "tiny", "enabled": False}]), "tiny")  # switched off
     assert on_list(brook_row([]), None) and on_list(brook_row(None), "anything")  # no list
-    # the provider's Default model the user set: as the team guide offers it, unless a row closes it
-    assert on_list(brook_row(LISTED, default_model="base"), "base")
+    # the provider's Default model: on the list only as a row of it agents may use
+    assert not on_list(brook_row(LISTED, default_model="base"), "base")
     assert not on_list(brook_row(LISTED, default_model="huge"), "huge")
+    assert on_list(brook_row(LISTED, default_model="tiny"), "tiny")
+    assert not on_list(brook_row(LISTED, kind="openai_compat"), None)  # a server's own first
 
 
 @pytest.mark.parametrize(
@@ -363,3 +365,230 @@ def test_on_list():
 def test_the_listed_name_an_earlier_agent_asks_for_again(model, model_from, listed, expected):
     entry = Entry("b", "Brook", "Claude Code", "x", None, tuple((n, None) for n in listed), None)
     assert listed_as(entry, model, model_from) == expected
+
+
+# --- fail closed: no Default, no part match, no carried tier that has nothing -------------------
+
+PLAIN = step(call("spawn_agent", {"role": "Coder", "task": OLD_TASK}, "s1"))
+NAMED = spawn_with({"provider": "Brook", "why": "The quick one."})
+FULL = [*WITH_BALANCED[:1], WITH_BALANCED[2], {"name": "huge", "tier": "strongest"}]
+
+
+def ids(client):
+    coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
+    pid = next(p["id"] for p in client.get("/api/providers").json() if p["name"] == "Brook")
+    return coder, pid
+
+
+def on_provider(client, **more):
+    """The Coder role set to Brook (`more`: its model, its list)."""
+    coder, pid = ids(client)
+    patched = client.patch(f"/api/roles/{coder['id']}", json={"provider_id": pid, **more})
+    assert patched.status_code == 200, patched.text
+
+
+@pytest.mark.parametrize(
+    "how,expected",
+    [
+        ("named_provider", None),  # "needs a model named": "vast" is no model of the list
+        ("named_default", None),  # "has no model named vast"
+        ("role_on_provider", ("Brook", "mid")),  # the tier's listed model, not the Default
+    ],
+)
+def test_a_default_model_with_no_row_is_not_on_the_list(brook, wait_run, how, expected):
+    """The provider's Default model "vast" is no row of its list: it is not one for agents (before,
+    each of these opened on "vast")."""
+    lead = {
+        "named_provider": NAMED,
+        "named_default": spawn_with({"provider": "Brook", "model": "vast", "why": "x."}),
+        "role_on_provider": PLAIN,
+    }[how]
+    client, cid, started = brook(
+        [lead, text("done")], [text("ON-BROOK")], WITH_BALANCED, default_model="vast"
+    )
+    if how == "role_on_provider":
+        on_provider(client)
+    snap, run = turn(client, wait_run, cid, FIRST)
+    coders, status, said = opened(snap, run)
+    if expected is None:
+        assert not coders and status == "failed" and "Brook" in said, said
+        assert not brook.cli.calls_of.get("Coder")  # nothing ran on it
+    else:
+        assert brook.opened == [expected], (brook.opened, said)
+
+
+def test_going_on_with_an_unmatched_reported_name_is_not_the_default(brook, wait_run):
+    """Turn 1 picks "tiny"; its CLI reported a name no row holds. Turn 2 goes on where its role
+    runs today, the balanced "mid" - not on the Default "vast", which has no row (before: "vast")."""
+    said = StepResult(OLD_WORDS, [], 5, 3, model="zzz-9")
+    picked = spawn_with({"provider": "Brook", "model": "tiny", "why": "It is the quick one."})
+    client, cid, started = brook(
+        [picked, text("made"), GO_ON, text("done")],
+        [said, text("ON-BROOK went on")],
+        WITH_BALANCED,
+        default_model="vast",
+    )
+    snap, first = turn(client, wait_run, cid, FIRST)
+    (old,) = [a for a in agents_of(snap, first["id"]) if a["name"] == "Coder"]
+    assert "Asked for tiny; Brook reported running on zzz-9." in (old["effort_note"] or "")
+    brook.opened.clear()
+    turn(client, wait_run, cid, SECOND)
+    assert brook.opened == [("Brook", "mid")], brook.opened
+
+
+API = {"kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"}
+
+
+@pytest.mark.parametrize(
+    "how,models,expected",
+    [
+        ("named_provider", LISTED, None),  # no balanced model listed: refused
+        ("role_on_provider", LISTED, None),
+        ("role_on_provider", WITH_BALANCED, ("Brook", "mid")),
+    ],
+)
+def test_an_api_provider_with_a_list_is_never_started_with_no_model(
+    brook, wait_run, how, models, expected
+):
+    """An API provider with a list and no Default: no model is the server's own first one, which
+    is no model of the list (before: opened with none)."""
+    lead = NAMED if how == "named_provider" else PLAIN
+    client, cid, started = brook([lead, text("done")], [text("ON-BROOK")], models, **API)
+    if how == "role_on_provider":
+        on_provider(client)
+    snap, run = turn(client, wait_run, cid, FIRST)
+    coders, status, said = opened(snap, run)
+    if expected is None:
+        assert not coders and status == "failed" and "Brook" in said, said
+        assert not brook.cli.calls_of.get("Coder")  # nothing ran on it
+    else:
+        assert brook.opened == [expected], (brook.opened, said)
+
+
+def test_a_carried_tier_with_nothing_listed_is_not_the_conversations_model(brook, wait_run):
+    """Turn 1 on the strongest tier ("huge"); the user closes "huge" to agents; turn 2 goes on as
+    a fresh agent of its role would: the balanced "mid" - not the conversation's Local (before)."""
+    said = StepResult(OLD_WORDS, [], 5, 3, model="huge")
+    hard = spawn_with({"tier": "strongest", "why": "A hard one."})
+    client, cid, started = brook(
+        [hard, text("made"), GO_ON, text("done")], [said, text("ON-BROOK went on")], FULL
+    )
+    turn(client, wait_run, cid, FIRST)
+    assert brook.opened == [("Brook", "huge")]
+    _coder, pid = ids(client)
+    narrowed = [*FULL[:2], {**FULL[2], "agents": False}]
+    assert client.patch(f"/api/providers/{pid}", json={"models": narrowed}).status_code == 200
+    brook.opened.clear()
+    turn(client, wait_run, cid, SECOND)
+    assert brook.opened == [("Brook", "mid")], brook.opened
+
+
+def test_a_part_match_does_not_go_on_with_a_dearer_model(brook, wait_run):
+    """Turn 1 on "gpt-6-mini" (fast), reported dated; the user drops its row. "gpt-6" is in the
+    name but is another, dearer model: not gone on with (before: it was)."""
+    both = [{"name": "gpt-6", "tier": "strongest"}, {"name": "gpt-6-mini", "tier": "fast"}]
+    said = StepResult(OLD_WORDS, [], 5, 3, model="gpt-6-mini-2026-10-01")
+    client, cid, started = brook(
+        [TIERED, text("made"), GO_ON, text("done")], [said, text("ON-BROOK went on")], both
+    )
+    turn(client, wait_run, cid, FIRST)
+    _coder, pid = ids(client)
+    assert client.patch(f"/api/providers/{pid}", json={"models": both[:1]}).status_code == 200
+    brook.opened.clear()
+    turn(client, wait_run, cid, SECOND)
+    assert ("Brook", "gpt-6") not in brook.opened, brook.opened
+
+
+@pytest.mark.parametrize(
+    "model,listed,expected",
+    [
+        ("gpt-6-mini-2026-10-01", ("gpt-6",), None),  # another model whose name holds it
+        ("gpt-6-pro", ("gpt-6",), None),
+        ("claude-opus-5-5-fast", ("opus",), None),
+        ("claude-haiku-4-5-20251001", ("haiku",), "haiku"),  # a version and a date after it
+        ("gpt-6-2026-01-01", ("gpt-6",), "gpt-6"),
+    ],
+)
+def test_a_longer_name_stands_for_a_listed_one_only_with_a_version_after_it(
+    model, listed, expected
+):
+    entry = Entry("b", "Brook", "Claude Code", "x", None, tuple((n, None) for n in listed), None)
+    assert listed_as(entry, model, None) == expected
+
+
+def test_a_reported_model_closed_to_agents_is_said():
+    """Asked for "gpt-6", the CLI reported "gpt-6-pro" - a row with agents off: said (before: not,
+    "gpt-6" being in its name)."""
+    rows = [{"name": "gpt-6"}, {"name": "gpt-6-pro", "agents": False}]
+    said = reported_off(brook_row(rows), "gpt-6", "gpt-6-pro")
+    assert said == "Asked for gpt-6; Brook reported running on gpt-6-pro."
+    assert reported_off(brook_row(rows), "gpt-6", "gpt-6-2026-01-01") is None
+
+
+def test_the_table_of_who_uses_what_says_what_the_gate_refuses(brook, wait_run):
+    """The role's own model "huge" is closed to agents: the table says why it cannot run, as the
+    spawn refuses it (before: null there)."""
+    client, cid, started = brook([PLAIN, text("done")], [text("ON-BROOK")])
+    on_provider(client, model_id="huge")
+    table = client.get("/api/roles/models", params={"conversation_id": cid}).json()
+    (row,) = [one for one in table if one["role"] == "Coder"]
+    assert row["cannot_run"] and '"huge"' in row["cannot_run"], row
+    snap, run = turn(client, wait_run, cid, FIRST)
+    _coders, status, said = opened(snap, run)
+    assert status == "failed" and row["cannot_run"].split(" Tick")[0] in said, (row, said)
+
+
+def test_a_roles_list_passes_over_a_model_off_the_list(brook, wait_run):
+    """The role's list: "vast" (no row) first, then "tiny": it runs on "tiny" (before: refused
+    whole, for "vast")."""
+    client, cid, started = brook([PLAIN, text("done")], [text("ON-BROOK")])
+    _coder, pid = ids(client)
+    on_provider(
+        client,
+        provider_id=None,
+        models=[{"provider_id": pid, "model_id": m} for m in ("vast", "tiny")],
+    )
+    snap, run = turn(client, wait_run, cid, FIRST)
+    assert brook.opened == [("Brook", "tiny")], (brook.opened, opened(snap, run))
+
+
+@pytest.mark.parametrize(
+    "models,lead,own,says,not_says",
+    [
+        # a row agents may use, with no tier: the remedy is a tier, not the tick
+        ([{"name": "tiny"}], NAMED, None, "balanced tier", '"Agents may use"'),
+        # a model with no row: it is not on the list
+        (LISTED, PLAIN, "vast", "not on its list", "Tick"),
+        # a row with agents off: the tick
+        (LISTED, PLAIN, "huge", 'Tick "Agents may use"', "not on its list"),
+    ],
+)
+def test_a_refusal_says_the_true_remedy(brook, wait_run, models, lead, own, says, not_says):
+    client, cid, started = brook([lead, text("done")], [text("ON-BROOK")], models)
+    if own:
+        on_provider(client, model_id=own)
+    snap, run = turn(client, wait_run, cid, FIRST)
+    coders, status, said = opened(snap, run)
+    assert not coders and status == "failed", said
+    assert says in said and not_says not in said, said
+
+
+@pytest.mark.parametrize(
+    "models,default",
+    [
+        ([], "base"),  # no list
+        (LISTED, "tiny"),  # a list, its Default a row agents may use
+        (LISTED, "vast"),  # a list, its Default no row
+        (LISTED, "huge"),  # a list, its Default a row agents may not use
+        (LISTED, None),  # a list, no Default
+    ],
+)
+def test_the_pages_offer_is_the_gate(models, default):
+    """What the team guide offers an agent to name (`guide`, `Entry.allows`) is what the gate lets
+    start (`on_list`): one rule, two readers."""
+    provider = brook_row(models, default_model=default)
+    (entry,) = guide([provider])
+    names = {row["name"] for row in models} | ({default} if default else set())
+    for name in names:
+        assert entry.allows(name) == on_list(provider, name), name
+    assert (entry.default is not None) == bool(default and on_list(provider, default))

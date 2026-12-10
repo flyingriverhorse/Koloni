@@ -263,9 +263,18 @@ def test_a_tier_within_the_rule_is_not_asked_about(team, wait_run, project_dir):
     assert ("Fast", "deep") in team.asked
 
 
+def _local_named(team, client):
+    """`tiered`, with Local's Default model named: Local has a list, and started with no model it
+    would serve its own first, which is no row of it - no agent starts so (`model_gate`)."""
+    local, fast_id = tiered(team, client)
+    named = client.patch(f"/api/providers/{local['id']}", json={"default_model": "big-model"})
+    assert named.status_code == 200, named.text
+    return local, fast_id
+
+
 def test_an_opener_is_told_when_the_tier_it_gave_changed_nothing(team, wait_run, project_dir):  # noqa: F811
     client, default, fast = team([step(spawn("Coder", "fast", WHY)), text("done")], [text("ok")])
-    local, _fast_id = tiered(team, client)
+    local, _fast_id = _local_named(team, client)
     # the fast model is Fast's, which may not be picked for a Coder: it runs where it would
     assert (
         client.patch(
@@ -280,7 +289,8 @@ def test_an_opener_is_told_when_the_tier_it_gave_changed_nothing(team, wait_run,
         "\n\ntier fast changed nothing: no model of that tier may be picked for this role now, "
         "so it ran where it would without one."
     )
-    assert (snap["agents"][1]["provider_name"], snap["agents"][1]["tier"]) == ("Local", None)
+    # (on Local's Default, big-model, whose row is of the strongest tier)
+    assert (snap["agents"][1]["provider_name"], snap["agents"][1]["tier"]) == ("Local", "strongest")
 
 
 def test_after_the_users_no_nothing_is_said_of_a_tier_that_changed_nothing(
@@ -291,7 +301,7 @@ def test_after_the_users_no_nothing_is_said_of_a_tier_that_changed_nothing(
     from tests.test_agent_writes import wait_status
 
     client, _default, _fast = team([step(spawn("Coder", "fast", WHY)), text("done")])
-    local, _fast_id = tiered(team, client)
+    local, _fast_id = _local_named(team, client)
     assert (
         client.patch(
             f"/api/roles/{role_id(client, 'Coder')}", json={"pick_from": [local["id"]]}

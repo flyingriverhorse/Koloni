@@ -113,7 +113,7 @@ class Entry:
 
     def allows(self, model: str) -> bool:
         """Whether an agent may name this model: one from the list, exactly as written,
-        or the provider's default."""
+        or the provider's default (where it has a list, one of it: `on_list`)."""
         return model == self.default or any(model == name for name, _note in self.models)
 
     def selectable(self) -> list[str]:
@@ -168,14 +168,14 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
                 noted.append((m["name"], said, (day or "")[:10] or None))
         # What is shown is what would run: a default the provider may not run with is
         # not offered as one.
-        # (Nor is one the user said agents may not use.)
-        off = [m["name"] for m in provider.models or [] if m not in mine]
+        # (Nor, where it has a list, one that is no row of it agents may use: as the gate
+        # starts one, `on_list`.)
         held = (
             (
                 bool(provider.only_listed)  # pyrefly: ignore[unnecessary-type-conversion]  # (a row's value, kept as it was)
                 and provider.default_model not in [name for name, _note in models]
             )
-            or provider.default_model in off
+            or (bool(provider.default_model) and not on_list(provider, provider.default_model))
             or dashed(provider.default_model)  # (an old row: not offered, not run)
             or (
                 # (The Anthropic API has no default of its own: `allowed`.)
@@ -548,6 +548,8 @@ def _role_list(role: Role | None, by_entry: dict, by_id: dict) -> tuple[list, li
             dropped.append(refused.to_agent.split(":")[0])
         elif closed_to_agents(by_id[entry.provider_id], one["model_id"]):
             dropped.append(f"{entry.name}'s {one['model_id']} is closed to agents")
+        elif not on_list(by_id[entry.provider_id], one["model_id"]):
+            dropped.append(f"{entry.name}'s {one['model_id']} is not on its list for agents")
         else:
             preferred.append((entry, one["model_id"]))
     return preferred, dropped
@@ -705,6 +707,17 @@ def would_run(
     return replace(would, refused=refused, cannot_open=cannot)
 
 
+def on_list(provider: Provider, model: str | None) -> bool:
+    """Whether an agent may be started on this model of this provider (`app.agent.model_gate`):
+    the provider lists no models, or this one is a row of its list that agents may use and that
+    is switched on. The provider's Default model is no exception: off the list, it is off. None
+    (no model named: a CLI's own default, a model server's first) is on no list."""
+    rows = provider.models or []
+    return not rows or any(
+        m["name"] == model and m.get("agents", True) and m.get("enabled", True) for m in rows
+    )
+
+
 def closed_to_agents(provider: Provider, model: str | None) -> bool:
     """Whether the user closed this provider, or this model of it, to agents.
     It is closed if it is not in the team guide (`guide`), or its model's row says agents may not
@@ -826,8 +839,9 @@ def choose(entries: list[Entry], provider: str, model: str | None) -> tuple[Entr
         names = ", ".join(quoted(name) for name in entry.selectable())
         if entry.must_name:
             can = f"You can choose: {names}."
-        elif names:
-            can = f"You can choose: {names} - or leave model out for its default."
+        elif names:  # (with no Default offered, KOLONİ takes the list's model of its tier)
+            its = " for its default" if entry.default else ""
+            can = f"You can choose: {names} - or leave model out{its}."
         else:
             can = "It lists no models: leave model out for its default."
         raise ValueError(f"{entry.name} has no model named {model}. {can}")

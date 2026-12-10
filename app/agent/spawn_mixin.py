@@ -40,7 +40,7 @@ from app.agent.cards import (
 )
 from app.agent.ctx import Ctx, _NobodyToAsk, _through_stops, announce
 from app.agent.merge import _merge_file
-from app.agent.model_gate import for_agent, listed_as, on_list, tier_carried
+from app.agent.model_gate import carried, for_agent, listed_as, on_list
 from app.agent.summary import (
     _SLASH,
     _agent_named,
@@ -2074,9 +2074,8 @@ class SpawnMixin:
                 raise ToolError(f"{earlier.name} cannot be gone on with: {shut}")
             past = session.get_one(Agent, earlier.agent_id)  # (the agent gone on with)
             # On the tier it was opened on, as a fresh agent of its role given that tier.
-            tier = tier_carried(role, past)
             tools = effective_tools(role.tools, self._caps(ctx))
-            would = would_run(session, role, conversation, tools=tools, tier=tier)
+            would, tier = carried(session, role, conversation, past, tools)
             provider, model_name, chosen = would.provider, would.model_id, False
             before = self._ran_on_before(
                 session,

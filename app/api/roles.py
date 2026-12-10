@@ -6,6 +6,7 @@ model, and an expert's knowledge."""
 import asyncio
 import contextlib
 import weakref
+from dataclasses import replace
 from datetime import timedelta
 from time import monotonic
 from typing import cast
@@ -14,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
+from app.agent.model_gate import for_agent
 from app.api import knowledge_page
 from app.api.deps import get_session, require_own_origin
 from app.api.providers import apply_choice
@@ -534,6 +536,11 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                 would = would_run(session, role, conversation)
             except OwnStop as exc:  # no provider at all: there is nothing to say of any role
                 raise HTTPException(409, str(exc)) from None
+            if role.name != roles.LEAD:  # (as a spawn holds it: the gate's model, or its why)
+                model, off = for_agent(
+                    would, role, would.provider, would.model_id, None, would.refused
+                )
+                would = replace(would, model_id=model, refused=off)
             asks = None
             if lead is not None and role.id == lead.id:
                 asks = asked_how_hard(session, would, request.app.state.providers)
