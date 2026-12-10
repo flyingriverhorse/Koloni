@@ -409,6 +409,8 @@ def _asked(copy: copies.Copy, changes: list[Change]) -> frozenset[str] | None:
         for parts in [one.path.replace("\\", "/").split("/")[:-1]]
         for at in range(len(parts) + 1)
     }
+    if not over:  # (no Python test file changed: nothing an added import could bind)
+        return frozenset()
     texts: list[str | None] = []
     for path in sorted(over):
         place = copy.here(path)
