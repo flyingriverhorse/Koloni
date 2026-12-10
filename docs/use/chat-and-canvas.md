@@ -70,7 +70,14 @@ unread and how many things wait for you.
 - The message box is one box. Its top line says what the chat does now: "Orchestrator is ready" with the
   model (choose the model there - for this chat only; a new chat starts on the model of Settings › How agents work ›
   [A new chat starts with](../settings.md#a-new-chat-starts-with); on GitHub Copilot's `auto` or `fusion` it names the
-  model Copilot picked last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip); while a turn runs, what it does now,
+  model Copilot picked last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip). The model you choose there
+  runs the Orchestrator; the agents it opens run on their roles' models, and the window says which for this chat:
+  "This model runs the Orchestrator. Agents run on their roles' models: gpt-6-luna: Planner, Coder, Tester, Reviewer
+  +2 · gpt-6.1-sol: Debugger · haiku: Researcher" - grouped by model, three groups shown and **+N more** for the
+  rest; where every agent is on the chat's model, "Agents run on this model too." Roles on the chat's model (**As the
+  chat**, or on its provider with no model of their own) show the model you are choosing, a role that cannot run
+  there says why, and an Orchestrator on its role's own model, or on **Orchestrator model: automatic**, is
+  said so ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)). While a turn runs, the line says what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
   "waits for your answer" while it asks. In a chat with a folder the line also has **☾ Away**, before the
   model, which opens the Away panel ([Work while you're away](../automation/overnight.md)); while you are away it

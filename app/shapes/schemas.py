@@ -3259,9 +3259,9 @@ class RoleModelOut(BaseModel):
     provider_name: str
     # None where it is not known before it runs: the provider's own default.
     model_id: str | None
-    # Where that comes from: the role's own model, the first model of the role's tier,
-    # the one chosen in the conversation, or the app's default provider.
+    # Where from: the role's own model, its tier's first, the chat's pick, or the default provider.
     source: Literal["role", "tier", "conversation", "default"]
+    follows_chat: bool = False  # it is the chat's pick, whatever `source` (`roles._follows_chat`)
     # The tier it would run at with none given for the job (its "Always", else balanced or
     # the range's nearest end). Where `source` is neither "role" nor "tier", no model of it
     # could be had (none has that tier, or none that may be picked for the role now) and

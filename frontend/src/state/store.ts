@@ -324,7 +324,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
    * Kept nowhere here: its view holds it. `signal` gives the request up. Throws ApiError.
    */
   rawStream(agentId: string, after: number, signal?: AbortSignal): Promise<RawLines>
-  /** Choose the model this conversation's agents use. Throws ApiError. */
+  /** Choose this conversation's model (its Orchestrator's). Throws ApiError. */
   setModelChoice(choice: ModelChoice): Promise<void>
   /** Role edits; each throws ApiError with the server's reason. */
   saveRole(roleId: string, values: RoleValues): Promise<void>

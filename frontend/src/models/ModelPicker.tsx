@@ -1,7 +1,7 @@
 import { Cpu } from '@phosphor-icons/react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import { type Effort, type Provider, type Tier, TIERS } from '../api/types'
+import { type Effort, type Provider, type RoleModel, type Tier, TIERS } from '../api/types'
 import { autoPicked, modelName, pickedWhy } from '../shell/modelName'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
@@ -12,7 +12,8 @@ import { type LoadFacts, LevelOptions, levelsDisabled, levelsKnown, namedLevel, 
 import { type LoadModels, ModelNameInput, ProviderOptions } from './ModelNameInput'
 import { RoutingOptions } from './ModelRow'
 import type { ListedModel } from './ModelsPage'
-import { type Routing, routingChoices, routingOf, withRouting } from './routing'
+import { RoleModelsLine } from './RoleModelsLine'
+import { fusionHint, type Routing, routingChoices, routingOf, withRouting } from './routing'
 
 export interface ModelChoice {
   provider_id: string | null
@@ -45,6 +46,8 @@ interface Props {
   /** The providers read again as kept, as the panel opens on Copilot on your GitHub account: what its account offered
    *  when last asked (the plan meter asks it). Opening the panel asks no account (F417). */
   onProviders?: () => Promise<void>
+  /** Who uses what in this chat (`/roles/models`), read as the panel opens: the line that says who runs on what. */
+  onRoleModels?: () => Promise<RoleModel[]>
 }
 
 /**
@@ -53,7 +56,7 @@ interface Props {
  */
 export const AUTO_COSTS =
   'One more request for each message you send: a fast model of your team guide is sent your message and asked how hard it is.'
-/** In sight too: the one thing "A role with its own model keeps it", above it, does not hold for. */
+/** In sight too: what automatic does to the Orchestrator's own model and tier, which the line above it names. */
 export const AUTO_OVERRIDES = 'It overrides the Orchestrator role’s own model and tier.'
 export const AUTO_REST =
   'The Orchestrator then runs on your first fast, balanced or strongest model, and shows the answer as that model’s guess. With no answer to go by, or no model of that tier, the Orchestrator runs where it otherwise would: its role’s model, else its tier, else the model above.'
@@ -79,6 +82,9 @@ export function runsOn(p: Provider | undefined): string | null {
   const tiered = mine.filter(m => m.tier).sort((a, b) => far(a.tier!) - far(b.tier!))
   return (tiered[0] ?? mine[0])?.name ?? null
 }
+
+/** The model a turn would run on with the panel as it is: the name typed, else the provider's ('' unknown). */
+const typedOr = (model: string, picked: Provider | undefined) => model.trim() || runsOn(picked) || ''
 
 /**
  * The button's words, the model first: a narrow chat's "…" cuts the least of it, and the provider and the lead give way
@@ -130,10 +136,13 @@ function usePicked(provider: string | undefined, routing: string | null): Picked
 
 /**
  * The button's name and tooltip: what the chat uses (`nowOf`) - and, apart, what Copilot's routing picked for its last turn
- * and why (`usePicked`): that model is not what its agents use.
+ * and why (`usePicked`): that model is not what its agents use. The chat's model is the Orchestrator's, not its agents'.
  */
 function buttonWords(label: string, leadAuto: boolean, picked: Picked | null) {
-  const use = `${label}: the model this conversation's agents use${leadAuto ? '; the Orchestrator’s is chosen for each message by how hard it is' : ''}`
+  const lead = leadAuto
+    ? 'the Orchestrator’s is chosen for each message by how hard it is'
+    : 'the Orchestrator runs on it'
+  const use = `${label}: this conversation's model - ${lead}; agents run on their roles’ models`
   if (!picked) return { name: `Model: ${label}`, title: use }
   const ran = `Its last turn ran on ${picked.model}${picked.why ? `: ${picked.why}` : '.'}`
   return { name: `Model: ${label}, last picked ${picked.model}`, title: `${use}. ${ran}` }
@@ -227,7 +236,8 @@ function RoutingField({
         <RoutingOptions choices={routingChoices(provider, routed, row.routing)} />
       </select>
       <span id="pick-routing-note" className="choice-note">
-        Saved on its Models row: every chat and agent on {provider.name} · {model} uses it.
+        {routed === 'fusion' && fusionHint(provider, row.routing)} Saved on its Models row: every chat and agent on{' '}
+        {provider.name} · {model} uses it.
       </span>
       {error && (
         <div role="alert" className="alert">
@@ -238,7 +248,7 @@ function RoutingField({
   )
 }
 
-/** Which model this conversation's agents use, unless their role has its own. */
+/** This conversation's model: the Orchestrator's (unless its role has its own, or automatic); agents run on their roles'. */
 export function ModelPicker({
   providers,
   providerId,
@@ -252,6 +262,7 @@ export function ModelPicker({
   hasHistory = false,
   onRouting,
   onProviders,
+  onRoleModels,
 }: Props) {
   const [provider, setProvider] = useState(providerId ?? '')
   const [model, setModel] = useState(modelId ?? '')
@@ -275,6 +286,7 @@ export function ModelPicker({
   const lastPick = usePicked(used?.name, usedModel)
   const words = buttonWords(label, leadAuto, lastPick)
   const picked = providers.find(p => p.id === provider) ?? providers[0]
+  const pickedModel = typedOr(model, picked)
   const { own, providerId: lookedUpId, model: lookedUpModel } = levelsOf(providers, lead, picked, model)
   const facts = useModelFacts(open ? onFacts : undefined, lookedUpId, lookedUpModel)
   const takes = takesOf(facts)
@@ -358,7 +370,7 @@ export function ModelPicker({
           />
         </div>
       )}
-      <div className="muted cmd-approval-note">Applies from the next turn. A role with its own model keeps it.</div>
+      <RoleModelsLine picked={pickedModel} auto={auto} onRoleModels={onRoleModels} />
       {switching && <div className="muted cmd-approval-note">{SWITCH_COSTS}</div>}
       <label className="choice" htmlFor="pick-lead-auto">
         {/* Named as it was, by all of its note: a browser leaves a closed hint out of a name, and would add its button’s name to it. */}
@@ -394,7 +406,7 @@ export function ModelPicker({
           Default: the Orchestrator role’s.
         </span>
       </div>
-      <RoutingField provider={picked} model={model.trim() || runsOn(picked) || ''} onRouting={onRouting} />
+      <RoutingField provider={picked} model={pickedModel} onRouting={onRouting} />
       {error && (
         <div role="alert" className="alert">
           {error}

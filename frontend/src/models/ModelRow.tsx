@@ -15,7 +15,15 @@ import { type LoadFacts, sourceOf, useModelFacts } from './levels'
 import { shortName } from './modelName'
 import { InputIcons, inputsLine, MarkInputs, withMarks } from './inputs'
 import { type ContextTier, isCli } from './ModelsPage'
-import { NOT_ON_PLAN, type Routing, type RoutingChoice, ROUTING_WHY, routingChoices, routingOf } from './routing'
+import {
+  fusionHint,
+  NOT_ON_PLAN,
+  type Routing,
+  type RoutingChoice,
+  ROUTING_WHY,
+  routingChoices,
+  routingOf,
+} from './routing'
 
 /** Beside a model: usable now, not (and why), or not known. A glyph of its own for each, not only a colour
  *  (and not the row's remove cross). */
@@ -365,17 +373,22 @@ function RoutingSelect({
   onRouting: (routing: Routing | null) => void
 }) {
   if (!routed) return null
+  // (Fusion on a plan with no Standard: Default sends no tier - said beside it, as a row's off is.)
+  const hint = routed === 'fusion' ? fusionHint(provider, value) : null
   return (
-    <select
-      className="input"
-      aria-label={`Routing of ${name}`}
-      title={ROUTING_WHY[routed]}
-      value={value ?? ''}
-      onChange={e => onRouting((e.target.value || null) as Routing | null)}
-    >
-      <option value="">Default</option>
-      <RoutingOptions choices={routingChoices(provider, routed, value)} />
-    </select>
+    <>
+      <select
+        className="input"
+        aria-label={`Routing of ${name}`}
+        title={ROUTING_WHY[routed]}
+        value={value ?? ''}
+        onChange={e => onRouting((e.target.value || null) as Routing | null)}
+      >
+        <option value="">Default</option>
+        <RoutingOptions choices={routingChoices(provider, routed, value)} />
+      </select>
+      {hint && <span className="muted model-off-why">{hint}</span>}
+    </>
   )
 }
 

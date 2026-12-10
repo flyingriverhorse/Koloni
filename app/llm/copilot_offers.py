@@ -10,7 +10,10 @@ false, "reason": "user_not_eligible", "message": "This tier is not available for
 Copilot plan."}}, ..., {"id": "fast", "displayName": "Fast", "type": "auto", "status": {"enabled":
 true, "pickerVisible": false}}]}}`, with chat requests left and premium at 0. On 23 Nov the same
 account listed ~14 models: the list follows the plan, and is read again
-(`app.llm.limits.Limits.refresh`).
+(`app.llm.limits.Limits.refresh`). The Standard tier, the one that carries `fusionTier:
+"standard"`, is one thing for both: measured on 1.0.124 (10 Dec 2026, one prompt to each,
+`scripts/measure_copilot_fusion.py`), fusion at Standard and auto at `balance` both said
+autoTier=balance, named the model `auto`, ran on mai-code-2-flash, 1 premium request each.
 
 A row of a Copilot provider that its account does not offer is switched off, with why, as a
 model Copilot refused is (`app.agent.AgentRunner._refused`). One KOLONİ switched off is
@@ -22,6 +25,7 @@ its word on that model. One the user switched off stays off.
 import re
 
 from app.llm.model_cli import _dict
+from app.llm.model_session import ROUTINGS
 
 # Copilot's own names for its routed models (`model_session.ROUTINGS`).
 AUTO, FUSION = "auto", "fusion"
@@ -87,16 +91,41 @@ def offers_of(listed: object) -> dict | None:
     }
 
 
+def _of(name: str, tier: dict) -> bool:
+    """Whether a tier is one of `name`'s: auto's by its type; fusion's by the routing its Fusion
+    takes for it, one KOLONİ can send (`ROUTINGS`) - whatever its type: Standard is an auto tier,
+    `balance`, whose `fusionTier` is standard (the owner ran Fusion Standard on such an account,
+    10 Dec 2026). A fusion tier with no such routing counts for nothing, as the page offers none
+    (frontend/src/models/routing.ts `routingChoices`)."""
+    return tier["type"] == AUTO if name == AUTO else tier["fusion"] in ROUTINGS[FUSION]
+
+
 def offered(name: str, offers: dict) -> bool | None:
     """Whether the account offers a row's model; None if that is not known.
-    Auto is offered while one of its auto tiers is on, fusion while one of its fusion tiers is on
-    (Standard is an auto tier: its id `balance` says it), any other model by its list. An answer
-    with no tiers says nothing of auto or fusion."""
+    Auto is offered while one of its auto tiers is on, fusion while one of its tiers with a Fusion
+    routing is on (`_of`), any other model by its list. An answer with no tiers says nothing of
+    auto or fusion."""
     if name in (AUTO, FUSION):
         if not offers["tiers"]:
             return None
-        return any(t["enabled"] for t in offers["tiers"] if t["type"] == name)
+        return any(t["enabled"] for t in offers["tiers"] if _of(name, t))
     return name in offers["models"]
+
+
+def fusion_routings(offers: dict) -> set[str]:
+    """The Fusion routings the account has on."""
+    return {t["fusion"] for t in offers["tiers"] if t["enabled"] and _of(FUSION, t)}
+
+
+def fusion_routing(stored: str | None, offers: dict | None) -> str | None:
+    """The routing fusion is started at: its row's, where the account has it on; else Standard
+    where it has that on (the owner, 10 Dec 2026: Standard is the default - never a dearer tier
+    started unasked); else none, Copilot's own. Where the account's tiers are not known, the
+    row's, as before."""
+    if not (offers and offers["tiers"]):
+        return stored
+    on = fusion_routings(offers)
+    return stored if stored in on else "standard" if "standard" in on else None
 
 
 def offered_names(offers: dict) -> list[str]:
@@ -117,9 +146,17 @@ def why_not(name: str, offers: dict, no_premium: bool) -> str:
     """Why the account does not offer a row's model, in a line.
     For auto or fusion it is Copilot's own words where it says them."""
     if name in (AUTO, FUSION):
-        said = next((t["why"] for t in offers["tiers"] if t["type"] == name and t["why"]), None)
+        said = next((t["why"] for t in offers["tiers"] if _of(name, t) and t["why"]), None)
         return f"Copilot says: {said}" if said else NOT_LISTED
     return NO_PREMIUM if no_premium else NOT_LISTED
+
+
+def _listed_off(name: str, why: str, offers: dict) -> bool:
+    """Whether an `off_why` is, word for word, one KOLONİ writes for fusion by the account's list
+    (`why_not`) - not text a provider's name could make: such a row goes back on whenever the list
+    offers it. (A rule that did not count Standard as fusion's switched fusion off on an account
+    that had it.)"""
+    return name == FUSION and why in (NOT_LISTED, why_not(FUSION, offers, False))
 
 
 def switched(
@@ -128,15 +165,20 @@ def switched(
     """A Copilot provider's rows as its account offers them now.
     A row the account does not offer is switched off with why (`off_why`). A row KOLONİ switched
     off (it has an `off_why`) is switched back on where the account offers it now and was not
-    known to when last asked (`before`: an answer with no tiers says nothing of auto or fusion).
+    known to when last asked (`before`: an answer with no tiers says nothing of auto or fusion) -
+    or, for fusion, where its why is the list's own (`_listed_off`), whatever `before` says.
     It is never switched back on if Copilot refused it while it was listed (`LISTED_REFUSED`),
     or it would fail the next agent again. A row the user switched off has no `off_why`: it
     stays off."""
     out = []
     for row in rows:
         on = offered(row["name"], offers)
-        again = on and before is not None and offered(row["name"], before) is not True
         why = row.get("off_why") or ""
+        again = on and (
+            before is not None
+            and offered(row["name"], before) is not True
+            or _listed_off(row["name"], why, offers)
+        )
         if again and row.get("enabled") is False and why and LISTED_REFUSED not in why:
             row = {k: v for k, v in row.items() if k not in ("enabled", "off_why")}
         elif on is False and row.get("enabled") is not False:
