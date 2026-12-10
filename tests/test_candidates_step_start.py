@@ -104,6 +104,19 @@ def test_a_file_as_it_was_at_the_steps_start_is_not_changed():
     assert flags([now], []) == ("deleted a test",)
 
 
+def test_an_old_test_file_the_work_kept_deleted_and_a_later_round_wrote_again_is_read_as_old():
+    """Round 1's work kept deleted test_a.py (flagged, picked on a card); round 2 writes it again,
+    weakened: new against the round's start, an old file changed against the step's."""
+    now = Change("test_a.py", False, False, None, WEAKER)
+    assert flags([now], None) == ()  # (the round's start alone: a new test file)
+    since = [Change("test_a.py", True, False, TESTS, WEAKER)]
+    assert flags([now], since) == ("changed a test file",)
+    found = candidates.evidence_of([now], [], {}, since=since)
+    assert found["test_files"] == {"new": 0, "changed": 1, "deleted": 0}
+    # Written again as it was: nothing of it changed since the step's start.
+    assert flags([Change("test_a.py", False, False, None, TESTS)], []) == ()
+
+
 def test_a_test_file_the_step_started_with_that_was_not_read_then_is_changed():
     now = Change("test_a.py", True, False, TESTS, TESTS + NEW)
     since = [Change("test_a.py", True, False, None, TESTS + NEW)]  # (its text then not known)

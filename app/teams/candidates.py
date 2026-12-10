@@ -411,6 +411,13 @@ def _test_changed(change: Change, made: frozenset[str], since: list[Change] | No
     )
 
 
+def _old_kept(change: Change, since: list[Change] | None) -> bool:
+    """Whether `change`, a test file still there, may be an old one `_test_changed` reads: there at
+    the round's start - or, the step's start known (`since`), anywhere in the round: one the step
+    started with, gone from the work kept and written again, is read against its text then."""
+    return not change.gone and (change.existed or since is not None)
+
+
 def _made(changes: list[Change]) -> frozenset[str]:
     """Every name a module the candidate wrote or changed may be imported by: each dotted tail of
     its path, its file's name cut at the first dot (`a.py`, `a.cpython-312.so`), `__init__`
@@ -766,7 +773,7 @@ def flags_of(
                 found[DELETED_TEST] = DELETED_TEST
             if any(SKIPS.search(line) for line in added):
                 found[SKIPPED_TEST] = SKIPPED_TEST
-            if change.existed and not change.gone and _test_changed(change, made, since):
+            if _old_kept(change, since) and _test_changed(change, made, since):
                 found[CHANGED_TEST] = CHANGED_TEST
         for line in added[: max(0, LINES_SCANNED - scanned)]:
             if injection.scan(line):
@@ -844,7 +851,7 @@ def evidence_of(
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     tested = [one for one in changes if is_test(one.path)]
-    kept = [one for one in tested if one.existed and not one.gone]
+    kept = [one for one in tested if _old_kept(one, since)]
     made = _made(changes)  # (the rest only appended tests: new tests, said so)
     changed = sum(_test_changed(one, made, since) for one in kept)
     return {
@@ -868,7 +875,7 @@ def evidence_of(
             "minus": None if counted is None else sum(len(r) for _a, r in counted),
         },
         "test_files": {
-            "new": sum(not one.existed and not one.gone for one in tested) + len(kept) - changed,
+            "new": sum(not one.gone for one in tested) - changed,
             "changed": changed,
             "deleted": sum(one.existed and one.gone for one in tested),
         },
