@@ -315,14 +315,23 @@ In a chat with [Plan first](plan-first.md) on, `/candidates` (or More's **Candid
 work N ways: each candidate **writes a plan**, you pick one, and its work is done once (since 0.1.12).
 `/evolve` is not planned this way, and neither is a recipe's own Candidates step: they run as above.
 
-1. **The plans.** The Orchestrator opens the role N times, as above. The turn only reads: the
-   Orchestrator has a plan turn's tools and opens agents; each candidate has a plan turn's tools alone -
-   list, read and search files, look at images, ask you, read notes, recall memory - and every other
-   call (write, edit, run a command, open an agent, the web, MCP) is refused. Its answer is its plan,
-   kept up to 16 KB: a longer one is cut there, and the card and the Judge are told it was cut. No
-   measure command runs and no test: nothing was changed. A candidate whose copy changed anyway is
-   out, said so. A CLI that works with tools of its own that cannot be switched off does not write a
-   candidate's plan; it says why.
+1. **The plans.** The Orchestrator opens the role N times, as above. Nothing of the project, its git
+   or its `.koloni/` folder changes before your pick: every agent of the turn may call only a short
+   list of tools, and every other tool is refused before it runs and is not offered - a tool KOLONİ
+   gains later too. A candidate has a plan turn's tools - list, read and search files, look at
+   images, ask you, read notes, recall memory - and what reads its own output and your message's
+   files (**show**, **recall_output**, **read_attachment**); the Orchestrator, a led team's lead and
+   any agent they open have those and **spawn_agent**, **stop_agent** and **agents_at_work**. So
+   git, a team's shared notes (write_shared, request_work, wait_for_team), writing, running a
+   command, the web, MCP and skills are refused. A CLI whose own tools KOLONİ cannot hold to reading
+   (they would not go through that list) is not run as a candidate: its step fails at its start,
+   saying why, and its tab says "Its CLI works with tools of its own, which KOLONİ cannot hold to
+   reading: it was not run." Its answer is its plan, kept up to 16 KB - what no one sees in it
+   (zero-width and direction characters) taken out and secrets masked, once: the text kept is the
+   text the Judge reads, the tab shows and the work is given. A longer one is cut there, and the
+   card and the Judge are told it was cut, whatever the Judge's window. No measure command runs and
+   no test: nothing was changed. A candidate whose copy changed anyway - or whose copy cannot be
+   read - is out, said so.
 2. **The Judge reads the plans.** Where the Judge may be asked (as above: the Judge role on, a model,
    the budget and limits) and two plans or more were written, it is asked once - twice at Full auto,
    the second in the opposite order - with your request and each plan's text under a letter, no name
@@ -335,7 +344,12 @@ work N ways: each candidate **writes a plan**, you pick one, and its work is don
    Judge scored it higher (84 against 71 and 62)"), and that the Judge is a small model's reading of
    the plan texts, not a test. The plans are **tabs**, one visible at a time - "Coder · 71", "Coder 2
    · 84", "Coder 3 · 62" - opening on KOLONİ's pick; the arrow keys go from tab to tab. **Go with
-   this plan** under the visible one picks it; **Stop** does nothing more. A candidate that failed,
+   this plan** under the visible one picks it; **Stop** does nothing more. Each plan stands in a
+   frame as its candidate's words ("Coder 2 wrote:"), under KOLONİ's own head; **As written** shows
+   the exact text that is handed on. Where a formatted view would hide part of it - a link reference,
+   a link's or a picture's title, a link with no text, an HTML comment - the tab opens as written
+   and says so. If your chat was raised above the level the page showed you, the pick is refused, as
+   an approval is; read the card again and pick. A candidate that failed,
    was stopped, wrote nothing or changed a file has a tab that says so and no button. Where none wrote
    a plan, nothing can be picked: **End with no plan** or **Stop**. Where every one of them failed,
    the step ends as any step whose agents failed (at Full auto: tried once more, then skipped):
@@ -345,12 +359,13 @@ work N ways: each candidate **writes a plan**, you pick one, and its work is don
 4. **The plan picked is the approved plan.** It goes on exactly as an approved Plan-first plan: its work
    starts in a new turn that carries it, with the chat's own model and tools, and ends with the checks
    and Take in as any work does. The turn of the plans says "Approved plan · Coder 2's, picked by
-   you"; the other plans stay on its row, not picked. Checked says "Candidates: 3 plans, the user
-   picked Coder 2's", and the work turn's Checked says what its work did.
+   you". The other plans are kept in the turn's record, not shown again. Checked says "Candidates: 3
+   plans, the user picked Coder 2's", and the work turn's Checked says what its work did.
 
 Where a message was sent after the `/candidates` one, or KOLONİ is over its monthly budget, the plan
-picked is not started; the card's turn says why - send the request again. A restart while the card
-waits ends the turn as interrupted; its plans stay on the row, and the card is not asked again.
+picked is not started; the card's turn says why ("its work was not started") - send the request
+again. A restart while the card waits interrupts the turn and its card: none of the plans can be
+picked any more - send the request again.
 
 ## It never starts by itself
 
