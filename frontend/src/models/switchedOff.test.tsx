@@ -100,6 +100,32 @@ test('B-396: a model KOLONİ switched off as its CLI refused it says why; On sen
   expect(h.onSave.mock.lastCall![1].models[1]).toMatchObject({ name: 'kept', enabled: false, off_why: why })
 })
 
+test('a long reason stands on a line of its own under the name: the name is never squeezed to a letter a line', async () => {
+  const why = 'your Copilot plan has no premium requests now: its named models are off until Copilot lists them again'
+  const name = 'gpt-6.2-astra'
+  render(
+    <ModelsPage
+      providers={[
+        provider({ models: [{ name, note: null, tier: 'strongest', agents: true, enabled: false, off_why: why }] }),
+      ]}
+      {...handlers()}
+    />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: /^Local/ }))
+  const row = within(screen.getByRole('dialog', { name: 'Local' }))
+    .getByRole('switch', { name: `${name} on` })
+    .closest('tr')!
+  // (jsdom lays nothing out: the structure that holds it - commands.css keeps the name on one line, cut short past
+  // 40ch with the whole name in its title; the reason a block under the name's flex row, not an item of it)
+  const named = within(row).getByText(name)
+  expect(named).toHaveClass('model-name-text')
+  expect(named).toHaveAttribute('title', name)
+  const reason = within(row).getByText(why)
+  expect(reason).toHaveClass('model-off-why')
+  expect(reason.closest('.model-name')).toBeNull()
+  expect(within(named.closest('.model-name') as HTMLElement).getByText('off')).toHaveClass('tag')
+})
+
 test('a provider is switched off and on from its window’s head; one off is greyed on its card', async () => {
   const h = handlers()
   const { rerender } = render(<ModelsPage providers={[provider({})]} {...h} />)
