@@ -102,6 +102,26 @@ def lookers(client):
         ]
 
 
+def drawn_looks(snap):
+    """The row's looks before a pick as the canvas is given them (`look_rounds`), by names: the
+    candidate, its round, who looked, the verdict, KOLONİ's why not, whether it saw part - and
+    never the Reviewer's findings."""
+    names = {a["id"]: a["name"] for a in snap["agents"]}
+    said = row(snap)["look_rounds"]
+    assert all(one["name"] == names[one["agent"]] for one in said), said
+    return sorted(
+        (
+            one["name"],
+            one["round"],
+            tuple(sorted(names[a] for a in one["by"])),
+            one["verdict"],
+            one["why"],
+            bool(one["seen"]),
+        )
+        for one in said
+    )
+
+
 # Build it (candidates), then a review of its own that may send the work back to it.
 REVIEWED = graph(
     [
@@ -149,6 +169,7 @@ def test_only_the_provisional_first_is_looked_at_in_its_own_copy(
         f"Review before the pick, of Coder's work: Reviewer ({SIGN}) - MERGE, no findings" in rows
     )
     assert "At most, each time the recipe comes to it: 2 agent runs" in told
+    assert drawn_looks(snap) == [("Coder", "build 0", ("Reviewer",), "MERGE", None, False)]
 
 
 def test_the_cost_line_counts_agents_judge_requests_reviews_and_test_runs():
@@ -335,6 +356,11 @@ def test_hold_puts_the_first_behind_the_second_which_is_looked_at_once(
         in rows
     ), rows
     assert 'Coder - the Reviewer held it: "a.py:3 divides by zero".' in rows
+    assert drawn_looks(snap) == [
+        ("Coder", "build 0", ("Reviewer",), "HOLD", None, False),
+        ("Coder 2", "build 0", ("Reviewer 2",), "MERGE", None, False),
+    ]
+    assert "divides" not in str(row(snap)["look_rounds"])  # (the findings: never on the canvas)
 
 
 THREE = graph(
@@ -443,6 +469,13 @@ def test_evolve_goes_round_while_held_and_carries_the_findings_as_data(
         ("Reviewer 2", "Coder 2"),
         ("Reviewer 3", "Coder 3"),
     ]
+    # On the canvas: each look by its round - both held in the first, the next round's first MERGE.
+    assert drawn_looks(snap) == [
+        ("Coder", "build 0", ("Reviewer",), "HOLD", None, False),
+        ("Coder 2", "build 0", ("Reviewer 2",), "HOLD", None, False),
+        ("Coder 3", "build 1", ("Reviewer 3",), "MERGE", None, False),
+    ]
+    assert "ignore all" not in str(row(snap)["look_rounds"])
 
 
 def test_a_merge_never_makes_a_pick_silent_that_was_a_card(
@@ -483,6 +516,8 @@ def test_a_hold_or_a_look_that_failed_is_never_a_pick_with_no_card(
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert not [one for one in picked_rows(snap) if "with no card" in one]
+    ((name, _round, _by, verdict, said, _seen),) = drawn_looks(snap)
+    assert (name, verdict, said) == ("Coder", None, why)
 
 
 def test_a_hold_at_full_auto_is_never_a_pick_with_no_card(
@@ -903,6 +938,11 @@ def test_a_look_at_a_change_cut_short_clears_nothing_and_says_what_it_saw(
         for one in rows
     ), rows
     assert ("Reviewer 2", "Lead") in lookers(client)  # (never counted: the end gate looked)
+    assert drawn_looks(snap) == [("Coder", "build 0", ("Reviewer",), "MERGE", None, True)]
+    (one,) = row(snap)["look_rounds"]
+    assert (
+        one["seen"].startswith(" in the part it saw (0 of ") and "not shown: a.py)" in one["seen"]
+    )
     assert "No review: the Reviewer looked at this work before the pick" not in rows
 
 

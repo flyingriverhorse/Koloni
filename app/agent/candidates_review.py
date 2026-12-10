@@ -627,3 +627,25 @@ def forget(runner: "AgentRunner", run_id: str) -> None:
     _counts(runner).pop(run_id, None)
     asked = runner.__dict__.get("_review_asked", set())
     asked -= {one for one in asked if one[0] == run_id}
+
+
+def on_canvas(state: dict) -> list[dict]:
+    """Each look before a pick of this row, of every round (`state["looked"]`), as the canvas draws
+    it (`ChatTeamState.look_rounds`): the candidate, its round and name, the look's agents, its
+    verdict or KOLONİ's why not, and the part it saw - as kept, never the findings. A small change
+    no one looked at ("No review: …") is none."""
+    names = state.get("shown", {})
+    return [
+        {
+            "agent": agent,
+            "round": key,
+            "name": names.get(agent, ""),
+            "by": one.get("by") or [],
+            "verdict": one.get("verdict"),
+            "why": None if one.get("verdict") else one.get("why") or LOOKING,
+            "seen": one.get("seen") or "",
+        }
+        for key, held in state.get("looked", {}).items()
+        for agent, one in held.items()
+        if not one.get("none")
+    ]
