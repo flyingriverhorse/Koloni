@@ -675,6 +675,9 @@ def end_look_after_a_change(make_client, wait_run, project_dir, monkeypatch, pat
     # (The end gate looked: what goes on is not what was looked at.)
     assert sorted(lookers(client)) == [("Reviewer", "Coder"), ("Reviewer 2", "Lead")]
     assert "No review: the Reviewer looked at this work before the pick" not in checked_texts(snap)
+    # On the canvas, as the card said it: not looked at - never MERGE beside that card.
+    changed = "its work changed after the look"
+    assert ("Coder", "build 0", ("Reviewer",), None, changed, False) in drawn_looks(snap), snap
     return snap
 
 

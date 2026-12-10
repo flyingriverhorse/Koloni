@@ -218,7 +218,10 @@ def after(
     if why is None and full and _go_round_due(state):
         return _go_round(runner, run_id, state)
     for agent, one in looked(state).items():  # (its checks pass only on the work looked at)
-        one["checks"] = one.get("checks") is True and _same(runner, agent, one)
+        same = _same(runner, agent, one)
+        one["checks"] = one.get("checks") is True and same
+        # (A MERGE on work changed since: "not looked at", as `lines` says it - for `on_canvas`.)
+        one["changed"] = one.get("verdict") == "MERGE" and not same
     names = state.get("shown", {})
     text += lines(runner, state, names) if why is None else (f" {why}." if why else "")
     if first is not None and why is None and first not in looked(state) and _flagless(state, first):
@@ -633,10 +636,8 @@ def on_canvas(state: dict) -> list[dict]:
     """Each look before a pick of this row, of every round (`state["looked"]`), as the canvas draws
     it (`ChatTeamState.look_rounds`): the candidate, its round and name, the look's agents, its
     verdict or KOLONİ's why not, and the part it saw - as kept, never the findings. A small change
-    no one looked at ("No review: …") is none.
-    shortcut: a MERGE is said as kept, though the card says "not looked at: its work changed after
-    the look" where the digest no longer matches (`lines` reads it again); keep that on the record
-    if the node is seen to say MERGE beside such a card."""
+    no one looked at ("No review: …") is none. A MERGE on work changed since, as the card last said
+    it (`after`: `changed`), is "not looked at" here too."""
     names = state.get("shown", {})
     return [
         {
@@ -644,8 +645,12 @@ def on_canvas(state: dict) -> list[dict]:
             "round": key,
             "name": names.get(agent, ""),
             "by": one.get("by") or [],
-            "verdict": one.get("verdict"),
-            "why": None if one.get("verdict") else one.get("why") or LOOKING,
+            "verdict": None if one.get("changed") else one.get("verdict"),
+            "why": CHANGED
+            if one.get("changed")
+            else None
+            if one.get("verdict")
+            else one.get("why") or LOOKING,
             "seen": one.get("seen") or "",
         }
         for key, held in state.get("looked", {}).items()
