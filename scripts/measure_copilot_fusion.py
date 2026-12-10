@@ -1,8 +1,9 @@
 """Measure Copilot's `fusion` at its Standard tier: one cheap real turn per case.
 
 KOLONİ starts `fusion` with no routing on its row at the account's Standard
-(`copilot_offers.fusion_default`), as `--fusion-tier standard` on a session's line - a flag that
-was never run (`model_session.CopilotSessionClient._account_arguments`). This asks it once:
+(`copilot_offers.fusion_routing`), as `--fusion-tier standard` on a session's line
+(`model_session.CopilotSessionClient._account_arguments`). Measured with this script on 1.0.122
+(10 Dec 2026): case a was not refused, ran on mai-code-2-flash, 1 premium request. It asks once:
 
   a: `--model fusion --fusion-tier standard`, as KOLONİ now sends it
   b: `--model fusion` with no tier, as KOLONİ sent it before (and still does before the account

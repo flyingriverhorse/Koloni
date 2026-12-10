@@ -210,8 +210,8 @@ the whole chat.
   **Intelligence** or **Fast**; Fusion: **Standard** (as Auto Balance), **High** or **Max** - High and Max
   cost more than `auto`. Once your account was asked, only the tiers it offers can be chosen, by Copilot's
   own names ([Copilot on your GitHub account](copilot.md#routing)). **Default** sends none for `auto`:
-  Copilot's own. For `fusion` it sends **Standard** where your account has it on, else its first Fusion tier
-  that is on; before your account was asked, none.
+  Copilot's own. For `fusion` it sends **Standard** where your account has it on, else none; a tier your
+  account has off is never sent.
   It is saved on the model's row, so every chat and agent on that provider and model uses it; for two chats
   to differ, add a second Copilot provider. Run live on 1.0.114: Copilot keeps the tier and says the model
   it picked and why. On a plan without a tier Copilot refuses the turn, and KOLONİ says to pick another

@@ -20,7 +20,7 @@ from app.llm.copilot_offers import (
     LISTED_REFUSED,
     NO_PREMIUM,
     NOT_LISTED,
-    fusion_default,
+    fusion_routing,
     offered,
     offered_names,
     offers_of,
@@ -408,7 +408,7 @@ PLAIN_BALANCE = {k: v for k, v in STANDARD.items() if k != "fusionTier"}  # (no 
 
 def test_fusion_goes_off_with_the_truth_only_where_no_tier_with_a_fusion_routing_is_on():
     none_at_all = tiers(PLAIN_BALANCE, FAST)
-    assert (offered("fusion", none_at_all), fusion_default(none_at_all)) == (False, None)
+    assert (offered("fusion", none_at_all), fusion_routing(None, none_at_all)) == (False, None)
     assert switched([{"name": "fusion"}], none_at_all, False) == [
         {"name": "fusion", "enabled": False, "off_why": NOT_LISTED}
     ]
@@ -417,16 +417,39 @@ def test_fusion_goes_off_with_the_truth_only_where_no_tier_with_a_fusion_routing
     assert (row["enabled"], row["off_why"]) == (False, f"Copilot says: {NOT_ON_PLAN}")
 
 
-def test_fusion_with_no_routing_is_started_at_standard_else_its_first_tier_on_never_one_off():
-    assert fusion_default(OFFERS) == "standard"
-    assert fusion_default(tiers({**HIGH, "status": {"enabled": True}}, STANDARD)) == "standard"
-    off = {**STANDARD, "status": {"enabled": False}}
-    assert fusion_default(tiers(off, {**MAX, "status": {"enabled": True}}, HIGH)) == "max"
-    assert fusion_default(tiers(off, HIGH, MAX)) is None
-    assert fusion_default(None) is None  # (never asked: Copilot's own default, as before)
+def test_a_fusion_tier_with_no_routing_koloni_can_send_counts_for_nothing():
+    # (The page offers no choice for it either: routing.test.tsx, the same rule.)
+    bare = {"id": "f", "type": "fusion", "status": {"enabled": True}}
+    ultra = {**bare, "id": "u", "fusionTier": "ultra"}
+    for odd in (bare, ultra):
+        told = tiers(PLAIN_BALANCE, odd)
+        assert (offered("fusion", told), fusion_routing(None, told)) == (False, None), odd
+        assert offered("auto", told) is True
 
 
-def test_fusion_s_row_with_no_routing_sends_standard_once_the_account_is_known(settings_env):
+ON = {"status": {"enabled": True}}
+OFF = {"status": {"enabled": False}}
+
+
+@pytest.mark.parametrize(
+    ("stored", "listed", "sent"),
+    [
+        (None, OFFERS, "standard"),  # the owner's Default: Standard
+        ("high", OFFERS, "standard"),  # High off on the plan: never sent
+        ("high", tiers(STANDARD, {**HIGH, **ON}), "high"),  # the row's, where the plan has it
+        (None, tiers({**STANDARD, **OFF}, {**HIGH, **ON}), None),  # no Standard: no dearer tier
+        ("max", tiers({**STANDARD, **OFF}, HIGH, MAX), None),
+        ("high", None, "high"),  # its account not asked: the row's, as before
+        (None, None, None),
+    ],
+)
+def test_fusion_is_sent_its_row_s_tier_where_the_plan_has_it_else_standard_else_none(
+    stored, listed, sent
+):
+    assert fusion_routing(stored, listed) == sent
+
+
+def test_fusion_s_row_is_sent_what_its_account_has_on_once_it_is_known(settings_env):
     providers = Providers(load_settings(settings_env))
     rows = [{"name": "fusion"}, {"name": "auto"}, {"name": "gpt-x"}]
     provider = Provider(id="g", name="Copilot", kind="copilot_cli", mode="session", models=rows)
@@ -442,10 +465,15 @@ def test_fusion_s_row_with_no_routing_sends_standard_once_the_account_is_known(s
     provider.offers = OFFERS
     assert sent("fusion")[-4:] == ["--model", "fusion", "--fusion-tier", "standard"]
     assert "--auto-tier" not in sent("auto") and "--fusion-tier" not in sent("gpt-x")
-    # A routing on its row is the user's: sent as it is.
+    # A tier on its row the plan has off is not sent; one it has on is.
     provider.models = [{"name": "fusion", "routing": "high"}]
     provider.updated_at = datetime(2026, 12, 10, 1, tzinfo=UTC)
+    assert sent("fusion")[-2:] == ["--fusion-tier", "standard"]
+    provider.offers = tiers(STANDARD, {**HIGH, **ON})
     assert sent("fusion")[-2:] == ["--fusion-tier", "high"]
+    # High gone again, Standard still on, the rows unchanged: a new client, at Standard.
+    provider.offers = OFFERS
+    assert sent("fusion")[-2:] == ["--fusion-tier", "standard"]
     # Natively, as session.create's field.
     provider.models, provider.mode = rows, "native"
     provider.updated_at = datetime(2026, 12, 10, 2, tzinfo=UTC)
@@ -469,11 +497,15 @@ def test_fusion_koloni_switched_off_comes_back_on_and_no_other_off_one_does():
         "off_why": REFUSED_OFF.format(provider="Copilot"),
     }
     listed_refused = {**refused, "off_why": refused["off_why"] + LISTED_REFUSED}
-    assert switched([old, mine, refused, listed_refused], OFFERS, False, before=OFFERS) == [
+    # A provider named so that its refusal starts as the list's words do: not taken for them.
+    forged = {**refused, "off_why": REFUSED_OFF.format(provider="Copilot says:")}
+    assert forged["off_why"].startswith("Copilot says: ")
+    assert switched([old, mine, refused, listed_refused, forged], OFFERS, False, before=OFFERS) == [
         {"name": "fusion", "routing": "high"},
         mine,
         refused,
         listed_refused,
+        forged,
     ]
     # Read through the plan meter's look, as `Limits._offered` switches them.
     assert reads([old], OFFERS) == [{"name": "fusion", "routing": "high"}]

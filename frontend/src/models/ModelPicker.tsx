@@ -13,7 +13,7 @@ import { type LoadModels, ModelNameInput, ProviderOptions } from './ModelNameInp
 import { RoutingOptions } from './ModelRow'
 import type { ListedModel } from './ModelsPage'
 import { RoleModelsLine } from './RoleModelsLine'
-import { type Routing, routingChoices, routingOf, withRouting } from './routing'
+import { fusionHint, type Routing, routingChoices, routingOf, withRouting } from './routing'
 
 export interface ModelChoice {
   provider_id: string | null
@@ -236,7 +236,8 @@ function RoutingField({
         <RoutingOptions choices={routingChoices(provider, routed, row.routing)} />
       </select>
       <span id="pick-routing-note" className="choice-note">
-        Saved on its Models row: every chat and agent on {provider.name} · {model} uses it.
+        {routed === 'fusion' && fusionHint(provider, row.routing)} Saved on its Models row: every chat and agent on{' '}
+        {provider.name} · {model} uses it.
       </span>
       {error && (
         <div role="alert" className="alert">

@@ -61,9 +61,13 @@ Switch it on yourself once you think it works.
   Copilot's Auto `balance`, which has one), and **High** and **Max**, both off. Where none of them is on,
   `fusion` itself is switched off; once one is on again, a `fusion` KOLONİ switched off comes back on by
   itself (one you switched off stays off).
-- `fusion` with **Default** starts at **Standard** where your account has it on, else at its first Fusion tier
-  that is on - never at one your plan lacks. Before your account was asked, Default sends no tier and Copilot
-  picks its own.
+- `fusion` with **Default** starts at **Standard** where your account has it on; where it has Fusion tiers
+  but not Standard, Default sends no tier (Copilot picks its own) and the chat's model panel says "Pick a
+  tier: your plan has no Fusion Standard." A tier on the row that your account has off is never sent: Standard
+  goes in its place where it is on, else no tier. Before your account was asked, the row's tier is sent as it
+  is, and Default sends none.
+- Measured on 10 Dec 2026 (Copilot 1.0.122): `fusion` at Standard was not refused and ran on
+  `mai-code-2-flash` for 1 premium request.
 - Before your account was asked (a new provider, or Copilot not answering), the routing offers every tier
   Copilot's package knows: Efficiency, Balance, Intelligence and Fast; Standard, High and Max.
 

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
-from app.llm.copilot_offers import FUSION, fusion_default
+from app.llm.copilot_offers import FUSION, fusion_routing
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
 from app.llm.model_agy import AgyClient, AgySearch
 from app.llm.model_anthropic import AnthropicClient
@@ -786,6 +786,15 @@ def resolved(
     return providers[0], providers[0].default_model or stand_in(providers[0]), "default"
 
 
+def routing_of(provider: Provider, model_id: str | None) -> str | None:
+    """The routing Copilot is sent for a model of a provider on GitHub's account: its row's, but
+    for fusion only one its account has on, else Standard where it has that, else none
+    (`copilot_offers.fusion_routing`) - a tier its plan lacks is never sent."""
+    row = next((m for m in provider.models or [] if m["name"] == model_id), {})
+    stored = row.get("routing")
+    return fusion_routing(stored, provider.offers) if model_id == FUSION else stored
+
+
 def stand_in(provider: Provider) -> str | None:
     """The model KOLONİ names for a CLI given none and with no default.
     Otherwise it runs its own default, which may be its dearest (Claude Code's was). It is chosen of
@@ -873,8 +882,9 @@ class Providers:
             stamp = (stamp, catalog.local_stamp())
             read = models_dev.read_on(models_dev.load(self.settings.runtime_root))
         elif provider.kind == "copilot_cli":
-            # (Its account's list can come after its client was made, its rows unchanged.)
-            read = fusion_default(provider.offers)
+            # (What fusion is sent follows its account's list, which can change with its rows
+            # unchanged: a client per routing sent.)
+            read = routing_of(provider, FUSION)
         key = (provider.id, stamp, model_id, read)
         if key not in self._cache:
             for stale in [
@@ -962,9 +972,6 @@ class Providers:
             # says its session's own (`session.usage_info`), kept on that turn's agent; run as a
             # session (`-p`) its window is not read.
             row = next((m for m in provider.models or [] if m["name"] == model_id), {})
-            # Fusion with no routing on its row: Standard where the account has it on (the owner,
-            # 10 Dec 2026), never one its list has off; none where it was never asked.
-            default = fusion_default(provider.offers) if model_id == FUSION else None
             copilot = build(
                 provider.executable,
                 model_id,
@@ -973,7 +980,7 @@ class Providers:
                 api_key=provider.api_key,
                 options=provider.options or {},
                 context=None if provider.base_url else row.get("context"),
-                routing=None if provider.base_url else row.get("routing") or default,
+                routing=None if provider.base_url else routing_of(provider, model_id),
                 # Natively its session is kept for the topic's next turn, in a home there.
                 **(  # pyrefly: ignore[bad-argument-type]  # (Copilot's own keywords)
                     {

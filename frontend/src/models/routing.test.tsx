@@ -7,7 +7,7 @@ import { agent, convState, run } from '../test-fixtures'
 import { namedOf } from './levels'
 import { ModelPicker } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
-import { withRouting } from './routing'
+import { routingChoices, withRouting } from './routing'
 
 const github = (over: Partial<Provider> = {}): Provider => ({
   id: 'gh',
@@ -283,4 +283,47 @@ test('the chat’s model button says the model fusion picked for the chat’s la
   expect(button).toHaveTextContent(/^auto · Copilot$/)
   expect(button.title).not.toContain(why)
   act(() => useApp.setState({ conv: null }))
+})
+
+test('a fusion tier with no routing KOLONİ can send offers no choice, as the server does not count it', () => {
+  const odd = (fusion: string | null) => ({
+    id: 'f',
+    name: 'Odd',
+    type: 'fusion' as const,
+    fusion,
+    enabled: true,
+    why: null,
+  })
+  for (const fusion of [null, 'ultra'])
+    expect(routingChoices(github({ offers: { models: [], tiers: [odd(fusion)] } }), 'fusion')).toEqual([])
+})
+
+test('fusion on a plan with Fusion tiers but no Standard, and no tier picked, says to pick one', async () => {
+  const noStandard: NonNullable<Provider['offers']> = {
+    models: [],
+    tiers: [
+      { ...offers.tiers[0], enabled: false, why: NOT_ON_PLAN },
+      { ...offers.tiers[1], enabled: true, why: null },
+    ],
+  }
+  const rows: Provider['models'] = [{ name: 'fusion', note: null, tier: null, agents: true }]
+  const picker = (over: Partial<Provider>) => (
+    <ModelPicker
+      providers={[github({ offers: noStandard, models: rows, ...over })]}
+      providerId="gh"
+      modelId="fusion"
+      onSave={async () => {}}
+      onRouting={async () => {}}
+    />
+  )
+  const { unmount } = render(picker({}))
+  await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
+  expect(
+    screen.getByText(/^Pick a tier: your plan has no Fusion Standard\. Saved on its Models row/),
+  ).toBeInTheDocument()
+  unmount()
+  // (Standard on: Default sends it - nothing to say.)
+  render(picker({ offers }))
+  await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
+  expect(screen.queryByText(/Pick a tier/)).not.toBeInTheDocument()
 })
