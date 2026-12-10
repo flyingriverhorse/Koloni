@@ -491,6 +491,25 @@ async def test_the_real_chrome_clicks_far_words_on_a_page_that_scrolls_smoothly(
 
 @REAL
 @pytest.mark.anyio
+async def test_a_window_that_moves_frames_after_the_wheel_is_read_where_it_came_to(tmp_path):
+    # (Linux CI, 9 Dec: "scrolled +300; the page is at y=0" - read at the first frame, the window
+    # moved later. Here it moves two frames on: frames, not seconds, so a slow runner reads it too.)
+    page = tmp_path / "proj" / "tall.html"
+    page.parent.mkdir()
+    page.write_text("<!doctype html><title>Tall</title><div style='height: 3000px'></div>", "utf-8")
+    one = await _real(tmp_path)
+    try:
+        await one.open(page.resolve().as_uri())
+        await one._eval(
+            "requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(0, 300)))"
+        )
+        assert await one._world(browser._MOVED_JS % 0, wait=True) == "300"
+    finally:
+        await one.close()
+
+
+@REAL
+@pytest.mark.anyio
 async def test_the_real_chrome_scrolls_a_page_that_replaced_its_frames_and_timers(tmp_path):
     """A page's own requestAnimationFrame that never calls back held the scroll's read till the
     browser's 30 s limit, then failed it, though the window had moved: read in KOLONİ's world."""
