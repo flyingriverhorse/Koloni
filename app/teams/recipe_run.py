@@ -1051,6 +1051,7 @@ def advance(state: dict) -> str:
             state["sent_back"] = at  # (the loop that did: `found_left`)
         if back in state["done"]:
             state["done"] = state["done"][: state["done"].index(back)]
+        _anew(state, back != at)
         state["at"] = back
         _reached(state)
         if fixed:
@@ -1179,6 +1180,15 @@ def advance(state: dict) -> str:
         if ready
         else "The recipe is at its end: tell the user what was found."
     ) + left
+
+
+def _anew(state: dict, other: bool) -> None:
+    """Sent back along another part's loop (`other`; a step of candidates' loop to itself is not):
+    each step of candidates it runs again lets its work kept go, as `back_to` does - the work
+    kept is not what new candidates must beat once a review found it wanting."""
+    for part in [p for p in state.get("kept_best", {}) if other and p not in state["done"]]:
+        state["kept_best"].pop(part)
+        state.get("flat", {}).pop(part, None)
 
 
 def back_to(state: dict, anew: bool = True) -> str:
