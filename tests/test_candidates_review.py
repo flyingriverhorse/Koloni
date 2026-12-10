@@ -606,7 +606,7 @@ def test_the_end_checks_do_not_look_again_at_unchanged_looked_at_work(
     assert "No review: the Reviewer looked at this work before the pick" in checked_texts(snap)
 
 
-@pytest.mark.parametrize("then", [False, True])
+@pytest.mark.parametrize("then", ["", "tests", "card"])
 def test_a_judges_pick_with_no_card_after_a_merge_and_the_orchestrator_after_it(
     make, wait_run, project_dir, monkeypatch, _this_python_first, then
 ):
@@ -616,26 +616,35 @@ def test_a_judges_pick_with_no_card_after_a_merge_and_the_orchestrator_after_it(
     after the recipe (a test run, as in that run): the end gate's pass then comes after the
     recipe's work was taken in - its copy no longer holds what was looked at (`stale`), and the
     turn's last change (the take-in) is after the look (`_recipe_reviewed`'s `since`) - so it looks
-    again: fail-closed, as written."""
-    from tests.test_candidates_judge_asked import Judge, by
+    again: fail-closed, as written. The same where the pick was a card (the Judge's readings level,
+    the Orchestrator answering it): the pick's kind plays no part."""
+    import json
 
-    judge = Judge(by("# B"), by("# B"))
+    from tests.test_candidates_judge_asked import Judge, by, level
+
+    judge = Judge(level, level) if then == "card" else Judge(by("# B"), by("# B"))
     lines = scripts(Reviewer=[MERGE, *FILL], **{"Reviewer 2": [MERGE, *FILL]})
-    if then:
-        tested = step(call("run_command", {"command": "python -m pytest -q"}, "lt"))
-        lines["Lead"] = [TWO, tested, text("done"), *FILL]
+    tested = step(call("run_command", {"command": "python -m pytest -q"}, "lt"))
+    answered = text(json.dumps({"answer": "Coder", "why": "it reads better"}))
+    lines["Lead"] = {
+        "": lines["Lead"],
+        "tests": [TWO, tested, text("done"), *FILL],
+        "card": [TWO, answered, tested, text("done"), *FILL],
+    }[then]
     client = make(lines, judge)
     cid, run_id = go(client, project_dir, monkeypatch, tests=True, measured=False)
     snap = wait_run(client, cid, run_id, timeout=180)
     assert row(snap)["status"] == "in", row(snap)
-    assert not [q for q in snap["questions"] if QUESTION in q["question"]]
+    asked_ = [q for q in snap["questions"] if QUESTION in q["question"]]
+    assert len(asked_) == (then == "card"), asked_  # (the card: the Orchestrator's to answer)
     rows = checked_texts(snap)
     said = "No review: the Reviewer looked at this work before the pick"
+    first = "Coder" if then == "card" else "Coder 2"
     if then:
-        assert sorted(lookers(client)) == [("Reviewer", "Coder 2"), ("Reviewer 2", "Lead")], rows
+        assert sorted(lookers(client)) == [("Reviewer", first), ("Reviewer 2", "Lead")], rows
         assert said not in rows and f"Review: Reviewer ({SIGN}) - MERGE, no findings" in rows
     else:
-        assert lookers(client) == [("Reviewer", "Coder 2")], rows
+        assert lookers(client) == [("Reviewer", first)], rows
         assert said in rows and "No review: the recipe's own Review step looked it over" not in rows
 
 
