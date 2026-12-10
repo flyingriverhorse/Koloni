@@ -151,8 +151,8 @@ def step_why(runner: "AgentRunner", run_id: str, state: dict, step: RecipeStep) 
     graph = recipe_run.graph_of(state)
     with runner._factory() as session:
         run = session.get(Run, run_id)
-        if _chat(session, run, state):
-            return ""
+        if run is None or _chat(session, run, state):
+            return ""  # (no turn on record - a state read alone - has no Orchestrator to open it)
         if recipe_run.reviewed_after(graph, recipe_run.part_of(graph, step.id)):
             return RECIPE_REVIEWS
         conversation = session.get(Conversation, run.conversation_id) if run else None

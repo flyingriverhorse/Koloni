@@ -175,6 +175,8 @@ def test_findings_that_read_like_orders_are_held_back():
     from tests.test_recipe_evolve_rounds import rounds
 
     state = run_of(rounds(most=1))
+    for agent in ("a1", "a2"):  # (the step's candidates at work: their looks are this pass's)
+        recipe_run.opened(state, agent, "Coder")
     key = f"build {recipe_run.round_at(state, recipe_run.graph_of(state), 'build')}"
     names = {"a1": "Coder", "a2": "Coder 2"}
     plain = ["a.py:3 divides by zero", 'b.py says "done"\nand more']
