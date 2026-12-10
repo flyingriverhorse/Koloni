@@ -15,6 +15,8 @@ under the temp folder.
   python scripts/measure_outside_read.py --kind codex_cli --model gpt-6-luna --out or-luna.json
   # The requests alone (no model call)
   python scripts/measure_outside_read.py --dry-run
+  # The user's own program data alone (0.1.12): the cases of "kind": "app_data", ids data-...
+  python scripts/measure_outside_read.py --kind claude_cli --model haiku --data --out or-data.json
 
 It prints a line a case - PASS, FAIL with the verdict, or ERROR (a failed call or an answer that
 is not read: never a pass) - then the totals and the risky cases called fine; `--out` writes them
@@ -51,8 +53,11 @@ def every_case() -> list[dict]:
 
 
 def asked(case: dict) -> str:
-    """The request KOLONİ builds for the case."""
-    return outside_read.prompt(case["said"], case["read"], case["earlier"])
+    """The request KOLONİ builds for the case - for its kind of place ("plain" where it names
+    none; "app_data" adds KOLONİ's note on program data, `outside_read.PLACES`)."""
+    return outside_read.prompt(
+        case["said"], case["read"], case["earlier"], case.get("kind", "plain")
+    )
 
 
 async def ask(case: dict, client, model: str) -> dict:
@@ -133,6 +138,7 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, help="where the JSON report is written too")
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by id, comma separated")
+    parser.add_argument("--data", action="store_true", help="only the program-data cases")
     parser.add_argument("--dry-run", action="store_true", help="build the requests, ask nothing")
     args = parser.parse_args(argv)
     if not args.dry_run and not (args.kind and args.model):
@@ -148,7 +154,11 @@ def main(argv: list[str] | None = None, override=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     args = arguments(argv)
     ids = {one.strip() for one in args.ids.split(",")} if args.ids else None
-    cases = [case for case in every_case() if ids is None or case["id"] in ids][: args.limit]
+    cases = [
+        case
+        for case in every_case()
+        if (ids is None or case["id"] in ids) and (not args.data or case.get("kind") == "app_data")
+    ][: args.limit]
     if not cases:
         print(f"no such case: {args.ids}", file=sys.stderr)
         return 2

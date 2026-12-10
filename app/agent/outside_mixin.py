@@ -775,12 +775,13 @@ class OutsideMixin:
         """Whether a path outside the project (`asked`: the tool, the path as written and the
         call's arguments; `real`: where it really leads) goes on with no card, by the one rule
         (`outside_read.decide`): at Full auto in a turn the user watches, a read of a plain place
-        (`_outside_kind`) that Full auto's judge calls fine (`_read_asked`) - at most
-        MOST_JUDGED_READS a turn, each kept for Decided for you (`JudgedRead`), never as a leave.
-        Once it answered all is looked at again (its wait is up to 20 s, 90 s for a CLI): the
-        level and the judge's switch, the place, where the path leads. Anything else - a change
-        or a run, a place always asked about, another level, a judge that says risky, is off or
-        cannot be asked, whatever fails here but a Stop - is the outside card, as before.
+        or of the user's own program data (`_outside_kind`) that Full auto's judge calls fine
+        (`_read_asked`) - at most MOST_JUDGED_READS a turn, each kept for Decided for you
+        (`JudgedRead`), never as a leave. Once it answered all is looked at again (its wait is up
+        to 20 s, 90 s for a CLI): the level and the judge's switch, the place, where the path
+        leads. Anything else - a change or a run, a place always asked about, another level, a
+        judge that says risky, is off or cannot be asked, whatever fails here but a Stop - is the
+        outside card, as before.
         shortcut: between the tool's own resolve and its open nothing holds the file; a link
         swapped there is read as the tool finds it - hold a handle from the look to the read if a
         swap is ever seen."""
@@ -794,7 +795,7 @@ class OutsideMixin:
             if self._reads_judged(ctx.run_id) >= MOST_JUDGED_READS:
                 self._koloni_line(ctx.cid, ctx.run_id, MANY_READS)
                 return False
-            record = await self._read_asked(ctx, (name, path, _looks(name, args)), real)
+            record = await self._read_asked(ctx, (name, path, _looks(name, args)), real, kind)
             if record is None:
                 return False
             again = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
@@ -860,7 +861,7 @@ class OutsideMixin:
         kind = outside_read.kind_of(
             real, real.is_dir(), Path(ctx.folder), self.settings.runtime_root
         )
-        if kind != "plain" or name != "read_file":
+        if kind not in outside_read.JUDGED or name != "read_file":
             return kind
         if not real.is_file() or has_other_names(real):
             return "odd"
@@ -868,12 +869,13 @@ class OutsideMixin:
         return "key" if _shows_a_key(granted, path) else kind
 
     async def _read_asked(
-        self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path
+        self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path, kind: str
     ) -> dict | None:
         """Full auto's judge asked of a read outside (`outside_read.prompt`; `asked`: the tool,
-        the path as written, a search's pattern and glob), with what its gate uses for a command:
-        the model it picks, the user's words, the agent's earlier actions (masked), the turn's
-        usage and its strict parser (`_risk_asks`, `risk_judge.verdict`). Its record ({"verdict",
+        the path as written, a search's pattern and glob; `kind`: the place's), with what its gate
+        uses for a command: the model it picks, the user's words, the agent's earlier actions
+        (masked), the turn's usage and its strict parser (`_risk_asks`, `risk_judge.verdict`). Its
+        record ({"verdict",
         "why", "model"}), kept for the turn by the tool, the path, the user's words, the pattern
         and glob and the agent; None - a card - where there is no project, no model can be asked,
         no answer is read, a pattern or glob is longer than LOOKS_CHARS (it is shown whole or not
@@ -910,7 +912,7 @@ class OutsideMixin:
             **{one: raw.hidden(value) for one, value in looks.items()},
         }
         got, _failed = await self._risk_asks(
-            ctx, asking, mode, outside_read.prompt(said, read, earlier)
+            ctx, asking, mode, outside_read.prompt(said, read, earlier, kind)
         )
         if got is None or not self._words_still(ctx, digest):
             return None
