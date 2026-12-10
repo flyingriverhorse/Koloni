@@ -55,7 +55,8 @@ LOCAL_OPEN = ("temp", "programs")
 SYNC = ("onedrive", "dropbox", "google drive", "iclouddrive", "icloud drive")
 # Temporary folders: each as a whole is too wide to judge (a file or a folder in one is judged).
 TEMP_NAMES = ("TEMP", "TMP", "TMPDIR")
-TEMP_ROOTS = ("/tmp", "/var/tmp", "/private/tmp")
+# (Sonar's S5443 is a false alarm: names to tell a path asked for by, nothing is written there.)
+TEMP_ROOTS = ("/tmp", "/var/tmp", "/private/tmp")  # NOSONAR
 # Under WSL a Windows home, by its path's shape alone: /mnt/<drive>/Users/<name>.
 _WSL_HOME = re.compile(r"/mnt/[a-z]/users/[^/]+", re.IGNORECASE)
 _ODD = re.compile(r'[{}"\x00-\x1f\x7f]')
