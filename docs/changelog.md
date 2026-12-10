@@ -4,6 +4,12 @@
 
 All notable changes to KOLONİ are listed here, newest first. English only.
 
+## [Unreleased]
+
+### Fixed
+
+- **Recipes**: the ready **Bugfix** no longer skips **Fix it**. A Debugger that showed the bug and fixed it too in **Reproduce it** (a failing run, then a passing one) goes on to Fix it, which is told the fix may be in and checks it. One that showed no failing test now asks you before Fix it - **Go on**, **Ask for changes** or **Stop** - where it used to stop at Ready for you with Fix it never run; after Go on, Ready for you still says no bug was shown, and Full auto does not take the work in by itself ([docs](agents/recipe-cookbook.md)).
+
 ## [0.1.12] - 2026-12-10
 
 ### Added

@@ -893,12 +893,15 @@ def fills_review(state: dict, role: str) -> bool:
     return fills(state, role) in _reviews(graph_of(state), state["at"])
 
 
-def not_checked(state: dict, why: str | None) -> None:
+def not_checked(state: dict, why: str | None, entry: dict | None = None) -> None:
     """Stop the run at Ready for you where the user declined a check's command.
     Such a check checked nothing, and nothing a fixer could act on. Given `why` while the run is
     at work, it sets the status to ready, `unchecked` and `why`, as a check that failed does at
-    Full auto (`unchecked` keeps Full auto from taking it in)."""
-    if why and state["status"] == RUNNING:
+    Full auto (`unchecked` keeps Full auto from taking it in). At a step with the id "reproduce"
+    (`entry`'s) it is kept on the entry instead: its card asks first, its next step to come."""
+    if why and entry is not None and entry["step"] == "reproduce":
+        entry["unshown"] = why
+    elif why and state["status"] == RUNNING:
         state["status"], state["unchecked"], state["why"] = READY, True, why
 
 

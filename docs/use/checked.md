@@ -555,10 +555,12 @@ passes there too is said - "The new test passes on the old code too: it may not 
 
 In a recipe, the **Reproduce it** step must leave a test run of its own that failed - of a test
 file it wrote, where it wrote one: a test of that file named failing (by its file, or, where the
-runner names none - jest, go - by its name in that file). A run that failed because the file did
-not even load (a syntax error, collecting) shows no bug. One that did not is held, and the recipe stops at Ready for
-you: "Reproduce did not show a failing test: none of the tests it wrote failed (…)", or "… no test
-run of its own on record failed".
+runner names none - jest, go - by its name in that file); a later passing run - its own fix - does
+not take that back. A run that failed because the file did not even load (a syntax error,
+collecting) shows no bug. One that did not is held, and you are asked before the next step: "Reproduce
+did not show a failing test: none of the tests it wrote failed (…)", or "… no test run of its own on
+record failed" - **Go on**, **Ask for changes** or **Stop**. After Go on, Ready for you says it again
+("Not checked: …") and Full auto does not take the work in by itself.
 
 ## A stronger model
 

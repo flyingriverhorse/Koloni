@@ -39,7 +39,12 @@ keeper and a Spec writer, and so on. All but Bugfix and Evolve are added from **
 first: until then no picker offers them.
 
 In Bugfix the Debugger only shows the bug: it writes a test that fails because of it, runs it and
-reports the failing output, and fixes nothing; the Coder's fix must make that test pass. Its Checks
+reports the failing output, and fixes nothing; the Coder's fix must make that test pass. Where it
+fixed the bug anyway (its test failed, then passed), Fix it still runs: the Coder is told the fix
+may be in, runs the test and checks it. Where no test of its failed on record, you are asked before
+Fix it - "Reproduce did not show a failing test: … Go on to Fix it?" - **Go on**, **Ask for
+changes** (Reproduce it again, with your words) or **Stop**; after Go on, Ready for you still says
+no bug was shown, and Full auto does not take the work in by itself. Its Checks
 step then runs the tests, and has a Reviewer look at a big or security-touching change - the rule of
 every turn ([What KOLONİ checked](../use/checked.md)); a small change gets no agent review. A failing
 test or a blocking finding goes back to Fix it, not to Reproduce it: the failing test it showed stays.

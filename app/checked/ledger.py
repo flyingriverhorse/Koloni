@@ -11,7 +11,7 @@ import posixpath
 import re
 import shlex
 import sys
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from typing import Literal, NamedTuple
 
 from sqlalchemy import literal_column, or_, select, true
@@ -841,8 +841,25 @@ def failed_tests(session: Session, agent_id: str) -> Command | None:
     tool's (a passing `npm test` hides no failing `pytest`), one in another folder, and a run that
     ran none (`-h`, `--collect-only`) clear none. None where none failed or none gave a verdict
     (killed: no result)."""
-    run_id, ids = _family(session, agent_id)
     passes: list[tuple[Command, _Test]] = []
+    for one, test, failed in _test_runs(session, agent_id):
+        if not failed:
+            passes.append((one, test))
+        elif not any(_clears(passed, (one, test)) for passed in passes):
+            return one
+    return None
+
+
+def failed_runs(session: Session, agent_id: str) -> list[Command]:
+    """Every test run of an agent and the agents it opened that failed, latest first - a later
+    pass clears none: a bug shown failing stays shown once fixed (`failed_tests`: what stands)."""
+    return [one for one, _test, failed in _test_runs(session, agent_id) if failed]
+
+
+def _test_runs(session: Session, agent_id: str) -> Iterator[tuple[Command, _Test, bool]]:
+    """The test runs of an agent and the agents it opened that gave a verdict (`_verdict`; True:
+    failed), latest first."""
+    run_id, ids = _family(session, agent_id)
     for one, call in session.execute(
         select(Command, ToolCall.status)
         .outerjoin(ToolCall, ToolCall.id == Command.tool_call_id)
@@ -855,13 +872,8 @@ def failed_tests(session: Session, agent_id: str) -> Command | None:
         .order_by(Command.created_at.desc(), literal_column("commands.rowid").desc())
     ):
         test = _test_of(one.command)
-        if test is None or (verdict := _verdict(one, call, test)) is None:
-            continue
-        if not verdict:
-            passes.append((one, test))
-        elif not any(_clears(passed, (one, test)) for passed in passes):
-            return one
-    return None
+        if test is not None and (verdict := _verdict(one, call, test)) is not None:
+            yield one, test, verdict
 
 
 # The tests a run's output names as failing - pytest's `FAILED x::t` and
