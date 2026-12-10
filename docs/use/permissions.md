@@ -936,14 +936,23 @@ and a folder listed at least two levels below such a folder (`%APPDATA%\Code\Use
 settings, log or cache file your request plainly needs is fine; sessions, tokens, cookies, saved
 logins, mail, chat histories, keys and another program's private store are risky. A search there, and
 a list of such a folder itself or of one program's folder right in it (`%APPDATA%\Code`,
-`~/.config/<app>`), stay the card.
+`~/.config/<app>`), stay the card. So does a file read there, before the judge is asked, where KOLONİ
+sees a login in it: by its name (a store's or a tool's, in the list below) or by a line it holds - a
+key, a value given to a name such as `password`, `token`, `secret`, `api_key` or `access_key`, a
+`Bearer` token, an address with a password in it (`postgres://me:…@host`) - or where it is not text. A
+file right in your home, APPDATA, LOCALAPPDATA, `~/.config`, `~/.local/share` or `~/Library`
+(`%APPDATA%\x.json`, `~/.gitconfig`) is never opened: each of those folders holds a place KOLONİ never
+opens; a file right in `~/.cache`, `~/.local/state`, `%USERPROFILE%\AppData\LocalLow` and the like is
+judged.
 
 A path you type in a message is your word for its folder: when your message holds a file's full path
 (`C:\Users\you\AppData\Roaming\Code\User\settings.json`), that file's folder joins the chat's folders to
 read for the rest of the chat (**Also in this chat**) - read with no card and no judge, and no row under
 Decided for you. A folder itself, typed, joins likewise. Never one KOLONİ will not list: your home folder,
 a drive's root, the folder of homes (`C:\Users`), APPDATA or LOCALAPPDATA as a whole, `~/.config`, your
-key and credential folders (`~/.ssh`, …), or any folder that holds one of them. A secret's name (`.env`,
+key and credential folders (`~/.ssh`, …), or any folder that holds one of them. Everything else in that
+folder that is not a secret's name - the file's neighbours, and the folders below it - is then read,
+listed and searched in that chat with no card and no judge, whatever it holds. A secret's name (`.env`,
 a key file) in such a folder is still never opened.
 
 What the judge sees: what the agent would do, the path where it really leads (links, `..`, short names
@@ -974,7 +983,15 @@ commands decides it as before:
   `Local Storage`, `IndexedDB`, `logins.json`, `fish_history`), an app's database (`*.sqlite`, `*.db`)
   or a tool's folder known to keep logins in plain files (`~/.kube`, `~/.m2`, `~/.gradle`, `~/.boto`,
   `~/.s3cfg`, `~/.terraform.d`, `~/.password-store`, `~/.thunderbird`, `~/.mozilla`, 1Password's
-  `~/.config/op`, `~/.config/hub`);
+  `~/.config/op`, `~/.config/hub`, and in APPDATA or LOCALAPPDATA `rclone`, `gcloud`, `github-copilot`,
+  `gnupg`, `Signal`, `Thunderbird`), any browser's profile files - also a browser the never-opened list
+  below does not name (Chromium, Chrome Beta, Edge Beta, Arc, Yandex, Waterfox, Vivaldi or Opera on
+  Linux): a `User Data` folder, `Preferences`, `Secure Preferences`, `Bookmarks`, `Login Data`,
+  `Cookies`, `Web Data`, `Local State`, `History`, `key4.db`, `logins.json`, `places.sqlite` - and the
+  files tools keep logins or keys in (`pgpass.conf`, `pip.conf`, `NuGet.Config`, FileZilla's
+  `sitemanager.xml` and `recentservers.xml`, a wallet's `keystore`, `id.json`, `WinSCP.ini`,
+  `MobaXterm.ini`, `confCons.xml`, `*.remmina`, `*.keys`, `wg0.conf`, `tailscaled.state`); a file read
+  there with a login in a line, or that is not text (above);
 - programs' data that is not yours alone: Windows' ProgramData (the whole machine's), and under WSL the
   programs' data of a Windows home (`/mnt/c/Users/<name>/.config`, `…/.m2`; its `AppData` is never
   opened there) - whose it is, KOLONİ cannot tell;
@@ -1000,9 +1017,12 @@ commands decides it as before:
 
 Never opened at all, card or not, as before: a secret's name (`.env`, a key file, `.npmrc`, `.netrc`,
 `.git-credentials`, …), your key and credential folders (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.azure`,
-`~/.config/gcloud`, …), browsers' profiles and the system's credential stores, KOLONİ's own runtime,
-code, a network path or share, and a folder that holds any of them (your home
-folder, a drive's root).
+`~/.config/gcloud`, `~/.config/gh`, `~/.kaggle`, `~/.docker`, …), the profiles of Chrome, Edge, Brave
+and Firefox (Windows, macOS, Linux), Vivaldi and Opera (Windows) and Chromium (Linux), Windows' saved
+logins (`Microsoft\Credentials`, `Microsoft\Protect`), macOS's keychains and
+Linux's keyrings, the CLIs' sign-ins, KOLONİ's own runtime, code, a network path or share, and a folder
+that holds any of them (your home folder, a drive's root, APPDATA, LOCALAPPDATA). The rest of your
+programs' data is judged at Full auto, with the names and lines above closing a read before the judge.
 
 Nobody watching is the card, as for the list's own cards a command meets: a To-do task's turn and a
 turn of a chat you went away from at Full auto, and a ☾ Away job (its card waits for you). At **Ask
@@ -1016,6 +1036,11 @@ project, read as before.
 
 ### The judge is not a wall
 
+- A password or token kept in an ordinarily named settings file - one that none of KOLONİ's names or
+  key shapes recognises (a value under a name such as `pwd_hash`, `apikey` in XML, `"key": "…"`) - is
+  decided by the judge alone. At Full auto such a file can be read where the judge finds the read fits
+  your request ("look at my deploy tool's settings" can read the token in them); below Full auto it is
+  always a card.
 - It is a model's decision: it can call a risky command fine, and then that command runs - as it did
   at Full auto before the judge. Text written to steer it, in a command or a program an agent wrote, is
   marked as data, but can still sway a model.
