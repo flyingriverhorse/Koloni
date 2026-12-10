@@ -33,7 +33,7 @@ FIRST = START + BIG + "# A\n"
 SECOND = START + BIG + "# B\n"
 SCORE = (
     "said = open('a.py', encoding='utf-8').read()\n"
-    "print(90 if '# A' in said else 50 if '# B' in said else 10)\n"
+    "print(95 if '# D' in said else 90 if '# A' in said else 50 if '# B' in said else 10)\n"
 )
 MERGE = text("I read a.py; it does what was asked.\nVerdict: MERGE\n\nFindings: none")
 SIGN = "Local · fake-model"
@@ -157,13 +157,15 @@ def test_the_cost_line_counts_agents_judge_requests_reviews_and_test_runs():
     (build,) = evolve.steps
     assert recipe_run.cost(build, evolve) == (
         "At most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 6 "
-        "Judge requests and 6 Reviewer looks (2 a round each), and each of the project's test "
-        "lines run 9 times (2 candidates' and once where a round started, a round)."
+        "Judge requests, 6 Reviewer looks (2 a round, each one reviewer - two where the change "
+        "touches security: 12 reviewer runs) and each of the project's test lines run 9 times (2 "
+        "candidates' and once where a round started, a round) - besides the project's approved "
+        "tests a reviewer may run itself."
     )
     # (A recipe that reviews in a later step, or a step with no look: no Reviewer's looks.)
     reviewed = RecipeGraph.model_validate(REVIEWED)
     said = recipe_run.cost(reviewed.steps[0], reviewed)
-    assert "2 agent runs (2 candidates × 1 round), 2 Judge requests and 0 Reviewer looks" in said
+    assert "2 agent runs (2 candidates × 1 round), 2 Judge requests, 0 Reviewer looks" in said
     assert "0 Reviewer looks" in recipe_run.cost(build, evolve, looks=False)
     assert recipe_run.cost(reviewed.steps[1], reviewed) == ""  # (no step of candidates)
 
@@ -527,7 +529,7 @@ def test_a_recipe_with_its_own_review_step_after_has_no_look_inside(
     cid, run_id = go(client, project_dir, monkeypatch, "auto_edit", drawn=REVIEWED)
     evolve_scenarios.approve_measures(client, cid, 1)
     card = card_of(client, cid)
-    assert " No review: the recipe reviews it in its next step." in card["question"], card
+    assert " No review: the recipe has a review step after this one." in card["question"], card
     assert lookers(client) == []
     answer(client, card, "Stop")
     wait_run(client, cid, run_id, timeout=60)
@@ -763,3 +765,304 @@ def test_a_reviewer_that_runs_the_approved_tests_leaves_the_copy_as_it_looked_at
         assert "# B" not in found[one][1], found
     assert row(snap)["status"] == "in", row(snap)  # (no card: unchanged since the look)
     assert "Coder - the Reviewer: MERGE, before the pick." in results(snap)
+
+
+# --- the security review's fix round (F1-F3, L1-L5) --------------------------------------------
+
+SCAF = "import subprocess\n" + "".join(f"s{i} = {i}\n" for i in range(100))
+EARLIER = graph(
+    [
+        part("scaffold", "Scaffold it", {"role": "Coder"}),
+        part("build", "Build it", {"candidates": "Coder", "most": 2}),
+    ],
+    [("start", "scaffold"), ("scaffold", "build"), ("build", "end")],
+)
+
+
+def test_an_earlier_steps_work_in_the_same_file_is_looked_at_by_the_end_gate(
+    make_client, wait_run, project_dir, monkeypatch, _this_python_first
+):
+    """A step before the candidates changed a.py (an added `import subprocess`): the look before
+    the pick saw only the candidate's delta - it never counts, and the end gate looks at the whole
+    change, its Security reviewer too, both shown the import."""
+    looks = ("Reviewer", "Reviewer 2", "Security reviewer", "Security reviewer 2")
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Coder", "task": "scaffold a.py"}, "c0")),
+                TWO,
+                text("done"),
+                *FILL,
+            ],
+            "Coder": [step(write("a.py", START + SCAF, id="w0")), text("scaffolded"), *FILL],
+            "Coder 2": [
+                step(write("a.py", START + SCAF + BIG + "# A\n", id="w1")),
+                text("b"),
+                *FILL,
+            ],
+            "Coder 3": [
+                step(write("a.py", START + SCAF + BIG + "# B\n", id="w2")),
+                text("b"),
+                *FILL,
+            ],
+            **{name: [MERGE, *FILL] for name in looks},
+        }
+    )
+    cid, run_id = go(client, project_dir, monkeypatch, drawn=EARLIER, tests=True)
+    snap = wait_run(client, cid, run_id, timeout=240)
+    assert ("Reviewer", "Coder 2") in lookers(client)
+    ended = [one for one in lookers(client) if one[1] == "Lead"]
+    assert sorted(name.split(" 2")[0] for name, _ in ended) == ["Reviewer", "Security reviewer"]
+    for name, _lead in ended:
+        assert any("+import subprocess" in str(one) for one in model.calls_of[name]), name
+    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
+
+
+def test_an_evolve_round_seeded_from_the_work_kept_is_looked_at_by_the_end_gate(
+    make_client, wait_run, project_dir, monkeypatch, _this_python_first
+):
+    """Round 2 starts from round 1's work in the same file: its look saw only its own delta, so
+    it never counts - and round 1's no longer stands for the work that goes in."""
+    client, _model = make_client(
+        {
+            **scripts(
+                **{name: [MERGE, *FILL] for name in ("Reviewer", "Reviewer 2", "Reviewer 3")}
+            ),
+            "Lead": [TWO, TWO, text("done"), *FILL],
+            "Coder 3": [step(write("a.py", AGAIN + "# D\n", id="w3")), text("built"), *FILL],
+            "Coder 4": [step(write("a.py", AGAIN + "# B\n", id="w4")), text("built"), *FILL],
+        }
+    )
+    cid, run_id = go(client, project_dir, monkeypatch, drawn=EVOLVE, tests=True)
+    snap = wait_run(client, cid, run_id, timeout=240)
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == AGAIN + "# D\n"
+    assert ("Reviewer 2", "Coder 3") in lookers(client)
+    assert [one for one in lookers(client) if one[1] == "Lead"], lookers(client)
+    assert "No review: the recipe's own Review step looked it over" not in checked_texts(snap)
+
+
+HUGE = "".join(f"value_number_{i} = {i}\n" for i in range(900))
+
+
+def test_a_look_at_a_change_cut_short_clears_nothing_and_says_what_it_saw(
+    make_client, wait_run, project_dir, monkeypatch, _this_python_first
+):
+    client, _model = make_client(
+        scripts(
+            first=START + HUGE + "# A\n",
+            second=START + HUGE + "# B\n",
+            Reviewer=[MERGE, *FILL],
+            **{"Reviewer 2": [MERGE, *FILL]},
+        )
+    )
+    cid, run_id = go(client, project_dir, monkeypatch, tests=True)
+    card = card_of(client, cid)  # (Full auto, 90 against 50: no card had the look seen it all)
+    said = " Coder - the Reviewer: MERGE in the part it saw (0 of "
+    assert said in card["question"] and "not shown: a.py), before the pick." in card["question"]
+    answer(client, card, "Coder")
+    snap = wait_run(client, cid, run_id, timeout=240)
+    rows = checked_texts(snap)
+    assert any(
+        one.startswith(f"Review before the pick, of Coder's work: Reviewer ({SIGN}) - MERGE, no ")
+        and "in the part it saw (0 of" in one
+        for one in rows
+    ), rows
+    assert ("Reviewer 2", "Lead") in lookers(client)  # (never counted: the end gate looked)
+    assert "No review: the recipe's own Review step looked it over" not in rows
+
+
+def three_held_state(client, monkeypatch):
+    """A Judge-scored Evolve round of three at Full auto, as the security review found it: Coder's
+    tests passed whole, the others' narrowed; the Judge first in both orders Coder 2."""
+    import json as jsonlib
+
+    from app.agent import candidates_judged, candidates_review
+    from tests.test_candidates_gate import ev
+
+    drawn = graph(
+        [part("build", "Build it", {"candidates": "Coder", "most": 3})],
+        [("start", "build"), ("build", "end")],
+        loops=[{"from": "build", "to": "build", "rounds": 2}],
+    )
+    runner = client.app.state.runner
+    monkeypatch.setattr(candidates_judged, "_digest", lambda runner, agent: "d")
+    monkeypatch.setattr(candidates_review, "step_why", lambda *a: None)  # (the look applies)
+    state = run_of(drawn)
+    found = {"a1": ev(), "a2": ev(narrowed=True), "a3": ev(narrowed=True)}
+    for agent, evidence in found.items():
+        recipe_run.opened(state, agent, "Coder")["ok"] = True
+        state.setdefault("scores", {})[agent] = {
+            "score": None,
+            "why": recipe_run.NO_MEASURE,
+            "evidence": evidence,
+        }
+    runner._name_of = {"a1": "Coder", "a2": "Coder 2", "a3": "Coder 3"}.get
+    build = recipe_run.graph_of(state).steps[0]
+    assert runner._pick_card("r", "Web app", build, state, True)[1] == ["(the Judge first)"]
+    key, shown, _full = runner._judge_due[candidates_judged.due_key("r", state)]
+    who = [one for one, _line in shown]
+    scores = {"a1": 10, "a2": 90, "a3": 20}
+    state["judged"] = {
+        key: {
+            "who": who,
+            "both": True,
+            "first": "a2",
+            "line": "",
+            "scores": [scores, scores],
+            "why": "it is the best",
+            "model": "m",
+            "seen": dict.fromkeys(who, "d"),
+            "partial": [],
+            "noted": False,
+            "read": {
+                "asked": "x",
+                "scores": {a: [n, n] for a, n in scores.items()},
+                "why": {},
+                "misses": {},
+                "noted": False,
+                "kept": None,
+            },
+        }
+    }
+    return runner, build, jsonlib.loads(jsonlib.dumps(state)), key
+
+
+def test_a_hold_never_turns_a_card_into_no_card(make_client, monkeypatch):
+    client, _model = make_client({})
+    runner, build, state, key = three_held_state(client, monkeypatch)
+    state["looked"] = {
+        key: {
+            "a1": {"verdict": "HOLD", "findings": ["x"], "digest": "d"},
+            "a2": {"verdict": "MERGE", "digest": "d", "by": ["rv"], "files": {}, "seen": ""},
+        }
+    }
+    text_, options = runner._pick_card("r", "Web app", build, state, True)
+    assert options[-1] == "Stop" and len(options) == 4, (text_, options)  # (a card, as before)
+    assert "Coder 2 - the Reviewer: MERGE, before the pick." in text_
+
+
+def test_the_no_card_picks_with_looks_are_a_subset_of_those_without():
+    """Every combination of three candidates - a flag or none, tests passed whole or narrowed, a
+    score or none, the Judge's first (or none), each look none / MERGE / HOLD: a pick with no
+    card where the looks are had is one where none was had too (the decision as `card` makes it:
+    `silent` or the Judge's `alone`, and `cleared`)."""
+    import itertools
+
+    from app.teams import candidates
+    from tests.test_candidates_gate import c, ev
+
+    kinds = [
+        (flag, narrowed, score)
+        for flag in ((), ("deleted a test",))
+        for narrowed in (False, True)
+        for score in (None, 50.0)
+    ]
+
+    def no_card(cands, looks, first):
+        level = candidates.tied(cands)
+        ranks = [1 if at == first else 2 for at in range(3)] if first in level else None
+        because = "the Judge scored its work higher" if ranks else ""
+        marked = [one._replace(held=looks[at] == "HOLD") for at, one in enumerate(cands)]
+        chosen = candidates.pick(marked, ranks, because)
+        if chosen is None:
+            return False
+        alone = ranks is not None and chosen[0] == first and because in chosen[1]
+        cleared = "HOLD" not in looks and looks[chosen[0]] == "MERGE"
+        return (alone or candidates.silent(marked, chosen[0])) and cleared
+
+    with_looks, without = set(), set()
+    for combo in itertools.product(kinds, repeat=3):
+        cands = [
+            c(f"C{at}", score, ev(flags=flag, narrowed=narrowed))
+            for at, (flag, narrowed, score) in enumerate(combo)
+        ]
+        for first in (None, 0, 1, 2):
+            if no_card(cands, (None, None, None), first) or no_card(cands, ("MERGE",) * 3, first):
+                without.add((combo, first))
+            for looks in itertools.product((None, "MERGE", "HOLD"), repeat=3):
+                if no_card(cands, looks, first):
+                    with_looks.add((combo, first))
+    assert with_looks and with_looks <= without, len(with_looks - without)
+
+
+def test_candidates_typed_in_the_chat_are_known_by_koloni_s_own_step_not_by_a_name():
+    from types import SimpleNamespace
+
+    from app.agent import candidates_review
+    from app.teams import candidates_chat
+
+    wish = candidates_chat.graph_of("Coder", 2, "candidates", 4)
+    run = SimpleNamespace(
+        teams=[
+            {
+                "team_id": candidates_chat.CANDIDATES_TEAM,
+                "graph": wish.model_dump(mode="json", by_alias=True),
+            }
+        ]
+    )
+    state = {"graph": wish.model_dump(mode="json", by_alias=True)}
+    assert candidates_review._chat(None, run, state)
+    # A user's own one-step recipe with the step id `try`, on a row of that turn: its look stands.
+    own = graph(
+        [part("try", "Build it", {"candidates": "Coder", "most": 2})],
+        [("start", "try"), ("try", "end")],
+    )
+    assert not candidates_review._chat(None, run, {"graph": own})
+
+
+def test_a_review_step_counts_only_where_every_way_on_passes_one():
+    from app.shapes.schemas import RecipeGraph
+
+    branched = graph(
+        [
+            part("build", "Build it", {"candidates": "Coder", "most": 2}),
+            part("look", "Review it", {"role": "Reviewer"}, done_when="no_findings"),
+            part("docs", "Write docs", {"role": "Coder"}),
+        ],
+        [
+            ("start", "build"),
+            ("build", "look"),
+            ("build", "docs"),
+            ("look", "end"),
+            ("docs", "end"),
+        ],
+    )
+    tester = graph(
+        [
+            part("build", "Build it", {"candidates": "Coder", "most": 2}),
+            part("check", "Test it", {"role": "Tester"}, done_when="no_findings"),
+        ],
+        [("start", "build"), ("build", "check"), ("check", "end")],
+    )
+    assert recipe_run.reviewed_after(RecipeGraph.model_validate(REVIEWED), "build")
+    assert not recipe_run.reviewed_after(RecipeGraph.model_validate(branched), "build")
+    assert not recipe_run.reviewed_after(RecipeGraph.model_validate(tester), "build")
+
+
+def test_checks_pass_only_on_the_work_looked_at(make_client, monkeypatch):
+    from app.agent import candidates_judged, candidates_review
+    from tests.test_recipe_evolve_rounds import rounds
+
+    client, _model = make_client({})
+    runner = client.app.state.runner
+    monkeypatch.setattr(candidates_review, "step_why", lambda *a: None)
+    monkeypatch.setattr(candidates_judged, "_digest", lambda runner, agent: "changed")
+    state = run_of(rounds(most=2))
+    recipe_run.opened(state, "a1", "Coder")["ok"] = True
+    state["scores"] = {"a1": {"score": 70.0, "part": "build", "by": recipe_run.JUDGE}}
+    key = f"build {recipe_run.round_at(state, recipe_run.graph_of(state), 'build')}"
+    state["looked"] = {key: {"a1": {"verdict": "MERGE", "checks": True, "digest": "d"}}}
+    build = recipe_run.graph_of(state).steps[0]
+    candidates_review.after(runner, "r", build, state, True, ("card", ["Stop"]))
+    assert not recipe_run.checks_pass(state, "a1")
+
+
+def test_a_pick_whose_turn_is_on_no_record_is_not_cleared(make_client):
+    from app.agent import candidates_review
+    from tests.test_recipe_evolve_rounds import rounds
+
+    client, _model = make_client({})
+    state = run_of(rounds(most=2))
+    build = recipe_run.graph_of(state).steps[0]
+    assert candidates_review.step_why(client.app.state.runner, "r", state, build) is None
+    assert not candidates_review.cleared(client.app.state.runner, "r", state, build, "a1")

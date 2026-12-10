@@ -289,6 +289,15 @@ def held_names(client, snap):
     return [names[one] for one in held]
 
 
+@pytest.fixture
+def no_look(monkeypatch):
+    """A pick card built from a state alone, with no turn on record: the Reviewer's look before
+    the pick is not this test's subject (`candidates_review.step_why`: none applies, no words)."""
+    from app.agent import candidates_review
+
+    monkeypatch.setattr(candidates_review, "step_why", lambda *_args: "")
+
+
 def picked_rows(snap):
     """The turn's Checked rows of a pick KOLONİ made with no card."""
     return [
@@ -760,6 +769,7 @@ def test_a_message_asked_for_and_a_led_chat_take_the_same_gate_and_options(
     )
 
 
+@pytest.mark.usefixtures("no_look")
 def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
     from types import SimpleNamespace
 

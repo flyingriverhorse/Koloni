@@ -1,6 +1,7 @@
 """The Reviewer before the pick (0.1.12). In a recipe's step of candidates - never one typed in the
-chat (`/candidates`, `/evolve`: the end gate looks at Take in, as before) - where the recipe has no
-review step of its own after it and the project's After a change is Check it, KOLONİ's read-only
+chat (`/candidates`, `/evolve`: the end gate looks at Take in, as before) - unless every way on
+from it passes a Reviewer step of the recipe's own (`recipe_run.reviewed_after`), and where the
+project's After a change is Check it, KOLONİ's read-only
 Reviewer (and the Security reviewer, by the end gate's rule) looks at the PROVISIONAL FIRST - the
 candidate the card would pick or recommend (`candidates_pick.card`, after the gate, the order and
 the Judge) - in that candidate's own copy (`ReviewMixin._review_look`, `inside`), before the pick.
@@ -52,7 +53,7 @@ from app.agent.summary import _blocking
 from app.checked import proof
 from app.db.models import Agent, Conversation, Run
 from app.judge import injection
-from app.shapes.schemas import RecipeStep
+from app.shapes.schemas import RecipeGraph, RecipeStep
 from app.teams import candidates, candidates_chat, candidates_judge, evolve, recipe_run
 from app.teams.candidates import Candidate
 from app.workspace import copies, secret_in_project, unified_diff
@@ -78,9 +79,9 @@ NO_COPY = "its copy could not be read"
 CHANGED = "its work changed after the look"
 FAILED = "the look failed"
 # Where no look is had at all, by the end gate's words.
-RECIPE_REVIEWS = "No review: the recipe reviews it in its next step"
+RECIPE_REVIEWS = "No review: the recipe has a review step after this one"
 # What the card says of each candidate looked at (or not), after KOLONİ's pick.
-SAID_MERGE = " {name} - the Reviewer: MERGE, before the pick."
+SAID_MERGE = " {name} - the Reviewer: MERGE{seen}, before the pick."
 SAID_HELD = " {name} - the Reviewer held it: {items}."
 SAID_HELD_BACK = (
     " {name} - the Reviewer held it; its findings are held back: they read like orders."
@@ -137,11 +138,13 @@ def marked(state: dict, here: list[str], cands: list[Candidate]) -> list[Candida
 
 
 def _chat(session, run: Run | None, state: dict) -> bool:
-    """Whether the row's step is the candidates a message typed (`candidates_chat`): its turn's
-    entry holds their step, and the row runs that one step."""
-    one = candidates_chat.wish_of(run)
-    steps = (state.get("graph") or {}).get("steps") or []
-    return bool(one and one.get("graph")) and [s.get("id") for s in steps] == [candidates_chat.STEP]
+    """Whether the row runs the candidates a message typed (`candidates_chat`): the very step
+    KOLONİ built for them and kept on the turn's entry (`keep_graph`) - never a name or an id a
+    recipe's author chose."""
+    one = candidates_chat.wish_of(run) or {}
+    return bool(one.get("graph")) and recipe_run.graph_of(state) == RecipeGraph.model_validate(
+        one["graph"]
+    )
 
 
 def step_why(runner: "AgentRunner", run_id: str, state: dict, step: RecipeStep) -> str | None:
@@ -151,11 +154,13 @@ def step_why(runner: "AgentRunner", run_id: str, state: dict, step: RecipeStep) 
     graph = recipe_run.graph_of(state)
     with runner._factory() as session:
         run = session.get(Run, run_id)
-        if run is None or _chat(session, run, state):
-            return ""  # (no turn on record - a state read alone - has no Orchestrator to open it)
+        if run is None:
+            return None  # (no turn on record: the look cannot be had - not looked at, a card)
+        if _chat(session, run, state):
+            return ""
         if recipe_run.reviewed_after(graph, recipe_run.part_of(graph, step.id)):
             return RECIPE_REVIEWS
-        conversation = session.get(Conversation, run.conversation_id) if run else None
+        conversation = session.get(Conversation, run.conversation_id)
         if conversation is None:
             return None  # (the look applies - and, not had, no pick goes on with no card)
         checks = proof.checks_of(session, conversation, run)
@@ -170,15 +175,18 @@ def _same(runner: "AgentRunner", agent: str, one: dict) -> bool:
 
 
 def cleared(runner: "AgentRunner", run_id: str, state: dict, step: RecipeStep, agent: str) -> bool:
-    """The one requirement the Reviewer adds to a pick with no card (`candidates_pick.card`): its
-    candidate looked at and MERGE, or "No review: …" - the step's (`step_why`) or its own small
-    change - on work unchanged since. No record, a HOLD, not looked at: False."""
+    """The one requirement the Reviewer adds to a pick with no card (`candidates_pick.card`): no
+    candidate of the round held (a HOLD demotes AND asks), and its candidate looked at and MERGE on
+    all of its change shown whole (`seen` none), or "No review: …" - the step's (`step_why`) or
+    its own small change - on work unchanged since. No record, not looked at: False."""
     if step_why(runner, run_id, state, step) is not None:
         return True
-    one = looked(state).get(agent)
+    round_ = looked(state)
+    one = round_.get(agent)
     return (
         one is not None
-        and (bool(one.get("none")) or one.get("verdict") == "MERGE")
+        and not any(other.get("verdict") == "HOLD" for other in round_.values())
+        and (bool(one.get("none")) or one.get("verdict") == "MERGE" and not one.get("seen"))
         and _same(runner, agent, one)
     )
 
@@ -209,6 +217,8 @@ def after(
         return "", [candidates_pick.JUDGE_DUE]
     if why is None and full and _go_round_due(state):
         return _go_round(runner, run_id, state)
+    for agent, one in looked(state).items():  # (its checks pass only on the work looked at)
+        one["checks"] = one.get("checks") is True and _same(runner, agent, one)
     names = state.get("shown", {})
     text += lines(runner, state, names) if why is None else (f" {why}." if why else "")
     if first is not None and why is None and first not in looked(state) and _flagless(state, first):
@@ -285,7 +295,7 @@ def lines(runner: "AgentRunner", state: dict, names: dict) -> str:
                 SAID_HELD_NONE.format(name=name),
             )
         elif one.get("verdict") == "MERGE" and _same(runner, agent, one):
-            said += SAID_MERGE.format(name=name)
+            said += SAID_MERGE.format(name=name, seen=one.get("seen") or "")
         else:
             why = CHANGED if one.get("verdict") == "MERGE" else one.get("why") or LOOKING
             said += SAID_UNLOOKED.format(name=name, why=why)
@@ -347,6 +357,11 @@ def _keep(runner: "AgentRunner", child: "Ctx", key: str, agent: str, one: dict) 
     runner._change_rows(child.cid, child.run_id, keep)
 
 
+def _shown(one: candidates.Change) -> bool:
+    """Whether a changed file is shown to the Reviewer as its text (`_parts`)."""
+    return one.known and not secret_in_project(one.path)
+
+
 def _parts(changes: list[candidates.Change], agent: str) -> tuple[list[proof.Change], list]:
     """A candidate's change as the end gate reads a turn's (`proof.Change`, by its lines) and its
     diff by file - a secret named, never shown; a file not read (too big, binary) named and
@@ -394,12 +409,21 @@ async def _look(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", state: dict, ag
         digest = judged._digest(runner, agent)
         return digest, runner._changes_of(child.run_id, copy, seeded[0], moved), files
 
+    # shortcut: the files, the digest and the diff are three reads of the copy - a file changed
+    # and changed back between them is not seen (the Judge's reader has the same shape); read the
+    # bytes once and digest and diff those if candidates are seen racing their look.
     digest, changes, files = await asyncio.to_thread(read, copy)
     made, parts = _parts(changes, agent)
     diff, whole, left = proof.cut(parts, MAX_REVIEW_DIFF)
     reasons, code = review_mixin.looked_over(made, whole)
-    # (Only a look at a change read whole may count as the recipe's review: `counted`.)
-    kept = {"digest": digest, "files": files if all(one.known for one in changes) else {}}
+    # (What it was not shown as text: cut off, or named alone - such a look clears nothing.)
+    unshown = left + [one.path for one in changes if one.path not in left and not _shown(one)]
+    seen = (
+        review_mixin.SEEN_PART.format(shown=len(diff), total=len(whole), files=", ".join(unshown))
+        if unshown
+        else ""
+    )
+    kept = {"digest": digest, "files": {} if unshown else files, "seen": seen}
     if not code:
         small = review_mixin.SMALL.format(lines=reasons.lines, files=reasons.files)
         return {"none": small, **kept}
@@ -458,12 +482,13 @@ async def _look(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", state: dict, ag
     one = _verdict(list(looks)) | kept | {"by": by}
     one["checks"] = (
         one["verdict"] == "MERGE"
+        and not seen
         and evidence is not None
         and evidence["tests"] == "passed"
         and not evidence["narrowed"]
         and not evidence["flags"]
     )
-    _rows(runner, child.run_id, state.get("shown", {}).get(agent, "a candidate"), looks, one)
+    _rows(runner, child.run_id, state.get("shown", {}).get(agent, "a candidate"), looks, one, seen)
     return one
 
 
@@ -501,7 +526,7 @@ def _verdict(looks: list["Look"]) -> dict:
     return {"verdict": None, "why": _why_not(unread[0])} if unread else {"verdict": "MERGE"}
 
 
-def _rows(runner: "AgentRunner", run_id: str, name: str, looks, one: dict) -> None:
+def _rows(runner: "AgentRunner", run_id: str, name: str, looks, one: dict, seen: str) -> None:
     """The turn's Checked rows of a look before the pick, kept with a pick's (`candidates_pick.
     checked_rows`), a review's notes: each Reviewer's, in the end gate's form, saying whose work and
     that it was before the pick; a HOLD's findings by `lines`' reader."""
@@ -520,7 +545,7 @@ def _rows(runner: "AgentRunner", run_id: str, name: str, looks, one: dict) -> No
                 found=f"{len(look.findings)} findings, {len(mine)} blocking"
                 if look.findings
                 else "no findings",
-                seen="",
+                seen=seen,
             )
         kept.append(proof.row("review", "note", text))
     if one["verdict"] == "HOLD":
@@ -551,15 +576,21 @@ def _recipe_files(runner: "AgentRunner", run_id: str) -> dict[str, str | None] |
     }
 
 
-def counted(runner: "AgentRunner", ctx: "Ctx", winner: str, left: list[str]) -> None:
+def counted(
+    runner: "AgentRunner", ctx: "Ctx", winner: str, left: list[str], seed: dict[str, str | None]
+) -> None:
     """After a pick brought `winner`'s work into the recipe's copy (`CandidatesMixin._pick`): where
-    it was looked at this round and MERGE, all of it was brought (`left` none), and the recipe's
-    copy now holds exactly the files looked at, each byte for byte as looked at, and no other
-    change - a step before it changed nothing there -, the look counts as the recipe's review
+    it was looked at this round and MERGE, all of it was brought (`left` none), the recipe's copy
+    held no change of its own against the project when `winner` was seeded from it (`seed`, its
+    snapshot then: so the delta looked at is the whole change - not after a step before changed
+    anything, nor in an Evolve round seeded from the work kept), and it now holds exactly the
+    files looked at, each byte for byte as looked at, the look counts as the recipe's review
     (`_recipe_reviewers`). Any doubt: it does not, and the end gate looks.
     shortcut: the recipe's copy is walked on the event loop here and at the end gate (`stale`),
     as `_work_digest` does; hand it to a thread if a large copy is felt."""
-    if left:
+    recipe = runner._copies.get(runner._recipe_copy.get(ctx.run_id, ""))
+    clean = recipe is not None and {copies._key(p): d for p, d in seed.items()} == recipe.base
+    if left or not clean:
         return
     with runner._factory() as session:
         states = [

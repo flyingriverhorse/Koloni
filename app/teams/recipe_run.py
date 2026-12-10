@@ -1204,9 +1204,8 @@ def advance(state: dict) -> str:
 
 
 def _anew(state: dict, other: bool) -> None:
-    """Sent back along another part's loop (`other`; a step of candidates' loop to itself is not):
-    each step of candidates it runs again lets its work kept go, as `back_to` does - the work
-    kept is not what new candidates must beat once a review found it wanting."""
+    """Sent back along another part's loop (`other`), each step of candidates it runs again lets its
+    work kept go, as `back_to` does: new candidates need not beat work a review found wanting."""
     for part in [p for p in state.get("kept_best", {}) if other and p not in state["done"]]:
         state["kept_best"].pop(part)
         state.get("flat", {}).pop(part, None)
@@ -1386,31 +1385,36 @@ def drawn(step: RecipeStep) -> list[tuple[str, ...]]:
 # What a step of candidates can cost at most, in KOLONİ's words (`cost`): the recipe's numbers.
 COST = (
     "At most, each time the recipe comes to it: {agents} agent runs ({most} candidates × {rounds} "
-    "round{s}), {judge} Judge requests and {looks} Reviewer looks (2 a round each), and each of "
-    "the project's test lines run {tests} times ({most} candidates' and once where a round "
-    "started, a round)."
+    "round{s}), {judge} Judge requests, {looks} Reviewer looks (2 a round, each one reviewer - two "
+    "where the change touches security: {readers} reviewer runs) and each of the project's test "
+    "lines run {tests} times ({most} candidates' and once where a round started, a round) - "
+    "besides the project's approved tests a reviewer may run itself."
 )
 REVIEWER_ROLES = ("reviewer", "security reviewer")  # (`review_mixin.REVIEWERS`, casefolded)
 
 
 def reviewed_after(graph: RecipeGraph, part: str) -> bool:
-    """Whether a part after `part` on the way (`strip`) is a review of the recipe's own: a step
-    done when no findings are left, or one of a Reviewer's role."""
-    way = strip(graph)
-    after = way[way.index(part) + 1 :] if part in way else []
-    return any(
-        s.done_when == "no_findings" or (role_of(s) or "").casefold() in REVIEWER_ROLES
-        for one in after
-        for s in steps_of(graph, one)
-    )
+    """Whether every way on from `part` (its arrows, to an end) passes a step of a Reviewer's role
+    of the recipe's own. A way that reaches an end without one - or any doubt - is False."""
+    ends = {end.id for end in graph.ends}
+
+    def reviews(node: str) -> bool:
+        return any((role_of(s) or "").casefold() in REVIEWER_ROLES for s in steps_of(graph, node))
+
+    def on(node: str, seen: frozenset[str]) -> bool:
+        nexts = [arrow.to for arrow in graph.arrows if arrow.from_ == node]
+        return bool(nexts) and all(
+            to not in ends and to not in seen and (reviews(to) or on(to, seen | {to}))
+            for to in nexts
+        )
+
+    step = next((s for s in graph.steps if s.id == part or s.group == part), None)
+    return step is not None and on(step.group or step.id, frozenset({part}))
 
 
 def cost(step: RecipeStep, graph: RecipeGraph, looks: bool = True) -> str:
-    """`COST` of a step of candidates: its candidates and its rounds (its loop to itself, the
-    rounds in all), the Judge's requests and the Reviewer's looks before the pick - two a round at
-    most each (none of the Reviewer's where the recipe reviews in a later step, or `looks` is
-    False: none is had) - and the test runs of each test line, from the drawing alone; "" for any
-    other step."""
+    """`COST` of a step of candidates, from the drawing alone (`looks` False, or a review step on
+    every way after it: no Reviewer's look); "" for any other step."""
     if not isinstance(step.who, WhoCandidates):
         return ""
     part = part_of(graph, step.id)
@@ -1425,7 +1429,8 @@ def cost(step: RecipeStep, graph: RecipeGraph, looks: bool = True) -> str:
         rounds=rounds,
         s="" if rounds == 1 else "s",
         judge=2 * rounds,
-        looks=2 * rounds if looks and not reviewed_after(graph, part) else 0,
+        looks=(looked := 2 * rounds if looks and not reviewed_after(graph, part) else 0),
+        readers=2 * looked,
         tests=(most + 1) * rounds,
     )
 

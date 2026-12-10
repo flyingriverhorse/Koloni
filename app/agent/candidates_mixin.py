@@ -385,7 +385,7 @@ class CandidatesMixin:
             copies.remove(self.settings.runtime_root, copy.name)
         self._release(winner)
         self._set_agent(ctx.cid, winner, copy={"state": "parent"})
-        candidates_review.counted(self, ctx, winner, left)  # (the look as the recipe's review)
+        candidates_review.counted(self, ctx, winner, left, was)  # (as the recipe's review)
         note()
         return NOT_BROUGHT.format(name=name[winner], files=_few(left)) if left else ""
 
