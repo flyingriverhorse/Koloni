@@ -995,6 +995,11 @@ def test_round_one_all_flagged_says_no_more_rounds_and_none_runs():
     assert candidates_pick._rounds_said(state, cands, True, True, None) == " " + FLAGGED_LAST_SAID
     keep(state, "a1", "Coder")  # (no work kept: the pick goes on, with no score)
     assert not recipe_run.goes_again(state, recipe_run.standing(state, state["picked"]))
+    # (security review B3) What the Orchestrator is told as the step ends says the same reason,
+    # not "let the Judge be asked".
+    told = recipe_run.advance(state)
+    assert FLAGGED_LAST_SAID in told and ONE_ROUND not in told, told
+    assert "flagged" not in state  # (read: not said again)
 
 
 def test_rounds_all_flagged_say_the_true_reason_and_the_rounds_that_follow(

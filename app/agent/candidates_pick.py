@@ -270,7 +270,10 @@ def _rounds_said(
     again = _again(state, top)
     passed = [one for one in cands if candidates.gate(one) is None]
     if scoring and passed and all(one.evidence and one.evidence["flags"] for one in passed):
-        return " " + ALL_FLAGGED.format(then=FLAGGED_ON if again else FLAGGED_LAST)
+        said = ALL_FLAGGED.format(then=FLAGGED_ON if again else FLAGGED_LAST)
+        state["flagged"] = {} if again else {state["at"]: said}  # (`recipe_run.advance` says it)
+        return f" {said}"
+    state.pop("flagged", None)
     return f" {recipe_run.one_round(top)}" if unmeasured and not again else ""
 
 

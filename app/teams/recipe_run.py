@@ -91,11 +91,11 @@ CHECKS_PASS = (
 )
 
 
-def one_round(kept: dict | None) -> str:
-    """Why a round with no score is the step's last (`ONE_ROUND`), in the words true of its work
-    kept: one kept on a measure's number is `KEPT_MEASURED`."""
+def one_round(kept: dict | None, state: dict | None = None, at: str = "") -> str:
+    """Why a round with no score is the step's last (`ONE_ROUND`), in the words true of it: one
+    kept on a measure's number is `KEPT_MEASURED`; all flagged, its card's own (`flagged`, read)."""
     measured = kept is not None and kept.get("score") is not None and kept.get("by") != JUDGE
-    return KEPT_MEASURED if measured else ONE_ROUND
+    return (state or {}).pop("flagged", {}).get(at) or (KEPT_MEASURED if measured else ONE_ROUND)
 
 
 def number(score: float | None, by: str | None = None) -> str:
@@ -1156,7 +1156,7 @@ def advance(state: dict) -> str:
             else ""
         )
         + _stopped(state, at, picked, who, rounds)
-        + (f" {one_round(picked)}" if rounds and unmeasured else "")
+        + (f" {one_round(picked, state, at)}" if rounds and unmeasured else "")
         + (f" Left out by the user's choice: {', '.join(out)}." if out else "")
         + "".join(
             f" Skipped, {why}: "
