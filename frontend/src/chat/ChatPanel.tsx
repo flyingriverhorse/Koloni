@@ -570,6 +570,7 @@ function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[
       hasHistory={(conv?.runs.length ?? 0) > 0}
       onRouting={(id, models) => app.saveProvider(id, { models })}
       onProviders={app.loadProviders}
+      onRoleModels={() => app.roleModels(conv?.conversation.id ?? null)}
     />
   )
 }

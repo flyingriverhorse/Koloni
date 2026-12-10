@@ -98,7 +98,10 @@ KOLONİ do that by itself.
 
 The model button under the message box opens **Model for this conversation**: a **Provider** (the
 first option is the default) and a **Model name**. **Use this model** applies it from the next turn.
-"A role with its own model keeps it."
+It runs the Orchestrator. The agents it opens run on their roles' models - a role with no model of its
+own takes its tier's first, not the chat's - and the window lists them for this chat: "This model runs the
+Orchestrator. Agents run on their roles' models: Coder → gpt-6.1-sol · Reviewer → haiku". A role whose
+**Which model** is **As the chat** runs on the chat's model and shows the one you are choosing.
 
 An agent's model is chosen in this order:
 

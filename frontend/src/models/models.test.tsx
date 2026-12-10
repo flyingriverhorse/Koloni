@@ -308,7 +308,7 @@ test('the lead’s model can follow the message: the choice says what it costs, 
   const auto = screen.getByLabelText(/Orchestrator model: automatic/)
   expect(auto).not.toBeChecked()
   // what it costs, and that the request carries the message
-  // and what it overrides, which "A role with its own model keeps" above it does not hold for - both in sight
+  // and what it overrides of the Orchestrator role’s own model, which the line above it names - both in sight
   const note = screen.getByText(
     /^One more request for each message you send: a fast model of your team guide is sent your message and asked how hard it is\. It overrides the Orchestrator role’s own model and tier\.$/,
   )
