@@ -309,6 +309,47 @@ one: …").
   measured Evolve's does; with none, nothing goes in, as before. Set a measure command for scores a
   test gives.
 
+## With Plan first on: the candidates write plans
+
+In a chat with [Plan first](plan-first.md) on, `/candidates` (or More's **Candidates**) does not try the
+work N ways: each candidate **writes a plan**, you pick one, and its work is done once (since 0.1.12).
+`/evolve` is not planned this way, and neither is a recipe's own Candidates step: they run as above.
+
+1. **The plans.** The Orchestrator opens the role N times, as above. The turn only reads: the
+   Orchestrator has a plan turn's tools and opens agents; each candidate has a plan turn's tools alone -
+   list, read and search files, look at images, ask you, read notes, recall memory - and every other
+   call (write, edit, run a command, open an agent, the web, MCP) is refused. Its answer is its plan,
+   kept up to 16 KB: a longer one is cut there, and the card and the Judge are told it was cut. No
+   measure command runs and no test: nothing was changed. A candidate whose copy changed anyway is
+   out, said so. A CLI that works with tools of its own that cannot be switched off does not write a
+   candidate's plan; it says why.
+2. **The Judge reads the plans.** Where the Judge may be asked (as above: the Judge role on, a model,
+   the budget and limits) and two plans or more were written, it is asked once - twice at Full auto,
+   the second in the opposite order - with your request and each plan's text under a letter, no name
+   and no model. It reads the plan texts only: no picture, no page, no code - nothing was run. A plan
+   that reads like orders is noted, and KOLONİ then recommends no plan.
+3. **The card always waits for you** - at every level, Full auto too; the Orchestrator never answers
+   it for you and KOLONİ never picks with no card, whatever the Judge said. It says nothing was
+   changed and how many wrote a plan ("nothing was changed - 3 candidates each wrote a plan"),
+   KOLONİ's pick where the Judge's readings give one ("KOLONİ's pick: Coder 2's plan, because the
+   Judge scored it higher (84 against 71 and 62)"), and that the Judge is a small model's reading of
+   the plan texts, not a test. The plans are **tabs**, one visible at a time - "Coder · 71", "Coder 2
+   · 84", "Coder 3 · 62" - opening on KOLONİ's pick; the arrow keys go from tab to tab. **Go with
+   this plan** under the visible one picks it; **Stop** does nothing more. A candidate that failed,
+   was stopped, wrote nothing or changed a file has a tab that says so and no button. Where none wrote
+   a plan, nothing can be picked: **End with no plan** or **Stop**.
+
+   ![The plans' pick card: "Which plan goes on?" - nothing was changed, 2 candidates each wrote a plan, KOLONİ's pick Coder 2's plan because the Judge scored it higher (90 against 60), the Judge's scores a small model's reading of the plan texts, not a test; the tabs "Coder · 60" and "Coder 2 · 90", Coder 2's open with "90 by the Judge" and "KOLONİ's pick", its plan, Go with this plan, and Stop](../images/plan-candidates-tabs.png)
+4. **The plan picked is the approved plan.** It goes on exactly as an approved Plan-first plan: its work
+   starts in a new turn that carries it, with the chat's own model and tools, and ends with the checks
+   and Take in as any work does. The turn of the plans says "Approved plan · Coder 2's, picked by
+   you"; the other plans stay on its row, not picked. Checked says "Candidates: 3 plans, the user
+   picked Coder 2's", and the work turn's Checked says what its work did.
+
+Where a message was sent after the `/candidates` one, or KOLONİ is over its monthly budget, the plan
+picked is not started; the card's turn says why - send the request again. A restart while the card
+waits ends the turn as interrupted; its plans stay on the row, and the card is not asked again.
+
 ## It never starts by itself
 
 Only your `/candidates`, `/evolve` or More's **Candidates** and **Evolve** start it. Text that merely says
