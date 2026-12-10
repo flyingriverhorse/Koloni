@@ -44,6 +44,7 @@ from app.teams.roles import (
     check_tools,
     expert_tools,
     find_role,
+    is_judge,
     is_team_lead,
     landing_kind,
     name_taken,
@@ -78,6 +79,11 @@ def _taken(session: Session, role: Role) -> str:
         return (
             f"there is already a role named {role.name}: a team's coordinator - "
             f"{LEADS_LATER}. Make no role for it"
+        )
+    if is_judge(role):
+        return (
+            f"there is already a role named {role.name}: it is KOLONİ's own, never opened by an "
+            "agent - pick another name"
         )
     return f"there is already a role named {role.name}; open a sub-agent in it with spawn_agent"
 

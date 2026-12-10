@@ -148,7 +148,7 @@ NO_MORE_GO_ON = (
     "message. Hand what is left to another agent, or say what is left undone."
 )
 
-TEAM_STOPPED = "Stopped by you: the user stopped this team"
+TEAM_STOPPED = "the user stopped this team"
 
 # A minute of a turn's budget, in seconds.
 MINUTE = 60.0
@@ -378,6 +378,10 @@ STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
+STOP_KOLONIS = (
+    "{name} is KOLONİ's - a step of a recipe or its own check, not one you opened: the user's "
+    "Stop of its team or of the check stops it"
+)
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 STOP_ASKED = "{name} waits for the user's answer on its card: Reject it there"

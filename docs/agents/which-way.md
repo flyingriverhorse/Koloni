@@ -8,11 +8,11 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 | You want… | Use… | Because… | What it costs |
 |---|---|---|---|
 | a small, clear job done | **just ask**, in a chat | the Orchestrator does small jobs itself, or opens one sub-agent | the fewest calls |
-| to see the plan before anything changes | **Plan first** | each message first gets a plan to approve | one planning pass more |
+| to see the plan before anything changes | **Plan first** | each message first gets a plan to approve - with `/candidates`, several plans to pick from | one planning pass more (each candidate's, with `/candidates`) |
 | a bigger piece of work, built, reviewed and tested | **a team** with a **recipe** | the recipe runs the steps in order, loops back on findings, and asks you where the recipe says (Feature: the spec, and the work at the end) | one agent per step, more for each loop (Feature: 3 to 7) |
 | two or more agents to build one thing at the same time | **sub-agents**, or a recipe step **All at once** | each works on its own part, then the work is taken in | each agent's calls |
 | agents to think a question through, with nothing changed | **a discussion** | agents talk in rounds and nobody writes anything | each speaker's whole work so far is sent again at each step, so tokens grow faster than the talk |
-| the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change; the best of the rest goes on - at Full auto by itself only where its score is the highest and nothing flags it, else on a card | each candidate in each round, plus the measure runs |
+| the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command (with none, in an Evolve, by the built-in Judge) and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change; in a recipe KOLONİ's Reviewer looks, before the pick, at the one KOLONİ would pick; the best of the rest goes on - at Full auto by itself only where a score or the Judge's two readings pick one with no flag and the Reviewer said MERGE (or no look was due), else on a card | each candidate in each round, plus the measure runs, Judge requests and the Reviewer's looks |
 | the same message tried several ways, from the chat | **Candidates** (`/candidates`, `/evolve`, or More) | the Orchestrator picks the role and has 2 to 5 of it try your message, each in its own copy, and the best that passes KOLONİ's gate goes on | each candidate's work |
 | several jobs done while you are away | **☾ Away** | your To-do tasks run one at a time, each in its own copy, and you decide when you're back what comes in | each job, within the spend limit you set, if any |
 | a list of tasks worked through in order | **To-do** | ticked tasks wait in a chat's queue and run there one by one, each story in a topic of its own | each task's turn |
@@ -51,8 +51,8 @@ A discussion. Ask the Orchestrator to have the Architect and a Database engineer
 changes anything; you can join in and end it. Set a token limit under Settings › Limits and money › More limits › **A discussion's tokens, at most**. See [Discussions](discussions.md).
 
 **"Make this function faster, and keep the fastest version."**
-**Evolve**. First set a **Measure command** ([the Project page](../use/project-page.md#tests-and-git)) whose last line is a score
-from 0 to 100. Evolve has three Coders try the job, each their own way, and tries again while the
+**Evolve**. First set a **Measure command** if you have one ([the Project page](../use/project-page.md#tests-and-git)) whose last line is a score
+from 0 to 100 - with none, the Judge scores each round (a small model's reading, not a test). Evolve has three Coders try the job, each their own way, and tries again while the
 best score is under 80, for at most four rounds. That is up to twelve Coders: the most expensive way on
 this page. See [Picking the best of several candidates](../examples/candidates.md).
 

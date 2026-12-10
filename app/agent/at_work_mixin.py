@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
+from app.agent import candidates_plans
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
@@ -37,6 +38,7 @@ from app.agent.words import (
     STOP_ASKED,
     STOP_DONE,
     STOP_FINISHED,
+    STOP_KOLONIS,
     STOP_NONE,
     STOP_NOT_SPAWNED,
     STOP_NOT_YOURS,
@@ -74,7 +76,6 @@ from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
-from app.teams.candidates_chat import WAYS_PROPERTY
 from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import ToolError, parse_arguments
@@ -200,7 +201,9 @@ class AtWorkMixin:
         if self._wish_open(ctx):  # (a CLI's too: only `ways` opens the user's candidates)
             told = self._wish_told(ctx)
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-                spawn["parameters"]["properties"]["ways"] = dict(WAYS_PROPERTY)
+                spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
+                    self, ctx.run_id
+                )
                 spawn["description"] += f"\nNow: {told}." if told else ""
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
@@ -476,7 +479,16 @@ class AtWorkMixin:
         if by is not None and not (
             mine and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
         ):
-            return STOP_NOT_YOURS.format(name=agent.name)
+            # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
+            kolonis = agent_id in self._in_recipe or (
+                call is not None and call.provider_call_id.startswith(PROOF_CALL)
+            )
+            ours = kolonis and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
+            if not ours:
+                return STOP_NOT_YOURS.format(name=agent.name)
+            return (STOP_FINISHED if agent.status in AGENT_TERMINAL else STOP_KOLONIS).format(
+                name=agent.name
+            )
         work = self._own_work.get(agent_id)
         if agent.status in AGENT_TERMINAL or (
             work is not None and (work.done() or work.cancelling())
@@ -568,6 +580,9 @@ class AtWorkMixin:
             self._set_agent(ctx.cid, child.agent_id, status="running", started_at=now())
             if why := await self._candidate_copy(child):
                 return "failed", why
+            child, why = candidates_plans.held(self, child)  # (a plan's candidate only reads)
+            if why:
+                return "failed", why
             try:
                 ended, error = await self._run_child(child)
             except asyncio.CancelledError:
@@ -579,6 +594,9 @@ class AtWorkMixin:
             if ended == "completed" and child.agent_id in self._candidates:
                 # Measured, and its tests run, as its last act, its place still held - a card
                 # for the command waits as for any command of its own.
+                if (planned := await candidates_plans.written(self, child)) is not None:
+                    self._scored[child.agent_id] = planned  # (a plan: no measure, no test)
+                    return ended, error
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}
             return ended, error
@@ -1354,10 +1372,10 @@ class AtWorkMixin:
             state["status"], state["why"] = (
                 (
                     recipe_run.READY,
-                    (f"finished by you at its {at} step: what was found so far is left to you"),
+                    recipe_run.FINISHED_BY_YOU.format(at=at),
                 )
                 if finish
-                else (recipe_run.STOPPED, "Stopped by you")
+                else (recipe_run.STOPPED, recipe_run.BY_YOU)
             )
             stopping.extend(state["agents"])
             why[0] = None

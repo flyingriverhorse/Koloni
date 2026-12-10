@@ -324,7 +324,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
    * Kept nowhere here: its view holds it. `signal` gives the request up. Throws ApiError.
    */
   rawStream(agentId: string, after: number, signal?: AbortSignal): Promise<RawLines>
-  /** Choose the model this conversation's agents use. Throws ApiError. */
+  /** Choose this conversation's model (its Orchestrator's). Throws ApiError. */
   setModelChoice(choice: ModelChoice): Promise<void>
   /** Role edits; each throws ApiError with the server's reason. */
   saveRole(roleId: string, values: RoleValues): Promise<void>
@@ -1985,7 +1985,9 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async answerQuestion(questionId, answer) {
-      await api.post(`/questions/${questionId}/answer`, { answer })
+      // (The level the page shows goes with it: the plans' pick is an approval - app/api/questions.py.)
+      const runId = get().conv?.questions.find(q => q.id === questionId)?.run_id
+      await postShown(`/questions/${questionId}/answer`, { answer }, runId && chatOfRun(runId))
     },
 
     async decidedOk(questionId) {

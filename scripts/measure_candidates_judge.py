@@ -1,19 +1,26 @@
 """Measure the candidates' blind judge with one real model.
 
 Each case of `tests/data/candidates_judge_cases.json` is asked of the model once, with the request
-KOLONİ builds (`candidates_judge.brief`, the case's index as its seed; `--reverse` the same order
-backwards, as the second reading is asked), through KOLONİ's own client for that provider
+KOLONİ builds (`candidates_judge.brief`, the case's index as its seed, the built-in Judge role's
+instructions as its guidance - as the pick asks it, `--no-guidance` without; `--reverse` the same
+order backwards, as the second reading is asked; `--both` the two readings of a Full auto pick, the
+case passing only where both are read and put its best first, as KOLONİ counts them - a level case
+where they do not agree), through KOLONİ's own client for that provider
 (`measure_judge.client_of`, `ask_once`), and read with KOLONİ's own reader
 (`candidates_judge.read`). A case passes where the answer is read and its best is the case's: the
 one highest score on the expected candidate, or - for a case whose best is null - its level
-candidates within `LEVEL` points of each other and none above them. It spends one model call per
-case (14 for a whole run; `--limit N` the first N, `--ids a,b` those alone). Nothing of the user's
+candidates within `LEVEL` points of each other and none above them; a case of one candidate (scored
+alone, as an Evolve round with no measure command asks it) where its score is within the case's
+`band` - with `--both`, the lower of the two, as Evolve counts it. It spends one model call per
+case (20 for a whole run; `--limit N` the first N, `--ids a,b` those alone). Nothing of the user's
 KOLONİ is read: the client gets a runtime folder of its own under the temp folder.
 
   # Claude Code (its own sign-in, ~/.claude), the haiku model
   python scripts/measure_candidates_judge.py --kind claude_cli --model haiku --out cj-haiku.json
   # Codex (its own sign-in, ~/.codex), the gpt-6-luna model, the order reversed
   python scripts/measure_candidates_judge.py --kind codex_cli --model gpt-6-luna --reverse
+  # Both orders, as a Full auto pick asks (two model calls a case)
+  python scripts/measure_candidates_judge.py --kind claude_cli --model haiku --both
   # The requests alone (no model call)
   python scripts/measure_candidates_judge.py --dry-run
 
@@ -41,18 +48,22 @@ from measure_judge import client_of, provider_of  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS, ask_once  # noqa: E402
 from app.teams import candidates_judge  # noqa: E402
+from app.teams.roles import BUILTIN_ROLES, JUDGE  # noqa: E402
 
 CASES = ROOT / "tests" / "data" / "candidates_judge_cases.json"
 SECONDS = 300  # shortcut: one limit for every kind (a CLI answers slower than an API)
 WHY_CHARS = 300
 LEVEL = 10  # points apart at most for two the case holds level
+GUIDANCE = BUILTIN_ROLES[JUDGE].instructions  # (the built-in Judge's words, as the pick gives them)
 
 
 def every_case() -> list[dict]:
     return json.loads(CASES.read_text(encoding="utf-8"))["cases"]
 
 
-def asked(case: dict, seed: int, reverse: bool) -> tuple[str, dict[str, str]]:
+def asked(
+    case: dict, seed: int, reverse: bool, guidance: str = GUIDANCE
+) -> tuple[str, dict[str, str]]:
     """The request KOLONİ builds for the case, and which candidate each letter is."""
     shown = [
         candidates_judge.Shown(
@@ -60,12 +71,17 @@ def asked(case: dict, seed: int, reverse: bool) -> tuple[str, dict[str, str]]:
         )
         for one in case["shown"]
     ]
-    return candidates_judge.brief(case["request"], shown, seed=seed, reverse=reverse)
+    return candidates_judge.brief(
+        case["request"], shown, guidance=guidance, seed=seed, reverse=reverse
+    )
 
 
 def check(case: dict, scores: dict[str, int]) -> bool:
-    """Whether the scores pick the case's best (`expect`)."""
+    """Whether the scores pick the case's best (`expect`) - for a case with a `band` (one candidate
+    scored alone), whether its score is within it."""
     expect, top = case["expect"], max(scores.values())
+    if "band" in expect:
+        return expect["band"][0] <= scores[expect["best"]] <= expect["band"][1]
     if expect["best"] is not None:
         return [who for who, score in scores.items() if score == top] == [expect["best"]]
     level = [scores[who] for who in expect["level"]]
@@ -73,10 +89,12 @@ def check(case: dict, scores: dict[str, int]) -> bool:
     return max(level) - min(level) <= LEVEL and all(score < min(level) for score in others)
 
 
-async def ask(case: dict, seed: int, client, model: str, reverse: bool) -> dict:
+async def ask(
+    case: dict, seed: int, client, model: str, reverse: bool, guidance: str = GUIDANCE
+) -> dict:
     """One case asked as KOLONİ would ask it: its row of the report."""
     row: dict = {"id": case["name"], "pass": False, "want": case["expect"]["best"]}
-    said, letters = asked(case, seed, reverse)
+    said, letters = asked(case, seed, reverse, guidance)
     started = time.monotonic()
     try:
         async with asyncio.timeout(SECONDS):
@@ -93,7 +111,31 @@ async def ask(case: dict, seed: int, client, model: str, reverse: bool) -> dict:
     got = candidates_judge.read(text, letters)
     if got is None:
         return {**row, "error": "an answer that is not read: " + raw.hidden(text)[:WHY_CHARS]}
-    return {**row, "pass": check(case, got.scores), "scores": got.scores, "why": got.why}
+    return {
+        **row,
+        "pass": check(case, got.scores),
+        "scores": got.scores,
+        "why": got.why,
+        "got": got,
+    }
+
+
+async def both(case: dict, seed: int, client, model: str, guidance: str = GUIDANCE) -> dict:
+    """One case asked in both orders, as a Full auto pick asks it: passed where both are read and
+    agree (`candidates_judge.agree`) on the case's best first - for a level case, where they put
+    no one first alone (the card)."""
+    one = await ask(case, seed, client, model, False, guidance)
+    two = await ask(case, seed, client, model, True, guidance)
+    row = {"id": case["name"], "want": case["expect"]["best"], "orders": [one, two]}
+    if "got" not in one or "got" not in two:
+        return {**row, "pass": False, "error": one.get("error") or two.get("error")}
+    ranks = candidates_judge.agree(one["got"], two["got"]).ranks
+    first = [who for who, place in ranks.items() if place == 1]
+    agreed = first[0] if len(first) == 1 else None
+    seconds = [one.get("seconds"), two.get("seconds")]
+    lower = {who: min(one["scores"][who], two["scores"][who]) for who in one["scores"]}
+    banded = "band" not in case["expect"] or check(case, lower)  # (Evolve's score: the lower)
+    return {**row, "pass": agreed == row["want"] and banded, "agreed": agreed, "seconds": seconds}
 
 
 def shape(answer: str) -> str:
@@ -108,11 +150,18 @@ def shape(answer: str) -> str:
     return "wrapped"
 
 
-def run(cases: list[dict], client, model: str, reverse: bool) -> list[dict]:
+def run(
+    cases: list[dict], client, model: str, reverse: bool, pairs=False, guidance: str = GUIDANCE
+) -> list[dict]:
     async def every() -> list[dict]:
-        return [await ask(case, seed, client, model, reverse) for seed, case in cases]
+        if pairs:
+            return [await both(case, seed, client, model, guidance) for seed, case in cases]
+        return [await ask(case, seed, client, model, reverse, guidance) for seed, case in cases]
 
-    return asyncio.run(every())
+    rows = asyncio.run(every())
+    for each in [*rows, *(one for row in rows for one in row.get("orders", []))]:
+        each.pop("got", None)  # (the reading itself: not for the report)
+    return rows
 
 
 def shown(rows: list[dict]) -> str:
@@ -120,6 +169,14 @@ def shown(rows: list[dict]) -> str:
     for row in rows:
         if "error" in row:
             lines.append(f"ERROR {row['id']}: {row['error']}")
+        elif "orders" in row:
+            mark = "PASS " if row["pass"] else "FAIL "
+            got = [one["scores"] for one in row["orders"]]
+            agreed = row["agreed"] or "no one (the card)"
+            lines.append(
+                f"{mark} {row['id']}: want {row['want'] or 'level'}, both orders put first "
+                f"{agreed}; {got}; seconds {row['seconds']}"
+            )
         else:
             mark = "PASS " if row["pass"] else "FAIL "
             lines.append(f"{mark} {row['id']}: want {row['want'] or 'level'}, got {row['scores']}")
@@ -127,7 +184,7 @@ def shown(rows: list[dict]) -> str:
     lines.append(
         f"\n{passed} / {len(rows)} passed, {len(rows) - passed - errors} failed, {errors} errors"
     )
-    shapes = [row.get("shape") for row in rows]
+    shapes = [one.get("shape") for row in rows for one in row.get("orders", [row])]
     lines.append(
         "answers: "
         + ", ".join(f"{shapes.count(one)} {one}" for one in ("whole", "wrapped", "unreadable"))
@@ -146,6 +203,10 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--key-env", help="the environment variable that holds the API key")
     parser.add_argument("--out", type=Path, help="where the JSON report is written too")
     parser.add_argument("--reverse", action="store_true", help="each order backwards")
+    parser.add_argument("--both", action="store_true", help="both orders, counted as Full auto")
+    parser.add_argument(
+        "--no-guidance", action="store_true", help="without the Judge role's instructions"
+    )
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by name, comma separated")
     parser.add_argument("--dry-run", action="store_true", help="build the requests, ask nothing")
@@ -170,7 +231,8 @@ def main(argv: list[str] | None = None, override=None) -> int:
         print(f"no such case: {args.ids}", file=sys.stderr)
         return 2
     if args.dry_run:
-        built = [asked(case, seed, args.reverse)[0] for seed, case in cases]
+        guidance = "" if args.no_guidance else GUIDANCE
+        built = [asked(case, seed, args.reverse, guidance)[0] for seed, case in cases]
         print(f"{len(built)} requests built; the first:\n\n{built[0]}")
         return 0
     provider = provider_of(args)
@@ -184,10 +246,12 @@ def main(argv: list[str] | None = None, override=None) -> int:
         except ValueError as exc:
             print(exc, file=sys.stderr)
             return 2
-        rows = run(cases, client, args.model, args.reverse)
+        guidance = "" if args.no_guidance else GUIDANCE
+        rows = run(cases, client, args.model, args.reverse, args.both, guidance)
     print(shown(rows))
     if args.out:
-        report = {"kind": args.kind, "model": args.model, "reverse": args.reverse, "cases": rows}
+        report = {"kind": args.kind, "model": args.model, "reverse": args.reverse}
+        report |= {"both": args.both, "guidance": not args.no_guidance, "cases": rows}
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
 

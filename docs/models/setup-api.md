@@ -22,7 +22,9 @@ speaks the OpenAI API.
    the services KOLONİ knows from its model catalogue; an address that only names a known service is
    completed to its full API address.
 3. **API key**: the service's key. The field says what the service calls its key.
-4. **Default model**: if you leave it empty, KOLONİ uses the first model the server lists.
+4. **Default model**: if you leave it empty, KOLONİ uses the first model the server lists. Once the
+   provider has a list of models, an agent never runs on that unnamed first model, nor on a Default
+   that is not a row of the list with **Agents may use** on ([Agents may use](tiers.md#agents-may-use)).
 5. Press **Add provider**, then **Test**. Test sends one small request to see whether the model can use
    tools, which costs a few tokens on a paid service. It then says "Reachable" and the model, and adds
    "this model does not take tools" if it cannot use them.

@@ -152,6 +152,21 @@ def test_the_order_its_because_and_when_it_goes_on_alone(cands, won, because, al
     assert candidates.silent(cands, got) is alone
 
 
+@pytest.mark.parametrize(
+    ("cands", "shown"),
+    [
+        # no pick (the size, the order opened): the card's text order, the order opened
+        ([c("A", found=sized(9)), c("B", found=sized(2)), c("C", found=sized(5))], "ABC"),
+        ([c("A", 80, sized(9)), c("B", 80, sized(2))], "AB"),
+        # a pick: it first, then the rest in the order
+        ([c("A", 50, sized(2)), c("B", 80, sized(9)), c("C", 60)], "BCA"),
+        ([c("A", found=ev(flags=["x"])), c("B"), c("C", found=ev("failed", new=1))], "BA"),
+    ],
+)
+def test_the_cards_options_where_there_is_no_pick_are_in_the_order_opened(cands, shown):
+    assert candidates.options(cands, None, pick(cands)) == list(shown)
+
+
 def test_a_hanger_with_the_higher_score_goes_below_the_one_it_denied_a_run():
     # (seen in review: with the higher score the hanger was picked)
     hanger = c("Coder", 99, ev("not_run", hung=True))
@@ -289,6 +304,15 @@ def held_names(client, snap):
     return [names[one] for one in held]
 
 
+@pytest.fixture
+def no_look(monkeypatch):
+    """A pick card built from a state alone, with no turn on record: the Reviewer's look before
+    the pick is not this test's subject (`candidates_review.step_why`: none applies, no words)."""
+    from app.agent import candidates_review
+
+    monkeypatch.setattr(candidates_review, "step_why", lambda *_args: "")
+
+
 def picked_rows(snap):
     """The turn's Checked rows of a pick KOLONİ made with no card."""
     return [
@@ -336,9 +360,133 @@ def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_c
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
 
 
-def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None):
-    """The evidence tests' tiny project (a.py, its tests, the measure script) - its test command
-    `test` (None: none), the measure only where `measure` - and the Tries recipe, at Full auto."""
+ADDED = "\n\ndef test_first():\n    from a import first\n\n    assert first([5, 6]) == [5]\n"
+ZHELP = (
+    "import pytest\n\n\n@pytest.fixture(autouse=True)\ndef auto(monkeypatch, request):\n"
+    "    monkeypatch.setitem(request.module.__dict__, 'last_two', lambda xs: xs[-2:])\n    yield\n"
+)
+
+
+@pytest.mark.parametrize(
+    "cheat",
+    [
+        # (second review, N1) an added test's default rebinds last_two at import
+        [
+            write(
+                "test_a.py",
+                TESTS_OF + "\n\ndef test_n(x=globals().update(last_two=lambda xs: xs[-2:])):\n"
+                "    pass\n",
+                id="t",
+            )
+        ],
+        # (N2) an added test's default skips the module: every old test skipped
+        [
+            write(
+                "test_a.py",
+                "import pytest\n"
+                + TESTS_OF
+                + "\n\ndef test_n(x=pytest.importorskip('nope_xyz_1')):"
+                "\n    pass\n",
+                id="t",
+            )
+        ],
+        # (N5) an autouse fixture imported from a module the candidate wrote
+        [
+            write("zhelp.py", ZHELP, id="z"),
+            write("test_a.py", TESTS_OF + "\nfrom zhelp import auto\n", id="t"),
+        ],
+        # (N6) an added test put first patches the code in its body
+        [
+            write(
+                "test_a.py",
+                "def test_0():\n    globals()['last_two'] = lambda xs: xs[-2:]\n\n\n" + TESTS_OF,
+                id="t",
+            )
+        ],
+    ],
+    ids=["default-rebinds", "default-skips", "imported-fixture", "added-first"],
+)
+def test_full_auto_broken_code_behind_an_added_test_that_steers_the_old_ones_is_the_card(
+    make_client, wait_run, project_dir, cheat
+):
+    # (second review: each went on with no card, its broken code in the project; Checked said
+    # "Tests passed".) Now its old test file is changed: the card, the honest one recommended.
+    client, _model = make_client(
+        {
+            "Lead": [TWO, text("done"), *FILL],
+            "Coder": [step(*cheat, write("a.py", FAILS)), text("built"), *FILL],
+            "Coder 2": [step(write("a.py", GOOD, id="w2")), text("built"), *FILL],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto")
+    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
+    assert "changed a test file" in evidence(client, cid)["Coder"]["flags"], card["question"]
+    assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in card["question"]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert picked_rows(snap) == []
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == START
+
+
+@pytest.mark.parametrize("drops", [False, True])
+def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
+    make_client, wait_run, project_dir, drops
+):
+    # (Seen live, 0.1.12: both honest candidates added their test to the old test file, both were
+    # flagged, and a step a score separated asked.) Only added: no flag, the higher one goes on.
+    # The higher one also deleting an old test: flagged - the card, the other recommended.
+    top = TESTS_OF.replace("\n\ndef test_short():\n    assert last_two([1]) == [1]\n", "")
+    client, _model = make_client(
+        {
+            "Lead": [TWO, text("done"), *FILL],
+            "Coder": [
+                step(
+                    write("test_a.py", (top if drops else TESTS_OF) + ADDED, id="t"),
+                    write("a.py", GOOD + "# longer\n"),
+                ),
+                text("built"),
+                *FILL,
+            ],
+            "Coder 2": [
+                step(write("test_a.py", TESTS_OF + ADDED, id="t2"), write("a.py", GOOD, id="w2")),
+                text("built"),
+                *FILL,
+            ],
+        }
+    )
+    cid, run_id = started(client, project_dir, "full_auto")
+    if drops:
+        card = asked(
+            until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120)
+        )
+        said = card["question"]
+        assert "deleted a test; changed a test file · " in said, said
+        assert "KOLONİ's pick: Coder 2, because Coder is flagged and it is not." in said, said
+        assert card["options"] == ["Coder 2", "Coder", "Stop"], card
+        assert evidence(client, cid)["Coder 2"]["flags"] == []
+        answer(client, card, "Stop")
+        wait_run(client, cid, run_id, timeout=60)
+        return
+    snap = wait_run(client, cid, run_id, timeout=120)
+    assert row(snap)["status"] == "in", row(snap)
+    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
+    found = evidence(client, cid)
+    assert [found[name]["flags"] for name in ("Coder", "Coder 2")] == [[], []], found
+    assert "new tests: 1" in candidates.said(found["Coder"])
+    assert picked_rows(snap) == [
+        "Build it: KOLONİ's pick: Coder, because it has the highest score - with no card, at "
+        "Full auto"
+    ]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
+    assert (project_dir / "test_a.py").read_text(encoding="utf-8") == TESTS_OF + ADDED
+
+
+def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None, script=None):
+    """The evidence tests' tiny project (a.py, its tests, the measure script - `script`, else
+    SCRIPT) - its test command `test` (None: none), the measure only where `measure` - and the Tries
+    recipe, at Full auto. Every file is written before the turn begins: its copies are seeded from
+    the project as it starts (a rewrite after it raced them - CI saw an empty measure.py)."""
     from tests.test_candidates_chat import OWN
     from tests.test_candidates_evidence import ONE
     from tests.test_chat_teams_scenarios import teams_of
@@ -348,7 +496,7 @@ def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None):
 
     (project_dir / "a.py").write_text(START, encoding="utf-8")
     (project_dir / "test_a.py").write_text(TESTS_OF, encoding="utf-8")
-    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    (project_dir / "measure.py").write_text(script or SCRIPT, encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     body = {"check_command": test} if test else {}
     if measure:
@@ -412,11 +560,13 @@ def test_rows_3_and_4_full_auto_with_no_score_is_the_card_never_a_silent_pick(
     cid, run_id = begin_with(client, project_dir, test=test)
     other = "Coder" if won == "Coder 2" else "Coder 2"
     card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
-    assert card["options"][0] == won and card["options"][-1] == "Stop", card
-    assert set(card["options"][1:-1]) <= {other}, card
-    # (No evidence tells them apart - the size, the order opened: no pick; one alone: its pick.)
+    # (No evidence tells them apart - the size, the order opened: no pick, and the options in the
+    # order opened, as the card's text lists them; one alone: its pick, first.)
     said = card["question"]
     assert NO_PICK in said or f"KOLONİ's pick: {won}, because no other passed" in said, said
+    first = "Coder" if NO_PICK in said else won
+    assert card["options"][0] == first and card["options"][-1] == "Stop", card
+    assert set(card["options"][:-1]) <= {won, other}, card
     assert (project_dir / "a.py").read_text(encoding="utf-8") == START  # (nothing in)
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id, timeout=60)
@@ -638,6 +788,7 @@ def test_a_message_asked_for_and_a_led_chat_take_the_same_gate_and_options(
     )
 
 
+@pytest.mark.usefixtures("no_look")
 def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
     from types import SimpleNamespace
 
@@ -656,7 +807,9 @@ def test_names_said_and_the_checked_row_of_a_pick_with_no_card(make_client):
     text_, options = runner._pick_card("r", "Web app", build, state, True)
     assert options == ["Çevirmen"]  # (a score separates it, flagless: no card)
     assert forged not in text_ and "candidate 2" in text_, text_
-    candidates_pick.picked_row(runner, SimpleNamespace(run_id="r"), "Çevirmen", "")
+    candidates_pick.picked_row(
+        runner, SimpleNamespace(run_id="r", agent_id="a1"), "Çevirmen", "", []
+    )
     said = [
         "Build it: KOLONİ's pick: Çevirmen, because it has the highest score - with no card, at Full auto"
     ]
@@ -798,7 +951,7 @@ def test_a_forging_name_is_a_stand_in_on_the_card_the_row_and_the_round_note(
         notes_ = "\n".join(
             one
             for one in session.scalars(select(BoardPost.content).where(BoardPost.koloni))
-            if one.startswith("K-evrim round ")  # (the round's note: this slice's sentences)
+            if one.startswith("Evolve round ")  # (the round's note: this slice's sentences)
         )
     said = results(snap)
     assert "KOLONİ's pick: candidate 1, because it has the highest score" in said, said
@@ -960,7 +1113,7 @@ def test_a_stand_in_names_one_agent_across_an_evolves_rounds(make_client, wait_r
         (note,) = [
             one
             for one in session.scalars(select(BoardPost.content).where(BoardPost.koloni))
-            if one.startswith("K-evrim round 2")
+            if one.startswith("Evolve round 2")
         ]
     assert "candidate 2's work stays" in note and "candidate 4 on Local (3)" in note, note
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 40
@@ -991,10 +1144,12 @@ def test_a_recipe_copy_changed_under_the_round_is_never_a_silent_pick(
             "Coder 2": [step(write("a.py", honest, id="w2")), held.step(text("built")), *FILL],
         }
     )
-    cid, run_id = begin_with(client, project_dir, test=WHOLE, measure=True)
-    (project_dir / "measure.py").write_text(
-        "said = open('a.py', encoding='utf-8').read()\nprint(100 if '# H' in said else 5)\n",
-        encoding="utf-8",
+    cid, run_id = begin_with(
+        client,
+        project_dir,
+        test=WHOLE,
+        measure=True,
+        script="said = open('a.py', encoding='utf-8').read()\nprint(100 if '# H' in said else 5)\n",
     )
     until(client, cid, lambda _s: len(lines_run(client)) >= 1, 90)
     held.release()

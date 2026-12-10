@@ -20,8 +20,15 @@ KOLONİ asks it in one request - your message, and each candidate's change under
 agent's or model's name - and it answers with a score from 0 to 100, a reason and what is still
 missing for each. No agent opens it: not by naming it in a message, a recipe step or a team. Its
 instructions on its panel are your guidance on what matters when it compares; KOLONİ puts them in its
-own request, and the form of the answer stays KOLONİ's. Nothing asks it yet: for now the role is only
-listed, and who goes on among candidates is still decided by the score. A role already named Judge (in any case) - yours or one an agent
+own request, and the form of the answer stays KOLONİ's. Since 0.1.12 KOLONİ asks it at a candidates'
+pick that no score, test or flag decides: once below Full auto (its order is KOLONİ's recommendation on
+the card), twice at Full auto (the second in the opposite order; where both put the same candidate
+first, its work can go on with no card - see [Candidates](../use/candidates.md#what-happens) for when).
+It also scores an Evolve's rounds where no measure command is set, and reads the plans of
+`/candidates` with Plan first on. It is asked on the
+model you give the role here (its models, its own model or a tier), else your Judge model in Settings,
+else the Fast tier's first - never the strongest unless you set it so. Switch the role off and it is
+never asked: the card says "Judge not asked: the Judge role is off". A role already named Judge (in any case) - yours or one an agent
 made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
 asks the built-in one. No role of yours or an agent's can be given a name that ends like that,
 "(built-in)" or "(built-in 2)": that ending is KOLONİ's own.
@@ -90,6 +97,19 @@ Click a role to open its panel. It has four tabs:
   The Orchestrator itself has no **Orchestrator** choice. **Try first** lists up to 5 models from the
   team guide, tried in order before the choice above; **+ Add a model** adds one. See
   [Tiers](../models/tiers.md).
+
+  Whatever the choice, an agent KOLONİ starts runs on a model you allowed for agents; where a
+  provider has no list, on its Default. Where it has a list, that is a row with **Agents may use**
+  on, the provider's **Default model** too only where it is such a row. Also when the Orchestrator
+  goes on with an agent in a later turn: it runs on the model it ran on before if that model is
+  still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
+  **Try first** passes over a model off the list. With no model named, it takes the list's model of
+  its tier, else the allowed Default, else the list's first allowed model. Where nothing allowed is
+  left for it (a role's **One model** off the list or switched off for agents, or a list with no
+  allowed model), the agent does not open, and the Orchestrator is told what you can do about it. Not covered: a
+  role run inside a CLI by the CLI itself (**Run inside the CLI**), a CLI's web search, and a role
+  set to a provider with no list whose **Agents may use this provider** is off - see
+  [Agents may use](../models/tiers.md#agents-may-use).
 
   **How hard it thinks** (Thinking) is **Auto** or **One fixed level**, and one ladder of the levels Off
   to Max:

@@ -9,7 +9,7 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     undefined,
     'var(--border-strong)',
     1.5,
-    'The work: to the Orchestrator, and in a team from its door, step by step - the line splits into a step’s agents and joins again after them; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report',
+    'The work: to the Orchestrator, and in a team from its door, step by step - the line splits into a step’s agents and joins again after them; from the Orchestrator to a night’s jobs, and from a job that is done to the night’s report; in a team, from a step’s candidates down into the Judge where KOLONİ asked it to compare them, and from a candidate into the Reviewer’s look at it before the pick - once one is picked, its work alone goes on',
   ],
   [DASH.spawn, 'var(--border-strong)', 1.5, 'Handed to a sub-agent'],
   [

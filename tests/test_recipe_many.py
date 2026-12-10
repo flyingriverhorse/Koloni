@@ -87,14 +87,14 @@ def test_one_opened_of_two_drawn_is_done_once_it_finished():
 
 def test_the_opener_is_told_up_to_how_many_and_how_to_split():
     state = run_of(graph([BUILD, TEST], WAY))
-    said = AgentRunner._where("Web app", state)
+    said = AgentRunner.__new__(AgentRunner)._where("Web app", state)
     assert (
         "for Coder: it draws 2 agents, 3 in all for the run - up to 2 Coder: where the work "
         "splits into independent parts"
     ) in said
     assert "never the same file to two; a small job gets one" in said
     recipe_run.advance(state)  # (a step of one says nothing of it)
-    assert "splits" not in AgentRunner._where("Web app", state)
+    assert "splits" not in AgentRunner.__new__(AgentRunner)._where("Web app", state)
 
 
 def test_a_step_of_at_most_two_coders_opens_two_at_once_and_refuses_a_third(

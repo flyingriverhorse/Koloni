@@ -2585,8 +2585,20 @@ button.recipe-attached {
   max-width: 40ch;
 }
 
+/* A model's name keeps its own width - at most 40 characters, a longer one cut in the middle (`shortName`), the
+   whole name in its title: beside a long reason it was squeezed to a letter a line. The reason it is off stands on a
+   line of its own under it. */
 .model-name-text {
-  overflow-wrap: anywhere;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-off-why {
+  display: block;
+  max-width: 40ch;
+  margin: 2px 0 0 32px;
 }
 
 /* What a model takes besides text (slice 85b): small icons by its name. */
@@ -3932,6 +3944,56 @@ button.recipe-attached {
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: left;
+}
+
+/* The plans' card (Plan first with /candidates): one plan at a time under its tab, the app's own tabs. */
+.plan-tabs .tabs {
+  padding: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.plan-tabs .tab {
+  padding: 5px 0;
+  font-size: var(--text-note);
+}
+
+.plan-tab-panel .plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A plan, framed as its candidate's words under KOLONİ's own head. */
+.plan-said {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.plan-said-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plan-as-written {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font-size: var(--text-mono);
+}
+
+.plan-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  overflow-wrap: anywhere;
 }
 
 /* K-hazir-satir: KOLONİ's Ready for you card in the chat, one line - its words, its choices, the way to it in full. */

@@ -49,7 +49,12 @@ function Counts({ did }: { did: DidLine }) {
   return (
     <>
       {did.read !== null && <li>read {many(did.read, 'file')}</li>}
-      {did.wrote && <li>wrote {did.wrote.count}</li>}
+      {did.wrote && (
+        <li>
+          wrote {did.wrote.count}
+          {did.wrote.kept !== undefined && `, ${did.wrote.kept || 'none'} kept`}
+        </li>
+      )}
       {did.ran && (
         <li>
           ran {many(did.ran.count, 'command')}

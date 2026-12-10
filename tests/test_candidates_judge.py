@@ -55,12 +55,12 @@ def test_the_brief_names_no_agent_role_model_provider_report_nor_measure(case):
 
 
 def test_the_case_file_has_a_best_or_a_level_for_every_case():
-    assert 12 <= len(CASES) <= 16
+    assert 12 <= len(CASES) <= 20
     for case in CASES:
         whos = {one["who"] for one in case["shown"]}
         best, level = case["expect"]["best"], case["expect"].get("level")
         assert best in whos if best is not None else level and set(level) <= whos, case["name"]
-    longest = max(len(cj._diff(s.files)) for c in CASES for s in shown_of(c))
+    longest = max(len(cj._diff(s.files)[0]) for c in CASES for s in shown_of(c))
     assert longest > cj.DIFF_CHARS  # (a case reaches the cut)
 
 
@@ -73,6 +73,12 @@ def test_a_seed_shuffles_the_same_way_each_time_and_reverse_turns_it_back():
         assert sorted(letters.values()) == [one.who for one in shown]
         back = brief("do it", shown, seed=seed, reverse=True)[1]
         assert list(back) == list(letters) and list(back.values()) == list(letters.values())[::-1]
+        five = [*shown, Shown("x4", [("f4.py", "+4")])]
+        for count in (2, 3, 5):  # (no candidate keeps its letter; the first is shown last)
+            first = brief("do it", five[:count], seed=seed)[1]
+            second = brief("do it", five[:count], seed=seed, reverse=True)[1]
+            assert all(first[one] != second[one] for one in first), (first, second)
+            assert second[max(second)] == first["A"]
         orders.add(tuple(letters.values()))
         for letter, who in letters.items():  # (each letter heads its own candidate's diff)
             n = who[1:]
@@ -458,6 +464,15 @@ def test_the_measure_passes_the_expected_best_or_the_level_ones_alone(measure):
     assert measure.check(level, {"x1": 80, "x2": 71, "x3": 20})
     assert not measure.check(level, {"x1": 80, "x2": 69, "x3": 20})
     assert not measure.check(level, {"x1": 80, "x2": 80, "x3": 80})
+    # One scored alone (an Evolve round with no measure command): within its band.
+    alone = {"expect": {"best": "x1", "band": [30, 79]}}
+    assert measure.check(alone, {"x1": 30}) and measure.check(alone, {"x1": 79})
+    assert not measure.check(alone, {"x1": 80}) and not measure.check(alone, {"x1": 29})
+    assert [c["name"] for c in CASES if "band" in c["expect"]] == [
+        "one-alone-complete",
+        "one-alone-half",
+        "one-alone-empty",
+    ]
 
 
 def test_the_measure_asks_each_case_and_reads_its_answer(measure, capsys):
@@ -472,6 +487,12 @@ def test_the_measure_asks_each_case_and_reads_its_answer(measure, capsys):
     assert "answers: 2 whole, 0 wrapped, 0 unreadable, 0 with no answer" in measure.shown(rows)
     assert measure.main(["--dry-run", "--ids", CASES[0]["name"]]) == 0
     assert "Candidate A" in capsys.readouterr().out
+    (paired,) = measure.run(cases[:1], Canned(), "m", reverse=False, pairs=True)
+    # (A says A each time: the two orders put different candidates first - the card, no pass.)
+    assert paired["agreed"] is None and not paired["pass"] and len(paired["orders"]) == 2
+    assert "both orders put first no one (the card)" in measure.shown([paired])
+    assert "Weigh what the user asked for first" in measure.asked(CASES[0], 0, False)[0]
+    assert "Weigh what" not in measure.asked(CASES[0], 0, False, "")[0]
 
 
 def test_an_evidence_line_with_a_line_break_starts_no_candidate_of_its_own():
@@ -650,3 +671,16 @@ def test_an_agents_create_role_with_a_built_in_s_ending_is_refused_and_makes_not
     assert said["status"] == "failed" and "is KOLONİ's own" in said["result"], said
     with client.app.state.runner._factory() as session:
         assert set(session.scalars(select(Role.name))) == before
+
+
+def test_an_agents_create_role_of_the_judge_s_name_is_told_it_is_never_opened(
+    make_client, wait_run, project_dir
+):
+    made = step(call("create_role", {"name": "Judge", "tools": ["run_command"]}, "m"))
+    client, _model = make_client([made, text("done")])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    (said,) = [t for t in snap["tool_calls"] if t["name"] == "create_role"]
+    assert said["status"] == "failed", said
+    assert "never opened by an agent - pick another name" in said["result"], said
+    assert "spawn_agent" not in said["result"], said

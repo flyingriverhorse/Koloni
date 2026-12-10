@@ -25,7 +25,7 @@ from app.agent.words import (
     SAME_MESSAGE,
     WEB_REJECTED,
 )
-from app.db.judge_models import JudgedRead
+from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     AllowedWeb,
     Conversation,
@@ -48,9 +48,17 @@ from app.teams.candidates_chat import NO_PICK_HERE
 from app.teams.roles import LEAD, find_role, pickable
 from app.teams.team import judge_chosen, judge_pick, quoted, would_run
 from app.toolbox import web
-from app.toolbox.tools import MAX_CHAT_TEAMS, MAX_QUESTION_CHARS, READ_TOOLS, WRITE_TOOLS, ToolError
+from app.toolbox.tools import (
+    MAX_CHAT_TEAMS,
+    MAX_LINE_CHARS,
+    MAX_QUESTION_CHARS,
+    READ_TOOLS,
+    WRITE_TOOLS,
+    ToolError,
+)
 from app.workspace import (
     LINKED_ELSEWHERE,
+    MAX_READ_BYTES,
     SECRET_CARD,
     CliHome,
     Outside,
@@ -775,12 +783,13 @@ class OutsideMixin:
         """Whether a path outside the project (`asked`: the tool, the path as written and the
         call's arguments; `real`: where it really leads) goes on with no card, by the one rule
         (`outside_read.decide`): at Full auto in a turn the user watches, a read of a plain place
-        (`_outside_kind`) that Full auto's judge calls fine (`_read_asked`) - at most
-        MOST_JUDGED_READS a turn, each kept for Decided for you (`JudgedRead`), never as a leave.
-        Once it answered all is looked at again (its wait is up to 20 s, 90 s for a CLI): the
-        level and the judge's switch, the place, where the path leads. Anything else - a change
-        or a run, a place always asked about, another level, a judge that says risky, is off or
-        cannot be asked, whatever fails here but a Stop - is the outside card, as before.
+        or of the user's own program data (`_outside_kind`) that Full auto's judge calls fine
+        (`_read_asked`) - at most MOST_JUDGED_READS a turn, each kept for Decided for you
+        (`JudgedRead`), never as a leave. Once it answered all is looked at again (its wait is up
+        to 20 s, 90 s for a CLI): the level and the judge's switch, the place, where the path
+        leads. Anything else - a change or a run, a place always asked about, another level, a
+        judge that says risky, is off or cannot be asked, whatever fails here but a Stop - is the
+        outside card, as before.
         shortcut: between the tool's own resolve and its open nothing holds the file; a link
         swapped there is read as the tool finds it - hold a handle from the look to the read if a
         swap is ever seen."""
@@ -788,13 +797,18 @@ class OutsideMixin:
         if name not in outside_read.READS:
             return False
         try:
+            level = self._outside_level(ctx)
+            # (where no kind is judged at this level the answer is the card whatever the file
+            # holds: nothing of it is read)
+            if all(outside_read.decide(level, name, one) != "judge" for one in outside_read.JUDGED):
+                return False
             kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
-            if outside_read.decide(self._outside_level(ctx), name, kind) != "judge":
+            if outside_read.decide(level, name, kind) != "judge":
                 return False
             if self._reads_judged(ctx.run_id) >= MOST_JUDGED_READS:
                 self._koloni_line(ctx.cid, ctx.run_id, MANY_READS)
                 return False
-            record = await self._read_asked(ctx, (name, path, _looks(name, args)), real)
+            record = await self._read_asked(ctx, (name, path, _looks(name, args)), real, kind)
             if record is None:
                 return False
             again = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
@@ -840,7 +854,9 @@ class OutsideMixin:
         with self._factory() as session:
             return (
                 session.scalar(
-                    select(func.count()).select_from(JudgedRead).where(JudgedRead.run_id == run_id)
+                    select(func.count())
+                    .select_from(JudgedRead)
+                    .where(JudgedRead.run_id == run_id, JudgedRead.action != PICK)
                 )
                 or 0
             )
@@ -852,26 +868,39 @@ class OutsideMixin:
         the path as written still holds what no plain path does once `..` is read
         (`outside_read.odd`) or it is not there; and, a file to read, "odd" for a hard link (the
         tool refuses one), "key" where read_file would show a key in it (`_shows_a_key`: asked,
-        as in the project). Blocking."""
+        as in the project) - in programs' data also where a line holds a login
+        (`outside_read.holds_a_login`), and "odd" where it is not text, holds a NUL or is larger
+        than MAX_READ_BYTES (by its size: nothing of it read). Blocking."""
         if outside_read.odd(os.path.normpath(path)) or not os.path.lexists(real):
             return "odd"
         kind = outside_read.kind_of(
             real, real.is_dir(), Path(ctx.folder), self.settings.runtime_root
         )
-        if kind != "plain" or name != "read_file":
+        if kind not in outside_read.JUDGED or name != "read_file":
             return kind
         if not real.is_file() or has_other_names(real):
             return "odd"
         granted = Workspace(ws.root, ws.links, [*ws.also, real])
-        return "key" if _shows_a_key(granted, path) else kind
+        if kind != "app_data":
+            return "key" if _shows_a_key(granted, path) else kind
+        if real.stat().st_size > MAX_READ_BYTES:
+            return "odd"  # (more than read_file shows of a file: not read here, never judged)
+        try:
+            lines = [one for one, _n in granted.lines(path, MAX_LINE_CHARS)]
+        except WorkspaceError:
+            return "odd"  # (not text: never put to the judge)
+        if any("\x00" in one for one in lines):
+            return "odd"  # (UTF-16 with no mark reads as UTF-8 with a NUL in every other place)
+        return "key" if any(outside_read.holds_a_login(one) for one in lines) else kind
 
     async def _read_asked(
-        self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path
+        self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path, kind: str
     ) -> dict | None:
         """Full auto's judge asked of a read outside (`outside_read.prompt`; `asked`: the tool,
-        the path as written, a search's pattern and glob), with what its gate uses for a command:
-        the model it picks, the user's words, the agent's earlier actions (masked), the turn's
-        usage and its strict parser (`_risk_asks`, `risk_judge.verdict`). Its record ({"verdict",
+        the path as written, a search's pattern and glob; `kind`: the place's), with what its gate
+        uses for a command: the model it picks, the user's words, the agent's earlier actions
+        (masked), the turn's usage and its strict parser (`_risk_asks`, `risk_judge.verdict`). Its
+        record ({"verdict",
         "why", "model"}), kept for the turn by the tool, the path, the user's words, the pattern
         and glob and the agent; None - a card - where there is no project, no model can be asked,
         no answer is read, a pattern or glob is longer than LOOKS_CHARS (it is shown whole or not
@@ -908,7 +937,7 @@ class OutsideMixin:
             **{one: raw.hidden(value) for one, value in looks.items()},
         }
         got, _failed = await self._risk_asks(
-            ctx, asking, mode, outside_read.prompt(said, read, earlier)
+            ctx, asking, mode, outside_read.prompt(said, read, earlier, kind)
         )
         if got is None or not self._words_still(ctx, digest):
             return None

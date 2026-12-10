@@ -29,14 +29,23 @@ way, and where that ends.
   machine from there: a file the judge wrongly calls fine can be sent on. The judge sees the path, a
   search's pattern, your words and the agent's earlier tool calls - never the file, nor why the agent
   wants it. Secrets by name, your credential folders, KOLONİ's own runtime and code and the system's places stay never
-  opened; a change outside, where programs keep their data (dot-folders in your home, `AppData`,
-  `~/Library`, `~/.config`, …), another user's home, another project's `.koloni/`, the working copies
-  KOLONİ makes in your user-data folder, a file holding a key, a folder too wide to judge and a turn
-  nobody watches stay cards
+  opened; a change outside, a search of your own programs' data (dot-folders in your home, `AppData`,
+  `~/Library`, `~/.config`, …), a list of such a folder or of one program's folder in it, a store of
+  logins, sessions, cookies or chats there by its name, ProgramData, another user's home, another
+  project's `.koloni/`, the working copies KOLONİ makes in your user-data folder, a file holding a key,
+  a folder too wide to judge and a turn nobody watches stay cards
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
   read outside, Check what I said first, the Orchestrator's answer for you on a card and the
-  candidates' judge (not used yet) read an answer only where it is the JSON object alone: one an answer
-  quotes - planted in a path, a command or a diff - is no verdict.
+  candidates' Judge read an answer only where it is the JSON object alone: one an answer
+  quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own
+  page, in a chat with a project folder, is your word: that file's folder is read in that chat with
+  no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
+  a drive's root, APPDATA or a credential folder - [which](../use/permissions.md#a-read-outside-the-project)).
+- Since 0.1.12, at Full auto a step's candidate can go on with no card on the Judge's two readings
+  and, in a recipe, the Reviewer's MERGE before the pick: both are models reading the candidates' own
+  text - a net, not a wall ([Candidates](../use/candidates.md#what-happens)). With Plan first on, a
+  `/candidates` turn's candidates may only read; every other agent of that turn - the Orchestrator, a
+  led team's lead and the agents they open - may also open, watch and stop agents.
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.
 
@@ -242,7 +251,8 @@ of these is a wall: a script in the job reaches your repository as you could. Se
   in a chat you watch, a read there (a file read, a folder listed or searched) goes to
   [Full auto's judge](../use/permissions.md#a-read-outside-the-project) instead: its "fine" reads with
   no card, listed under Decided for you; its "risky", or no answer, is the card. A change there, a
-  command run there, where programs keep their data, another user's home, another project's
+  command run there, a search of your own programs' data or a store's name there, ProgramData,
+  another user's home, another project's
   `.koloni/`, the working copies KOLONİ makes in your user-data folder, a file that holds a key, a folder too wide to judge (a home folder or one right in it, a
   drive's root or one right in it, what holds the project) and a CLI's settings stay cards at every
   level; the places above stay never opened.

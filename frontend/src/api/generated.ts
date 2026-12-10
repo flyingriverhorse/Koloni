@@ -3840,6 +3840,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/open-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open File
+         * @description A document of the project opened with the system's own program: only a plain file whose
+         *     last suffix is on `opening.OPENED` - a program, a script or a macro file never (400); 409
+         *     where the system has no program for it.
+         */
+        post: operations["open_file_api_projects__project_id__open_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/others-instructions": {
         parameters: {
             query?: never;
@@ -3945,6 +3967,28 @@ export interface paths {
          * @description Delete a recipe kept in the folder; 404 if it is not there.
          */
         delete: operations["delete_folder_recipe_api_projects__project_id__recipes__file__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reveal File
+         * @description The system's file manager on a file of the project, the file selected (Linux: its
+         *     folder). 400 / 404 as the Workspace refuses to read it, or where its path holds what is not
+         *     handed to the system; 409 where the system could not start its file manager.
+         */
+        post: operations["reveal_file_api_projects__project_id__reveal_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5874,6 +5918,8 @@ export interface components {
         AnswerIn: {
             /** Answer */
             answer: string;
+            /** Shown Level */
+            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
         /**
          * AnswerLanguage
@@ -6876,6 +6922,22 @@ export interface components {
             provider_id: string;
         };
         /**
+         * CandidatesPick
+         * @description A pick of a step's candidates: the one picked (an agent id), whose word it was, and the
+         *     work that went on - the pick, or the work kept from a round before that it did not beat.
+         */
+        CandidatesPick: {
+            /** Agent */
+            agent: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "user" | "orchestrator" | "koloni" | "judge";
+            /** Goes On */
+            goes_on: string;
+        };
+        /**
          * CandidatesWish
          * @description The user's wish for candidates (`/candidates`, `/evolve`): the Orchestrator picks the role
          *     and the models, and how many unless `most` - the user's own number, never changed by it.
@@ -7086,11 +7148,19 @@ export interface components {
             agents: string[];
             /** Ended Ready */
             ended_ready?: boolean | null;
+            /** Judge Rounds */
+            judge_rounds?: components["schemas"]["JudgeRound"][];
+            /** Look Rounds */
+            look_rounds?: components["schemas"]["LookRound"][];
             /**
              * Passes
              * @default []
              */
             passes: components["schemas"]["RecipePass"][];
+            /** Pick Rounds */
+            pick_rounds?: components["schemas"]["CandidatesPick"][];
+            /** Plans */
+            plans?: components["schemas"]["PlanTab"][];
             /**
              * Recipe
              * @default
@@ -8968,6 +9038,39 @@ export interface components {
             provider_id: string | null;
         };
         /**
+         * JudgeRound
+         * @description Where the Judge was due at a pick of a step's candidates (`candidates_pick.on_canvas`).
+         */
+        JudgeRound: {
+            /**
+             * Asked
+             * @default true
+             */
+            asked: boolean;
+            /** Kept */
+            kept?: string | null;
+            /** Line */
+            line?: string | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Names
+             * @default {}
+             */
+            names: {
+                [key: string]: string;
+            };
+            /** Read */
+            read: string[];
+            /**
+             * Readings
+             * @default []
+             */
+            readings: {
+                [key: string]: number;
+            }[];
+        };
+        /**
          * Judged
          * @description What KOLONİ's check of the user's words, or Full auto's judge, said of one command.
          *     At Full auto the judge also checks the user's words: `kind` "words" ("" on a record from
@@ -9487,6 +9590,37 @@ export interface components {
              * @enum {string}
              */
             state: "stopped" | "running" | "exited";
+        };
+        /**
+         * LookRound
+         * @description The Reviewer's look before a pick at one candidate (`candidates_review.on_canvas`), as KOLONİ
+         *     kept it on the row - never the Reviewer's findings (model text: the card and Checked quote
+         *     them).
+         */
+        LookRound: {
+            /** Agent */
+            agent: string;
+            /**
+             * By
+             * @default []
+             */
+            by: string[];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Round */
+            round: string;
+            /**
+             * Seen
+             * @default
+             */
+            seen: string;
+            /** Verdict */
+            verdict?: ("MERGE" | "HOLD") | null;
+            /** Why */
+            why?: string | null;
         };
         /**
          * LookingIn
@@ -10589,6 +10723,8 @@ export interface components {
         PlanOut: {
             /** Model Id */
             model_id: string | null;
+            /** Picked */
+            picked?: string | null;
             /**
              * Status
              * @enum {string}
@@ -10608,6 +10744,49 @@ export interface components {
         PlanRejectIn: {
             /** Why */
             why?: string | null;
+        };
+        /**
+         * PlanTab
+         * @description A plan one of the user's candidates wrote with Plan first on (`candidates_plans`), as its
+         *     pick card's tab shows it: model-written text, shown as such.
+         */
+        PlanTab: {
+            /** Agent */
+            agent: string;
+            /**
+             * As Written
+             * @default false
+             */
+            as_written: boolean;
+            /**
+             * Cut
+             * @default false
+             */
+            cut: boolean;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Picked
+             * @default false
+             */
+            picked: boolean;
+            /**
+             * Recommended
+             * @default false
+             */
+            recommended: boolean;
+            /** Score */
+            score?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "written" | "out" | "none" | "failed" | "stopped" | "refused";
+            /** Text */
+            text?: string | null;
         };
         /** PoDropped */
         PoDropped: {
@@ -10955,6 +11134,14 @@ export interface components {
             teams?: components["schemas"]["ChatTeamIn"][] | null;
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
+        };
+        /**
+         * ProjectPathIn
+         * @description A file of the project, by its path in it ('/' between folders).
+         */
+        ProjectPathIn: {
+            /** Path */
+            path: string;
         };
         /**
          * ProviderIn
@@ -11461,6 +11648,8 @@ export interface components {
         RecipePart: {
             /** Best */
             best?: number | null;
+            /** Best Said */
+            best_said?: string | null;
             /** Branches */
             branches?: components["schemas"]["RecipeBranchStep"][][] | null;
             /** Draws */
@@ -11784,6 +11973,11 @@ export interface components {
             context_window?: number | null;
             /** Efforts */
             efforts?: ("off" | "low" | "medium" | "high" | "xhigh" | "max")[] | null;
+            /**
+             * Follows Chat
+             * @default false
+             */
+            follows_chat: boolean;
             /**
              * Level Named
              * @default false
@@ -19757,6 +19951,39 @@ export interface operations {
             };
         };
     };
+    open_file_api_projects__project_id__open_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPathIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     others_instructions_api_projects__project_id__others_instructions_get: {
         parameters: {
             query?: never;
@@ -19938,6 +20165,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reveal_file_api_projects__project_id__reveal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPathIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

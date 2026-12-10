@@ -217,7 +217,10 @@ test('with no provider the picker says so; its title says when the Orchestrator�
   const onSave = vi.fn().mockRejectedValue(new ApiError(400, 'no such model'))
   const { rerender } = render(<ModelPicker providers={[]} providerId={null} modelId={null} onSave={onSave} />)
   const button = screen.getByRole('button', { name: 'Model: no provider' })
-  expect(button).toHaveAttribute('title', "no provider: the model this conversation's agents use")
+  expect(button).toHaveAttribute(
+    'title',
+    "no provider: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models",
+  )
   await userEvent.click(button)
   expect(screen.getByRole('option', { name: 'Default (none)' })).toBeInTheDocument()
   expect(screen.queryByLabelText('Model name')).toBeNull()
@@ -238,7 +241,7 @@ test('with no provider the picker says so; its title says when the Orchestrator�
   )
   expect(screen.getByRole('button', { name: 'Model: Orchestrator: automatic · Local' })).toHaveAttribute(
     'title',
-    "Orchestrator: automatic · Local: the model this conversation's agents use; the Orchestrator’s is chosen for each message by how hard it is",
+    "Orchestrator: automatic · Local: this conversation's model - the Orchestrator’s is chosen for each message by how hard it is; agents run on their roles’ models",
   )
   expect(screen.getByRole('option', { name: 'Default (Local)' })).toBeInTheDocument()
   await waitFor(() => expect(onFacts).toHaveBeenLastCalledWith('p2', 'opus'))
@@ -308,7 +311,7 @@ test('the lead’s model can follow the message: the choice says what it costs, 
   const auto = screen.getByLabelText(/Orchestrator model: automatic/)
   expect(auto).not.toBeChecked()
   // what it costs, and that the request carries the message
-  // and what it overrides, which "A role with its own model keeps" above it does not hold for - both in sight
+  // and what it overrides of the Orchestrator role’s own model, which the line above it names - both in sight
   const note = screen.getByText(
     /^One more request for each message you send: a fast model of your team guide is sent your message and asked how hard it is\. It overrides the Orchestrator role’s own model and tier\.$/,
   )

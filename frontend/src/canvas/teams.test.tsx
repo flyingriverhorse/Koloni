@@ -381,6 +381,19 @@ test('K-evrim: a step of candidates says how many ran, the best score its measur
   )
 })
 
+test('the strip says whose its best number is where the server says so: the Judge’s', () => {
+  const state = team('running', 'Reviews')
+  const row = state.conversation.teams[0].state!
+  Object.assign(row.steps[1], { best: 85, best_said: '85 by the Judge', missed: 90 })
+  draw(
+    <TeamNode {...props('team:r:web', deriveGraph(state).nodes.find(n => n.id === 'team:r:web')!.data as TeamData)} />,
+  )
+  const strip = screen.getByRole('list', { name: 'Feature: its steps' })
+  expect(within(strip).getAllByRole('listitem')[1]).toHaveTextContent(
+    'Build it · best 85 by the Judge · target 90 not reached ✓',
+  )
+})
+
 test('K-tarif-kol: a group at work shows its branches in the strip - each step done, now, next or stopped', () => {
   const state = team('running', 'Reviews')
   const row = state.conversation.teams[0].state!

@@ -169,9 +169,9 @@ def test_a_provider_alone_means_its_default_model(team, wait_run, project_dir):
     assert ("Fast", "quick") in team.asked and len(fast.calls) == 1
 
 
-def test_the_default_model_can_be_named_even_when_it_is_not_in_the_list(
-    team, wait_run, project_dir
-):
+def test_a_default_model_that_is_not_in_the_list_cannot_be_named(team, wait_run, project_dir):
+    """Fast lists its models: its Default "base", no row of that list, is no model for agents
+    (`model_gate.on_list`) - the agent is told which it can name, and nothing runs on "base"."""
     client, _default, fast = team(
         [step(pick("Reviewer", "Fast", "base", why=WHY)), text("done")],
         [text("ok")],
@@ -179,7 +179,9 @@ def test_the_default_model_can_be_named_even_when_it_is_not_in_the_list(
     )
     cid, run_id = begin(client, project_dir, spawn_approval="never")
     snap = wait_run(client, cid, run_id)
-    assert snap["agents"][1]["status"] == "completed" and ("Fast", "base") in team.asked
+    ((status, said),) = results(snap)
+    assert status == "failed" and 'You can choose: "quick", "deep"' in said, said
+    assert ("Fast", "base") not in team.asked and not fast.calls
 
 
 def test_picking_what_the_role_would_get_anyway_is_no_choice_at_all(team, wait_run, project_dir):

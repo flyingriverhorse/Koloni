@@ -222,6 +222,7 @@ def test_a_candidates_recipe_kept_in_koloni_is_read_and_saved_back_as_it_was(
 
 # KOLONİ's note of a round, as one stored on the notebook reads (`evolve.lessons`).
 ROUND_NOTE = "K-evrim round 1 of Tries: Coder 2 on Local went on (13); a Coder said: kept it short"
+NEW_NOTE = ROUND_NOTE.replace("K-evrim", "Evolve")  # (a note stored since 0.1.12)
 
 
 def test_a_round_note_reaches_a_later_turns_lead(make_client, wait_run, project_dir):
@@ -229,7 +230,8 @@ def test_a_round_note_reaches_a_later_turns_lead(make_client, wait_run, project_
     handed to a team's new lead in the chat's next turn (`_noted_for_team`), as the leads' own
     notes for its team are - KOLONİ's other notes are not. (The Orchestrator is not given it by
     this marker: it has KOLONİ's last note of the turn, `board.pushed`.)"""
-    assert evolve.ROUND_RESULT == "K-evrim round "  # (rows already stored start with it)
+    assert evolve.ROUND_RESULT == "Evolve round "
+    assert evolve.ROUND_RESULT_OLD == "K-evrim round "  # (rows already stored start with it)
     client, model = make_client(
         {
             "Lead": [
@@ -254,6 +256,9 @@ def test_a_round_note_reaches_a_later_turns_lead(make_client, wait_run, project_
                     run_id=run_id, conversation_id=cid, content=ROUND_NOTE, seq=50, koloni=True
                 ),
                 BoardPost(
+                    run_id=run_id, conversation_id=cid, content=NEW_NOTE, seq=52, koloni=True
+                ),
+                BoardPost(
                     run_id=run_id,
                     conversation_id=cid,
                     content="KOLONİ's other note",
@@ -268,6 +273,7 @@ def test_a_round_note_reaches_a_later_turns_lead(make_client, wait_run, project_
     assert brief.count(FOR_TEAM) == 1, brief
     given = brief.split(FOR_TEAM)[1].strip().split("\n\n")[0]
     assert json.dumps(ROUND_NOTE, ensure_ascii=False) in given, given
+    assert json.dumps(NEW_NOTE, ensure_ascii=False) in brief, brief
     assert "KOLONİ's other note" not in brief
     assert FOR_TEAM not in brief_of(model, "Lead", -1)
 

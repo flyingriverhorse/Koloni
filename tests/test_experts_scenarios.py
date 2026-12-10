@@ -25,6 +25,7 @@ import pytest
 
 from app.memory import knowledge
 from app.toolbox import web
+from tests.conftest import scaled
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_knowledge_page import expert
@@ -372,12 +373,13 @@ def test_two_experts_never_share_a_topics_folder(client, project_dir):
 
 
 def wait_learned(client, role_id, pid):
-    for _ in range(200):
+    deadline = time.monotonic() + scaled(10)  # (a learning with a scripted model: ~1 s alone)
+    while time.monotonic() < deadline:
         state = client.get(f"/api/roles/{role_id}/knowledge", params={"project_id": pid}).json()
         if not state["learning"]:
             return state
         time.sleep(0.02)
-    raise AssertionError("still learning")
+    raise AssertionError(f"still learning: {state}")
 
 
 def test_the_money_limit_holds_on_the_providers_own_model_too(make_client, project_dir):
@@ -452,3 +454,43 @@ def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(
     assert (
         client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}).status_code == 403
     )
+
+
+def test_a_measure_another_program_kept_from_being_written_fails_the_learning_with_why(
+    make_client, project_dir, monkeypatch
+):
+    """learned.json held open by another program (an editor, a virus scan) past the write's tries:
+    the learning says so - not "Not measured yet" with no word of why. Its guide stands."""
+    from app.workspace import koloni
+
+    client, _model = make_client(
+        {"Lead": [text("## What it offers\n- pay(amount)"), text("It takes a payment.")]}
+    )
+    (project_dir / "docs").mkdir()
+    (project_dir / "docs" / "api.md").write_text("pay(amount) takes a payment", encoding="utf-8")
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    role = expert(client, project_dir, EXPERT)
+    replace = koloni._replace
+
+    def held_elsewhere(temp, target):  # (the measure's record: the one with `unknown`)
+        if target.name == knowledge.LEARNED and '"unknown"' in temp.read_text("utf-8"):
+            # (As Windows says it: the user's folders twice - never shown on the page.)
+            raise PermissionError(
+                13,
+                "Access is denied",
+                r"C:\Users\someone\proj\.koloni\x.tmp",
+                5,
+                r"C:\Users\someone\proj\.koloni\x",
+            )
+        replace(temp, target)
+
+    monkeypatch.setattr(koloni, "_replace", held_elsewhere)
+    started = client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN)
+    assert started.status_code == 202, started.text
+    state = wait_learned(client, role["id"], pid)
+    assert state["failed"] == (
+        "what it does not know was not kept: .koloni/knowledge/pay/learned.json could not be "
+        "written: Access is denied"
+    ), state
+    assert "C:" not in state["failed"] and "Users" not in state["failed"]
+    assert state["guide"] is not None and state["learned"]["unknown"] is None

@@ -6,6 +6,7 @@ model, and an expert's knowledge."""
 import asyncio
 import contextlib
 import weakref
+from dataclasses import replace
 from datetime import timedelta
 from time import monotonic
 from typing import cast
@@ -14,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
+from app.agent.model_gate import for_agent
 from app.api import knowledge_page
 from app.api.deps import get_session, require_own_origin
 from app.api.providers import apply_choice
@@ -516,6 +518,19 @@ def _run_on(session: Session, providers) -> list[tuple[str, RunOn, object]]:
     return found
 
 
+def _follows_chat(role: Role, conversation: Conversation | None, source: str) -> bool:
+    """Whether a role's agent runs on the chat's own pick (`providers.resolved`): the chat's model
+    or, with none, the default provider's - or the role's own provider where that is the chat's and
+    the role names no model there, nor a Try first list (`Role.models`), which comes first."""
+    return source in ("conversation", "default") or (
+        source == "role"
+        and not role.model_id
+        and not role.models
+        and conversation is not None
+        and role.provider_id == conversation.provider_id
+    )
+
+
 def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list, list]:
     """Each role's row of who uses what, and the client its agent would run on."""
     told, clients = [], []
@@ -534,6 +549,11 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                 would = would_run(session, role, conversation)
             except OwnStop as exc:  # no provider at all: there is nothing to say of any role
                 raise HTTPException(409, str(exc)) from None
+            if role.name != roles.LEAD:  # (as a spawn holds it: the gate's model, or its why)
+                model, off, took = for_agent(
+                    would, role, would.provider, would.model_id, None, would.refused
+                )
+                would = replace(would, model_id=model, refused=off, moved=took or would.moved)
             asks = None
             if lead is not None and role.id == lead.id:
                 asks = asked_how_hard(session, would, request.app.state.providers)
@@ -558,6 +578,7 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                     provider_name=would.provider.name,
                     model_id=would.model_id,
                     source=would.source,
+                    follows_chat=_follows_chat(role, conversation, would.source),
                     tier=cast(Tier | None, would.tier),
                     moved=would.moved,
                     pick_from=[entry.name for entry in would.pick_from],

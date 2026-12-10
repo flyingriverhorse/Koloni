@@ -611,7 +611,7 @@ class RecordMixin:
                 if state["status"] in (recipe_run.DONE, recipe_run.IN):
                     done.append(what + ")")
                 elif state["status"] != recipe_run.READY:  # (its copy waits: above)
-                    why = f": {state['why']}" if state.get("why") else ""
+                    why = f": {recipe_run.told(state['why'])}" if state.get("why") else ""
                     left.append(f"{what}, {state['status']}{why})")
             files = list(
                 dict.fromkeys(

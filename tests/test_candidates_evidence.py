@@ -205,11 +205,15 @@ def test_each_flag_is_read_from_the_change_alone():
     assert "skipped a test" in flags(
         Change("x.test.js", True, False, "it('a', () => {})\n", "it.skip('a', () => {})\n")
     )
-    # (0.1.12 review: any change to a test file that was there is flagged - added lines alone too,
-    # where "del test_x" or a decorator can hide in them; one source with `test_files["changed"]`)
-    assert flags(
-        Change("test_x.py", True, False, test_file, test_file + "\n\ndef test_c():\n    pass\n")
-    ) == ("changed a test file",)
+    # (0.1.12 review: a change to a test file that was there is flagged - added lines alone too,
+    # where "del test_x" or a decorator can hide in them; but a test only added, by the syntax
+    # trees, is not: seen live. The table: test_candidates_tests_added.py)
+    assert (
+        flags(
+            Change("test_x.py", True, False, test_file, test_file + "\n\ndef test_c():\n    pass\n")
+        )
+        == ()
+    )
     assert flags(Change("test_x.py", True, False, test_file, test_file + "\ndel test_a\n")) == (
         "changed a test file",
     )
@@ -445,7 +449,7 @@ def test_with_a_measure_a_failing_higher_score_is_out_and_the_passing_one_goes_o
     wait_run(client, cid, run_id, timeout=120)
     (note,) = [one for one in notes(client, run_id) if one.startswith(evolve.ROUND_RESULT)]
     assert note.startswith(
-        f"K-evrim round 1 of Tries: Coder on Local went on ({len(GOOD)}); the recipe goes on from "
+        f"Evolve round 1 of Tries: Coder on Local went on ({len(GOOD)}); the recipe goes on from "
         "its work. KOLONİ on its work: related tests passed: 2; 1 file, +4 −0. "
     ), note
     assert (

@@ -589,3 +589,97 @@ test('the Checks node of four lines stands clear of the Scout under it', async (
   await expect(page.locator(`.react-flow__edge[data-id^="agent:"][data-id$=">po:${runId}"]`)).toHaveCount(0)
   await expect(checks.locator('.react-flow__handle-right.source.found-handle')).toHaveCount(1)
 })
+
+// The owner's of 10 Dec: the Orchestrator opened a Coder and a Reviewer, one under the other; it talked with each, and
+// they with each other - three 💬 counts. In the default layout each sits on its own line, none over another, and a
+// hover on one marks its line and its two cards.
+test('three talks round two agents one under the other: each count on its own line, none over another', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const id = await openFreshConversation(page)
+  await say(page, 'hello, three talks', 'Hello! Ask me to read or change a file.')
+  const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
+    agents: Json[]
+    runs: Json[]
+    conversation: Json
+  }
+  const [lead, run] = [snap.agents[0], snap.runs[0]]
+  const agent = (aid: string, role: string) => ({
+    ...lead,
+    id: aid,
+    role_name: role,
+    name: role,
+    parent_agent_id: lead.id,
+    depth: 1,
+    status: 'completed',
+    task: 'its part',
+  })
+  const said = (mid: string, from: string, to: string, kind: string, content: string) => ({
+    id: mid,
+    run_id: run.id,
+    from_agent_id: from,
+    to_agent_id: to,
+    kind,
+    content,
+    created_at: at,
+  })
+  const lid = lead.id as string
+  const record = {
+    ...snap,
+    conversation: { ...snap.conversation, teams_mode: 'none', teams: [] },
+    agents: [lead, agent('c1', 'Coder'), agent('r1', 'Reviewer')],
+    channel_messages: [
+      said('m1', lid, 'c1', 'message', 'Export it as CSV.'),
+      said('m2', 'c1', lid, 'reply', 'Done.'),
+      said('m3', lid, 'r1', 'message', 'Look at the CSV.'),
+      said('m4', 'r1', lid, 'reply', 'Looked.'),
+      said('m5', 'r1', 'c1', 'message', 'Quote the commas?'),
+      said('m6', 'c1', 'r1', 'reply', 'Quoted.'),
+    ],
+  }
+  await page.route(
+    url => url.pathname === `/api/conversations/${id}`,
+    route => (route.request().method() === 'GET' ? route.fulfill({ json: record }) : route.fallback()),
+  )
+  await page.reload()
+  await settled(page)
+  const chips = page.locator('.edge-talk')
+  await expect(chips).toHaveCount(3)
+  await shot(page, 'k-talk-chips')
+  const boxes = await chips.evaluateAll(all =>
+    all.map(one => {
+      const box = one.getBoundingClientRect()
+      return { name: one.getAttribute('aria-label') ?? '', x: box.left, y: box.top, w: box.width, h: box.height }
+    }),
+  )
+  const over = boxes.flatMap((a, i) =>
+    boxes
+      .slice(i + 1)
+      .filter(b => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)
+      .map(b => `${a.name} over ${b.name}`),
+  )
+  expect(over).toEqual([])
+  // The talk between the two: a bracket round their right, its count clear of both cards (and of the left side's lines).
+  const talkBox = (await chips.filter({ has: page.locator('.edge-talk-dot') }).boundingBox())!
+  for (const id of ['c1', 'r1']) {
+    const card = (await page.locator(`.react-flow__node[data-id="agent:${id}"]`).boundingBox())!
+    const meets =
+      talkBox.x < card.x + card.width &&
+      card.x < talkBox.x + talkBox.width &&
+      talkBox.y < card.y + card.height &&
+      card.y < talkBox.y + talkBox.height
+    expect(meets, id).toBe(false)
+    expect(talkBox.x, id).toBeGreaterThan(card.x + card.width)
+  }
+  // Whose is it: each names both ends; a hover marks its line and its two cards, the rest fades.
+  const theirs = chips.filter({ has: page.locator('.edge-talk-dot') })
+  await expect(theirs).toHaveAttribute('aria-label', /^(Coder and Reviewer|Reviewer and Coder) talked: 2 messages/)
+  await theirs.hover()
+  await expect(page.locator('.react-flow__node[data-id="agent:c1"]')).not.toHaveClass(/canvas-faded/)
+  await expect(page.locator('.react-flow__node[data-id="agent:r1"]')).not.toHaveClass(/canvas-faded/)
+  await expect(page.locator(`.react-flow__node[data-id="agent:${lid}"]`)).toHaveClass(/canvas-faded/)
+  await page.mouse.move(5, 5)
+  await expect(page.locator(`.react-flow__node[data-id="agent:${lid}"]`)).not.toHaveClass(/canvas-faded/)
+})

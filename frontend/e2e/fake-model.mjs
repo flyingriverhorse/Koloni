@@ -353,6 +353,23 @@ function nextStep(all, tools = [], model = '') {
       ),
     )
   }
+  // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
+  // the letter whose change is the longest 90, any other 60 - so both orders agree, whatever the letters.
+  if (/^KOLONİ asks you to (compare \d+ (candidates|plans)|score 1 candidate)/.test(String(messages[0].content))) {
+    const parts = String(messages[0].content)
+      .split('\n\nAnswer with one JSON')[0]
+      .split(/\n\nCandidate ([A-Z])\n/)
+    const shown = Object.fromEntries(parts.slice(1).flatMap((one, at) => (at % 2 ? [] : [[one, parts[at + 2]]])))
+    const most = Math.max(...Object.values(shown).map(one => one.length))
+    const each = value => Object.fromEntries(Object.keys(shown).map(letter => [letter, value(letter)]))
+    return say(
+      JSON.stringify({
+        scores: each(letter => (shown[letter].length === most ? 90 : 60)),
+        why: each(() => 'It does what was asked.'),
+        misses: each(() => []),
+      }),
+    )
+  }
   // Slice 85b: the files attached reach the Lead listed; it hands one on by its name, and says a line for each.
   // Asked to say a project's day in words (slice 56): its numbers, in a few sentences. First of all: the day
   // carries the titles of its conversations, which the branches below would take for what is asked.
@@ -381,6 +398,16 @@ function nextStep(all, tools = [], model = '') {
       })
     return say(asked ? 'Named python check.py.' : 'Wrote useit.py.')
   }
+  // k-dosya-ac (0.1.12): the answer links a file of the project by its path in it, as Codex wrote one live.
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    last.role === 'user' &&
+    /\bk-dosya-ac\b/.test(String(last.content))
+  )
+    return say('Created [sales-k.pptx](reports/sales-k.pptx): seven slides.')
+  // 0.1.12: KOLONİ's Reviewer before a pick, in a candidate's own copy (lk1's): it lets it stand.
+  if (messages.some(m => m.role === 'user' && String(m.content).startsWith('KOLONİ opened you before a pick')))
+    return say('Read it.\nVerdict: MERGE\n\nFindings: none')
   // S3: KOLONİ's Reviewer at a turn's end (a change that touches security, say): it lets it stand.
   if (
     messages.some(
@@ -512,18 +539,37 @@ function nextStep(all, tools = [], model = '') {
       : say(report)
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, qc\b/.test(String(messages[1]?.content)))
     return ranFirst('cqcr', NOTHING_QC)
-  // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py; the
-  // second ("longer") a few characters more, so a score separates them and KOLONİ picks with no card (0.1.12: a tie is the card).
-  if (
-    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    /, ev2\b/.test(String(messages[1]?.content))
-  ) {
+  // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py as
+  // long as its task says (0.1.12: a score that separates them, so KOLONİ picks at Full auto with no card). And the Judge
+  // on the canvas (0.1.12): two Coders write jt.py, with no measure command - the Judge picks. And the look before a pick
+  // (0.1.12): two Coders write lk.py of as many lines - past the end check's 80, so KOLONİ's Reviewer looks at the first.
+  const sized = /, (ev2|jt1|lk1)\b/.exec(String(messages[1]?.content))
+  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && sized) {
+    const file = { ev2: 'ev2.py', jt1: 'jt.py', lk1: 'lk.py' }[sized[1]]
+    const long = Number(/ at (\d+), /.exec(String(messages[1].content))?.[1] ?? messages.length)
+    const content =
+      sized[1] === 'lk1' ? Array.from({ length: long }, (_, at) => `v${at} = ${at}\n`).join('') : 'x'.repeat(long)
     return last.role === 'user'
-      ? toolCall(`cev2w${messages.length}`, 'write_file', {
-          path: 'ev2.py',
-          content: 'x'.repeat(messages.length + (/\(longer\)/.test(String(messages[1]?.content)) ? 3 : 0)),
-        })
-      : say('Wrote ev2.py.')
+      ? toolCall(`c${sized[1]}w${messages.length}`, 'write_file', { path: file, content })
+      : say(`Wrote ${file}.`)
+  }
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /look it, lk1/.test(String(m.content)))
+  ) {
+    if (messages.some(m => m.tool_calls?.length)) return say('Looked.')
+    return toolCalls(
+      [90, 95].map(long => [`clk-${long}`, 'spawn_agent', { role: 'Coder', task: `Write lk.py at ${long}, lk1` }]),
+    )
+  }
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /judge it, jt1/.test(String(m.content)))
+  ) {
+    if (messages.some(m => m.tool_calls?.length)) return say('Judged.')
+    return toolCalls(
+      [12, 30].map(long => [`cjt-${long}`, 'spawn_agent', { role: 'Coder', task: `Write jt.py at ${long}, jt1` }]),
+    )
   }
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
@@ -537,13 +583,45 @@ function nextStep(all, tools = [], model = '') {
         .some(m => m.role === 'tool' && /again/.test(String(m.content)))
     if (!again) return say('Evolved.')
     return toolCalls(
-      ['a', 'b'].map(one => [
-        `cev2-${rounds}${one}`,
+      // (Each round longer, its second Coder the longest of it: round 2 beats round 1, its Coder 4 picked.)
+      [0, 5].map(more => [
+        `cev2-${rounds}${more}`,
         'spawn_agent',
-        { role: 'Coder', task: `Write ev2.py, ev2${one === 'b' ? ' (longer)' : ''}` },
+        { role: 'Coder', task: `Write ev2.py at ${10 * (rounds + 1) + more}, ev2` },
       ]),
     )
   }
+  // Plan first with /candidates (0.1.12): each candidate answers its plan, changing nothing - Coder 2's the longer, so
+  // the Judge's pick (the longest 90).
+  if (
+    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    /, pl1\b/.test(String(messages[1]?.content))
+  ) {
+    const second = /Your name here is Coder 2\./.test(String(messages[0].content))
+    return say(
+      `**Plan for pl1.py**\n\n1. Write \`pl1.py\` holding \`ok\`.${second ? '\n2. Read it back, so a typo is seen.' : ''}\n\nFiles: pl1.py (new).\n\nRisk: none - one new file.`,
+    )
+  }
+  // ...the work turn of the plan picked: its Lead writes pl1.py, as the approved plan says, then answers.
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(
+      m => m.role === 'user' && /^Go ahead: carry out the approved plan below[^]*pl1\.py/.test(String(m.content)),
+    )
+  )
+    return messages
+      .slice(messages.findLastIndex(m => m.role === 'user' && /^Go ahead: carry out/.test(String(m.content))))
+      .some(m => m.tool_calls?.length)
+      ? say('Did the plan: pl1.py is written.')
+      : toolCall('cpl1w', 'write_file', { path: 'pl1.py', content: 'ok\n' })
+  // ...and its Orchestrator: offered `ways`, it opens two Coders to plan it, then answers.
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /plan it, pl1/.test(String(m.content)))
+  )
+    return messages.some(m => m.tool_calls?.length)
+      ? say('Two plans are written.')
+      : toolCall('cpl1', 'spawn_agent', { role: 'Coder', task: 'Plan pl1.py, pl1', ways: 2 })
   // ...in a chat run by its leads: the team's lead, told the user asked for candidates, opens the Coder once (KOLONİ
   // the other beside it), then answers.
   if (

@@ -892,6 +892,11 @@ def stage_order(session: Session, team: Team) -> str:
     return " → ".join(held) if len(held) > 1 else ""
 
 
+def is_judge(role: Role) -> bool:
+    """The built-in Judge: KOLONİ asks it itself (`candidates_judge`); no agent opens it."""
+    return role.builtin and builtin_name(role) == JUDGE
+
+
 def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
     be. It is off, or outside the chat's teams (`chat_teams`) - unless the user names it in
@@ -903,7 +908,7 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     shortcut: a CLI working with its own tools (Claude Code's Agent/Task) opens sub-agents of
     its own that never pass here: the chat's teams do not hold them; keep such a CLI from them
     while a chat has teams if that is met."""
-    if role.builtin and builtin_name(role) == JUDGE:  # (before a message naming it lets it in)
+    if is_judge(role):  # (before a message naming it lets it in)
         return f"the {role.name} role is asked by KOLONİ itself to compare candidates, never opened"
     if door.step is not None and role.builtin and role.name == LEAD:
         # Seen live: refused the Coder at the spec step, the Lead opened a "Lead 2" to write it.

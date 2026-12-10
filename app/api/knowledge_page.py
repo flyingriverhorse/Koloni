@@ -6,6 +6,7 @@ what a learning or an answer spends, is the user's to start."""
 
 import asyncio
 import logging
+from collections.abc import Awaitable
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -90,13 +91,16 @@ def users(session: Session, row: ProjectKnowledge) -> list[tuple[Role, str]]:
 def state(root: str, known: dict) -> KnowledgeStateOut:
     """The knowledge's state in the project at `root`: whether it is learning, stale or failed, what
     it learned, its guide and folder, and any version warning and requests."""
+    # First: a learning that ended between its files' read and this would read "over, nothing
+    # learned" (the page polls in one thread while the learning ends in another).
+    learning = knowledge.learning(root, known)
     raw = knowledge.learned(root, known)
     try:
         record = Learned.model_validate(raw or {})
     except ValidationError:  # (none, or one written by hand that is not its shape)
         record = None
     return KnowledgeStateOut(
-        learning=knowledge.learning(root, known),
+        learning=learning,
         stale=knowledge.stale(root, known, raw),
         failed=knowledge.failed(root, known),
         learned=record,
@@ -452,13 +456,7 @@ def start_learning(
                 write_in=write_in,
                 tree=tree,
             )
-            # A click's learning asks its guide what it does not know yet. (Its guide
-            # stands whatever comes of that: nothing of it fails the learning, and `unknown` is
-            # written only by a measure that ran to its end.)
-            try:
-                await knowledge.measure(root, known, record, ask, price, made)
-            except Exception as exc:  # (its kind only, as a learning's)
-                log.warning("knowledge %s: not measured: %s", known["topic"], type(exc).__name__)
+            await _measured(root, known, knowledge.measure(root, known, record, ask, price, made))
         except knowledge.LearnError:
             pass  # (said by `knowledge.failed`)
         except ModelUnavailable as exc:
@@ -474,6 +472,19 @@ def start_learning(
     _learnings.add(task)
     task.add_done_callback(_learnings.discard)
     return state(root, known)
+
+
+async def _measured(root: str, known: dict, measure: Awaitable) -> None:
+    """A click's learning asks its guide what it does not know yet (`measure`). Its guide stands
+    whatever comes of that, and `unknown` is written only by a measure that ran to its end. Only
+    a measure that could not be written fails the learning: else the page says "Not measured
+    yet" with no word of why."""
+    try:
+        await measure
+    except Refused as exc:
+        knowledge.fail(root, known, f"what it does not know was not kept: {exc}")
+    except Exception as exc:  # (its kind only, as a learning's)
+        log.warning("knowledge %s: not measured: %s", known["topic"], type(exc).__name__)
 
 
 def scanning(root: str, known: dict) -> KnowledgeStateOut:

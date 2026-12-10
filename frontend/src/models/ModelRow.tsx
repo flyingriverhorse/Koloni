@@ -12,9 +12,18 @@ import {
   type Tier,
 } from '../api/types'
 import { type LoadFacts, sourceOf, useModelFacts } from './levels'
+import { shortName } from './modelName'
 import { InputIcons, inputsLine, MarkInputs, withMarks } from './inputs'
 import { type ContextTier, isCli } from './ModelsPage'
-import { NOT_ON_PLAN, type Routing, type RoutingChoice, ROUTING_WHY, routingChoices, routingOf } from './routing'
+import {
+  fusionHint,
+  NOT_ON_PLAN,
+  type Routing,
+  type RoutingChoice,
+  ROUTING_WHY,
+  routingChoices,
+  routingOf,
+} from './routing'
 
 /** Beside a model: usable now, not (and why), or not known. A glyph of its own for each, not only a colour
  *  (and not the row's remove cross). */
@@ -80,16 +89,6 @@ function levels(efforts: Effort[] | null | undefined): string | null {
   if (!efforts.length) return 'none'
   const [low, high] = [EFFORTS[efforts[0]], EFFORTS[efforts[efforts.length - 1]]]
   return low === high ? low : `${low}–${high}`
-}
-
-/** Switched off, and why where KOLONİ did it (B-396). */
-function Off({ why }: { why?: string | null }) {
-  return (
-    <>
-      <span className="tag">off</span>
-      {why && <span className="muted">{why}</span>}
-    </>
-  )
 }
 
 /** One model of the guide: its name and tier as you set them and what is known of it; unfolded, each fact with
@@ -158,11 +157,16 @@ export function ModelRow({
           {open ? <CaretDown size={12} /> : <CaretRight size={12} />}
         </button>
         {avail !== undefined && <span className="model-mark">{avail && <Mark {...avail} />}</span>}
-        <span className="mono model-name-text">{name}</span>
+        {/* (whole up to 40 characters, then cut in the middle: never a letter a line beside a long reason) */}
+        <span className="mono model-name-text" title={name}>
+          {shortName(name)}
+        </span>
         <InputIcons facts={withMarks(facts, row.inputs)} />
         {(avail?.retired || facts?.deprecated) && <span className="tag">being retired</span>}
-        {!on && <Off why={row.off_why} />}
+        {/* Switched off (B-396) - and why, where KOLONİ did it, on a line of its own under the name. */}
+        {!on && <span className="tag">off</span>}
       </span>
+      {!on && row.off_why && <span className="muted model-off-why">{row.off_why}</span>}
     </td>
   )
 
@@ -369,17 +373,22 @@ function RoutingSelect({
   onRouting: (routing: Routing | null) => void
 }) {
   if (!routed) return null
+  // (Fusion on a plan with no Standard: Default sends no tier - said beside it, as a row's off is.)
+  const hint = routed === 'fusion' ? fusionHint(provider, value) : null
   return (
-    <select
-      className="input"
-      aria-label={`Routing of ${name}`}
-      title={ROUTING_WHY[routed]}
-      value={value ?? ''}
-      onChange={e => onRouting((e.target.value || null) as Routing | null)}
-    >
-      <option value="">Default</option>
-      <RoutingOptions choices={routingChoices(provider, routed, value)} />
-    </select>
+    <>
+      <select
+        className="input"
+        aria-label={`Routing of ${name}`}
+        title={ROUTING_WHY[routed]}
+        value={value ?? ''}
+        onChange={e => onRouting((e.target.value || null) as Routing | null)}
+      >
+        <option value="">Default</option>
+        <RoutingOptions choices={routingChoices(provider, routed, value)} />
+      </select>
+      {hint && <span className="muted model-off-why">{hint}</span>}
+    </>
   )
 }
 

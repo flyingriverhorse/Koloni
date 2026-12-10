@@ -68,8 +68,9 @@ def run(make_client, project_dir, coder, held_until_docs=True):
             "Docs writer": [step(write("docs.md", "the docs\n", id="wd")), text("done"), *FILL],
         }
     )
-    cid, run_id = begin_with(client, project_dir, test=WHOLE, measure=True, drawn=BESIDE)
-    (project_dir / "measure.py").write_text(MEASURE, encoding="utf-8")
+    cid, run_id = begin_with(
+        client, project_dir, test=WHOLE, measure=True, drawn=BESIDE, script=MEASURE
+    )
     until(client, cid, lambda s: done(s, "wd"), 60)
     docs.release()
     from tests.test_candidates_evidence import lines_run

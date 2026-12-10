@@ -520,3 +520,28 @@ export async function openAgentFold(root: Locator, name: string) {
   await expect(it).toHaveAttribute('open', '')
   return it
 }
+
+/**
+ * The lines drawn behind a card (the owner's, 9 Dec: the candidates' lines ran under the row, a round's line stepped back behind
+ * the cards under it): each line, and the card - not a frame - that a point along it lies inside of, past its edge.
+ */
+export const underCards = (page: Page) =>
+  page.locator('.react-flow__edges').evaluate(() => {
+    const cards = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-team)')].map(card => ({
+      id: card.getAttribute('data-id'),
+      box: card.getBoundingClientRect(),
+    }))
+    return [...document.querySelectorAll<SVGPathElement>('.react-flow__edge path.react-flow__edge-path')].flatMap(
+      path => {
+        const [ctm, length] = [path.getScreenCTM()!, path.getTotalLength()]
+        const points = Array.from({ length: Math.ceil(length / 3) + 1 }, (_, k) => {
+          const p = path.getPointAtLength(Math.min(length, k * 3))
+          return new DOMPoint(p.x, p.y).matrixTransform(ctm)
+        })
+        const inside = (box: DOMRect) =>
+          points.some(p => p.x > box.left + 3 && p.x < box.right - 3 && p.y > box.top + 3 && p.y < box.bottom - 3)
+        const line = path.closest('.react-flow__edge')?.getAttribute('data-id')
+        return cards.filter(({ box }) => inside(box)).map(({ id }) => `${line} under ${id}`)
+      },
+    )
+  })

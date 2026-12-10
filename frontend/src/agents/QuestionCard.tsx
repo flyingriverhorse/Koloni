@@ -3,6 +3,8 @@ import { type FormEvent, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
+import { PlanTabs } from './PlanTabs'
+import { usePlanCard } from './planCard'
 import { titleOf } from './agentStatus'
 import { READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
 
@@ -28,6 +30,11 @@ const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Take it in and go on', 'Go on from the kept work?'],
   [option => option === 'Start it', 'Start this MCP server?'],
   [option => option === 'Keep waiting', 'The model is slow to answer'],
+  // (Plan first with /candidates: a plan's option, or the one with none written - app/agent/candidates_plans.py.)
+  [
+    option => option.endsWith('’s plan') || option.endsWith("'s plan") || option === 'End with no plan',
+    'Which plan goes on?',
+  ],
 ]
 
 /**
@@ -78,6 +85,31 @@ function QuestionHead({ question, line }: Pick<Props, 'question' | 'line'>) {
   )
 }
 
+/** A card's options, as buttons - and, said in one line, the way to the card in full. None: a free answer alone. */
+function QuestionOptions({
+  question,
+  options,
+  busy,
+  line,
+  onPick,
+}: Pick<Props, 'question' | 'line'> & { options: string[]; busy: boolean; onPick: (option: string) => void }) {
+  if (question.options.length === 0) return null
+  return (
+    <div className="question-options">
+      {options.map(option => (
+        <button key={option} type="button" className="btn btn-small" disabled={busy} onClick={() => onPick(option)}>
+          {shownOption(option, question.leave)}
+        </button>
+      ))}
+      {line && (
+        <button type="button" className="link-btn" onClick={line.onDetails}>
+          details →
+        </button>
+      )}
+    </div>
+  )
+}
+
 /**
  * A question an agent is waiting on: pick an option or answer in your own words. One that
  * asks leave for a tool (`leave`) is KOLONİ's own, not the agent's, and its options are all
@@ -89,6 +121,8 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // (The plans' card of Plan first with /candidates: its plans as tabs, its other options as ever.)
+  const plans = usePlanCard(question)
 
   async function answer(text: string) {
     setBusy(true)
@@ -111,26 +145,14 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   return (
     <form className={`cmd-approval${line ? ' question-line' : ''}`} onSubmit={submit}>
       <QuestionHead question={question} line={line} />
-      {question.options.length > 0 && (
-        <div className="question-options">
-          {question.options.map(option => (
-            <button
-              key={option}
-              type="button"
-              className="btn btn-small"
-              disabled={busy}
-              onClick={() => (option === CHANGES ? setAsking(true) : answer(option))}
-            >
-              {shownOption(option, question.leave)}
-            </button>
-          ))}
-          {line && (
-            <button type="button" className="link-btn" onClick={line.onDetails}>
-              details →
-            </button>
-          )}
-        </div>
-      )}
+      {plans && <PlanTabs plans={plans.plans} busy={busy} onPick={option => void answer(option)} />}
+      <QuestionOptions
+        question={question}
+        options={plans?.rest ?? question.options}
+        busy={busy}
+        line={line}
+        onPick={option => (option === CHANGES ? setAsking(true) : void answer(option))}
+      />
       {asking && (
         <div className="question-free">
           <input

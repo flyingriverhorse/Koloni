@@ -11,9 +11,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
+from app.agent import candidates_judged as judged
+from app.agent import candidates_review
 from app.checked import proof
 from app.checked.proof import Row
-from app.db.models import FileChange, Run
+from app.db.models import FileChange, Question, Run
 from app.shapes.schemas import RecipeStep
 from app.teams import candidates, candidates_apart, evolve, recipe_run
 from app.toolbox.tools import ToolError
@@ -25,8 +27,31 @@ if TYPE_CHECKING:
     from app.agent.ctx import Ctx
 
 PICK_CARD = "{team}: {step}: {table}. {pick}Which candidate's work goes on?"
+JUDGE_DUE = "(the Judge first)"  # (the card's one option while the Judge is due: `_step_over`)
 # The best is kept - a later round's pick goes on only where it beats it.
 BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one picked scores higher."
+KINDS_APART = (
+    "Best so far: {score}, {name}'s work - a measure's number and the Judge's are never set "
+    "against each other: it stays."
+)
+# Where the Judge scored the round (`candidates_judged.by_judge`): what its numbers are.
+JUDGE_TWICE = (
+    "The scores are the Judge's - a small model's reading of the diffs against the request, not "
+    "a test: the lower of its two readings."
+)
+JUDGE_ONCE = (
+    "The scores are the Judge's - a small model's reading of the diffs against the request, not "
+    "a test: one reading, a recommendation."
+)
+# Where the Judge scores the round but every candidate that passed the gate has a flag: it was
+# shown none of them (`_whom`) - why there is no score, and whether a next round still runs
+# (`_rounds_said`: as `recipe_run.goes_again` will decide).
+ALL_FLAGGED = (
+    "Every candidate that passed has a flag, and the Judge is shown only work with no flag: no "
+    "score this round{then}."
+)
+FLAGGED_ON = "; a next round starts from the work kept"
+FLAGGED_LAST = ", and no more rounds run"
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
 # `state["picked"]` where the step goes on with none of the round picked (`advance` reads it).
 NO_PICK = "(none passed)"
@@ -58,6 +83,9 @@ RECIPE_MOVED = (
     "picked candidate's - look before you pick."
 )
 FILES_SAID = 3
+# Whose word a pick was (`ChatTeamState.pick_rounds`), as Decided for you says who decided - and
+# the Judge's own (`recipe_run.JUDGE`) where its two orders made it.
+USER, ORCHESTRATOR, KOLONI = "user", "orchestrator", "koloni"
 
 
 def _unopened(line: str, users: tuple[str, ...]) -> str:
@@ -84,10 +112,11 @@ def card(
     full: bool,
     users: tuple[str, ...],
 ) -> tuple[str, list[str]] | None:
-    """`_pick_card`: the card, and its options - those that pass the gate, KOLONİ's pick first,
-    then Stop; at Full auto KOLONİ's pick alone where `candidates.silent` (its word, no card),
-    else the card, which the Orchestrator answers (kind "card"). None: none passed, and the step
-    goes on (`state["picked"]` set: the work kept, or `NO_PICK` to a next round)."""
+    """`_pick_card`: the card, and its options - those that pass the gate, KOLONİ's pick first
+    (no pick: those level in the order opened, `candidates.options`), then Stop; at Full auto
+    KOLONİ's pick alone where `candidates.silent` (its word, no card), else the card, which the
+    Orchestrator answers (kind "card"). None: none passed, and the step goes on
+    (`state["picked"]` set: the work kept, or `NO_PICK` to a next round)."""
     here = [e["agent"] for e in recipe_run.at_work(state) if e["step"] == step.id]
     # (One name an agent for the whole row - an Evolve's rounds too: a stand-in is numbered
     # across them, kept on the row, so "candidate 2" is never two agents.)
@@ -96,43 +125,85 @@ def card(
         if agent not in shown:
             shown[agent] = candidates.shown_name(runner._name_of(agent), len(shown), (NOTHING_IN,))
     names = {agent: shown[agent] for agent in here}
+    # (The gate and the order read each one's measure alone - never the Judge's score
+    # (`candidates_judged.score`): no pick goes on with no card by it but on the Judge's terms.)
+    own = {a: judged.base_of(state, a) for a in here}
+    cands = [
+        candidates.Candidate(
+            names[a],
+            bool((e := recipe_run.entry_of(state, a)) and e["ok"]),
+            own[a].get("score"),
+            own[a].get("evidence"),
+        )
+        for a in here
+    ]
+    moved = _recipe_moved(runner, run_id, here)
+    scoring, flagless, level = _whom(state, here, cands, moved)
+    # (The step's start, kept while its first round is at its card - measured or the Judge's: its
+    # letters, and the start a later round's test files are old against.)
+    judged.remember(runner, run_id, state, here)
+    verdict = _counted(runner, run_id, state, [here[at] for at in level])
+    if level and verdict is None:  # (before anything is kept for the card: it is built again)
+        lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
+        runner.__dict__.setdefault("_judge_due", {})[judged.due_key(run_id, state)] = (
+            judged.round_key(state),
+            lines,
+            full,
+        )
+        return "", [JUDGE_DUE]
+    if scoring:  # (the Judge's scores on the row - or none, again at each build)
+        judged.score(state, here, verdict, bool(flagless))
+    top = state.get("kept_best", {}).get(state["at"])
     held = {names[a]: state.get("scores", {}).get(a) or {} for a in here}
     scores = {name: one.get("score") for name, one in held.items()}
     why = {name: one.get("why") for name, one in held.items()}
     models = {name: one.get("model") for name, one in held.items()}
     evidence = {name: one.get("evidence") for name, one in held.items()}
-    cands = [
-        candidates.Candidate(
-            name,
-            bool((e := recipe_run.entry_of(state, a)) and e["ok"]),
-            scores[name],
-            evidence[name],
-        )
-        for a, name in names.items()
-    ]
-    ranked, chosen = candidates.order(cands), candidates.pick(cands)
-    top = state.get("kept_best", {}).get(state["at"])
-    unopened = [_unopened(one, users) for one in state.get("unopened", {}).pop(step.id, [])]
+    ranks, because = judged.ranks(verdict, here, level)
+    cands = candidates_review.marked(state, here, cands)  # (a HOLD before the pick: a demotion)
+    chosen = candidates.pick(cands, ranks, because)
+    # (The Judge's words after KOLONİ's pick: its own sentence, quoted - or why it was not had.)
+    words = judged.said(verdict, dict(zip(here, (one.name for one in cands), strict=True)))
+    words = words if not words or words.endswith('"') else words.rstrip(".") + "."
+    unopened = [_unopened(one, users) for one in state.get("unopened", {}).get(step.id, [])]
     if recipe_run.all_candidates(state, step):
         unopened = []  # (refused before the step filled, then asked again: no candidate lost)
     round_no = state["rounds"].get(state["at"], 0) + 1
-    runner._round_scores[run_id] = (scores, why, round_no, state["recipe"], top, models, unopened)
+    # (For `_pick`: the scores and why each has none, by name - KOLONİ's round note -, the round,
+    # the recipe, the work kept a pick has to beat, each one's model and score row (`beats`), and
+    # those not opened.)
+    runner._round_scores[run_id] = (
+        scores,
+        why,
+        round_no,
+        state["recipe"],
+        top,
+        models,
+        held,
+        unopened,
+    )
     lines = [*unopened, *candidates.outs(cands)]
+    by = {name: one.get("by") for name, one in held.items()}
     text = PICK_CARD.format(
         team=team,
         step=step.name,
-        table=evolve.table(scores, why, models, evidence)
-        + "".join(f". {one.rstrip('.')}" for one in lines),
-        pick=f"{chosen[1]}. " if chosen else NONE_PASSED,
-    )
-    if top is not None:  # (a pick that does not beat it is not taken - said here)
-        text += " " + BEST_SO_FAR.format(
-            score="no score" if top["score"] is None else f"{top['score']:g}", name=top["name"]
+        table=evolve.table(
+            scores, why, models, evidence, by, candidates.listed(cands, ranks, chosen)
         )
-    unmeasured = recipe_run.NO_MEASURE in why.values()
-    if unmeasured and recipe_run.goes_round(state):
-        text += " " + recipe_run.ONE_ROUND
-    moved = _recipe_moved(runner, run_id, here)
+        + "".join(f". {one.rstrip('.')}" for one in lines),
+        pick=f"{chosen[1]}. {words + ' ' if words else ''}" if chosen else NONE_PASSED,
+    )
+    text += _kept_said(top, held, scoring)
+    # (No score to go round on: the Judge's to give that it did not give; else, with none to give
+    # it - none passed with no flag -, no measure command.)
+    if judged.kept_measured(state, here):  # (its last round: as the card says)
+        state["unscored"] = state["at"]
+    unmeasured = (
+        state.get("unscored") == state["at"]
+        if scoring and flagless
+        else recipe_run.NO_MEASURE in (own[a].get("why") for a in here)
+    )
+    text += _rounds_said(state, cands, scoring, unmeasured, top)
     if moved:  # (never with no card: what changed it is no candidate's the pick vouches for)
         text += " " + RECIPE_MOVED.format(files=_files(moved))
     if chosen is None:
@@ -143,12 +214,98 @@ def card(
     runner._pick_names[run_id] = {
         one.name: a for a, one in zip(here, cands, strict=True) if one.finished
     }
-    won = cands[chosen[0]].name
-    if full and not moved and candidates.silent(cands, chosen[0]):
+    won, agent = cands[chosen[0]].name, here[chosen[0]]
+    # (The Judge's two orders, where its word made the pick: `candidates_judged.alone`.)
+    alone = judged.alone(verdict, agent, bool(because) and because in chosen[1])
+    # (The Reviewer's one requirement: its candidate looked at and MERGE, or "No review: …".)
+    cleared = candidates_review.cleared(runner, run_id, state, step, agent)
+    if full and not moved and (alone or candidates.silent(cands, chosen[0])) and cleared:
         # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
-        _pending(runner)[run_id] = (won, step.name, chosen[1])
+        decided = (agent, verdict["why"], verdict["model"]) if alone and verdict else None
+        _pending(runner)[run_id] = (won, step.name, chosen[1], decided)
         return text, [won]
-    return text, [won, *(cands[at].name for at in ranked if at != chosen[0]), "Stop"]
+    return text, [*candidates.options(cands, ranks, chosen), "Stop"]
+
+
+def _counted(runner: "AgentRunner", run_id: str, state: dict, agents: list[str]) -> dict | None:
+    """The verdict the card counts (`candidates_judged.fresh` of the one kept for these level
+    candidates); one let go is kept so on the row, as the canvas says it (`on_canvas`)."""
+    stored = judged.kept(state, agents)
+    verdict = judged.fresh(runner, run_id, stored)
+    if stored is not None and verdict is not stored:  # (let go: so it stays, as the canvas says)
+        state["judged"][judged.round_key(state)] = verdict
+    return verdict
+
+
+def _whom(
+    state: dict, here: list[str], cands: list[candidates.Candidate], moved: list[str]
+) -> tuple[bool, list[int], list[int]]:
+    """Whom the Judge is shown (`candidates_judged`), by position: where it scores the round
+    (`by_judge`), each flagless one that passed - one alone too -; else those level before its
+    rule (`candidates.tied`), unless their score cannot beat the work kept. None where the
+    recipe's copy moved. With whether it scores the round, and the flagless that passed."""
+    scoring = judged.by_judge(state, here)
+    flagless = [at for at in candidates.order(cands) if candidates.flagless(cands[at])]
+    level = [] if moved else flagless if scoring else candidates.tied(cands)
+    top = state.get("kept_best", {}).get(state["at"])
+    if level and not scoring and top and not candidates.beats(cands[level[0]].score, top):
+        level = []  # (a measured round whose tie cannot beat the work kept: nothing to ask)
+    return scoring, flagless, level
+
+
+def _rounds_said(
+    state: dict,
+    cands: list[candidates.Candidate],
+    scoring: bool,
+    unmeasured: bool,
+    top: dict | None,
+) -> str:
+    """What the card of an Evolve round says where the round has no score: where the Judge scores
+    it (`scoring`) and every candidate that passed the gate has a flag, that (`ALL_FLAGGED`); else,
+    with no score to go round on (`unmeasured`), `recipe_run.one_round`'s sentence - each saying
+    "one round only" or "no more rounds" only where none will run: the step's own decision,
+    `_again`. "" for neither (not an Evolve)."""
+    if not recipe_run.goes_round(state):
+        return ""
+    again = _again(state, top)
+    passed = [one for one in cands if candidates.gate(one) is None]
+    if scoring and passed and all(one.evidence and one.evidence["flags"] for one in passed):
+        said = ALL_FLAGGED.format(then=FLAGGED_ON if again else FLAGGED_LAST)
+        state["flagged"] = {} if again else {state["at"]: said}  # (`recipe_run.advance` says it)
+        return f" {said}"
+    state.pop("flagged", None)
+    return f" {recipe_run.one_round(top)}" if unmeasured and not again else ""
+
+
+def _again(state: dict, top: dict | None) -> bool:
+    """Whether a next round runs after a round with no score: nothing of it beats the work kept
+    (`top`; `candidates.beats`), so the pick leaves that work picked and one more round without
+    better (`candidates.keep`) - `recipe_run.goes_again` of the row so left, as `advance` reads it
+    and the round's note asks it (`CandidatesMixin._pick`). No work kept: the pick has no score,
+    and no round follows it."""
+    if top is None:
+        return False
+    ahead = {**state, "flat": dict(state.get("flat", {}))}
+    candidates.no_better(ahead)
+    return recipe_run.goes_again(ahead, recipe_run.standing(state, top["agent"]))
+
+
+def _kept_said(top: dict | None, held: dict[str, dict], scoring: bool) -> str:
+    """What the card says of the work kept (`BEST_SO_FAR`: a pick that does not beat it is not
+    taken; `KINDS_APART` where its score and the round's are of two kinds - kept on the Judge's
+    in a measured round, on a measure's in a round with none -: it stays) and of the Judge's
+    scores where they are the round's; "" for neither."""
+    said = ""
+    if top is not None:
+        score = recipe_run.number(top["score"], top.get("by"))
+        judge = top.get("by") == recipe_run.JUDGE
+        measured = top["score"] is not None and not judge
+        unmeasured = all(one.get("why") == recipe_run.NO_MEASURE for one in held.values())
+        apart = not scoring and (judge or measured and unmeasured)
+        said += " " + (KINDS_APART if apart else BEST_SO_FAR).format(score=score, name=top["name"])
+    if readings := next((one["readings"] for one in held.values() if "readings" in one), None):
+        said += " " + (JUDGE_TWICE if len(readings) == 2 else JUDGE_ONCE)
+    return said
 
 
 def _none_passed(
@@ -172,6 +329,9 @@ def _none_passed(
     done = [a for a, one in zip(here, cands, strict=True) if one.finished]
     if top is not None or (not unmeasured and recipe_run.goes_again(state, {})):
         state["picked"] = top["agent"] if top else NO_PICK
+        if top is not None:
+            candidates.no_better(state)  # (nothing beat it: `recipe_run.FLAT_ROUNDS`)
+        state.pop("unopened", None)  # (said: the next round's are its own)
         n, recipe = state["rounds"].get(state["at"], 0) + 1, state["recipe"]
         note = ROUND_NOTE.format(head=evolve.ROUND_RESULT, n=n, recipe=recipe, outs=outs)
         _settling(runner)[run_id] = (done, None, ROUND_ON.format(outs=outs), "" if top else note)
@@ -294,26 +454,107 @@ def _files(paths: list[str]) -> str:
     return ", ".join(said) + (f" and {more} more" if more > 0 else "")
 
 
-def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str]]:
-    """A pick KOLONİ made with no card, by turn: its word, its step and its sentence - its Checked
-    row is written once `_pick` said whether it went on (`picked_row`)."""
+def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str, tuple | None]]:
+    """A pick KOLONİ made with no card, by turn: its word, its step, its sentence and - where the
+    Judge's two orders made it - the candidate, the Judge's sentence and model; its Checked row is
+    written once `_pick` said whether it went on (`picked_row`)."""
     return runner.__dict__.setdefault("_pick_pending", {})
 
 
-def picked_row(runner: "AgentRunner", child: "Ctx", word: str | None, left: str) -> None:
+def picked_row(
+    runner: "AgentRunner", child: "Ctx", word: str | None, left: str, ids: list[str]
+) -> None:
     """The Checked row of KOLONİ's pick with no card, once `_pick` said what came of it (`left`):
     where it did not beat the work kept from a round before, the row says that, in the words the
-    tool result says it (`KEPT_WORK`)."""
+    tool result says it (`KEPT_WORK`). A pick on the Judge's word is kept for Decided for you
+    too (`candidates_judged.note`). Whose word it was is kept for `heard` (`ids`: the card's
+    question; none, no card was asked)."""
     found = _pending(runner).pop(child.run_id, None)
-    if found is None or found[0] != word:
+    mine = found if found is not None and found[0] == word else None
+    whose = (KOLONI if mine[3] is None else recipe_run.JUDGE) if mine else _answered(runner, ids)
+    runner.__dict__.setdefault("_pick_by", {})[(child.run_id, child.agent_id)] = whose
+    if mine is None:
         return
-    _won, step, pick = found
+    _won, step, pick, decided = mine
     row = (
         CHECKED_KEPT.format(step=step, kept=left.strip())
         if left.startswith(KEPT_HEAD)
         else CHECKED_PICK.format(step=step, pick=pick)
     )
     _checked(runner, child.run_id, row)
+    if decided and not left.startswith(KEPT_HEAD):  # (only a pick the Judge's word made)
+        judged.note(runner, child.run_id, decided, row)
+
+
+def heard(
+    runner: "AgentRunner", child: "Ctx", state: dict, word: str | None, options: list
+) -> bool:
+    """The word at a row's card taken into its state (`_word_heard`) where it is one of a pick's
+    names (`_pick_taken` kept them): the work kept goes on (`candidates.keep`). Whether nothing
+    more is heard of it - that, or the row is not running."""
+    picks = runner.__dict__.get("_picks_heard", {}).pop(child.agent_id, {})
+    whose = runner.__dict__.get("_pick_by", {}).pop((child.run_id, child.agent_id), USER)
+    if state["status"] != recipe_run.RUNNING:
+        return True
+    if word is not None and word in picks and word in options:
+        candidates.keep(state, picks[word], word)
+        # (On record for the canvas: `advance` lets `picked` go.)
+        made = {"agent": picks[word], "by": whose, "goes_on": state["picked"]}
+        state.setdefault("pick_rounds", []).append(made)
+        return True
+    return False
+
+
+def _answered(runner: "AgentRunner", ids: list[str]) -> str:
+    """Whose word a pick's card had (`AgentRunner._who_answered`): the Orchestrator's, for the
+    user, or the user's; no card asked, KOLONİ's."""
+    if not ids:
+        return KOLONI
+    with runner._factory() as session:
+        by_lead = session.get_one(Question, ids[0]).lead_why is not None
+    return ORCHESTRATOR if by_lead else USER
+
+
+def on_canvas(state: dict) -> list[dict]:
+    """Where the Judge was due at a pick of this row (`state["judged"]`), as the canvas draws it
+    (`ChatTeamState.judge_rounds`): whom it read - the work kept too, read again beside an Evolve
+    round's - by their names, whether it was asked, its model, each reading's scores as KOLONİ
+    kept them, and KOLONİ's line where they did not count. The verdict the card counted: one let go
+    at the card (`fresh`) is kept so there (`card`); the work kept not shown whole has no score of
+    this request, and the card's line for it (`KEPT_UNSEEN`). Never its words, nor what it read."""
+    names = state.get("shown", {})
+    said = []
+    for verdict in state.get("judged", {}).values():
+        read = verdict.get("read") or {}
+        scores = read.get("scores") or {}
+        kept = read.get("kept") if read.get("kept") in scores else None
+        who = [*verdict["who"], *([kept] if kept else [])]
+        unseen = kept in verdict.get("partial", ())
+        scores = {a: n for a, n in scores.items() if not (unseen and a == kept)}
+        count = len(next(iter(scores.values()), []))
+        line = (
+            ". ".join(
+                [
+                    *([verdict["line"]] if verdict.get("line") else []),
+                    *([judged.KEPT_UNSEEN] if unseen else []),
+                ]
+            )
+            or None
+        )
+        said.append(
+            {
+                "read": who,
+                "kept": kept,
+                "names": {one: names[one] for one in who if one in names},
+                "asked": not (line or "").startswith(judged.NOT_ASKED.split("{")[0]),
+                "model": verdict.get("model") or None,
+                "readings": [{a: n[at] for a, n in scores.items()} for at in range(count)]
+                if scores
+                else verdict.get("scores") or [],
+                "line": line,
+            }
+        )
+    return said
 
 
 def _checked(runner: "AgentRunner", run_id: str, text: str) -> None:
@@ -326,6 +567,10 @@ def _checked(runner: "AgentRunner", run_id: str, text: str) -> None:
 def checked_rows(runner: "AgentRunner", run_id: str, drop: bool = False) -> list[Row]:
     """The rows `card` and `hold` kept for the turn's Checked section: read each time the section
     is written (`_say_checked`, again where it is written again), let go with the turn (`drop`:
-    `_forget_turn`)."""
+    `_forget_turn`) - and with it whose word a pick was (`picked_row`), where none was heard."""
     held = runner.__dict__.get("_pick_checked", {})
+    if drop:
+        whose = runner.__dict__.get("_pick_by", {})
+        for key in [key for key in whose if key[0] == run_id]:
+            del whose[key]
     return held.pop(run_id, []) if drop else list(held.get(run_id, []))

@@ -22,7 +22,7 @@ from app.db.models import Agent, Conversation, Message, Project, Question, Run, 
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.llm.model_native import CodexNativeClient
-from app.llm.model_session import ClaudeSessionClient
+from app.llm.model_session import ClaudeSessionClient, ToolServer
 from app.main import create_app
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
@@ -82,6 +82,21 @@ def codex_left_it_open(native_app, tmp_path, tool="ask_user", args=ASKED, later=
     return client, provider, runs, go
 
 
+def taken(monkeypatch, tool, path):
+    """`path` is made once KOLONİ's tool server has `tool`'s call from the bridge (in line for its
+    turn or at work): the stand-in ends its turn after that (`wait_for`), not after a pause a slow
+    runner outlasts (Linux CI: the turn ended first, the call never came)."""
+    real = ToolServer._call
+
+    async def call(self, params):
+        if params.get("name") == tool:
+            path.touch()
+        return await real(self, params)
+
+    monkeypatch.setattr(ToolServer, "_call", call)
+    return str(path)
+
+
 def waits_for_the_user(client, cid, runs):
     """Its CLI's turn over and its Orchestrator's loop in the wait for what is out - the point at
     which, before, the question was closed and the end check started the CLI again."""
@@ -134,6 +149,7 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
     wait_run,  # noqa: F811
     project_dir,
     tmp_path,
+    monkeypatch,
 ):
     # Live (gpt-6.1-sol, the base code): Codex ended its turn with its question open and another
     # call of KOLONİ's behind it; the turn waited for that call, the answer went to a Codex whose
@@ -146,8 +162,7 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
     script = [
         {"koloni": "ask_user", "args": ASKED, "pending": True, "after": str(go)},
         {"koloni": "run_checks", "args": {}, "pending": True},
-        # (Its bridge passes the call on before Codex is ended: no signal of that reaches here.)
-        {"pause": 1.0},
+        {"wait_for": taken(monkeypatch, "run_checks", tmp_path / "taken")},
         {"say": LEFT_OPEN, "phase": "final_answer"},
     ]
     told = {
@@ -197,6 +212,7 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
     wait_run,  # noqa: F811
     project_dir,
     tmp_path,
+    monkeypatch,
 ):
     # The review's probe: create_role's card held the tool server's turn, ask_user stood in line
     # behind it, and Codex ended its turn - the question in line was let go of before it was ever
@@ -207,8 +223,7 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
         [
             {"koloni": "create_role", "args": role, "pending": True, "after": str(go)},
             {"koloni": "ask_user", "args": ASKED, "pending": True},
-            # (Its bridge passes the call on before Codex is ended: no signal of that reaches here.)
-            {"pause": 1.0},
+            {"wait_for": taken(monkeypatch, "ask_user", tmp_path / "taken")},
             {"say": LEFT_OPEN, "phase": "final_answer"},
         ],
         runs=str(runs),

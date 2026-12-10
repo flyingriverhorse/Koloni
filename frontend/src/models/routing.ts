@@ -21,7 +21,16 @@ export const ROUTINGS: Record<'auto' | 'fusion', [Routing, string][]> = {
 /** What a routing does, for its select's title. */
 export const ROUTING_WHY: Record<'auto' | 'fusion', string> = {
   auto: 'How Copilot’s auto picks the model for each request. Default: Copilot’s own.',
-  fusion: 'Fusion High and Max run each turn on several models and keep one: they cost more than auto.',
+  fusion:
+    'Fusion High and Max run each turn on several models and keep one: they cost more than auto. Default: Standard where your plan has it on, else Copilot’s own. A tier your plan has off is never sent.',
+}
+
+/** What fusion's routing says where its account has Fusion tiers on but not Standard, and the row names none: Default
+ *  then sends no tier (`copilot_offers.fusion_routing`). Null otherwise. */
+export function fusionHint(provider: Provider | null | undefined, routing: Routing | null | undefined): string | null {
+  const on = (provider?.offers?.tiers ?? []).filter(t => t.enabled && t.fusion).map(t => t.fusion)
+  const lacks = on.some(tier => tier === 'high' || tier === 'max') && !on.includes('standard')
+  return lacks && !routing ? 'Pick a tier: your plan has no Fusion Standard.' : null
 }
 
 /** A routing as its select offers it; `off`: why the account does not offer it now (null: it does). */
@@ -37,7 +46,7 @@ export const NOT_ON_PLAN = 'not on your plan'
 /**
  * The routings a row's select offers. Once Copilot's account was asked (`provider.offers`): only its own tiers, by
  * its own names (Standard is balance), one it has off dimmed with its why, and the row's own one that it does not list
- * kept, dimmed - Fusion's from its Fusion tiers alone, as the server reads them (`copilot_offers.offered`). Before it
+ * kept, dimmed - Fusion's from every tier with a Fusion routing, as the server reads them (`copilot_offers.offered`). Before it
  * was asked: every routing the package knows.
  */
 export function routingChoices(
@@ -48,9 +57,9 @@ export function routingChoices(
   const known = new Map(ROUTINGS[routed])
   const tiers = provider?.offers?.tiers ?? []
   if (tiers.length === 0) return ROUTINGS[routed].map(([value, label]) => ({ value, label, off: null }))
-  // Auto's by their ids; Fusion's by the routing each of its own tiers takes (its `fusion`).
+  // Auto's by their ids; Fusion's by the routing any tier takes for it (its `fusion`: Standard is an auto tier's).
   const choices = tiers.flatMap(t => {
-    const value = (t.type === routed && (routed === 'auto' ? t.id : t.fusion)) as Routing | false | null | undefined
+    const value = (routed === 'auto' ? t.type === 'auto' && t.id : t.fusion) as Routing | false | null | undefined
     return value && known.has(value) ? [{ value, label: t.name, off: t.enabled ? null : (t.why ?? NOT_ON_PLAN) }] : []
   })
   if (current && !choices.some(c => c.value === current))

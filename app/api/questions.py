@@ -8,9 +8,11 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from app.agent import announce
+from app.agent import announce, candidates_plans
+from app.agent.candidates_plans import NO_PLAN
+from app.api.conversations import refuse_above_shown
 from app.api.deps import get_session, require_own_origin
-from app.db.models import Question, Run, now
+from app.db.models import Conversation, Question, Run, now
 from app.nights import redo as redo_
 from app.shapes.schemas import AnswerIn, QuestionOut
 from app.shapes.serialize import question_out
@@ -48,6 +50,12 @@ async def answer(
             raise HTTPException(
                 422, f"answer with one of its options: {', '.join(question.options)}"
             )
+    # A plan of the user's candidates picked is approved (Plan first with /candidates): as a plan's
+    # approval, never in a chat raised above the level the page showed (`approve_plan`).
+    runner = request.app.state.runner
+    if candidates_plans.users_only(runner, question.run_id) and text not in ("Stop", NO_PLAN):
+        run = session.get_one(Run, question.run_id)
+        refuse_above_shown(session.get_one(Conversation, run.conversation_id), body.shown_level)
     # (Its record says first: one no longer current - its turn over, asked again - takes none.)
     if question.status != "pending" or not request.app.state.runner.answer_question(
         question_id, text

@@ -2,8 +2,9 @@ import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
 import { turnTeams } from '../agents/teamRun'
 import type { Agent, Message, Run, ToolCall } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { type ChecksData, KINDS, type Line, lineOf, linesOf, PROOF_CALL, stripOf, toolOf } from './checksNode'
+import { type ChecksData, KINDS, type Line, lineOf, linesOf, lookedAt, PROOF_CALL, stripOf, toolOf } from './checksNode'
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
+import { wentOn } from './judgeNode'
 
 type Row = NonNullable<Message['checked']>[number]
 /** One pass of KOLONİ's checks as the backend wrote it with the Checked section (`app.checked.proof.new_pass`). */
@@ -141,7 +142,10 @@ function boxOf(state: ConvState, run: Run, passes: Pass[] | null): Box {
   }
   const calls = new Map(state.toolCalls.filter(c => c.run_id === run.id).map(c => [c.id, c.provider_call_id]))
   const kind = (agent: Agent) => /^koloni_proof_([a-z]+)_/.exec(calls.get(agent.tool_call_id ?? '') ?? '')?.[1] ?? null
-  const kolonis = mine.filter(a => (calls.get(a.tool_call_id ?? '') ?? '').startsWith(PROOF_CALL))
+  const looked = lookedAt(state, run.id) // (a look before a pick's agents: in its own node, `lookNode`)
+  const kolonis = mine.filter(
+    a => (calls.get(a.tool_call_id ?? '') ?? '').startsWith(PROOF_CALL) && !looked.has(a.parent_agent_id ?? ''),
+  )
   const fixes = kolonis.filter(a => kind(a) === 'fix')
   return {
     looks: kolonis.filter(a => kind(a) !== 'fix' && kind(a) !== 'diagnose'),
@@ -520,8 +524,8 @@ function workedIn(state: ConvState, nodes: GraphNode[], id: string) {
 
 /**
  * In a recipe's turn the box is its frame's last part: an arrow into it from each agent of that recipe's last pass still drawn
- * there (a step's one agent, all of a step at once, every candidate of its last round) that worked - and from each other frame of
- * the turn, its frame itself (KOLONİ checks once, at the end, the turn's whole change) -; never the Orchestrator's straight in (the
+ * there (a step's one agent, all of a step at once, every candidate of its last round - once picked, the work that went
+ * on) that worked - and from each other frame of the turn, its frame itself (KOLONİ checks once, at the end, the turn's whole change) -; never the Orchestrator's straight in (the
  * Orchestrator reaches a frame at its door), nor one gone into the box, nor one that never started, failed or was stopped (a pass
  * with none left: the one before it).
  * shortcut: a last step its team's lead did itself opens no agent, so has no pass (`recipe_run.opened`): the arrows come from
@@ -533,11 +537,12 @@ function intoFrameBox(state: ConvState, run: Run, checks: GraphNode, nodes: Grap
   const rows = turnTeams(state, run.id)
   const worked = (id: string) => workedIn(state, nodes, id)
   for (const frame of nodes.filter(n => n.kind === 'team' && n.runId === run.id)) {
-    const passes = rows.find(row => row.team_id === frame.refId)?.state.passes ?? []
-    // shortcut: the checks run on the recipe's copy - in an Evolve one kept candidate's work, maybe of an earlier round - but the
-    // arrows come from every candidate of its last round (the team's state names no pick); draw from the picked candidate alone
-    // once the team's state carries the pick.
-    const last = passes.findLast(pass => pass.agents.some(worked))?.agents.filter(worked) ?? []
+    const held = rows.find(row => row.team_id === frame.refId)?.state
+    // (The checks run on the recipe's copy: once a step's candidates were picked, the work that went on - in an Evolve maybe
+    // of an earlier round - alone; before, every one that worked.)
+    const pass = held?.passes.findLast(one => one.agents.some(worked))
+    const went = pass ? wentOn(held, pass.agents) : null
+    const last = went && worked(went) ? [went] : (pass?.agents.filter(worked) ?? [])
     const from = frame.id === checks.team ? last.map(id => `agent:${id}`) : [frame.id]
     for (const one of from) edges.push({ id: `${one}>${checks.id}`, source: one, target: checks.id, active })
   }
@@ -569,7 +574,7 @@ export function readyLines(state: ConvState, run: Run, frames: Frame[], nodes: G
 const TURN_OVER: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
 /** The nodes `gone` names, and what sits in them, taken out of `nodes`; returns all their ids. */
-function takeOut(nodes: GraphNode[], gone: Set<string>): Set<string> {
+export function takeOut(nodes: GraphNode[], gone: Set<string>): Set<string> {
   for (let size = -1; size !== gone.size;) {
     size = gone.size
     for (const node of nodes) if (node.parent && gone.has(node.parent)) gone.add(node.id)

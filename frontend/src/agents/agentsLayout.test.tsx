@@ -57,6 +57,7 @@ const row = (over: Partial<RoleModel>): RoleModel => ({
   run_on: [],
   asks_how_hard: null,
   level_named: false,
+  follows_chat: false,
   ...over,
 })
 const categories: Category[] = [
@@ -629,6 +630,19 @@ test('why a role runs where it does, where its tier did not give its first model
   await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
   expect(await screen.findByText(/^Runs on/)).toHaveTextContent(
     `Runs on the conversation’s model, thinking Low, up to High — ${moved}.`,
+  )
+})
+
+test('where the gate took a provider’s first model allowed for agents, the role says that model and why, not the conversation’s', async () => {
+  const moved =
+    "the first model allowed for agents on Local: no model is named for it, and none of Local's models for agents has the balanced tier"
+  const taken = row({ source: 'default', provider_name: 'Local', model_id: 'fake-quick', moved })
+  const onRoleModels = vi.fn().mockResolvedValue([taken])
+  render(<AgentsPage roles={[role({})]} {...handlers()} onRoleModels={onRoleModels} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Summarizer/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
+  expect(await screen.findByText(/^Runs on/)).toHaveTextContent(
+    `Runs on Local · fake-quick, thinking Low, up to High — ${moved}.`,
   )
 })
 

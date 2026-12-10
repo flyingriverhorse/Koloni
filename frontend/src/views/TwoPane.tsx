@@ -58,6 +58,8 @@ interface Props {
   head?: ReactNode
   /** The files hidden at first, as in a narrow window, till the user shows them (Source Control's diff). */
   folded?: boolean
+  /** Small buttons at a file's row's end (the Workspace's Show in folder); `current`: the row the arrows are on. */
+  rowTools?(file: TreeFile, current: boolean): ReactNode
   children: ReactNode
 }
 
@@ -187,6 +189,7 @@ export function TwoPane({
   onFolder,
   head,
   folded = false,
+  rowTools,
   children,
 }: Props) {
   const box = useWidth()
@@ -345,6 +348,7 @@ export function TwoPane({
                     <span className={row.changed ? 'tree-changed' : 'view-dot'} aria-hidden />
                   )}
                   {row.file && <span className="tree-meta mono">{row.file.mark ?? row.file.meta}</span>}
+                  {row.file && rowTools?.(row.file, n === current)}
                 </div>
               ))}
             </div>

@@ -35,8 +35,10 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
   const button = useRef<HTMLButtonElement>(null)
   const said = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
-    if (!focus.current) return
-    ;({ preview: heading, box: button, saved: said })[focus.current].current?.focus()
+    // Kept until its target is drawn: a page render that commits just before the preview comes runs this first (e2e 60d, CI).
+    const target = focus.current && { preview: heading, box: button, saved: said }[focus.current].current
+    if (!target) return
+    target.focus()
     focus.current = null
   })
   // In its window, Esc leaves it wherever the focus is (not while it saves).

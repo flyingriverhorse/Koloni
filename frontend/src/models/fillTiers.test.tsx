@@ -1,8 +1,10 @@
+import { useState } from 'react'
+import { createRoot } from 'react-dom/client'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import type { Availability, FilledProvider, Provider } from '../api/types'
+import type { Availability, FillAll, FilledProvider, Provider } from '../api/types'
 import { FillTiers } from './FillTiers'
 import { dayOf } from './levels'
 import { ModelsPage, stateOf } from './ModelsPage'
@@ -248,4 +250,48 @@ test('in the box, the preview stands in the page - no window - and the line its 
   expect(Array.from(container.children, one => `${one.tagName}.${one.className}`)).toEqual([
     'P.muted provider-note fill-tiers',
   ])
+})
+
+// CI (e2e 60d, dark): the page drew again just before the preview came; that render's effect ran after the
+// preview was asked for and dropped the focus meant for its heading. Real React scheduling: no act().
+test('a page render that commits just before the preview comes does not take the focus from its heading', async () => {
+  const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  env.IS_REACT_ACT_ENVIRONMENT = false
+  const div = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(div)
+  let release: ((value: FillAll) => void) | undefined
+  let bump = () => {}
+  function Page() {
+    const [n, setN] = useState(0)
+    bump = () => setN(n + 1)
+    const end = performance.now() + 20 // a slow page: the render outlasts the scheduler's 5 ms slice
+    while (performance.now() < end);
+    return (
+      <div data-n={n}>
+        <FillTiers
+          providers={[provider({})]}
+          onFillAll={() => new Promise<FillAll>(resolve => (release = resolve))}
+          onSaveFillAll={vi.fn()}
+        />
+      </div>
+    )
+  }
+  try {
+    root.render(<Page />)
+    await waitFor(() => expect(within(div).getByRole('button', { name: 'Fill the tiers' })).toBeInTheDocument())
+    within(div).getByRole('button', { name: 'Fill the tiers' }).click()
+    await waitFor(() => expect(release).toBeDefined())
+    // Right after the page's commit, before its effects run, the preview comes.
+    const seen = new MutationObserver(() => {
+      seen.disconnect()
+      release?.({ providers: proposal, notes: NOTES })
+    })
+    seen.observe(div, { attributes: true, subtree: true })
+    bump()
+    await waitFor(() => expect(within(div).getByRole('heading', { name: 'Tiers from the catalogue' })).toHaveFocus())
+  } finally {
+    root.unmount()
+    div.remove()
+    env.IS_REACT_ACT_ENVIRONMENT = true
+  }
 })

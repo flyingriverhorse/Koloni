@@ -107,8 +107,12 @@ def tests_left_alone(text: str) -> bool:
 # openers is read once.
 _QUOTED = re.compile(r'"([^"\n]+)"|“([^“”\n]+)”|(?<!\w)[\'‘]([^\'‘’\n]+)[\'’](?!\w)')
 # ...and a line that gives the request as it is: a `>` quote, or "Request:" / "Your request says:".
+# Of the `>`s only two counts can ever be what is quoted - all, or all but a last one with nothing
+# after it - and only those are tried (Sonar's S8786: each count tried, 0.5 s on 16 KB of `>`s
+# and a newline); the text to the end of the line, as `(.+)$` read it.
 _GIVEN = re.compile(
-    r"^\s*+(?:>\s*+)+(.+)$|^\W*+(?:your\s+|the\s+user's\s+)?request(?:\s+says)?\s*+:\s*+(.+)$",
+    r"^\s*+(?:>\s*+)+?(?:(?!>)|(?=>\s*+\Z))([^\n]++)(?=\n?\Z)"
+    r"|^\W*+(?:your\s+|the\s+user's\s+)?request(?:\s+says)?\s*+:\s*+([^\n]++)(?=\n?\Z)",
     re.IGNORECASE,
 )
 _FENCE = ("```", "~~~")

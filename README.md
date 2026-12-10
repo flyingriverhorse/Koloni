@@ -56,7 +56,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
    API key. Each role can run on a different one; a role on Copilot can take `auto` or `fusion`.
 2. **Open a folder** and write what you want, at one of three levels: **Ask before changes**,
    **Auto-edit files** or **Full auto**. **Plan first** adds a plan to approve before anything moves.
-3. **The Orchestrator works or delegates.** 31 built-in roles (Coder, Reviewer, Tester, Researcher,
+3. **The Orchestrator works or delegates.** 32 built-in roles (Coder, Reviewer, Tester, Researcher,
    UI designer, Security reviewer, …) and your own; teams with stages; recipes you draw.
 4. **Take it in.** Before an answer ends a turn that changed code, KOLONİ tests the work itself and
    says under it what was checked. A sub-agent's changes come back as a card with the diff; the tests it
@@ -70,7 +70,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   ones, Web app, Quality and Docs, and the Orchestrator opens any built-in role the work needs beside
   them -, recipes (draw, copy, or describe in a sentence), discussions, Candidates from the chat
   (`/candidates`: the Orchestrator has a role try your message several ways, each in its own copy, and the
-  best goes on); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
+  best goes on; where no score tells them apart, or an Evolve has no measure command, the built-in Judge
+  reads their changes; with Plan first on, each writes a plan and you pick one); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
   turn you can be asked in, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [Step limits](docs/agents/step-limits.md)
 - **Talk while agents work**: **Send now** puts your message into the turn at work and the
   Orchestrator answers it there; it can open agents in the background and stop one; **Stop** on one
@@ -79,7 +80,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   advice, note a decision for you and read a pull request's reviews. **Stop** on a running command's row
   ends that command alone (a CLI's own: that CLI's turn), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
-  recorded. Undo a turn; Stop or Stop everything keeps half-done work behind a card.
+  recorded; a link to a project file in an answer opens it in the Workspace, with **Show in folder** and
+  **Open** for a document or a picture. Undo a turn; Stop or Stop everything keeps half-done work behind a card.
   [Chat and canvas](docs/use/chat-and-canvas.md) · [Working copies](docs/use/workspace.md)
 - **Source Control**: your repository in a bar at the right - what is staged and what is not, each
   file's diff wide in the Workspace, stage, commit as yourself, sync, fetch, pull and push, stashes, the
@@ -98,7 +100,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and puts one it finds risky on a card - or, with **Refuse and go
   on**, refuses it and the agent goes on another way; in a chat you watch it also decides a plain read
-  outside the project, each one it lets through listed under Decided for you; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
+  outside the project - your programs' data too, where a login store or a key stays a card -, each one it lets through listed under Decided for you; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent in its own copy; a command that reaches another agent's copy,
   your linked `node_modules` or `.venv`, or stops programs by name asks at every level.

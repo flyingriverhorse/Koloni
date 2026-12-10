@@ -7,7 +7,7 @@ import { agent, convState, run } from '../test-fixtures'
 import { namedOf } from './levels'
 import { ModelPicker } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
-import { withRouting } from './routing'
+import { routingChoices, withRouting } from './routing'
 
 const github = (over: Partial<Provider> = {}): Provider => ({
   id: 'gh',
@@ -154,11 +154,13 @@ test('once its account was asked, a routing offers only its tiers, by its names;
   expect(within(auto).getByRole('option', { name: 'Efficiency — not on your plan' })).toBeDisabled()
   expect(auto).toHaveValue('efficiency')
   const fusion = within(dialog).getByLabelText('Routing of fusion')
-  // (Fusion's from its Fusion tiers alone, as the server reads them: balance's Standard is an auto tier's.)
-  expect(options(fusion)).toEqual(['Default', 'High — not on your plan', 'Max — not on your plan'])
+  // (Fusion's from every tier with a Fusion routing, as the server reads them: balance's Standard is on.)
+  expect(options(fusion)).toEqual(['Default', 'Standard', 'High — not on your plan', 'Max — not on your plan'])
+  expect(within(fusion).getByRole('option', { name: 'Standard' })).toBeEnabled()
   const high = within(fusion).getByRole('option', { name: 'High — not on your plan' })
   expect(high).toBeDisabled()
   expect(high).toHaveAttribute('title', NOT_ON_PLAN)
+  expect(fusion).toHaveAttribute('title', expect.stringMatching(/Default: Standard where your plan has it on/))
 })
 
 test('a window open on Copilot shows the rows its account switched once the provider is read again', async () => {
@@ -261,7 +263,7 @@ test('the chat’s model button says the model fusion picked for the chat’s la
   expect(button).toHaveAccessibleName('Model: Copilot · fusion, last picked gpt-6-luna')
   expect(button).toHaveAttribute(
     'title',
-    `Copilot · fusion: the model this conversation's agents use. Its last turn ran on gpt-6-luna: ${why}`,
+    `Copilot · fusion: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models. Its last turn ran on gpt-6-luna: ${why}`,
   )
   // (The latest turn's Lead ran elsewhere - its role's own model, say: no pick of an older turn's is shown for it.)
   turns([lead('r1', 'gpt-6-luna', 'fusion', why), agent('r2', 'completed', { provider_name: 'Local' })])
@@ -273,7 +275,7 @@ test('the chat’s model button says the model fusion picked for the chat’s la
   expect(button).toHaveTextContent(/^fusion → gpt-7 · Copilot$/)
   expect(button).toHaveAttribute(
     'title',
-    "Copilot · fusion: the model this conversation's agents use. Its last turn ran on gpt-7.",
+    "Copilot · fusion: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models. Its last turn ran on gpt-7.",
   )
   // (A pick of auto's is not fusion's: the chat moved on from it.)
   turns([lead('r2', 'gpt-6-luna', 'fusion', why)])
@@ -281,4 +283,77 @@ test('the chat’s model button says the model fusion picked for the chat’s la
   expect(button).toHaveTextContent(/^auto · Copilot$/)
   expect(button.title).not.toContain(why)
   act(() => useApp.setState({ conv: null }))
+})
+
+test('a fusion tier with no routing KOLONİ can send offers no choice, as the server does not count it', () => {
+  const odd = (fusion: string | null) => ({
+    id: 'f',
+    name: 'Odd',
+    type: 'fusion' as const,
+    fusion,
+    enabled: true,
+    why: null,
+  })
+  for (const fusion of [null, 'ultra'])
+    expect(routingChoices(github({ offers: { models: [], tiers: [odd(fusion)] } }), 'fusion')).toEqual([])
+})
+
+test('fusion on a plan with Fusion tiers but no Standard, and no tier picked, says to pick one', async () => {
+  const noStandard: NonNullable<Provider['offers']> = {
+    models: [],
+    tiers: [
+      { ...offers.tiers[0], enabled: false, why: NOT_ON_PLAN },
+      { ...offers.tiers[1], enabled: true, why: null },
+    ],
+  }
+  const rows: Provider['models'] = [{ name: 'fusion', note: null, tier: null, agents: true }]
+  const picker = (over: Partial<Provider>) => (
+    <ModelPicker
+      providers={[github({ offers: noStandard, models: rows, ...over })]}
+      providerId="gh"
+      modelId="fusion"
+      onSave={async () => {}}
+      onRouting={async () => {}}
+    />
+  )
+  const { unmount } = render(picker({}))
+  await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
+  expect(
+    screen.getByText(/^Pick a tier: your plan has no Fusion Standard\. Saved on its Models row/),
+  ).toBeInTheDocument()
+  unmount()
+  // (Standard on: Default sends it - nothing to say.)
+  render(picker({ offers }))
+  await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
+  expect(screen.queryByText(/Pick a tier/)).not.toBeInTheDocument()
+})
+
+test('the Models page says it beside fusion’s routing too, until a tier is picked', async () => {
+  const noStandard: NonNullable<Provider['offers']> = {
+    models: [],
+    tiers: [
+      { ...offers.tiers[0], enabled: false, why: NOT_ON_PLAN },
+      { ...offers.tiers[1], enabled: true, why: null },
+    ],
+  }
+  const page = (routing: 'high' | null) => (
+    <ModelsPage
+      providers={[
+        github({
+          offers: noStandard,
+          models: [{ name: 'fusion', note: null, tier: null, agents: true, routing }],
+          // (As GET /providers gives it back after the save: marked changed.)
+          updated_at: routing ? '2026-12-10T21:00:00Z' : '2026-11-21T10:00:00Z',
+        }),
+      ]}
+      picked="gh"
+      {...handlers}
+      onSave={vi.fn(async () => {})}
+    />
+  )
+  const { rerender } = render(page(null))
+  const dialog = screen.getByRole('dialog', { name: 'Copilot' })
+  expect(within(dialog).getByText('Pick a tier: your plan has no Fusion Standard.')).toBeInTheDocument()
+  rerender(page('high'))
+  expect(within(dialog).queryByText(/Pick a tier/)).not.toBeInTheDocument()
 })

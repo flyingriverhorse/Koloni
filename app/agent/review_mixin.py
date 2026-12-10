@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import literal_column, select
 
-from app.agent import merge
+from app.agent import candidates_plans, merge
 from app.agent.context_mixin import FINDINGS_PROMPT
 from app.agent.ctx import Ctx
 from app.agent.spawn_mixin import BEFORE_THE_WORK, CUT_SHORT, MAX_REVIEW_DIFF
@@ -154,6 +154,7 @@ SMALL = "No review: a small change ({lines} lines, {files} files)"
 TESTS_ONLY = "No review: After a change is Tests only"
 TESTS_FAIL = "No review: the tests still fail"
 RECIPE_DID = "No review: the recipe's own Review step looked it over"
+BEFORE_PICK_DID = "No review: the Reviewer looked at this work before the pick"
 REVIEW_OFF = "No review: off in this recipe's Checks step"
 # A turn whose only change a command made - its diff is on no record.
 UNRECORDED = "No review: changes made by a command are not recorded"
@@ -362,6 +363,15 @@ class Look(NamedTuple):
     not_run: str | None
 
 
+def looked_over(changes: list[proof.Change], whole: str) -> tuple[proof.Review, bool]:
+    """Why a change is looked over (`proof.review_reasons`: `whole`, every line of its diff), and
+    whether its code is: it is big, touches security or deletes a test - else "No review: a small
+    change" (`SMALL`). The one rule: the end gate's, and the Reviewer's before a pick
+    (`candidates_review`)."""
+    reasons = proof.review_reasons(changes, whole)
+    return reasons, reasons.big or bool(reasons.security) or bool(proof.removed_tests(changes))
+
+
 def _docs_lines(changes: list[proof.Change]) -> int:
     """The lines of documents the turn wrote in the project, added and removed together; a deleted
     file counts for none."""
@@ -382,10 +392,11 @@ class ReviewMixin:
         after each fix it sent back, until MERGE or the Fix rounds are spent. Returns what the
         Orchestrator is told to fix, or None where nothing goes back. Its rows replace the last
         pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
-        the recipe's own Review step looked, the tests still fail, nothing changed since the last
-        look, the change is small, the turn's token limit is reached, or the turn's only change was
-        made by a command (no record of it) - but a change in which a stronger model changed a test
-        is always looked at. A big change to documents alone is read once instead (`_docs_look`)."""
+        the recipe's own Review step (or a look before a pick) looked, the tests still fail, nothing
+        changed since the last look, the change is small, the turn's token limit is reached, or the
+        turn's only change was made by a command (no record of it) - but a change in which a
+        stronger model changed a test is always looked at. A big change to documents alone is read
+        once instead (`_docs_look`)."""
         held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -408,7 +419,7 @@ class ReviewMixin:
             else (
                 off
                 if "review" not in held.checks.on
-                else RECIPE_DID
+                else reviewed
                 if reviewed
                 else TESTS_FAIL
                 if failing
@@ -437,8 +448,7 @@ class ReviewMixin:
             held.rows.append(proof.row("review", "note", UNRECORDED))
             return None
         # (Every line of the change - not the part of it the Reviewer is shown.)
-        reasons = proof.review_reasons(held.changes, whole)
-        code = reasons.big or reasons.security or bool(proof.removed_tests(held.changes))
+        reasons, code = looked_over(held.changes, whole)
         if not (code or forced) and (held.docs_read or _docs_lines(held.changes) > proof.BIG_LINES):
             return await self._docs_look(ctx, held, diff, len(whole), left, seen, over)
         if held.verdict is None and not (forced or code):  # (a deleted test is looked at)
@@ -710,7 +720,12 @@ class ReviewMixin:
         return brief
 
     async def _review_look(
-        self: "AgentRunner", ctx: Ctx, role: str, task: str, tryout: str | None = None
+        self: "AgentRunner",
+        ctx: Ctx,
+        role: str,
+        task: str,
+        tryout: str | None = None,
+        inside: str | None = None,
     ) -> Look:
         """One look: a reviewer KOLONİ opens as its own spawn_agent call on the Orchestrator's last
         answer. Its tools are its role's read tools and run_command, held to commands that only read
@@ -718,11 +733,22 @@ class ReviewMixin:
         recipe; its report is read as it ends. Returns a `Look`, whose `not_run` says why none was
         had (no answer on record, stopped by the user, failed). `tryout`: the address of the
         preview, where the look is the live try's Tester - which has its role's browser tools too,
-        for that preview alone (`_try_calls`, `_try_agents`)."""
+        for that preview alone (`_try_calls`, `_try_agents`). `inside`: a candidate of a step
+        (`candidates_review`) - the look is opened on that candidate's last answer, with it as
+        its opener, so it reads and runs in that candidate's own copy (`_ws`, `_look_kept`) and is
+        no look of the end gate's pass (`_pass_looked`)."""
+        opener = self._ctxs.get(inside) if inside else ctx
         with self._factory() as session:
-            message_id = self._proof_message(session, ctx)
-        if message_id is None:
+            message_id = (
+                self._proof_message(session, ctx)
+                if inside is None
+                else self._answer_on_record(session, opener)
+                if opener is not None
+                else None
+            )
+        if opener is None or message_id is None:
             return Look(role, "", None, None, "the Orchestrator's answer is not on record")
+        ctx = opener
         request = ToolCallRequest(
             f"{proof.PROOF_CALL}{'try' if tryout else 'review'}_{uuid.uuid4().hex[:12]}",
             "spawn_agent",
@@ -758,7 +784,8 @@ class ReviewMixin:
             report = agent.report if agent is not None else None
         if status != "succeeded" or not report:
             why = (said.removeprefix("error: ").strip().splitlines() or [status])[0][:300]
-            self._pass_looked(ctx, agent, role, None)
+            if inside is None:
+                self._pass_looked(ctx, agent, role, None)
             return Look(role, sign, None, None, why)
         verdict, found = verdict_of(report), _findings(report, [FIXER])
         # (Blocking findings with no verdict line: a hold, as written.)
@@ -766,9 +793,26 @@ class ReviewMixin:
         # (A MERGE with a blocking finding holds the work - `_review_said`: on record as the hold
         # it is, its own word beside it)
         held = verdict == "MERGE" and _blocking(found)
-        self._pass_looked(ctx, agent, role, "HOLD" if held else verdict, "MERGE" if held else None)
+        if inside is None:
+            self._pass_looked(
+                ctx, agent, role, "HOLD" if held else verdict, "MERGE" if held else None
+            )
         return Look(
             role, sign, verdict, _held_in_words(report, found) if verdict == "HOLD" else found, None
+        )
+
+    @staticmethod
+    def _answer_on_record(session, ctx: Ctx) -> str | None:
+        """The id of this agent's last answer in the run (None: none on record)."""
+        return session.scalar(
+            select(Message.id)
+            .where(
+                Message.agent_id == ctx.agent_id,
+                Message.run_id == ctx.run_id,
+                Message.role == "assistant",
+            )
+            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
+            .limit(1)
         )
 
     def _pass_looked(
@@ -909,6 +953,8 @@ class ReviewMixin:
             and not (ctx.agent_id in self._try_agents and tool in BROWSER)
         ):  # (the live try's Tester)
             raise ToolError(NOT_FOR_REVIEW.format(tool=tool))
+        if refused := candidates_plans.refuses(self, ctx, tool):  # (a plan's candidate)
+            raise ToolError(refused)
 
     async def _review_runs(
         self: "AgentRunner", ctx: Ctx, root: Path, planned: PlannedCommand
@@ -1043,17 +1089,26 @@ class ReviewMixin:
             else tools
         )
 
-    def _recipe_reviewed(self: "AgentRunner", session, run_id: str, since) -> bool:
-        """Whether a recipe step of the turn had its own Reviewer look: one a recipe opened
-        (`_recipe_reviewer`) that was at work since `since`, the turn's last change (at any time,
-        where there is none). The gate then adds no look of its own, so rounds never stack."""
-        stepped = self._recipe_reviewers.get(run_id) or set()
-        return (
-            bool(stepped)
-            and session.scalar(
-                select(Agent.id)
-                .where(Agent.id.in_(stepped), *([Agent.last_event_at >= since] if since else []))
-                .limit(1)
-            )
-            is not None
+    def _recipe_reviewed(self: "AgentRunner", session, run_id: str, since) -> str | None:
+        """Why the gate adds no look of its own, where a recipe step of the turn had its own
+        Reviewer look: one a recipe opened (`_recipe_reviewer`) that was at work since `since`, the
+        turn's last change (at any time, where there is none) - so rounds never stack. A look
+        before a pick counts only while the recipe's copy holds what it looked at, byte for byte
+        (`candidates_review.stale`). `RECIPE_DID` where a Review step's own looked; where only
+        looks before a pick did (`candidates_review.counted`), `BEFORE_PICK_DID`. None: neither."""
+        from app.agent import candidates_review  # (it imports this module)
+
+        stepped = (self._recipe_reviewers.get(run_id) or set()) - candidates_review.stale(
+            self, run_id
         )
+        found = set(
+            session.scalars(
+                select(Agent.id).where(
+                    Agent.id.in_(stepped), *([Agent.last_event_at >= since] if since else [])
+                )
+            )
+            if stepped
+            else ()
+        )
+        picked = set(candidates_review._counts(self).get(run_id, {}))
+        return None if not found else BEFORE_PICK_DID if found <= picked else RECIPE_DID

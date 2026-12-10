@@ -426,7 +426,7 @@ def test_after_a_wish_stopped_at_its_pick_the_orchestrator_is_told_what_is_true(
     if which == "synthetic":  # (its row is none of the chat's: nothing is said of it later)
         assert not [head for head in heads if head in said], said[-2000:]
         return
-    rows = "Web app (Candidates): stopped - Stopped by you"
+    rows = "Web app (Candidates): stopped - Stopped by the user"  # (`recipe_run.told`)
     assert KEPT_WISH.format(rows=rows) in said, said[-2000:]
     assert heads[0] not in said and heads[2] not in said
 

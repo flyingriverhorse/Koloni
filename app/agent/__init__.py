@@ -66,6 +66,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
+from app.agent import candidates_pick, candidates_plans, candidates_review
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -395,7 +396,7 @@ from app.shell.commands import (
     spellings_of,
     web_off_reason,
 )
-from app.teams import candidates, handoff, recipe_run, team_requests
+from app.teams import handoff, recipe_run, team_requests
 from app.teams.recipes import problems
 from app.teams.roles import (
     ALL_TOOLS,
@@ -473,7 +474,7 @@ ASK_ME = ["Go on", "Ask for changes", "Stop"]
 FAILED_WORDS = frozenset({"Try again", "Skip", "Stop"})
 FULL_AUTO_STEP = (
     "\n\nFull auto: no card (a failed step: tried once more, then skipped; candidates: the one a "
-    "score puts first, or nothing taken in). KOLONİ's word on {card!r}: {word}."
+    "score or the Judge puts first, or nothing taken in). KOLONİ's word on {card!r}: {word}."
 )
 # Its card again, where the files of its step changed after the user said Go on.
 CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again. "
@@ -1472,10 +1473,10 @@ class AgentRunner(
         self._candidates: set[str] = set()
         self._scored: dict[str, dict] = {}
         self._pick_names: dict[str, dict[str, str]] = {}
-        # ... and its scores and why each has none, by name: KOLONİ's round note (`_pick`); and
-        # the work kept from a round before, which a pick has to beat; and each one's
-        # model; and those not opened.
-        self._round_scores: dict[str, tuple[dict, dict, int, str, dict | None, dict, list]] = {}
+        # ... and its round, as `_pick` reads it (`candidates_pick.card` says what it holds).
+        self._round_scores: dict[
+            str, tuple[dict, dict, int, str, dict | None, dict, dict, list]
+        ] = {}
         # ... and each candidate's copy and the recipe's, as they were once it was seeded: what
         # the winner changed, and what the recipe's copy changed meanwhile (`_pick`).
         self._seeded: dict[str, tuple[dict, dict]] = {}
@@ -1772,13 +1773,13 @@ class AgentRunner(
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
-            if t.planning or t.root is None or t.job:
+            if t.planning or t.root is None or t.job or candidates_plans.of(self, run_id):
                 # No MCP server's tool either: such a tool may change anything (`_mcp`), and
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
                 self._set_agent(cid, ctx.agent_id, mcp=[])
             if (
-                t.planning
+                (t.planning or candidates_plans.of(self, run_id))
                 and getattr(t.model, "native", False)
                 and not (getattr(t.model, "asks", False) or getattr(t.model, "reads", False))
             ):
@@ -1949,7 +1950,7 @@ class AgentRunner(
     ) -> tuple[Role | None, list[str], str, bool]:
         """The lead's role, its tools and instructions in this turn, and whether it plans."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
-        lead_tools = list(lead.tools if lead else ALL_TOOLS)
+        lead_tools = candidates_plans.lead_tools(run, list(lead.tools if lead else ALL_TOOLS))
         if project is None:  # a plain chat: what needs no folder, and so for all under it
             lead_tools = [tool for tool in lead_tools if tool in PLAIN_TOOLS]
         elif not app_settings(session).notify_desktop:
@@ -2666,7 +2667,7 @@ class AgentRunner(
         taken = (
             IN_A_JOB
             if ctx.run_id in self._away_jobs
-            else IN_A_CANDIDATE + self._measure_as_is(ctx)
+            else candidates_plans.in_a_candidate(self, ctx)
             if owner in self._candidates
             else IN_A_RECIPE
             if owner == self._recipe_copy.get(ctx.run_id)
@@ -6419,7 +6420,7 @@ class AgentRunner(
             ctx.answering
             or ctx.discussion
             or not self._gives_slots(ctx)
-            or session.get_one(Run, ctx.run_id).plan_turn
+            or candidates_plans.reads_only(session.get_one(Run, ctx.run_id))
         )
 
     @staticmethod
@@ -6538,12 +6539,11 @@ class AgentRunner(
                 for row, _team in self._runs(session, ctx)
             )
 
-    @staticmethod
-    def _where(team: str, state: dict, cli: bool = False) -> str:
+    def _where(self, team: str, state: dict, cli: bool = False) -> str:
         """Where a row's recipe is, as its opener is told - `cli`: one a CLI runs, which opens a
         branch's next steps itself (`_spawn_on`)."""
         if state["status"] != recipe_run.RUNNING:
-            why = f" ({state['why']})" if state.get("why") else ""
+            why = f" ({recipe_run.told(state['why'])})" if state.get("why") else ""
             return f"the {state['recipe']} recipe of {team} is {state['status']}{why}"
         graph, at = recipe_run.graph_of(state), state["at"]
         roles, most = recipe_run.open_to(state), recipe_run.size(graph, state["slots"], at)
@@ -6568,10 +6568,8 @@ class AgentRunner(
         # Candidates do not split it - each does all of it, its own way.
         split += "".join(
             f" - up to {s.who.most} {s.who.candidates} as candidates, asked for in one reply: "
-            "each gets the whole task to do its own way, in a copy of its own; KOLONİ measures "
-            "each as it finishes, and the best one's work goes on"
-            # Whose their models are.
-            + (
+            + candidates_plans.step_said(state["run_id"])
+            + (  # (whose their models are; then what the step can cost, the recipe's numbers)
                 ". Their models are yours to choose where spawn_agent takes tier or provider: the "
                 "same for all, or each its own, with why, in each call; left out, the role's own"
                 if s.who.models == "auto"
@@ -6579,6 +6577,7 @@ class AgentRunner(
                 if s.who.models == "same"
                 else ". The recipe gives each its model: leave provider, model and tier out"
             )
+            + f". {candidates_review.at_start(self, state, s)[:-1]}"
             for s in recipe_run.steps_of(graph, at)
             if isinstance(s.who, WhoCandidates)
         )
@@ -7681,21 +7680,18 @@ class AgentRunner(
         word: str | None,
         options: list[str],
         offer: tuple | None,
-        picks: dict[str, str],
         changes: list[tuple[str, str]],
     ) -> None:
-        """The word at a row's card (`_step_over`), taken into the row's state. `changes`: the
-        user's Ask for changes is put there, with its step."""
-        if state["status"] != recipe_run.RUNNING:
+        """The word at a row's card (`_step_over`), taken into the row's state (a pick's:
+        `candidates_pick.heard`). `changes`: the user's Ask for changes goes in, with its step."""
+        if candidates_pick.heard(self, child, state, word, options):  # (or not running)
             return
         if options[1:] and options[-2].endswith((ITSELF, THEMSELVES)) and word != "Stop":
             self._checker_heard(state, word, options)
         elif word is None:
             state["status"], state["why"] = recipe_run.STOPPED, "nobody was there to ask"
         elif word == "Stop":
-            state["status"], state["why"] = recipe_run.STOPPED, "Stopped by you"
-        elif word in picks and word in options:  # (the work kept goes on: `candidates.keep`)
-            candidates.keep(state, picks[word], word)
+            state["status"], state["why"] = recipe_run.STOPPED, recipe_run.BY_YOU
         elif entry["ok"] is False and word == "Try again":
             state.setdefault("retried", []).append(entry["step"])  # (for `_failure_card`)
             state["here"].remove(entry)
@@ -7755,9 +7751,13 @@ class AgentRunner(
         changes: list[tuple[str, str]] = []  # (the user's Ask for changes, as `heard` took it)
         changed = ""
         while ask is not None:
+            if ask[1] == [candidates_pick.JUDGE_DUE]:  # (the Judge asked, the card built again)
+                full = await self._judge_now(ctx, child)  # (the level read again after it)
+                said, ask = self._on_row(child, lambda _state, _entry: None, offer, cant, full)
+                continue
             held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
             ids: list[str] = []
-            if full and len(ask[1]) == 1:
+            if full and len(ask[1]) == 1 and not candidates_plans.users_only(self, child.run_id):
                 # (KOLONİ's one word on a failed step or a scored pick, `_on_row` - no card.)
                 word = ask[1][0]
                 went += FULL_AUTO_STEP.format(card=ask[0], word=word)
@@ -7805,8 +7805,7 @@ class AgentRunner(
                 said, ask = self._on_row(child, again, offer, cant, full)
                 continue
 
-            picks, more = await self._pick_taken(ctx, child, word, ask[1])
-            went += more
+            went += await self._pick_taken(ctx, child, word, ask[1], ids)
 
             def heard(
                 state: dict,
@@ -7814,9 +7813,8 @@ class AgentRunner(
                 word: str | None = word,
                 options: list[str] = ask[1],
                 offer: tuple | None = offer,
-                picks: dict[str, str] = picks,
             ) -> None:
-                self._word_heard(child, state, entry, word, options, offer, picks, changes)
+                self._word_heard(child, state, entry, word, options, offer, changes)
 
             said, ask = self._on_row(child, heard, offer, cant, full)
             if changes:

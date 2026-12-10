@@ -28,7 +28,8 @@ Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator,
 message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the
 agent's words: under a small "What it did · from
 KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
-tests failed · exit 1"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
+tests failed · exit 1"; work it wrote and that was let go after - a candidate not picked, a copy you turned
+down - "wrote 2, none kept"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
 it last ran. A long path is cut in its middle; point at it for the whole of it. **✓ tests passed**, with its tick,
 is said only of a run KOLONİ could read as the whole suite - a tests folder given to the runner (`pytest tests`,
 `unittest discover -s tests`) counts as the whole suite. A run that picked particular tests - by name, by file,
@@ -69,7 +70,14 @@ unread and how many things wait for you.
 - The message box is one box. Its top line says what the chat does now: "Orchestrator is ready" with the
   model (choose the model there - for this chat only; a new chat starts on the model of Settings › How agents work ›
   [A new chat starts with](../settings.md#a-new-chat-starts-with); on GitHub Copilot's `auto` or `fusion` it names the
-  model Copilot picked last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip); while a turn runs, what it does now,
+  model Copilot picked last, "fusion → gpt-6-luna", with Copilot's reason in its tooltip). The model you choose there
+  runs the Orchestrator; the agents it opens run on their roles' models, and the window says which for this chat:
+  "This model runs the Orchestrator. Agents run on their roles' models: gpt-6-luna: Planner, Coder, Tester, Reviewer
+  +2 · gpt-6.1-sol: Debugger · haiku: Researcher" - grouped by model, three groups shown and **+N more** for the
+  rest; where every agent is on the chat's model, "Agents run on this model too." Roles on the chat's model (**As the
+  chat**, or on its provider with no model of their own) show the model you are choosing, a role that cannot run
+  there says why, and an Orchestrator on its role's own model, or on **Orchestrator model: automatic**, is
+  said so ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)). While a turn runs, the line says what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
   "waits for your answer" while it asks. In a chat with a folder the line also has **☾ Away**, before the
   model, which opens the Away panel ([Work while you're away](../automation/overnight.md)); while you are away it
@@ -130,6 +138,12 @@ unread and how many things wait for you.
   every task of a story is done, **Story done? - "…"** (**Close the story** / **Add a task**). Above the
   message box, **N wait** lists the chat's queue - the task at work, those waiting with **Remove** - and
   "+ your message goes first when you send one".
+- A link in an answer to a file of the project - Created `[sales-review.pptx](reports/sales-review.pptx)`, a
+  path from the project's folder or one under it written in full - opens the
+  [Workspace](workspace.md#show-in-folder) on that file, where **Show in folder** (and, for a document,
+  **Open**) take it further; a click or Enter. One KOLONİ cannot find in the project turns into its plain text.
+  A path elsewhere on your machine, or one whose `..` leads out of the project, is plain text and never a
+  link; a web address opens in a tab of its own, as before.
 - While a turn runs with agents at work, a plan of the Orchestrator's or something that waits for you,
   one line over the chat says so: "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD". A
   click opens **At work in this turn**, each agent with **Stop** and **Message**. See
@@ -192,7 +206,11 @@ counted. The window icon at the right of its name opens its window. An agent at 
 (where its CLI tells them) and its tier or model: "pytest -q · 12s · ↓ 1.2k tokens · Fast". Where the box is
 narrow, the tier goes first, then the tokens, then the time; what it does is cut last. Its tools, commands and files are in the Inspector and its window (below). Lines show work
 handed to a sub-agent, agents that talked, findings handed on, and an agent waiting for a file another
-holds. **Canvas legend** explains every line and sign.
+holds. **Canvas legend** explains every line and sign. A 💬 count sits on its own line, and moves off
+another along it where its line has room. Two agents one under the other that talked are joined by a
+bracket round their right side, its count in the middle of it - their left sides keep the lines of
+whoever opened them. Hover a count (or tab to it) to see whose it is: its line and the two agents stay, the rest fades, and
+its name says both ends ("Coder and Reviewer talked: 2 messages").
 
 Click an agent that talked and **What *X* said and was told** opens on the right, under the Teams
 button: its messages and findings as a short conversation. Click a line between two agents and the same
@@ -229,6 +247,15 @@ has a row for its dashed line. See [Follow-up tasks](../automation/todo.md#follo
 A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds each earlier round into
 one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to
 open that round's agents in place.
+
+In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
+under the candidates it read, a line from each into it: its model, each one's scores and how many
+readings. The picked candidate's card says whose word it was ("picked by you"), and only the work that
+went on is joined to the Checks node. Where KOLONİ's Reviewer looked at a candidate before the pick, a
+small **Review before the pick** node stands right under that candidate, a line from it: the verdict
+in KOLONİ's words (MERGE, HOLD, or "not looked at: …" and why) and who looked - a click on a name opens
+that reviewer's window, as in the Checks box. Those reviewers are not drawn as cards of their own. See
+[Candidates](candidates.md#what-happens).
 
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists
 the last five turns (and older ones that wait for you) to pick which turn is drawn.

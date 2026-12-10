@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
+from app.agent import candidates_pick, candidates_review
 from app.agent.ctx import Ctx
 from app.agent.merge import keep_turn
 from app.db.models import (
@@ -281,6 +282,7 @@ class ChatRowsMixin:
                         ),
                     )
                 ),
+                "best_said": evolve.best_said(state, part, best),
                 # (Its rounds over, the target not reached - the best went on.)
                 "missed": next(
                     (
@@ -300,6 +302,8 @@ class ChatRowsMixin:
             }
             for part in recipe_run.strip(graph)
         ]
+        state["judge_rounds"] = candidates_pick.on_canvas(state)
+        state["look_rounds"] = candidates_review.on_canvas(state)
         # (A new value: a JSON column sees no change made in place.)
         row.state = json.loads(json.dumps(state))
         keep_turn(row)
@@ -423,16 +427,15 @@ class ChatRowsMixin:
         n = one["wish"]["most"]
         led = f". {candidates_chat.WISH_LED}" if candidates_chat.is_led(one) else ""
         return (
-            candidates_chat.WISH_TOLD.format(
-                how=candidates_chat.EVOLVE_HOW.format(
-                    rounds=rounds, target=candidates_chat.EVOLVE_TARGET
-                )
-                if one["wish"]["kind"] == "evolve"
-                else "/candidates",
-                count=f" = {n}, the user's number" if n else f" = how many, 2 to {most}",
+            candidates_chat.WISH_TOLD_PLANS if one.get("plans") else candidates_chat.WISH_TOLD
+        ).format(
+            how=candidates_chat.EVOLVE_HOW.format(
+                rounds=rounds, target=candidates_chat.EVOLVE_TARGET
             )
-            + led
-        )
+            if one["wish"]["kind"] == "evolve"
+            else "/candidates",
+            count=f" = {n}, the user's number" if n else f" = how many, 2 to {most}",
+        ) + led
 
     def _to_open(self: "AgentRunner", session, row: ConversationTeam, roles: list[str]) -> str:
         """What `_not_run` says to open of a row no lead runs: one of its team's roles - for the
