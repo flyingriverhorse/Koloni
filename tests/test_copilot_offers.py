@@ -12,13 +12,15 @@ from types import SimpleNamespace
 import pytest
 
 import app.llm.limits
-from app.agent.tiers_mixin import TiersMixin
+from app.agent.tiers_mixin import REFUSED_OFF, TiersMixin
 from app.api.providers import ADD_FIRST, NONE_LISTED
+from app.config import load_settings
 from app.db.models import Provider
 from app.llm.copilot_offers import (
     LISTED_REFUSED,
     NO_PREMIUM,
     NOT_LISTED,
+    fusion_default,
     offered,
     offered_names,
     offers_of,
@@ -28,7 +30,7 @@ from app.llm.copilot_offers import (
 from app.llm.limits import CHAT, PREMIUM, Limits, account, at_limit, copilot_quota, of_copilot
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_session import CopilotSessionClient
-from app.llm.providers import list_providers
+from app.llm.providers import Providers, list_providers
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 FAKE_COPILOT = [sys.executable, str(Path(__file__).with_name("fake_copilot_headless.py"))]
@@ -105,9 +107,11 @@ def test_the_measured_list_offers_auto_at_standard_and_fast_and_nothing_by_name(
     ]
     assert OFFERS["tiers"][1]["why"] == NOT_ON_PLAN and OFFERS["tiers"][0]["why"] is None
     assert [t["fusion"] for t in OFFERS["tiers"]] == ["standard", "high", "max", None]
-    assert (offered("auto", OFFERS), offered("fusion", OFFERS)) == (True, False)
+    # Fusion is offered by Standard, an auto tier with a Fusion routing (the owner ran Fusion
+    # Standard on this account, 10 Dec 2026; until then only a tier of type "fusion" counted).
+    assert (offered("auto", OFFERS), offered("fusion", OFFERS)) == (True, True)
     assert offered("gpt-6-luna", OFFERS) is False
-    assert offered_names(OFFERS) == ["auto"]
+    assert offered_names(OFFERS) == ["auto", "fusion"]
     assert premium_none(MEASURED_QUOTA)
 
 
@@ -158,12 +162,8 @@ def test_a_row_the_account_does_not_offer_is_off_with_why_and_back_on_once_it_do
     assert now == [
         {"name": "gpt-6-luna", "tier": "balanced", "enabled": False, "off_why": NO_PREMIUM},
         {"name": "auto", "routing": "fast"},
-        {
-            "name": "fusion",
-            "routing": "high",
-            "enabled": False,
-            "off_why": f"Copilot says: {NOT_ON_PLAN}",
-        },
+        # (Standard offers fusion; a routing the plan lacks is the routing's to refuse, not its row's.)
+        {"name": "fusion", "routing": "high"},
         {"name": "mine-off", "enabled": False},
     ]
     assert switched(rows, OFFERS, no_premium=False)[0]["off_why"] == NOT_LISTED
@@ -309,7 +309,7 @@ def test_the_account_is_asked_at_most_once_in_ten_minutes_and_its_rows_follow_it
     assert [(m["name"], m.get("enabled"), m.get("off_why")) for m in shown["models"]] == [
         ("gpt-6-luna", False, NO_PREMIUM),
         ("auto", None, None),
-        ("fusion", False, f"Copilot says: {NOT_ON_PLAN}"),
+        ("fusion", None, None),
     ]
     assert shown["models"][1]["routing"] == "fast"
     # Opened again at once: nothing is asked; the plan meter has both counters.
@@ -390,6 +390,93 @@ def test_a_model_refused_while_listed_stays_off_through_a_flap_one_the_list_swit
     unlisted = {"name": "y", "enabled": False, "off_why": NOT_LISTED}
     rows = reads([refused, unlisted], read(["x"]), read([]), read(["x", "y"]))
     assert rows == [refused, {"name": "y"}]
+
+
+# --- fusion: offered by any tier with a Fusion routing, started at Standard ----------------------
+
+
+def tiers(*told: dict) -> dict:
+    """What KOLONİ keeps of an account that lists these Auto tiers and no model by name."""
+    kept = offers_of({"models": [], "auto": {"tiers": list(told)}})
+    assert kept is not None
+    return kept
+
+
+STANDARD, HIGH, MAX, FAST = MEASURED_AUTO["tiers"]
+PLAIN_BALANCE = {k: v for k, v in STANDARD.items() if k != "fusionTier"}  # (no Fusion routing)
+
+
+def test_fusion_goes_off_with_the_truth_only_where_no_tier_with_a_fusion_routing_is_on():
+    none_at_all = tiers(PLAIN_BALANCE, FAST)
+    assert (offered("fusion", none_at_all), fusion_default(none_at_all)) == (False, None)
+    assert switched([{"name": "fusion"}], none_at_all, False) == [
+        {"name": "fusion", "enabled": False, "off_why": NOT_LISTED}
+    ]
+    # High and Max listed, both off, and Standard with no Fusion routing: Copilot's own words.
+    (row,) = switched([{"name": "fusion"}], tiers(PLAIN_BALANCE, HIGH, MAX, FAST), False)
+    assert (row["enabled"], row["off_why"]) == (False, f"Copilot says: {NOT_ON_PLAN}")
+
+
+def test_fusion_with_no_routing_is_started_at_standard_else_its_first_tier_on_never_one_off():
+    assert fusion_default(OFFERS) == "standard"
+    assert fusion_default(tiers({**HIGH, "status": {"enabled": True}}, STANDARD)) == "standard"
+    off = {**STANDARD, "status": {"enabled": False}}
+    assert fusion_default(tiers(off, {**MAX, "status": {"enabled": True}}, HIGH)) == "max"
+    assert fusion_default(tiers(off, HIGH, MAX)) is None
+    assert fusion_default(None) is None  # (never asked: Copilot's own default, as before)
+
+
+def test_fusion_s_row_with_no_routing_sends_standard_once_the_account_is_known(settings_env):
+    providers = Providers(load_settings(settings_env))
+    rows = [{"name": "fusion"}, {"name": "auto"}, {"name": "gpt-x"}]
+    provider = Provider(id="g", name="Copilot", kind="copilot_cli", mode="session", models=rows)
+    provider.updated_at = datetime(2026, 12, 10, tzinfo=UTC)
+
+    def sent(model: str) -> list[str]:
+        client = providers.client(provider, model)
+        assert isinstance(client, CopilotSessionClient)
+        return client._account_arguments()
+
+    assert "--fusion-tier" not in sent("fusion")  # not asked yet: no tier is guessed
+    # Its list kept (its rows unchanged, so not marked changed): the next client is made anew.
+    provider.offers = OFFERS
+    assert sent("fusion")[-4:] == ["--model", "fusion", "--fusion-tier", "standard"]
+    assert "--auto-tier" not in sent("auto") and "--fusion-tier" not in sent("gpt-x")
+    # A routing on its row is the user's: sent as it is.
+    provider.models = [{"name": "fusion", "routing": "high"}]
+    provider.updated_at = datetime(2026, 12, 10, 1, tzinfo=UTC)
+    assert sent("fusion")[-2:] == ["--fusion-tier", "high"]
+    # Natively, as session.create's field.
+    provider.models, provider.mode = rows, "native"
+    provider.updated_at = datetime(2026, 12, 10, 2, tzinfo=UTC)
+    native = providers.client(provider, "fusion")
+    assert native._session.capi() == {"capi": {"fusionTier": "standard"}}
+
+
+def test_fusion_koloni_switched_off_comes_back_on_and_no_other_off_one_does():
+    # (Switched off by the rule before 10 Dec, on this very account: the stored list, `before`,
+    # already had Standard on, so it was not "listed anew".)
+    old = {
+        "name": "fusion",
+        "routing": "high",
+        "enabled": False,
+        "off_why": f"Copilot says: {NOT_ON_PLAN}",
+    }
+    mine = {"name": "fusion", "enabled": False}  # the user's: no why of KOLONİ's
+    refused = {
+        "name": "fusion",
+        "enabled": False,
+        "off_why": REFUSED_OFF.format(provider="Copilot"),
+    }
+    listed_refused = {**refused, "off_why": refused["off_why"] + LISTED_REFUSED}
+    assert switched([old, mine, refused, listed_refused], OFFERS, False, before=OFFERS) == [
+        {"name": "fusion", "routing": "high"},
+        mine,
+        refused,
+        listed_refused,
+    ]
+    # Read through the plan meter's look, as `Limits._offered` switches them.
+    assert reads([old], OFFERS) == [{"name": "fusion", "routing": "high"}]
 
 
 def test_room_elsewhere_is_judged_for_the_model_an_agent_there_would_run(client):
@@ -524,9 +611,10 @@ def test_a_fill_and_a_models_list_offer_only_what_the_account_offers(client, mon
         "/api/providers", headers=ORIGIN, json={"name": "Copilot", "kind": "copilot_cli"}
     ).json()
     fill = client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN).json()
-    assert [m["name"] for m in fill["models"]] == ["auto"] and fill["note"] == NONE_LISTED
+    assert [m["name"] for m in fill["models"]] == ["auto", "fusion"]
+    assert fill["note"] == NONE_LISTED
     listed = client.get(f"/api/providers/{made['id']}/models", headers=ORIGIN).json()
-    assert listed == {"models": ["auto"], "note": NONE_LISTED}
+    assert listed == {"models": ["auto", "fusion"], "note": NONE_LISTED}
     # Not added yet: its account is not known, and GitHub's whole catalogue is not proposed.
     new = client.post(
         "/api/providers/fill-from-catalogue",
@@ -548,8 +636,8 @@ def test_fill_tiers_holds_copilot_to_its_account_or_leaves_it_as_it_is(client, m
     filled = client.post("/api/providers/fill-all", headers=ORIGIN).json()
     (copilot,) = [p for p in filled["providers"] if p["name"] == "Copilot"]
     names = [m["name"] for m in copilot["models"]]
-    if isinstance(answer, dict):  # (its own row kept, as a fill keeps it; auto is what it offers)
-        assert copilot["catalogued"] and names == ["gpt-6-luna", "auto"]
+    if isinstance(answer, dict):  # (its own row kept, as a fill keeps it; auto and fusion offered)
+        assert copilot["catalogued"] and names == ["gpt-6-luna", "auto", "fusion"]
     else:  # its account did not say: no GitHub catalogue in its stead
         assert not copilot["catalogued"] and names == ["gpt-6-luna"]
 

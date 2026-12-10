@@ -38,6 +38,8 @@ NO_PREMIUM = (
 # Said after why Copilot refused a model its account listed then (`AgentRunner._refused`): such a
 # row is the user's to switch on again, whatever the list says later.
 LISTED_REFUSED = ", though your Copilot account listed it: switch it on to try it again"
+# What `why_not` puts before Copilot's own words for an auto or fusion it does not offer.
+SAYS = "Copilot says: "
 
 
 def _text(value: object, most: int = MAX_TEXT) -> str | None:
@@ -87,16 +89,31 @@ def offers_of(listed: object) -> dict | None:
     }
 
 
+def _of(name: str, tier: dict) -> bool:
+    """Whether a tier is one of `name`'s: auto's by its type; fusion's by its type, or by the
+    routing its Fusion takes for it (Standard: an auto tier, `balance`, whose `fusionTier` is
+    standard - the owner ran Fusion Standard on such an account, 10 Dec 2026)."""
+    return tier["type"] == name or name == FUSION and tier["fusion"] is not None
+
+
 def offered(name: str, offers: dict) -> bool | None:
     """Whether the account offers a row's model; None if that is not known.
-    Auto is offered while one of its auto tiers is on, fusion while one of its fusion tiers is on
-    (Standard is an auto tier: its id `balance` says it), any other model by its list. An answer
-    with no tiers says nothing of auto or fusion."""
+    Auto is offered while one of its auto tiers is on, fusion while one of its tiers with a Fusion
+    routing is on (`_of`), any other model by its list. An answer with no tiers says nothing of
+    auto or fusion."""
     if name in (AUTO, FUSION):
         if not offers["tiers"]:
             return None
-        return any(t["enabled"] for t in offers["tiers"] if t["type"] == name)
+        return any(t["enabled"] for t in offers["tiers"] if _of(name, t))
     return name in offers["models"]
+
+
+def fusion_default(offers: dict | None) -> str | None:
+    """The routing fusion is started at where its row names none: standard where the account has
+    it on, else its first Fusion routing that is on; None where it has none on, or was never
+    asked (then Copilot's own default, as before)."""
+    on = [t["fusion"] for t in (offers or {}).get("tiers", []) if t["enabled"] and t["fusion"]]
+    return "standard" if "standard" in on else next(iter(on), None)
 
 
 def offered_names(offers: dict) -> list[str]:
@@ -117,9 +134,16 @@ def why_not(name: str, offers: dict, no_premium: bool) -> str:
     """Why the account does not offer a row's model, in a line.
     For auto or fusion it is Copilot's own words where it says them."""
     if name in (AUTO, FUSION):
-        said = next((t["why"] for t in offers["tiers"] if t["type"] == name and t["why"]), None)
-        return f"Copilot says: {said}" if said else NOT_LISTED
+        said = next((t["why"] for t in offers["tiers"] if _of(name, t) and t["why"]), None)
+        return f"{SAYS}{said}" if said else NOT_LISTED
     return NO_PREMIUM if no_premium else NOT_LISTED
+
+
+def _listed_off(name: str, why: str) -> bool:
+    """Whether an `off_why` is one KOLONİ wrote for auto or fusion by the account's list
+    (`why_not`): such a row goes back on whenever the list offers it. (A rule that did not count
+    Standard as fusion's switched fusion off on an account that had it.)"""
+    return name in (AUTO, FUSION) and (why.startswith(SAYS) or why == NOT_LISTED)
 
 
 def switched(
@@ -128,15 +152,20 @@ def switched(
     """A Copilot provider's rows as its account offers them now.
     A row the account does not offer is switched off with why (`off_why`). A row KOLONİ switched
     off (it has an `off_why`) is switched back on where the account offers it now and was not
-    known to when last asked (`before`: an answer with no tiers says nothing of auto or fusion).
+    known to when last asked (`before`: an answer with no tiers says nothing of auto or fusion) -
+    or, for auto and fusion, where its why is the list's own (`_listed_off`), whatever `before`.
     It is never switched back on if Copilot refused it while it was listed (`LISTED_REFUSED`),
     or it would fail the next agent again. A row the user switched off has no `off_why`: it
     stays off."""
     out = []
     for row in rows:
         on = offered(row["name"], offers)
-        again = on and before is not None and offered(row["name"], before) is not True
         why = row.get("off_why") or ""
+        again = on and (
+            before is not None
+            and offered(row["name"], before) is not True
+            or _listed_off(row["name"], why)
+        )
         if again and row.get("enabled") is False and why and LISTED_REFUSED not in why:
             row = {k: v for k, v in row.items() if k not in ("enabled", "off_why")}
         elif on is False and row.get("enabled") is not False:

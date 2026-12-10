@@ -1065,7 +1065,9 @@ class CopilotSessionClient(CliSessionClient):
             arguments += ["--model", self._model]
         if self._routing:
             # shortcut: --fusion-tier is in 1.0.114's arguments ("only for local sessions"), not
-            # run; --auto-tier is in 1.0.105's --help. Measure each with one cheap turn.
+            # run - though fusion with no routing on its row is now sent its account's Standard
+            # (`copilot_offers.fusion_default`); --auto-tier is in 1.0.105's --help. Measure each
+            # with one cheap turn (`scripts/measure_copilot_fusion.py`).
             arguments += [ROUTE_FLAGS[str(self._model)][0], self._routing]
         return [*arguments, *self.context_arguments()]
 
