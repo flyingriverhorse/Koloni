@@ -34,19 +34,26 @@ A file of the project has two small buttons: over it once it is open, at its row
 **Changes** (as you point at the row, or on the row you are on), and - for a file that is not text, such as a
 `.pptx` - under "Not text: there is no code to show.", with their words.
 
-- **Show in folder** opens your file manager with the file selected (on Linux, its folder). Nothing of the
-  file runs.
-- **Open** opens it with your system's own program for that kind of file. It is offered only for documents and
-  pictures: `.pdf`, `.pptx`, `.xlsx`, `.docx`, `.odt`, `.ods`, `.odp`, `.csv`, `.txt`, `.md`, `.json`,
-  `.yaml`, `.yml`, `.toml`, `.xml`, `.log`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` and `.bmp`. Not for a
-  program, a script, a web page or a drawing (`.html`, `.svg`), an Office file with macros (`.pptm`, `.xlsm`,
-  `.docm`) or an old one (`.xls`, `.doc`, `.ppt`), an archive or a file with no suffix: a file an agent wrote
-  could be a program. Show it in its folder and open it yourself if you trust it.
+- **Show in folder** opens your file manager with the file selected (on Linux, its folder). KOLONİ runs nothing
+  of the file; your file manager draws the folder as it always does - the icons and previews of the files around it
+  are its own.
+- **Open** opens it with your system's own program for that kind of file - the same as a double-click on it in
+  your file manager. It is offered only for PDF, Word, Excel and PowerPoint files and pictures: `.pdf`, `.docx`,
+  `.xlsx`, `.pptx`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` and `.bmp`. Not for anything else - a program, a
+  script, a web page, a drawing or an XML file (`.html`, `.svg`, `.xml`: a browser runs their script), an Office
+  file with macros (`.pptm`, `.xlsm`, `.docm`) or an old one (`.xls`, `.doc`, `.ppt`), an OpenDocument file (it has
+  no suffix without macros), a `.csv` (a spreadsheet works out its formulas as it opens it), a `.md`, `.json`,
+  `.yaml` or `.toml` (whatever program you installed for it), a `.txt` or `.log` (the Workspace shows them), an
+  archive or a file with no suffix: a file an agent wrote could be a program. Show it in its folder and open it
+  yourself if you trust it. As with a double-click, Office opens a file made on this computer without Protected
+  View, and may fetch what the document links to (a picture, a template) as it opens.
 
 Both work on the project's own files only: not a branch you look at, nor a file still in an agent's working copy
 or waiting at **Ready for you** (take it in first). KOLONİ refuses what it would not show you - a secret, a path
-out of the project or through a link, its own folders - and a path with a character your system could read as
-something else (a comma, a quote, `%`, `&`, a name that starts with `-`); the reason is said beside the button.
+out of the project or through a link - and anything in its own folder `.koloni/` (the agents' working copies, its
+scratch and settings) or in git's `.git/`; a path on a network share; and a path with a character your system
+could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason is said beside
+the button - whole over or under the file opened; on a row, cut short, the whole of it in its tooltip.
 
 ### A page's scripts { #page-scripts }
 

@@ -47,15 +47,13 @@ export function kindOf(path: string): View['kind'] | null {
 }
 
 /**
- * The suffixes Open is offered for: documents and pictures, which run nothing by being opened. The server's
- * `opening.OPENED` decides - hiding the button is not the protection. Not .svg or .html (a browser runs their
- * script), nor a macro or old Office file, a program, a script or an archive: a file an agent wrote could be a program.
+ * The suffixes Open is offered for: PDF, Word, Excel, PowerPoint and pictures, which run nothing by being opened. The
+ * server's `opening.OPENED` decides - hiding the button is not the protection. Not .svg, .html or .xml (a browser
+ * runs their script), ODF (no macro-free suffix), .csv (formulas worked out on opening), .md, .json, .yaml, .toml
+ * (whatever program the user installed), .txt or .log (shown here already), nor a macro or old Office file, a program,
+ * a script or an archive: a file an agent wrote could be a program.
  */
-const OPENED = new Set(
-  '.pdf .pptx .xlsx .docx .odt .ods .odp .csv .txt .md .json .yaml .yml .toml .xml .log .png .jpg .jpeg .gif .webp .bmp'.split(
-    ' ',
-  ),
-)
+const OPENED = new Set('.pdf .docx .xlsx .pptx .png .jpg .jpeg .gif .webp .bmp'.split(' '))
 
 /** Whether Open is offered for a file: its last suffix, in any case, is a document's. */
 export const opensAsDocument = (path: string) => OPENED.has(/\.[^./\\]+$/.exec(path)?.[0].toLowerCase() ?? '')

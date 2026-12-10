@@ -1364,11 +1364,16 @@ test('a file not text keeps its sentence, with Show in folder and Open under it;
   expect(posted('/api/projects/p/open-file')).toEqual([{ path: 'deck.pptx' }])
 })
 
-test('Open is offered for a document only - in any case; a program, a script, a page or a macro file has Show in folder alone', async () => {
+test('Open is offered for a PDF, an Office file or a picture only - in any case; anything else has Show in folder alone', async () => {
   const names = [
     'Report.PDF',
-    'notes.md',
+    'deck.pptx',
     'chart.png',
+    'notes.md',
+    'data.csv',
+    'page.xml',
+    'sheet.ods',
+    'log.txt',
     'run.bat',
     'tool.exe',
     'page.html',
@@ -1384,7 +1389,7 @@ test('Open is offered for a document only - in any case; a program, a script, a 
     expect(within(row).getByRole('button', { name: `Show ${name} in its folder` })).toBeInTheDocument()
     return within(row).queryByRole('button', { name: `Open ${name} with its program` }) !== null
   })
-  expect(offered).toEqual(['Report.PDF', 'notes.md', 'chart.png'])
+  expect(offered).toEqual(['Report.PDF', 'deck.pptx', 'chart.png'])
 })
 
 test('a row’s button posts its own path and does not open the row; its buttons are a tab stop only on the row the arrows are on', async () => {

@@ -1578,11 +1578,21 @@ a.view-run {
   margin-top: 8px;
 }
 
+/* Why it was refused: whole over and under the file opened; on a row, cut short, whole in its tooltip. */
 .file-buttons-said {
-  max-width: 24ch;
-  overflow: hidden;
   color: var(--del);
   font-size: var(--text-meta);
+}
+
+.view-where .file-buttons {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tree-row .file-buttons-said {
+  max-width: 24ch;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

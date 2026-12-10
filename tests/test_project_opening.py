@@ -6,7 +6,7 @@ it; what the system gets is a list, of characters no program reads as something 
 for a document's suffix (`opening.OPENED`). Nothing is really started: `conftest` stands in
 `opening.popen` and `opening.startfile`, and these tests record what they were handed."""
 
-import ntpath
+import os
 import subprocess
 import sys
 import uuid
@@ -59,7 +59,28 @@ REFUSED_SUFFIXES = [
     ".svg",
     ".html",
     ".htm",
+    # (on the list before the 0.1.12 review: each can run something, or needs whatever program the
+    # user installed, or is shown in the Workspace already)
+    ".xml",
+    ".odt",
+    ".ods",
+    ".odp",
+    ".csv",
+    ".md",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".txt",
+    ".log",
 ]
+EXPLORER = "C:\\Windows\\explorer.exe"
+
+
+@pytest.fixture
+def explorer(monkeypatch):
+    """Explorer where every system's test finds it (the real one is looked for on Windows only)."""
+    monkeypatch.setattr(opening, "explorer_exe", lambda: EXPLORER)
 
 
 @pytest.fixture
@@ -99,8 +120,7 @@ def expected_open(real: Path):
 
 
 @pytest.mark.parametrize("platform", ["win32", "darwin", "linux"])
-def test_each_system_is_handed_a_list_with_the_file(platform, started, monkeypatch, tmp_path):
-    monkeypatch.setenv("SYSTEMROOT", "C:\\Windows")
+def test_each_system_is_handed_the_file(platform, started, explorer, tmp_path):
     path = tmp_path / "a b" / "deck.pptx"
     opening.reveal(path, platform)
     opening.open_document(path, platform)
@@ -111,8 +131,8 @@ def test_each_system_is_handed_a_list_with_the_file(platform, started, monkeypat
         "stderr": subprocess.DEVNULL,
     }
     if platform == "win32":
-        # Explorer by its full path; `/select,` and the path ONE argument; Open by the file's own program.
-        assert shown == ("popen", ["C:\\Windows\\explorer.exe", f"/select,{path}"], quiet)
+        # Explorer by its full path, its own one line - no shell; Open by the file's own program.
+        assert shown == ("popen", f'"{EXPLORER}" /select,"{path}"', quiet)
         assert opened == ("startfile", str(path))
     elif platform == "darwin":
         assert shown == ("popen", ["open", "-R", str(path)], quiet)
@@ -123,13 +143,59 @@ def test_each_system_is_handed_a_list_with_the_file(platform, started, monkeypat
         assert opened == ("popen", ["xdg-open", str(path)], quiet)
 
 
-def test_explorer_gets_a_path_with_a_space_as_one_quoted_argument():
-    path = PureWindowsPath("C:\\Users\\me\\my project\\reports\\deck (2).pptx")
-    command = opening.reveal_command(path, "win32")
-    assert command[0] == ntpath.join(command[0].rsplit("\\", 1)[0], "explorer.exe")
-    assert subprocess.list2cmdline(command).endswith(
-        ' "/select,C:\\Users\\me\\my project\\reports\\deck (2).pptx"'
-    )
+@pytest.mark.parametrize(
+    ("path", "line"),
+    [
+        ("C:\\a b\\x (1).pptx", '"C:\\Windows\\explorer.exe" /select,"C:\\a b\\x (1).pptx"'),
+        (
+            "C:\\p q\\a [x] +@#~.pdf",
+            '"C:\\Windows\\explorer.exe" /select,"C:\\p q\\a [x] +@#~.pdf"',
+        ),
+        (
+            "D:\\Rapor_İş\\deck.pptx",
+            '"C:\\Windows\\explorer.exe" /select,"D:\\Rapor_İş\\deck.pptx"',
+        ),
+    ],
+)
+def test_explorer_gets_its_documented_line(path, line, explorer):
+    assert opening.reveal_command(PureWindowsPath(path), "win32") == line
+
+
+@pytest.mark.parametrize(
+    ("path", "why"),
+    [
+        ('C:\\a"b\\x.pptx', opening.CANNOT),  # a quote can never end Explorer's quotes
+        ('C:\\a\\x.pptx" /select,C:\\evil', opening.CANNOT),
+        ("C:\\a,b\\x.pptx", opening.CANNOT),
+        ("C:\\100%\\x.pptx", opening.CANNOT),
+        ("\\\\server\\share\\x.pptx", opening.SHARE),
+    ],
+)
+def test_no_line_is_built_for_a_path_that_is_not_plain(path, why, explorer, started):
+    with pytest.raises(opening.Refused) as refused:
+        opening.reveal(PureWindowsPath(path), "win32")
+    assert (refused.value.status, str(refused.value)) == (400, why)
+    assert started == []
+
+
+def test_explorer_is_its_folders_own_or_nothing(monkeypatch, tmp_path, started):
+    # SYSTEMROOT empty or unset: C:\Windows's - never a bare explorer.exe
+    for value in ("", None):
+        if value is None:
+            monkeypatch.delenv("SYSTEMROOT", raising=False)
+        else:
+            monkeypatch.setenv("SYSTEMROOT", value)
+        try:
+            assert opening.explorer_exe() == os.path.join("C:\\Windows", "explorer.exe")
+        except opening.Refused as refused:
+            assert refused.status == 409  # (no C:\Windows here)
+    # a SYSTEMROOT with no explorer.exe in it: 409, nothing started
+    monkeypatch.setenv("SYSTEMROOT", str(tmp_path))
+    with pytest.raises(opening.Refused) as refused:
+        opening.reveal(PureWindowsPath("C:\\a\\x.pptx"), "win32")
+    assert refused.value.status == 409 and started == []
+    (tmp_path / "explorer.exe").write_bytes(b"MZ")
+    assert opening.explorer_exe() == os.path.join(str(tmp_path), "explorer.exe")
 
 
 # --- Show in folder -----------------------------------------------------------------------
@@ -325,3 +391,54 @@ def test_a_system_that_cannot_start_it_is_said_so_not_an_internal_error(
 )
 def test_only_a_path_from_a_drive_or_root_of_plain_characters_is_handed_on(path, handed):
     assert opening.safe_path(path) is handed
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".koloni/worktrees/0123456789ab/coder/tree/deck.pptx",  # an agent's working copy, before Take in
+        ".koloni/copies/0123456789ab/coder/tree/deck.pptx",
+        ".koloni/x.pdf",
+        ".koloni/tmp/x.pdf",
+        ".koloni/shared/x.pdf",
+        ".git/hooks/h.png",
+        ".git/x.pdf",
+        "sub/.git/x.pdf",
+        ".KOLONI/x.pdf",  # (in any case: as Windows and macOS open it)
+        ".koloni",
+    ],
+)
+def test_koloni_s_and_git_s_own_folders_are_neither_shown_nor_opened(
+    client, project, project_dir, started, path
+):
+    target = project_dir / path
+    if path != ".koloni":
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"%PDF-1.4")
+    for ask in (reveal, open_file):
+        answer = ask(client, project, path)
+        assert answer.status_code == 404, (ask.__name__, answer.text)
+    assert started == []
+
+
+def test_a_name_kept_in_nfd_is_handed_on_as_it_is(client, project, project_dir, started):
+    # (macOS keeps "çay" as "c" and a combining cedilla: read in NFC, handed on unchanged)
+    name = "c\u0327ay.pdf"
+    (project_dir / name).write_bytes(b"%PDF-1.4")
+    assert reveal(client, project, name).status_code == 204
+    real = (project_dir / name).resolve()
+    assert started[0][1] == opening.reveal_command(real, sys.platform)
+
+
+@pytest.mark.parametrize(
+    ("path", "why"),
+    [
+        (PurePosixPath("/Users/me/c\u0327ay.pdf"), None),
+        (PureWindowsPath("C:\\Users\\me\\c\u0327ay.pdf"), None),
+        (PureWindowsPath("\\\\server\\share\\x.pdf"), opening.SHARE),
+        (PureWindowsPath("\\\\?\\C:\\x.pdf"), opening.SHARE),
+        (PureWindowsPath("C:\\a,b\\x.pdf"), opening.CANNOT),
+    ],
+)
+def test_each_refusal_says_its_own_reason(path, why):
+    assert opening.refusal(path) == why
