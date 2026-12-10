@@ -130,10 +130,7 @@ def card(
     scoring, flagless, level = _whom(state, here, cands, moved)
     if scoring:  # (the step's start, kept while its first round is at its card)
         judged.remember(runner, run_id, state, here)
-    stored = judged.kept(state, [here[at] for at in level])
-    verdict = judged.fresh(runner, run_id, stored)
-    if stored is not None and verdict is not stored:  # (let go: so it stays, as the canvas says)
-        state["judged"][judged.round_key(state)] = verdict
+    verdict = _counted(runner, run_id, state, [here[at] for at in level])
     if level and verdict is None:  # (before anything is kept for the card: it is built again)
         lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
         runner.__dict__.setdefault("_judge_due", {})[judged.due_key(run_id, state)] = (
@@ -212,6 +209,16 @@ def card(
         _pending(runner)[run_id] = (won, step.name, chosen[1], decided)
         return text, [won]
     return text, [won, *(cands[at].name for at in ranked if at != chosen[0]), "Stop"]
+
+
+def _counted(runner: "AgentRunner", run_id: str, state: dict, agents: list[str]) -> dict | None:
+    """The verdict the card counts (`candidates_judged.fresh` of the one kept for these level
+    candidates); one let go is kept so on the row, as the canvas says it (`on_canvas`)."""
+    stored = judged.kept(state, agents)
+    verdict = judged.fresh(runner, run_id, stored)
+    if stored is not None and verdict is not stored:  # (let go: so it stays, as the canvas says)
+        state["judged"][judged.round_key(state)] = verdict
+    return verdict
 
 
 def _whom(
