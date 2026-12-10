@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
+from app.llm import own_models
 from app.llm.copilot_offers import FUSION, fusion_routing
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
 from app.llm.model_agy import AgyClient, AgySearch
@@ -885,6 +886,8 @@ class Providers:
             # (What fusion is sent follows its account's list, which can change with its rows
             # unchanged: a client per routing sent.)
             read = routing_of(provider, FUSION)
+        else:  # (Codex's and Claude Code's levels follow their own list, read again: `_build`)
+            read = own_models.stamp(provider)
         key = (provider.id, stamp, model_id, read)
         if key not in self._cache:
             for stale in [
@@ -1022,6 +1025,9 @@ class Providers:
                 homes=settings.runtime_root / "server-homes",
                 home=home,
             )
+        # The levels its own list says the model takes, before the catalogue's (`own_models`).
+        if (levels := own_models.levels(provider, model_id)) is not None:
+            built.efforts = tuple(levels)
         # (On the user's own model server nothing it says is of the user's plan.)
         if provider.kind == "claude_cli" and not provider.base_url:
             # Claude Code says what is left of its plan in every run: the last is kept.

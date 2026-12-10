@@ -85,11 +85,17 @@ def test_a_signed_in_cli_is_asked_only_its_status_and_nothing_of_the_account_is_
     told = client.get(f"/api/providers/{made['id']}/availability")
     # read from stderr, where Codex says it: stdout's "Not logged in" is not taken
     assert told.json()["installed"] is True and told.json()["signed_in"] is True
-    assert {m["state"] for m in told.json()["models"]} == {"unknown"}  # Codex lists none
+    # (this stand-in's app server lists none: not known, as before M1)
+    assert {m["state"] for m in told.json()["models"]} == {"unknown"}
     assert "acct_" not in told.text and "@" not in told.text
     client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN)
-    # its free help first, then the status: no prompt, no model
-    assert [argv for argv, _ in _started(tmp_path)] == [["--help"], ["login", "status"]]
+    # its free help first, then the status, then its app server for its list (M1, once: a fill
+    # asks none): no prompt, no model
+    assert [argv for argv, _ in _started(tmp_path)] == [
+        ["--help"],
+        ["login", "status"],
+        ["app-server"],
+    ]
 
 
 def test_a_cli_that_is_not_signed_in_says_how_to_sign_in(client, tmp_path):

@@ -153,10 +153,16 @@ async def _copilot(client, whose: tuple[str, str]):
 
 
 async def _shakes(client) -> bool:
-    """Whether the CLI answers its protocol's first request.
+    """Whether the CLI answers its protocol's first request (`handshake`)."""
+    return await handshake(client) is not None
+
+
+async def handshake(client) -> dict | None:
+    """What the CLI answers its protocol's first request - Codex's result, Claude Code's control
+    response's own `response` - or None where it does not answer it as its run goes on from.
     It is started with its run's line in an empty folder (no project of anyone's, so none of a
-    project's hooks) and ended after. What it answers is kept nowhere: it can say whose account it
-    is. Raises TimeoutError past `SECONDS`."""
+    project's hooks) and ended after. The answer can say whose account it is: a caller keeps only
+    what it needs of it (`own_models`: its models' rows). Raises TimeoutError past `SECONDS`."""
     workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
     process = job = drained = None
     try:
@@ -185,10 +191,10 @@ async def _shakes(client) -> bool:
         shutil.rmtree(workdir, ignore_errors=True)
 
 
-async def _answer(command: str, stdout: asyncio.StreamReader) -> bool:
-    """Whether the CLI's answer to the first request is the one its run goes on from.
+async def _answer(command: str, stdout: asyncio.StreamReader) -> dict | None:
+    """The CLI's answer to the first request where it is the one its run goes on from, else None.
     For Codex that is a response with id 1 that holds a result; for Claude Code a control response
-    to request "init" with subtype success and `hooks_applied` true. False if the output ends
+    to request "init" with subtype success and `hooks_applied` true. None if the output ends
     first."""
     async for raw in stdout:
         try:
@@ -196,11 +202,10 @@ async def _answer(command: str, stdout: asyncio.StreamReader) -> bool:
         except ValueError:
             continue
         if command == "codex" and told.get("id") == 1 and "method" not in told:
-            return "result" in told
+            return _dict(told["result"]) if "result" in told else None
         response = _dict(told.get("response"))
         if told.get("type") == "control_response" and response.get("request_id") == "init":
-            return (
-                response.get("subtype") == "success"
-                and _dict(response.get("response")).get("hooks_applied") is True
-            )
-    return False
+            said = _dict(response.get("response"))
+            ok = response.get("subtype") == "success" and said.get("hooks_applied") is True
+            return said if ok else None
+    return None

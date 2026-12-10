@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
-from app.llm import catalog, limits, models_dev
+from app.llm import catalog, limits, models_dev, own_models
 from app.llm.copilot_offers import offered_names
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
 from app.llm.model_cli import HOMES
@@ -769,6 +769,9 @@ async def _fill(provider: Provider, request: Request) -> tuple[list[dict], int]:
     """The proposal for a provider's models from the catalogue and the provider's own list, and
     how many were left out."""
     listed, _ = await _listed_by(provider, request.app.state.providers)
+    # (Of a CLI's own list, only what its own picker shows: not its older or hidden models.)
+    if listed and (shown := own_models.names(provider, everything=False)) is not None:
+        listed = shown
     copy = _copy(request)
     key, saved = catalog.catalogue_of(provider.kind, provider.base_url, copy), provider.models or []
     if listed == []:  # (its account's own list, read and empty: nothing is added)
@@ -912,11 +915,13 @@ async def availability(
     provider_id: str,
     request: Request,
     free: bool = False,
+    again: bool = False,
     session: Session = Depends(get_session),
 ):
     """Whether each model of the guide, the catalogue and the provider's own list can be used
     now. No model is run: a CLI is looked for and asked only its own sign-in status, the
-    provider only its list. With `free`, only what costs nothing: whether a CLI's command is
+    provider only its list (Codex and Claude Code theirs as kept, `own_models`; read again with
+    `again`, the page's Check). With `free`, only what costs nothing: whether a CLI's command is
     on this machine - nothing is started and nobody is asked."""
     provider = _provider(session, provider_id)
     down = looked_down(session)
@@ -948,6 +953,8 @@ async def availability(
         why = await _cli_ready(request, provider, told)
     elif kind == "anthropic" and not provider.api_key:
         why = "needs an API key"
+    home = cli_home(request.app.state.settings.runtime_root, provider)
+    await own_models.read(provider, home, told.get("signed_in"), told.get("plan"), again)
     listed, failed = (
         (None, None) if why else await _listed_by(provider, request.app.state.providers)
     )
@@ -977,14 +984,15 @@ async def availability(
         row["retired"] = (
             catalog.facts(kind, provider.base_url, row["name"], copy)[0]["deprecated"] is True
         )
+        row.update(own_models.facts(provider, row["name"]))  # (as the CLI's own list says it)
     return told
 
 
 async def _listed_by(provider: Provider, providers) -> tuple[list[str] | None, str | None]:
     """The models the provider itself listed just now - None where no list was read (Claude
-    Code's names are the CLI's documented aliases, not a list it gave) - and why it could
+    Code's names, where it gave none, are the CLI's documented aliases) - and why it could
     not be read, the key already taken out of that."""
-    if provider.kind == "claude_cli" and not provider.base_url:
+    if provider.kind == "claude_cli" and not provider.base_url and not own_models.cached(provider):
         return None, None
     listed, note, advice = await _own_list(provider, providers)
     listed = [name for name in listed if not dashed(name)]
@@ -1028,6 +1036,8 @@ async def _served_list(provider: Provider, address: str) -> tuple[list[str], str
 async def _own_list(provider: Provider, providers) -> tuple[list[str], str | None, bool]:
     """What the provider itself lists, a note, and whether that note is only advice on
     what to type (rather than why a list could not be had)."""
+    if listed := own_models.names(provider):  # (Codex's and Claude Code's, as last read)
+        return listed, None, False
     if provider.kind == "claude_cli" and not provider.base_url:
         return list(CLAUDE_MODELS), None, False
     if provider.kind == "agy_cli":
@@ -1247,6 +1257,11 @@ async def model_facts(
                 value is not None and told[fact] is None
             ):
                 told[fact], said[fact] = list(value) if fact == "efforts" else value, "server"  # pyrefly: ignore[bad-argument-type]  # (efforts: not None here)
+    # A CLI's own list's levels for it, before the catalogue's; never over the user's.
+    if said.get("efforts") != "you" and (
+        (levels := own_models.levels(provider, name or provider.default_model)) is not None
+    ):
+        told["efforts"], said["efforts"] = levels, own_models.LABELS[provider.kind]
     look_up = getattr(client, "_look_up", None)
     if provider.kind == "anthropic" and look_up is None:
         # No model its runs could use (`allowed`): a name being picked is looked up all the same.

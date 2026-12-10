@@ -343,6 +343,7 @@ emit(
                 "commands": commands,
                 "hooks_applied": plan.get("hooks_applied", True),
                 **({"account": plan["account"]} if plan.get("account") else {}),
+                **({"models": plan["models"]} if "models" in plan else {}),
             },
         },
     }
