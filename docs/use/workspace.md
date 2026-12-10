@@ -25,6 +25,29 @@ Git's own lists - what is staged and what is not - with stage, commit and discar
 [Source Control](source-control.md), the bar at the right. A file clicked there opens its diff here, wide, on a tab
 of its own: "calc.py (Staged)" or "calc.py (Changes)".
 
+A link to a file of the project in an answer - Created `[sales-review.pptx](reports/sales-review.pptx)` - opens
+the Workspace on that file ([the chat](chat-and-canvas.md#what-the-chat-shows)).
+
+### Show in folder and Open { #show-in-folder }
+
+A file of the project has two small buttons: over it once it is open, at its row's end in **Files** and
+**Changes** (as you point at the row, or on the row you are on), and - for a file that is not text, such as a
+`.pptx` - under "Not text: there is no code to show.", with their words.
+
+- **Show in folder** opens your file manager with the file selected (on Linux, its folder). Nothing of the
+  file runs.
+- **Open** opens it with your system's own program for that kind of file. It is offered only for documents and
+  pictures: `.pdf`, `.pptx`, `.xlsx`, `.docx`, `.odt`, `.ods`, `.odp`, `.csv`, `.txt`, `.md`, `.json`,
+  `.yaml`, `.yml`, `.toml`, `.xml`, `.log`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` and `.bmp`. Not for a
+  program, a script, a web page or a drawing (`.html`, `.svg`), an Office file with macros (`.pptm`, `.xlsm`,
+  `.docm`) or an old one (`.xls`, `.doc`, `.ppt`), an archive or a file with no suffix: a file an agent wrote
+  could be a program. Show it in its folder and open it yourself if you trust it.
+
+Both work on the project's own files only: not a branch you look at, nor a file still in an agent's working copy
+or waiting at **Ready for you** (take it in first). KOLONİ refuses what it would not show you - a secret, a path
+out of the project or through a link, its own folders - and a path with a character your system could read as
+something else (a comma, a quote, `%`, `&`, a name that starts with `-`); the reason is said beside the button.
+
 ### A page's scripts { #page-scripts }
 
 A web page (`.html`) opened in the Workspace is drawn with its scripts off: "Its script runs only if you say: a
