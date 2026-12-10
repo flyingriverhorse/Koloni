@@ -43,6 +43,15 @@ JUDGE_ONCE = (
     "The scores are the Judge's - a small model's reading of the diffs against the request, not "
     "a test: one reading, a recommendation."
 )
+# Where the Judge scores the round but every candidate that passed the gate has a flag: it was
+# shown none of them (`_whom`) - why there is no score, and whether a next round still runs
+# (`_rounds_said`: as `recipe_run.goes_again` will decide).
+ALL_FLAGGED = (
+    "Every candidate that passed has a flag, and the Judge is shown only work with no flag: no "
+    "score this round{then}."
+)
+FLAGGED_ON = "; a next round starts from the work kept"
+FLAGGED_LAST = ", and no more rounds run"
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
 # `state["picked"]` where the step goes on with none of the round picked (`advance` reads it).
 NO_PICK = "(none passed)"
@@ -192,8 +201,7 @@ def card(
         if scoring and flagless
         else recipe_run.NO_MEASURE in (own[a].get("why") for a in here)
     )
-    if unmeasured and recipe_run.goes_round(state):
-        text += " " + recipe_run.one_round(top)
+    text += _rounds_said(state, cands, scoring, unmeasured, top)
     if moved:  # (never with no card: what changed it is no candidate's the pick vouches for)
         text += " " + RECIPE_MOVED.format(files=_files(moved))
     if chosen is None:
@@ -241,6 +249,40 @@ def _whom(
     if level and not scoring and top and not candidates.beats(cands[level[0]].score, top):
         level = []  # (a measured round whose tie cannot beat the work kept: nothing to ask)
     return scoring, flagless, level
+
+
+def _rounds_said(
+    state: dict,
+    cands: list[candidates.Candidate],
+    scoring: bool,
+    unmeasured: bool,
+    top: dict | None,
+) -> str:
+    """What the card of an Evolve round says where the round has no score: where the Judge scores
+    it (`scoring`) and every candidate that passed the gate has a flag, that (`ALL_FLAGGED`); else,
+    with no score to go round on (`unmeasured`), `recipe_run.one_round`'s sentence - each saying
+    "one round only" or "no more rounds" only where none will run: the step's own decision,
+    `_again`. "" for neither (not an Evolve)."""
+    if not recipe_run.goes_round(state):
+        return ""
+    again = _again(state, top)
+    passed = [one for one in cands if candidates.gate(one) is None]
+    if scoring and passed and all(one.evidence and one.evidence["flags"] for one in passed):
+        return " " + ALL_FLAGGED.format(then=FLAGGED_ON if again else FLAGGED_LAST)
+    return f" {recipe_run.one_round(top)}" if unmeasured and not again else ""
+
+
+def _again(state: dict, top: dict | None) -> bool:
+    """Whether a next round runs after a round with no score: nothing of it beats the work kept
+    (`top`; `candidates.beats`), so the pick leaves that work picked and one more round without
+    better (`candidates.keep`) - `recipe_run.goes_again` of the row so left, as `advance` reads it
+    and the round's note asks it (`CandidatesMixin._pick`). No work kept: the pick has no score,
+    and no round follows it."""
+    if top is None:
+        return False
+    ahead = {**state, "flat": dict(state.get("flat", {}))}
+    candidates.no_better(ahead)
+    return recipe_run.goes_again(ahead, recipe_run.standing(state, top["agent"]))
 
 
 def _kept_said(top: dict | None, held: dict[str, dict], scoring: bool) -> str:
