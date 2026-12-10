@@ -572,6 +572,32 @@ def test_a_page_from_before_does_not_make_koloni_s_off_the_user_s(client, monkey
     assert [m["enabled"] for m in saved.json()["models"]] == [False, False]
 
 
+def test_a_row_koloni_switched_off_that_you_switch_on_and_off_again_is_yours(client, monkeypatch):
+    stand_in(monkeypatch, [measured()])  # (no model listed: gpt-6-luna goes off, KOLONİ's why)
+    made = client.post(
+        "/api/providers",
+        headers=ORIGIN,
+        json={"name": "Copilot", "kind": "copilot_cli", "models": [{"name": "gpt-6-luna"}]},
+    ).json()
+    (row,) = offers_of_api(client, made["id"])["models"]
+    assert (row["enabled"], row["off_why"]) == (False, NO_PREMIUM)
+    # Sent back as KOLONİ left it: its why stays.
+    url = f"/api/providers/{made['id']}"
+    as_left = [{"name": "gpt-6-luna", "enabled": False, "off_why": NO_PREMIUM}]
+    (row,) = client.patch(url, headers=ORIGIN, json={"models": as_left}).json()["models"]
+    assert row["off_why"] == NO_PREMIUM
+    # Switched on and off again in one edit (the page drops the why as it switches): yours now,
+    # and never switched back on by itself once the account lists it.
+    yours = [{"name": "gpt-6-luna", "enabled": False}]
+    (row,) = client.patch(url, headers=ORIGIN, json={"models": yours}).json()["models"]
+    assert (row["enabled"], row["off_why"]) == (False, None)
+    listed = {**OFFERS, "models": ["gpt-6-luna"]}
+    assert (
+        switched([{"name": "gpt-6-luna", "enabled": False}], listed, False, OFFERS)[0]["enabled"]
+        is False
+    )
+
+
 @pytest.mark.anyio
 async def test_native_turns_telling_the_quota_do_not_keep_the_list_from_being_read(monkeypatch):
     asked = stand_in(monkeypatch, [measured(), measured()])

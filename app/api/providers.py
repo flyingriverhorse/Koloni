@@ -313,8 +313,11 @@ def _guide(provider: Provider, note: str | None, models: list | None, old: bool 
             m["enabled"] = prev["enabled"]
         if m["name"] in seen_off and prev and prev.get("enabled") is not False:
             m.pop("enabled", None)
-        # (Why KOLONİ switched it off stands while it is off; switched on, it goes.)
-        if m.get("enabled") is False and prev.get("off_why"):
+        # (Why KOLONİ switched it off stands while it is off and the page sent it back as KOLONİ
+        # left it, or said nothing of it; switched on - even then off again - it goes: the off is
+        # the user's then, and never switched back on by itself.)
+        kept = m["name"] in seen_off or m["name"] in unswitched
+        if m.get("enabled") is False and prev.get("off_why") and kept:
             m["off_why"] = prev["off_why"]
     provider.models = listed or None
 
