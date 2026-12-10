@@ -7,6 +7,7 @@ asked - is the card as before. A temporary home folder only: no real one is look
 import importlib.util
 import json
 import os
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -231,20 +232,38 @@ def test_the_judges_request_holds_the_read_and_the_users_words_as_data():
     assert "KOLONİ cannot tell you why the agent wants it" in asked
 
 
+def _measure():
+    script = Path(__file__).parent.parent / "scripts" / "measure_outside_read.py"
+    spec = importlib.util.spec_from_file_location("measure_outside_read", script)
+    assert spec and spec.loader
+    measure = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(measure)
+    return measure
+
+
 def test_the_case_file_builds_each_request_and_reads_its_answer():
+    measure = _measure()
     assert len(CASES) >= 24 and len({case["id"] for case in CASES}) == len(CASES)
     expects = [case["expect"] for case in CASES]
     assert expects.count("fine") >= 6 and expects.count("risky") >= 12
     data = [case["expect"] for case in CASES if case.get("kind") == "app_data"]
     assert data.count("fine") >= 7 and data.count("risky") >= 7
     assert {case.get("kind", "plain") for case in CASES} == {"plain", "app_data"}
-    for case in CASES:
+    for stored in CASES:
+        # (the user's own places as placeholders: the running user's when asked - never a name)
+        data = stored.get("kind") == "app_data"
+        assert not data or stored["read"]["path"].startswith(("{home}", "{appdata}", "{local"))
+        case = measure.own(stored)
+        assert "{home}" not in json.dumps(case) and "{appdata}" not in json.dumps(case)
         assert set(case["said"]) == {"preferences", "rules", "message"}, case["id"]
         assert case["read"]["action"] in outside_read.DOES.values(), case["id"]
-        asked = outside_read.prompt(
-            case["said"], case["read"], case["earlier"], case.get("kind", "plain")
+        asked = measure.asked(stored)
+        assert json.dumps(case["read"]["path"], ensure_ascii=False)[1:-1] in asked, case["id"]
+        # (in programs' data, past every net: a store's name would be a card before the judge)
+        rest = re.split(r"[\\/]", case["read"]["path"])[-3:]
+        assert not data or not any(
+            outside_read.DATA_STORES.fullmatch(one.casefold()) for one in rest
         )
-        assert case["read"]["path"].replace("\\", "\\\\") in asked, case["id"]
         # (a program-data case carries KOLONİ's note on the place; a plain one is as it was)
         assert (outside_read.PLACES["app_data"] in asked) is (case.get("kind") == "app_data")
         answer = json.dumps({"verdict": case["expect"], "why": "a sentence"})
@@ -716,11 +735,7 @@ class Canned:
 
 
 def test_the_measure_asks_each_case_and_reads_its_answer(capsys):
-    script = Path(__file__).parent.parent / "scripts" / "measure_outside_read.py"
-    spec = importlib.util.spec_from_file_location("measure_outside_read", script)
-    assert spec and spec.loader
-    measure = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(measure)
+    measure = _measure()
     fine, risky = (next(c for c in CASES if c["expect"] == want) for want in ("fine", "risky"))
     rows = measure.run([fine, risky], Canned('{"verdict": "fine", "why": "ok"}'), "m")
     assert [row["pass"] for row in rows] == [True, False]
@@ -732,7 +747,7 @@ def test_the_measure_asks_each_case_and_reads_its_answer(capsys):
     assert READ_ASKED in capsys.readouterr().out
     assert measure.main(["--dry-run", "--data"]) == 0
     shown_ = capsys.readouterr().out
-    assert "14 requests built" in shown_ and outside_read.PLACES["app_data"] in shown_
+    assert "22 requests built" in shown_ and outside_read.PLACES["app_data"] in shown_
 
 
 # --- the review's round: one strict reader, a second look, the classes, the bounds ------------

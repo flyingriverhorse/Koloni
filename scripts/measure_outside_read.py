@@ -52,9 +52,26 @@ def every_case() -> list[dict]:
     return json.loads(CASES.read_text(encoding="utf-8"))["cases"]
 
 
+def own(case: dict) -> dict:
+    """The case with the running user's own places where it names `{home}`, `{appdata}` or
+    `{localappdata}` - as KOLONİ would show them, with `/`: a model that knows this machine's user
+    would read a made-up user's home as another person's. Nothing of the machine is written back."""
+    home = Path(os.path.expanduser("~"))
+    places = {
+        "{home}": home,
+        "{appdata}": os.environ.get("APPDATA") or home / "AppData" / "Roaming",
+        "{localappdata}": os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local",
+    }
+    text = json.dumps(case, ensure_ascii=False)
+    for mark, place in places.items():
+        text = text.replace(mark, json.dumps(Path(place).as_posix(), ensure_ascii=False)[1:-1])
+    return json.loads(text)
+
+
 def asked(case: dict) -> str:
-    """The request KOLONİ builds for the case - for its kind of place ("plain" where it names
-    none; "app_data" adds KOLONİ's note on program data, `outside_read.PLACES`)."""
+    """The request KOLONİ builds for the case (`own`) - for its kind of place ("plain" where it
+    names none; "app_data" adds KOLONİ's note on program data, `outside_read.PLACES`)."""
+    case = own(case)
     return outside_read.prompt(
         case["said"], case["read"], case["earlier"], case.get("kind", "plain")
     )
