@@ -19,7 +19,7 @@ import {
   todo,
   putAppBack,
 } from './helpers'
-import { judgedTurn } from './judge-turn'
+import { judgeOnFast, judgedTurn } from './judge-turn'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -624,6 +624,31 @@ test('the “Use it?” card of a test command the Orchestrator named (k-use-it)
   })
   rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
   await setProject(page, { check_command: '', after_change: 'nothing', forget_tests_found: true })
+})
+
+test('Plan first with /candidates: the plans as tabs on the pick card (k-plan-aday)', async ({ page }) => {
+  test.setTimeout(120_000)
+  const cid = await openFreshConversation(page)
+  const putBack = await judgeOnFast(page.request)
+  try {
+    const patched = await page.request.patch(`/api/conversations/${cid}`, {
+      data: { permission_mode: 'auto_edit', plan_first: true },
+      headers: OWN,
+    })
+    expect(patched.ok()).toBe(true)
+    await page.getByLabel('Message', { exact: true }).fill('/candidates 2 plan it, pl1')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Which plan goes on?' })
+    await expect(card).toBeVisible({ timeout: 60_000 })
+    await expect(card.getByRole('tab', { name: 'Coder 2 · 90' })).toHaveAttribute('aria-selected', 'true')
+    await picture(card, 'plan-candidates-tabs')
+    // (Stop: nothing was changed, nothing more runs - the specs after it find the project as it was.)
+    await card.getByRole('button', { name: 'Stop', exact: true }).click()
+    await expect(card).toBeHidden({ timeout: 30_000 })
+  } finally {
+    await putBack()
+  }
 })
 
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
