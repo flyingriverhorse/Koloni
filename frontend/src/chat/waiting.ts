@@ -174,14 +174,18 @@ export const decidedTasks = (backlog: BacklogTask[] | null, chat: string): Backl
   )
 
 /** K-yargıç: the commands of this chat Full auto's check of the user's words let run with no card, or did not run - and
- *  those Full auto's judge refused (Refuse and go on), or ran unlooked-at as its model had no room ("unasked") -, not
- *  yet OK'd: in the chat's Decided for you, counted by the top bar's pill and Told you on Work's Ready for you, so that
- *  the list can be reached.
+ *  those Full auto's judge refused (Refuse and go on) -, not yet OK'd: in the chat's Decided for you, counted by the top
+ *  bar's pill and Told you on Work's Ready for you, so that the list can be reached.
  *  shortcut: not in the canvas's count nor Ready's waiting counts; count these there too if one is missed. (Not the
- *  judge's "fine" or "risky": it ran, or the user said on its card.) */
-const DECIDED: (string | undefined)[] = ['run', 'refuse', 'unasked']
+ *  judge's "fine" or "risky": it ran, or the user said on its card. Nor its "unasked", run as with it off: Ready for
+ *  you's one row a turn - `unaskedCommands`.) */
 export const judgedCommands = (conv: ConvState): Command[] =>
-  conv.commands.filter(c => DECIDED.includes(c.judged?.verdict) && !c.judged?.seen)
+  conv.commands.filter(c => (c.judged?.verdict === 'run' || c.judged?.verdict === 'refuse') && !c.judged.seen)
+
+/** The commands of this chat run as with Full auto's judge off, every judge refused for want of room, not yet OK'd: what
+ *  Ready for you's Decided for you reads again for (one row a turn there). */
+export const unaskedCommands = (conv: ConvState): Command[] =>
+  conv.commands.filter(c => c.judged?.verdict === 'unasked' && !c.judged.seen)
 
 // What a row of the list is, in the canvas's one line: one, and more than one.
 const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {

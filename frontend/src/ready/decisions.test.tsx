@@ -452,3 +452,36 @@ test('a read outside the project the judge let through: its path as code, its re
   expect(row).toHaveTextContent("can't be undone: it was read")
   expect(within(row).queryByRole('button', { name: 'OK' })).toBeNull()
 })
+
+test('a turn’s commands run as with Full auto’s judge off are one row: its count, its lines on unfold, one OK for all', async () => {
+  const calls = server()
+  const unasked: Decision = {
+    ...ran,
+    id: 'unasked:k1',
+    kind: 'unasked',
+    who: 'judge',
+    what: "Judge could not be asked 03:50-03:55 (Fast, Spare: no room): 2 commands ran as with Full auto's judge off.",
+    quote: null,
+    why: null,
+    lines: [
+      { id: 'k1', command: 'python gen.py' },
+      { id: 'k2', command: 'node --version' },
+    ],
+    undo_reason: 'they ran',
+  }
+  const { onLoad } = view({ rows: [unasked], judge_fine: 0 })
+  const list = await screen.findByRole('list', { name: 'Decisions, newest first' })
+  const [row] = within(list).getAllByRole('listitem')
+  expect(row).toHaveTextContent('Judge could not be asked 03:50-03:55 (Fast, Spare: no room): 2 commands ran')
+  const lines = within(row).getByText('The 2 commands').closest('details') as HTMLElement
+  expect(Array.from(lines.querySelectorAll('code'), code => code.textContent)).toEqual([
+    'python gen.py',
+    'node --version',
+  ])
+  await userEvent.click(within(row).getByRole('button', { name: 'OK' }))
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
+  expect(calls().filter(([, method]) => method !== 'GET')).toEqual([
+    ['/api/commands/k1/seen', 'POST', '{}'],
+    ['/api/commands/k2/seen', 'POST', '{}'],
+  ])
+})

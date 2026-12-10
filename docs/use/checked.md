@@ -360,9 +360,9 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
   ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent
   wrote in what it runs): the same question, the same switch, the same answer kept for the turn. Fine,
-  it runs; risky, it does what Settings says for a risky command - **Ask me** (the default since
-  0.1.11): its card, which shows the sentence; **Refuse and go on**: not run, and the section says the
-  judge refused it, never the judge's own sentence. Where no judge model can answer, or its answer
+  it runs; risky, it does what Settings says for a risky command - **Refuse and go on** (a new
+  KOLONİ's default since 0.1.13): not run, and the section says the judge refused it, never the judge's
+  own sentence; **Ask me**: its card, which shows the sentence. Where no judge model can answer, or its answer
   cannot be read, its card. Your own command and approved CI lines are not judged.
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own

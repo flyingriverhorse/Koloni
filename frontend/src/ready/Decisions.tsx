@@ -256,9 +256,26 @@ function Row({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: str
           )}
         </span>
         {row.why && <q className="muted decision-why">{row.why}</q>}
+        {row.lines && <Lines lines={row.lines} />}
         <RowActions row={row} onOpenChat={onOpenChat} onDone={onDone} />
       </div>
     </li>
+  )
+}
+
+/** A turn's commands run as with Full auto's judge off (`kind` "unasked"): its count, and each line on unfold. */
+function Lines({ lines }: { lines: NonNullable<Decision['lines']> }) {
+  return (
+    <details className="decision-lines">
+      <summary>{lines.length === 1 ? 'The command' : `The ${lines.length} commands`}</summary>
+      <ul>
+        {lines.map(line => (
+          <li key={line.id}>
+            <code>{line.command}</code>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
@@ -280,9 +297,15 @@ async function okOnly(row: Decision): Promise<void> {
   const id = recordOf(row)
   if (row.kind === 'task') return s.seenTask(id)
   if (row.kind === 'noted') return void (await api.post(`/decisions/${id}/ok`))
-  if (row.kind === 'command') return here(row) ? s.commandSeen(id) : void (await api.post(`/commands/${id}/seen`))
+  if (row.kind === 'command') return commandOk(row, id)
+  // (a turn's commands run as with the judge off: one OK, each of them seen)
+  if (row.kind === 'unasked') return void (await Promise.all((row.lines ?? []).map(line => commandOk(row, line.id))))
   return here(row) ? s.decidedOk(id) : void (await api.post(`/questions/${id}/ok`))
 }
+
+/** Your OK on a command: the open chat's store is told at once. */
+const commandOk = async (row: Decision, id: string) =>
+  here(row) ? useApp.getState().commandSeen(id) : void (await api.post(`/commands/${id}/seen`))
 
 /** Your Change: another answer, to the agent that asked while it works; a To-do choice the other way - only in the state
  *  its row showed (`expect`): one moved on since is refused, never an agent's change dropped or applied by it. */
