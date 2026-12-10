@@ -1069,7 +1069,10 @@ class CandidatesMixin:
             missing = who.most - here - len(asked)
             if missing <= 0:
                 return None
-            task = CANDIDATE_TASK.format(
+            told = (
+                candidates_plans.TASK if candidates_plans.of(self, ctx.run_id) else CANDIDATE_TASK
+            )
+            task = told.format(
                 step=step.name, recipe=state["recipe"], task=quoted(str(args.get("task") or ""))
             )
             more: list[dict] = [{"role": args.get("role"), "task": task} for _ in range(missing)]

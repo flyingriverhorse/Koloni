@@ -50,6 +50,14 @@ CLI_CANNOT = (
     "and run commands without asking, and cannot be started with them off"
 )
 NOT_FOR_PLAN = "{tool} is not available: a candidate that writes a plan only reads"
+# Every agent's at its own work, a plan turn's too - no role's (`_refuse_call`).
+EVERY_AGENTS = ("show", "recall_output")
+# One more candidate KOLONİ opens beside the Orchestrator's (`_candidates_beside`).
+TASK = (
+    "KOLONİ opened you as one more candidate for the {step} step of the {recipe} recipe: write "
+    "your own plan for the whole task - a plan only, changing nothing. The task, as given (its "
+    "quotes and escapes kept):\n{task}"
+)
 # The card (`card`).
 CARD = "{team}: {step}: nothing was changed - {head}. {said}Which plan goes on?"
 HEAD_ALL = "{n} candidates each wrote a plan"
@@ -91,12 +99,17 @@ TOLD_NOT_STARTED = (
     "The user picked {name}, but its work was not started: {why}. Nothing was changed. Tell the "
     "user so in one short line, and open nothing."
 )
+TOLD_NOBODY = (
+    "Nothing was done: nobody was there to answer the plans' card. Nothing was changed; the plans "
+    "stay on the row, none picked. Answer the user in one short line, and open nothing."
+)
 TOLD_STOPPED = (
     "Nothing was done: the user stopped at the plans' card. Nothing was changed; the plans stay on "
     "the row, none picked. Answer the user in one short line, and open nothing."
 )
 CHECKED_PICKED = "Candidates: {n} plans, the user picked {name}'s"
 CHECKED_STOPPED = "Candidates: {n} plans, none picked - the user stopped"
+CHECKED_NOBODY = "Candidates: {n} plans, none picked - nobody was there to answer"
 
 
 def _wish(run: Run | None) -> bool:
@@ -150,7 +163,8 @@ def refuses(runner: "AgentRunner", agent_id: str, tool: str) -> str | None:
     from app.agent import PLAN_TOOLS  # (it imports this module)
 
     writes = agent_id in runner.__dict__.get("_plan_writers", ())
-    return NOT_FOR_PLAN.format(tool=tool) if writes and tool not in PLAN_TOOLS else None
+    allowed = (*PLAN_TOOLS, *EVERY_AGENTS)
+    return NOT_FOR_PLAN.format(tool=tool) if writes and tool not in allowed else None
 
 
 def capped(text: str, most: int = MOST) -> tuple[str, bool]:
@@ -397,8 +411,10 @@ async def taken(
     if agent is None:  # (Stop, nobody to ask - or none was written: the row ends, nothing done)
         if word == NO_PLAN:
             _ended(runner, child, None, NONE_WHY.format(m=len(plans)))
-        candidates_pick._checked(runner, child.run_id, CHECKED_STOPPED.format(n=written))
-        return f"\n\n{TOLD_STOPPED}"
+        nobody = word is None
+        checked = (CHECKED_NOBODY if nobody else CHECKED_STOPPED).format(n=written)
+        candidates_pick._checked(runner, child.run_id, checked)
+        return f"\n\n{TOLD_NOBODY if nobody else TOLD_STOPPED}"
     why = _start(runner, child, plans[agent]["text"] or "", plans[agent]["name"], agent)
     _ended(
         runner,

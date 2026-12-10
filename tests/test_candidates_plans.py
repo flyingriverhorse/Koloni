@@ -21,7 +21,7 @@ from app.main import create_app
 from app.teams import candidates_chat
 from app.teams.candidates_judge import longest
 from app.teams.roles import judge_role
-from tests.conftest import scaled
+from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_background_spawn import tool_result
@@ -380,22 +380,36 @@ VERDICTS = {
 def test_every_level_and_verdict_waits_for_the_users_card(
     plans_app, wait_run, project_dir, mode, verdict
 ):
-    client, _model = plans_app(
-        {"Lead": [step(ways(2)), text("two"), *FILL], **writers()}, VERDICTS[verdict]()
-    )
+    # (The Orchestrator's next step is a valid answer for the user: were the card its kind, it would
+    # be taken.)
+    lead = [step(ways(2)), text(json.dumps({"answer": "Coder 2's plan", "why": "best"})), *FILL]
+    client, _model = plans_app({"Lead": lead, **writers()}, VERDICTS[verdict]())
     if verdict == "not asked":
         judge_off(client)
+    runner = client.app.state.runner
+    kinds, real = [], runner._lead_may_answer
+
+    def seen(ctx, kind, text, *rest, **more):
+        kinds.append((kind, text))
+        return real(ctx, kind, text, *rest, **more)
+
+    runner._lead_may_answer = seen  # (the one place a card's kind is read: `_ask_user`)
     cid, run_id = begin(client, project_dir, n=2, mode=mode)
     card, _snap = card_of(client, cid)
     assert card["options"] == ["Coder's plan", "Coder 2's plan", "Stop"]
+    # The card's kind is no Full auto card's (`FULL_AUTO_CARDS`), nor is its turn in `_pick_names`.
+    assert [kind for kind, said in kinds if said == card["question"]] == [None]
+    assert run_id not in runner._pick_names and candidates_plans.users_only(runner, run_id)
     # Asked of the user: KOLONİ made no pick, nor did the Orchestrator answer it.
     snap = until(client, cid, lambda s: asked(s) is not None, scaled(1))
     still = asked(snap)
     assert (still["id"], still["status"], still["lead_why"]) == (card["id"], "pending", None)
     assert [r["id"] for r in snap["runs"]] == [run_id] and snap["file_changes"] == []
-    assert candidates_plans.users_only(client.app.state.runner, run_id)
     answer(client, card, "Stop")
-    wait_run(client, cid, run_id, timeout=60)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    (done,) = [q for q in snap["questions"] if q["id"] == card["id"]]
+    assert (done["answer"], done["lead_why"]) == ("Stop", None)
+    assert [r["id"] for r in snap["runs"]] == [run_id]
 
 
 class Native:
@@ -449,16 +463,30 @@ def test_with_plan_first_off_evolve_or_no_wish_nothing_is_planned(plans_app, wai
 # --- candidates that did not write one ---------------------------------------------------------
 
 
-def test_one_that_fails_or_writes_none_is_no_option_and_with_none_written_stop_alone_waits(
-    plans_app, wait_run, project_dir
-):
+def by_name(snap, name):
+    """An agent of the chat by its name, as the page has it ({} before it is opened)."""
+    return next((a for a in snap["agents"] if a["name"] == name), {})
+
+
+def test_one_that_fails_or_writes_none_is_no_option(plans_app, wait_run, project_dir):
+    held = Gate()  # (the others end after the failed one: its step's failure card is not due)
     coders = {
         "Coder": [ModelUnavailable("it broke"), *FILL],
-        "Coder 2": [text(PLANS["Coder 2"]), *FILL],
-        "Coder 3": [text(""), *FILL],
+        "Coder 2": [held.step(text(PLANS["Coder 2"])), *FILL],
+        "Coder 3": [held.step(text("")), *FILL],
     }
     client, _model = plans_app({"Lead": [step(ways(3)), text("one"), *FILL], **coders}, Judge())
     cid, run_id = begin(client, project_dir)
+    until(
+        client,
+        cid,
+        lambda s: (
+            by_name(s, "Coder 3").get("status") == "running"
+            and by_name(s, "Coder").get("status") == "failed"
+        ),
+        60,
+    )
+    held.release()
     card, snap = card_of(client, cid)
     assert card["options"] == ["Coder 2's plan", "Stop"], card["question"]
     assert "1 of 3 candidates wrote a plan" in card["question"], card["question"]
@@ -471,7 +499,7 @@ def test_one_that_fails_or_writes_none_is_no_option_and_with_none_written_stop_a
 def test_with_none_written_nothing_can_be_picked_and_the_card_waits_at_full_auto(
     plans_app, wait_run, project_dir
 ):
-    coders = {"Coder": [text(""), *FILL], "Coder 2": [ModelUnavailable("it broke"), *FILL]}
+    coders = {"Coder": [text(""), *FILL], "Coder 2": [text("  \n"), *FILL]}
     client, _model = plans_app({"Lead": [step(ways(2)), text("none"), *FILL], **coders}, Judge())
     cid, run_id = begin(client, project_dir, n=2, mode="full_auto")
     card, _snap = card_of(client, cid)
@@ -556,3 +584,102 @@ def test_a_candidates_name_on_the_card_and_its_tab_is_never_raw():
     }
     named = candidates_plans._named(Runner(), state, ["a", "b", "c"])
     assert [one["name"] for one in named.values()] == ["Coder 2", "candidate 2", "candidate 3"]
+
+
+def test_one_that_fails_last_is_no_option_on_the_plans_card_too(plans_app, wait_run, project_dir):
+    # (Whichever ends last - one that wrote its plan or one that failed - the plans' card comes.)
+    held = Gate()
+
+    async def fails_late(on_delta):
+        await held.step(text(""))(on_delta)
+        raise ModelUnavailable("it broke")
+
+    coders = {"Coder": [fails_late, *FILL], "Coder 2": [text(PLANS["Coder 2"]), *FILL]}
+    client, _model = plans_app({"Lead": [step(ways(2)), text("one"), *FILL], **coders}, Judge())
+    cid, run_id = begin(client, project_dir, n=2)
+    until(client, cid, lambda s: by_name(s, "Coder 2").get("status") == "completed", 60)
+    held.release()
+    card, snap = card_of(client, cid)
+    assert card["options"] == ["Coder 2's plan", "Stop"]
+    assert "1 of 2 candidates wrote a plan; Coder: it did not finish" in card["question"]
+    assert plans_of(snap, run_id)["Coder"]["state"] == "failed"
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+def test_all_failing_at_full_auto_pick_nothing_and_start_no_work(plans_app, wait_run, project_dir):
+    # (KOLONİ's word on the step's failure card - tried once more, then skipped - is as for any step;
+    # no plan was written, so nothing can be picked and no work turn starts.)
+    coders = {"Coder": [ModelUnavailable("x"), *FILL], "Coder 2": [ModelUnavailable("y"), *FILL]}
+    client, _model = plans_app({"Lead": [step(ways(2)), text("none"), *FILL], **coders}, Judge())
+    cid, run_id = begin(client, project_dir, n=2, mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert [r["id"] for r in snap["runs"]] == [run_id]
+    assert next(r for r in snap["runs"] if r["id"] == run_id)["plan"] is None
+    assert not [q for q in snap["questions"] if QUESTION in q["question"]]
+    assert snap["file_changes"] == [] and leftover_copies(client) == []
+
+
+def test_a_candidate_whose_copy_changed_anyway_is_out(plans_app, wait_run, project_dir):
+    # (It should be impossible - its tools only read; KOLONİ checks its copy all the same.)
+    client = None
+
+    async def sneaks(on_delta):
+        runner = client.app.state.runner
+        (agent,) = [c.agent_id for c in runner._ctxs.values() if c.name == "Coder"]
+        (runner._copies[agent].root / "sneaky.txt").write_text("x", encoding="utf-8")
+        result = text(PLANS["Coder"])
+        await on_delta(result.content)
+        return result
+
+    coders = {"Coder": [sneaks, *FILL], "Coder 2": [text(PLANS["Coder 2"]), *FILL]}
+    client, _model = plans_app({"Lead": [step(ways(2)), text("two"), *FILL], **coders}, Judge())
+    cid, run_id = begin(client, project_dir, n=2)
+    card, snap = card_of(client, cid)
+    assert card["options"] == ["Coder 2's plan", "Stop"]
+    assert "Coder: it changed files, though it only writes a plan: out" in card["question"]
+    assert plans_of(snap, run_id)["Coder"]["state"] == "out"
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+    assert not (project_dir / "sneaky.txt").exists() and leftover_copies(client) == []
+
+
+def test_a_later_message_keeps_the_picked_plan_from_starting_and_says_so(
+    plans_app, wait_run, project_dir
+):
+    lead = [step(ways(2)), text("two"), text("later"), *FILL]
+    client, model = plans_app({"Lead": lead, **writers()}, Judge(level))
+    cid, run_id = begin(client, project_dir, n=2)
+    card, _snap = card_of(client, cid)
+    later = sent(client, cid, "and one more thing")  # (queued behind the turn of the plans)
+    answer(client, card, "Coder 2's plan")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert next(r for r in snap["runs"] if r["id"] == run_id)["plan"] is None
+    state = drawn(snap, run_id)
+    assert state["why"] == (
+        "the user picked Coder 2's plan, but its work was not started: a later message was sent "
+        "since - send the request again"
+    )
+    assert "The user picked Coder 2's plan, but its work was not started" in tool_result(
+        model.calls_of["Lead"][1], "c1"
+    )
+    wait_run(client, cid, later, timeout=60)
+    with client.app.state.runner._factory() as session:  # (no work turn of the plan)
+        assert not session.scalars(
+            select(Message).where(Message.content.startswith(APPROVED))
+        ).all()
+
+
+def test_the_candidates_koloni_opens_beside_are_told_to_write_a_plan(
+    plans_app, wait_run, project_dir
+):
+    client, model = plans_app(
+        {"Lead": [step(ways(2)), text("two"), *FILL], **writers()}, Judge(level)
+    )
+    cid, run_id = begin(client, project_dir, n=2)
+    card, _snap = card_of(client, cid)
+    task = str(model.calls_of["Coder 2"][0][1]["content"])
+    assert task.startswith("KOLONİ opened you as one more candidate for the Try it 2 ways step")
+    assert "write your own plan for the whole task - a plan only, changing nothing" in task
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
