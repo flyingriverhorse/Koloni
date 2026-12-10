@@ -78,6 +78,14 @@ test('parts left out where they are not on record (`seen` false): only what is k
   expect(parseDid(`${HEAD}read 0 files, wrote 0, ran 0 commands, 0 web.`)?.ran).toEqual({ count: 0, failed: 0 })
 })
 
+test('what it wrote and was let go after - a candidate not picked - is written, with how many are kept', () => {
+  const unpicked = parseDid(`${HEAD}read 2 files, wrote 2 ("a.py", "b.py"), none kept, ran 1 command, 0 web.`)
+  expect(unpicked?.wrote).toEqual({ count: 2, names: ['a.py', 'b.py'], more: 0, kept: 0 })
+  expect(unpicked?.ran).toEqual({ count: 1, failed: 0 })
+  expect(parseDid(`${HEAD}wrote 3 ("a.py", "b.py", "c.py"), 1 kept.`)?.wrote?.kept).toBe(1)
+  expect(parseDid(`${HEAD}wrote 1 ("a.py").`)?.wrote?.kept).toBeUndefined()
+})
+
 test.each([
   // The wordings the page met before it was read (no full stop; a made-up part), and future ones.
   `${HEAD}read 2 files, wrote 1 ("setup.md"), ran 0 commands`,

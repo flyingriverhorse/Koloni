@@ -35,7 +35,8 @@ export type DidLine = {
   /** "with the 2 agents it opened"; null for the agent alone. */
   under: string | null
   read: number | null
-  wrote: { count: number; names: string[]; more: number } | null
+  /** `kept`: where not all it wrote stand - a candidate not picked, a copy turned down: 0 of them or more. */
+  wrote: { count: number; names: string[]; more: number; kept?: number } | null
   ran: { count: number; failed: number } | null
   test: TestRun | null
   web: number | null
@@ -45,7 +46,10 @@ const QUOTED = String.raw`"(?:[^"\\]|\\.)*"`
 const HEAD = /^What it did(?: \((with the \d+ agents? it opened)\))?, from KOLONİ's record: /u
 // Each part in `did`'s order, each at most once; `y`: read where the last one ended.
 const READ = /read (\d+) files?/y
-const WROTE = new RegExp(String.raw`wrote (\d+)(?: \((${QUOTED}(?:, ${QUOTED})*)(?:, \+(\d+) more)?\))?`, 'y')
+const WROTE = new RegExp(
+  String.raw`wrote (\d+)(?: \((${QUOTED}(?:, ${QUOTED})*)(?:, \+(\d+) more)?\))?(?:, (none|\d+) kept)?`,
+  'y',
+)
 const RAN = /ran (\d+) commands?(?: \((\d+) failed\))?/y
 const PICKED = 'on the tests it picked'
 const PASSED = new RegExp(
@@ -110,6 +114,7 @@ const READERS: Reader[] = [
     const m = at(WROTE, text, from)
     if (!m) return null
     line.wrote = { count: Number(m[1]), names: names(m[2]), more: Number(m[3] ?? 0) }
+    if (m[4]) line.wrote.kept = m[4] === 'none' ? 0 : Number(m[4])
     return WROTE.lastIndex
   },
   (text, from, line) => {
