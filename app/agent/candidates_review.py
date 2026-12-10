@@ -13,7 +13,7 @@ as it starts). The verdict only demotes: a MERGE promotes nothing, removes no fl
 into no card - a pick with no card needs, besides `candidates.silent` or the Judge's `alone`, its
 candidate looked at and MERGE, or "No review: …" (`cleared`, in `card`'s one no-card decision).
 Anything else - a HOLD, no verdict read by the end gate's strict reader (`review_mixin.verdict_of`),
-a look that failed, timed out, was stopped, could not be opened (the role off, a CLI with tools of
+a look that failed, was stopped, could not be opened (the role off, a CLI with tools of
 its own, a limit), the work changed after the look (its digest, `candidates_judged._digest`) - is
 "not looked at", said on the card in KOLONİ's words, and a card. Both looked-at candidates held at
 Full auto: a card, unless an Evolve round is left - then nothing of the round goes in and the next
@@ -29,6 +29,8 @@ is, byte for byte, what was looked at and nothing else (`counted`), the look cou
 own review (`_recipe_reviewers`): the end gate does not look again - until anything there differs
 (`stale`). Any doubt: the end gate looks.
 
+shortcut: the look has no time limit of its own (as the end gate's: an agent's step limits and Stop
+end it); time it if a look is seen to hold a pick too long.
 shortcut: what the Reviewer cannot see - a file planted in its copy by a sibling's code is read as
 the candidate's own work (copies are sibling folders until candidates run kept apart); a candidate's
 code may answer the Reviewer's test run otherwise than the end gate's; the look reads the copy as it
@@ -116,8 +118,12 @@ ASK = (
 
 
 def looked(state: dict) -> dict[str, dict]:
-    """The looks of the part's round at work, by candidate (`state["looked"]`)."""
-    return state.get("looked", {}).get(judged.round_key(state), {})
+    """The looks of the part's round at work, by candidate (`state["looked"]`) - of its candidates
+    at work alone: after Ask for changes or a fix round the round's key comes again, and an earlier
+    pass's looks are not this one's (as the Judge's verdict is kept with its candidates)."""
+    here = {e["agent"] for e in recipe_run.at_work(state)}
+    held = state.get("looked", {}).get(judged.round_key(state), {})
+    return {agent: one for agent, one in held.items() if agent in here}
 
 
 def marked(state: dict, here: list[str], cands: list[Candidate]) -> list[Candidate]:
@@ -392,7 +398,8 @@ async def _look(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", state: dict, ag
     made, parts = _parts(changes, agent)
     diff, whole, left = proof.cut(parts, MAX_REVIEW_DIFF)
     reasons, code = review_mixin.looked_over(made, whole)
-    kept = {"digest": digest, "files": files}
+    # (Only a look at a change read whole may count as the recipe's review: `counted`.)
+    kept = {"digest": digest, "files": files if all(one.known for one in changes) else {}}
     if not code:
         small = review_mixin.SMALL.format(lines=reasons.lines, files=reasons.files)
         return {"none": small, **kept}

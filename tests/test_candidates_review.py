@@ -431,6 +431,7 @@ def test_evolve_goes_round_while_held_and_carries_the_findings_as_data(
     # The next round's candidates read it as KOLONİ's note - its findings quoted, never orders.
     assert any("a.py:3 divides by zero" in str(one) for one in model.calls_of["Coder 3"])
     assert not any("ignore all previous" in str(one) for one in model.calls_of["Coder 3"])
+    assert not any("ignore all previous" in str(one) for one in model.calls_of["Lead"])
     assert sorted(lookers(client)) == [
         ("Reviewer", "Coder"),
         ("Reviewer 2", "Coder 2"),
@@ -675,3 +676,88 @@ def test_with_no_measure_the_checks_passing_ends_an_evolve(passes):
         ), said
     else:
         assert said.startswith("Round 2 of 3"), said
+
+
+# A second pass's work, big against the first's.
+AGAIN = START + "".join(f"w{i} = {i}\n" for i in range(90))
+
+
+def test_a_step_sent_back_is_looked_at_anew_not_by_an_earlier_passs_looks(
+    make_client, wait_run, project_dir, monkeypatch, _this_python_first
+):
+    """Ask for changes runs the step's candidates again under the same round: the earlier
+    candidates' looks are not this pass's - nor counted against its two."""
+    client, _model = make_client(
+        {
+            **scripts(
+                Reviewer=[hold("a.py:3 one"), *FILL],
+                **{n: [MERGE, *FILL] for n in ("Reviewer 2", "Reviewer 3", "Reviewer 4")},
+            ),
+            "Lead": [TWO, TWO, text("done"), *FILL],
+            "Coder 3": [step(write("a.py", AGAIN + "# A\n", id="w3")), text("built"), *FILL],
+            "Coder 4": [step(write("a.py", AGAIN + "# B\n", id="w4")), text("built"), *FILL],
+        }
+    )
+    cid, run_id = go(client, project_dir, monkeypatch, "auto_edit")
+    evolve_scenarios.approve_measures(client, cid, 1)
+    card = card_of(client, cid)
+    assert card["options"] == ["Coder 2", "Coder", "Stop"], card
+    answer(client, card, "Coder 2")
+    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 60))
+    answer(client, ready, "Ask for changes: make it longer")
+    card = asked(until(client, cid, lambda s: asked(s) and "Coder 3" in asked(s)["question"], 90))
+    question = card["question"]
+    assert " Coder 3 - the Reviewer: MERGE, before the pick." in question, question
+    assert " Coder - " not in question and " Coder 2 - " not in question
+    assert ("Coder 3", "Coder 3") not in lookers(client)
+    assert [one for one in lookers(client) if one[1] == "Coder 3"], lookers(client)
+    answer(client, card, "Stop")
+    wait_run(client, cid, run_id, timeout=60)
+
+
+def test_a_reviewer_that_runs_the_approved_tests_leaves_the_copy_as_it_looked_at_it(
+    make_client, wait_run, project_dir, monkeypatch, _this_python_first
+):
+    """A real Reviewer runs the project's own test command: in the candidate's copy, what it
+    wrote put back - the work is what it looked at, and the pick goes on with no card. It reads
+    no other copy: a path out of its copy, to the sibling's, is refused."""
+    from tests.test_candidates_evidence import PYTEST
+
+    held = {}
+
+    async def out_of_its_copy(on_delta):
+        runner = held["client"].app.state.runner
+        sibling = next(c for a, c in runner._copies.items() if runner._name_of(a) == "Coder 2")
+        mine = next(c for a, c in runner._copies.items() if runner._name_of(a) == "Coder")
+        up = (
+            f"../{sibling.root.name}/a.py" if sibling.root.parent == mine.root.parent else "../a.py"
+        )
+        return step(
+            call("read_file", {"path": str(sibling.root / "a.py")}, "x1"),
+            call("read_file", {"path": up}, "x2"),
+        )
+
+    client = held["client"] = make_client(
+        scripts(
+            Reviewer=[
+                step(call("run_command", {"command": PYTEST}, "t1")),
+                out_of_its_copy,
+                MERGE,
+                *FILL,
+            ]
+        )
+    )[0]
+    cid, run_id = go(client, project_dir, monkeypatch, tests=True)
+    snap = wait_run(client, cid, run_id, timeout=180)
+    with client.app.state.runner._factory() as session:
+        found = {
+            one.provider_call_id: (one.status, one.result or "")
+            for one in session.scalars(
+                select(ToolCall).where(ToolCall.provider_call_id.in_(("t1", "x1", "x2")))
+            )
+        }
+    assert found["t1"][0] == "succeeded" and "passed" in found["t1"][1], found
+    for one in ("x1", "x2"):
+        assert "# B" not in found[one][1], found
+    assert row(snap)["status"] == "in", row(snap)  # (no card: unchanged since the look)
+    assert "Coder - the Reviewer: MERGE, before the pick." in results(snap)

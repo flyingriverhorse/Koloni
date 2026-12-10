@@ -310,7 +310,7 @@ with a flag, or out of the gate, is never looked at.
   card says what the Reviewer found, in quotes as its words: "Coder - the Reviewer held it: "a.py:3
   divides by zero"." Both held at Full auto: the card, which the Orchestrator answers - or, with an
   Evolve round left, nothing of the round goes in and the next round starts, the findings in its note.
-- **Not looked at** - the look failed, timed out or was stopped, its verdict could not be read, the
+- **Not looked at** - the look failed or was stopped, its verdict could not be read, the
   Reviewer could not be opened (its provider works with tools of its own, a limit), two looks were had,
   or the work changed after the look: the card says so, and nothing goes on with no card.
 - **No look at all**: "No review: the recipe reviews it in its next step", "No review: After a change
