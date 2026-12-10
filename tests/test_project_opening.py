@@ -10,7 +10,7 @@ import ntpath
 import subprocess
 import sys
 import uuid
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
@@ -285,3 +285,43 @@ def test_open_refuses_a_folder_and_what_is_no_plain_file_of_the_project(
 ):
     assert open_file(client, project, path).status_code in (400, 404)
     assert started == []
+
+
+# --- what the system could not do, and paths of every system's form ---------------------------
+
+
+def test_a_system_that_cannot_start_it_is_said_so_not_an_internal_error(
+    client, project, project_dir, monkeypatch
+):
+    def cannot(*args, **kwargs):
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(opening, "popen", cannot)
+    monkeypatch.setattr(opening, "startfile", cannot)
+    (project_dir / "a.pdf").write_bytes(b"%PDF-1.4")
+    for answer in (reveal(client, project, "a.pdf"), open_file(client, project, "a.pdf")):
+        assert answer.status_code == 409, answer.text
+        assert answer.json()["detail"].startswith("your system ")
+        assert "No such file or directory" in answer.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("path", "handed"),
+    [
+        (PureWindowsPath("C:\\Users\\me\\my project\\deck (2).pptx"), True),
+        (PureWindowsPath("D:\\work\\Rapor_İş.pdf"), True),  # (letters of any script)
+        (PureWindowsPath("\\\\server\\share\\deck.pptx"), False),  # a network share
+        (PureWindowsPath("C:\\work\\a,b\\deck.pptx"), False),  # a comma anywhere, the root's too
+        (PureWindowsPath("C:\\work\\a&b.pptx"), False),
+        (PureWindowsPath("C:\\work\\%TEMP%\\a.pdf"), False),
+        (PureWindowsPath("C:\\work\\-x\\a.pdf"), False),
+        (PureWindowsPath("work\\a.pdf"), False),  # not from a drive
+        (PurePosixPath("/home/me/project/deck.pptx"), True),
+        (PurePosixPath("/private/var/folders/x/deck.pptx"), True),
+        (PurePosixPath("/home/me/it's/deck.pptx"), False),
+        (PurePosixPath("/home/me/-rf/deck.pptx"), False),
+        (PurePosixPath("home/me/deck.pptx"), False),
+    ],
+)
+def test_only_a_path_from_a_drive_or_root_of_plain_characters_is_handed_on(path, handed):
+    assert opening.safe_path(path) is handed

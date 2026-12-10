@@ -27,8 +27,8 @@ export function FileButtons({
     setSaid(null)
     api.post(`/projects/${projectId}/${what}`, { path }).catch(error => setSaid(errorText(error)))
   }
-  // (Enter or Space on it is its own, not the tree's)
-  const own = (event: KeyboardEvent) => event.stopPropagation()
+  // (Enter or Space on it is its own, not the tree's; Esc and the arrows still reach the window and the tree)
+  const own = (event: KeyboardEvent) => (event.key === 'Enter' || event.key === ' ') && event.stopPropagation()
   const look = labelled ? 'view-run' : 'icon-btn'
   return (
     <span className="file-buttons">

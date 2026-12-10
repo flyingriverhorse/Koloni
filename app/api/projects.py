@@ -542,15 +542,16 @@ class ProjectPathIn(BaseModel):
 def reveal_file(project_id: str, body: ProjectPathIn, session: Session = Depends(get_session)):
     """The system's file manager on a file of the project, the file selected (Linux: its
     folder). 400 / 404 as the Workspace refuses to read it, or where its path holds what is not
-    handed to the system."""
-    opening.reveal(_answer(opening.located, _root(session, project_id), body.path))
+    handed to the system; 409 where the system could not start its file manager."""
+    _answer(opening.reveal, _answer(opening.located, _root(session, project_id), body.path))
 
 
 @router.post("/{project_id}/open-file", status_code=204, dependencies=[Depends(require_own_origin)])
 def open_file(project_id: str, body: ProjectPathIn, session: Session = Depends(get_session)):
     """A document of the project opened with the system's own program: only a plain file whose
-    last suffix is on `opening.OPENED` - a program, a script or a macro file never (400)."""
-    opening.open_document(_answer(opening.document, _root(session, project_id), body.path))
+    last suffix is on `opening.OPENED` - a program, a script or a macro file never (400); 409
+    where the system has no program for it."""
+    _answer(opening.open_document, _answer(opening.document, _root(session, project_id), body.path))
 
 
 # The teams' shared folder, on the canvas; a file of it taken into the project

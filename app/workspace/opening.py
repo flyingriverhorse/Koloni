@@ -71,6 +71,12 @@ def safe(parts) -> bool:
     return all(SAFE_PART.fullmatch(part) and not part.startswith("-") for part in parts)
 
 
+def safe_path(path: PurePath) -> bool:
+    """Whether a whole path may be handed to the system: from a drive or `/` (no network share),
+    every part `safe`."""
+    return bool(ANCHOR.fullmatch(path.anchor)) and safe(path.parts[1:])
+
+
 def located(root_path: str, rel: str) -> Path:
     """A file or folder of the project by its path in it, as it really is: refused (`Refused`)
     as the Workspace window refuses to read it, where it is not there, and where its path holds
@@ -85,7 +91,7 @@ def located(root_path: str, rel: str) -> Path:
         raise Refused(404, "no such file") from None
     if real == root or not real.is_relative_to(root):
         raise Refused(404, "not in the project")
-    if not ANCHOR.fullmatch(real.anchor) or not safe(real.parts[1:]):
+    if not safe_path(real):
         raise Refused(400, CANNOT)
     if real.is_file() and has_other_names(real):  # (as the window: another name may be anywhere)
         raise Refused(404, "not shown")
@@ -122,8 +128,14 @@ def open_command(path: PurePath, platform: str) -> list[str] | None:
 
 
 def start(command: list[str]) -> None:
-    """Started and let go: nothing read from it, nothing waited for."""
-    popen(command, stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)  # noqa: S603 (a list built here, of a vetted path)
+    """Started and let go: nothing read from it, nothing waited for. Refused (409) where the
+    system cannot start it (no xdg-open, say)."""
+    try:
+        popen(command, stdin=DEVNULL, stdout=DEVNULL, stderr=DEVNULL)  # noqa: S603 (a list built here, of a vetted path)
+    except OSError as exc:
+        raise Refused(
+            409, f"your system could not start {command[0]}: {exc.strerror or exc}"
+        ) from None
 
 
 def reveal(path: Path, platform: str | None = None) -> None:
@@ -131,8 +143,15 @@ def reveal(path: Path, platform: str | None = None) -> None:
 
 
 def open_document(path: Path, platform: str | None = None) -> None:
+    """Opened with its suffix's own program; refused (409) where the system has none for it."""
     command = open_command(path, platform or sys.platform)
     if command is not None:
-        start(command)
-    elif startfile is not None:
+        return start(command)
+    if startfile is None:
+        raise Refused(409, "your system has no way to open it here")
+    try:
         startfile(str(path))  # (a document, by `document`: its suffix's own program)
+    except OSError as exc:
+        raise Refused(
+            409, f"your system has no program to open it: {exc.strerror or exc}"
+        ) from None

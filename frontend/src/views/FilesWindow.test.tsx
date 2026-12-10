@@ -1421,3 +1421,16 @@ test('a branch looked at has no Show in folder: its files are git’s, not on di
   expect(await screen.findByText('1')).toHaveClass('diff-no')
   expect(screen.queryByRole('button', { name: /in its folder$/ })).toBeNull()
 })
+
+test('Esc on a button of a row still closes the Workspace; Enter on it is the button’s, not the row’s', async () => {
+  const onClose = vi.fn()
+  panel({ onClose })
+  const row = await within(treeOf()).findByRole('treeitem', { name: 'hello.py' })
+  const show = within(row).getByRole('button', { name: 'Show hello.py in its folder' })
+  show.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'hello.py' }])
+  expect(screen.queryByRole('tab', { name: 'hello.py' })).toBeNull()
+  await userEvent.keyboard('{Escape}')
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
