@@ -37,14 +37,15 @@ way, and where that ends.
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
   read outside, Check what I said first, the Orchestrator's answer for you on a card and the
   candidates' Judge read an answer only where it is the JSON object alone: one an answer
-  quotes - planted in a path, a command or a diff - is no verdict. A full path you type in a message
-  is your word: that file's folder is read in that chat with no card and no judge (never your home,
+  quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own
+  page, in a chat with a project folder, is your word: that file's folder is read in that chat with
+  no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
   a drive's root, APPDATA or a credential folder - [which](../use/permissions.md#a-read-outside-the-project)).
 - Since 0.1.12, at Full auto a step's candidate can go on with no card on the Judge's two readings
   and, in a recipe, the Reviewer's MERGE before the pick: both are models reading the candidates' own
-  text - a net, not a wall ([Candidates](../use/candidates.md#what-happens)). With Plan first on, the
-  agents of a `/candidates` turn may only read; the Orchestrator and a team's lead may also open, watch
-  and stop agents.
+  text - a net, not a wall ([Candidates](../use/candidates.md#what-happens)). With Plan first on, a
+  `/candidates` turn's candidates may only read; every other agent of that turn - the Orchestrator, a
+  led team's lead and the agents they open - may also open, watch and stop agents.
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.
 

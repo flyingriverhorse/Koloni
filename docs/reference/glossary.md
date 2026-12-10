@@ -46,7 +46,7 @@ KOLONİ's own words, as they appear on screen.
   command**, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
   and the best of the rest is kept - at Full auto with no card only where its score is the highest and
   nothing flags it, or the **Judge** put it first in both orders having been shown all of their work
-  (and the Reviewer's look before the pick let it go), else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
+  (and the Reviewer passed it (MERGE) before the pick), else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
   (**+ Evolve**) is Candidates round after round; with no measure command the Judge scores its rounds,
   the work kept read again beside each ([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). In a
   recipe's step KOLONİ's Reviewer looks at the one it would pick, before the pick. Drawn left of the
