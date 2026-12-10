@@ -93,6 +93,13 @@ test('the user’s (5 Nov): an agent’s node is three lines - name and model, i
   expect(lines()[0]).toBe('Coder 3 · Copilot · auto → gpt-6-luna')
 })
 
+test('whose word picked it, cut short on a narrow card, is whole under the pointer', () => {
+  draw(<AgentNode {...props('agent:kid', { ...coder, picked: "picked by KOLONİ, on the Judge's word" })} />)
+  const line = "picked by KOLONİ, on the Judge's word · 3 tools · 2 commands · 1 file"
+  expect(lines()[2]).toBe(line)
+  expect(screen.getByTitle(line)).toHaveClass('node-meta')
+})
+
 test('the user’s (21 Nov): an agent’s node opens its window from an icon at its head’s right - one action, by pointer or keyboard', async () => {
   useApp.setState({ agentWindowId: null })
   const picked = vi.fn()
