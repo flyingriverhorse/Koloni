@@ -6540,9 +6540,11 @@ class AgentRunner(
             )
 
     @staticmethod
-    def _where(team: str, state: dict, cli: bool = False) -> str:
+    def _where(
+        team: str, state: dict, cli: bool = False, runner: "AgentRunner | None" = None
+    ) -> str:
         """Where a row's recipe is, as its opener is told - `cli`: one a CLI runs, which opens a
-        branch's next steps itself (`_spawn_on`)."""
+        branch's next steps itself (`_spawn_on`); `runner`: a step's cost as its card says it."""
         if state["status"] != recipe_run.RUNNING:
             why = f" ({recipe_run.told(state['why'])})" if state.get("why") else ""
             return f"the {state['recipe']} recipe of {team} is {state['status']}{why}"
@@ -6578,7 +6580,7 @@ class AgentRunner(
                 if s.who.models == "same"
                 else ". The recipe gives each its model: leave provider, model and tier out"
             )
-            + f". {candidates_review.cost(s, graph)[:-1]}"
+            + f". {candidates_review.at_start(runner, state, s)[:-1]}"
             for s in recipe_run.steps_of(graph, at)
             if isinstance(s.who, WhoCandidates)
         )
@@ -6652,7 +6654,7 @@ class AgentRunner(
                 continue
             narrowed = True
             allowed |= recipe_run.allowed(state)
-            said.append(self._where(team.name, state, _cli(ctx)))
+            said.append(self._where(team.name, state, _cli(ctx), self))
         if leads:
             said.append(LEADS_RUN.format(leads=", ".join(leads)))
         return door._replace(step=(frozenset(allowed), "; ".join(said))) if narrowed else door
@@ -6867,7 +6869,7 @@ class AgentRunner(
         with self._factory() as session:
             where = next(
                 (
-                    self._where(team.name, state)
+                    self._where(team.name, state, runner=self)
                     for row, team in self._runs(session, ctx)
                     if (state := self._live_state(row, ctx.run_id))
                     and state["status"] == recipe_run.RUNNING
@@ -7547,7 +7549,7 @@ class AgentRunner(
             )
             opener = self._ctxs.get(child.parent_id or "")
             out[:] = [
-                f"\n\n{self._where(team.name, state, bool(opener and _cli(opener)))}. "
+                f"\n\n{self._where(team.name, state, bool(opener and _cli(opener)), self)}. "
                 f"{said}".rstrip(),
                 ask,
             ]

@@ -154,6 +154,13 @@ def cost(step: RecipeStep, graph: RecipeGraph, why: str | None = None) -> str:
     )
 
 
+def at_start(runner: "AgentRunner | None", state: dict, step: RecipeStep) -> str:
+    """`cost` as the step's start tells it to its opener - the card's own words (`step_why`);
+    with no runner (a test reading the drawing alone), the recipe's: a look counted."""
+    why = step_why(runner, state["run_id"], state, step) if runner is not None else None
+    return cost(step, recipe_run.graph_of(state), why)
+
+
 def looked(state: dict) -> dict[str, dict]:
     """The looks of the part's round at work, by candidate (`state["looked"]`) - of its candidates
     at work alone: after Ask for changes or a fix round the round's key comes again, and an earlier

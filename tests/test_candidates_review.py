@@ -168,7 +168,11 @@ def test_only_the_provisional_first_is_looked_at_in_its_own_copy(
     assert (
         f"Review before the pick, of Coder's work: Reviewer ({SIGN}) - MERGE, no findings" in rows
     )
-    assert "At most, each time the recipe comes to it: 2 agent runs" in told
+    # (A look due: the step's start and the card both count it, a recipe's words.)
+    cost = (
+        "At most, each time the recipe comes to it: 2 agent runs (2 candidates × 1 round), 2 Judge"
+    )
+    assert told.count(f"{cost} requests, 2 Reviewer looks") >= 2, told
     assert drawn_looks(snap) == [("Coder", "build 0", ("Reviewer",), "MERGE", None, False)]
 
 
@@ -562,8 +566,8 @@ def test_no_review_under_tests_only_or_for_a_small_change_and_it_is_said(
     snap = wait_run(client, cid, run_id, timeout=120)
     assert row(snap)["status"] == "in", row(snap)  # (no card: no look was due)
     assert said in results(snap), results(snap)
-    told = results(snap)  # (Tests only: no look is due, and the card's cost line counts none)
-    assert small or "2 Judge requests and each of the project's test lines" in told, told
+    told = results(snap)  # (Tests only: no look is due - the card and the step's start count none)
+    assert small or "Judge requests and each" in told and "Reviewer looks" not in told, told
     assert lookers(client) == []
 
 
