@@ -88,9 +88,23 @@ test('six roles are named, then “+N more” shows the rest in place', async ()
   const line = await screen.findByText(/Agents run on their roles’ models/)
   expect(line).toHaveTextContent('Scout → gpt-6.1-sol · +2 more')
   expect(line).not.toHaveTextContent('Judge')
-  await userEvent.click(screen.getByRole('button', { name: '+2 more' }))
-  expect(line).toHaveTextContent('Scout → gpt-6.1-sol · Judge → gpt-6.1-sol · Docs → gpt-6.1-sol')
-  expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument()
+  const more = screen.getByRole('button', { name: '+2 more' })
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  await userEvent.click(more)
+  expect(line).toHaveTextContent('Scout → gpt-6.1-sol · Judge → gpt-6.1-sol · Docs → gpt-6.1-sol · fewer')
+  // (The same button, still focused: the keyboard's place is kept.)
+  expect(more).toHaveFocus()
+  expect(more).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.click(more)
+  expect(line).not.toHaveTextContent('Judge')
+})
+
+test('a role on the chat’s model where none is named still says why it cannot run', async () => {
+  const why = 'Codex cannot be opened here now'
+  // (Codex named no model: its own default, not known here.)
+  const own = { ...codex, models: [] }
+  await opened([row('Coder', 'default', null, { cannot_run: why })], { providers: [own], modelId: null })
+  expect(await screen.findByText(/^Coder → can’t run:/)).toHaveTextContent(`Coder → can’t run: ${why}`)
 })
 
 test('a role that cannot run says the short form of why, the whole in its title', async () => {

@@ -263,7 +263,7 @@ test('the chat’s model button says the model fusion picked for the chat’s la
   expect(button).toHaveAccessibleName('Model: Copilot · fusion, last picked gpt-6-luna')
   expect(button).toHaveAttribute(
     'title',
-    `Copilot · fusion: the model this conversation's agents use. Its last turn ran on gpt-6-luna: ${why}`,
+    `Copilot · fusion: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models. Its last turn ran on gpt-6-luna: ${why}`,
   )
   // (The latest turn's Lead ran elsewhere - its role's own model, say: no pick of an older turn's is shown for it.)
   turns([lead('r1', 'gpt-6-luna', 'fusion', why), agent('r2', 'completed', { provider_name: 'Local' })])
@@ -275,7 +275,7 @@ test('the chat’s model button says the model fusion picked for the chat’s la
   expect(button).toHaveTextContent(/^fusion → gpt-7 · Copilot$/)
   expect(button).toHaveAttribute(
     'title',
-    "Copilot · fusion: the model this conversation's agents use. Its last turn ran on gpt-7.",
+    "Copilot · fusion: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models. Its last turn ran on gpt-7.",
   )
   // (A pick of auto's is not fusion's: the chat moved on from it.)
   turns([lead('r2', 'gpt-6-luna', 'fusion', why)])

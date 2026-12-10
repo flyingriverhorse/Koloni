@@ -18,7 +18,7 @@ function said(row: RoleModel, picked: string): { text: string; why: string | nul
   const chat = onChat(row)
   const model = chat ? (picked ? modelName(picked) : 'the chat’s model') : ownOf(row)
   // (A pick not saved yet: what would stop it there is not known before it is saved.)
-  const why = chat && row.model_id !== picked ? null : row.cannot_run
+  const why = chat && (row.model_id ?? '') !== picked ? null : row.cannot_run
   if (!why) return { text: `${titleOf(row.role)} → ${model}`, why: null }
   const short = why.length > SHORT ? `${why.slice(0, SHORT).trimEnd()}…` : why
   return { text: `${titleOf(row.role)} → can’t run: ${short}`, why }
@@ -72,11 +72,12 @@ export function RoleModelsLine({
               </span>
             )
           })}
-          {agents.length > shown.length && (
+          {agents.length > SHOWN && (
             <>
               {' · '}
-              <button type="button" className="link-btn" onClick={() => setAll(true)}>
-                +{agents.length - shown.length} more
+              {/* (Kept where it is either way, so the keyboard's place is not lost.) */}
+              <button type="button" className="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
+                {all ? 'fewer' : `+${agents.length - SHOWN} more`}
               </button>
             </>
           )}

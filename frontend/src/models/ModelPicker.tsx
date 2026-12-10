@@ -136,10 +136,13 @@ function usePicked(provider: string | undefined, routing: string | null): Picked
 
 /**
  * The button's name and tooltip: what the chat uses (`nowOf`) - and, apart, what Copilot's routing picked for its last turn
- * and why (`usePicked`): that model is not what its agents use.
+ * and why (`usePicked`): that model is not what its agents use. The chat's model is the Orchestrator's, not its agents'.
  */
 function buttonWords(label: string, leadAuto: boolean, picked: Picked | null) {
-  const use = `${label}: the model this conversation's agents use${leadAuto ? '; the Orchestrator’s is chosen for each message by how hard it is' : ''}`
+  const lead = leadAuto
+    ? 'the Orchestrator’s is chosen for each message by how hard it is'
+    : 'the Orchestrator runs on it'
+  const use = `${label}: this conversation's model - ${lead}; agents run on their roles’ models`
   if (!picked) return { name: `Model: ${label}`, title: use }
   const ran = `Its last turn ran on ${picked.model}${picked.why ? `: ${picked.why}` : '.'}`
   return { name: `Model: ${label}, last picked ${picked.model}`, title: `${use}. ${ran}` }
@@ -244,7 +247,7 @@ function RoutingField({
   )
 }
 
-/** Which model this conversation's agents use, unless their role has its own. */
+/** This conversation's model: the Orchestrator's (unless its role has its own, or automatic); agents run on their roles'. */
 export function ModelPicker({
   providers,
   providerId,
