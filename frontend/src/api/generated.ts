@@ -3852,7 +3852,8 @@ export interface paths {
         /**
          * Open File
          * @description A document of the project opened with the system's own program: only a plain file whose
-         *     last suffix is on `opening.OPENED` - a program, a script or a macro file never (400).
+         *     last suffix is on `opening.OPENED` - a program, a script or a macro file never (400); 409
+         *     where the system has no program for it.
          */
         post: operations["open_file_api_projects__project_id__open_file_post"];
         delete?: never;
@@ -3984,7 +3985,7 @@ export interface paths {
          * Reveal File
          * @description The system's file manager on a file of the project, the file selected (Linux: its
          *     folder). 400 / 404 as the Workspace refuses to read it, or where its path holds what is not
-         *     handed to the system.
+         *     handed to the system; 409 where the system could not start its file manager.
          */
         post: operations["reveal_file_api_projects__project_id__reveal_post"];
         delete?: never;
