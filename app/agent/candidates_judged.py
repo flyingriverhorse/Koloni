@@ -56,6 +56,7 @@ from typing import TYPE_CHECKING
 
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.agent.stronger_mixin import typed_of
+from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project
 from app.teams import candidates, candidates_judge, evolve, recipe_run
@@ -321,8 +322,16 @@ def remember(runner: "AgentRunner", run_id: str, state: dict, here: list[str]) -
         return
     seed = next((runner._seeded[one][1] for one in here if one in runner._seeded), None)
     bases = runner.__dict__.setdefault("_evolve_base", {}).setdefault(run_id, {})
-    if seed is not None and (bases.get(state["at"]) or {}).get("seed") is not seed:
-        bases[state["at"]] = {"seed": seed, "texts": _texts(runner, run_id, seed)}
+    if seed is None:  # (none known now: no stale one stands for it)
+        bases.pop(base_key(state), None)
+    elif (bases.get(base_key(state)) or {}).get("seed") is not seed:
+        bases[base_key(state)] = {"seed": seed, "texts": _texts(runner, run_id, seed)}
+
+
+def base_key(state: dict) -> tuple:
+    """Whose base it is: the part, and the row - by the first agent it opened (two teams of one
+    turn may run a part of the same id)."""
+    return state["at"], next(iter(state.get("agents") or ()), None)
 
 
 def _texts(runner: "AgentRunner", run_id: str, seed: dict) -> dict[str, bytes]:
@@ -371,15 +380,16 @@ def changes_of(
     measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
     held = runner._candidates_round(child)
     state = held[0] if held else {"at": None}
-    base = runner.__dict__.get("_evolve_base", {}).get(child.run_id, {}).get(state["at"])
+    base = runner.__dict__.get("_evolve_base", {}).get(child.run_id, {}).get(base_key(state))
     if base is None or not state.get("kept_best", {}).get(state["at"]):
         return changes, measured, None
-    since = base["seed"]
-    return (
-        changes,
-        measured,
-        runner._changes_of(child.run_id, copy, since, copy.moved_since(since), base["texts"]),
-    )
+    seed = base["seed"]
+    since = runner._changes_of(child.run_id, copy, seed, copy.moved_since(seed), base["texts"])
+    # (A test file the step began with that is gone - deleted, moved, renamed - since: its tests
+    # may live on under another name, which would read as the candidates' own: the round's start.)
+    if any(one.existed and one.gone and is_test(one.path) for one in since):
+        return changes, measured, None
+    return changes, measured, since
 
 
 def forget(runner: "AgentRunner", run_id: str) -> None:
@@ -589,7 +599,7 @@ def _scoring(runner: "AgentRunner", state: dict, found: tuple[str, ...]) -> tupl
     if not top:
         return None, None
     row = _base(state.get("scores", {}).get(top["agent"]) or {})
-    base = runner.__dict__.get("_evolve_base", {}).get(found[0], {}).get(state["at"])
+    base = runner.__dict__.get("_evolve_base", {}).get(found[0], {}).get(base_key(state))
     return (top["agent"], candidates.said(row.get("evidence"))), base
 
 

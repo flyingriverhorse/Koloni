@@ -110,12 +110,15 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    name up by a string (no `globals()`, `getattr`, `vars`, `eval`, `sys.modules`,
    `request.getfixturevalue`, `__dict__` …). A bracketed import over several lines, a relative one,
    `import shop, os`, or a name added to an import inside `if TYPE_CHECKING:` or `try:` stays a flag.
-   In an Evolve, "there at the start" means at the start of the **step**: a test file an earlier
-   round wrote (and the work kept brought) is the candidates' own - a later round may change it, and
-   its line counts it among *new tests*; a test file the project had is read against what it held
-   when the step began, in every round - so a later round cannot hide what the work kept did to it.
-   Where KOLONİ does not know the step's start (after a server restart), every test file there at
-   the round's start counts as old, as in a step of one round.
+   In an Evolve, "there at the start" means at the start of the **step**: a test file that was not
+   in the recipe's copy when the step began - one an earlier round wrote and the work kept brought,
+   or one another agent of the turn wrote there between rounds - is the candidates' own: a later
+   round may change it, and its line counts it among *new tests*; a test file the project had is
+   read against what it held when the step began, in every round - so a later round cannot hide
+   what the work kept did to it. Where KOLONİ does not know the step's start (after a server
+   restart), or a test file the step began with is gone since (deleted, moved or renamed - its
+   tests may live on under another name), every test file there at the round's start counts as
+   old, as in a step of one round.
    Changing, removing, reordering, skipping, decorating or redefining a test that was there is
    *changed a test file* - so is a test put between or before the old ones, and anything else added
    to that file: a helper function, a fixture, an assignment, `del`, `pytestmark`, any other change

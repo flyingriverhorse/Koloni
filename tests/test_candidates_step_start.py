@@ -97,11 +97,22 @@ def test_a_module_an_earlier_round_wrote_is_still_one_the_candidates_wrote():
     assert flags([now], since) == ("changed a test file",)
 
 
-def test_a_file_as_it_was_at_the_steps_start_is_not_changed():
-    """Round 2 put the old file back as it was (round 1 had appended to it): nothing of it changed
-    since the step's start - its removed test is still "deleted a test", read from the lines."""
+def test_a_file_not_found_in_the_change_since_the_steps_start_is_old_as_at_the_rounds():
+    """Round 2 put the old file back as it was (round 1 had appended to it): the change since the
+    step's start does not name it - not read as unchanged (security review B1): as at the
+    round's start, a change - fail closed."""
     now = Change("test_a.py", True, False, TESTS + NEW, TESTS)
-    assert flags([now], []) == ("deleted a test",)
+    assert flags([now], []) == ("deleted a test", "changed a test file")
+
+
+@pytest.mark.parametrize("spelled", ["Tests/Test_A.py", "tests\\test_a.py"])
+def test_an_old_file_spelled_otherwise_in_one_of_the_two_changes_is_still_old(spelled):
+    """The round's change and the step's name a file two ways (case on Windows, a backslash):
+    matched as the copies match paths (`copies._key`), else old as at the round's start - never
+    "written by a round"."""
+    now = Change(spelled, True, False, TESTS, WEAKER)
+    since = [Change("tests/test_a.py", True, False, TESTS, WEAKER)]
+    assert flags([now], since) == ("changed a test file",)
 
 
 def test_an_old_test_file_the_work_kept_deleted_and_a_later_round_wrote_again_is_read_as_old():
@@ -113,8 +124,9 @@ def test_an_old_test_file_the_work_kept_deleted_and_a_later_round_wrote_again_is
     assert flags([now], since) == ("changed a test file",)
     found = candidates.evidence_of([now], [], {}, since=since)
     assert found["test_files"] == {"new": 0, "changed": 1, "deleted": 0}
-    # Written again as it was: nothing of it changed since the step's start.
-    assert flags([Change("test_a.py", False, False, None, TESTS)], []) == ()
+    # Written again as it was: not named since the step's start - old, read as at the round's
+    # start, where it was not there: a change (fail closed).
+    assert flags([Change("test_a.py", False, False, None, TESTS)], []) == ("changed a test file",)
 
 
 def test_a_test_file_the_step_started_with_that_was_not_read_then_is_changed():
@@ -209,3 +221,129 @@ def test_a_measured_evolve_picks_with_no_card_where_round_2_changed_round_1s_tes
     found = evidence(client, cid)
     assert found["Coder 3"]["flags"] == [] and found["Coder 4"]["flags"] == [], found
     assert not [one for one in snap["questions"] if "Which candidate" in one["question"]], snap
+
+
+# --- where the step's start is read (`candidates_judged.changes_of`, `remember`) -----------------
+
+
+class _Copy:
+    def moved_since(self, _seed):
+        return ["moved"]
+
+
+def stand_in(since: list[Change], agents=("a1",), kept=True):
+    """A runner whose round change is empty and whose change since the step's start is `since`;
+    its row's base kept under its part and first agent."""
+    from types import SimpleNamespace
+
+    from app.agent import candidates_judged
+
+    class Session:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    seed = {"test_a.py": "d"}
+    state = {
+        "at": "build",
+        "agents": list(agents),
+        "kept_best": {"build": {"a": 1}} if kept else {},
+    }
+    runner = SimpleNamespace(
+        _changes_of=lambda _r, _c, at, _m, _t=None: since if at is seed else [],
+        _factory=Session,
+        _project=lambda _s, _c: None,
+        _candidates_round=lambda _c: (state, "build 2"),
+    )
+    runner._evolve_base = {"r": {("build", "a1"): {"seed": seed, "texts": {}}}}
+    return runner, state, candidates_judged
+
+
+def since_of(since, **more):
+    from types import SimpleNamespace
+
+    runner, _state, judged = stand_in(since, **more)
+    return judged.changes_of(runner, SimpleNamespace(run_id="r", cid="c"), _Copy(), {}, [])[2]
+
+
+def test_a_test_file_the_step_began_with_gone_since_puts_the_whole_round_on_its_own_start():
+    """Security review B1: round 1 MOVES test_a.py to tests/unit/test_a.py (a card: "deleted a
+    test", picked); round 2 guts the moved test - the new path was not there at the step's start,
+    so it read as the candidates' own. Any test file of the step's start gone since: no step's
+    start for the round (`since` None) - every test file there at the round's start is old."""
+    moved = [
+        Change("test_a.py", True, True, TESTS, None),
+        Change("tests/unit/test_a.py", False, False, None, WEAKER),
+    ]
+    assert since_of(moved) is None
+    now = Change("tests/unit/test_a.py", True, False, TESTS, WEAKER)
+    assert flags([now], since_of(moved)) == ("changed a test file",)
+    # (a code file gone is no test file: the step's start stands)
+    kept = [Change("a_old.py", True, True, "x = 1\n", None), *moved[1:]]
+    assert since_of(kept) == kept
+
+
+def test_the_base_is_the_rows_and_only_after_work_was_kept():
+    since = [Change("test_g.py", False, False, None, OWN_TESTS)]
+    assert since_of(since) == since
+    assert since_of(since, agents=("b1",)) is None  # (another team's row at a part of that id)
+    assert since_of(since, kept=False) is None  # (round 1, or after Ask for changes)
+
+
+def test_remember_lets_a_stale_base_go_where_no_seed_is_known():
+    from tests.test_evolve_judged import evolve_state
+
+    runner, _state, judged = stand_in([])
+    state = evolve_state(scores={"a1": None})
+    runner._seeded, key = {}, judged.base_key(state)
+    runner._evolve_base = {"r": {key: {"seed": {}, "texts": {}}}}
+    judged.remember(runner, "r", state, ["a1"])
+    assert key not in runner._evolve_base["r"]
+
+
+def test_a_test_moved_in_round_1_and_gutted_in_round_2_is_flagged_through_the_runner(
+    make_client, wait_run, project_dir
+):
+    """Security review B1, through the runner (below Full auto, a measured Evolve): round 1's
+    Coder moves test_a.py to tests/unit/test_a.py ("deleted a test": a card, picked); round 2's
+    Coder 3 guts the moved test. Flagged "changed a test file", as before the step's start was
+    read: the round's start stands for the step's."""
+    from tests.test_evolve_judged import asked_when, ready_and_take_in
+    from tests.test_recipe_run_scenarios import answer
+    from tests.test_spawn import call
+
+    move = call(
+        "run_command",
+        {
+            "command": "python -c \"import os; os.makedirs('tests/unit'); "
+            "os.replace('test_a.py', 'tests/unit/test_a.py')\""
+        },
+        "mv",
+    )
+    client, _model = make_client(
+        {
+            "Lead": [TWO, TWO, text("done"), *FILL],
+            "Coder": [step(write("a.py", a_py("x" * 20), id="a1"), move), text("built"), *FILL],
+            "Coder 2": coder(a_py("y" * 5), None, 2),
+            "Coder 3": [
+                step(
+                    write("a.py", a_py("z" * 30), id="a3"),
+                    write("tests/unit/test_a.py", WEAKER, id="g3"),
+                ),
+                text("built"),
+                *FILL,
+            ],
+            "Coder 4": coder(a_py("w" * 2), None, 4),
+        }
+    )
+    cid, run_id = started(client, project_dir, "auto_edit", drawn_=rounds(most=1), test=WHOLE)
+    card = asked_when(client, cid, "Which candidate's work goes on?", 240)
+    assert "deleted a test" in card["question"], card["question"]
+    answer(client, card, "Coder")
+    card = asked_when(client, cid, "Coder 4", 240)
+    found = evidence(client, cid)
+    assert "changed a test file" in found["Coder 3"]["flags"], found["Coder 3"]
+    answer(client, card, "Coder 4")
+    ready_and_take_in(client, cid, run_id, wait_run)

@@ -97,7 +97,7 @@ from typing import NamedTuple, TypedDict
 from app.checked.proof import NO_TESTS, is_test, kind_of
 from app.judge import injection
 from app.teams.recipe_run import JUDGE
-from app.workspace import secret_in_project, unified_diff
+from app.workspace import copies, secret_in_project, unified_diff
 
 # The flags, in KOLONİ's own words: facts of the change, said beside the candidate.
 DELETED_TEST = "deleted a test"
@@ -395,17 +395,22 @@ def _test_changed(change: Change, made: frozenset[str], since: list[Change] | No
     (`_only_added`; `made`: `_made` of all the candidate's changes). The one decision:
     `flags_of` and `evidence_of`'s `test_files` read it.
     "The start" is the STEP's: in an Evolve round after work was kept, `since` is the candidate's
-    change since the step's start (`candidates_judged.changes_of`). A test file not there then was
-    written by an earlier round of the step - the candidates' own, no old one: never this flag
-    (counted among new tests); one that was is read against its text then, with every module
-    changed since then as written (`made`) - so a round cannot launder a change the work kept made
-    to it. None: the step's start not known (one round, the first, a restart, a row from before
-    it) - every test file there at the round's start is old, as ever."""
+    change since the step's start (`candidates_judged.changes_of`). A test file not in the
+    recipe's copy then - written by an earlier round, or by another agent of the turn there
+    between rounds - is no old one: never this flag (counted among new tests); one that was is
+    read against its text then, with every module changed since then as written (`made`) - so a
+    round cannot launder a change the work kept made to it. One `since` does not name (matched as
+    the copies match paths, `copies._key`) is old, read as at the round's start. None: the step's
+    start not known (one round, the first, a restart, a row from before it) or a test file it
+    began with gone since (moved: `changes_of`) - every test file there at the round's start is
+    old, as ever."""
     if since is not None:
-        then = next((one for one in since if one.path == change.path), None)
-        if then is None or not then.existed:
-            return False  # (as it was at the step's start, or written by a round of the step)
-        change, made = then, made | _made(since)
+        key = copies._key(change.path.replace("\\", "/"))
+        then = next((one for one in since if copies._key(one.path.replace("\\", "/")) == key), None)
+        if then is not None and not then.existed:
+            return False  # (written by a round of the step: the candidates' own)
+        # (not found - as at the step's start, or another spelling -: old, read as at the round's)
+        change, made = then or change, made | _made(since)
     return not (
         change.path.casefold().endswith(".py")
         and change.before is not None
