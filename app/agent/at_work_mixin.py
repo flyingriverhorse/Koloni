@@ -37,6 +37,7 @@ from app.agent.words import (
     STOP_ASKED,
     STOP_DONE,
     STOP_FINISHED,
+    STOP_KOLONIS,
     STOP_NONE,
     STOP_NOT_SPAWNED,
     STOP_NOT_YOURS,
@@ -476,7 +477,16 @@ class AtWorkMixin:
         if by is not None and not (
             mine and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
         ):
-            return STOP_NOT_YOURS.format(name=agent.name)
+            # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
+            kolonis = agent_id in self._in_recipe or (
+                call is not None and call.provider_call_id.startswith(PROOF_CALL)
+            )
+            ours = kolonis and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
+            if not ours:
+                return STOP_NOT_YOURS.format(name=agent.name)
+            return (STOP_FINISHED if agent.status in AGENT_TERMINAL else STOP_KOLONIS).format(
+                name=agent.name
+            )
         work = self._own_work.get(agent_id)
         if agent.status in AGENT_TERMINAL or (
             work is not None and (work.done() or work.cancelling())
@@ -1354,10 +1364,10 @@ class AtWorkMixin:
             state["status"], state["why"] = (
                 (
                     recipe_run.READY,
-                    (f"finished by you at its {at} step: what was found so far is left to you"),
+                    recipe_run.FINISHED_BY_YOU.format(at=at),
                 )
                 if finish
-                else (recipe_run.STOPPED, "Stopped by you")
+                else (recipe_run.STOPPED, recipe_run.BY_YOU)
             )
             stopping.extend(state["agents"])
             why[0] = None

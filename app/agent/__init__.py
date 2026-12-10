@@ -6544,7 +6544,7 @@ class AgentRunner(
         """Where a row's recipe is, as its opener is told - `cli`: one a CLI runs, which opens a
         branch's next steps itself (`_spawn_on`)."""
         if state["status"] != recipe_run.RUNNING:
-            why = f" ({state['why']})" if state.get("why") else ""
+            why = f" ({recipe_run.told(state['why'])})" if state.get("why") else ""
             return f"the {state['recipe']} recipe of {team} is {state['status']}{why}"
         graph, at = recipe_run.graph_of(state), state["at"]
         roles, most = recipe_run.open_to(state), recipe_run.size(graph, state["slots"], at)
@@ -7693,7 +7693,7 @@ class AgentRunner(
         elif word is None:
             state["status"], state["why"] = recipe_run.STOPPED, "nobody was there to ask"
         elif word == "Stop":
-            state["status"], state["why"] = recipe_run.STOPPED, "Stopped by you"
+            state["status"], state["why"] = recipe_run.STOPPED, recipe_run.BY_YOU
         elif entry["ok"] is False and word == "Try again":
             state.setdefault("retried", []).append(entry["step"])  # (for `_failure_card`)
             state["here"].remove(entry)

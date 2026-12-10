@@ -13,8 +13,9 @@ from app.teams.board import as_data
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _SENTENCE = re.compile(r"(?<=[.!?])\s")
 # What KOLONİ's note of a round of candidates starts with: the next round's lead is given it
-# (`AgentRunner._noted_for_team`).
-ROUND_RESULT = "K-evrim round "
+# (`AgentRunner._noted_for_team`), and what notes stored before 0.1.12 start with.
+ROUND_RESULT = "Evolve round "
+ROUND_RESULT_OLD = "K-evrim round "
 
 
 def score_of(output: str) -> float | None:

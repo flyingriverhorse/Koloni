@@ -710,7 +710,10 @@ class AttachmentsMixin:
             for post in reversed(before)
             if (post.agent_id in by_lead and (post.everyone or post.team_id == team_id))
             or (post.koloni and post.content.startswith("The room between "))
-            or (post.koloni and post.content.startswith(evolve.ROUND_RESULT))  # (a round's note)
+            or (
+                post.koloni
+                and post.content.startswith((evolve.ROUND_RESULT, evolve.ROUND_RESULT_OLD))
+            )  # (a round's note)
         ][: board.FOR_TEAM_MOST]
         if not posts:
             return ""

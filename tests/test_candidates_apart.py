@@ -188,7 +188,7 @@ def test_round_two_is_given_the_round_note_and_never_round_ones_own_notes(
     for name in ("Coder 3", "Coder 4"):
         assert SIBLING not in said_to(model, name), name
         assert "REPORT-REST" not in said_to(model, name), name
-        assert "K-evrim round 1 of Tries: Coder 2 on Local went on" in said_to(model, name), name
+        assert "Evolve round 1 of Tries: Coder 2 on Local went on" in said_to(model, name), name
     assert SIBLING not in result(snap, "r3")["result"]
 
 
