@@ -230,6 +230,11 @@ A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds e
 one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to
 open that round's agents in place.
 
+In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
+under the candidates it read, a line from each into it: its model, each one's scores and how many
+readings. The picked candidate's card says whose word it was ("picked by you"), and only the work that
+went on is joined to the Checks node. See [Candidates](candidates.md#what-happens).
+
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists
 the last five turns (and older ones that wait for you) to pick which turn is drawn.
 

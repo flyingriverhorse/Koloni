@@ -144,7 +144,7 @@ def test_an_evolve_of_two_rounds_each_round_its_judge_and_its_pick(make, wait_ru
         ("Coder 2", "Coder 2"),
         ("Coder 4", "Coder 4"),
     ]
-    assert {whose for _one, whose, _goes in made} <= {"koloni", "judge", "orchestrator"}, made
+    assert [whose for _one, whose, _goes in made] == ["judge", "judge"], made
 
 
 def test_a_row_from_before_opens_with_neither():

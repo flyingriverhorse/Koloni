@@ -143,3 +143,13 @@ test('drawn: the Judge under its round, its lines and the one into Checks behind
   }
   expect(found).toEqual([])
 })
+
+test('drawn: the work kept of a folded round goes on - one line into Checks, from its round’s line, behind no card', async () => {
+  const picks = [
+    { agent: 'c2', by: 'judge' as const, goes_on: 'c2' },
+    { agent: 'c3', by: 'user' as const, goes_on: 'c2' },
+  ]
+  const drawn = await drawScene(scene({ judge_rounds: [ROUND_1, ROUND_2], pick_rounds: picks }))
+  expect(drawn.edges.filter(e => e.target === 'checks:r').map(e => e.source)).toEqual(['round:team:r:web:build:0'])
+  expect(underCards(drawn)).toEqual([])
+})

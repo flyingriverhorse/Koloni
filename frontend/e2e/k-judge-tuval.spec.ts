@@ -46,6 +46,9 @@ test('the Judge on the canvas: under the candidates it read, their lines into it
     expect(at.x >= frame.x && at.y + at.height <= frame.y + frame.height).toBe(true)
     expect(await underCards(page)).toEqual([])
     await shot(page, 'k-judge-tuval')
+    // (It has no panel of its own: clicked, no other node's opens for it.)
+    await judge.locator('.node-head').click()
+    await expect(page.getByRole('complementary', { name: 'Inspector' })).toHaveCount(0)
   } finally {
     await putBack()
   }
