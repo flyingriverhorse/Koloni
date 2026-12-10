@@ -167,13 +167,16 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
             session.flush()
             return one.id
 
-        opened("Reviewer", lead, "koloni_proof_review_1", status="pending")  # KOLONİ's own look
+        opened(
+            "Reviewer", lead, "koloni_proof_review_1", status="blocked"
+        )  # KOLONİ's own look, alive (not terminal; the run still ends)
         opened("Tester", lead, "koloni_proof_test_1")  # a look that ended
         opened("Earlier", lead, "c-e", how="message_agent")  # gone on with
         team_lead = opened("Team lead", lead, "c-t")
         opened("Helper", team_lead, "c-h", depth=2)  # a team lead's own
         opened("Writer", lead, "c-w")  # finished (all are: none holds the turn)
         session.commit()
+    assert client.get(f"/api/conversations/{cid}").status_code == 200  # the seeded rows serialise
     gate.release()
     snap = wait_run(client, cid, run_id)
     results = {c["provider_call_id"]: c["result"] for c in snap["tool_calls"]}
