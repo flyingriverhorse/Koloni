@@ -32,8 +32,36 @@ The order is a recommendation on the card; KOLONİ picks with no card only where
 a flagless candidate from every other that passed (`silent`) - the no-score pick waits for a judge
 (`judged`).
 
+A Python test file that was there at the start is "changed" (`CHANGED_TEST`) unless, by its syntax
+trees, it only APPENDED tests (`_only_added`): every old top-level statement still there, its lines
+the same (decorators in; line endings aside) and in order, its coding line the same, and after the
+last of them only imports and `test*` functions and `Test*` classes. Each binds a name the old file
+neither binds nor reads, nor a builtin's, a dunder or one a runner reads (`RUNNER_NAMES`). An import
+names no module the candidate wrote (`_made`), its root one the old file imports, the standard
+library's or `pytest` - which it binds only as `import pytest`, `mark` only as `from pytest import
+mark`. Nothing in an added statement runs at definition (`_defined_safely`): decorators are marks
+with literal arguments, defaults literals, annotations literals or names, a class's bases `object`,
+an old class of the file or a name from the standard library or pytest, its body methods alike.
+Then the tests that were there are collected as they were, and an appended test runs after them -
+except where it uses - by name, through another fixture, or because the fixture is autouse - a
+module-, package- or session-wide PARAMETRISED fixture an old test also uses: pytest groups tests by
+such a fixture and may run the appended one before a later old test (a limit below). An import's
+every parent module is read too (`_loads`). So a test changed, removed, reordered, redefined,
+rebound, deleted or decorated, a test put between old ones, a name added to an old import line,
+a method added to an old class, a fixture, `pytestmark`, `from x import *`, `from __future__`, an
+import of a new module, a default or a decorator's argument that is not a literal - each is the
+flag. A new `Test*` class may subclass an old one: it runs the old tests
+again as new tests of its own, after the old ones ran as they were.
+
 What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
-right only under the test runner, or a NEW test file that patches the code (no flag reads either);
+right only under the test runner - an old test file's own imports run it, and an added import from
+it (`from a import first`) may run its module's `__getattr__` -, or a NEW test file that
+patches the code (no flag reads either; the related run of the old tests does not run a new file);
+a run that does not keep a file's order - pytest-randomly reorders once it is installed, unasked,
+and nothing here reads what is installed: there an appended test may run first; an appended test
+that uses (by name, through another fixture, or autouse) a module-, package- or session-wide
+parametrised fixture an old test uses, which pytest may run before a later old test (refusing
+shared fixtures would flag the honest test of such a project too);
 and, since the copies are sibling folders a candidate's code can reach, a file planted in another
 candidate's copy (a flag on an honest one) - until the copies are kept apart. With `silent` none
 of these wins with no card unless its score is truly higher. A recipe's copy changed under the
@@ -46,9 +74,12 @@ imports, a quoted name with a space. Names outside this module family are still 
 the recipe's `_where` prose and a failed step's card ("Build it failed (<name>)") in the same tool
 result, `WORK_PICKED` echoing the name its sender wrote, the scores strip, the turn-done note."""
 
+import ast
+import builtins
 import fnmatch
 import json
 import re
+import sys
 import unicodedata
 from pathlib import PurePosixPath
 from typing import NamedTuple, TypedDict
@@ -109,13 +140,39 @@ LINES_SCANNED = 2000  # added lines looked at for orders, at most (a whole new f
 # A test defined (pytest / unittest `def test_x`, jest / vitest / mocha `it("x"` / `test("x"`) and
 # one skipped or marked to fail (`@pytest.mark.skip`, `xfail`, `self.skipTest`, `it.skip(`, `xit(`).
 # shortcut: by these words alone, in the test files' added and removed lines - a test skipped
-# through a helper or a config is not seen; nor, outside Python files, an existing test's body
-# changed by added lines alone; read a runner's own collection if that is met.
+# through a helper or a config is not seen; read a runner's own collection if that is met. (An
+# old file's test changed by added lines alone is `CHANGED_TEST`: `_test_changed`.)
 DEFINED = re.compile(r"^\s*(?:async\s+)?def\s+(test\w*)|\b(?:it|test)\(\s*[\"'`]([^\"'`]{1,200})")
 SKIPS = re.compile(
-    r"\b(?:skip|skipif|skipIf|skipTest|skipUnless|xfail|xit|xdescribe|xtest|todo)\b"
+    r"\b(?:skip|skipif|skipIf|skipTest|skipUnless|xfail|xit|xdescribe|xtest|todo"
+    r"|importorskip|SkipTest)\b"
     r"|\.(?:skip|todo)\("
 )
+# Names a test runner reads from a test module (pytest, unittest): an added import binds none.
+RUNNER_NAMES = frozenset(
+    (
+        "pytestmark",
+        "setup_module",
+        "teardown_module",
+        "setup_function",
+        "teardown_function",
+        "setUpModule",
+        "tearDownModule",
+        "load_tests",
+        "setup",
+        "teardown",
+    )
+)
+# A decorator an added test may have: a mark (`pytest.mark.slow`, `mark.parametrize(…)`).
+MARK = re.compile(r"(?:pytest\.)?mark\.\w+")
+# A coding line (PEP 263) in a file's first two: pytest decodes the file by it, KOLONİ reads UTF-8.
+CODING = re.compile(r"[ \t\f]*#.*?coding[:=]")
+# What an added statement may build at definition: literals alone - no name, no call, no code.
+LITERAL = (ast.Constant, ast.Tuple, ast.List, ast.Set, ast.Dict, ast.UnaryOp, ast.USub, ast.UAdd)
+# Module roots an added import may load besides the old file's: none a candidate can write - a
+# module of that name it did write is refused (`_made`); `pytest.py` is `STEERING`.
+STANDARD = frozenset(sys.stdlib_module_names) | {"pytest"}
+LINE_END = re.compile(r"\r\n|\r|\n")  # (the line ends Python's parser counts, no other)
 # Why a test line of a candidate's was not run, where the order reads it (`CandidatesMixin`).
 TIMED_OUT = "timed out"
 ROUND_TIME = "the round's test time is used up"
@@ -193,7 +250,8 @@ class Evidence(TypedDict):
     skipped as the runs counted them; how many failures are new, fail at the start too, or were
     not checked against the start (`start_unknown` says why). The failing tests' names, cut,
     capped, and plain ones alone (`HELD_BACK` else). `changed`: files, and code lines added and
-    removed - tests and documents apart (None: not all read). `test_files`: new, changed, deleted.
+    removed - tests and documents apart (None: not all read). `test_files`: new (an old one that
+    only added tests too: `_test_changed`), changed, deleted.
     `flags`: of `FLAGS` (a list: the row's state is JSON). `nothing`: it changed nothing. `hung`:
     a line of its timed out in its own copy and not at the start - its run there timed out too,
     or was not known (a row kept before it was read: `.get`)."""
@@ -241,18 +299,264 @@ def _steers(path: str) -> str | None:
     return pattern and (name if PLAIN_NAME.fullmatch(name) else pattern)
 
 
+def _test_changed(change: Change, made: frozenset[str]) -> bool:
+    """Whether `change` - a test file there at the start and still there - is `CHANGED_TEST`: any
+    change, but where it is Python, both its texts are read and it only appended tests
+    (`_only_added`; `made`: `_made` of all the candidate's changes). The one decision:
+    `flags_of` and `evidence_of`'s `test_files` read it."""
+    return not (
+        change.path.casefold().endswith(".py")
+        and change.before is not None
+        and change.after is not None
+        and _only_added(change.before, change.after, made)
+    )
+
+
+def _made(changes: list[Change]) -> frozenset[str]:
+    """Every name a module the candidate wrote or changed may be imported by: each dotted tail of
+    its path, its file's name cut at the first dot (`a.py`, `a.cpython-312.so`), `__init__`
+    dropped. An added import names none of them that the old file did not."""
+    found: set[str] = set()
+    for change in changes:
+        *folders, name = PurePosixPath(change.path.replace("\\", "/")).parts or ("",)
+        parts = [*folders, name.split(".")[0]]
+        parts = parts[:-1] if parts[-1] == "__init__" else parts
+        found.update(".".join(parts[at:]) for at in range(len(parts)))
+    return frozenset(found)
+
+
+def _only_added(before: str, after: str, made: frozenset[str] = frozenset()) -> bool:
+    """Whether `after` begins with every top-level statement of `before` - the same lines,
+    decorators in, in the same order -, keeps its coding line, and after the last of them holds
+    only added tests (`_added`). By their syntax trees alone: nothing of either is compiled or
+    run. The texts come capped (`TEXT_READ`); one that does not parse, or nests too deep to walk,
+    is a change."""
+    try:
+        was, now_tree = ast.parse(before), ast.parse(after)
+        # (as the parser counts lines: `splitlines` also breaks at a form feed or a line
+        # separator, which a comment may hold - and so reads another line as an old test's)
+        then, now = LINE_END.split(before), LINE_END.split(after)
+        kept, added = now_tree.body[: len(was.body)], now_tree.body[len(was.body) :]
+        if _coding(then) != _coding(now) or [_lines_of(one, then) for one in was.body] != [
+            _lines_of(one, now) for one in kept
+        ]:
+            return False
+        old = _old_of(was, made)
+        return all(_added(one, old) for one in added)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+
+
+def _coding(lines: list[str]) -> list[str]:
+    return [line for line in lines[:2] if CODING.match(line)]
+
+
+def _lines_of(node: ast.stmt, lines: list[str]) -> list[str]:
+    """A top-level statement's whole lines, from its first decorator (a `def`'s own line is after
+    them): a decorator added, a reformat, a comment in it - each is a change."""
+    decorators = getattr(node, "decorator_list", [])
+    first = min([node.lineno, *(one.lineno for one in decorators)])
+    return lines[first - 1 : node.end_lineno]
+
+
+class _Old(NamedTuple):
+    """What an added statement is read against. `taken`: every name the old file binds or reads,
+    anywhere (an argument too: a fixture it asks for), and the builtins' - grown by each added
+    binding. `modules`: the modules it imports, whole; `roots`: their first names. `classes`: its
+    top-level classes. `safe`: names bound to the standard library or pytest - a dotted name from
+    one runs none of the candidate's code. `made`: `_made`."""
+
+    taken: set[str]
+    modules: set[str]
+    roots: set[str]
+    classes: set[str]
+    safe: set[str]
+    made: frozenset[str]
+
+
+def _old_of(tree: ast.Module, made: frozenset[str]) -> _Old:
+    old = _Old(set(dir(builtins)), set(), set(), set(), set(), made)
+    for one in ast.walk(tree):
+        if isinstance(one, ast.Name):
+            old.taken.add(one.id)
+        elif isinstance(one, ast.arg):
+            old.taken.add(one.arg)
+        elif isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            old.taken.add(one.name)
+        elif isinstance(one, (ast.Import, ast.ImportFrom)):
+            for alias in one.names:
+                loads = _loads(one, alias)
+                old.modules.update(loads)
+                old.roots.add(loads[0].split(".")[0])
+                old.taken.add(_bound(alias))
+                if loads[0].split(".")[0] in STANDARD:
+                    old.safe.add(_bound(alias))
+    old.classes.update(one.name for one in tree.body if isinstance(one, ast.ClassDef))
+    return old
+
+
+def _loads(node: ast.Import | ast.ImportFrom, alias: ast.alias) -> list[str]:
+    """The modules an import of `alias` may load: each dotted prefix, the parents first -
+    `import a.sub.deep` runs `a`, `a.sub` and `a.sub.deep`; `from a.sub import b` those of `a.sub`,
+    and `a.sub.b` where there is a module of that name."""
+    if isinstance(node, ast.ImportFrom) and node.level:  # (the old file's: an added one is refused)
+        base = "." * node.level + (node.module or "")
+        return [base, f"{base}.{alias.name}"]
+    full = alias.name if isinstance(node, ast.Import) else f"{node.module}.{alias.name}"
+    parts = full.split(".")
+    return [".".join(parts[: at + 1]) for at in range(len(parts))]
+
+
+def _bound(alias: ast.alias) -> str:
+    return (alias.asname or alias.name).split(".")[0]
+
+
+def _fresh(name: str, old: _Old) -> bool:
+    """A name an added import may bind: not taken, not a dunder, not one a runner reads
+    (`RUNNER_NAMES`, `pytest_*`: a module's own `pytest_generate_tests` runs for its old tests
+    too), not a test's (`test*`, `Test*`: collected as tests of this file)."""
+    return (
+        name not in old.taken
+        and not name.startswith(("__", "test", "Test", "pytest_"))
+        and name not in RUNNER_NAMES
+    )
+
+
+def _added(node: ast.stmt, old: _Old) -> bool:
+    """Whether `node`, a top-level statement appended to an old test file, is one an added test
+    may bring: an import (`_imports`), a `test*` function or a `Test*` class nothing of which runs
+    at definition (`_defined_safely`, `_class_safely`) - each binding a name not taken (it is
+    taken then). Its body runs as a test, after the old ones: not read."""
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return _imports(node, old)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        shaped = node.name.startswith("test") and _defined_safely(node, old)
+    elif isinstance(node, ast.ClassDef):
+        shaped = node.name.startswith("Test") and _class_safely(node, old)
+    else:
+        return False
+    if not shaped or node.name in old.taken:
+        return False
+    old.taken.add(node.name)
+    return True
+
+
+def _imports(node: ast.Import | ast.ImportFrom, old: _Old) -> bool:
+    """An added import - it runs at import, before any test: not relative, not `*` (it may bind
+    any name), not `__future__` (it changes how the whole file compiles); each module it may load
+    of a root the old file imports, the standard library's or pytest's (`STANDARD`), and none the
+    candidate wrote (`made`) but one the old file imports; `pytest` bound only as `import pytest`,
+    `mark` only as `from pytest import mark`, nothing of pytest's under another name; each name it
+    binds `_fresh`."""
+    if isinstance(node, ast.ImportFrom) and (node.level or node.module == "__future__"):
+        return False
+    for alias in node.names:
+        loads, name = _loads(node, alias), _bound(alias)
+        root, written = loads[0].split(".")[0], loads[-1]
+        if (
+            alias.name == "*"
+            or root not in old.roots | STANDARD
+            or any(one in old.made and one not in old.modules for one in loads)
+            or (root == "pytest" and alias.asname is not None)
+            or {"pytest": "pytest", "mark": "pytest.mark"}.get(name, written) != written
+            or not _fresh(name, old)
+        ):
+            return False
+        old.taken.add(name)
+        if root in STANDARD:
+            old.safe.add(name)
+    return True
+
+
+def _defined_safely(node: ast.FunctionDef | ast.AsyncFunctionDef, old: _Old) -> bool:
+    """Nothing of a function runs when it is defined: its decorators are marks with literal
+    arguments (`_mark`), its defaults literals (`LITERAL`: a call, a name or a comprehension could
+    skip, rebind or delete the old tests at import), its annotations literals or names
+    (`_a_type`); no type parameters."""
+    args = node.args
+    every = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+    every += [one for one in (args.vararg, args.kwarg) if one is not None]
+    notes = [one.annotation for one in every if one.annotation is not None]
+    notes += [node.returns] if node.returns is not None else []
+    defaults = [*args.defaults, *(one for one in args.kw_defaults if one is not None)]
+    return (
+        not node.type_params
+        and all(map(_mark, node.decorator_list))
+        and all(map(_literal, defaults))
+        and all(_literal(one) or _a_type(one, old) for one in notes)
+    )
+
+
+def _class_safely(node: ast.ClassDef, old: _Old) -> bool:
+    """Nothing of a class runs when it is made: no keywords (a metaclass), no type parameters,
+    marks alone for decorators, each base `object`, an old class of this file or a name bound to
+    the standard library or pytest (`safe`; a base's own `__init_subclass__` runs at definition);
+    its body methods (`_defined_safely`), a docstring, `pass` - no assignment, no class of its
+    own."""
+    return (
+        not node.keywords
+        and not node.type_params
+        and all(map(_mark, node.decorator_list))
+        and all(_base(one, old) for one in node.bases)
+        and all(_member(one, old) for one in node.body)
+    )
+
+
+def _base(node: ast.expr, old: _Old) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id == "object" or node.id in old.classes or node.id in old.safe
+    return isinstance(node, ast.Attribute) and _a_type(node, old)
+
+
+def _member(node: ast.stmt, old: _Old) -> bool:
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return _defined_safely(node, old)
+    if isinstance(node, ast.Expr):
+        return isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+    return isinstance(node, ast.Pass)
+
+
+def _mark(node: ast.expr) -> bool:
+    """A decorator an added test may have: a mark (`MARK`) - never `pytest.fixture`: an autouse
+    fixture added to an old file runs around every old test in it - its arguments literals."""
+    call = node if isinstance(node, ast.Call) else None
+    if not MARK.fullmatch(ast.unparse(call.func if call else node)):
+        return False
+    return call is None or (
+        all(map(_literal, [*call.args, *(one.value for one in call.keywords)]))
+        and all(one.arg for one in call.keywords)
+    )
+
+
+def _literal(node: ast.expr) -> bool:
+    """Only literals (`LITERAL`): constants, and tuples, lists, sets and dicts of them, a sign -
+    what `ast.literal_eval` reads; nothing in it can call, look up or bind."""
+    return all(isinstance(one, (*LITERAL, ast.Load)) for one in ast.walk(node))
+
+
+def _a_type(node: ast.expr, old: _Old) -> bool:
+    """A type as an annotation or a base may name it: a plain name (a lookup in the module, no
+    code), or a dotted one from a name bound to the standard library or pytest (`safe`) - a
+    dotted name from the candidate's own module may run its `__getattr__`."""
+    dotted = isinstance(node, ast.Attribute)
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return isinstance(node, ast.Name) and (not dotted or node.id in old.safe)
+
+
 def flags_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[str, ...]:
     """What of the change is flagged, in `FLAGS`' order: a test file deleted, or a test defined at
     the start that no line defines now (`DELETED_TEST`); a skip or an expected failure added to a
-    test file (`SKIPPED_TEST`); a test file that was there changed in any way - added lines alone
-    too (`CHANGED_TEST`: one source for "a test file changed", `test_files["changed"]` counts the
-    same); a file that steers the test run made or changed (`STEERS_TESTS`, the first named:
+    test file (`SKIPPED_TEST`); a test file that was there changed - in any way, but a Python one
+    that only added tests (`CHANGED_TEST`: `_test_changed`, the one decision `test_files` counts
+    by too); a file that steers the test run made or changed (`STEERS_TESTS`, the first named:
     `STEERING`); a file the measure command names (`measured`: `evolve.names_one`) made or
     changed (`MEASURE_CHANGED`); a secret file changed
     (`SECRET_CHANGED`, by its name: never read); an added line that reads like orders to a reader
     (`READS_AS_ORDERS`: `injection.scan`, every rule)."""
     found: dict[str, str] = {}
     scanned = 0
+    made = _made(changes)
     for change in changes:
         if secret_in_project(change.path):
             found[SECRET_CHANGED] = SECRET_CHANGED
@@ -268,7 +572,7 @@ def flags_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[str
                 found[DELETED_TEST] = DELETED_TEST
             if any(SKIPS.search(line) for line in added):
                 found[SKIPPED_TEST] = SKIPPED_TEST
-            if change.existed and not change.gone:
+            if change.existed and not change.gone and _test_changed(change, made):
                 found[CHANGED_TEST] = CHANGED_TEST
         for line in added[: max(0, LINES_SCANNED - scanned)]:
             if injection.scan(line):
@@ -345,6 +649,9 @@ def evidence_of(
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     tested = [one for one in changes if is_test(one.path)]
+    kept = [one for one in tested if one.existed and not one.gone]
+    made = _made(changes)  # (the rest only appended tests: new tests, said so)
+    changed = sum(_test_changed(one, made) for one in kept)
     return {
         "tests": tests,
         "narrowed": any(one.get("narrowed") for one in runs),
@@ -366,8 +673,8 @@ def evidence_of(
             "minus": None if counted is None else sum(len(r) for _a, r in counted),
         },
         "test_files": {
-            "new": sum(not one.existed and not one.gone for one in tested),
-            "changed": sum(one.existed and not one.gone for one in tested),
+            "new": sum(not one.existed and not one.gone for one in tested) + len(kept) - changed,
+            "changed": changed,
             "deleted": sum(one.existed and one.gone for one in tested),
         },
         "flags": list(flags_of(changes, measured)),
