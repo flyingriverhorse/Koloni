@@ -632,6 +632,19 @@ test('why a role runs where it does, where its tier did not give its first model
   )
 })
 
+test('where the gate took a provider’s first model allowed for agents, the role says that model and why, not the conversation’s', async () => {
+  const moved =
+    "the first model allowed for agents on Local: no model is named for it, and none of Local's models for agents has the balanced tier"
+  const taken = row({ source: 'default', provider_name: 'Local', model_id: 'fake-quick', moved })
+  const onRoleModels = vi.fn().mockResolvedValue([taken])
+  render(<AgentsPage roles={[role({})]} {...handlers()} onRoleModels={onRoleModels} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Summarizer/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
+  expect(await screen.findByText(/^Runs on/)).toHaveTextContent(
+    `Runs on Local · fake-quick, thinking Low, up to High — ${moved}.`,
+  )
+})
+
 test('what stands in a role’s way where it runs is said before any run: on its panel, and marked on its team’s stage (B-89)', async () => {
   const step = 'agy works with tools of its own in the project itself: a recipe’s work stays in its copy'
   const tools = 'The Tester role cannot work on Codex: write files and run commands'

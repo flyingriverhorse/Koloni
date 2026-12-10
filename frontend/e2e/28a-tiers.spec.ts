@@ -65,9 +65,12 @@ test('models are given a tier, a role asks for one, and a lead’s model follows
   }
   await editRole(page, 'Docs writer', 'tiers')
   await expect(page.getByRole('radio', { name: 'Orchestrator', exact: true })).toBeChecked()
-  // With no tier given: the balanced model, else the conversation's (none is balanced here).
-  await expect(page.getByText(/^Runs on/)).toContainText(
-    'no model in your team guide that may be picked for it has the balanced tier',
+  // With no tier given: the balanced model, else (none is balanced here, Local names no model) Local's first model
+  // allowed for agents - named, with why.
+  const runs = page.getByText(/^Runs on/)
+  await expect(runs).toContainText('Runs on Local · fake-quick, thinking')
+  await expect(runs).toContainText(
+    "the first model allowed for agents on Local: no model is named for it, and none of Local's models for agents has the balanced tier",
   )
   await editRole(page, 'Reviewer', 'tiers')
   await expect(page.getByText('It picks a tier for each job, inside this range, and says why.')).toBeVisible()

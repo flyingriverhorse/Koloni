@@ -218,7 +218,10 @@ def test_where_the_list_has_no_model_of_the_tier_its_first_allowed_one_is_taken(
     snap, run = turn(client, wait_run, cid, FIRST)
     coders, status, said = opened(snap, run)
     assert status == "succeeded" and brook.opened == [("Brook", "tiny")], said
-    took = "No model named: took tiny, the first allowed for agents on Brook"
+    took = (
+        "The first model allowed for agents on Brook: no model is named for it, and none of"
+        " Brook's models for agents has the balanced tier"
+    )
     assert took in (coders[0]["chosen_why"] or ""), coders[0]
 
 
@@ -556,7 +559,7 @@ def test_the_table_shows_the_first_allowed_model_the_gate_takes(brook, wait_run)
     table = client.get("/api/roles/models", params={"conversation_id": cid}).json()
     (row,) = [one for one in table if one["role"] == "Coder"]
     assert (row["model_id"], row["cannot_run"]) == ("tiny", None), row
-    assert "took tiny, the first allowed for agents on Brook" in (row["moved"] or ""), row
+    assert (row["moved"] or "").startswith("the first model allowed for agents on Brook: "), row
     turn(client, wait_run, cid, FIRST)
     assert brook.opened == [("Brook", "tiny")], brook.opened
 
@@ -641,7 +644,8 @@ CODER = Role(name="Coder", tools=[])
             [{"name": "huge", "agents": False}, {"name": "tiny"}, {"name": "mid"}],
             None,
             "tiny",
-            "no model named: took tiny, the first allowed for agents on Brook",
+            "the first model allowed for agents on Brook: no model is named for it, and none"
+            " of Brook's models for agents has the balanced tier",
         ),
         # 4. no row agents may use at all: refused
         ([{"name": "huge", "agents": False}], None, None, 'Tick "Agents may use"'),

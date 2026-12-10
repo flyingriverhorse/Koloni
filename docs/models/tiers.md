@@ -47,12 +47,13 @@ next model after a failure. An agent gone on with runs on the model it ran on be
 is still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
 A provider with a list is never started with no model named (a CLI's own default, a model server's
 first): KOLONİ takes the list's model of the agent's tier, else the **Default model** where it is an
-allowed row, else the list's first allowed model in your order (the agent's record says "no model
-named: took …"); only where the list has no allowed model at all does the agent not open, and the
-Orchestrator is told to tick **Agents may use** for one. A model named that is off the list is
-refused, and the Orchestrator is told what you can do: add it to the list, or tick **Agents may
-use**. A role's **Try first** list passes over a model off the list and tries the next. Your chat's own model (the Orchestrator's) is your pick and
-is not held to this.
+allowed row, else the list's first allowed model in your order (the agent's reason and the role's
+**Runs on** line say "the first model allowed for agents on …"); only where the list has no allowed
+model at all does the agent not open, and the Orchestrator is told to tick **Agents may use** for
+one. A model named that is off the list is refused, and the Orchestrator is told what you can do:
+add it to the list, or tick **Agents may use**. A role's **Try first** list passes over a model off
+the list and tries the next. Your chat's own model (the Orchestrator's) is your pick and is not held
+to this.
 
 **Not covered:** a role run inside a CLI by the CLI itself (**Run inside the CLI**, for example
 Claude Code's own sub-agents): its own model is not held to **Agents may use** (only to a model

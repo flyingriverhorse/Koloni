@@ -45,8 +45,10 @@ NO_MODEL_LISTED = (
 NONE_OPEN = (
     'that list has no model agents may use. Tick "Agents may use" for one on the Models page.'
 )
-# Said with an agent's reason where no model was named and its tier had none on the list.
-TOOK_FIRST = "no model named: took {model}, the first allowed for agents on {provider}"
+# Said with an agent's reason, and by the table of who uses what, where no model was named and
+# its tier had none on the list. The page knows it by its start (`ModelCards.FIRST_ALLOWED`).
+TOOK_FIRST = "the first model allowed for agents on {provider}: no model is named for it{lacks}"
+NO_TIER_THERE = ", and none of {provider}'s models for agents has the {tier} tier"
 # On an agent's row (`Agent.effort_note`) where its provider reported another model
 # (`reported_off`).
 ASKED_FOR = "Asked for {asked}; {provider} reported running on {model}."
@@ -90,7 +92,8 @@ def for_agent(
             return provider.default_model, None, None
         if open_ones and open_ones[0].models:
             first = open_ones[0].models[0][0]
-            return first, None, TOOK_FIRST.format(model=first, provider=shown)
+            lacks = NO_TIER_THERE.format(provider=shown, tier=wanted) if wanted else ""
+            return first, None, TOOK_FIRST.format(provider=shown, lacks=lacks)
         what = f"its Default model {named}" if model else "its own default model"
         said = NO_MODEL_LISTED.format(
             role=shown_name(role.name), provider=shown, what=what, lacks=NONE_OPEN

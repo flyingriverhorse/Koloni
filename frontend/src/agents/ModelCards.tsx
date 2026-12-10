@@ -104,7 +104,11 @@ function LearnMore({ children }: { children: ReactNode }) {
   )
 }
 
-const ownModel = (row: RoleModel) => row.source === 'role' || row.source === 'tier'
+// Where the gate took a provider's first model allowed for agents, its reason starts so (app/agent/model_gate.py
+// TOOK_FIRST): the model named is the one that runs, not the conversation's.
+const FIRST_ALLOWED = 'the first model allowed for agents on '
+const ownModel = (row: RoleModel) =>
+  row.source === 'role' || row.source === 'tier' || !!row.moved?.startsWith(FIRST_ALLOWED)
 
 /** Where a role's agents run now with no tier given for the job, how hard they think, and why there. */
 function RunsOn({ role, row }: { role: Role; row: RoleModel }) {
