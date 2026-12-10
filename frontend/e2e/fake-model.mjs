@@ -398,6 +398,13 @@ function nextStep(all, tools = [], model = '') {
       })
     return say(asked ? 'Named python check.py.' : 'Wrote useit.py.')
   }
+  // k-dosya-ac (0.1.12): the answer links a file of the project by its path in it, as Codex wrote one live.
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    last.role === 'user' &&
+    /\bk-dosya-ac\b/.test(String(last.content))
+  )
+    return say('Created [sales-k.pptx](reports/sales-k.pptx): seven slides.')
   // 0.1.12: KOLONİ's Reviewer before a pick, in a candidate's own copy (lk1's): it lets it stand.
   if (messages.some(m => m.role === 'user' && String(m.content).startsWith('KOLONİ opened you before a pick')))
     return say('Read it.\nVerdict: MERGE\n\nFindings: none')
