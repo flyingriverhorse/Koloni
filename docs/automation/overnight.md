@@ -271,8 +271,11 @@ its jobs started, with a link back to their report.
   for you (see [Questions and approvals](#questions-and-approvals)): it does not run, and the job goes
   on without it. At every level these are parked too: a command that deletes, overwrites or sends
   something off the machine (but at Full auto a plain delete or throw-away inside the job's own copy goes to the
-  judge first - below); one that hands a command to a shell or another program; and one that
-  installs into the project's shared dependency folders.
+  judge first - below); one that hands a command to a shell or another program - a pipe into
+  anything but a filter (`| Select-Object -Last 20`, `| grep x`, `| sort`); and one that
+  installs into the project's shared dependency folders. A `|` or `;` inside quotes is text, not a
+  pipe (`git log --format="%an | %cn"`, a PowerShell `@'…'@` here-string's lines) - but where a line
+  has an escaped quote, a comment or a heredoc it is read as if quotes did not count.
 - **Ordinary file changes** in the job's copy never ask: they are kept for your Take in. Files that
   steer agents, secret files and places outside the project wait for you as in a watched turn, and the
   job with them.

@@ -19,6 +19,7 @@ from sqlalchemy import or_, select
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
 from app.shell import copy_venv, read_edges
+from app.shell.quoting import hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
     NET_PATH,
@@ -6195,15 +6196,17 @@ def runs_another(command: str) -> str:
     tests so (`python -m unittest 2>&1 | Select-Object -Last 20`). A shell handed a script stays a
     shell (`pwsh -c "git push" origin`: pwsh joins every word after `-c` into its script, so what
     runs is not what the quotes show).
-    shortcut: a `|` in quotes (`Select-String "a|b"`) splits the pipe there, so such a line asks;
-    split outside quotes if that is met at night.
+    A `|`, `;` or line's end in quotes - in sh's reading and PowerShell's both, a here-string's body
+    too - is text, no stage (`quoting.hidden`: `git log --format="%an | %cn"`); a line those
+    readings do not follow is split blind to quotes, as before.
     shortcut: `reg add` is in no rule (`taskkill` is a stop by name, `py -m pip` an install), and a
     name renamed and run outside a pipe (`Set-Alias` splicing) is not seen; add them when met."""
     renames = bool(_RENAMES.search(command))
     if _CALLED.search(_JOINED.sub(" ", command)):
         return ANOTHER
-    for part in _CHAIN.split(_JOINED.sub(" ", command)):
-        first, *stages = part.split("|")
+    for part in _CHAIN.split(hidden(_JOINED.sub(" ", command))):
+        first, *stages = map(shown, part.split("|"))
+        part = shown(part)  # (its blocks read blind to quotes: `(cmd /c x)`, as before)
         if (
             is_wrapped(first)
             or _in_a_shell(first)

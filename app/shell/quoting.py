@@ -1,5 +1,73 @@
 """How a shell line holds its words together: its quotes and brackets (`shell_words`, `holding`) -
-the gate's quote-aware reading (`app.shell.commands`)."""
+the gate's quote-aware reading (`app.shell.commands`) - and what of it joins commands only as text
+in quotes (`hidden`, `shown`)."""
+
+import re
+
+# What joins commands (`;` `&` `|` a line's end), and what stands in for it in `hidden`.
+_JOINS = ";&|\r\n"
+_STAND_INS = ""
+_HIDE = str.maketrans(_JOINS, _STAND_INS)
+_SHOW = str.maketrans(_STAND_INS, _JOINS)
+# What the two readings in `hidden` do not follow, anywhere on a line: PowerShell's smart quotes
+# (quotes to it), its stop-parsing `--%` (a `|` after it is a pipe even in quotes), a here-string
+# that runs what it holds (`@"`), sh's heredoc (`<<`: its body is no quote), and the stand-ins.
+_UNFOLLOWED = re.compile('[‘-„-]|--%|@"|<<')
+# A PowerShell literal here-string's start: `@'` and the line's end (its end: `'@` starting a line).
+_HERE = re.compile(r"@'\r?\n")
+# What a reading does not follow outside single quotes: an escape (`\` sh's, a backtick
+# PowerShell's - and sh's command), a parameter's expansion and sh's `$'...'`, `$"..."`.
+_ESCAPES = ("\\", "`", "${", "$'", '$"')
+
+
+def hidden(line: str) -> str:
+    """`line` with what joins commands (`;` `&` `|` a line's end) made a stand-in where it is text
+    in quotes - in sh's reading and in PowerShell's both (its literal here-strings `@'...'@` text
+    too), so neither shell runs a command there: `git log --format="%an | %cn"` is one stage; one
+    either reading has outside quotes stays (`"$(a | b)"` is a pipe to both). A line
+    holding what neither reading follows - an escape, a comment, an unclosed quote or bracket,
+    `_UNFOLLOWED`, `_ESCAPES` - is given back as it is: split blind to quotes, as before.
+    shortcut: a CLI that runs its lines in cmd.exe, where `'` is no quote, is not read so (none is
+    measured to); read a third reading if one is."""
+    if _UNFOLLOWED.search(line):
+        return line
+    sh, ps = _quoted(line, False), _quoted(line, True)
+    if sh is None or ps is None:
+        return line
+    return "".join(
+        char.translate(_HIDE) if sh[at] and ps[at] else char for at, char in enumerate(line)
+    )
+
+
+def shown(text: str) -> str:
+    """Text of a `hidden` line as it was written."""
+    return text.translate(_SHOW)
+
+
+def _quoted(line: str, here: bool) -> list[bool] | None:
+    """Whether each character of `line` is in quotes (sh's reading; with PowerShell's literal
+    here-strings, `here`, its) - None where the line holds what it does not follow: a comment (`#`
+    outside quotes), an escape (`_ESCAPES`) outside single quotes, an unclosed quote or bracket.
+    Linear: a here-string's end is looked for once."""
+    marks: list[bool] = []
+    held: list[str] = []
+    at = 0
+    while at < len(line):
+        top = held[-1] if held else ""
+        quoted = top in ("'", '"')
+        if here and not quoted and _HERE.match(line, at):
+            end = line.find("\n'@", at)
+            if end < 0:
+                return None
+            marks += [True] * (end + 3 - at)
+            at = end + 3
+            continue
+        if (not quoted and line[at] == "#") or (top != "'" and line.startswith(_ESCAPES, at)):
+            return None
+        marks.append(quoted)
+        holding(line[at], line[at - 1 : at], held)
+        at += 1
+    return None if held else marks
 
 
 def shell_words(line: str) -> list[str]:

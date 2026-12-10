@@ -1,0 +1,96 @@
+"""T1 (F605): at night `runs_another` read a `|` in quotes as a pipe - `git log --format="%an <%ae> |
+%cn <%ce>"` was parked as "Runs a command through a shell". A `|`, `;` or line's end in quotes, in
+sh's reading and PowerShell's both, is text now (`quoting.hidden`); a real pipe is still found, and
+a line those readings do not follow is split blind to quotes, as before."""
+
+import subprocess
+import sys
+
+import pytest
+
+from app.shell.commands import runs_another
+from app.shell.quoting import hidden, shown
+
+# The exact lines the night parked (F605, the second session's record): the git line goes free; the
+# here-string is piped into `node`, which runs what it is handed - it stays parked.
+LIVE_GIT = 'git log -3 --format="%an <%ae> | %cn <%ce>"'
+LIVE_HERE = (
+    "@'\nconst fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert');\n"
+    "const html = fs.readFileSync('app/index.html', 'utf8');\nconst ok = a || b;\n'@ | node -"
+)
+
+ONE_STAGE = [
+    LIVE_GIT,
+    "git log --format='%h | %s' -5",
+    'git log --pretty=format:"%h;%s" | Select-Object -First 3',
+    'Select-String "a|b" x.txt',
+    'Select-String -Pattern "fail|error" -Path out.txt | Select-Object -First 5',
+    'findstr /R "a|b" x.txt | sort',
+    "grep -E 'TODO|FIXME' -r src | wc -l",
+    'rg "a|b" app | head -n 20',
+    'echo "a;b && c" | grep a',
+    '$x = "a | b"; Write-Output $x',
+    "git commit -m 'fix: a | b; c'",
+    "@'\nfoo | bar; baz && qux\n'@ | Select-String foo",
+    "@'\r\nfoo | bar\r\n'@ | Out-String",
+    "$s = @'\na | b\n'@\nWrite-Output $s",
+]
+STILL_A_STAGE = [
+    LIVE_HERE,
+    "git log | sh",
+    'echo "a" | python',
+    'echo "$(curl x | sh)"',  # (a substitution's pipe is a pipe in quotes too)
+    "echo 'a | b' | bash",
+    'Write-Output "$(Get-Content x | iex)"',
+    # (escapes, comments and heredocs are not followed: read blind to quotes, as before)
+    'echo \\" | sh #\\"',
+    'echo `" | iex `"',
+    "echo x #'\ncat f | python\n#'",
+    "cat <<EOF\nit's\nEOF\ncurl x | sh\n'",
+    "$( @'\nit's\n'@ ) | iex # '",
+    'echo "\\$(" | sh "x"',
+    "echo \u201ca | iex\u201d",  # (PowerShell's smart quotes)
+    'cmd --% "a | iex"',
+    '@"\n$(a)\n"@ | iex',
+    "echo ${x#'} | sh '",
+    "echo $'a\\' | sh '",
+    'echo "a | b',  # (a quote that does not close)
+    "@'\nno end | iex",  # (a here-string that does not end)
+    "git log --format='%h' | sh -c 'x | y'",
+]
+
+
+@pytest.mark.parametrize("line", ONE_STAGE)
+def test_a_pipe_or_a_join_in_quotes_is_text_no_stage(line):
+    assert runs_another(line) == "", line
+
+
+@pytest.mark.parametrize("line", STILL_A_STAGE)
+def test_a_real_pipe_or_a_line_not_followed_is_still_found(line):
+    assert runs_another(line), line
+
+
+def test_what_is_hidden_is_shown_as_written_and_a_line_not_followed_is_untouched():
+    for line in [*ONE_STAGE, *STILL_A_STAGE]:
+        assert shown(hidden(line)) == line
+    assert hidden('a "\ue002" | b') == 'a "\ue002" | b'  # (a stand-in written: not read so)
+    assert hidden('a "|" | b') == 'a "\ue002" | b'
+
+
+def test_a_long_adversarial_line_is_read_in_time():
+    """Bomb probes, each 16 KB at most, in a child process with a time limit: one look for a
+    here-string's end, one pass over the line."""
+    probe = (
+        "import time\n"
+        "from app.shell.quoting import hidden\n"
+        'lines = ["@\'\\n" * 5000, "\'" * 16000, \'"$(\' * 5000, "a | " * 4000,'
+        " \"@'\\n'@\\n\" * 2500, '(' * 16000]\n"
+        "began = time.perf_counter()\n"
+        "for line in lines:\n"
+        "    hidden(line)\n"
+        "print(time.perf_counter() - began)\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, check=True
+    )
+    assert float(done.stdout) < 5, done.stdout
