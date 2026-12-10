@@ -723,6 +723,7 @@ function AgentCard({ id, data, selected }: AgentProps) {
   // Provider and model; with neither on record it says so rather than nothing.
   const where = ranOn(data.provider, data.modelId, data.modelFrom) || 'model unknown'
   const said = statusWords(data)
+  const counted = [data.picked, data.summary, data.spent].filter(Boolean).join(' · ')
   return (
     <div
       className={`node node-agent node-${tone}${selected ? ' node-selected' : ''}${data.colour ? ' group-team' : ''}`}
@@ -745,8 +746,11 @@ function AgentCard({ id, data, selected }: AgentProps) {
         {/* Its state's colour, as everywhere; its dot blinks while it is at work. Waiting for your answer, what it asks is
             under the pointer. */}
         <StateLine id={id} data={data} said={said} />
-        {(data.summary || data.spent || data.picked) && (
-          <div className="node-meta mono">{[data.picked, data.summary, data.spent].filter(Boolean).join(' · ')}</div>
+        {/* Cut short on a narrow card ("picked by KOLONİ, on the Judg…"): whole under the pointer. */}
+        {counted && (
+          <div className="node-meta mono" title={counted}>
+            {counted}
+          </div>
         )}
         <CheckedStrip line={data.checked} />
       </div>

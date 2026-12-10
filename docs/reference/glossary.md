@@ -45,11 +45,12 @@ KOLONİ's own words, as they appear on screen.
   each in its own working copy. Each one's work is scored from 0 to 100 by the project's **Measure
   command**, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
   and the best of the rest is kept - at Full auto with no card only where its score is the highest and
-  nothing flags it, or the **Judge** put it first in both orders having been shown all of their work,
-  else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
+  nothing flags it, or the **Judge** put it first in both orders having been shown all of their work
+  (and the Reviewer passed it (MERGE) before the pick), else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
   (**+ Evolve**) is Candidates round after round; with no measure command the Judge scores its rounds,
-  the work kept read again beside each ([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). Drawn
-  left of the step as a comb: one cell a candidate, one row a round.
+  the work kept read again beside each ([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). In a
+  recipe's step KOLONİ's Reviewer looks at the one it would pick, before the pick. Drawn left of the
+  step as a comb: one cell a candidate, one row a round.
 
 **Card**
 : A box in the chat that waits for your answer, for example "Run this command?" with
@@ -69,7 +70,8 @@ KOLONİ's own words, as they appear on screen.
 **Candidates (from the chat)**
 : `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
   Orchestrator picks a role and has 2 to 5 of it try the task, each in its own working copy; the best that
-  passes KOLONİ's gate goes on. A number you type is kept. See [Candidates from the chat](../use/candidates.md).
+  passes KOLONİ's gate goes on. A number you type is kept. With Plan first on, each writes a plan and
+  you pick one. See [Candidates from the chat](../use/candidates.md).
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -110,7 +112,8 @@ KOLONİ's own words, as they appear on screen.
   with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
   each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
   **Judge model** (the one Full auto's judge asks about commands and reads outside the project), else
-  the Fast tier's first. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
+  the Fast tier's first. It also scores an Evolve with no measure command, and reads the plans of
+  `/candidates` with Plan first. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
   and [Roles](../agents/roles.md#the-roles).
 
 **Journal**
@@ -136,7 +139,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Measure command**
 : A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
-  100. It scores candidates.
+  100. It scores candidates. With none, an Evolve is scored by the **Judge**.
 
 **Memory**
 : What a project remembers between chats: your preferences, the project's rules and Project notes,

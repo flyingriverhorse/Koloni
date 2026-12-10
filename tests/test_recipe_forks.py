@@ -256,11 +256,11 @@ def test_r179_the_steps_the_lead_picks_are_asked_for_at_once_while_the_first_gro
     assert (
         "Open these now, beside the rest - not after them: All at once: Plan; All at once: "
         "Sketch - each one agent of a role you pick"
-    ) in AgentRunner._where("Web app", state)
+    ) in AgentRunner.__new__(AgentRunner)._where("Web app", state)
     recipe_run.opened(state, "C", "Reviewer")
     assert recipe_run.lead_picks(state) == ["All at once: Sketch"]
     recipe_run.opened(state, "D", "UI designer")
-    assert "Open these now" not in AgentRunner._where("Web app", state)
+    assert "Open these now" not in AgentRunner.__new__(AgentRunner)._where("Web app", state)
 
 
 def test_a_step_forking_into_two_both_run_and_the_one_they_meet_at_waits_for_both():

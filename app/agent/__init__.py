@@ -66,7 +66,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
-from app.agent import candidates_pick, candidates_plans
+from app.agent import candidates_pick, candidates_plans, candidates_review
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -6539,8 +6539,7 @@ class AgentRunner(
                 for row, _team in self._runs(session, ctx)
             )
 
-    @staticmethod
-    def _where(team: str, state: dict, cli: bool = False) -> str:
+    def _where(self, team: str, state: dict, cli: bool = False) -> str:
         """Where a row's recipe is, as its opener is told - `cli`: one a CLI runs, which opens a
         branch's next steps itself (`_spawn_on`)."""
         if state["status"] != recipe_run.RUNNING:
@@ -6578,7 +6577,7 @@ class AgentRunner(
                 if s.who.models == "same"
                 else ". The recipe gives each its model: leave provider, model and tier out"
             )
-            + f". {recipe_run.cost(s, graph)[:-1]}"
+            + f". {candidates_review.at_start(self, state, s)[:-1]}"
             for s in recipe_run.steps_of(graph, at)
             if isinstance(s.who, WhoCandidates)
         )
