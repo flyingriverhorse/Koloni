@@ -66,7 +66,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
-from app.agent import candidates_pick
+from app.agent import candidates_pick, candidates_plans
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -1773,13 +1773,13 @@ class AgentRunner(
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
-            if t.planning or t.root is None or t.job:
+            if t.planning or t.root is None or t.job or candidates_plans.of(self, run_id):
                 # No MCP server's tool either: such a tool may change anything (`_mcp`), and
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
                 self._set_agent(cid, ctx.agent_id, mcp=[])
             if (
-                t.planning
+                (t.planning or candidates_plans.of(self, run_id))
                 and getattr(t.model, "native", False)
                 and not (getattr(t.model, "asks", False) or getattr(t.model, "reads", False))
             ):
@@ -1950,7 +1950,7 @@ class AgentRunner(
     ) -> tuple[Role | None, list[str], str, bool]:
         """The lead's role, its tools and instructions in this turn, and whether it plans."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
-        lead_tools = list(lead.tools if lead else ALL_TOOLS)
+        lead_tools = candidates_plans.lead_tools(run, list(lead.tools if lead else ALL_TOOLS))
         if project is None:  # a plain chat: what needs no folder, and so for all under it
             lead_tools = [tool for tool in lead_tools if tool in PLAIN_TOOLS]
         elif not app_settings(session).notify_desktop:
@@ -2667,7 +2667,7 @@ class AgentRunner(
         taken = (
             IN_A_JOB
             if ctx.run_id in self._away_jobs
-            else IN_A_CANDIDATE + self._measure_as_is(ctx)
+            else candidates_plans.in_a_candidate(self, ctx)
             if owner in self._candidates
             else IN_A_RECIPE
             if owner == self._recipe_copy.get(ctx.run_id)
@@ -6420,7 +6420,7 @@ class AgentRunner(
             ctx.answering
             or ctx.discussion
             or not self._gives_slots(ctx)
-            or session.get_one(Run, ctx.run_id).plan_turn
+            or candidates_plans.reads_only(session.get_one(Run, ctx.run_id))
         )
 
     @staticmethod
@@ -6569,8 +6569,7 @@ class AgentRunner(
         # Candidates do not split it - each does all of it, its own way.
         split += "".join(
             f" - up to {s.who.most} {s.who.candidates} as candidates, asked for in one reply: "
-            "each gets the whole task to do its own way, in a copy of its own; KOLONİ measures "
-            "each as it finishes, and the best one's work goes on"
+            + candidates_plans.step_said(state["run_id"])
             + (  # (whose their models are; then what the step can cost, the recipe's numbers)
                 ". Their models are yours to choose where spawn_agent takes tier or provider: the "
                 "same for all, or each its own, with why, in each call; left out, the role's own"
@@ -7759,7 +7758,7 @@ class AgentRunner(
                 continue
             held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
             ids: list[str] = []
-            if full and len(ask[1]) == 1:
+            if full and len(ask[1]) == 1 and not candidates_plans.users_only(self, child.run_id):
                 # (KOLONİ's one word on a failed step or a scored pick, `_on_row` - no card.)
                 word = ask[1][0]
                 went += FULL_AUTO_STEP.format(card=ask[0], word=word)

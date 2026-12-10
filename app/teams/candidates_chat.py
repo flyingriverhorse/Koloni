@@ -88,6 +88,14 @@ NONE_OPENED = (
     "Candidates were not opened in this turn: their step was set, but no {role} was opened."
 )
 EVOLVE_HOW = "/evolve: round after round, up to {rounds} rounds, until one scores {target}"
+# ... with Plan first on (`candidates_plans`): they write plans, and the user picks one.
+WISH_TOLD_PLANS = (
+    "the user asked for candidates in this message (/candidates, with Plan first on): pick the "
+    "role the task needs and open it once with spawn_agent and ways{count}; you may look first. "
+    "KOLONİ opens the others beside it; each writes a plan only, changing nothing, and the user "
+    "picks one - its work starts in a new turn, as an approved plan's does: this turn only reads. "
+    "Say in your first words how many of which role you open"
+)
 WAYS_NOT_HERE = (
     "ways is the Orchestrator's, and only in a turn whose message asked for candidates (the "
     "user's /candidates or /evolve): open one agent without it"
@@ -123,9 +131,11 @@ def led(session: Session, conversation: Conversation | None) -> list[str]:
     ]
 
 
-def entry(run_id: str, wish: CandidatesWish) -> dict:
-    """The entry a wish message's Run holds before its step is opened: shown waiting (not drawn)."""
+def entry(run_id: str, wish: CandidatesWish, plans: bool = False) -> dict:
+    """The entry a wish message's Run holds before its step is opened: shown waiting (not drawn).
+    `plans`: Plan first is on - its candidates write plans (`candidates_plans`)."""
     return {
+        **({"plans": True} if plans else {}),
         "team_id": CANDIDATES_TEAM,
         "recipe_id": None,
         "no_recipe": False,

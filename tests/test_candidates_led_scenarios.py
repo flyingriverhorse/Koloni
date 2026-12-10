@@ -146,8 +146,8 @@ def test_the_role_of_a_led_team_is_opened_by_its_lead_on_its_row(
             **coders(5, 30),
         }
     )
-    cid = led(client, project_dir, plan_first=True)  # (a wish is never planned first)
-    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["plan_first"] is True
+    # (0.1.12: with Plan first on, a wish's candidates write plans - `test_candidates_plans`.)
+    cid = led(client, project_dir)
     run_id = sent(client, cid, "/candidates build it", WISH)
     pick, snap = through(client, cid, run_id, wait_run)
     names = {a["id"]: a for a in snap["agents"]}

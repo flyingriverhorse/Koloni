@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import git
+from app.agent import candidates_plans
 from app.agent.ctx import Ctx, announce
 from app.agent.merge import _secret_forms
 from app.agent.risk_judge_mixin import NO_CARD_HERE
@@ -114,7 +115,8 @@ class StoryBranchMixin:
         shortcut: the user's own message in a story's topic works in the project, not on its
         branch; take it onto the branch if users expect the story's work there."""
         closing = run_id in self._closes_story
-        if not (t.on_branch and t.root) or t.planning or t.job:
+        # (Nor a turn of plans' candidates: it only reads, as a plan turn does.)
+        if not (t.on_branch and t.root) or t.planning or t.job or candidates_plans.of(self, run_id):
             return
         if not closing and only_in_project(t.model, t.lead_tools):
             return

@@ -67,3 +67,20 @@ export async function judgedTurn(page: Page, request: APIRequestContext): Promis
   }
   return putBack
 }
+
+/**
+ * The fake model the Fast tier's first, so the Judge has a model to ask (`judgedTurn` sets it so too); returns what puts
+ * the Local provider's models back.
+ */
+export async function judgeOnFast(request: APIRequestContext): Promise<() => Promise<void>> {
+  type Local = { id: string; models: { name: string }[] }
+  const local: Local = (await (await request.get('/api/providers')).json()).find(
+    (one: { name: string }) => one.name === 'Local',
+  )
+  const models = async (data: unknown[]) =>
+    expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: data } })).ok()).toBe(
+      true,
+    )
+  await models([...local.models.filter(one => one.name !== 'fake-qwen'), { name: 'fake-qwen', tier: 'fast' }])
+  return () => models(local.models)
+}

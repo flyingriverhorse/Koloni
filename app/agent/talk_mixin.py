@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, select, update
 
 from app import git
-from app.agent import message_modes
+from app.agent import candidates_plans, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
@@ -398,14 +398,17 @@ class TalkMixin:
             # are the cache's first part.
             schemas = [*schemas, RECALL_OUTPUT_SCHEMA]
         schemas += self._serving_offered(ctx, tools)
-        return (
+        # (A turn of plans' candidates: its allow-list alone - `candidates_plans.allowed`.)
+        return candidates_plans.offered(
+            self,
+            ctx,
             schemas
             + between
             + [mcp_client.schema(server.name, tool) for server, tool in self._mcp(ctx).values()]
             + skill_schemas(
                 known, "run_command" in tools and ctx.agent_id not in (self._read_only_agents)
             )
-            + pick
+            + pick,
         )  # (a skill's script: not for KOLONİ's Reviewer)
 
     def _offered_step(

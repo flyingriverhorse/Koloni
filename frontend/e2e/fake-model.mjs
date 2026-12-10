@@ -355,7 +355,7 @@ function nextStep(all, tools = [], model = '') {
   }
   // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
   // the letter whose change is the longest 90, any other 60 - so both orders agree, whatever the letters.
-  if (/^KOLONİ asks you to (compare \d+ candidates|score 1 candidate)/.test(String(messages[0].content))) {
+  if (/^KOLONİ asks you to (compare \d+ (candidates|plans)|score 1 candidate)/.test(String(messages[0].content))) {
     const parts = String(messages[0].content)
       .split('\n\nAnswer with one JSON')[0]
       .split(/\n\nCandidate ([A-Z])\n/)
@@ -569,6 +569,37 @@ function nextStep(all, tools = [], model = '') {
       ]),
     )
   }
+  // Plan first with /candidates (0.1.12): each candidate answers its plan, changing nothing - Coder 2's the longer, so
+  // the Judge's pick (the longest 90).
+  if (
+    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    /, pl1\b/.test(String(messages[1]?.content))
+  ) {
+    const second = /Your name here is Coder 2\./.test(String(messages[0].content))
+    return say(
+      `**Plan for pl1.py**\n\n1. Write \`pl1.py\` holding \`ok\`.${second ? '\n2. Read it back, so a typo is seen.' : ''}\n\nFiles: pl1.py (new).\n\nRisk: none - one new file.`,
+    )
+  }
+  // ...the work turn of the plan picked: its Lead writes pl1.py, as the approved plan says, then answers.
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(
+      m => m.role === 'user' && /^Go ahead: carry out the approved plan below[^]*pl1\.py/.test(String(m.content)),
+    )
+  )
+    return messages
+      .slice(messages.findLastIndex(m => m.role === 'user' && /^Go ahead: carry out/.test(String(m.content))))
+      .some(m => m.tool_calls?.length)
+      ? say('Did the plan: pl1.py is written.')
+      : toolCall('cpl1w', 'write_file', { path: 'pl1.py', content: 'ok\n' })
+  // ...and its Orchestrator: offered `ways`, it opens two Coders to plan it, then answers.
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /plan it, pl1/.test(String(m.content)))
+  )
+    return messages.some(m => m.tool_calls?.length)
+      ? say('Two plans are written.')
+      : toolCall('cpl1', 'spawn_agent', { role: 'Coder', task: 'Plan pl1.py, pl1', ways: 2 })
   // ...in a chat run by its leads: the team's lead, told the user asked for candidates, opens the Coder once (KOLONİ
   // the other beside it), then answers.
   if (

@@ -17,7 +17,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import ColumnElement, and_, select
 
-from app.agent import candidates_judged, candidates_pick, candidates_review, proof_mixin
+from app.agent import (
+    candidates_judged,
+    candidates_pick,
+    candidates_plans,
+    candidates_review,
+    proof_mixin,
+)
 from app.agent.cards import _role_asked
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.merge import _few
@@ -231,6 +237,8 @@ class CandidatesMixin:
         same card: it keeps nothing it reads; its one option `JUDGE_DUE` while the Judge is due
         for the round (`_judge_now`, then built again) - or a look of the Reviewer's is due
         before the pick (`candidates_review.after`)."""
+        if planned := candidates_plans.card(self, run_id, team, step, state, full):
+            return planned  # (plans: no look of the Reviewer's - nothing was changed)
         made = candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
         return candidates_review.after(self, run_id, step, state, full, made)
 
@@ -240,6 +248,7 @@ class CandidatesMixin:
         if drop:
             candidates_judged.forget(self, run_id)
             candidates_review.forget(self, run_id)
+            candidates_plans.forget(self, run_id)
         return candidates_pick.checked_rows(self, run_id, drop)
 
     def _none_picked(self: "AgentRunner", child: Ctx) -> str:
@@ -1005,6 +1014,7 @@ class CandidatesMixin:
         now - read again after the wait, as the card is built again."""
         await candidates_judged.now(self, ctx, child)
         await candidates_review.now(self, ctx, child)
+        await candidates_plans.now(self, ctx, child)
         return self._full_auto(ctx)
 
     async def _pick_taken(
@@ -1018,6 +1028,9 @@ class CandidatesMixin:
         """The word at a row's card, where it is a pick's (`_pick_card` kept its names, kept again
         for the row's state: `candidates_pick.heard`): one of them, what `_pick` says was left
         out. `ids`: the card's question, whose answerer the pick is kept with."""
+        planned = await candidates_plans.taken(self, ctx, child, word, options, ids)
+        if planned is not None:
+            return planned
         more = ""
         picks = self._pick_names.pop(child.run_id, {})
         self.__dict__.setdefault("_picks_heard", {})[child.agent_id] = picks
@@ -1057,7 +1070,10 @@ class CandidatesMixin:
             missing = who.most - here - len(asked)
             if missing <= 0:
                 return None
-            task = CANDIDATE_TASK.format(
+            told = (
+                candidates_plans.TASK if candidates_plans.of(self, ctx.run_id) else CANDIDATE_TASK
+            )
+            task = told.format(
                 step=step.name, recipe=state["recipe"], task=quoted(str(args.get("task") or ""))
             )
             more: list[dict] = [{"role": args.get("role"), "task": task} for _ in range(missing)]
@@ -1094,7 +1110,7 @@ class CandidatesMixin:
                 ]
                 for one, (entry, model) in zip(more, free, strict=False):
                     one.update(provider=entry.name, model=model, why=OTHER_CANDIDATE_MODEL)
-            return users + CANDIDATES_BESIDE.format(
+            return users + candidates_plans.beside(self, ctx.run_id).format(
                 step=step.name,
                 most=who.most,
                 opened=here + len(asked),
@@ -1156,7 +1172,7 @@ class CandidatesMixin:
             task = quoted(str(args.get("task") or ""))
             return kept | {
                 "role": lead.name,
-                "task": candidates_chat.LEAD_WISH_TASK.format(
+                "task": candidates_plans.lead_task(self, ctx.run_id).format(
                     n=most, role=role.name, said=said, task=task
                 ),
             }

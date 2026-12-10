@@ -4,7 +4,7 @@ by them."""
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class JudgeRound(BaseModel):
@@ -35,9 +35,40 @@ class CandidatesPick(BaseModel):
     goes_on: str
 
 
+class PlanTab(BaseModel):
+    """A plan one of the user's candidates wrote with Plan first on (`candidates_plans`), as its
+    pick card's tab shows it: model-written text, shown as such."""
+
+    agent: str
+    # Its name as KOLONİ says it (`candidates.shown_name`); "" before its card was built.
+    name: str = ""
+    # written: one of the card's options; out: it changed a file (or that is not known); none:
+    # it answered nothing; failed / stopped: it did not finish; refused: its CLI works with tools
+    # of its own, which KOLONİ cannot hold to reading - not run.
+    state: Literal["written", "out", "none", "failed", "stopped", "refused"]
+    # Its text as answered, at most `candidates_plans.MOST` bytes; None: none kept.
+    text: str | None = None
+    cut: bool = False  # (longer: cut there, and said so wherever it is shown or judged)
+    score: int | None = None  # the Judge's, where it read the plans (a mean of two readings)
+    recommended: bool = False  # KOLONİ's pick on the card, by the Judge's readings
+    picked: bool = False  # the user's pick: its work went on
+    # A formatted view would hide part of it (`candidates_plans.hides`): the tab opens as written.
+    as_written: bool = False
+
+
 class CandidatesCanvas(BaseModel):
     """A row's Judge rounds and picks, in order; empty for a row from before (not required in the
-    page's type: `default_factory`)."""
+    page's type: `default_factory`). `plans`: the plans its candidates wrote, in the order they
+    were opened (kept on the row by agent: `state["plans"]`)."""
 
     judge_rounds: list[JudgeRound] = Field(default_factory=list)
     pick_rounds: list[CandidatesPick] = Field(default_factory=list)
+    plans: list[PlanTab] = Field(default_factory=list)
+
+    @field_validator("plans", mode="before")
+    @classmethod
+    def _by_agent(cls, value: object) -> object:
+        """The row keeps them by agent; the page is given them as a list."""
+        return (
+            [{"agent": a, **one} for a, one in value.items()] if isinstance(value, dict) else value
+        )

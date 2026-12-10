@@ -547,12 +547,12 @@ RunStatus = Literal[
 class PlanOut(BaseModel):
     text: str
     status: Literal["proposed", "approved", "rejected"]
-    # The model that wrote it, as it said; and whether it was the team's strongest one
-    # (otherwise the conversation's own).
+    # The model that wrote it, as it said; whether it was the team's strongest (else the chat's).
     model_id: str | None
     strongest: bool
     # Why the user turned it down, in their words; None where they gave no reason.
     why: str | None = None
+    picked: str | None = None  # the candidate whose plan the user picked (`candidates_plans`)
 
 
 class PoDropped(BaseModel):
@@ -2247,8 +2247,7 @@ class QuestionOut(Out):
     tool_call_id: str | None  # (None: a card of the turn's own - its model is slow)
     question: str
     options: list[str]
-    # KOLONİ's own question, not the agent's: leave for a tool. Its options are the only
-    # answers there are.
+    # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
     leave: bool
     status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "parked"]
     answer: str | None
@@ -2264,6 +2263,7 @@ class AnswerIn(BaseModel):
     """The user's answer to a question card."""
 
     answer: str = Field(max_length=4000)
+    shown_level: PermissionMode | None = None  # (the plans' pick, as an approval: `answer`)
 
 
 class WarningOut(BaseModel):

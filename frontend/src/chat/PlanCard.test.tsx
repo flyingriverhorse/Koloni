@@ -121,3 +121,13 @@ test('decided, the card stays on the record with what was decided', () => {
   )
   expect(screen.getByRole('note')).toHaveTextContent('Plan approved')
 })
+
+test('a candidate’s plan the user picked (Plan first with /candidates) says whose it was, picked by them', () => {
+  const picked = run('p', 'completed', {
+    plan: { text: '1. read', status: 'approved', model_id: 'm', strongest: false, picked: 'Coder 2' },
+  })
+  render(<PlanCard run={picked} onDecide={vi.fn()} />)
+  expect(screen.getByRole('note')).toHaveTextContent('Plan approved: its work starts as a new turn.')
+  expect(screen.getByRole('note')).toHaveTextContent('Approved plan · Coder 2’s, picked by you')
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})

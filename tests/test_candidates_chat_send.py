@@ -1,6 +1,7 @@
 """A message's wish for candidates at send (`post_message`): it fans out agent runs, so it is taken
 only from the app's own page, never read from the message's text, and refused - before anything is
-written - where it cannot run. The turn holds it (`Run.teams`); it is never planned first."""
+written - where it cannot run. The turn holds it (`Run.teams`); it is no plan turn (with Plan
+first on, its candidates write the plans: `candidates_plans`)."""
 
 from sqlalchemy import func, select
 
@@ -95,12 +96,16 @@ def test_the_turn_holds_the_wish_and_the_page_sees_it_waiting(make_client, wait_
     ]
 
 
-def test_a_plan_first_chat_does_not_plan_it(make_client, wait_run, project_dir):
+def test_a_plan_first_chat_has_its_candidates_write_plans_in_no_plan_turn(
+    make_client, wait_run, project_dir
+):
     client, _model = make_client({"Lead": [text("done")] * 3})
     cid = chat(client, project_dir, plan_first=True)
     posted = send(client, cid, wish=WISH)
     assert posted.status_code == 201, posted.text
+    # (Its Orchestrator opens them: no plan turn - their plans are the user's look, 0.1.12.)
     assert posted.json()["run"]["plan_turn"] is False
+    assert held(client, posted.json()["run"]["id"])["plans"] is True
     plain = send(client, cid, "plan this")
     assert plain.json()["run"]["plan_turn"] is True  # (a message with no wish is, as ever)
 

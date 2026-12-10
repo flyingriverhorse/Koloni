@@ -1985,7 +1985,9 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async answerQuestion(questionId, answer) {
-      await api.post(`/questions/${questionId}/answer`, { answer })
+      // (The level the page shows goes with it: the plans' pick is an approval - app/api/questions.py.)
+      const runId = get().conv?.questions.find(q => q.id === questionId)?.run_id
+      await postShown(`/questions/${questionId}/answer`, { answer }, runId && chatOfRun(runId))
     },
 
     async decidedOk(questionId) {

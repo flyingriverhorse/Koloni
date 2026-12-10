@@ -210,6 +210,29 @@ async def write_note(
 APPROVED = "Go ahead: carry out the approved plan below.\n\nThe approved plan:\n"
 
 
+def later_turn(session: Session, run: Run) -> bool:
+    """Whether a turn of `run`'s chat was started after it: its plan's work is not started then."""
+    newest = session.scalar(
+        select(Run.id)
+        .where(Run.conversation_id == run.conversation_id)
+        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        .limit(1)
+    )
+    return newest != run.id
+
+
+def start_work(session: Session, run: Run, plan: str, proposed: dict) -> tuple[Run, Message]:
+    """An approved plan's work (`approve_plan`; a plan the user picked of their candidates',
+    `candidates_plans`): `run`'s plan approved as `plan` (`proposed`: its record before), and the
+    work in a new turn of the same topic that carries it - running, or queued behind a turn not
+    over. Not committed."""
+    run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
+    work, message = new_turn(session, run.conversation_id, run.topic_id, APPROVED + plan)
+    message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
+    session.get_one(Conversation, run.conversation_id).updated_at = now()  # (activity, as ever)
+    return work, message
+
+
 def _proposed(session: Session, run_id: str) -> Run:
     """The turn whose plan waits for a decision, or 404 / 409."""
     run = session.get(Run, run_id)
@@ -229,13 +252,7 @@ async def approve_plan(
     """The plan, as it was or as the user edited it, is approved: the work starts in a new
     turn of the same topic that carries it, with the conversation's own model and tools."""
     run = _proposed(session, run_id)
-    newest = session.scalar(
-        select(Run.id)
-        .where(Run.conversation_id == run.conversation_id)
-        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
-        .limit(1)
-    )
-    if newest != run.id:
+    if later_turn(session, run):
         # The user wrote again instead: the work of an older plan would run beside, or
         # after, what came of that. It can still be turned down.
         raise HTTPException(409, "a later turn has started since this plan; reject it or ask again")
@@ -246,10 +263,7 @@ async def approve_plan(
     _over(session, conversation, body.over_budget)
     proposed = run.plan or {}  # (never empty: `_proposed` saw a plan)
     plan = (body.text or "").strip() or proposed["text"]
-    run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
-    work, message = new_turn(session, run.conversation_id, run.topic_id, APPROVED + plan)
-    message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
-    conversation.updated_at = now()  # (activity, as a message is)
+    work, message = start_work(session, run, plan, proposed)
     session.commit()
     if not run.by_user:  # (a plan for a message from no page: its work holds the level too)
         request.app.state.from_no_page[work.id] = work.conversation_id
