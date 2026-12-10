@@ -340,9 +340,10 @@ def _stopped(state: dict, at: str, picked: dict, who, rounds: bool) -> str:
 
 def standing(state: dict, agent: str) -> dict:
     """`agent`'s row of `state["scores"]`, with the score of the work kept where `agent`'s is that
-    work (`kept_best`): read again in each round's request where the Judge scores
-    (`candidates_judged.score`), its row is of an earlier round. `checks`: its tests passed whole
-    in its copy and the Reviewer said MERGE of it before a pick of this part (`state["looked"]`)."""
+    work (`kept_best`): the one it was kept with - the Judge's reading of it beside a later round
+    is for comparing within that round alone (`candidates_judged.score`). `checks`: its tests
+    passed whole in its copy and the Reviewer said MERGE of it before a pick of this part
+    (`state["looked"]`)."""
     row = state.get("scores", {}).get(agent) or {}
     row = row | ({"checks": True} if checks_pass(state, agent) else {})
     top = state.get("kept_best", {}).get(state["at"]) or {}

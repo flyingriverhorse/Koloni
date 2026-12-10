@@ -7757,10 +7757,10 @@ class AgentRunner(
                 continue
             held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
             ids: list[str] = []
-            if full and len(ask[1]) == 1 and not candidates_plans.users_only(self, child.run_id):
+            if candidates_pick.no_card(self, child.run_id, full, ask[1]):
                 # (KOLONİ's one word on a failed step or a scored pick, `_on_row` - no card.)
                 word = ask[1][0]
-                went += FULL_AUTO_STEP.format(card=ask[0], word=word)
+                went += FULL_AUTO_STEP.format(card=ask[0], word=word) if full else ""
             else:
                 # (Of a row's cards the Orchestrator may answer Ask me for the user while they
                 # are away; at Full auto "Who checks?" and a pick's card too.)
