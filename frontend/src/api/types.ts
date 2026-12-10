@@ -72,6 +72,8 @@ export type TeamsMode = Conversation['teams_mode']
 export type ChatTeam = Schemas['ChatTeamOut']
 /** Where a row's recipe is in a turn (slice 84b-2): its steps done, now and next, and how it stands. */
 export type ChatTeamState = Schemas['ChatTeamState']
+/** A plan one of the user's candidates wrote with Plan first on: its pick card's tab (app/agent/candidates_plans.py). */
+export type PlanTab = Schemas['PlanTab']
 /** A row as the user picks it. */
 export type ChatTeamIn = Schemas['ChatTeamIn']
 /** A recipe (slice 84a): the steps of a piece of work, KOLONİ's own (three ready) or a folder's, as its graph is kept. */

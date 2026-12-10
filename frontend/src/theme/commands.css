@@ -3934,6 +3934,33 @@ button.recipe-attached {
   text-align: left;
 }
 
+/* The plans' card (Plan first with /candidates): one plan at a time under its tab, the app's own tabs. */
+.plan-tabs .tabs {
+  padding: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.plan-tabs .tab {
+  padding: 5px 0;
+  font-size: var(--text-note);
+}
+
+.plan-tab-panel .plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+
 /* K-hazir-satir: KOLONİ's Ready for you card in the chat, one line - its words, its choices, the way to it in full. */
 .question-line {
   flex-flow: row wrap;
