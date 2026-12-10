@@ -18,22 +18,27 @@ import { LONGEST_COLOURED, MOST_COLOURED, canColour, colour } from '../changes/h
 import { useApp } from '../state/store'
 import { keyOf } from '../views/views'
 import { codeKind } from './codeKind'
-import { linkTo } from './projectLink'
+import { decoded, linkTo } from './projectLink'
 
 /** The words being rendered, and whether they are written to their end: a mermaid block reads them to see whether its fence has closed yet. */
 const Source = createContext({ text: '', written: false })
 
 /**
- * B-182: a link into an agent's working copy (".../copies/<its folder>/tree/notes.md", seen live in a report) leads
- * nowhere the user can open: it stands as the file's path in the project, as text. Kept past the renderer's own check
- * only to be told so - never as an address. A path on this machine only (file:// or none): a web address that has
- * such a path (https://github.com/x/copies/y/tree/z) stays a link.
+ * B-182: a link into an agent's working copy leads nowhere the user can open (nor may it: nothing of it is in the
+ * project before Take in): it stands as the file's path in the project, as text. Every layout KOLONİ makes - a copy in
+ * the user-data folder (".../copies/<its folder>/tree/notes.md", seen live in a report), one in the project's
+ * `.koloni/copies/<runtime>/<its folder>/tree/`, a branch's `.koloni/worktrees/<runtime>/<name>/tree/` - and as
+ * written or percent-encoded. Kept past the renderer's own check only to be told so - never as an address. A path on
+ * this machine only (file:// or none): a web address that has such a path (https://github.com/x/copies/y/tree/z)
+ * stays a link.
  */
-const IN_COPY = /^(?!(?!file:)[a-z][a-z\d+.-]*:\/\/).*?[\\/]copies[\\/][^\\/]+[\\/]tree[\\/]([^?#]+)/i
+const IN_COPY =
+  /^(?!(?!file:)[a-z][a-z\d+.-]*:\/\/).*?(?:^|[\\/])(?:copies|worktrees)[\\/](?:[^\\/]+[\\/]){1,2}?tree[\\/]([^?#]+)/i
+const inCopy = (url: string) => IN_COPY.exec(url) ?? IN_COPY.exec(decoded(url))
 // (A path on this machine - `file:`, `C:\…` - is kept past the renderer's check too, only to be read by `Link`: never
 // an address.)
 const urlTransform: UrlTransform = (url, key, node) =>
-  node?.tagName === 'a' && key === 'href' && (IN_COPY.test(url) || linkTo(url, null) !== null)
+  node?.tagName === 'a' && key === 'href' && (inCopy(url) !== null || linkTo(url, null) !== null)
     ? url
     : defaultUrlTransform(url)
 
@@ -47,9 +52,9 @@ function Link({ node: _node, href, children, ...props }: ComponentProps<'a'> & E
   const root = useApp(s => s.projects.find(p => p.id === s.projectId)?.root_path ?? null)
   const projectId = useApp(s => s.projectId)
   const [notThere, setNotThere] = useState(false)
-  const inCopy = typeof href === 'string' ? IN_COPY.exec(href) : null
-  if (inCopy) {
-    const path = inCopy[1].replaceAll('\\', '/')
+  const copied = typeof href === 'string' ? inCopy(href) : null
+  if (copied) {
+    const path = copied[1].replaceAll('\\', '/')
     return (
       <code className="md-path" title={`${path}, in the project`}>
         {typeof children === 'string' && IN_COPY.test(children) ? path : children}

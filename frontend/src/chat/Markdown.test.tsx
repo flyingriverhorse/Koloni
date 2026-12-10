@@ -302,3 +302,19 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     expect(within(container).queryByRole('button')).toBeNull()
   })
 })
+
+test.each([
+  ['.koloni/worktrees/0123456789ab/coder/tree/deck.pptx', 'deck.pptx'],
+  ['.koloni/copies/0123456789ab/coder/tree/reports/deck.pptx', 'reports/deck.pptx'],
+  ['C:/work/shop/.koloni/worktrees/0123456789ab/coder/tree/deck.pptx', 'deck.pptx'],
+  ['C:\\work\\shop\\.koloni\\copies\\a1\\coder\\tree\\deck.pptx', 'deck.pptx'],
+  ['file:///C:/Users/u/AppData/Local/koloni/copies/coder-1/tree/deck.pptx', 'deck.pptx'],
+])('a link into a working copy (%s) is its path as text, never the Workspace button, in every layout', (href, path) => {
+  useApp.setState({ projectId: 'p1', projects: [{ id: 'p1', root_path: 'C:\\work\\shop' } as Project] })
+  const read = vi.spyOn(api, 'get')
+  const { container } = render(<Markdown>{`[the deck](${href})`}</Markdown>)
+  expect(container.querySelector('a')).toBeNull()
+  expect(within(container).queryByRole('button')).toBeNull()
+  expect(container.querySelector('code.md-path')).toHaveAttribute('title', `${path}, in the project`)
+  expect(read).not.toHaveBeenCalled()
+})

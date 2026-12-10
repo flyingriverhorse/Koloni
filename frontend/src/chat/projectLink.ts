@@ -31,7 +31,8 @@ function onThisMachine(text: string): string | null {
   return host && host.toLowerCase() !== 'localhost' ? null : (at?.[2] ?? '')
 }
 
-function decoded(text: string) {
+/** A link's text percent-decoded, or as it is where it is not well formed. */
+export function decoded(text: string) {
   try {
     return decodeURIComponent(text)
   } catch {
