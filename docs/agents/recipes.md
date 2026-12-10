@@ -337,7 +337,7 @@ as at the end check; the look only ever demotes or asks, it never picks. And a
 file a sibling's code planted in the copy reads as the candidate's own, and a candidate's code may
 answer the Reviewer's test run otherwise than it answers the end check.
 
-The card and the step's start say what the step can cost at most, from the recipe's own numbers: "At
+The card says what the step can cost at most, from the recipe's own numbers: "At
 most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 6 Judge requests, 6
 Reviewer looks (2 a round, each one reviewer - two where the change touches security: 12 reviewer runs)
 and each of the project's test lines run 9 times (2 candidates' and once where a round started, a

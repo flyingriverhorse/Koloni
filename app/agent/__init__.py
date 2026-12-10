@@ -6539,7 +6539,8 @@ class AgentRunner(
                 for row, _team in self._runs(session, ctx)
             )
 
-    def _where(self, team: str, state: dict, cli: bool = False) -> str:
+    @staticmethod
+    def _where(team: str, state: dict, cli: bool = False) -> str:
         """Where a row's recipe is, as its opener is told - `cli`: one a CLI runs, which opens a
         branch's next steps itself (`_spawn_on`)."""
         if state["status"] != recipe_run.RUNNING:
@@ -6577,10 +6578,7 @@ class AgentRunner(
                 if s.who.models == "same"
                 else ". The recipe gives each its model: leave provider, model and tier out"
             )
-            + ". "
-            + candidates_review.cost(  # (its looks as the card counts them: `step_why`)
-                s, graph, candidates_review.step_why(self, state["run_id"], state, s)
-            )[:-1]
+            + f". {candidates_review.cost(s, graph)[:-1]}"
             for s in recipe_run.steps_of(graph, at)
             if isinstance(s.who, WhoCandidates)
         )

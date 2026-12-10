@@ -562,8 +562,8 @@ def test_no_review_under_tests_only_or_for_a_small_change_and_it_is_said(
     snap = wait_run(client, cid, run_id, timeout=120)
     assert row(snap)["status"] == "in", row(snap)  # (no card: no look was due)
     assert said in results(snap), results(snap)
-    told = results(snap)  # (Tests only: no look is due, and the cost line counts none)
-    assert small or "Judge requests and each" in told and "Reviewer looks" not in told, told
+    told = results(snap)  # (Tests only: no look is due, and the card's cost line counts none)
+    assert small or "2 Judge requests and each of the project's test lines" in told, told
     assert lookers(client) == []
 
 
