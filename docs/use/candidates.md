@@ -22,9 +22,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    (`/candidates 3 fix it` asks for 3, so `/candidates 3 buttons overlap` does too): it is kept as it
    is, whatever the Orchestrator would have chosen.
 2. **Each candidate works in a copy of its own.** KOLONİ opens the others beside the Orchestrator's own,
-   each with the whole task. Where your request leaves room for more than one approach, the
-   Orchestrator is told to open each on a call of its own with a different approach to try in its task
-   - one task given to all tends to come back as the same work. The line over the message box says what runs - "Candidates · 3 × Coder", or
+   each with the whole task. The line over the message box says what runs - "Candidates · 3 × Coder", or
    "Candidates · Web app · 2 × Coder" where they run on a team's row (below) - and the Canvas draws them
    in one frame (on a team's row, that team's), with its **Stop**. A candidate has no Stop of its own:
    the frame's Stop stops them all. They work apart: none is given another's notes, messages or report

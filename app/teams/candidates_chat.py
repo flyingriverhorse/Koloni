@@ -49,17 +49,11 @@ WAYS_PROPERTY = {
         "KOLONİ opens the others beside it, and the best one's work goes on"
     ),
 }
-# Seen live (8 turns, one model): candidates given one task came out alike, once byte for byte.
-APPROACHES = (
-    "Where the request leaves room for more than one approach, open each candidate on a "
-    "spawn_agent call of its own in that reply, a different approach to try said in each task: "
-    "identical tasks give identical work"
-)
 WISH_TOLD = (
     "the user asked for candidates in this message ({how}): pick the role the task needs and "
     "open it once with spawn_agent and ways{count}; you may look first. KOLONİ opens the others "
-    f"beside it, each in a copy of its own, and the best one's work goes on. {APPROACHES}. Say "
-    "in your first words how many of which role you open"
+    "beside it, each in a copy of its own, and the best one's work goes on. Say in your first "
+    "words how many of which role you open"
 )
 # Where a team of the chat is run by its lead (`led`): who opens them, and what that lead is told.
 WISH_LED = (
@@ -69,8 +63,7 @@ WISH_LED = (
 LEAD_WISH_TASK = (
     "The user asked for candidates: {n} {role} each do the whole task their own way, in a copy "
     "of their own. Open {role} once with spawn_agent - KOLONİ opens the others beside it, and the "
-    f"best one's work goes on. {APPROACHES}. {{said}}The task, as given (its quotes and escapes "
-    "kept):\n{task}"
+    "best one's work goes on. {said}The task, as given (its quotes and escapes kept):\n{task}"
 )
 WISH_FIRST = (
     "the user asked for candidates in this message: give spawn_agent the role the task needs, "
