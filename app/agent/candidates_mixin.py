@@ -55,6 +55,7 @@ from app.teams.candidates import (
     beats,
     evidence_of,
     key_of,
+    no_better,
 )
 from app.teams.recipes import problems
 from app.teams.roles import chat_teams, closed, effective_tools, find_agent_role
@@ -232,7 +233,10 @@ class CandidatesMixin:
         return candidates_pick.card(self, run_id, team, step, state, full, USERS_UNOPENED)
 
     def _picked_rows(self: "AgentRunner", run_id: str, drop: bool = False) -> list:
-        """The turn's Checked rows of a pick KOLONİ made with no card (`candidates_pick`)."""
+        """The turn's Checked rows of a pick KOLONİ made with no card (`candidates_pick`); let go
+        with the turn (`drop`), with its Evolve bases (`candidates_judged.remember`)."""
+        if drop:
+            candidates_judged.forget(self, run_id)
         return candidates_pick.checked_rows(self, run_id, drop)
 
     def _none_picked(self: "AgentRunner", child: Ctx) -> str:
@@ -254,10 +258,34 @@ class CandidatesMixin:
         candidates, name = list(picks.values()), {agent: one for one, agent in picks.items()}
         # The round's lessons, for the agents after it in the turn - a next round's candidates
         # too - and a later turn's lead (`_noted_for_team`): a note of KOLONİ's own.
-        scores, why, round_no, recipe, top, models, unopened = self._round_scores.pop(
-            ctx.run_id, ({}, {}, 1, "", None, {}, [])
+        scores, why, round_no, recipe, top, models, rows, unopened = self._round_scores.pop(
+            ctx.run_id, ({}, {}, 1, "", None, {}, {}, [])
         )
-        stays = None if beats(scores.get(name[winner]), top) else top
+        stays = None if beats(rows.get(name[winner]), top) else top
+        # (Where the Judge scored the round: what it found missing in the work kept, for the next.)
+        work = rows.get(name[winner], {}) if stays is None else stays
+        # (Where the Judge scored the round: what its scores are; and where it read the work kept in
+        # this round's request, what it found missing there - else nothing of it was read now.)
+        asked = {row["asked"] for row in rows.values() if row.get("by") == recipe_run.JUDGE}
+        judge = (
+            {
+                "readings": len(work.get("readings") or ()),
+                "missing": (work.get("tail") or []) if work.get("asked") in asked else None,
+                "noted": work.get("noted", True),  # (not known: held back)
+            }
+            if work.get("by") == recipe_run.JUDGE and asked
+            else None
+        )
+        by = {one: row.get("by") for one, row in rows.items()}
+
+        def ahead(state: dict) -> dict:
+            """The row's state as `keep` will leave it: a round that did not beat the work kept
+            counted (`no_better`) - its note says whether a next round runs."""
+            if stays is None:
+                return state
+            state = {**state, "flat": dict(state.get("flat", {}))}
+            no_better(state)
+            return state
 
         def note() -> None:
             with self._factory() as session:
@@ -269,20 +297,20 @@ class CandidatesMixin:
                 }
                 # (Before the run moves on: whether a next round will run from the work kept.)
                 kept = winner if stays is None else stays["agent"]
-                rows = [
+                states = [
                     state
                     for row, _team, _lead in self._rows_of_turn(session, ctx.cid, ctx.run_id)
                     if (state := self._live_state(row, ctx.run_id))
                     and recipe_run.entry_of(state, winner)
                 ]
                 again = any(
-                    recipe_run.goes_again(state, state.get("scores", {}).get(kept) or {})
-                    for state in rows
+                    recipe_run.goes_again(ahead(state), recipe_run.standing(state, kept))
+                    for state in states
                 )
             # (KOLONİ's evidence of each, as kept with its score: its words in the note too)
             evidence = {
                 name[agent]: one.get("evidence")
-                for state in rows
+                for state in states
                 for agent, one in state.get("scores", {}).items()
                 if agent in candidates
             }
@@ -303,11 +331,13 @@ class CandidatesMixin:
                         unopened,
                         again,
                         evidence,
+                        by,
+                        judge,
                     ),
                     koloni=True,
                 )
 
-        held = "no score" if stays is None or stays["score"] is None else f"{stays['score']:g}"
+        held = recipe_run.number(stays["score"], stays.get("by")) if stays else "no score"
         # (A pick with no score that does not go on - all of the round had none - is still the
         # user's or the Orchestrator's word: its copy is kept for the user, not thrown away.)
         unscored = stays is not None and scores.get(name[winner]) is None
@@ -540,10 +570,12 @@ class CandidatesMixin:
         copy: copies.Copy,
         seeded: dict[str, str | None],
         moved: list[str],
+        texts: dict[str, bytes] | None = None,
     ) -> list[Change]:
         """Each file of `moved` as it was when the copy was seeded and as it is: its text then is
-        the recipe's copy's file, or the one the copy was made from, where its digest is the seed's
-        (else not known); a secret's is never read. Blocking: called in a thread."""
+        the recipe's copy's file, the one the copy was made from, or `texts`' (an Evolve's base:
+        `candidates_judged.remember`), where its digest is the seed's (else not known); a secret's
+        is never read. Blocking: called in a thread."""
         recipe = self._copies.get(self._recipe_copy.get(run_id, ""))
 
         def read(place) -> bytes | None:
@@ -563,7 +595,11 @@ class CandidatesMixin:
             gone = here is None or not here.is_file()
             look = at < FILES_READ and not secret_in_project(path)
             then = (
-                [read(recipe.here(path)) if recipe else None, copy.started_from(path)]
+                [
+                    read(recipe.here(path)) if recipe else None,
+                    copy.started_from(path),
+                    (texts or {}).get(path),
+                ]
                 if look and was
                 else []
             )

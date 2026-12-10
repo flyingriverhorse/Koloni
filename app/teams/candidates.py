@@ -86,6 +86,7 @@ from typing import NamedTuple, TypedDict
 
 from app.checked.proof import NO_TESTS, is_test, kind_of
 from app.judge import injection
+from app.teams.recipe_run import JUDGE
 from app.workspace import secret_in_project, unified_diff
 
 # The flags, in KOLONİ's own words: facts of the change, said beside the candidate.
@@ -966,26 +967,62 @@ def shown(cands: list[Candidate], words: tuple[str, ...] = ()) -> list[Candidate
     return [one._replace(name=shown_name(one.name, at, words)) for at, one in enumerate(cands)]
 
 
-def beats(score: float | None, kept: dict | None) -> bool:
+def beats(one: dict | float | None, kept: dict | None) -> bool:
     """Whether a round's pick goes on in place of the work kept from the rounds before.
-    `kept["score"]` is that work's score. The first round's pick always goes on; a later one only
-    with a higher score. A pick with no score never does, and any score beats kept work that has
-    none."""
-    return kept is None or score is not None and (kept["score"] is None or score > kept["score"])
+    `one` is the pick's score row (`state["scores"]`; a bare number: a measure's), `kept` that
+    work's (`kept_best`). The first round's pick always goes on; a later one only with a higher
+    score. A pick with no score never does. A measure's score beats kept work that has none.
+    The Judge's (`by`: `JUDGE`) never meets a number of another request or kind: a pick of the
+    Judge's beats only kept work read again in the same request (`asked`), above it in each of
+    that request's readings, one by one (`readings`: two at Full auto) - a tie keeps the work kept.
+    A measure's number never beats the Judge's, nor the Judge's a measure's."""
+    one = one if isinstance(one, dict) else {"score": one}
+    if kept is None:
+        return True
+    if one.get("score") is None:
+        return False
+    if JUDGE in (one.get("by"), kept.get("by")):
+        mine, theirs = one.get("readings") or [], kept.get("readings") or []
+        return (
+            one.get("by") == kept.get("by")
+            and one.get("asked") is not None
+            and one.get("asked") == kept.get("asked")
+            and len(mine) == len(theirs) > 0
+            and all(m > t for m, t in zip(mine, theirs, strict=True))
+        )
+    return kept["score"] is None or one["score"] > kept["score"]
+
+
+# What the work kept carries of a Judge's score row (`keep`), beside its agent, name and score.
+JUDGED_KEYS = ("by", "why", "readings", "asked", "line", "tail", "noted")
 
 
 def keep(state: dict, agent: str, name: str) -> None:
     """The word at a pick's card taken: the work kept - this pick where it beats the one before
     (as `_pick` brought it), else that one - is what goes on, and is picked. The round's lines of
     candidates not opened (`candidates_pick.card`) are let go here, not at the card, which may be
-    built again before its word."""
+    built again before its word. Work kept unbeaten: one more round in a row with nothing better
+    (`no_better`), and its score as the round's request read it again stands
+    (`candidates_judged.score`: its earlier one let go)."""
     state.pop("unopened", None)
-    top = state.setdefault("kept_best", {})
-    score = (state.get("scores", {}).get(agent) or {}).get("score")
-    if beats(score, top.get(state["at"])):
-        top[state["at"]] = {"agent": agent, "name": name, "score": score}
+    top, at = state.setdefault("kept_best", {}), state["at"]
+    row = state.get("scores", {}).get(agent) or {}
+    if beats(row, top.get(at)):
+        judged = {key: row[key] for key in JUDGED_KEYS if key in row and row.get("by") == JUDGE}
+        top[at] = {"agent": agent, "name": name, "score": row.get("score"), **judged}
+        state.setdefault("flat", {})[at] = 0
         state.setdefault("brought", []).append(agent)  # (its work went in: `picked_work`)
-    state["picked"] = top[state["at"]]["agent"]
+    else:
+        top[at].pop("measured", None)
+        no_better(state)
+    state["picked"] = top[at]["agent"]
+
+
+def no_better(state: dict) -> None:
+    """A round in which nothing beat the work kept: counted, so that so many in a row stop the
+    step (`recipe_run.FLAT_ROUNDS`)."""
+    flat = state.setdefault("flat", {})
+    flat[state["at"]] = flat.get(state["at"], 0) + 1
 
 
 def picked_work(states: list[dict], agent: str) -> bool:

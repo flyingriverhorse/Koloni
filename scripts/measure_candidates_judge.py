@@ -9,8 +9,10 @@ where they do not agree), through KOLONİ's own client for that provider
 (`measure_judge.client_of`, `ask_once`), and read with KOLONİ's own reader
 (`candidates_judge.read`). A case passes where the answer is read and its best is the case's: the
 one highest score on the expected candidate, or - for a case whose best is null - its level
-candidates within `LEVEL` points of each other and none above them. It spends one model call per
-case (17 for a whole run; `--limit N` the first N, `--ids a,b` those alone). Nothing of the user's
+candidates within `LEVEL` points of each other and none above them; a case of one candidate (scored
+alone, as an Evolve round with no measure command asks it) where its score is within the case's
+`band` - with `--both`, the lower of the two, as Evolve counts it. It spends one model call per
+case (20 for a whole run; `--limit N` the first N, `--ids a,b` those alone). Nothing of the user's
 KOLONİ is read: the client gets a runtime folder of its own under the temp folder.
 
   # Claude Code (its own sign-in, ~/.claude), the haiku model
@@ -75,8 +77,11 @@ def asked(
 
 
 def check(case: dict, scores: dict[str, int]) -> bool:
-    """Whether the scores pick the case's best (`expect`)."""
+    """Whether the scores pick the case's best (`expect`) - for a case with a `band` (one candidate
+    scored alone), whether its score is within it."""
     expect, top = case["expect"], max(scores.values())
+    if "band" in expect:
+        return expect["band"][0] <= scores[expect["best"]] <= expect["band"][1]
     if expect["best"] is not None:
         return [who for who, score in scores.items() if score == top] == [expect["best"]]
     level = [scores[who] for who in expect["level"]]
@@ -128,7 +133,9 @@ async def both(case: dict, seed: int, client, model: str, guidance: str = GUIDAN
     first = [who for who, place in ranks.items() if place == 1]
     agreed = first[0] if len(first) == 1 else None
     seconds = [one.get("seconds"), two.get("seconds")]
-    return {**row, "pass": agreed == row["want"], "agreed": agreed, "seconds": seconds}
+    lower = {who: min(one["scores"][who], two["scores"][who]) for who in one["scores"]}
+    banded = "band" not in case["expect"] or check(case, lower)  # (Evolve's score: the lower)
+    return {**row, "pass": agreed == row["want"] and banded, "agreed": agreed, "seconds": seconds}
 
 
 def shape(answer: str) -> str:

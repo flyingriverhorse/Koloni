@@ -235,7 +235,8 @@ A step cannot take one, and the tool says why, where:
 - for Candidates in a group, the group has one already, or goes on once the first branch is done.
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
-a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the test
+a command whose last line of output is a number from 0 to 100 - in an Evolve with none, by the Judge
+(below). In its own copy KOLONİ also runs the test
 lines its end check would run for that change, asked about as the end check asks (your own test command
 with no card; one the Orchestrator named, on its card once a turn), one run at a time; where that needs
 no card, a failure is run again on the work the round started from, and one that fails there too is not
@@ -256,7 +257,8 @@ At Full auto KOLONİ's pick goes on with no card only where a score separates it
 of those that passed - or the Judge put it first in both orders, and it has no flag (a changed test
 file or a changed measure script is one; new tests appended to a test file that was there are
 not); every other case is the card, which the Orchestrator answers.
-Each round of an Evolve asks the Judge on its own, at most twice. Where
+Each round of an Evolve asks the Judge on its own, at most twice - the work kept rides in the same
+request where the Judge scores the round. Where
 none passes, Evolve's next round starts (or the work kept goes on); else nothing goes in, and the one
 with the fewest new failures can be held for you. A candidate whose work was picked takes no more
 messages. A candidate's copy no pick
@@ -271,10 +273,26 @@ an Evolve is given KOLONİ's round note (whose work went on, each candidate's sc
 of its report) and starts from the work kept - never the earlier round's own notes.
 
 An Evolve tries again while the best score is below its target, and a new result replaces the kept one
-only if it scores higher. Its note of each round, which the next round's candidates read, carries the
-same words: the pick's after its score, each other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
-their own way, for up to 4 rounds. With no measure command there is no score to compare, so it runs one round
-only, and its card says so.
+only if it scores higher (on the Judge's scores it stops after two rounds in a row with nothing better
+too). Its note of each
+round, which the next round's candidates read, carries the same words: the pick's after its score, each
+other's after its own line. The ready recipe **Evolve** works this way: three Coders try the job, each
+their own way, for up to 4 rounds.
+
+Only where no measure command is set (each candidate's row says "no measure command", and the work kept
+has no measure's number), the **Judge** scores Evolve's rounds (since 0.1.12) - with a measure command
+set, Evolve works as before, a round the measure gave no number has none: each candidate that passed the gate with no flag - one alone too - gets a score from 0 to
+100, a small model's reading of the diffs against the request, not a test ("70 by the Judge"). At Full
+auto it is asked twice and a score is the lower of the two readings; below Full auto once, a
+recommendation. From round 2 on the work kept is read again in the same request as one more unnamed
+letter, every letter's change shown from the step's start, and the round's pick replaces it only where
+it scores higher in each reading of that request - scores of two requests are never compared. The
+target is reached only where every reading reaches it (with no target: 100); the round note gives the
+Judge's words on what the work kept still misses, quoted, held back where they read like orders. At
+most two Judge requests a round. Where the Judge gives no score (its role off, no model to ask, a limit,
+an answer not read) the round has none: it runs one round only, and its card says why. A step never sets
+the Judge's numbers against a measure's. See
+[Candidates from the chat](../use/candidates.md#with-no-measure-command-the-judges-score).
 
 A recipe made before this opens the same way: a step of candidates shows its comb, and one that went
 round itself shows an Evolve. Nothing in a recipe or its file changes: Evolve is still kept as a step of

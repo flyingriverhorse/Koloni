@@ -1874,7 +1874,7 @@ class SpawnMixin:
                     ),
                     None,
                 )
-            if so_far:
+            if so_far and so_far[0].get("by") != recipe_run.JUDGE:  # (its words: the round note)
                 top, measured = so_far
                 tail = measured.get("tail") or ""
                 # (Where it reads like orders the user is warned too, as of any output.)

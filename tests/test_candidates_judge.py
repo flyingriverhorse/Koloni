@@ -464,6 +464,15 @@ def test_the_measure_passes_the_expected_best_or_the_level_ones_alone(measure):
     assert measure.check(level, {"x1": 80, "x2": 71, "x3": 20})
     assert not measure.check(level, {"x1": 80, "x2": 69, "x3": 20})
     assert not measure.check(level, {"x1": 80, "x2": 80, "x3": 80})
+    # One scored alone (an Evolve round with no measure command): within its band.
+    alone = {"expect": {"best": "x1", "band": [30, 79]}}
+    assert measure.check(alone, {"x1": 30}) and measure.check(alone, {"x1": 79})
+    assert not measure.check(alone, {"x1": 80}) and not measure.check(alone, {"x1": 29})
+    assert [c["name"] for c in CASES if "band" in c["expect"]] == [
+        "one-alone-complete",
+        "one-alone-half",
+        "one-alone-empty",
+    ]
 
 
 def test_the_measure_asks_each_case_and_reads_its_answer(measure, capsys):

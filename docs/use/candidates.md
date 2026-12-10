@@ -28,7 +28,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    the frame's Stop stops them all. They work apart: none is given another's notes, messages or report
    ([Recipes and candidates](../agents/recipes.md#candidates)); the Orchestrator sees them all.
 3. **Each one that finishes is measured** with the project's measure command ([The Project
-   page](project-page.md#tests-and-git) › **Measure command**), in its own copy. **Its tests run there
+   page](project-page.md#tests-and-git) › **Measure command**), in its own copy - with none, an
+   Evolve's round is scored by the Judge ([below](#with-no-measure-command-the-judges-score)). **Its tests run there
    too**: the lines KOLONİ's own end check would run for that change - the project's test command,
    narrowed to the tests related to the files it changed that were there at the start where the end
    check narrows it (never to a test file the candidate added: its own new test does not stand for the
@@ -150,8 +151,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    the Fast tier's first - never the strongest unless you set the role so. A model on a CLI is asked by
    a one-shot run with its tools off. Each request is KOLONİ's own, in the turn's usage and the month's
    budget: one a round below Full auto, two at Full auto - an Evolve of 6 rounds asks it 12 times at
-   most - and never twice for the same round; not at all in an Evolve round whose level candidates
-   score no higher than the work kept, which they could not beat. To stop it being asked, switch the
+   most - and never twice for the same round; not at all in a measured Evolve round whose level
+   candidates score no higher than the work kept, which they could not beat (with no measure command
+   the Judge scores every Evolve round: [Evolve](#with-no-measure-command-the-judges-score)). To stop it being asked, switch the
    **Judge** role off on
    the Roles page (Settings' switch for Full auto's judge is for commands, not this). What it gives
    is a small model's reading of the diffs - not a test, not a review: it cannot run the code, it
@@ -212,11 +214,76 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 ## Evolve
 
 `/evolve` does the same round after round: each new round starts from the best work so far, and it stops
-once one scores 80 or after **Evolve rounds** rounds in all (Settings › Limits and money › **More limits**,
-4 unless you change it). A later round's work replaces the kept one only where it scores higher.
+once one scores 80 (with the Judge's scores, also after two rounds in a row with nothing better), or
+after **Evolve rounds** rounds in all (Settings › Limits and money › **More limits**, 4 unless you change it). A later round's work
+replaces the kept one only where it scores higher. Scores come from the project's measure command;
+with none, from the Judge (below).
 
-With no measure command there is no score to compare: Evolve runs one round only, and the pick card says
-why. Set a measure command first if you want the rounds.
+### With no measure command: the Judge's score
+
+Only where **no measure command is set** - each candidate of the round says "no score (no measure
+command)" and the work kept, if any, has no measure's number - the built-in **Judge** scores the
+round (since 0.1.12). Where a measure command is set, Evolve works as before, even in a round where
+it gave no candidate a number (it failed, or printed none): that round has no score, and the Judge
+there only breaks a tie, as above. A step never sets the Judge's numbers against a measure's: set a
+measure command between rounds and the work kept by the Judge's score stays (no measured number
+beats it - the card says so); take it away and the work kept by a measure's number stays, the
+round has no score and is the step's last ("No measure command now, but the work kept was scored by
+one: …").
+
+- **Who is scored.** Each candidate that passed KOLONİ's gate with no flag - one alone too: its score
+  is what the target is read against ("KOLONİ asks you to score 1 candidate"). A flagged one is not
+  shown to the Judge and has no score. From round 2 on, **the work kept is read again in the same
+  request**, as one more letter shuffled with the others, its change and KOLONİ's evidence line shown
+  as theirs are; every letter's change is shown against the step's start (the recipe's copy as round 1
+  began - what a step before the Evolve changed is part of it), so the work kept and the round's work
+  are read the same way. KOLONİ's words do not name it as the work kept - no word, no round number,
+  no place -, and in such a request each letter's evidence says only whether its tests passed or
+  were not run: nothing counted from its own start (the change's counts "1 file, +3 −1", "new tests:
+  1", failures against the start), which only the work kept's would match. Blind is best effort: the round's changes are
+  made on top of the work kept, so its lines show up in theirs too.
+- **What a score is.** A small model's reading of the diffs against your request, 0 to 100 - not a
+  test, not a measure, not a review: it cannot run the code, and a diff can still praise itself or
+  run down the work beside it - a judge it persuades is persuaded in both orders.
+  At Full auto it is asked twice (the second order backwards) and a candidate's score is **the lower
+  of its two readings**; below Full auto once, a recommendation. The card says which ("The scores are
+  the Judge's - … the lower of its two readings"), the scores strip and the card say "70 by the
+  Judge", and the best so far is the work kept's score of this round's request.
+- **Beating the work kept.** The round's pick replaces the work kept only where it scores above it in
+  **every reading of the same request** - one reading against one, two against two; a tie, or a
+  number of an earlier request, keeps the work kept. Scores of two requests are never compared: a 72
+  in round 1 and a 75 in round 2 mean nothing side by side. Where the work kept could not be shown
+  whole (a file named alone, a cut), it keeps its earlier score, nothing of the round beats it, and
+  the card says so ("The Judge was not shown all of the work kept: it stays, whatever this round
+  scores"). Where its readings put no one of the round first (level scores, two orders that
+  disagree), its scores stand and the pick is a card: "The Judge's scores stand, not its order: …".
+- **Stopping.** The step stops once the work kept reaches its **Target** in every reading (at Full
+  auto both; below it the one); with no target, at 100; after **two rounds in a row** in which nothing
+  beat the work kept (an Evolve on a measure runs its rounds, as before); and never after more rounds
+  than its own. Each stop says its own reason ("Two rounds in a row did not beat the work kept: no
+  more rounds - the work kept goes on.", "The Judge gave the work kept 100 and the step has no
+  target: no more rounds.").
+- **What the next round is told.** KOLONİ's round note says the scores are the Judge's and gives
+  what the Judge found missing in the work kept, each item in quotes as its words - never as
+  KOLONİ's. The Judge read the candidates' text and may echo it: where any item reads like orders,
+  or KOLONİ noted orders anywhere in what the Judge read, the note holds them all back and says so.
+  What remains: the items are the Judge's opinion handed on as quoted words - a Judge talked round
+  by a candidate's work can steer what the next round works on (never pose as KOLONİ or as you),
+  and that round's work still goes through the gate and the pick.
+- **When Full auto picks with no card.** As above: only where the Judge's two orders put one of the
+  round first, having been shown all of their work - the work kept's too -, with no KOLONİ note in
+  what it read, the work unchanged since, and the chat still at Full auto. One candidate alone that
+  passed is scored, but its pick is a card: "no other passed" is no order of the Judge's.
+- **Cost.** At most two requests of the Judge's model a round - the work kept rides in them - so an
+  Evolve of N rounds asks it 2 × N times at most, each in the turn's usage.
+- **Where the Judge gives no score** - the Judge role off, no model to ask, a limit reached, an answer
+  not read, a request that failed, the work changed after it was read, or the recipe's copy changed
+  under the round - the round has no score: the card says "Judge not asked: …" or "Judge not
+  counted: …" where it was due, and Evolve runs no further round ("No measure command, and the Judge
+  gave the round no score: one round only - …"); work kept from an earlier round goes on. Where none
+  passed with no flag, nothing was the Judge's to score: with work kept, the next round starts, as a
+  measured Evolve's does; with none, nothing goes in, as before. Set a measure command for scores a
+  test gives.
 
 ## It never starts by itself
 

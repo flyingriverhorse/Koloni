@@ -47,7 +47,8 @@ KOLONİ's own words, as they appear on screen.
   and the best of the rest is kept - at Full auto with no card only where its score is the highest and
   nothing flags it, or the **Judge** put it first in both orders having been shown all of their work,
   else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
-  (**+ Evolve**) is Candidates round after round. Drawn
+  (**+ Evolve**) is Candidates round after round; with no measure command the Judge scores its rounds,
+  the work kept read again beside each ([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). Drawn
   left of the step as a comb: one cell a candidate, one row a round.
 
 **Card**

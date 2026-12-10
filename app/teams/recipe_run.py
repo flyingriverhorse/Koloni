@@ -52,14 +52,52 @@ RESTARTED = "Interrupted by a server restart"
 # where the user skipped the check before it (Skip, on its failure card), that none was made.
 NO_PROBLEM = "no problem found"
 NOT_CHECKED = "nothing was checked"
-# Why a candidate has no score where the project has no measure command - and so a
-# step of candidates runs one round: nothing reaches a target, and no later round beats the first
+# Why a candidate has no score where the project has no measure command. An Evolve step's round
+# then is scored by the Judge (`candidates_judged.by_judge`); where the Judge gave it no score
+# either, the step runs no more rounds: nothing reaches a target, and no later round beats the
 # pick with no score to compare (`advance`), up to its loop's rounds of agents spent for nothing.
 NO_MEASURE = "no measure command"
 ONE_ROUND = (
-    "No measure command: one round only - set one on the Project page, under Tests and git, "
-    "to let the candidates try again until the target."
+    "No measure command, and the Judge gave the round no score: one round only - set a measure "
+    "command on the Project page, under Tests and git, or let the Judge be asked (its role on, a "
+    "model for it), to let the candidates try again until the target."
 )
+# Where the measure command was taken away between rounds and the work kept holds a measure's
+# number: the Judge does not score the round (no number of its is set against a measure's), nothing
+# of it can beat that work - and so no more rounds run (`one_round`).
+KEPT_MEASURED = (
+    "No measure command now, but the work kept was scored by one: the Judge does not score this "
+    "round, nothing of it can beat that work, and no more rounds run - set the measure command "
+    "again to let the candidates try on."
+)
+# A score's source where it is not a measure's: the Judge's reading of the diffs (`state["scores"]`
+# rows and `kept_best`: "by"), said after its number wherever it is shown or told (`number`).
+JUDGE = "judge"
+BY_JUDGE = " by the Judge"
+# A Judge's Evolve stops after so many rounds in a row in which nothing beat the work kept (`flat`;
+# a measured one runs its rounds, as before).
+FLAT_ROUNDS = 2
+# Why a Judge's Evolve stopped before its rounds were used up (`advance`).
+FLAT_STOP = (
+    " Two rounds in a row did not beat the work kept: no more rounds - the work kept goes on."
+)
+FULL_MARKS = " The Judge gave the work kept 100 and the step has no target: no more rounds."
+
+
+def one_round(kept: dict | None) -> str:
+    """Why a round with no score is the step's last (`ONE_ROUND`), in the words true of its work
+    kept: one kept on a measure's number is `KEPT_MEASURED`."""
+    measured = kept is not None and kept.get("score") is not None and kept.get("by") != JUDGE
+    return KEPT_MEASURED if measured else ONE_ROUND
+
+
+def number(score: float | None, by: str | None = None) -> str:
+    """A score as KOLONİ says it: "62", "62 by the Judge" (`by`: `JUDGE`), or "no score"."""
+    if score is None:
+        return "no score"
+    return f"{score:g}{BY_JUDGE if by == JUDGE else ''}"
+
+
 # Why the team's experts' step is passed, nobody there to fill it (`_ahead`): by which it takes.
 NO_EXPERT = {
     "learned": "no expert has learned yet",
@@ -255,20 +293,49 @@ def goes_round(state: dict) -> bool:
 
 def goes_again(state: dict, picked: dict) -> bool:
     """Whether the part at work, a step of candidates, goes round again once picked (`advance`):
-    its loop to itself has a round left, it is measured, and the work kept - `picked`, its row of
-    `state["scores"]` - is below the step's target, or there is none."""
+    its loop to itself has a round left; the round was scored - by a measure, or by the Judge
+    (`state["unscored"]`: it gave none); fewer than `FLAT_ROUNDS` rounds in a row left the work
+    kept unbeaten (`state["flat"]`, `candidates.keep`); and the work kept - `picked`, its row
+    (`standing`) - is below the step's target. With no target a measure's rounds all run, a
+    Judge's stop at 100. A Judge's score is the lower of its readings: a target is reached only
+    where every reading reaches it (`candidates_judged.score`)."""
     graph, at = graph_of(state), state["at"]
     loop = next((one for one in graph.loops if part_of(graph, one.from_) == at), None)
     who = next((s.who for s in steps_of(graph, at) if isinstance(s.who, WhoCandidates)), None)
     won = picked.get("score")
+    target = who.target if who is not None else None
+    target = 100 if target is None and picked.get("by") == JUDGE else target
     return (
         who is not None
         and loop is not None
         and part_of(graph, loop.to) == at
         and state["rounds"].get(at, 0) < (loop.rounds or 0)
         and picked.get("why") != NO_MEASURE
-        and (who.target is None or won is None or won < who.target)
+        and state.get("unscored") != at
+        and (picked.get("by") != JUDGE or state.get("flat", {}).get(at, 0) < FLAT_ROUNDS)
+        and (target is None or won is None or won < target)
     )
+
+
+def _stopped(state: dict, at: str, picked: dict, who, rounds: bool) -> str:
+    """Why a Judge's Evolve stopped before its rounds were used up, in its own sentence; "" for
+    any other end (`goes_again`)."""
+    if not rounds or picked.get("by") != JUDGE:
+        return ""
+    if state.get("flat", {}).get(at, 0) >= FLAT_ROUNDS:
+        return FLAT_STOP
+    return FULL_MARKS if who.target is None and picked.get("score") == 100 else ""
+
+
+def standing(state: dict, agent: str) -> dict:
+    """`agent`'s row of `state["scores"]`, with the score of the work kept where `agent`'s is that
+    work (`kept_best`): read again in each round's request where the Judge scores
+    (`candidates_judged.score`), its row is of an earlier round."""
+    row = state.get("scores", {}).get(agent) or {}
+    top = state.get("kept_best", {}).get(state["at"]) or {}
+    if not agent or top.get("agent") != agent:
+        return row
+    return row | {key: top[key] for key in ("score", "by", "why") if key in top}
 
 
 def all_candidates(state: dict, step: RecipeStep) -> bool:
@@ -946,12 +1013,14 @@ def advance(state: dict) -> str:
     loop = next((one for one in graph.loops if part_of(graph, one.from_) == at), None)
     # A step of candidates goes round again from its pick (its loop to itself) while
     # the picked one's score is below the step's target - every round its loop has, with none;
-    # but one round where there is no measure command (`ONE_ROUND`).
+    # but one round where neither a measure nor the Judge scored it (`ONE_ROUND`).
     who = next((s.who for s in steps_of(graph, at) if isinstance(s.who, WhoCandidates)), None)
-    picked = state.get("scores", {}).get(state.pop("picked", None) or "") or {}
-    won, unmeasured = picked.get("score"), picked.get("why") == NO_MEASURE
+    picked = standing(state, state.pop("picked", None) or "")
+    won = picked.get("score")
+    unmeasured = picked.get("why") == NO_MEASURE or state.get("unscored") == at
     rounds = who is not None and loop is not None and part_of(graph, loop.to) == at
     again = goes_again(state, picked)
+    state.pop("unscored", None)  # (the round's: read)
     wrote = state.setdefault("wrote", {})
     # (An expert changes nothing: having learned keeps it from no check of the work.)
     experts = {s.id for s in graph.steps if isinstance(s.who, WhoExperts)}
@@ -993,7 +1062,7 @@ def advance(state: dict) -> str:
                 if who.target is None
                 else "no score"
                 if won is None
-                else f"{won:g} below {who.target}"
+                else f"{number(won, picked.get('by'))} below {who.target}"
             )
             return (
                 f"Round {state['rounds'][at] + 1} of {(loop.rounds or 0) + 1} ({below}): open "
@@ -1057,11 +1126,13 @@ def advance(state: dict) -> str:
         (" Findings are left: the user sees them." if found and not fixes else "")
         + (
             # (Its rounds over, the target not reached - the picked one's work goes on.)
-            f" Target {who.target} not reached ({won:g}): the picked one's work goes on."
+            f" Target {who.target} not reached ({number(won, picked.get('by'))}): the picked one's "
+            "work goes on."
             if who is not None and who.target is not None and won is not None and won < who.target
             else ""
         )
-        + (f" {ONE_ROUND}" if rounds and unmeasured else "")
+        + _stopped(state, at, picked, who, rounds)
+        + (f" {one_round(picked)}" if rounds and unmeasured else "")
         + (f" Left out by the user's choice: {', '.join(out)}." if out else "")
         + "".join(
             f" Skipped, {why}: "
@@ -1135,6 +1206,7 @@ def back_to(state: dict, anew: bool = True) -> str:
         skipped=[],
         why=None,
         kept_best={},
+        flat={},
         asked=state.get("asked", 0) + 1,
     )
     if anew:
