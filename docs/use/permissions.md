@@ -928,6 +928,24 @@ chat - goes to the judge in place of **"Read outside the project?"**. Its **fine
 its **risky** is that card, as before (**Allow once**, **Allow reading this folder**, **Reject**) -
 also where you chose **Refuse and go on**: a read is never refused for you.
 
+Since 0.1.12 the same goes for your own programs' data (where they keep settings, logs and caches:
+`~/.config`, `~/.local/share`, `~/.cache`, a folder right in your home whose name starts with a dot,
+`~/snap`, `~/Library` on macOS, `~/AppData`, Windows' APPDATA and LOCALAPPDATA): a file read there,
+and a folder listed at least two levels below such a folder (`%APPDATA%\Code\User`,
+`~/.config/<app>/plugins`), go to the judge, which is told the place is programs' data - an ordinary
+settings, log or cache file your request plainly needs is fine; sessions, tokens, cookies, saved
+logins, mail, chat histories, keys and another program's private store are risky. A search there, and
+a list of such a folder itself or of one program's folder right in it (`%APPDATA%\Code`,
+`~/.config/<app>`), stay the card.
+
+A path you type in a message is your word for its folder: when your message holds a file's full path
+(`C:\Users\you\AppData\Roaming\Code\User\settings.json`), that file's folder joins the chat's folders to
+read for the rest of the chat (**Also in this chat**) - read with no card and no judge, and no row under
+Decided for you. A folder itself, typed, joins likewise. Never one KOLONİ will not list: your home folder,
+a drive's root, the folder of homes (`C:\Users`), APPDATA or LOCALAPPDATA as a whole, `~/.config`, your
+key and credential folders (`~/.ssh`, …), or any folder that holds one of them. A secret's name (`.env`,
+a key file) in such a folder is still never opened.
+
 What the judge sees: what the agent would do, the path where it really leads (links, `..`, short names
 followed), the path as the agent wrote it (with `..` read: never a part `..` takes away again), which
 agent, a search's pattern and file filter (each whole: one longer than 300 characters is the card, the
@@ -950,10 +968,16 @@ search); a command an agent runs that reads such a place is a command, and Full 
 commands decides it as before:
 
 - a change outside the project - writing, editing, a command run there;
-- where programs keep their data and your logins: right in your home folder any folder whose name
-  starts with a dot (`~/.config`, `~/.local/share`, `~/.cache`, `~/.kube`, `~/.m2`, …), `~/snap`,
-  `~/Library` (macOS), `~/AppData`, and Windows' APPDATA, LOCALAPPDATA and ProgramData - but
-  LOCALAPPDATA's `Temp` and `Programs`;
+- in your own programs' data: a search; a list of such a folder as a whole or of a folder right in one
+  (`%APPDATA%\Code`, `~/.config/<app>`, `~/snap/<app>`, `~/.m2`); and a path any part of which, below
+  that folder, is named as a store of logins, sessions, cookies, histories, mail or chats (`Cookies`,
+  `Local Storage`, `IndexedDB`, `logins.json`, `fish_history`), an app's database (`*.sqlite`, `*.db`)
+  or a tool's folder known to keep logins in plain files (`~/.kube`, `~/.m2`, `~/.gradle`, `~/.boto`,
+  `~/.s3cfg`, `~/.terraform.d`, `~/.password-store`, `~/.thunderbird`, `~/.mozilla`, 1Password's
+  `~/.config/op`, `~/.config/hub`);
+- programs' data that is not yours alone: Windows' ProgramData (the whole machine's), and under WSL the
+  programs' data of a Windows home (`/mnt/c/Users/<name>/.config`, `…/.m2`; its `AppData` is never
+  opened there) - whose it is, KOLONİ cannot tell;
 - anything in another user's home folder (one beside yours: `C:\Users\bob`, `/home/bob`);
 - a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules),
   and the working copies KOLONİ makes in your user-data folder (a candidate's sibling's, say);
