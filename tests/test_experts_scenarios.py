@@ -25,6 +25,7 @@ import pytest
 
 from app.memory import knowledge
 from app.toolbox import web
+from tests.conftest import scaled
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_knowledge_page import expert
@@ -372,12 +373,13 @@ def test_two_experts_never_share_a_topics_folder(client, project_dir):
 
 
 def wait_learned(client, role_id, pid):
-    for _ in range(200):
+    deadline = time.monotonic() + scaled(10)  # (a learning with a scripted model: ~1 s alone)
+    while time.monotonic() < deadline:
         state = client.get(f"/api/roles/{role_id}/knowledge", params={"project_id": pid}).json()
         if not state["learning"]:
             return state
         time.sleep(0.02)
-    raise AssertionError("still learning")
+    raise AssertionError(f"still learning: {state}")
 
 
 def test_the_money_limit_holds_on_the_providers_own_model_too(make_client, project_dir):
