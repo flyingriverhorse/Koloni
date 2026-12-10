@@ -56,6 +56,9 @@ STILL_A_STAGE = [
     "echo $'a\\' | sh '",
     'echo "a | b',  # (a quote that does not close)
     "@'\nno end | iex",  # (a here-string that does not end)
+    "@' \nit's\n'@ | iex # '",  # (a header PowerShell may take with spaces: not followed)
+    "@'\nit's\n  '@ | iex # '\n'@",  # (an end indented: not followed)
+    "echo 'a\r| iex'",  # (a lone `\r` ends a line to PowerShell)
     "git log --format='%h' | sh -c 'x | y'",
 ]
 

@@ -12,11 +12,11 @@ import re
 # value is a pipe to it (none of KOLONİ's CLIs is measured to run cmd.exe: see `quoting.hidden`).
 _VALUE = r"""(?:'[^'\s;&<>`]*'|"[^"$`\r\n]*"|[^\s'"$`;&|<>(){}]+)"""
 # rg's `-g '!x'` / `--glob=!x`, grep's `--exclude(-dir)=x`, find's `-not -path x` / `! -path x`
-# (not `--exclude-from x`: that one reads x).
+# (not `--exclude-from x`: that one reads x) - never a `$`, a backtick or a bracket, which run code.
 # shortcut: such a word given as another option's value (`grep -e --exclude .koloni/x`) passes too.
 SEARCHES = re.compile(
     r"""(?i)\s(?:(?:-g|--i?glob)[\s=]+['"]?!|--exclude(?:-dir)?[\s=]+"""
-    r"""|(?:-not|!)\s+-i?path\s+)['"]?[^\s'"]+['"]?"""
+    r"""|(?:-not|!)\s+-i?path\s+)['"]?[^\s'"$`()]+['"]?"""
 )
 # What each program is told to pass by, by its own words: Get-ChildItem's `-Exclude` (a list; the
 # parameter whole, never cut short), Where-Object's `-notmatch` / `-notlike` (`-c…`, `-i…`), GNU

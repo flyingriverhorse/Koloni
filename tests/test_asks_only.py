@@ -118,7 +118,7 @@ def test_a_program_found_in_the_system_s_own_folder_is_not(machine, monkeypatch,
     system = programs(tmp_path / "Windows" / "System32", "kt")
     monkeypatch.setenv("SYSTEMROOT", str(tmp_path / "Windows"))
     monkeypatch.setenv("PATH", str(system))
-    assert ordinary("kt --version", here=here) is (os.name != "nt")
+    assert not ordinary("kt --version", here=here)  # (`SYSTEMROOT` read wherever it is set)
 
 
 def test_a_harm_on_the_same_line_always_stands_first():

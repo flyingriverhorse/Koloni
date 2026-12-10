@@ -11,10 +11,12 @@ _HIDE = str.maketrans(_JOINS, _STAND_INS)
 _SHOW = str.maketrans(_STAND_INS, _JOINS)
 # What the two readings in `hidden` do not follow, anywhere on a line: PowerShell's smart quotes
 # (quotes to it), its stop-parsing `--%` (a `|` after it is a pipe even in quotes), a here-string
-# that runs what it holds (`@"`), sh's heredoc (`<<`: its body is no quote), and the stand-ins.
-_UNFOLLOWED = re.compile('[‘-„-]|--%|@"|<<')
+# that runs what it holds (`@"`), sh's heredoc (`<<`: its body is no quote), a lone `\r` (a
+# line's end to PowerShell), and the stand-ins.
+_UNFOLLOWED = re.compile('[‘-„-]|--%|@"|<<|\r(?!\n)')
 # A PowerShell literal here-string's start: `@'` and the line's end (its end: `'@` starting a line).
 _HERE = re.compile(r"@'\r?\n")
+_INDENTED_END = re.compile(r"\n[ \t]+'@")
 # What a reading does not follow outside single quotes: an escape (`\` sh's, a backtick
 # PowerShell's - and sh's command), a parameter's expansion and sh's `$'...'`, `$"..."`.
 _ESCAPES = ("\\", "`", "${", "$'", '$"')
@@ -55,9 +57,12 @@ def _quoted(line: str, here: bool) -> list[bool] | None:
     while at < len(line):
         top = held[-1] if held else ""
         quoted = top in ("'", '"')
-        if here and not quoted and _HERE.match(line, at):
+        if here and not quoted and line.startswith("@'", at):
+            if not _HERE.match(line, at):  # (another header, `@'` and spaces: not followed)
+                return None
             end = line.find("\n'@", at)
-            if end < 0:
+            # (an end indented - one a newer PowerShell may take - is not followed either)
+            if end < 0 or _INDENTED_END.search(line, at, end + 1):
                 return None
             marks += [True] * (end + 3 - at)
             at = end + 3

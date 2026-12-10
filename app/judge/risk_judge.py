@@ -406,8 +406,8 @@ def on_path(name: str, here: tuple[Path, Path]) -> bool:
     (`shutil.which` on Windows looks there first). Blocking: a look at the disk.
     shortcut: a PATH entry inside a working copy outside the project (none is made so) is not
     looked for; a launcher on PATH that picks its program from the project's files (rustup's
-    `rust-toolchain.toml`, asdf's `.tool-versions`) is the caller's to see (`_planted`), as
-    `ordinary`'s test runners' settings are."""
+    `rust-toolchain.toml`, asdf's `.tool-versions`) runs what such a file names unjudged, as
+    `ordinary`'s test runners load their settings - look at those files if one is seen so."""
     entries = os.environ.get("PATH", "").split(os.pathsep)
     if any(not os.path.isabs(one) for one in entries if one or os.name != "nt"):
         return False
