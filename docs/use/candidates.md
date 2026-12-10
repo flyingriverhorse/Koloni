@@ -241,7 +241,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    as cards of their own under the frame any more, nor in KOLONİ's Checks box. The Judge's node, where
    it was asked in the same round, stays under all the candidates.
 
-   ![The Web app frame of a recipe's turn: Coder and Coder 2, Coder 2's card saying "picked by KOLONİ"; right under Coder 2 the Review before the pick node - "MERGE", "Reviewer" - with a line from Coder 2 into it; beside them the Checks · KOLONİ box saying "No review: the Reviewer looked at this work before the pick"](../images/candidates-look.png)
+   ![The Web app frame of a recipe's turn: Coder and Coder 2, Coder 2's card saying "picked by KOLONİ"; right under Coder 2 the Review before the pick node - "Coder 2 - MERGE", "Reviewer" - with a line from Coder 2 into it; beside them the Checks · KOLONİ box saying "No review: the Reviewer looked at this work before the pick"](../images/candidates-look.png)
 
    ![A Candidates turn waiting for the pick: in the chat the card "Candidates: Try it 2 ways: Coder (Local): no score (no measure command) - 1 file, +1 −0 · Coder 2 (Local): no score (no measure command) - 1 file, +1 −0. KOLONİ has no pick: neither a score nor the tests tell them apart. Which candidate's work goes on?" with the buttons for the candidates that passed KOLONİ's gate, and Stop, and the line over the message box "Candidates · 2 × Coder"; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done](../images/candidates-pick.png)
 5. **Teams' work is ready.** **Take in** puts the picked work into the project. Or let the turn end and

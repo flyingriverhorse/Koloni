@@ -180,11 +180,11 @@ test('the look’s card shows a hostile name as text, cut - and its looker opens
     </ReactFlowProvider>,
   )
   expect(document.querySelector('img, b, script')).toBeNull()
-  const label = document.querySelector('.node-label')!.textContent!
-  expect(label.startsWith('<img src=x')).toBe(true)
-  expect(label.length).toBeLessThan(hostile.length)
+  const line = document.querySelector('.node-line')!.textContent!
+  expect(line.startsWith('<img src=x')).toBe(true)
+  expect(line.endsWith('… - HOLD')).toBe(true)
+  expect(line.length).toBeLessThan(hostile.length)
   expect(document.querySelector('.node-title')!.textContent).toBe('Review before the pick')
-  expect(document.querySelector('.node-line')!.textContent).toBe('HOLD')
   fireEvent.click(document.querySelector('button.link-btn')!)
   expect(open).toHaveBeenCalledWith('rv')
 })

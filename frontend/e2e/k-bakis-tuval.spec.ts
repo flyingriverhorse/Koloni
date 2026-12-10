@@ -19,8 +19,7 @@ test('the look before a pick: a node in the frame under the candidate looked at,
     const look = page.locator('.react-flow__node-look')
     await expect(look).toHaveCount(1)
     await expect(look).toContainText('Review before the pick')
-    await expect(look).toContainText('Coder 2')
-    await expect(look).toContainText('MERGE')
+    await expect(look.locator('.node-line')).toHaveText('Coder 2 - MERGE')
     await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
     await settled(page)
     const card = (name: string) =>

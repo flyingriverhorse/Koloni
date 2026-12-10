@@ -633,7 +633,10 @@ def on_canvas(state: dict) -> list[dict]:
     """Each look before a pick of this row, of every round (`state["looked"]`), as the canvas draws
     it (`ChatTeamState.look_rounds`): the candidate, its round and name, the look's agents, its
     verdict or KOLONİ's why not, and the part it saw - as kept, never the findings. A small change
-    no one looked at ("No review: …") is none."""
+    no one looked at ("No review: …") is none.
+    shortcut: a MERGE is said as kept, though the card says "not looked at: its work changed after
+    the look" where the digest no longer matches (`lines` reads it again); keep that on the record
+    if the node is seen to say MERGE beside such a card."""
     names = state.get("shown", {})
     return [
         {

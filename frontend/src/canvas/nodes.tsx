@@ -453,15 +453,10 @@ const own = (act: () => void) => ({
 export function LookNode({ data, selected }: NodeProps<Node<LookData>>) {
   return (
     // (Its line comes in from its candidate over it; none leaves it.)
-    <Card
-      icon={<MagnifyingGlass size={13} />}
-      title="Review before the pick"
-      label={data.name}
-      selected={selected}
-      unused="both"
-    >
-      <div className="node-line" title={data.seen ?? data.said}>
-        {data.said}
+    <Card icon={<MagnifyingGlass size={13} />} title="Review before the pick" selected={selected} unused="both">
+      {/* (Its candidate's name here, not in the head: there the card's width cut it - "which candidate" is the point.) */}
+      <div className="node-line" title={`${data.name} - ${data.seen ?? data.said}`}>
+        {data.name} - {data.said}
       </div>
       <div className="node-meta">
         {data.by.map(one => (
