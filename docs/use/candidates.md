@@ -22,7 +22,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    (`/candidates 3 fix it` asks for 3, so `/candidates 3 buttons overlap` does too): it is kept as it
    is, whatever the Orchestrator would have chosen.
 2. **Each candidate works in a copy of its own.** KOLONİ opens the others beside the Orchestrator's own,
-   each with the whole task. The line over the message box says what runs - "Candidates · 3 × Coder", or
+   each with the whole task. Where your request leaves room for more than one approach, the
+   Orchestrator is told to open each on a call of its own with a different approach to try in its task
+   - one task given to all tends to come back as the same work. The line over the message box says what runs - "Candidates · 3 × Coder", or
    "Candidates · Web app · 2 × Coder" where they run on a team's row (below) - and the Canvas draws them
    in one frame (on a team's row, that team's), with its **Stop**. A candidate has no Stop of its own:
    the frame's Stop stops them all. They work apart: none is given another's notes, messages or report
@@ -85,8 +87,8 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    is flagged and it is not" - a recommendation. The buttons are the candidates that passed, KOLONİ's
    pick first, then **Stop**. A flagged candidate is never KOLONİ's pick while one with no flag passed.
    Where only the size of the change or the order opened tells them apart, that is no evidence: the
-   card says "KOLONİ has no pick: neither a score nor the tests tell them apart", the buttons in the
-   same order. Where the recipe's copy changed while the candidates worked in a way KOLONİ has no
+   card says "KOLONİ has no pick: neither a score nor the tests tell them apart", and its buttons are
+   in the order the candidates were opened, as its text lists them - none put first. Where the recipe's copy changed while the candidates worked in a way KOLONİ has no
    record of - a candidate's own code can write there behind its back, or alter a file another agent
    wrote - the card says so with the files ("The recipe's copy changed while the candidates worked
    (smuggled.py): … look before you pick"), and there is a card even where a score would have picked
@@ -106,7 +108,17 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    the candidate wrote, a default value, annotation or decorator argument that is not a plain literal
    or name (it runs when the file is loaded). So is a file KOLONİ cannot read as Python, and any
    change to a test file in another language. Any change to a file the measure command names is a
-   flag too (*changed what the measure runs (measure.py)*).
+   flag too (*changed what the measure runs (measure.py)*). The command names a file by a path or a
+   file name it gives (`./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`,
+   `tests/test_x.py::test_y`; case aside), by a module after `-m` (`python -m tools.measure`:
+   `tools/measure.py`, its package's `__init__.py`, its `__main__.py`), by the program it runs with
+   no extension (`./measure`, `bash measure`; `measure` alone: `measure.cmd`, `measure.bat`;
+   `node measure`: `measure.js`), or through a wrapper (`npm run …`: `package.json`; `uv run …`,
+   `poetry run …`: `pyproject.toml`; `make`: `Makefile`) - also inside `sh -c "…"` or `cmd /c`.
+   A bare word is no file's name: `python measure_size.py shipping` names `measure_size.py`, not
+   `shop/shipping.py`, and `pytest -k cart` names no file at all. A file the measure script imports or
+   reads is not named by the command and is not flagged so: the gate's other flags and the card still
+   stand for it.
 
    **The Judge.** Where two or more candidates that passed are level on every rule above it - no
    score or the same score, their tests alike, no flag on any of them - and the recipe's copy did not
@@ -199,7 +211,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    **Stop**; at Full auto KOLONİ says the first by itself, and Checked says so. A failure that the start
    would excuse is not excused where the recipe's copy changed during the round ("not checked against
    the start: the recipe's copy changed under the round"). A candidate whose work was picked takes no more messages ("its work was picked:
-   open a new agent for more"): the work picked does not change after the pick. A candidate that was
+   open a new agent for more"): the work picked does not change after the pick. KOLONİ's record under
+   a candidate not picked still counts the files it wrote, and says none of them is kept ("wrote 2
+   ("a.py", "b.py"), none kept"). A candidate that was
    not opened is said on the card - with its reason where the reason is yours (a model you chose
    cannot be had, you declined it), else only "Coder 3 was not opened". A candidate whose work
    no pick brought on - one that failed, or each one after **Stop** on the card (or the turn stopped

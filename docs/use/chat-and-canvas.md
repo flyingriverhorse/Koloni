@@ -28,7 +28,8 @@ Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator,
 message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the
 agent's words: under a small "What it did · from
 KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
-tests failed · exit 1"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
+tests failed · exit 1"; work it wrote and that was let go after - a candidate not picked, a copy you turned
+down - "wrote 2, none kept"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
 it last ran. A long path is cut in its middle; point at it for the whole of it. **✓ tests passed**, with its tick,
 is said only of a run KOLONİ could read as the whole suite - a tests folder given to the runner (`pytest tests`,
 `unittest discover -s tests`) counts as the whole suite. A run that picked particular tests - by name, by file,
