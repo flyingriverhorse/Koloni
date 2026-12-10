@@ -419,7 +419,10 @@ async def _look(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", state: dict, ag
     # (What it was not shown as text: cut off, or named alone - such a look clears nothing.)
     unshown = left + [one.path for one in changes if one.path not in left and not _shown(one)]
     seen = (
-        review_mixin.SEEN_PART.format(shown=len(diff), total=len(whole), files=", ".join(unshown))
+        # (names a candidate chose: plain ones, a few, else held back - `candidates_pick._files`)
+        review_mixin.SEEN_PART.format(
+            shown=len(diff), total=len(whole), files=candidates_pick._files(unshown)
+        )
         if unshown
         else ""
     )
