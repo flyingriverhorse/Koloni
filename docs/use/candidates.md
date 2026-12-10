@@ -337,7 +337,9 @@ work N ways: each candidate **writes a plan**, you pick one, and its work is don
    · 84", "Coder 3 · 62" - opening on KOLONİ's pick; the arrow keys go from tab to tab. **Go with
    this plan** under the visible one picks it; **Stop** does nothing more. A candidate that failed,
    was stopped, wrote nothing or changed a file has a tab that says so and no button. Where none wrote
-   a plan, nothing can be picked: **End with no plan** or **Stop**.
+   a plan, nothing can be picked: **End with no plan** or **Stop**. Where every one of them failed,
+   the step ends as any step whose agents failed (at Full auto: tried once more, then skipped):
+   nothing is picked and no work starts.
 
    ![The plans' pick card: "Which plan goes on?" - nothing was changed, 2 candidates each wrote a plan, KOLONİ's pick Coder 2's plan because the Judge scored it higher (90 against 60), the Judge's scores a small model's reading of the plan texts, not a test; the tabs "Coder · 60" and "Coder 2 · 90", Coder 2's open with "90 by the Judge" and "KOLONİ's pick", its plan, Go with this plan, and Stop](../images/plan-candidates-tabs.png)
 4. **The plan picked is the approved plan.** It goes on exactly as an approved Plan-first plan: its work
