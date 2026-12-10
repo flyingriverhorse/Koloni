@@ -108,10 +108,16 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    none of the old file's names, a builtin's, nor any word of the old file (in its code,
    comments or strings - `usefixtures("fragile")` too), nor a name a `conftest.py` from the test
    file's folder up to the project asks for (a fixture's parameter, a string; one KOLONİ cannot
-   read refuses every added name) - the same holds for an import appended at the end; and the
-   old file looks no name up by a string (no `globals()`, `getattr`, `vars`, `eval`, `sys.modules`,
-   `request.getfixturevalue`, `__dict__` …). A bracketed import over several lines, a relative one,
-   `import shop, os`, or a name added to an import inside `if TYPE_CHECKING:` or `try:` stays a flag.
+   read refuses every added name), nor one of pytest's own fixtures (`tmp_path_factory` …) - the
+   same holds for an import appended at the end; and the old file looks no name up by a string
+   (no `globals()`, `getattr`, `vars`, `eval`, `sys.modules`, `request.getfixturevalue`,
+   `__dict__` …). Where fixtures may come from elsewhere - a `conftest.py` over the file imports
+   anything but the standard library and pytest, or names `pytest_plugins`, or the project's
+   `pytest.ini`, `pyproject.toml`, `setup.cfg` or `tox.ini` names a plugin with `-p` - no added
+   name is allowed at all. What this still cannot see: a plugin pytest loads by itself (one
+   installed in the environment, or given with `-p` on the test command or in `PYTEST_ADDOPTS`).
+   A bracketed import over several lines, a relative one, `import shop, os`, or a name added to an
+   import inside `if TYPE_CHECKING:` or `try:` stays a flag.
    In an Evolve, "there at the start" means at the start of the **step**: a test file that was not
    in the recipe's copy when the step began - one an earlier round wrote and the work kept brought,
    or one another agent of the turn wrote there between rounds - is the candidates' own: a later

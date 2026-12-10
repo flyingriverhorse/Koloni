@@ -251,6 +251,14 @@ READS_BY_NAME = frozenset(
     ("modules", "f_globals", "f_locals", "getmembers", "getmodule", "import_module")
     + ("getfixturevalue",)
 )
+# pytest's own fixtures: one imported under such a name replaces it for every test of the file,
+# and pytest's own fixtures ask for each other (`tmp_path` asks for `tmp_path_factory`).
+PYTEST_FIXTURES = frozenset(
+    ("tmp_path", "tmp_path_factory", "tmpdir", "tmpdir_factory", "monkeypatch", "capsys", "capfd")
+    + ("capsysbinary", "capfdbinary", "caplog", "recwarn", "request", "pytestconfig", "cache")
+    + ("doctest_namespace", "record_property", "record_testsuite_property")
+    + ("record_xml_attribute", "testdir", "pytester")
+)
 DUNDER = re.compile(r"__\w+__")
 WORD = re.compile(r"\w+")
 COMMENT = re.compile(r"[ \t]*(?:#.*)?")  # (what may stand after an import line's statement)
@@ -607,7 +615,7 @@ def _one(node: ast.Import | ast.ImportFrom, alias: ast.alias, old: _Old) -> bool
         or {"pytest": "pytest", "mark": "pytest.mark"}.get(name, written) != written
         or not _fresh(name, old)
         or old.asked is None
-        or {name, alias.name} & old.asked
+        or {name, alias.name} & (old.asked | PYTEST_FIXTURES)
     ):
         return False
     old.taken.add(name)
@@ -709,7 +717,10 @@ def conftest_names(texts: list[str | None]) -> frozenset[str] | None:
     that name takes its place for the old tests there) and every word of every string
     (`usefixtures("scale")`, `getfixturevalue("scale")`): an added import binds none of them
     (`_one`). None - fail closed, every added name refused - where one is not read (`None`: too
-    big, not text), does not parse, nests too deep, or there are more than `CONFTESTS_READ`.
+    big, not text), does not parse, nests too deep, or there are more than `CONFTESTS_READ`; and
+    where a fixture may come from outside them: one names `pytest_plugins`, or imports anything
+    but the standard library, `pytest` or `_pytest` (`from fix.parcels_fixtures import scale`
+    hands the old tests that module's fixtures). (A runner config's `-p`: `_asked`.)
     shortcut: what cannot be known without importing - a fixture registered under another name
     (`@pytest.fixture(name=…)`), an autouse fixture, a `unittest.TestCase` subclass imported
     under a plain name (pytest collects and runs it) - stays a stated limit."""
@@ -719,11 +730,26 @@ def conftest_names(texts: list[str | None]) -> frozenset[str] | None:
     try:
         for text in texts:
             tree = ast.parse(text or "")
+            if "pytest_plugins" in _words(text or "", tree) or not _own_imports(tree):
+                return None
             found |= _words("", tree)
             found |= {one.arg for one in ast.walk(tree) if isinstance(one, ast.arg)}
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return None
     return frozenset(found)
+
+
+def _own_imports(tree: ast.Module) -> bool:
+    """Whether a conftest imports only the standard library, `pytest` and `_pytest`."""
+    roots = [
+        (alias.name if isinstance(one, ast.Import) else one.module or "").split(".")[0]
+        for one in ast.walk(tree)
+        if isinstance(one, (ast.Import, ast.ImportFrom))
+        for alias in one.names
+        if isinstance(one, ast.Import) or not one.level
+    ]
+    relative = any(isinstance(one, ast.ImportFrom) and one.level for one in ast.walk(tree))
+    return not relative and all(root in STANDARD | {"_pytest"} for root in roots)
 
 
 def _defined_safely(node: ast.FunctionDef | ast.AsyncFunctionDef, old: _Old) -> bool:

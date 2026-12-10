@@ -422,7 +422,33 @@ def _asked(copy: copies.Copy, changes: list[Change]) -> frozenset[str] | None:
         elif changed is not None:
             texts += [now] if not changed.gone else []
             texts += [changed.before] if changed.existed else []
-    return candidates.conftest_names(texts)
+    return None if _plugin_named(copy, then) else candidates.conftest_names(texts)
+
+
+# A runner's config at the project's root that may load a plugin (`-p`) for every test.
+CONFIGS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml")
+CONFIGS += ("setup.cfg", "tox.ini")
+PLUGIN_OPTION = re.compile(r"(?:^|[\s\"'\[,=])-p(?:[\s=\"']|$)|(?:^|[\s\"'=])-p\w", re.M)
+
+
+def _plugin_named(copy: copies.Copy, then: dict[str, Change]) -> bool:
+    """Whether a runner config at the project's root names a plugin with -p (its fixtures reach
+    every test: `addopts = -p fix.parcels_fixtures`) - as the copy holds it, or as it was at the
+    seed; one not read (too big, not text, its text then not known) counts as naming one."""
+    from app.agent.candidates_mixin import TEXT_READ  # (it imports this module)
+
+    for name in CONFIGS:
+        place, changed = copy.here(name), then.get(name)
+        texts: list[str | None] = []
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            if place is not None and place.is_file():
+                big = place.stat().st_size > TEXT_READ
+                texts.append(None if big else place.read_bytes().decode("utf-8"))
+        if changed is not None and changed.existed:
+            texts.append(changed.before)
+        if any(one is None or PLUGIN_OPTION.search(one) for one in texts):
+            return True
+    return False
 
 
 def forget(runner: "AgentRunner", run_id: str) -> None:

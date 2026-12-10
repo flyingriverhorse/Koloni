@@ -540,3 +540,98 @@ def test_the_conftests_over_a_changed_test_file_are_read_from_the_copy_and_its_s
     assert "away" not in asked  # (not over the test file)
     unread = Change("tests/conftest.py", True, False, None, "")  # (its text then not known)
     assert _asked(Copy(), [test, unread]) is None
+
+
+# --- a fixture from outside the conftest files, and pytest's own (verification B2) --------------
+
+
+@pytest.mark.parametrize(
+    ("conftest", "changed"),
+    [
+        ("import os\n\nimport pytest\nfrom _pytest.fixtures import FixtureRequest\n", False),
+        ("pytest_plugins = ['fix.parcels_fixtures']\n", True),
+        ("pytest_plugins = 'fix.parcels_fixtures'\n", True),
+        ("from fix.parcels_fixtures import parcel, scale\n", True),
+        ("import fix.parcels_fixtures\n", True),
+        ("from . import helpers\n", True),
+        ("from shop.parcels import weight_class\n", True),
+    ],
+)
+def test_a_conftest_that_may_bring_fixtures_from_elsewhere_refuses_every_added_name(
+    conftest, changed
+):
+    after = PARCELS_OLD.replace("import weight_class", "import fragile, weight_class")
+    assert asked_flagged(PARCELS_OLD, after, [conftest]) is changed, conftest
+    assert asked_flagged(PARCELS_OLD, PARCELS_OLD + "import json\n", [conftest]) is changed
+
+
+@pytest.mark.parametrize("name", sorted(candidates.PYTEST_FIXTURES))
+def test_an_added_name_is_never_one_of_pytests_own_fixtures(name):
+    # (pytest's own fixtures ask for each other: an old test's tmp_path asks for tmp_path_factory)
+    before = (
+        "from shop.parcels import weight_class\n\n\ndef test_tmp(tmp_path):\n    assert tmp_path\n"
+    )
+    if name == "tmp_path":
+        return  # (the old test's own parameter: refused as taken)
+    after = before.replace("import weight_class", f"import {name}, weight_class")
+    assert asked_flagged(before, after, [])
+    assert asked_flagged(before, before + f"from shop.parcels import {name}\n", [])
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "named"),
+    [
+        ("pytest.ini", "[pytest]\naddopts = -p fix.parcels_fixtures\n", True),
+        ("pyproject.toml", '[tool.pytest.ini_options]\naddopts = ["-p", "fix"]\n', True),
+        ("setup.cfg", "[tool:pytest]\naddopts=-pfix\n", True),
+        ("tox.ini", "[pytest]\naddopts = -q\n", False),
+        ("pyproject.toml", '[project]\nname = "a-p"\n', False),
+    ],
+)
+def test_a_runner_config_that_names_a_plugin_refuses_every_added_name(tmp_path, name, text, named):
+    from app.agent.candidates_judged import _asked
+
+    class Copy:
+        def here(self, path):
+            return tmp_path / path
+
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    test = Change("tests/test_parcels.py", True, False, "x = 1\n", "x = 2\n")
+    assert (_asked(Copy(), [test]) is None) is named
+    # (as it was at the seed too: the candidate took the -p out)
+    then = Change(name, True, False, text, "")
+    (tmp_path / name).write_text("", encoding="utf-8")
+    assert (_asked(Copy(), [test, then]) is None) is named
+
+
+def test_the_verifiers_imported_fixtures_case_with_real_pytest(tmp_path):
+    """A conftest that imports its fixtures from a module of the project: the old test asks
+    `parcel`, which asks `scale` - the candidate's `scale` on the import line takes its place
+    (real pytest). Every added name is refused where a conftest imports from the project."""
+    from tests.conftest import scaled
+
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "shop" / "parcels.py").write_text(
+        "import pytest\n\n\ndef weight_class(w):\n    return w\n\n\n"
+        "@pytest.fixture\ndef scale():\n    return 1\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "fix").mkdir()
+    (tmp_path / "fix" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "fix" / "parcels_fixtures.py").write_text(CONFTEST, encoding="utf-8")
+    imported = "from fix.parcels_fixtures import parcel, scale\n"
+    (tmp_path / "conftest.py").write_text(imported, encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    after = PARCELS_OLD.replace("import weight_class", "import scale, weight_class")
+    (tmp_path / "tests" / "test_parcels.py").write_text(after, encoding="utf-8")
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    assert "1 failed" in done.stdout, done.stdout + done.stderr  # (the old test saw scale = 1)
+    assert asked_flagged(PARCELS_OLD, after, [imported])
