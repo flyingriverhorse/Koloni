@@ -671,3 +671,16 @@ def test_an_agents_create_role_with_a_built_in_s_ending_is_refused_and_makes_not
     assert said["status"] == "failed" and "is KOLONİ's own" in said["result"], said
     with client.app.state.runner._factory() as session:
         assert set(session.scalars(select(Role.name))) == before
+
+
+def test_an_agents_create_role_of_the_judge_s_name_is_told_it_is_never_opened(
+    make_client, wait_run, project_dir
+):
+    made = step(call("create_role", {"name": "Judge", "tools": ["run_command"]}, "m"))
+    client, _model = make_client([made, text("done")])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    (said,) = [t for t in snap["tool_calls"] if t["name"] == "create_role"]
+    assert said["status"] == "failed", said
+    assert "never opened by an agent - pick another name" in said["result"], said
+    assert "spawn_agent" not in said["result"], said
