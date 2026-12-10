@@ -2585,8 +2585,9 @@ button.recipe-attached {
   max-width: 40ch;
 }
 
-/* A model's name keeps its own width (up to a cap, then cut short, the whole name in its title): beside a long
-   reason it was squeezed to a letter a line. The reason it is off stands on a line of its own under it. */
+/* A model's name keeps its own width - at most 40 characters, a longer one cut in the middle (`shortName`), the
+   whole name in its title: beside a long reason it was squeezed to a letter a line. The reason it is off stands on a
+   line of its own under it. */
 .model-name-text {
   max-width: 40ch;
   overflow: hidden;

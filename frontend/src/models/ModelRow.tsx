@@ -12,6 +12,7 @@ import {
   type Tier,
 } from '../api/types'
 import { type LoadFacts, sourceOf, useModelFacts } from './levels'
+import { shortName } from './modelName'
 import { InputIcons, inputsLine, MarkInputs, withMarks } from './inputs'
 import { type ContextTier, isCli } from './ModelsPage'
 import { NOT_ON_PLAN, type Routing, type RoutingChoice, ROUTING_WHY, routingChoices, routingOf } from './routing'
@@ -148,9 +149,9 @@ export function ModelRow({
           {open ? <CaretDown size={12} /> : <CaretRight size={12} />}
         </button>
         {avail !== undefined && <span className="model-mark">{avail && <Mark {...avail} />}</span>}
-        {/* (whole up to a cap, then cut short: never a letter a line beside a long reason) */}
+        {/* (whole up to 40 characters, then cut in the middle: never a letter a line beside a long reason) */}
         <span className="mono model-name-text" title={name}>
-          {name}
+          {shortName(name)}
         </span>
         <InputIcons facts={withMarks(facts, row.inputs)} />
         {(avail?.retired || facts?.deprecated) && <span className="tag">being retired</span>}
