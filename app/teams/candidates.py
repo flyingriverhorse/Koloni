@@ -46,19 +46,26 @@ Then the tests that were there are collected as they were, and an appended test 
 except where it uses - by name, through another fixture, or because the fixture is autouse - a
 module-, package- or session-wide PARAMETRISED fixture an old test also uses: pytest groups tests by
 such a fixture and may run the appended one before a later old test (a limit below). An import's
-every parent module is read too (`_loads`). So a test changed, removed, reordered, redefined,
-rebound, deleted or decorated, a test put between old ones, a name added to an old import line,
-a method added to an old class, a fixture, `pytestmark`, `from x import *`, `from __future__`, an
-import of a new module, a default or a decorator's argument that is not a literal - each is the
-flag. A new `Test*` class may subclass an old one: it runs the old tests
-again as new tests of its own, after the old ones ran as they were.
+every parent module is read too (`_loads`). An old `from m import a` may come back as `from m
+import a, c` (`_extended`): one line, as `ast.unparse` writes it, every old name kept, each added
+name one an added import may bind and no word of the old file, which reads names plainly
+(`_reads_plainly`, an allow-list) - so no old test can look it up. So a test changed, removed,
+reordered, redefined, rebound, deleted or decorated, a test put between old ones, a name added to
+an old import line any other way, a method added to an old class, a fixture, `pytestmark`, `from
+x import *`, `from __future__`, an import of a new module, a default or a decorator's argument
+that is not a literal - each is the flag. A new `Test*` class may subclass an old one: it runs the
+old tests again as new tests of its own, after the old ones ran as they were. "At the start" is
+at the STEP's start: in an Evolve round after work was kept, a test file an earlier round wrote is
+the candidates' own, and an old one is read against its text then (`_test_changed`).
 
 What this cannot see, and so leaves to the card and the score: a candidate's own code that answers
 right only under the test runner - an old test file's own imports run it, and an added import from
-it (`from a import first`) may run its module's `__getattr__` -, or a NEW test file that
-patches the code (no flag reads either; the related run of the old tests does not run a new file);
-a run that does not keep a file's order - pytest-randomly reorders once it is installed, unasked,
-and nothing here reads what is installed: there an appended test may run first; an appended test
+it (`from a import first`, or `first` added to the old import line) may run its module's
+`__getattr__`, or bring an autouse fixture pytest runs around the old tests too -, or a NEW test
+file that patches the code (no flag reads either; the related run of the old tests does not run a
+new file); a run that does not keep a file's order - pytest-randomly reorders once it is
+installed, unasked, and nothing here reads what is installed: there an appended test may run
+first; an appended test
 that uses (by name, through another fixture, or autouse) a module-, package- or session-wide
 parametrised fixture an old test uses, which pytest may run before a later old test (refusing
 shared fixtures would flag the honest test of such a project too);
@@ -164,6 +171,84 @@ RUNNER_NAMES = frozenset(
         "teardown",
     )
 )
+# What an old test file may read by a bare name besides its own names, for a name added to its
+# import line to be no change (`_reads_plainly`): builtins that look no name up by a string - not
+# `globals`, `locals`, `vars`, `dir`, `eval`, `exec`, `getattr`, `hasattr`, `__import__` - and the
+# exceptions.
+PLAIN_BUILTINS = frozenset(
+    (
+        "abs",
+        "all",
+        "any",
+        "ascii",
+        "bin",
+        "bool",
+        "bytearray",
+        "bytes",
+        "callable",
+        "chr",
+        "classmethod",
+        "complex",
+        "dict",
+        "divmod",
+        "enumerate",
+        "filter",
+        "float",
+        "format",
+        "frozenset",
+        "hash",
+        "hex",
+        "id",
+        "int",
+        "isinstance",
+        "issubclass",
+        "iter",
+        "len",
+        "list",
+        "map",
+        "max",
+        "min",
+        "next",
+        "object",
+        "oct",
+        "open",
+        "ord",
+        "pow",
+        "print",
+        "property",
+        "range",
+        "repr",
+        "reversed",
+        "round",
+        "set",
+        "slice",
+        "sorted",
+        "staticmethod",
+        "str",
+        "sum",
+        "super",
+        "tuple",
+        "type",
+        "zip",
+        "Ellipsis",
+        "NotImplemented",
+        *(
+            name
+            for name, one in vars(builtins).items()
+            if isinstance(one, type) and issubclass(one, BaseException)
+        ),
+    )
+)
+# Attributes an old test file may not read for that: each looks names up by a string made at run
+# time - a module's (`sys.modules`, `inspect.getmembers`, `importlib.import_module`), a frame's,
+# or pytest's fixtures (`request.getfixturevalue`).
+READS_BY_NAME = frozenset(
+    ("modules", "f_globals", "f_locals", "getmembers", "getmodule", "import_module")
+    + ("getfixturevalue",)
+)
+DUNDER = re.compile(r"__\w+__")
+WORD = re.compile(r"\w+")
+COMMENT = re.compile(r"[ \t]*(?:#.*)?")  # (what may stand after an import line's statement)
 # A decorator an added test may have: a mark (`pytest.mark.slow`, `mark.parametrize(…)`).
 MARK = re.compile(r"(?:pytest\.)?mark\.\w+")
 # A coding line (PEP 263) in a file's first two: pytest decodes the file by it, KOLONİ reads UTF-8.
@@ -341,22 +426,23 @@ def _made(changes: list[Change]) -> frozenset[str]:
 
 def _only_added(before: str, after: str, made: frozenset[str] = frozenset()) -> bool:
     """Whether `after` begins with every top-level statement of `before` - the same lines,
-    decorators in, in the same order -, keeps its coding line, and after the last of them holds
-    only added tests (`_added`). By their syntax trees alone: nothing of either is compiled or
-    run. The texts come capped (`TEXT_READ`); one that does not parse, or nests too deep to walk,
-    is a change."""
+    decorators in, in the same order, but an import line with names added (`_extended`) -, keeps
+    its coding line, and after the last of them holds only added tests (`_added`). By their
+    syntax trees alone: nothing of either is compiled or run. The texts come capped
+    (`TEXT_READ`); one that does not parse, or nests too deep to walk, is a change."""
     try:
         was, now_tree = ast.parse(before), ast.parse(after)
         # (as the parser counts lines: `splitlines` also breaks at a form feed or a line
         # separator, which a comment may hold - and so reads another line as an old test's)
         then, now = LINE_END.split(before), LINE_END.split(after)
         kept, added = now_tree.body[: len(was.body)], now_tree.body[len(was.body) :]
-        if _coding(then) != _coding(now) or [_lines_of(one, then) for one in was.body] != [
-            _lines_of(one, now) for one in kept
-        ]:
+        if _coding(then) != _coding(now) or len(kept) != len(was.body):
             return False
-        old = _old_of(was, made)
-        return all(_added(one, old) for one in added)
+        old = _old_of(was, made, before)
+        return all(
+            _lines_of(one, then) == _lines_of(two, now) or _extended(one, two, old, then, now)
+            for one, two in zip(was.body, kept, strict=True)
+        ) and all(_added(one, old) for one in added)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return False
 
@@ -378,7 +464,8 @@ class _Old(NamedTuple):
     anywhere (an argument too: a fixture it asks for), and the builtins' - grown by each added
     binding. `modules`: the modules it imports, whole; `roots`: their first names. `classes`: its
     top-level classes. `safe`: names bound to the standard library or pytest - a dotted name from
-    one runs none of the candidate's code. `made`: `_made`."""
+    one runs none of the candidate's code. `made`: `_made`. `words`: every word of its text and
+    of its strings' values (`_words`). `plain`: it reads names plainly (`_reads_plainly`)."""
 
     taken: set[str]
     modules: set[str]
@@ -386,10 +473,13 @@ class _Old(NamedTuple):
     classes: set[str]
     safe: set[str]
     made: frozenset[str]
+    words: frozenset[str]
+    plain: bool
 
 
-def _old_of(tree: ast.Module, made: frozenset[str]) -> _Old:
-    old = _Old(set(dir(builtins)), set(), set(), set(), set(), made)
+def _old_of(tree: ast.Module, made: frozenset[str], text: str) -> _Old:
+    words, plain = _words(text, tree), _reads_plainly(tree)
+    old = _Old(set(dir(builtins)), set(), set(), set(), set(), made, words, plain)
     for one in ast.walk(tree):
         if isinstance(one, ast.Name):
             old.taken.add(one.id)
@@ -464,22 +554,109 @@ def _imports(node: ast.Import | ast.ImportFrom, old: _Old) -> bool:
     binds `_fresh`."""
     if isinstance(node, ast.ImportFrom) and (node.level or node.module == "__future__"):
         return False
-    for alias in node.names:
-        loads, name = _loads(node, alias), _bound(alias)
-        root, written = loads[0].split(".")[0], loads[-1]
-        if (
-            alias.name == "*"
-            or root not in old.roots | STANDARD
-            or any(one in old.made and one not in old.modules for one in loads)
-            or (root == "pytest" and alias.asname is not None)
-            or {"pytest": "pytest", "mark": "pytest.mark"}.get(name, written) != written
-            or not _fresh(name, old)
-        ):
-            return False
-        old.taken.add(name)
-        if root in STANDARD:
-            old.safe.add(name)
+    return all(_one(node, alias, old) for alias in node.names)
+
+
+def _one(node: ast.Import | ast.ImportFrom, alias: ast.alias, old: _Old) -> bool:
+    """`_imports`' rule for one name it imports - taken, once it passes."""
+    loads, name = _loads(node, alias), _bound(alias)
+    root, written = loads[0].split(".")[0], loads[-1]
+    if (
+        alias.name == "*"
+        or root not in old.roots | STANDARD
+        or any(one in old.made and one not in old.modules for one in loads)
+        or (root == "pytest" and alias.asname is not None)
+        or {"pytest": "pytest", "mark": "pytest.mark"}.get(name, written) != written
+        or not _fresh(name, old)
+    ):
+        return False
+    old.taken.add(name)
+    if root in STANDARD:
+        old.safe.add(name)
     return True
+
+
+def _extended(was: ast.stmt, now: ast.stmt, old: _Old, then: list[str], lines: list[str]) -> bool:
+    """Whether an old top-level statement came back only with names added to its import line:
+    `from m import a, b` as `from m import a, b, c` - the same module, not relative, every old
+    name with its alias (in any order), each on one line written as `ast.unparse` writes it (the
+    old line's own comment after it, if any: so no `;`, no bracket, no comment holds anything
+    else). Each added name binds as an added import may (`_one`: a module no candidate wrote - a
+    submodule `m.c` too -, a name not taken), is no word of the old file (`words`: a name, an
+    attribute, a parameter - a fixture asked for -, a string - `usefixtures("c")`), nor is its
+    alias; and the old file reads names plainly (`plain`), so none of its tests can look `c` up.
+    shortcut: one line, as `ast.unparse` writes it - a bracketed import over lines is a change;
+    take one where its lines are seen to hide nothing, if such projects are met."""
+    if not (
+        isinstance(was, ast.ImportFrom)
+        and isinstance(now, ast.ImportFrom)
+        and old.plain
+        and was.level == now.level == 0
+        and was.module == now.module != "__future__"
+        and was.lineno == was.end_lineno
+        and now.lineno == now.end_lineno
+    ):
+        return False
+    line, tail = then[was.lineno - 1], ast.unparse(was)
+    comment = line[len(tail) :] if line.startswith(tail) else None
+    if comment is None or not COMMENT.fullmatch(comment):
+        return False
+    if lines[now.lineno - 1] != ast.unparse(now) + comment:
+        return False
+    added = [(one.name, one.asname) for one in now.names]
+    for kept in [(one.name, one.asname) for one in was.names]:
+        if kept not in added:
+            return False
+        added.remove(kept)
+    return all(
+        not {name, asname} & old.words and _one(now, ast.alias(name, asname), old)
+        for name, asname in added
+    )
+
+
+def _words(text: str, tree: ast.Module) -> frozenset[str]:
+    """Every word of an old test file: its text as the parser reads names (NFKC: `ﬁrst` is
+    `first`), comments in, and its strings' values (an escape spells a name its text does not)."""
+    said = [text, *(one.value for one in ast.walk(tree) if isinstance(one, ast.Constant))]
+    return frozenset(
+        word
+        for one in said
+        if isinstance(one, str)
+        for word in WORD.findall(unicodedata.normalize("NFKC", one))
+    )
+
+
+def _reads_plainly(tree: ast.Module) -> bool:
+    """Whether an old test file reads names only as written - what an added name on its import
+    line needs, an allow-list: by a bare name it reads only one it binds itself (an import, a
+    `def`, a class, an assignment, an argument, an `except` name) or a builtin of
+    `PLAIN_BUILTINS` - no `globals`, `locals`, `vars`, `dir`, `eval`, `exec`, `getattr`,
+    `__import__`; it names no dunder (`__dict__`, `__globals__`, `__name__`), no attribute of
+    `READS_BY_NAME` (`sys.modules`, a frame's `f_globals`, `inspect.getmembers`,
+    `importlib.import_module`, `request.getfixturevalue`), binds no `request` (pytest's object
+    that looks fixtures and the module up by a name made at run time) and imports no `*` (names
+    it cannot see bound). Anything else - a `match` pattern's name too -: the relaxation is off,
+    the import line a change as before."""
+    bound, read, attrs = set(), set(), set()
+    for one in ast.walk(tree):
+        if isinstance(one, ast.Name):
+            (read if isinstance(one.ctx, ast.Load) else bound).add(one.id)
+        elif isinstance(one, ast.Attribute):
+            attrs.add(one.attr)
+        elif isinstance(one, ast.arg):
+            bound.add(one.arg)
+        elif isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bound.add(one.name)
+        elif isinstance(one, (ast.Import, ast.ImportFrom)):
+            bound.update(_bound(alias) for alias in one.names)
+        elif isinstance(one, ast.ExceptHandler) and one.name:
+            bound.add(one.name)
+    return (
+        read <= bound | PLAIN_BUILTINS
+        and not any(DUNDER.fullmatch(one) for one in bound | read | attrs)
+        and not attrs & READS_BY_NAME
+        and not {"request", "*"} & bound
+    )
 
 
 def _defined_safely(node: ast.FunctionDef | ast.AsyncFunctionDef, old: _Old) -> bool:

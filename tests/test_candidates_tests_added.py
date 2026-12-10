@@ -141,9 +141,16 @@ CASES = [
     ("an import of everything", OLD + "\nfrom a import *\n", True),
     ("an old name imported again from elsewhere", OLD + "\nfrom b import last_two\n", True),
     ("an import of a name already there", OLD + "\nimport pytest\n", True),
+    # (changed on purpose with the import-line rule, 0.1.12: a fresh name no old test can see is
+    # allowed - `tests/test_candidates_import_line.py` -; one an old test reads is still the flag)
     (
         "a name added to an old import line",
         OLD.replace("import last_two", "import first, last_two"),
+        False,
+    ),
+    (
+        "a name an old test calls added to an old import line",
+        OLD.replace("import last_two", "import helper, last_two"),
         True,
     ),
     ("an import named like an old test", OLD + "\nimport os as test_short\n", True),
