@@ -1,7 +1,7 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, type Locator, type Page, test } from './fixtures'
-import { OWN, openFreshConversation, settled, setProject, shot, putAppBack } from './helpers'
+import { expect, type Locator, test } from './fixtures'
+import { OWN, openFreshConversation, settled, setProject, shot, putAppBack, underCards } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -23,31 +23,6 @@ test.afterEach(async ({ page, request }) => {
 })
 
 const rect = async (one: Locator) => (await one.boundingBox())!
-
-/**
- * The lines drawn behind a card (the owner's, 9 Dec: the candidates' lines ran under the row, a round's line stepped back behind
- * the cards under it): each line, and the card - not a frame - that a point along it lies inside of, past its edge.
- */
-const underCards = (page: Page) =>
-  page.locator('.react-flow__edges').evaluate(() => {
-    const cards = [...document.querySelectorAll('.react-flow__node:not(.react-flow__node-team)')].map(card => ({
-      id: card.getAttribute('data-id'),
-      box: card.getBoundingClientRect(),
-    }))
-    return [...document.querySelectorAll<SVGPathElement>('.react-flow__edge path.react-flow__edge-path')].flatMap(
-      path => {
-        const [ctm, length] = [path.getScreenCTM()!, path.getTotalLength()]
-        const points = Array.from({ length: Math.ceil(length / 3) + 1 }, (_, k) => {
-          const p = path.getPointAtLength(Math.min(length, k * 3))
-          return new DOMPoint(p.x, p.y).matrixTransform(ctm)
-        })
-        const inside = (box: DOMRect) =>
-          points.some(p => p.x > box.left + 3 && p.x < box.right - 3 && p.y > box.top + 3 && p.y < box.bottom - 3)
-        const line = path.closest('.react-flow__edge')?.getAttribute('data-id')
-        return cards.filter(({ box }) => inside(box)).map(({ id }) => `${line} under ${id}`)
-      },
-    )
-  })
 
 test('Evolve’s rounds on the canvas: the first a line, the second under it in the frame - a card clicked with a jitter follows the layout', async ({
   page,
@@ -103,33 +78,21 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await expect(checks).toContainText('✓ check.py', { timeout: 30_000 })
   await settled(page)
   await shot(page, 'k-evrim-tuval-two-rounds')
-  // The Checks box is joined to what it checked - both candidates of the last round - and on to Ready for you, in place of
-  // the frame's own line (the owner's, 9 Dec: one arrow in, none out).
+  // The Checks box is joined to what it checked - the work that went on, round 2's pick (0.1.12: not every candidate of
+  // the round) - and on to Ready for you, in place of the frame's own line (the owner's, 9 Dec: one arrow in, none out).
   const idOf = async (one: Locator) => (await one.getAttribute('data-id'))!
   const [box, ready] = [await idOf(checks), await idOf(page.locator('.react-flow__node-ready'))]
   const into = (id: string) => page.locator(`.react-flow__edge[data-testid$=">${id}"]`)
-  for (const name of ['Coder 3', 'Coder 4'])
-    await expect(page.getByTestId(`rf__edge-${await idOf(card(name))}>${box}`), name).toHaveCount(1)
-  await expect(into(box)).toHaveCount(2)
+  await expect(page.getByTestId(`rf__edge-${await idOf(card('Coder 4'))}>${box}`)).toHaveCount(1)
+  await expect(into(box)).toHaveCount(1)
+  await expect(card('Coder 4')).toContainText('picked by KOLONİ')
   await expect(page.getByTestId(`rf__edge-${box}>${ready}`)).toHaveCount(1)
   await expect(into(ready)).toHaveCount(1)
   // (The frame's own dot for it hidden: no line leaves by it.)
   await expect(frame.locator('.react-flow__handle.team-out.found-handle')).toHaveCount(1)
-  // No line runs behind a card: the round's into the two under it bends half way between, the two into Checks go round the row
-  // and in on one trunk - Coder 4 out of its right side.
+  // No line runs behind a card: the round's into the two under it bends half way between, the one into Checks goes round
+  // the row.
   expect(await underCards(page)).toEqual([])
-  const corners = async (name: string) =>
-    [
-      ...(
-        (await page
-          .getByTestId(`rf__edge-${await idOf(card(name))}>${box}`)
-          .locator('path.react-flow__edge-path')
-          .getAttribute('d')) ?? ''
-      ).matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g),
-    ].map(m => [Number(m[1]), Number(m[2])])
-  const [three, four] = [await corners('Coder 3'), await corners('Coder 4')]
-  expect(three.slice(-2)).toEqual(four.slice(-2))
-  expect(four[1][0]).toBeGreaterThan(four[0][0])
   const inFrame = async (one: Locator) => {
     const [f, b] = [await rect(frame), await rect(one)]
     return (
@@ -141,8 +104,8 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
     expect(await inFrame(card(name)), name).toBe(true)
     expect((await rect(card(name))).y - ((await rect(line)).y + (await rect(line)).height)).toBeLessThan(30)
   }
-  // Checks dragged out of its frame, under it (the review, 9 Dec: a straight line ran from Coder 3 through Coder 4): both
-  // candidates still joined to it, round the cards.
+  // Checks dragged out of its frame, under it (the review, 9 Dec: a straight line ran from Coder 3 through Coder 4): the
+  // pick still joined to it, round the cards.
   const [outline, grip] = [await rect(frame), await rect(checks.locator('.node-head'))]
   await page.mouse.move(grip.x + 40, grip.y + 8)
   await page.mouse.down()
@@ -150,7 +113,7 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await page.mouse.up()
   await settled(page)
   expect((await rect(checks)).y).toBeGreaterThan(outline.y + outline.height)
-  await expect(into(box)).toHaveCount(2)
+  await expect(into(box)).toHaveCount(1)
   expect(await underCards(page)).toEqual([])
 
   // Everything open: round 1's cards over round 2's. Coder 3 (its chip: a finished agent of the newest round) clicked with

@@ -14,7 +14,7 @@ from sqlalchemy import literal_column, select
 from app.agent import candidates_judged as judged
 from app.checked import proof
 from app.checked.proof import Row
-from app.db.models import FileChange, Run
+from app.db.models import FileChange, Question, Run
 from app.shapes.schemas import RecipeStep
 from app.teams import candidates, candidates_apart, evolve, recipe_run
 from app.toolbox.tools import ToolError
@@ -73,6 +73,9 @@ RECIPE_MOVED = (
     "picked candidate's - look before you pick."
 )
 FILES_SAID = 3
+# Whose word a pick was (`ChatTeamState.pick_rounds`), as Decided for you says who decided - and
+# the Judge's own (`recipe_run.JUDGE`) where its two orders made it.
+USER, ORCHESTRATOR, KOLONI = "user", "orchestrator", "koloni"
 
 
 def _unopened(line: str, users: tuple[str, ...]) -> str:
@@ -127,7 +130,7 @@ def card(
     scoring, flagless, level = _whom(state, here, cands, moved)
     if scoring:  # (the step's start, kept while its first round is at its card)
         judged.remember(runner, run_id, state, here)
-    verdict = judged.fresh(runner, run_id, judged.kept(state, [here[at] for at in level]))
+    verdict = _counted(runner, run_id, state, [here[at] for at in level])
     if level and verdict is None:  # (before anything is kept for the card: it is built again)
         lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
         runner.__dict__.setdefault("_judge_due", {})[judged.due_key(run_id, state)] = (
@@ -206,6 +209,16 @@ def card(
         _pending(runner)[run_id] = (won, step.name, chosen[1], decided)
         return text, [won]
     return text, [won, *(cands[at].name for at in ranked if at != chosen[0]), "Stop"]
+
+
+def _counted(runner: "AgentRunner", run_id: str, state: dict, agents: list[str]) -> dict | None:
+    """The verdict the card counts (`candidates_judged.fresh` of the one kept for these level
+    candidates); one let go is kept so on the row, as the canvas says it (`on_canvas`)."""
+    stored = judged.kept(state, agents)
+    verdict = judged.fresh(runner, run_id, stored)
+    if stored is not None and verdict is not stored:  # (let go: so it stays, as the canvas says)
+        state["judged"][judged.round_key(state)] = verdict
+    return verdict
 
 
 def _whom(
@@ -395,15 +408,21 @@ def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str, tuple | No
     return runner.__dict__.setdefault("_pick_pending", {})
 
 
-def picked_row(runner: "AgentRunner", child: "Ctx", word: str | None, left: str) -> None:
+def picked_row(
+    runner: "AgentRunner", child: "Ctx", word: str | None, left: str, ids: list[str]
+) -> None:
     """The Checked row of KOLONİ's pick with no card, once `_pick` said what came of it (`left`):
     where it did not beat the work kept from a round before, the row says that, in the words the
     tool result says it (`KEPT_WORK`). A pick on the Judge's word is kept for Decided for you
-    too (`candidates_judged.note`)."""
+    too (`candidates_judged.note`). Whose word it was is kept for `heard` (`ids`: the card's
+    question; none, no card was asked)."""
     found = _pending(runner).pop(child.run_id, None)
-    if found is None or found[0] != word:
+    mine = found if found is not None and found[0] == word else None
+    whose = (KOLONI if mine[3] is None else recipe_run.JUDGE) if mine else _answered(runner, ids)
+    runner.__dict__.setdefault("_pick_by", {})[(child.run_id, child.agent_id)] = whose
+    if mine is None:
         return
-    _won, step, pick, decided = found
+    _won, step, pick, decided = mine
     row = (
         CHECKED_KEPT.format(step=step, kept=left.strip())
         if left.startswith(KEPT_HEAD)
@@ -421,12 +440,68 @@ def heard(
     names (`_pick_taken` kept them): the work kept goes on (`candidates.keep`). Whether nothing
     more is heard of it - that, or the row is not running."""
     picks = runner.__dict__.get("_picks_heard", {}).pop(child.agent_id, {})
+    whose = runner.__dict__.get("_pick_by", {}).pop((child.run_id, child.agent_id), USER)
     if state["status"] != recipe_run.RUNNING:
         return True
     if word is not None and word in picks and word in options:
         candidates.keep(state, picks[word], word)
+        # (On record for the canvas: `advance` lets `picked` go.)
+        made = {"agent": picks[word], "by": whose, "goes_on": state["picked"]}
+        state.setdefault("pick_rounds", []).append(made)
         return True
     return False
+
+
+def _answered(runner: "AgentRunner", ids: list[str]) -> str:
+    """Whose word a pick's card had (`AgentRunner._who_answered`): the Orchestrator's, for the
+    user, or the user's; no card asked, KOLONİ's."""
+    if not ids:
+        return KOLONI
+    with runner._factory() as session:
+        by_lead = session.get_one(Question, ids[0]).lead_why is not None
+    return ORCHESTRATOR if by_lead else USER
+
+
+def on_canvas(state: dict) -> list[dict]:
+    """Where the Judge was due at a pick of this row (`state["judged"]`), as the canvas draws it
+    (`ChatTeamState.judge_rounds`): whom it read - the work kept too, read again beside an Evolve
+    round's - by their names, whether it was asked, its model, each reading's scores as KOLONİ
+    kept them, and KOLONİ's line where they did not count. The verdict the card counted: one let go
+    at the card (`fresh`) is kept so there (`card`); the work kept not shown whole has no score of
+    this request, and the card's line for it (`KEPT_UNSEEN`). Never its words, nor what it read."""
+    names = state.get("shown", {})
+    said = []
+    for verdict in state.get("judged", {}).values():
+        read = verdict.get("read") or {}
+        scores = read.get("scores") or {}
+        kept = read.get("kept") if read.get("kept") in scores else None
+        who = [*verdict["who"], *([kept] if kept else [])]
+        unseen = kept in verdict.get("partial", ())
+        scores = {a: n for a, n in scores.items() if not (unseen and a == kept)}
+        count = len(next(iter(scores.values()), []))
+        line = (
+            ". ".join(
+                [
+                    *([verdict["line"]] if verdict.get("line") else []),
+                    *([judged.KEPT_UNSEEN] if unseen else []),
+                ]
+            )
+            or None
+        )
+        said.append(
+            {
+                "read": who,
+                "kept": kept,
+                "names": {one: names[one] for one in who if one in names},
+                "asked": not (line or "").startswith(judged.NOT_ASKED.split("{")[0]),
+                "model": verdict.get("model") or None,
+                "readings": [{a: n[at] for a, n in scores.items()} for at in range(count)]
+                if scores
+                else verdict.get("scores") or [],
+                "line": line,
+            }
+        )
+    return said
 
 
 def _checked(runner: "AgentRunner", run_id: str, text: str) -> None:
@@ -439,6 +514,10 @@ def _checked(runner: "AgentRunner", run_id: str, text: str) -> None:
 def checked_rows(runner: "AgentRunner", run_id: str, drop: bool = False) -> list[Row]:
     """The rows `card` and `hold` kept for the turn's Checked section: read each time the section
     is written (`_say_checked`, again where it is written again), let go with the turn (`drop`:
-    `_forget_turn`)."""
+    `_forget_turn`) - and with it whose word a pick was (`picked_row`), where none was heard."""
     held = runner.__dict__.get("_pick_checked", {})
+    if drop:
+        whose = runner.__dict__.get("_pick_by", {})
+        for key in [key for key in whose if key[0] == run_id]:
+            del whose[key]
     return held.pop(run_id, []) if drop else list(held.get(run_id, []))

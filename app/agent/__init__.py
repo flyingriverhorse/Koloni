@@ -7807,7 +7807,7 @@ class AgentRunner(
                 said, ask = self._on_row(child, again, offer, cant, full)
                 continue
 
-            went += await self._pick_taken(ctx, child, word, ask[1])
+            went += await self._pick_taken(ctx, child, word, ask[1], ids)
 
             def heard(
                 state: dict,

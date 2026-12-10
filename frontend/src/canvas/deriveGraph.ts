@@ -19,6 +19,7 @@ import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
 import { readyLines, settleChecks } from './checksLoop'
 import { type ChecksData, checksNode } from './checksNode'
+import { type JudgeData, judgeNodes } from './judgeNode'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
 
@@ -45,6 +46,7 @@ export type NodeKind =
   | 'po'
   // Kanıtlı bitiş (plan decision 12): KOLONİ's own checks after the Orchestrator's work (`checksNode`).
   | 'checks'
+  | 'judge' // 0.1.12: the Judge asked at a pick of a step's candidates (`judgeNode`).
 
 /** The Scout's request after a turn, as it was recorded (`Run.po`). */
 export type PoData = NonNullable<Run['po']>
@@ -121,6 +123,8 @@ export interface AgentData extends GroupData {
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
   asks?: string
+  /** 0.1.12: its step's pick took its work, and whose word it was ("picked by you"); none: not picked. */
+  picked?: string
 }
 
 export interface DiscussionData {
@@ -241,6 +245,7 @@ export interface GraphNode {
     | PlanData
     | PoData
     | ChecksData
+    | JudgeData
     | TeamData
     | ReadyData
     | AwayJobData
@@ -797,6 +802,7 @@ export function deriveGraph(
     // frame the work goes left to right in its recipe's order: one fork into each pass of a step, one join out of it,
     // drawn instead of the spawn lines. A loop back is no work line (its findings are). A helper keeps its spawn line.
     for (const row of frames) workLines(state, run, row, nodes, edges, unspawned)
+    judgeNodes(run, frames, nodes, edges)
 
     // K-takimlar-arasi: a request between teams is one short line from the asker's frame to the asked lead's; who asked
     // whom is on their badges. Several from one frame to another are one line (on one place, their labels stacked): each

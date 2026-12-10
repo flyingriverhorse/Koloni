@@ -353,6 +353,23 @@ function nextStep(all, tools = [], model = '') {
       ),
     )
   }
+  // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
+  // the letter whose change is the longest 90, any other 60 - so both orders agree, whatever the letters.
+  if (/^KOLONİ asks you to (compare \d+ candidates|score 1 candidate)/.test(String(messages[0].content))) {
+    const parts = String(messages[0].content)
+      .split('\n\nAnswer with one JSON')[0]
+      .split(/\n\nCandidate ([A-Z])\n/)
+    const shown = Object.fromEntries(parts.slice(1).flatMap((one, at) => (at % 2 ? [] : [[one, parts[at + 2]]])))
+    const most = Math.max(...Object.values(shown).map(one => one.length))
+    const each = value => Object.fromEntries(Object.keys(shown).map(letter => [letter, value(letter)]))
+    return say(
+      JSON.stringify({
+        scores: each(letter => (shown[letter].length === most ? 90 : 60)),
+        why: each(() => 'It does what was asked.'),
+        misses: each(() => []),
+      }),
+    )
+  }
   // Slice 85b: the files attached reach the Lead listed; it hands one on by its name, and says a line for each.
   // Asked to say a project's day in words (slice 56): its numbers, in a few sentences. First of all: the day
   // carries the titles of its conversations, which the branches below would take for what is asked.
@@ -512,18 +529,25 @@ function nextStep(all, tools = [], model = '') {
       : say(report)
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, qc\b/.test(String(messages[1]?.content)))
     return ranFirst('cqcr', NOTHING_QC)
-  // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py; the
-  // second ("longer") a few characters more, so a score separates them and KOLONİ picks with no card (0.1.12: a tie is the card).
-  if (
-    /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    /, ev2\b/.test(String(messages[1]?.content))
-  ) {
+  // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py as
+  // long as its task says (0.1.12: a score that separates them, so KOLONİ picks at Full auto with no card). And the Judge
+  // on the canvas (0.1.12): two Coders write jt.py, with no measure command - the Judge picks.
+  const sized = /, (ev2|jt1)\b/.exec(String(messages[1]?.content))
+  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && sized) {
+    const file = sized[1] === 'ev2' ? 'ev2.py' : 'jt.py'
+    const long = Number(/ at (\d+), /.exec(String(messages[1].content))?.[1] ?? messages.length)
     return last.role === 'user'
-      ? toolCall(`cev2w${messages.length}`, 'write_file', {
-          path: 'ev2.py',
-          content: 'x'.repeat(messages.length + (/\(longer\)/.test(String(messages[1]?.content)) ? 3 : 0)),
-        })
-      : say('Wrote ev2.py.')
+      ? toolCall(`c${sized[1]}w${messages.length}`, 'write_file', { path: file, content: 'x'.repeat(long) })
+      : say(`Wrote ${file}.`)
+  }
+  if (
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /judge it, jt1/.test(String(m.content)))
+  ) {
+    if (messages.some(m => m.tool_calls?.length)) return say('Judged.')
+    return toolCalls(
+      [12, 30].map(long => [`cjt-${long}`, 'spawn_agent', { role: 'Coder', task: `Write jt.py at ${long}, jt1` }]),
+    )
   }
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
@@ -537,10 +561,11 @@ function nextStep(all, tools = [], model = '') {
         .some(m => m.role === 'tool' && /again/.test(String(m.content)))
     if (!again) return say('Evolved.')
     return toolCalls(
-      ['a', 'b'].map(one => [
-        `cev2-${rounds}${one}`,
+      // (Each round longer, its second Coder the longest of it: round 2 beats round 1, its Coder 4 picked.)
+      [0, 5].map(more => [
+        `cev2-${rounds}${more}`,
         'spawn_agent',
-        { role: 'Coder', task: `Write ev2.py, ev2${one === 'b' ? ' (longer)' : ''}` },
+        { role: 'Coder', task: `Write ev2.py at ${10 * (rounds + 1) + more}, ev2` },
       ]),
     )
   }

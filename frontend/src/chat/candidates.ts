@@ -77,7 +77,8 @@ export function candidatesLine(state: ChatTeamState): string {
 function evolveParts(step: ChatTeamState['steps'][number] | undefined): string[] {
   return [
     ...(step ? [`Round ${(step.round ?? 0) + 1}${step.rounds ? ` of ${step.rounds}` : ''}`] : []),
-    ...(step?.best != null ? [`best ${step.best}`] : []),
+    // (Whose number, as the server says it - "best 71 by the Judge"; a row from before: the number.)
+    ...(step?.best != null ? [`best ${step.best_said ?? step.best}`] : []),
     `target ${EVOLVE_TARGET}`,
   ]
 }

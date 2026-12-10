@@ -95,6 +95,19 @@ def measured(held: dict[str, dict], part: str, round_no: int) -> str | None:
     )
 
 
+def best_said(state: dict, part: str, best: float | None) -> str | None:
+    """The strip's best as KOLONİ says a number (`recipe_run.number`): "71 by the Judge" where it
+    is the Judge's - the work kept's, else the best scored row's; None: no best."""
+    if best is None:
+        return None
+    kept = state.get("kept_best", {}).get(part)
+    rows = [one for one in state.get("scores", {}).values() if one["part"] == part]
+    top = kept or max(
+        rows, key=lambda one: -1 if one["score"] is None else one["score"], default={}
+    )
+    return recipe_run.number(best, top.get("by"))
+
+
 def lessons(
     scores: dict[str, float | None],
     why: dict[str, str | None],

@@ -23,6 +23,7 @@ from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_away import AwayJobOut, AwayTried
+from app.shapes.schemas_candidates import CandidatesCanvas
 from app.shapes.schemas_tests import RunsNowOut
 from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
@@ -152,8 +153,9 @@ class RecipePart(BaseModel):
     unmet: str | None = None
     # Its role steps that draw more than one, role -> at most how many; None: none.
     draws: dict[str, int] | None = None
-    # A step of candidates - the best score its measure gave (None: none yet, or none).
+    # A step of candidates: its best score (None: none yet) - and said, "71 by the Judge".
     best: float | None = None
+    best_said: str | None = None
     # ... its target, where its rounds ended below it (the best went on); None: not so.
     missed: int | None = None
     # This round's measured candidates, best first, with models ("Coder 2 (luna): 85"); None: none.
@@ -169,7 +171,7 @@ class RecipePass(BaseModel):
     agents: list[str]
 
 
-class ChatTeamState(BaseModel):
+class ChatTeamState(CandidatesCanvas):
     run_id: str
     team: str = ""
     recipe: str = ""
