@@ -932,7 +932,7 @@ class RiskJudgeMixin:
             project = project_of(session, conversation)
             if (
                 project is None
-                or self._judge_off(session, project) is not None
+                or self._judge_off(session) is not None
                 or (only_reads(command) and not below)
                 or names_secret(line)
                 or standing_asked(line, False)
@@ -1083,38 +1083,31 @@ class RiskJudgeMixin:
     def _risk_no_room(self: "AgentRunner", session, ctx: Ctx, picked, project) -> str:
         """Why the judge's model may not be asked now: the turn past its token limit, no room on
         its provider - an agent may bring either about (its own request spends), so its card;
-        "" for none. (A read outside's judge, and the candidates' Judge: Full auto's judge of a
-        command goes by `_judge_off` there.)"""
-        if self._over_turn(session, ctx):
+        "" for none. (Full auto's judge of a command then asks `_judge_off`: a provider measured
+        out of room is done as with the switch off.)"""
+        limit = app_settings(session).turn_token_limit
+        if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
             return OVER_LIMIT
         provider = session.get_one(Provider, picked[0].provider_id)
         return (
             "" if self._has_room(session, provider, project) else NO_ROOM.format(name=provider.name)
         )
 
-    def _over_turn(self: "AgentRunner", session, ctx: Ctx) -> bool:
-        """Whether the turn is past its token limit (the app's): no judge is asked then."""
-        limit = app_settings(session).turn_token_limit
-        return bool(limit) and self._turn_spent(session, ctx.run_id)[0] > limit
-
-    def _judge_off(
-        self: "AgentRunner", session, project: Project, picked: tuple | None = None
-    ) -> str | None:
+    def _judge_off(self: "AgentRunner", session, picked: tuple | None = None) -> str | None:
         """Whether Full auto's judge of a command is not asked, the line done as with its switch
         off - the one place that says so: "" its switch is off (`AppSettings.full_auto_judge`,
-        read at each command); `UNASKED` where the model it would ask (`picked`) has no room on
-        its provider now (`_has_room`: KOLONİ's own measured limits, the month's budget, the
-        provider's money limit - never a word of a model's, a CLI's or a command's this turn);
-        None - it is asked. No model to ask, the turn past its token limit, a model asked that
-        gave no answer: none of these is "off" - its card (`_risk_asked`)."""
+        read at each command); `UNASKED` where the model it would ask (`picked`) is measured out
+        of room on its provider now (`_out_of_room`: KOLONİ's own reading of it, the month's
+        budget, its money limit - never a word of a model's, a CLI's or a command's this turn);
+        None - not off. A room only not known (its last run failed), no model to ask, the turn
+        past its token limit, a model asked that gave no answer: none of these is "off" - its
+        card (`_risk_asked`)."""
         if not app_settings(session).full_auto_judge:
             return ""
         if picked is None:
             return None
         provider = session.get_one(Provider, picked[0].provider_id)
-        if self._has_room(session, provider, project):
-            return None
-        return UNASKED.format(name=provider.name)
+        return UNASKED.format(name=provider.name) if self._out_of_room(session, provider) else None
 
     def _as_off(self: "AgentRunner", ctx: Ctx, off: str, record: dict) -> tuple[str, dict | None]:
         """A line done as with Full auto's judge off (`_judge_off`'s `off`): it runs there as it
@@ -1142,10 +1135,11 @@ class RiskJudgeMixin:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are (`takes`, the list's own card: its "fine" never kept) -, what it reads masked
         (`raw.hidden`); a verdict whose program changed while it was asked is a card (`CHANGED`).
-        Where no model can be asked (`NO_MODEL`: fails closed) or the turn is past its token limit,
-        its card - said once a turn in the chat; where the model it would ask has no room on its
-        provider, the line is done as with the judge off (`_judge_off`, `_as_off`) - a line it
-        called risky earlier in the turn (the cache, above) and one that reads like orders
+        Where no model can be asked (`NO_MODEL`: fails closed) or one may not be asked now
+        (`_risk_no_room`), its card - said once a turn in the chat; but where the model it would
+        ask is measured out of room on its provider, the line is done as with the judge off
+        (`_judge_off`, `_as_off`) - a line it called risky earlier in the turn and kept by its
+        key (the cache, above: a plain line, its file hashed) and one that reads like orders
         (`risky_unasked`, before it) stay cards. A "fine" runs nothing where
         the user's words, gathered again once it answered, are not those it was shown
         (`_words_still`) - it is asked once more of the words now (`again`), and where they
@@ -1169,11 +1163,9 @@ class RiskJudgeMixin:
             picked = judge_pick(session, would, self.providers, judge_chosen(session))
             if picked and lock is not None and not _measured_pick(session, picked, lock):
                 return CARD.format(why=NOT_MEASURED), {**record, "why": NOT_MEASURED}
-            why = (
-                NO_MODEL if picked is None else OVER_LIMIT if self._over_turn(session, ctx) else ""
-            )
-            # (its model with no room: as with the switch off - the owner's word, 10 Dec 2026)
-            if not why and (off := self._judge_off(session, project, picked)) is not None:
+            why = NO_MODEL if picked is None else self._risk_no_room(session, ctx, picked, project)
+            # (its model measured out of room: as with the switch off - the owner's word, 10 Dec)
+            if why not in ("", NO_MODEL, OVER_LIMIT) and (off := self._judge_off(session, picked)):
                 return self._as_off(ctx, off, record)
             if picked is None or why:
                 self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))

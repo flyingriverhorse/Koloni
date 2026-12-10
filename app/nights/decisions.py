@@ -381,6 +381,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
             Command.created_at,
             Run.conversation_id,
             Conversation.title,
+            Command.status,
         )
         .join(Run, Run.id == Command.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -393,7 +394,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     ).all()
     rows: list[Later] = []
     fine = 0
-    for command_id, line, judged, at, cid, title in found:
+    for command_id, line, judged, at, cid, title, status in found:
         judged = judged or {}
         kind = "risk" if judged.get("kind") == "risk" else "words"
         if kind == "risk" and judged.get("verdict") == "fine":
@@ -401,9 +402,11 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         said_of = COMMANDS.get((kind, judged.get("verdict", "")))
         # (A card of KOLONİ's the judge gave no verdict of its own for - not asked, no answer it
         # could read, the program changed while it looked - is no decision of the judge's; one run
-        # as with it off, as its model had no room, is a row all the same: it ran unlooked-at.)
+        # as with it off, as its model had no room, is a row all the same: it ran unlooked-at -
+        # where it was not refused for another reason, an agent's program with nobody to ask.)
         unlooked = kind == "risk" and judged.get("looked") is not True
-        if said_of is None or unlooked and judged.get("verdict") != "unasked":
+        ran = judged.get("verdict") == "unasked" and status != "refused"
+        if said_of is None or unlooked and not ran:
             continue
         build = partial(_command, command_id, line, judged, utc(at), (cid, title), said_of)
         rows.append((utc(at), _command_seen(judged), build))

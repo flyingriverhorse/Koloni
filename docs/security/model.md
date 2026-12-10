@@ -450,8 +450,9 @@ What is not framed:
   model with **no room** on its provider (its window or plan used up as KOLONİ read it, its money limit,
   the month's budget) is the one exception, on your word: the command is done as with the judge's switch
   off - one it would have looked at runs unlooked-at, in a job at night too; what asks at every level, the
-  list's own cards it would decide, a line it called risky that turn and one that reads like orders stay
-  cards. Each such run is on its record and under Decided for you. An agent's own work spends the same
+  list's own cards it would decide, a line it called risky that turn whose verdict was kept (a plain line,
+  its file hashed) and one that reads like orders stay cards. A provider whose room is only not known (its
+  last run failed) stays a card. Each such run is on its record and under Decided for you. An agent's own work spends the same
   window, so a long turn can bring that about: a Judge model on another provider keeps the judge looking.
   "No room" is KOLONİ's own reading of the provider, never a model's or a command's words. A refused agent is told a general reason, never the judge's sentence (it read your messages,
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20

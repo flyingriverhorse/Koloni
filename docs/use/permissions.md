@@ -639,13 +639,16 @@ these lets a command run.
 
 **When the judge's model has no room** (since 0.1.12) - its provider at its limit as KOLONİ last read it
 (a 5-hour or weekly window full, its plan used up, its credits out), over that provider's money limit, or
-over this month's budget - the judge is not asked, and the command is done **as with the judge's switch
+over this month's budget; not where KOLONİ only does not know (nothing read of its plan and its last run
+failed: that stays the card above) - the judge is not asked, and the command is done **as with the judge's switch
 off**: a command it would have looked at runs without a card (an agent's own script, `node --version`, a
 program it builds and runs). What asks at every level still asks, the list's own cards the judge would
 decide (a delete in the project, git work thrown away, a stop by name, a push of your feature branch) stay
 the list's cards, a read outside the project stays its card, and Ask and Auto-edit ask as always. Two
-cards stay that the switch off would not keep: a line the judge already called risky in the turn, and one
-that reads like orders to a model. Each command run this way says so on its record and under **Decided for
+cards stay that the switch off would not keep: a line the judge already called risky in the turn where
+KOLONİ kept its verdict (a plain line whose file it found and hashed, or one that runs none of the folder's
+code - the same lines a Run on its card is kept for, below; any other line is asked anew each time, so it
+runs), and one that reads like orders to a model. Each command run this way says so on its record and under **Decided for
 you** ("Ran a command Full auto's judge did not look at", with `Judge not asked: {provider} has no room now -
 done as with Full auto's judge off`), and the chat says that line once in the turn. Its agent is told nothing
 it is not told with the switch off. "No room" is only what KOLONİ itself measured of the provider - never

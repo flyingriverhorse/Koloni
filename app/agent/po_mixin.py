@@ -27,7 +27,7 @@ from app.db.settings_models import app_settings
 from app.judge import injection
 from app.judge.masking import masked
 from app.llm import raw
-from app.llm.limits import has_room
+from app.llm.limits import at_limit, has_room
 from app.llm.providers import ask_once, mode_of
 from app.memory import earlier
 from app.shapes.serialize import run_out
@@ -428,6 +428,19 @@ class PoMixin:
                 session, provider, self.providers.limits.last(provider), never_ran_is_room=True
             )
             is not None
+        )
+
+    def _out_of_room(self: "AgentRunner", session, provider: Provider) -> bool:
+        """Whether `provider` is known to have no room now - by KOLONİ's own measures alone: the
+        month's budget, its money limit, its last reading at its limit, used up or out of credits.
+        Not where its room is only not known (`has_room`'s "its last run did not end well")."""
+        reading = self.providers.limits.last(provider)
+        return bool(
+            over_month(session)
+            or past_its_limit(session, provider)
+            or at_limit(reading)
+            or reading.get("used_up")
+            or (reading.get("credits") or {}).get("has_credits") is False
         )
 
     async def _asked_once(

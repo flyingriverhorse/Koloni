@@ -27,6 +27,7 @@ from tests.test_agent_writes import write
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
+from tests.test_full_auto_judge_no_room import no_room
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_outside_folders_scenarios import junction
@@ -437,7 +438,7 @@ def test_each_search_pattern_is_its_own_question(judging, wait_run, project_dir,
     assert all(read_in(one)["glob"] == "" for one in prompts)
 
 
-@pytest.mark.parametrize("how", ["off", "unread", "no_model"])
+@pytest.mark.parametrize("how", ["off", "unread", "no_model", "no_room"])
 def test_a_judge_that_is_off_or_cannot_answer_leaves_the_card(
     judging, make_client, wait_run, project_dir, other, how
 ):
@@ -451,6 +452,8 @@ def test_a_judge_that_is_off_or_cannot_answer_leaves_the_card(
         assert client.patch(
             "/api/settings", json={"full_auto_judge": False}, headers=OWN
         ).is_success
+    if how == "no_room":  # (as with the switch off: a read stays its card - 0.1.12's rule)
+        no_room(client)
     _pid, cid, run_id = start(client, project_dir)
     decide(client, card(client, cid), "reject")
     wait_run(client, cid, run_id)
