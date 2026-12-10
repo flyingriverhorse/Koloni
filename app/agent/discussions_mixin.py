@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import literal_column, select
 
 from app.agent.ctx import Ctx
+from app.agent.model_gate import for_agent
 from app.agent.words import (
     ANSWER_TOOLS,
     LEADS_LATER,
@@ -234,6 +235,10 @@ class DiscussionsMixin:
                 provider, model_name = would.provider, would.model_id
                 self._discuss_paid(session, ctx, role, conversation, provider, tools, approval)
                 self._discuss_on(session, ctx, role, would, tools, recipe)
+                # (The user's list for agents holds for a new member too: `model_gate`.)
+                model_name, off = for_agent(would, role, provider, model_name)
+                if off is not None:
+                    raise ToolError(off.to_agent)
                 plans.append(
                     (
                         None,

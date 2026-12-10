@@ -40,6 +40,7 @@ from app.agent.cards import (
 )
 from app.agent.ctx import Ctx, _NobodyToAsk, _through_stops, announce
 from app.agent.merge import _merge_file
+from app.agent.model_gate import for_agent, listed_as, on_list, tier_carried
 from app.agent.summary import (
     _SLASH,
     _agent_named,
@@ -1619,6 +1620,7 @@ class SpawnMixin:
                 # agent's pick: no sub-agent is opened, and nobody is asked, for a model
                 # its provider may not run.
                 refused = not_listed(provider, model_name) if chosen else would.refused
+                model_name, refused = for_agent(would, role, provider, model_name, tier, refused)
                 not_to_be_had = refused.to_agent if refused else None
                 if isinstance(refused, ClosedToAgents) and role is not None:
                     self._closed_said.setdefault(ctx.run_id, {})[role.name] = str(refused)
@@ -2070,11 +2072,12 @@ class SpawnMixin:
             shut = closed(role, self._door(session, ctx), self._names_past(session, ctx))
             if shut:
                 raise ToolError(f"{earlier.name} cannot be gone on with: {shut}")
-            would = would_run(
-                session, role, conversation, tools=effective_tools(role.tools, self._caps(ctx))
-            )
-            provider, model_name = would.provider, would.model_id
-            chosen, not_to_be_had = False, None
+            past = session.get_one(Agent, earlier.agent_id)  # (the agent gone on with)
+            # On the tier it was opened on, as a fresh agent of its role given that tier.
+            tier = tier_carried(role, past)
+            tools = effective_tools(role.tools, self._caps(ctx))
+            would = would_run(session, role, conversation, tools=tools, tier=tier)
+            provider, model_name, chosen = would.provider, would.model_id, False
             before = self._ran_on_before(
                 session,
                 ctx,
@@ -2088,6 +2091,7 @@ class SpawnMixin:
                 provider, model_name = session.get_one(Provider, before[0]), before[1]
                 chosen = True
             refused = not_listed(provider, model_name) if chosen else would.refused
+            model_name, refused = for_agent(would, role, provider, model_name, tier, refused)
             if isinstance(refused, ClosedToAgents):  # (the user's, at the end)
                 self._closed_said.setdefault(ctx.run_id, {})[role.name] = str(refused)
             not_to_be_had = (refused.to_agent if refused else None) or past_its_limit(
@@ -2095,7 +2099,6 @@ class SpawnMixin:
             )
             model = _in_its_chat(ctx, self.providers.client(provider, model_name))
             # The level it had, as its role lets it be given now.
-            past = session.get_one(Agent, earlier.agent_id)
             had = past.effort
             # Reopened after a stop at its step limit - or KOLONİ's, going round or moving
             # nothing - the Orchestrator is told so with its result.
@@ -2165,8 +2168,9 @@ class SpawnMixin:
         it has to be in the team guide as that stands now and among what its role lets be picked
         (`may_pick`), within the role's tier rule, its provider has to be allowed to run it, and
         a CLI working with tools of its own has to be able to work here. The earlier agent is
-        known by its provider's name, which is all that is on record: a provider that was
-        renamed since is not found, and one that took its name is taken for it."""
+        known by its provider's name, which is all that is on record (a rename on the Models page
+        takes the records along, `_rename`): one whose record names no provider now is not found,
+        and one that took its name is taken for it."""
         if not earlier.provider:
             return None
         same = earlier.provider.casefold() in (
@@ -2178,27 +2182,17 @@ class SpawnMixin:
         entry = find_entry(may_pick, earlier.provider)
         if entry is None:
             return None
-        # Only a name its provider is known by: not one a CLI's settings file gave, and
-        # not the words that stand in for "its own default". One Copilot's auto (or fusion)
-        # picked: auto (fusion) again.
-        routed = earlier.model_from in ("auto", "fusion")
-        asked = earlier.model_from if routed else earlier.model
-        named = (
-            asked
-            if asked
-            and (routed or earlier.model_from is None)
-            and asked not in NOT_A_MODEL
-            and entry.allows(asked)
-            else None
-        )
-        try:
+        try:  # (the name as listed, also where its CLI reported a longer one: `listed_as`)
+            named = listed_as(entry, earlier.model, earlier.model_from)
             entry, model_name = choose([entry], entry.name, named)
             provider = session.get_one(Provider, entry.provider_id)
             allowed(provider, model_name)
         except (ValueError, NotListed):
             return None
-        if outside_rule(role, provider, model_name):
-            return None  # outside the role's tier rule now: where its role runs today
+        # Outside the role's tier rule now, or off the user's list for agents - with no model
+        # named, the CLI's own default: where its role runs today, on the tier it was opened on.
+        if outside_rule(role, provider, model_name) or not on_list(provider, model_name):
+            return None
         model = _in_its_chat(ctx, self.providers.client(provider, model_name))
         tools = effective_tools(role.tools, self._caps(ctx))
         if cannot_pick(
@@ -2855,6 +2849,7 @@ class SpawnMixin:
                     if entry.name not in would.past_limit
                     and entry.name not in would.cannot_pick
                     and entry.name not in would.down
+                    and on_list(session.get_one(Provider, entry.provider_id), name)  # (model_gate)
                     and not another_account(
                         provider, session.get_one(Provider, entry.provider_id), failure
                     )

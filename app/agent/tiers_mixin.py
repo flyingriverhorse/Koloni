@@ -16,6 +16,7 @@ from sqlalchemy import literal_column, select
 from app import memory as kept
 from app.agent.cards import _answer, _then, outside_a_copy
 from app.agent.ctx import Ctx
+from app.agent.model_gate import reported_off
 from app.agent.words import MAX_WHY
 from app.api.usage import month_spend
 from app.db.models import Agent, Conversation, Message, Provider, Run
@@ -388,6 +389,14 @@ class TiersMixin:
             agent = session.get_one(Agent, ctx.agent_id)
             known = agent.model_id == model and agent.model_from == picked
             note = agent.effort_note
+            # (Asked for one model, it says it ran on one off the list: said on its row.)
+            off = (
+                None
+                if picked
+                else reported_off(
+                    session.get(Provider, ctx.provider_id or ""), ctx.model_name, model
+                )
+            )
         self._reported.add(ctx.agent_id)
         if picked and why:  # (the CLI's words: one line each, cut, and no closing quote of ours)
             said = AUTO_PICKED.format(
@@ -403,7 +412,9 @@ class TiersMixin:
             self._set_agent(ctx.cid, ctx.agent_id, effort_note=_unpicked(note))
         if known:
             return  # said again at every step: nothing new to tell anyone
-        self._set_agent(ctx.cid, ctx.agent_id, model_id=model, model_from=picked)
+        fresh = off and off not in (note or "")
+        told = {"effort_note": f"{_unpicked(note) or ''} {off}".strip()} if fresh else {}
+        self._set_agent(ctx.cid, ctx.agent_id, model_id=model, model_from=picked, **told)
         if ctx.depth == 0:
             self._update_run(ctx.run_id, ctx.cid, model_id=model)
 
