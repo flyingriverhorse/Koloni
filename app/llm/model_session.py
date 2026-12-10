@@ -1066,11 +1066,14 @@ class CopilotSessionClient(CliSessionClient):
         if self._routing:
             # --fusion-tier measured live on 1.0.122 (10 Dec 2026,
             # scripts/measure_copilot_fusion.py, -p session): "--model fusion --fusion-tier
-            # standard" was not refused, ran on
-            # mai-code-2-flash, 1 premium request; fusion with no routing on its row is sent its
-            # account's Standard (copilot_offers.fusion_routing).
-            # shortcut: --fusion-tier high/max and --auto-tier (1.0.105's --help) are not run;
-            # measure each with one cheap turn.
+            # standard" was not refused, ran on mai-code-2-flash, 1 premium request; fusion with
+            # no routing on its row is sent its account's Standard (copilot_offers.fusion_routing).
+            # On 1.0.124 (10 Dec 2026, the same prompt to both) "--model fusion --fusion-tier
+            # standard" and "--model auto --auto-tier balance" were one thing: neither refused,
+            # both streams said autoTier=balance (session.start, session.auto_mode_resolved),
+            # named the model `auto`, ran on mai-code-2-flash, 1 premium request each.
+            # shortcut: --fusion-tier high/max and auto's other tiers are not run; measure each
+            # with one cheap turn.
             arguments += [ROUTE_FLAGS[str(self._model)][0], self._routing]
         return [*arguments, *self.context_arguments()]
 

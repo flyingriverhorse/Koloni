@@ -10,7 +10,10 @@ false, "reason": "user_not_eligible", "message": "This tier is not available for
 Copilot plan."}}, ..., {"id": "fast", "displayName": "Fast", "type": "auto", "status": {"enabled":
 true, "pickerVisible": false}}]}}`, with chat requests left and premium at 0. On 23 Nov the same
 account listed ~14 models: the list follows the plan, and is read again
-(`app.llm.limits.Limits.refresh`).
+(`app.llm.limits.Limits.refresh`). The Standard tier, the one that carries `fusionTier:
+"standard"`, is one thing for both: measured on 1.0.124 (10 Dec 2026, one prompt to each,
+`scripts/measure_copilot_fusion.py`), fusion at Standard and auto at `balance` both said
+autoTier=balance, named the model `auto`, ran on mai-code-2-flash, 1 premium request each.
 
 A row of a Copilot provider that its account does not offer is switched off, with why, as a
 model Copilot refused is (`app.agent.AgentRunner._refused`). One KOLONİ switched off is
