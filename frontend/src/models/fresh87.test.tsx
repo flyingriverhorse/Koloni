@@ -134,9 +134,9 @@ test('a Claude Code that is not installed has no Read now: nothing is there to r
   )
   expect(await screen.findByRole('button', { name: /^Claude Code.*not installed/ })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Read Claude Code’s plan now' })).toBeNull()
-  // Its one action is then a Check, which runs no model.
+  // Its one action is then a Check, which runs no model (and reads its own list again, M1).
   await userEvent.click(screen.getByRole('button', { name: 'Check Claude Code' }))
-  expect(onAvailability).toHaveBeenLastCalledWith('cc')
+  expect(onAvailability).toHaveBeenLastCalledWith('cc', false, true)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 

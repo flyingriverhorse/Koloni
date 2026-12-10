@@ -7,7 +7,8 @@ answers. It starts the MCP servers of --mcp-config. Before each of its own tools
 `hook_callback`; where the hook says "ask", `can_use_tool` - each with the fields measured
 on 2.1.310 (24 Oct 2026). The plan's top level may say "initialize": "error" | "silent" |
 "die" (it refuses, never answers, or exits with a complaint), "hooks_applied": false (it
-answers without taking the hook) and "account": {...}, given back in its answer. "version"
+answers without taking the hook) and "account": {...} and "models": [...] (M1), given back in
+its answer. "version"
 is what its --version says (2.1.310 by default) and "commands" the user's own commands and
 skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's are added).
 

@@ -208,6 +208,7 @@ export function ProviderModels({
           </table>
         </div>
       )}
+      <MoreListed avail={avail} rows={rows} onAdd={setAdding} />
       {adding !== null && (
         <div className="model-add">
           <input
@@ -327,5 +328,35 @@ export function ProviderModels({
         {toast}
       </span>
     </div>
+  )
+}
+
+/** What a CLI's own list keeps out of its own picker (its older models) and this list does not hold: under a fold, each
+ *  added by its name (the Add box opens with it). */
+function MoreListed({
+  avail,
+  rows,
+  onAdd,
+}: {
+  avail?: Availability | null
+  rows: GuideRow[]
+  onAdd: (name: string) => void
+}) {
+  const folded = avail?.models.filter(m => m.hidden && !rows.some(row => row.name === m.name)) ?? []
+  if (!folded.length) return null
+  return (
+    <details className="more">
+      <summary>{`More in ${folded[0].source} (${folded.length}): older, or not in its own picker`}</summary>
+      <ul>
+        {folded.map(m => (
+          <li key={m.name}>
+            <button type="button" className="link-btn mono" title="Add it" onClick={() => onAdd(m.name)}>
+              {m.name}
+            </button>
+            {m.note && <span className="muted"> {m.note}</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
