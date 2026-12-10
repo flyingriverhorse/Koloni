@@ -146,9 +146,12 @@ def test_fusions_fast_is_sent_as_autos_fast_tier_as_it_always_was(settings_env, 
         assert line[line.index("--model") + 1] == "auto"
         assert line[line.index("--auto-tier") + 1] == "fast" and "--fusion-tier" not in line
     else:
-        assert client._model == "auto"
+        assert client._session.sent == "auto"
         assert client._session.capi() == {"capi": {"autoTier": "fast"}}
-    assert client.efforts == () and client.level_named  # (auto takes no level either)
+    # Only the wire says auto: an agent on it is said to be on fusion, and goes on asking for it
+    # (`AgentRunner._ran_on` reads the client's own name).
+    assert client._model == "fusion"
+    assert client.efforts == () and client.level_named  # (fusion takes no level either)
 
 
 def test_fusion_takes_no_thinking_level_as_auto_does():
@@ -171,6 +174,7 @@ def test_the_catalogue_offers_fusion_at_the_tier_auto_had_and_no_auto():
         ("auto", "intelligence", 3, {"capi": {"autoTier": "intelligence"}}),
         ("auto", "fast", 4, {"github": {"capi": {"autoTier": "fast"}}}),  # (not dropped)
         ("fusion", "high", 4, {"github": {"capi": {"fusionTier": "high"}}}),
+        ("fusion", "fast", 4, {"github": {"capi": {"autoTier": "fast"}}}),  # (M1: sent as auto)
         ("gpt-x", "high", 4, {}),
     ],
 )
@@ -196,6 +200,7 @@ def test_natively_its_routing_goes_in_its_session(
     assert not {"autoTier", "fusionTier"} <= set(capi)  # never both
     assert "autoTier" not in made  # (not a session.create field of its own)
     assert not {"--auto-tier", "--fusion-tier"} & set(seen["argv"])
+    assert made.get("model") == ("auto" if routing == "fast" else model)
 
 
 def test_a_routing_the_plan_lacks_is_named_as_the_cause(

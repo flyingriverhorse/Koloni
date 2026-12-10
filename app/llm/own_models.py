@@ -80,7 +80,11 @@ def _name(value: object) -> str | None:
 
 
 def _levels(said: object) -> list[str] | None:
-    """The levels a model takes, as KOLONİ names them, in its order; None where none are said."""
+    """The levels a model takes, as KOLONİ names them, in its order; None where none are said.
+    Neither CLI has words of its own for a level (`effort_words`), and neither catalogue sends Off.
+    shortcut: Codex's level words past `medium` are not in the measurement (each row was cut at
+    400 characters); a word KOLONİ does not know is left out: read them whole when next measured.
+    """
     if not isinstance(said, list):
         return None
     named = {_dict(one).get("reasoningEffort") if isinstance(one, dict) else one for one in said}

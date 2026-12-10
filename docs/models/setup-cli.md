@@ -203,8 +203,8 @@ the whole chat.
   (measured once, 7 Nov 2026, Copilot CLI 1.0.105). The agent's node and window, and in the chat the
   Orchestrator's turn head and the model button, show the model it picked (`fusion → gpt-6-luna`);
   Copilot's reason is on a quiet line under the turn head, in the button's tooltip and in the agent's
-  **Details**. An agent that goes on from it asks for `fusion` again. An `auto` you type by hand still runs
-  as Copilot takes it, with no routing of KOLONİ's.
+  **Details**. An agent that goes on from it asks for `fusion` again. `auto` is no longer offered (a row typed
+  by hand is marked "not offered by the provider now"; Copilot still takes it, with no routing).
 - **Routing** (`fusion` on your GitHub account): on its row of the **Models** tab, beside its **Context**,
   and in the chat's model panel under **Thinking**: **Standard**, **High** or **Max** - High and Max run
   each turn on several models and keep one, and cost more - or **Fast**, Copilot's hidden Auto tier, sent

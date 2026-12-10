@@ -5199,7 +5199,7 @@ class CopilotNativeClient(CodexNativeClient):
                                 "tools": ["*"],
                             }
                         },
-                        **({"model": self._model} if self._model else {}),
+                        **({"model": self._session.sent} if self._model else {}),
                         # Only the tools KOLONİ judges: its own, and KOLONİ's by the names
                         # Copilot gives an MCP server's tools (`CopilotSessionClient`). Read-only:
                         # of its own only view - no shell, no edit (`_approve` refuses

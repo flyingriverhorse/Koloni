@@ -885,7 +885,7 @@ def _finds(said: dict, key: str) -> bool:
 # is its own `models.list`'s (`app.llm.copilot_offers`): on 24 Nov 2026 only balance and fast.
 # Since 0.1.13 a GitHub account's one routed row is fusion (Fusion Standard is Auto's balance,
 # measured 10 Dec 2026): its `fast` is Auto's hidden Fast tier, sent as it was, `--model auto
-# --auto-tier fast` (`app.llm.providers.Providers._build`).
+# --auto-tier fast` (`CopilotSessionClient.sent`).
 # shortcut: `fast` is offered by the account (models.list, enabled, not in its picker) and was
 # given to a native run that went well, but that session.create took it as such (not as the
 # default) is not measured; check `session.model.getCurrent` once on a run with it.
@@ -1061,6 +1061,14 @@ class CopilotSessionClient(CliSessionClient):
         # Only these exist for the model. With no tool at all, a name nothing has.
         return [*arguments, "--available-tools", *(names or [COPILOT_PREFIX + "none"])]
 
+    @property
+    def sent(self) -> str | None:
+        """The model's name as Copilot is sent it on GitHub's account: its row's, but fusion's
+        Fast is Auto's hidden `fast` tier, sent as it always was, `auto` (a native run with it went
+        well; `--fusion-tier fast` is not measured). Everything else - what an agent asks for
+        again, what it is said to have run on - keeps the row's name."""
+        return "auto" if (self._model, self._routing) == ("fusion", "fast") else self._model
+
     def _account_arguments(self) -> list[str]:
         """What depends on where the model comes from: the secret to keep out of the
         CLI's own output, and - on a GitHub account - which of GitHub's models."""
@@ -1068,7 +1076,7 @@ class CopilotSessionClient(CliSessionClient):
             return ["--secret-env-vars=COPILOT_PROVIDER_API_KEY"] if self._api_key else []
         arguments = ["--secret-env-vars=COPILOT_GITHUB_TOKEN"] if self._api_key else []
         if self._model:
-            arguments += ["--model", self._model]
+            arguments += ["--model", str(self.sent)]
         if self._routing:
             # --fusion-tier measured live on 1.0.122 (10 Dec 2026,
             # scripts/measure_copilot_fusion.py, -p session): "--model fusion --fusion-tier
@@ -1080,7 +1088,7 @@ class CopilotSessionClient(CliSessionClient):
             # named the model `auto`, ran on mai-code-2-flash, 1 premium request each.
             # shortcut: --fusion-tier high/max and auto's other tiers are not run; measure each
             # with one cheap turn.
-            arguments += [ROUTE_FLAGS[str(self._model)][0], self._routing]
+            arguments += [ROUTE_FLAGS[str(self.sent)][0], self._routing]
         return [*arguments, *self.context_arguments()]
 
     def capi(self) -> dict:
@@ -1089,9 +1097,7 @@ class CopilotSessionClient(CliSessionClient):
         2026): `session.model.getCurrent` keeps it (Fusion Standard as Auto Balance), both at once
         is refused, and a tier the plan lacks is refused at session.create (`CopilotNativeClient`).
         shortcut: protocol 3's flat `capi` is not measured (no 1.0.105 left to run it on)."""
-        return (
-            {"capi": {ROUTE_FLAGS[str(self._model)][1]: self._routing}} if (self._routing) else {}
-        )
+        return {"capi": {ROUTE_FLAGS[str(self.sent)][1]: self._routing}} if (self._routing) else {}
 
     def context_arguments(self) -> list[str]:
         """Copilot's long context window, where the model's row asks for it; nothing for the

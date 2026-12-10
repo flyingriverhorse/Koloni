@@ -55,7 +55,8 @@ at `balance` were one thing. Each said Copilot's `balance` tier, ran on `mai-cod
 request. Copilot's own picker shows no "auto" either, only Fusion: Standard, High and Max.
 
 - **Fill from the catalogue** proposes `fusion` at the **Fast** tier, the tier `auto` had.
-- An `auto` you type by hand still runs, as Copilot takes it, with no routing of KOLONİ's.
+- `auto` is no longer offered: a row you type by hand is marked "not offered by the provider now", though
+  Copilot still takes it (with no routing of KOLONİ's). Pick `fusion`.
 - Upgrading carries your `auto` row over to `fusion`; see the
   [upgrade notes](../reference/upgrade-notes.md#0113-copilots-auto-row-becomes-fusion).
 

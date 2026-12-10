@@ -79,6 +79,19 @@ def test_auto_rows_and_what_names_them_become_fusion_and_going_back_keeps_them(t
         ]
         _put(conn, "roles", id="r1", provider_id="gh", model_id="auto", models=json.dumps(tried))
         _put(conn, "room_members", id="m1", provider_id="gh", model_id="auto")
+        _put(
+            conn,
+            "knowledge",
+            id="k1",
+            learn_with=json.dumps({"provider_id": "gh", "model_id": "auto"}),
+        )
+        graph = {
+            "steps": [
+                {"who": {"role": "Coder", "models": [{"provider_id": "gh", "model_id": "auto"}]}},
+                {"who": {"role": "Coder", "models": "auto"}},  # (the Lead's way, not a model)
+            ]
+        }
+        _put(conn, "recipes", id="rc1", name="mine", graph=json.dumps(graph))
         _put(conn, "user_preferences", id=1, judge_provider_id="gh", judge_model_id="auto")
         # (its one row is there already)
         conn.execute(
@@ -116,6 +129,13 @@ def test_auto_rows_and_what_names_them_become_fusion_and_going_back_keeps_them(t
             {"provider_id": "gh", "model_id": "gpt-6"},
         ]
         assert conn.execute("SELECT model_id FROM room_members").fetchall() == [("fusion",)]
+        (learn,) = conn.execute("SELECT learn_with FROM knowledge WHERE id = 'k1'").fetchone()
+        assert json.loads(learn) == {"provider_id": "gh", "model_id": "fusion"}
+        (steps,) = conn.execute("SELECT graph FROM recipes WHERE id = 'rc1'").fetchone()
+        assert json.loads(steps)["steps"] == [
+            {"who": {"role": "Coder", "models": [{"provider_id": "gh", "model_id": "fusion"}]}},
+            {"who": {"role": "Coder", "models": "auto"}},
+        ]
         assert conn.execute("SELECT judge_model_id FROM user_preferences").fetchall() == [
             ("fusion",)
         ]
