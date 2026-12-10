@@ -150,14 +150,11 @@ def _dated(reported: str, listed: str) -> bool:
 
 def reported_off(provider: Provider | None, asked: str | None, reported: str) -> str | None:
     """What an agent's row says where its provider reported running on another model than the one
-    asked for, and one that holds no name its list lets agents use - a CLI's own swap, which no
-    gate sees before the run: "Asked for tiny; Brook reported running on brook-vast-5-5." None
-    where nothing was asked by name, the provider lists no models, or the name is a form of a
-    listed one ("brook-tiny-5-5" for "tiny", `_dated`) - not one of a row agents may not use."""
-    if provider is None or not asked or reported == asked or not provider.models:
-        return None
-    names = [one["name"] for one in provider.models if on_list(provider, one["name"])]
-    if any(_dated(reported, name) for name in [*names, asked]):
+    asked for - a CLI's own swap, which no gate sees before the run: "Asked for tiny; Brook
+    reported running on brook-vast-5-5." None where nothing was asked by name, the provider lists
+    no models, or the name is a form of the one asked for ("brook-tiny-5-5" for "tiny",
+    `_dated`) - not of another row, listed or not."""
+    if provider is None or not asked or not provider.models or _dated(reported, asked):
         return None
     return ASKED_FOR.format(asked=asked, provider=shown_name(provider.name), model=reported)
 

@@ -104,7 +104,8 @@ Click a role to open its panel. It has four tabs:
   **Try first** passes over a model off the list. Where nothing allowed is left for it (a role's
   **One model** off the list or switched off for agents, or a tier none of the list's models has),
   the agent does not open, and the Orchestrator is told what you can do about it. Not covered: a
-  role run inside a CLI by the CLI itself (**Run inside the CLI**) and a CLI's web search - see
+  role run inside a CLI by the CLI itself (**Run inside the CLI**), a CLI's web search, and a role
+  set to a provider with no list whose **Agents may use this provider** is off - see
   [Agents may use](../models/tiers.md#agents-may-use).
 
   **How hard it thinks** (Thinking) is **Auto** or **One fixed level**, and one ladder of the levels Off

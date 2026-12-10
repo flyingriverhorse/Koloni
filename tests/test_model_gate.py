@@ -525,6 +525,14 @@ def test_a_reported_model_closed_to_agents_is_said():
     assert reported_off(brook_row(rows), "gpt-6", "gpt-6-2026-01-01") is None
 
 
+def test_a_dated_form_of_another_listed_model_is_said():
+    """Asked for "gpt-6-mini", the provider reported "gpt-6-1" - a dated form of ANOTHER listed
+    row, "gpt-6": not the model asked for, so said (before: not)."""
+    cheap = [{"name": "gpt-6"}, {"name": "gpt-6-mini"}]
+    said = reported_off(brook_row(cheap), "gpt-6-mini", "gpt-6-1")
+    assert said == "Asked for gpt-6-mini; Brook reported running on gpt-6-1."
+
+
 def test_the_table_of_who_uses_what_says_what_the_gate_refuses(brook, wait_run):
     """The role's own model "huge" is closed to agents: the table says why it cannot run, as the
     spawn refuses it (before: null there)."""
