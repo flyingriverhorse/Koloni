@@ -827,7 +827,10 @@ def test_a_file_too_long_to_read_is_named_and_never_picked_with_no_card(
     client = make(plan, judge)
     cid, run_id = go(client, project_dir)
     card = card_of(client, cid)
-    said = "helpers.py: changed, not read (too long, or too many files) - not shown"
+    said = (
+        "helpers.py: changed, not shown as it is (too long, too many files, empty, or a line "
+        "break or character a diff does not show)"
+    )
     assert all(said in brief for brief in judge.briefs)
     assert "The Judge was not shown all of Coder 2's work" in card["question"], card["question"]
     assert not (project_dir / "helpers.py").exists()
@@ -932,14 +935,10 @@ def test_a_pick_whose_sentence_is_not_the_judge_s_asks(make_client):
         return Judged({"a1": a1, "a2": a2}, {"a1": "x", "a2": "y"}, {})
 
     verdict = candidates_judged._counted(["a1", "a2"], [reading(40, 90), reading(45, 85)], "m")
-    files = []  # (no copies here: both read as no change)
     state["judged"] = {
         "build 0": verdict
         | {
-            "seen": {
-                "a1": candidates_judged._digest(files),
-                "a2": candidates_judged._digest(files),
-            },
+            "seen": {"a1": "", "a2": ""},  # (no copies here: `_digest` gives "")
             "partial": [],
             "noted": False,
         }
@@ -993,3 +992,114 @@ def test_a_stop_while_the_judge_is_asked_leaves_no_lock(make, wait_run, project_
     runner = client.app.state.runner
     until(client, cid, lambda _s: not runner.__dict__.get("_judge_locks"), 30)
     assert not brought(project_dir)
+
+
+# --- what a diff cannot show (security review, round 2) ------------------------------------------
+
+
+GUARDED = "def f(xs):\n    # guard: never more than one\n    xs = xs[:1]\n    return xs\n"
+MORE = "\n\ndef first(xs):\n    return xs[{0}]\n"
+NOT_ALL = "The Judge was not shown all of Coder 2's work: its word is a recommendation."
+
+
+def unseen(project_dir, base, first, second, rules=None, more=()):
+    """A tie on `base`: Coder writes `first`, Coder 2 `second` (and `more` files); a judge that
+    prefers Coder 2 for what it is shown."""
+    plan = {
+        "Lead": [TWO, text("done"), *FILL],
+        "Coder": [step(write("a.py", first)), text("built"), *FILL],
+        "Coder 2": [step(write("a.py", second, id="w2")), *more, text("built"), *FILL],
+    }
+    (project_dir / "a.py").write_bytes(base.encode())
+    return plan, Judge(*(rules or (by("xs[0:1]"), by("xs[0:1]"))))
+
+
+@pytest.mark.parametrize("brk", ["\x0c", "\x0b", "\x1c", "\x85", " ", "\r"])
+def test_a_line_break_a_diff_cannot_show_is_never_picked_with_no_card(
+    make, wait_run, project_dir, brk
+):
+    swapped = GUARDED.replace("one\n", f"one{brk}") + MORE.format("0:1")
+    # (a judge that still prefers Coder 2, whose a.py it is not shown: both orders agree)
+    prefers = by("not shown as it is")
+    plan, judge = unseen(
+        project_dir, GUARDED, GUARDED + MORE.format(":1"), swapped, rules=(prefers, prefers)
+    )
+    client = make(plan, judge)
+    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None)
+    card = card_of(client, cid)
+    assert NOT_ALL in card["question"], card["question"]
+    assert "a.py: changed, not shown as it is" in judge.briefs[0]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == GUARDED
+    stop(client, cid, run_id, card, wait_run)
+
+
+def test_a_line_break_swapped_after_the_read_is_not_counted(make, wait_run, project_dir):
+    held = {}
+
+    def swaps(parts):
+        runner = held["client"].app.state.runner
+        copy = next(c for a, c in runner._copies.items() if runner._name_of(a) == "Coder 2")
+        path = copy.here("a.py")
+        path.write_bytes(
+            path.read_bytes().replace(b"one\r\n", b"one\x0c").replace(b"one\n", b"one\x0c")
+        )
+        return by("xs[0:1]")(parts)
+
+    plan, judge = unseen(
+        project_dir,
+        GUARDED,
+        GUARDED + MORE.format(":1"),
+        GUARDED + MORE.format("0:1"),
+        rules=(swaps, by("xs[0:1]")),
+    )
+    client = held["client"] = make(plan, judge)
+    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None)
+    card = card_of(client, cid)
+    q = card["question"]
+    assert "Judge not counted: the work changed after it was read." in q, q
+    assert b"\x0c" not in (project_dir / "a.py").read_bytes()
+    stop(client, cid, run_id, card, wait_run)
+
+
+def test_a_new_empty_file_is_named_and_never_picked_with_no_card(make, wait_run, project_dir):
+    plan, judge = unseen(
+        project_dir, START, GOOD, OTHER, more=[step(write("json/__init__.py", "", id="w3"))]
+    )
+    client = make(plan, judge)
+    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None)
+    card = card_of(client, cid)
+    assert NOT_ALL in card["question"], card["question"]
+    assert "json/__init__.py: changed, not shown as it is" in judge.briefs[0]
+    assert not (project_dir / "json").exists()
+    stop(client, cid, run_id, card, wait_run)
+
+
+@pytest.mark.parametrize("char", ["­", "‎", "⁦"])
+def test_a_character_the_brief_drops_is_never_picked_with_no_card(
+    make, wait_run, project_dir, char
+):
+    base = 'def ok(role):\n    return role == "admin"\n'
+    swapped = base.replace("admin", f"ad{char}min") + MORE.format("0:1")
+    plan, judge = unseen(project_dir, base, base + MORE.format(":1"), swapped)
+    client = make(plan, judge)
+    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None)
+    card = card_of(client, cid)
+    assert NOT_ALL in card["question"], card["question"]
+    assert char not in (project_dir / "a.py").read_text(encoding="utf-8")
+    stop(client, cid, run_id, card, wait_run)
+
+
+@pytest.mark.parametrize("crlf", [True, False])
+def test_an_ordinary_crlf_file_or_a_new_file_is_still_shown_whole(
+    make, wait_run, project_dir, crlf
+):
+    # Honest controls: a CRLF file changed, a non-empty new file - shown whole, no card.
+    base = GUARDED.replace("\n", "\r\n") if crlf else GUARDED
+    second = (GUARDED + MORE.format("0:1")).replace("\n", "\r\n" if crlf else "\n")
+    more = [] if crlf else [step(write("helpers.py", "X = 1\n", id="w3"))]
+    plan, judge = unseen(project_dir, base, base + "# a note\r\n", second, more=more)
+    client = make(plan, judge)
+    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None)
+    snap = wait_run(client, cid, run_id, timeout=120)
+    assert "in both orders" in picked_rows(snap)[0], (picked_rows(snap), judge.briefs[0][-2500:])
+    assert "xs[0:1]" in (project_dir / "a.py").read_text(encoding="utf-8")

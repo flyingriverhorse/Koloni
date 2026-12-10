@@ -112,7 +112,9 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    yours), each candidate's change as a diff and KOLONİ's evidence line, under a letter in a shuffled
    order - never an agent's, model's or provider's name, never a score. Each diff is cut where the
    judge's model's window asks (as the model catalogue gives it; unknown: 8,000 characters), and a
-   file KOLONİ did not read (too long, too many files, not text) is named, not shown.
+   file a diff would not show as it is - too long or too many files to read, not text, a new empty
+   file, a line break a diff splits on but cannot show (a form feed, a lone carriage return …) - is
+   named, not shown.
    Only those level candidates are shown, and its answer can only reorder them: one that is out, or
    flagged, is never brought back by it. Its answer counts only where it is one JSON object naming
    exactly the letters it was given, with one of them scored above the others; anything else is
@@ -125,10 +127,12 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
    - **At Full auto** it is asked twice, the second time with the candidates in the opposite order (the
      one shown first is shown last, and none keeps its letter). Its word is enough for **no card**
      only where all of this holds: both answers are read and put the same candidate first; it was
-     shown **all** of each level candidate's work (no diff cut, no file named alone); KOLONİ put no
-     note of instructions on anything it was shown; the work picked is still exactly what it read
-     (KOLONİ keeps a digest of it and compares it when the card is built); the pick was made by the
-     Judge's word, not by another rule; and the chat is still at Full auto once it answered. Then the
+     shown **all** of each level candidate's work exactly as written (no diff cut, no file named
+     alone, no character left out or masked - so a diff holding a non-breaking space, an invisible
+     character or a secret KOLONİ masks asks you too); KOLONİ put no note of instructions on
+     anything it was shown; the work picked is still exactly what it read (KOLONİ keeps a digest of
+     the files' bytes and compares it when the card is built); the pick was made by the Judge's
+     word, not by another rule; and the chat is still at Full auto once it answered. Then the
      work goes on: "KOLONİ's pick: Coder 2, because the Judge scored its work higher in both orders
      (88 against 61, then 85 against 60) - with no card, at Full auto" in
      [Checked](checked.md#what-each-line-means), and a row of [Decided for you](decisions.md).

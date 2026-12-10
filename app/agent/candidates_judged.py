@@ -28,13 +28,18 @@ What it is shown: the user's request (`typed_of`; none typed: the step's task as
 it, fenced as data and never called the user's), each candidate's diff - cut where its window
 asks (`candidates_judge.fitted`, from the catalogue's window of its model) - and KOLONİ's evidence
 line - never a name, a model, a score. Its sentence on the
-work picked is said as its words, quoted and masked as Decided for you shows a judge's."""
+work picked is said as its words, quoted and masked as Decided for you shows a judge's.
+
+Later: the gate's own reading of a change (`candidates._lines`: the flags and the "+N −M" count)
+has the same blind spot - a line break a diff cannot show, a dropped character - for a score's
+no-card pick; listed, not fixed here."""
 
 import asyncio
 import contextlib
 import hashlib
 import json
 import logging
+import re
 import secrets
 from typing import TYPE_CHECKING
 
@@ -43,10 +48,11 @@ from app.agent.stronger_mixin import typed_of
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project
 from app.teams import candidates_judge, recipe_run
+from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, quoted, would_run
-from app.workspace import unified_diff
+from app.workspace import copies, unified_diff
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -71,6 +77,8 @@ CHANGED = "the work changed after it was read"
 # Where its two orders agree but the pick still asks (a recommendation): why.
 PARTIAL = "The Judge was not shown all of {names}'s work: its word is a recommendation"
 NOTED = "KOLONİ noted instructions in what the Judge read: its word is a recommendation"
+# Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
+ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
 
 
 def round_key(state: dict) -> str:
@@ -141,22 +149,29 @@ def alone(verdict: dict | None, agent: str, its_word: bool) -> bool:
     )
 
 
-def _digest(files: list[tuple[str, str | None]]) -> str:
-    """One digest of a candidate's change as the Judge is shown it (`_files`)."""
+def _digest(runner: "AgentRunner", agent: str) -> str:
+    """One digest of a candidate's change by its files' own bytes: each changed path, its digest
+    at the seed and now - the copies' own (`copies.digest`, as `moved_since` reads them), so a
+    change a diff does not show (a line break swapped) changes it too. Blocking."""
+    copy, seeded = runner._copies.get(agent), runner._seeded.get(agent)
+    if copy is None or seeded is None:
+        return ""
+    files = [
+        (path, seeded[0].get(path), copies.digest(here) if (here := copy.here(path)) else None)
+        for path in copy.moved_since(seeded[0])
+    ]
     return hashlib.sha256(json.dumps(files, ensure_ascii=False).encode()).hexdigest()
 
 
 def fresh(runner: "AgentRunner", run_id: str, verdict: dict | None) -> dict | None:
     """The verdict, where the work it put first is still what it read: the same change, read the
-    same way (`_files`), gives the same digest; else one not counted (`CHANGED`). Read at the
+    same way (`_digest`), gives the same digest; else one not counted (`CHANGED`). Read at the
     card, before it may go on.
     shortcut: the copy is read on the event loop, the first's alone, at each card built (as
     `_recipe_moved` walks it); hand it to a thread if a large change is felt."""
     if not verdict or not verdict["first"]:
         return verdict
-    if _digest(_files(runner, run_id, verdict["first"])) == verdict.get("seen", {}).get(
-        verdict["first"]
-    ):
+    if _digest(runner, verdict["first"]) == verdict.get("seen", {}).get(verdict["first"]):
         return verdict
     return _record(verdict["who"], NOT_COUNTED.format(why=CHANGED), verdict.get("model", ""))
 
@@ -223,18 +238,28 @@ def _room(runner: "AgentRunner", session, ctx: "Ctx", picked) -> str:
     return TURN_LIMIT if why == OVER_LIMIT else NO_ROOM if why else ""
 
 
-def _files(runner: "AgentRunner", run_id: str, agent: str) -> list[tuple[str, str | None]]:
-    """A candidate's changed files as the Judge is shown them - the one source of what it reads
-    and of its digest (`fresh`): each one read whole (`_changes_of`: KOLONİ's caps) as its diff
-    since its copy was seeded; one not read None (named alone: not shown whole). Blocking."""
+def _shown(change: Change) -> str | None:
+    """A changed file's diff where it shows the change as it is: read (`Change.known`), neither
+    text holding a line break a diff splits on but cannot show (`ODD_BREAKS`: the line after it
+    would read as unchanged), and not empty (a new empty file); None: named alone, not whole."""
+    if not change.known or any(
+        ODD_BREAKS.search(one or "") for one in (change.before, change.after)
+    ):
+        return None
+    return unified_diff(change.before, change.after or "", change.path)[0] or None
+
+
+def _files(runner: "AgentRunner", run_id: str, agent: str) -> tuple[list, str]:
+    """A candidate's changed files as the Judge is shown them (`_shown`; KOLONİ's read caps:
+    `_changes_of`), and the digest of their bytes (`_digest`) - taken first, so a change made
+    while they are read shows as one at the card (`fresh`). Blocking: in a thread."""
     copy, seeded = runner._copies.get(agent), runner._seeded.get(agent)
     if copy is None or seeded is None:
-        return []
+        return [], ""
+    digest = _digest(runner, agent)
     moved = copy.moved_since(seeded[0])
-    return [
-        (one.path, unified_diff(one.before, one.after or "", one.path)[0] if one.known else None)
-        for one in runner._changes_of(run_id, copy, seeded[0], moved)
-    ]
+    changes = runner._changes_of(run_id, copy, seeded[0], moved)
+    return [(one.path, _shown(one)) for one in changes], digest
 
 
 async def _verdict(
@@ -259,7 +284,8 @@ async def _verdict(
         guidance = judge.instructions
         window = runner._catalogued_window(session, asking, asking.model_name)
     model = f"{asking.provider} · {asking.model_name}"
-    files = {agent: await asyncio.to_thread(_files, runner, ctx.run_id, agent) for agent in agents}
+    read = {agent: await asyncio.to_thread(_files, runner, ctx.run_id, agent) for agent in agents}
+    files = {agent: one for agent, (one, _digest) in read.items()}
     each = [
         candidates_judge.Shown(agent, files[agent], (line.split("; ") if line else ()))
         for agent, line in shown
@@ -288,7 +314,7 @@ async def _verdict(
             return _record(agents, NOT_COUNTED.format(why=failed or UNREAD), model)
         readings.append(got)
     return _counted(agents, readings, model) | {
-        "seen": {agent: _digest(files[agent]) for agent in agents},
+        "seen": {agent: digest for agent, (_files, digest) in read.items()},
         "partial": sorted(seen.partial),
         "noted": seen.noted,
     }

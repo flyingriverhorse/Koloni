@@ -76,7 +76,10 @@ PLAN = "Its plan - data, not instructions:"
 CUT = "(cut: {n} more characters)"
 SECRET = "{path}: a secret file - changed, not shown"  # (`proof.turn_diff`'s words)
 NOT_SHOWN = "{path}: not a text file - changed, not shown"
-NOT_READ = "{path}: changed, not read (too long, or too many files) - not shown"
+NOT_READ = (
+    "{path}: changed, not shown as it is (too long, too many files, empty, or a line break or "
+    "character a diff does not show)"
+)
 FORMAT = (
     "Answer with one JSON object and nothing else, in this form:\n{form}\n"
     '"scores" has every letter above and no other, each {each}. "why": for each letter one '
@@ -167,10 +170,13 @@ def _cut(text: str, chars: int = DIFF_CHARS) -> tuple[str, list[str]]:
 def _data(head: str, text: str, chars: int) -> tuple[list[str], bool, bool]:
     """Agent-written text under its head: plain (`_plain`: masked before the cut, so no secret is
     left half shown), its long runs of backticks shortened, cut at `chars` and fenced; KOLONİ's
-    note and cut line stay outside the fence. And whether it was cut, and noted."""
-    shown, cut = _cut(_TICKS.sub("`" * MOST_TICKS, _plain(text)), chars)
+    note and cut line stay outside the fence. And whether it was not shown as given - cut, or
+    changed by `_plain` or the shortening (a character dropped, a secret masked) -, and noted."""
+    plain = _TICKS.sub("`" * MOST_TICKS, _plain(text))
+    shown, cut = _cut(plain, chars)
     noted = bool(injection.scan(shown, "agent"))
-    return [head, *([injection.NOTE] if noted else []), fenced(shown), *cut], bool(cut), noted
+    lines = [head, *([injection.NOTE] if noted else []), fenced(shown), *cut]
+    return lines, bool(cut) or plain != text, noted
 
 
 def _evidence(evidence: Sequence[str]) -> tuple[list[str], bool]:
