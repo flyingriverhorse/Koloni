@@ -1997,15 +1997,3 @@ def test_a_loop_round_back_to_the_step_does_not_keep_its_narrowing(
         "Security reviewer",
     ]
     assert [s["left_out"] for s in row(snap)["steps"]] == [[], [], []]
-
-
-def test_a_stop_is_told_to_an_agent_as_the_users():
-    """The user reads "Stopped by you"; an agent, which does not know who "you" is, "by the user"."""
-    from app.agent import AgentRunner
-    from app.teams import recipe_run
-
-    state = {"status": "stopped", "why": recipe_run.BY_YOU, "recipe": "Build"}
-    assert (
-        AgentRunner._where("Web", state)
-        == "the Build recipe of Web is stopped (Stopped by the user)"
-    )

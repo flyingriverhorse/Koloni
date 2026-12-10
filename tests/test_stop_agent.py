@@ -301,3 +301,15 @@ def test_a_word_to_the_orchestrator_about_an_agent_wakes_it_while_it_waits(
     a.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+
+
+def test_a_stop_is_told_to_an_agent_as_the_users():
+    """The user reads "Stopped by you"; an agent, which does not know who "you" is, "by the user"."""
+    from app.agent import AgentRunner
+    from app.teams import recipe_run
+
+    state = {"status": "stopped", "why": recipe_run.BY_YOU, "recipe": "Build"}
+    assert (
+        AgentRunner._where("Web", state)
+        == "the Build recipe of Web is stopped (Stopped by the user)"
+    )
