@@ -280,7 +280,13 @@ def test_an_opener_is_told_when_the_tier_it_gave_changed_nothing(team, wait_run,
         "\n\ntier fast changed nothing: no model of that tier may be picked for this role now, "
         "so it ran where it would without one."
     )
-    assert (snap["agents"][1]["provider_name"], snap["agents"][1]["tier"]) == ("Local", None)
+    # (Local lists big-model alone, no Default: the first allowed for agents is taken, `for_agent`
+    # - its row is of the strongest tier; before the list for agents held, no model at all.)
+    coder = snap["agents"][1]
+    assert (coder["provider_name"], coder["tier"]) == ("Local", "strongest")
+    assert "The first model allowed for agents on Local: no model is named" in (
+        coder["chosen_why"] or ""
+    ), coder
 
 
 def test_after_the_users_no_nothing_is_said_of_a_tier_that_changed_nothing(
