@@ -195,23 +195,22 @@ the whole chat.
   with the Copilot Requests permission. A token has not been tried on a real account yet.
 - **Thinking**: KOLONİ sends Copilot's levels Off to Max (Off as `none`), whether it runs as a session or
   Native; the Models page shows "Off–Max". A level the model does not take gives no error.
-- **Model `auto`**: Copilot picks the model for each request. It is in Copilot's model list (tier fast)
-  and takes no thinking level, so KOLONİ sends none. Pick a model for Copilot, `auto` or another: with no
-  model and Medium thinking, Copilot's default spent 7.12 AI credits for the same short answer that `auto`
-  answered for 0.18 (measured once, 7 Nov 2026, Copilot CLI 1.0.105). The agent's node and window, and in
-  the chat the Orchestrator's turn head and the model button, show the model `auto` picked
-  (`auto → gpt-6-luna`); Copilot's reason is on a quiet line under the turn head, in the button's tooltip
-  and in the agent's **Details**. An agent that goes on from it asks for `auto` again. `fusion` (Copilot
-  Fusion, only on plans that have it) runs each turn on several models and keeps one; its pick shows the
-  same way (`fusion → gpt-6-luna`) and an agent goes on with `fusion`. It takes no thinking level either,
-  and has no tier, so agents never pick it by themselves.
-- **Routing** (`auto` and `fusion` on your GitHub account): on the model's row of the **Models** tab, beside
-  its **Context**, and in the chat's model panel under **Thinking**. Auto: **Efficiency**, **Balance**,
-  **Intelligence** or **Fast**; Fusion: **Standard** (as Auto Balance), **High** or **Max** - High and Max
-  cost more than `auto`. Once your account was asked, only the tiers it offers can be chosen, by Copilot's
-  own names ([Copilot on your GitHub account](copilot.md#routing)). **Default** sends none for `auto`:
-  Copilot's own. For `fusion` it sends **Standard** where your account has it on, else none; a tier your
-  account has off is never sent.
+- **Model `fusion`**: Copilot picks the model for each turn. It is in Copilot's model list (tier fast) and
+  takes no thinking level, so KOLONİ sends none. Since 0.1.13 it is the one routed row on your GitHub
+  account, where `auto` was: Fusion Standard is Auto's `balance` (measured 10 Dec 2026,
+  [One routed row](copilot.md#one-routed-row-fusion)). Pick a model for Copilot: with no model and Medium
+  thinking, Copilot's default spent 7.12 AI credits for the same short answer that `auto` answered for 0.18
+  (measured once, 7 Nov 2026, Copilot CLI 1.0.105). The agent's node and window, and in the chat the
+  Orchestrator's turn head and the model button, show the model it picked (`fusion → gpt-6-luna`);
+  Copilot's reason is on a quiet line under the turn head, in the button's tooltip and in the agent's
+  **Details**. An agent that goes on from it asks for `fusion` again. An `auto` you type by hand still runs
+  as Copilot takes it, with no routing of KOLONİ's.
+- **Routing** (`fusion` on your GitHub account): on its row of the **Models** tab, beside its **Context**,
+  and in the chat's model panel under **Thinking**: **Standard**, **High** or **Max** - High and Max run
+  each turn on several models and keep one, and cost more - or **Fast**, Copilot's hidden Auto tier, sent
+  as `--model auto --auto-tier fast` as before. Once your account was asked, only the tiers it offers can
+  be chosen, by Copilot's own names ([Copilot on your GitHub account](copilot.md#routing)). **Default**
+  sends **Standard** where your account has it on, else none; a tier your account has off is never sent.
   It is saved on the model's row, so every chat and agent on that provider and model uses it; for two chats
   to differ, add a second Copilot provider. Run live on 1.0.114: Copilot keeps the tier and says the model
   it picked and why. On a plan without a tier Copilot refuses the turn, and KOLONİ says to pick another

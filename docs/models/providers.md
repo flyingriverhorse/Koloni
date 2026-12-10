@@ -80,13 +80,41 @@ The **Models** tab lists the models that agents and you can pick, at most 30. Ea
 | Column | What it does |
 |---|---|
 | **Tier** | How strong the model is: fast, balanced or strongest. See [Tiers](tiers.md). |
-| **Context**, **Max output**, **Thinking** | What the model can take in, write out, and its thinking levels. On GitHub Copilot CLI on your GitHub account, **Context** sets its context tier, and on `auto` and `fusion` their **Routing** ([GitHub Copilot CLI](setup-cli.md#github-copilot-cli)). |
+| **Context**, **Max output**, **Thinking** | What the model can take in, write out, and its thinking levels. On GitHub Copilot CLI on your GitHub account, **Context** sets its context tier, and on `fusion` its **Routing** ([GitHub Copilot CLI](setup-cli.md#github-copilot-cli)). |
 | **Price in / out (1M)** | The price per million tokens; "plan" for a CLI. |
 | **Agents may use** | On: agents may pick this model by themselves. Off: only you pick it, in a chat's model picker; KOLONİ starts no agent on it ([Agents may use](tiers.md#agents-may-use)). |
 | **On** | Off: the model is not used. |
 
 Open a row for more, such as **Its note for agents** (what the model is for, up to 120 characters)
 and **Used in 30 days**. Each change saves at once.
+
+Beside each model's name a mark says whether it can be used now: **●** usable now, **!** cannot be used
+(and why), **?** not known. A CLI or server that lists its models is asked when you open the provider and
+on **Check**; no model is run.
+
+### Codex and Claude Code's own lists
+
+Codex and Claude Code list their own models with no model turn: Codex's app server answers `model/list`,
+and Claude Code's first answer as it starts (to KOLONİ's `initialize`) names its models; KOLONİ sends it
+nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
+
+- Each row is marked by that list: **●** where the CLI lists it, **!** "not offered by the provider now"
+  where it does not.
+- An alias shows the model it runs today: `opus → claude-opus-5-5`. What is sent stays what you chose,
+  the alias or the full name; both are usable. Claude Code's `default` is not a row: it is "no model named".
+- A row with no note of yours takes the CLI's own description as **Its note for agents**, with where it
+  came from beside it ("Codex's own list, read 10 Dec"). The team guide the Orchestrator reads says it as
+  that CLI's list's words, after your own note and before the catalogue's; and that a listed model is not
+  proven to run on your account: only a turn shows that.
+- **Thinking** shows the levels the CLI's list gives for the model, before the catalogue's; a run sends
+  the nearest level the model takes.
+- Models the CLI keeps out of its own picker (Codex's hidden ones, Claude Code's older ones) are under
+  **More in …** below the list: press one to add it. **Fill from the catalogue** proposes only what the
+  CLI's own picker shows.
+- The list is read only while the CLI says it is signed in, and kept until you press **Check**, sign in
+  again or change its plan or command. A CLI that is not installed, not signed in, too old to answer, or
+  that answers something else shows what it showed before: "Not known if usable: the provider does not
+  list its models; it is checked when first used".
 
 **Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused where a provider's, a chat's, a role's (its **Try first** list too) or a knowledge's model is saved, and **Fill from the catalogue** and a server's list skip it; a name already saved that starts so is not changed, but nothing is started with it - agents are not offered it. A role run inside Claude Code is given its model only where that model may run: on the provider's list where **Never run a model that is not on this list** is ticked, and switched on). **Fill from the catalogue** proposes a list: your rows first, then
 what the provider lists with your key, then the bundled models.dev catalogue's models, with their

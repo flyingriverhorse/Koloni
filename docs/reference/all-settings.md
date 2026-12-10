@@ -63,7 +63,7 @@ asks for something else, **Use them** / **Not now**.
 ## Next to the message box
 
 On the line over the box: the model button (**Provider**, **Model name**, **Thinking**, on GitHub
-Copilot's `auto` and `fusion` **Routing**, **Orchestrator model: automatic**) and **☾ Away** (a chat with
+Copilot's `fusion` **Routing**, **Orchestrator model: automatic**) and **☾ Away** (a chat with
 a folder). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**,
 **Plan first** and **Test and review changes**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
 topic** and **More** (**Candidates**, **Evolve**) - no settings (in a chat with no folder, ⚙ beside the folder button opens
@@ -74,7 +74,7 @@ page's preview in the Workspace: **Run once**, **Always run in this chat**, **Do
 ## Models page
 
 - Each provider: on / off; tabs **Models** (each model's Tier, Agents may use, On, note; on GitHub Copilot
-  CLI also Context, and Routing on `auto` and `fusion`), **Connection**,
+  CLI also Context, and Routing on `fusion`), **Connection**,
   **Limits**, and **Server** for a model server on this machine. See [Providers](../models/providers.md).
 - The page: **Update catalogue**, **Keep the catalogue fresh**, **Fill tiers**, the tier lists.
 

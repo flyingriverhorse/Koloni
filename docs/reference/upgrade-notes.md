@@ -47,6 +47,22 @@ another's data and any change outside stay cards
 | 0214 | Reads outside the project keep why one was not read at Full auto, and your Leave or Allow on it, for **Not done this turn**. Going back drops both: those reads leave the list. |
 | 0213 | **When the judge finds a command risky** defaults to **Refuse and go on**: the column's default, and the app's row where the database has no chat yet (a new install - its row cannot otherwise be told from one you upgrade). A KOLONİ with a chat keeps its row as it is. Going back puts the column's default back to Ask me and leaves the row. |
 
+#### 0.1.13: Copilot's auto row becomes fusion
+
+A Copilot on your GitHub account offers one routed row, `fusion`: Fusion Standard is Auto's `balance`
+(measured on 10 Dec 2026), and Copilot's own picker shows no "auto"
+([One routed row](../models/copilot.md#one-routed-row-fusion)). At its first start KOLONİ carries your rows
+over:
+
+| Migration | What it does to your data |
+|---|---|
+| 0213 | On each Copilot provider on your GitHub account (none on a model server of your own), the `auto` row is renamed `fusion` and keeps its place, tier, **Agents may use**, on / off, note, context and tier order. Its routing is mapped: Balance, Efficiency and Intelligence to **Standard** (Fusion has no tier like the other two), Fast to **Fast**, Default stays Default. Where the provider has a `fusion` row already, that row wins and the `auto` row is dropped, with all it held (its tier, Agents may use, on / off, note and routing could differ). The provider's Default, and every chat, discussion member, role (its own model and its **Try first** list), the Judge model and the new chat's model that named `auto` on it name `fusion`. Past agents, turns and usage keep `auto` as they were written. A team recipe in a project's folder is a file: one that names `auto` there is refused as it runs, as any model not in the list is, until you pick `fusion` in it. Going back keeps the `fusion` rows, but takes **Fast** off them (the older version refuses it there): they run at Standard. |
+
+**Codex and Claude Code list their own models.** On the Models page their rows say whether each is usable now,
+an alias says the model it runs today (`opus → claude-opus-5-5`), and a row with no note of yours takes its CLI's
+own description as its note for agents. Nothing of yours changes; see
+[Your providers](../models/providers.md#codex-and-claude-codes-own-lists).
+
 ### 0.1.12
 
 **Compare is gone** from under More and from the `/` menu (`/compare`), and `POST
