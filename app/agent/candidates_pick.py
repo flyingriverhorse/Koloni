@@ -228,7 +228,7 @@ def card(
     }
     won, agent = cands[chosen[0]].name, here[chosen[0]]
     if not moved and _unbeaten(scoring, top, cands, held):  # (no card at any level: `no_card`)
-        _pending(runner)[run_id] = (won, step.name, chosen[1], None)
+        _pending(runner)[run_id] = (won, step.name, chosen[1], None, True)
         runner.__dict__.setdefault("_pick_unbeaten", set()).add(run_id)
         return text, [won]
     # (The Judge's two orders, where its word made the pick: `candidates_judged.alone`.)
@@ -238,7 +238,7 @@ def card(
     if full and not moved and (alone or candidates.silent(cands, chosen[0])) and cleared:
         # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
         decided = (agent, verdict["why"], verdict["model"]) if alone and verdict else None
-        _pending(runner)[run_id] = (won, step.name, chosen[1], decided)
+        _pending(runner)[run_id] = (won, step.name, chosen[1], decided, False)
         return text, [won]
     return text, [*candidates.options(cands, ranks, chosen), "Stop"]
 
@@ -249,7 +249,9 @@ def _unbeaten(
     """Whether a round the Judge scored cannot change the work kept: every candidate that passed
     the gate has the Judge's score and none beats it (`candidates.beats`) - "which goes on?" would
     change nothing (Q9). One with no score of the Judge's (flagged, not read) is still the card's:
-    a pick of it keeps its copy for the user."""
+    a pick of it keeps its copy for the user; so is a work kept not read again in this round's
+    request (not shown whole): nothing was set against it, "no one beat 70" beside a 95 of another
+    request would say what was not compared."""
     passed = [one.name for one in cands if candidates.gate(one) is None]
     rows = [held.get(name) or {} for name in passed]
     return (
@@ -257,6 +259,8 @@ def _unbeaten(
         and top is not None
         and bool(rows)
         and all(row.get("by") == recipe_run.JUDGE for row in rows)
+        and bool(top.get("readings"))
+        and top.get("asked") in {row.get("asked") for row in rows}
         and not any(candidates.beats(row, top) for row in rows)
     )
 
@@ -270,11 +274,16 @@ def unbeaten(runner: "AgentRunner", run_id: str) -> bool:
 def no_card(runner: "AgentRunner", run_id: str, full: bool, options: list[str]) -> bool:
     """Whether a row's card of one option is KOLONİ's word, asked of nobody (`_step_over`): at Full
     auto (but a plans' pick only the user makes: `candidates_plans.users_only`), and at every level
-    where no candidate of a Judge-scored round beat the work kept (`unbeaten`)."""
+    where no candidate of a Judge-scored round beat the work kept (`unbeaten`) - read once, and
+    only for that pick's own card (its one option the pick: `_pending`)."""
     from app.agent import candidates_plans  # (it reads this module)
 
+    marks = runner.__dict__.setdefault("_pick_unbeaten", set())
+    took = run_id in marks
+    marks.discard(run_id)  # (read here: never a later card's, should `_pick` raise)
+    pick = (_pending(runner).get(run_id) or ("",))[0]
     return len(options) == 1 and (
-        full and not candidates_plans.users_only(runner, run_id) or unbeaten(runner, run_id)
+        full and not candidates_plans.users_only(runner, run_id) or took and options == [pick]
     )
 
 
@@ -517,10 +526,11 @@ def _files(paths: list[str]) -> str:
     return ", ".join(said) + (f" and {more} more" if more > 0 else "")
 
 
-def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str, tuple | None]]:
-    """A pick KOLONİ made with no card, by turn: its word, its step, its sentence and - where the
-    Judge's two orders made it - the candidate, the Judge's sentence and model; its Checked row is
-    written once `_pick` said whether it went on (`picked_row`)."""
+def _pending(runner: "AgentRunner") -> dict[str, tuple[str, str, str, tuple | None, bool]]:
+    """A pick KOLONİ made with no card, by turn: its word, its step, its sentence, - where the
+    Judge's two orders made it - the candidate, the Judge's sentence and model, and whether no
+    candidate beat the work kept (`_unbeaten`); its Checked row is written once `_pick` said
+    whether it went on (`picked_row`)."""
     return runner.__dict__.setdefault("_pick_pending", {})
 
 
@@ -538,9 +548,8 @@ def picked_row(
     runner.__dict__.setdefault("_pick_by", {})[(child.run_id, child.agent_id)] = whose
     if mine is None:
         return
-    _won, step, pick, decided = mine
-    kept = CHECKED_UNBEATEN if unbeaten(runner, child.run_id) else CHECKED_KEPT
-    runner.__dict__.get("_pick_unbeaten", set()).discard(child.run_id)
+    _won, step, pick, decided, unbeaten_ = mine
+    kept = CHECKED_UNBEATEN if unbeaten_ else CHECKED_KEPT
     row = (
         kept.format(step=step, kept=left.strip())
         if left.startswith(KEPT_HEAD)

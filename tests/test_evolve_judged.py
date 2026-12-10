@@ -689,12 +689,11 @@ def test_level_scores_stand_its_order_does_not_and_the_card_asks(make, wait_run,
     wait_run(client, cid, run_id, timeout=60)
 
 
-def test_c_a_kept_work_the_judge_cannot_be_shown_whole_stays_and_its_round_asks_nothing(
+def test_c_a_kept_work_the_judge_cannot_be_shown_whole_stays_and_the_round_asks(
     make, wait_run, project_dir
 ):
     """(c) The work kept holds a line break a diff cannot show: it is named alone, not read again
-    - its earlier score stands, which nothing of this request beats -, and so (T1) round 2 asks
-    nothing: the work kept goes on, KOLONİ's word."""
+    - its earlier score stands, which nothing of this request beats -, and the card asks."""
     odd = "y" * 10 + "\x0b\n"
     judge = Judge(*[scored({"changed, not shown as it is": 70, "w" * 20: 95})] * 2)
     client = make({**lead(2), **coders("x" * 10, odd, "z" * 20, "w" * 20)}, judge)
@@ -702,8 +701,13 @@ def test_c_a_kept_work_the_judge_cannot_be_shown_whole_stays_and_its_round_asks_
     card = card_of(client, cid, 120)  # (round 1: Coder 2's own change is not shown whole either)
     assert "The Judge was not shown all of Coder 2's work" in card["question"], card["question"]
     answer(client, card, "Coder 2")
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 120)
-    assert not any("Coder 4" in (q["question"] or "") for q in snap["questions"])  # (no card)
+    card = asked(until(client, cid, lambda s: asked(s) and "Coder 4" in asked(s)["question"], 120))
+    assert "Coder 4 (Local): 95 by the Judge" in card["question"], card["question"]
+    assert "Best so far: 70 by the Judge, Coder 2's work" in card["question"]  # (round 1's)
+    said = "The Judge was not shown all of the work kept: it stays, whatever this round scores."
+    assert said in card["question"], card["question"]
+    answer(client, card, "Coder 4")
+    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 60)
     answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id, timeout=60)
     assert brought(project_dir) == odd  # (95 is of another request: the work kept stays)

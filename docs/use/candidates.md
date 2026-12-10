@@ -391,14 +391,16 @@ one: …").
   the card says so ("The Judge was not shown all of the work kept: it stays, whatever this round
   scores"). Where its readings put no one of the round first (level scores, two orders that
   disagree), its scores stand and the pick is a card: "The Judge's scores stand, not its order: …".
-  Where **no candidate of the round beats the work kept** - each scored by the Judge, none above it
-  in every reading of the go - there is no card, at every level: the work kept goes on ("No one
+  Where **no candidate of the round beats the work kept** - each scored by the Judge, the work kept
+  read again in the same go, none above it in every reading - there is no card, at every level: the work kept goes on ("No one
   beat 93 by the Judge: Coder's work stays in the recipe's copy and goes on"), the round's note
   says so, and Checked has the row "… the round did not beat the work kept - … (with no card)". A
-  round with a candidate the Judge did not score (flagged, not read) is still the card.
+  round with a candidate the Judge did not score (flagged, not read), or whose work kept was not
+  read again beside it (not shown whole), is still the card.
 - **Stopping.** The step stops once the work kept reaches its **Target** in every reading it was
-  kept with (at Full auto both; below it the one - a later reading of it beside a new round does not
-  count here); with no target, at 100; after **two rounds in a row** in which nothing
+  kept with (at Full auto both; below it the one): only a pick newly kept with such a score meets it
+  - a later reading of the work kept beside a new round never stops the step, so at worst the rounds
+  go on to two in a row with nothing better or to the step's last; with no target, at 100; after **two rounds in a row** in which nothing
   beat the work kept (an Evolve on a measure runs its rounds, as before); in a recipe's step, once the
   work kept's tests pass and the Reviewer said MERGE of it before the pick; and never after more
   rounds than its own. Each stop says its own reason ("Two rounds in a row did not beat the work kept: no

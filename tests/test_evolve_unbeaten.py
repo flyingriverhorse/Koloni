@@ -44,7 +44,9 @@ KEPT = {"agent": "a2", "name": "Coder 2", "score": 93, "by": "judge", "readings"
         ({"C5": judged_row(92, [92, 94]), "C6": judged_row(86, [86, 90])}, KEPT, True, True),
         ({"C5": judged_row(94, [94, 96])}, KEPT, True, False),  # (above it in both: a card)
         ({"C5": judged_row(94, [94, 90])}, KEPT, True, True),  # (above in one reading alone)
-        ({"C5": judged_row(99, [99, 99], "r1")}, KEPT, True, True),  # (another request's)
+        # (T1 review F6: the work kept not read in this round's request - nothing compared: a card)
+        ({"C5": judged_row(99, [99, 99], "r1")}, KEPT, True, False),
+        ({"C5": judged_row(10, [10, 10], "r1")}, KEPT, True, False),
         ({"C5": {"score": None}}, KEPT, True, False),  # (no score of the Judge's: the card's)
         ({"C5": judged_row(10, [10, 10])}, None, True, False),  # (no work kept: round 1)
         ({"C5": judged_row(10, [10, 10])}, KEPT, False, False),  # (a measured round: as before)
@@ -140,3 +142,19 @@ def test_below_full_auto_a_round_none_of_whose_candidates_beats_the_work_kept_ha
         "koloni",
         state_of(client)["kept_best"]["build"]["agent"],
     )
+
+
+def test_no_card_is_read_once_and_only_for_the_picks_own_card():
+    """T1 review F5: the mark outlived its card where `_pick` raised, and a later one-option card of
+    the run went with no card below Full auto. It is read once, and only for the pick's word."""
+
+    class Runner:
+        pass
+
+    runner = Runner()
+    candidates_pick._pending(runner)["r"] = ("Coder 4", "Build it", "x", None, True)
+    runner.__dict__["_pick_unbeaten"] = {"r"}
+    assert not candidates_pick.no_card(runner, "r", False, ["Try again"])  # (not the pick's word)
+    assert not candidates_pick.no_card(runner, "r", False, ["Coder 4"])  # (read once: gone)
+    runner.__dict__["_pick_unbeaten"] = {"r"}
+    assert candidates_pick.no_card(runner, "r", False, ["Coder 4"])

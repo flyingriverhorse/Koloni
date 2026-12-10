@@ -198,14 +198,15 @@ def test_the_work_kept_not_shown_whole_has_no_score_on_the_node_and_the_card_s_l
     client = make({**lead(2), **coders("x" * 10, odd, "z" * 20, "w" * 20)}, judge)
     cid, run_id = go(client, project_dir, "auto_edit", drawn=rounds(most=1))
     answer(client, card_of(client, cid, 120), "Coder 2")
-    # (T1: no candidate of round 2 can beat a work kept not read again - no card, KOLONİ's word)
+    card = asked(until(client, cid, lambda s: asked(s) and "Coder 4" in asked(s)["question"], 120))
+    answer(client, card, "Coder 4")
     snap = taken_in(client, cid, run_id, wait_run)
     second = next(one for one in row(snap)["judge_rounds"] if one["kept"])
     said = "The Judge was not shown all of the work kept: it stays, whatever this round scores"
     assert second["line"] == said, second
     assert readings(snap, second) == [{"Coder 3": 40, "Coder 4": 95}]  # (none of the work kept)
     # Coder 4 did not beat the work kept: its pick is on record with the work that went on.
-    assert picks(snap) == [("Coder 2", "user", "Coder 2"), ("Coder 4", "koloni", "Coder 2")]
+    assert picks(snap) == [("Coder 2", "user", "Coder 2"), ("Coder 4", "user", "Coder 2")]
     assert len(judge.briefs) == 2
 
 
