@@ -45,7 +45,8 @@ KOLONİ's own words, as they appear on screen.
   each in its own working copy. Each one's work is scored from 0 to 100 by the project's **Measure
   command**, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
   and the best of the rest is kept - at Full auto with no card only where its score is the highest and
-  nothing flags it, or the **Judge** put it first in both orders, else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
+  nothing flags it, or the **Judge** put it first in both orders having been shown all of their work,
+  else on a card ([KOLONİ's gate](../use/candidates.md#what-happens)). **Evolve**
   (**+ Evolve**) is Candidates round after round. Drawn
   left of the step as a comb: one cell a candidate, one row a round.
 
@@ -106,7 +107,7 @@ KOLONİ's own words, as they appear on screen.
 : The built-in role that compares **Candidates**' work: where no score, test or flag tells two or more
   apart, KOLONİ asks it - once below Full auto, twice at Full auto (the second in the opposite order) -
   with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
-  each; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
+  each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
   **Judge model** (the one Full auto's judge asks about commands and reads outside the project), else
   the Fast tier's first. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
   and [Roles](../agents/roles.md#the-roles).

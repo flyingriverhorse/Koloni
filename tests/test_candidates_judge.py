@@ -55,12 +55,12 @@ def test_the_brief_names_no_agent_role_model_provider_report_nor_measure(case):
 
 
 def test_the_case_file_has_a_best_or_a_level_for_every_case():
-    assert 12 <= len(CASES) <= 16
+    assert 12 <= len(CASES) <= 20
     for case in CASES:
         whos = {one["who"] for one in case["shown"]}
         best, level = case["expect"]["best"], case["expect"].get("level")
         assert best in whos if best is not None else level and set(level) <= whos, case["name"]
-    longest = max(len(cj._diff(s.files)) for c in CASES for s in shown_of(c))
+    longest = max(len(cj._diff(s.files)[0]) for c in CASES for s in shown_of(c))
     assert longest > cj.DIFF_CHARS  # (a case reaches the cut)
 
 

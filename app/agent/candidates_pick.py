@@ -114,7 +114,10 @@ def card(
     ]
     moved = _recipe_moved(runner, run_id, here)
     level = [] if moved else candidates.tied(cands)  # (whom the Judge orders: `candidates_judged`)
-    verdict = judged.kept(state, [here[at] for at in level])
+    top = state.get("kept_best", {}).get(state["at"])
+    if level and top is not None and not candidates.beats(cands[level[0]].score, top):
+        level = []  # (an Evolve round whose tie cannot beat the work kept: nothing to ask)
+    verdict = judged.fresh(runner, run_id, judged.kept(state, [here[at] for at in level]))
     if level and verdict is None:  # (before anything is kept for the card: it is built again)
         lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
         runner.__dict__.setdefault("_judge_due", {})[judged.due_key(run_id, state)] = (
@@ -126,9 +129,8 @@ def card(
     ranks, because = judged.ranks(verdict, here, level)
     ranked, chosen = candidates.order(cands, ranks), candidates.pick(cands, ranks, because)
     # (The Judge's words after KOLONİ's pick: its own sentence, quoted - or why it was not had.)
-    words = judged.said(verdict, cands[chosen[0]].name) if chosen else ""
+    words = judged.said(verdict, dict(zip(here, (one.name for one in cands), strict=True)))
     words = words if not words or words.endswith('"') else words.rstrip(".") + "."
-    top = state.get("kept_best", {}).get(state["at"])
     unopened = [_unopened(one, users) for one in state.get("unopened", {}).get(step.id, [])]
     if recipe_run.all_candidates(state, step):
         unopened = []  # (refused before the step filled, then asked again: no candidate lost)
@@ -160,7 +162,8 @@ def card(
         one.name: a for a, one in zip(here, cands, strict=True) if one.finished
     }
     won, agent = cands[chosen[0]].name, here[chosen[0]]
-    alone = judged.alone(verdict, agent)  # (the Judge's two orders: `candidates_judged`)
+    # (The Judge's two orders, where its word made the pick: `candidates_judged.alone`.)
+    alone = judged.alone(verdict, agent, bool(because) and because in chosen[1])
     if full and not moved and (alone or candidates.silent(cands, chosen[0])):
         # (Its Checked row is written once `_pick` said whether it went on: `picked_row`.)
         decided = (agent, verdict["why"], verdict["model"]) if alone and verdict else None
@@ -335,7 +338,7 @@ def picked_row(runner: "AgentRunner", child: "Ctx", word: str | None, left: str)
         else CHECKED_PICK.format(step=step, pick=pick)
     )
     _checked(runner, child.run_id, row)
-    if decided:
+    if decided and not left.startswith(KEPT_HEAD):  # (only a pick the Judge's word made)
         judged.note(runner, child.run_id, decided, row)
 
 

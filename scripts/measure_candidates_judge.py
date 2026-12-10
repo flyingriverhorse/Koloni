@@ -10,7 +10,7 @@ where they do not agree), through KOLONİ's own client for that provider
 (`candidates_judge.read`). A case passes where the answer is read and its best is the case's: the
 one highest score on the expected candidate, or - for a case whose best is null - its level
 candidates within `LEVEL` points of each other and none above them. It spends one model call per
-case (14 for a whole run; `--limit N` the first N, `--ids a,b` those alone). Nothing of the user's
+case (17 for a whole run; `--limit N` the first N, `--ids a,b` those alone). Nothing of the user's
 KOLONİ is read: the client gets a runtime folder of its own under the temp folder.
 
   # Claude Code (its own sign-in, ~/.claude), the haiku model

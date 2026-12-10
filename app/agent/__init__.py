@@ -7754,7 +7754,7 @@ class AgentRunner(
         changed = ""
         while ask is not None:
             if ask[1] == [candidates_pick.JUDGE_DUE]:  # (the Judge asked, the card built again)
-                await self._judge_now(ctx, child)
+                full = await self._judge_now(ctx, child)  # (the level read again after it)
                 said, ask = self._on_row(child, lambda _state, _entry: None, offer, cant, full)
                 continue
             held = self._work_digest(ctx, ask[2]) if ask[2:] else {}

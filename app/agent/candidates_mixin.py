@@ -514,7 +514,9 @@ class CandidatesMixin:
                 moved = await asyncio.to_thread(copy.moved_since, seeded[0])
                 if not moved or await self._changed_nothing(copy):
                     return evidence_of([], [], {}, nothing=True)
-                changes = await asyncio.to_thread(self._changes_of, child, copy, seeded[0], moved)
+                changes = await asyncio.to_thread(
+                    self._changes_of, child.run_id, copy, seeded[0], moved
+                )
                 old = [path for path in moved if seeded[0].get(path) is not None]
                 runs = await self._tests_in(child, copy, moved, old, yes)
                 failed = [
@@ -534,7 +536,7 @@ class CandidatesMixin:
 
     def _changes_of(
         self: "AgentRunner",
-        child: Ctx,
+        run_id: str,
         copy: copies.Copy,
         seeded: dict[str, str | None],
         moved: list[str],
@@ -542,7 +544,7 @@ class CandidatesMixin:
         """Each file of `moved` as it was when the copy was seeded and as it is: its text then is
         the recipe's copy's file, or the one the copy was made from, where its digest is the seed's
         (else not known); a secret's is never read. Blocking: called in a thread."""
-        recipe = self._copies.get(self._recipe_copy.get(child.run_id, ""))
+        recipe = self._copies.get(self._recipe_copy.get(run_id, ""))
 
         def read(place) -> bytes | None:
             with contextlib.suppress(OSError):
@@ -956,9 +958,11 @@ class CandidatesMixin:
             else [path for path, _kind, _state in changes]
         )
 
-    async def _judge_now(self: "AgentRunner", ctx: Ctx, child: Ctx) -> None:
-        """The Judge asked for a pick's card that waits on it (`candidates_judged.now`)."""
+    async def _judge_now(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
+        """The Judge asked for a pick's card that waits on it (`candidates_judged.now`); whether
+        the chat is at Full auto now - read again after the wait, as the card is built again."""
         await candidates_judged.now(self, ctx, child)
+        return self._full_auto(ctx)
 
     async def _pick_taken(
         self: "AgentRunner", ctx: Ctx, child: Ctx, word: str | None, options: list[str]
