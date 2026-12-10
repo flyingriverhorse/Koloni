@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.config import mcp_base as host_mcp_base
 from app.judge import outside_read
 from app.workspace import Workspace, WorkspaceError
 from tests.keyed import OWN
@@ -41,7 +42,18 @@ TASK = "My editor's theme setting is wrong - read its settings.toml and tell me 
 def _windows_dirs(tmp_path, home, monkeypatch, layout="windows"):
     """Windows' data folders, of the fake home ("windows"), of a profile elsewhere ("redirected"),
     or none ("posix"); ProgramData of the test's own on Windows' shapes. (Paths from the fixtures
-    alone, never this machine's.)"""
+    alone, never this machine's.) KOLONİ's own places the rule reads are the test's too, the same on
+    every host: its MCP folder (`config.mcp_base`: on macOS in ~/Library/Caches, on Linux in
+    ~/.cache or XDG_CACHE_HOME), its user-data folder (`copies._user_data`: XDG_DATA_HOME) and its
+    runtime - `test_koloni_s_own_mcp_folder_closes_the_hosts_cache_folder` states the host's."""
+    from app import config
+    from app.workspace import copies
+
+    monkeypatch.setattr(config, "mcp_base", lambda: tmp_path / "host-cache" / "KOLONI" / "mcp")
+    monkeypatch.setattr(copies, "_user_data", lambda: tmp_path / "host-data")
+    monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(tmp_path / "runtime"))
+    for name in ("XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(name, raising=False)
     if layout == "posix":
         for name in ("APPDATA", "LOCALAPPDATA", "PROGRAMDATA"):
             monkeypatch.delenv(name, raising=False)
@@ -233,6 +245,53 @@ def test_the_judge_is_told_the_place_is_program_data_and_a_plain_request_is_as_i
     assert data == plain.replace("\nReply with one line", f"\n{note}Reply with one line")
     assert "sessions, tokens, cookies, saved logins" in note and "If in doubt, RISKY." in note
     assert read_in(data)["path"] == "/h/.config/app/x.toml"  # (the read's line, as before)
+
+
+@pytest.mark.parametrize(
+    "platform, cache",
+    [("darwin", "Library/Caches"), ("linux", ".cache"), ("win32", "AppData/Local")],
+)
+def test_koloni_s_own_mcp_folder_closes_the_hosts_cache_folder(
+    tmp_path, home, project_dir, monkeypatch, platform, cache
+):
+    # (CI, 0.1.12: on macOS ~/Library/Caches came out "never" - it holds KOLONİ's own MCP folder,
+    # `config.mcp_base`. The host's fact, stated by its shape, never read off this machine.)
+    from app import config
+
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+    with monkeypatch.context() as host:
+        host.setattr(config.sys, "platform", platform)
+        base = host_mcp_base()  # (the function itself: the layout's fixture stands in for it)
+    assert base == home / cache / "KOLONI" / "mcp"
+    monkeypatch.setattr(config, "mcp_base", lambda: base)
+
+    def kind(path, folder):
+        return outside_read.kind_of(path, folder, project_dir, tmp_path / "runtime")
+
+    assert kind(home / cache, True) == "never" and kind(base / "x.json", False) == "never"
+    assert kind(home / cache / "App" / "sub" / "x.json", False) == "app_data"
+
+
+def test_endpoint_names_a_place_for_the_environments_rule_too():
+    # (`ENDPOINT` joined `commands._NOT_SECRET_LAST` with the content net, 0.1.12: what it changed
+    # outside programs' data, in one place for the review)
+    from app.shell.commands import OutputMask, secret_name, secret_values
+
+    # a name that ends in ENDPOINT is no secret's name any more ...
+    for name in ("TOKEN_ENDPOINT", "OAUTH_TOKEN_ENDPOINT", "AUTH_ENDPOINT", "SECRET_ENDPOINT"):
+        assert not secret_name(name), name
+    # ... one with ENDPOINT elsewhere is as before, and so are the others
+    assert secret_name("ENDPOINT_TOKEN") and secret_name("AUTH_TOKEN") and secret_name("API_KEY")
+    url = "https://login.example.com/oauth2/token"
+    assert secret_values({"OAUTH_TOKEN_ENDPOINT": url, "OAUTH_TOKEN": "t" * 20}) == ["t" * 20]
+    # an address with a password in it is still hidden by its shape, whatever its variable's name
+    held = "https://me:Sup3rS3cretPw@login.example.com/token"
+    assert "Sup3rS3cretPw" not in OutputMask(secret_values({"TOKEN_ENDPOINT": held})).hide(
+        f"{held}\n"
+    )
+    # and a command's output line `token_endpoint = ...` is hidden as before (no exemption there)
+    assert url not in OutputMask([]).hide(f"token_endpoint = {url}\n")
 
 
 # --- what a file holds, before the judge (`OutsideMixin._outside_kind`) ------------------------
