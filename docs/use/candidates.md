@@ -70,13 +70,16 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
       that times out at the start too is slow by itself, and says nothing of anyone), or whose
       failures could not be checked against the start, goes below the others, whatever its score: a
       hanger that finishes first leaves the others "the round's test time is used up";
-   2. the higher score (none lowest);
-   3. tests that passed - the whole suite, not *related tests* alone - and no flag: a pass is what the
+   2. in a recipe's step, one the Reviewer held before the pick goes below the rest
+      ([Recipes and candidates](../agents/recipes.md#candidates); never for candidates you asked
+      for here: the end check looks at **Take in**, as before);
+   3. the higher score (none lowest);
+   4. tests that passed - the whole suite, not *related tests* alone - and no flag: a pass is what the
       candidate's own code printed, so with a flag it counts as not known;
-   4. no flag over a flag;
-   5. the Judge's word, where it is asked (below);
-   6. the smaller change (code lines, test files not counted);
-   7. the one opened first.
+   5. no flag over a flag;
+   6. the Judge's word, where it is asked (below);
+   7. the smaller change (code lines, test files not counted);
+   8. the one opened first.
 
    The card says **KOLONİ's pick** and why, in its own words: "KOLONİ's pick: Coder 2, because Coder
    is flagged and it is not" - a recommendation. The buttons are the candidates that passed, KOLONİ's
