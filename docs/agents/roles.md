@@ -96,6 +96,12 @@ Click a role to open its panel. It has four tabs:
   team guide, tried in order before the choice above; **+ Add a model** adds one. See
   [Tiers](../models/tiers.md).
 
+  Whatever the choice, an agent of the role starts only on a model its provider's list lets agents
+  use (**Agents may use**), also when the Orchestrator goes on with it in a later turn: then it runs
+  on the model it ran on before, if that is still allowed, else on the tier it was first opened on.
+  Where the list has no model for it (a role's **One model** switched off for agents, or a CLI that
+  would run on its own default), the agent does not open, and the Orchestrator is told why.
+
   **How hard it thinks** (Thinking) is **Auto** or **One fixed level**, and one ladder of the levels Off
   to Max:
 

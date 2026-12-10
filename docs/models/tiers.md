@@ -36,6 +36,17 @@ search follows it too: a Codex, Claude Code or agy provider, or an Anthropic key
 default model, so where that model is not listed, or the provider has no default model, the search
 goes the next way.
 
+Where a provider has a list of models, KOLONİ starts an agent on it only on a model of that list that
+has **Agents may use** on (or on the provider's **Default model**, where no row of the list turns it
+off). That holds for every agent KOLONİ starts: one the Orchestrator opens, one
+it goes on with in a later turn, a candidate, a recipe's helper, KOLONİ's own reviewers and testers, a
+discussion's new member, and a move to the next model after a failure. An agent gone on with runs on
+the model it ran on before, if that is still allowed; else on what its role gives it today, on the
+tier it was first opened on. A CLI is never started with no model where it has a list: its own
+default is not on the list. KOLONİ takes the list's model of the agent's tier instead, and where the
+list has none, the agent does not open and the Orchestrator is told which provider's list has
+nothing for it. Your chat's own model (the Orchestrator's) is your pick and is not held to this.
+
 **What it is good for** (for a provider) and **Its note for agents** (for a model) are short notes that
 agents read when they choose.
 
