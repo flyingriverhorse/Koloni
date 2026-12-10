@@ -12,6 +12,9 @@ const NO_PLAN: Record<Exclude<PlanTab['state'], 'written'>, string> = {
   refused: 'Its CLI works with tools of its own, which KOLONİ cannot hold to reading: it was not run.',
 }
 
+/** Where the truth of a plan is: a formatted view can fold parts of it away (the tab opens as written for those it knows). */
+const AS_WRITTEN = 'As written always shows exactly the text that is handed on.'
+
 /** A tab's label: the candidate's name, and the Judge's score where it read the plans. */
 const label = (tab: PlanTab) =>
   tab.score === null || tab.score === undefined ? tab.name : `${tab.name} · ${tab.score}`
@@ -118,15 +121,25 @@ function PlanShown({ tab }: { tab: PlanTab }) {
  */
 function PlanText({ tab, text }: { tab: PlanTab; text: string }) {
   const [raw, setRaw] = useState(tab.as_written)
+  const hint = `plan-hint-${tab.agent}`
   return (
     <div className="plan-said">
       <div className="plan-said-head">
         <span className="card-who">{tab.name} wrote:</span>
-        <button type="button" className="link-btn" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+        <button
+          type="button"
+          className="link-btn"
+          aria-pressed={raw}
+          aria-describedby={hint}
+          title={AS_WRITTEN}
+          onClick={() => setRaw(!raw)}
+        >
           As written
         </button>
       </div>
-      {tab.as_written && <div className="muted">Shown as written: a formatted view would hide part of it.</div>}
+      <div className="muted" id={hint}>
+        {tab.as_written ? `Shown as written: a formatted view would hide part of it. ${AS_WRITTEN}` : AS_WRITTEN}
+      </div>
       {raw ? <pre className="plan-as-written">{text}</pre> : <Markdown written>{text}</Markdown>}
     </div>
   )

@@ -695,7 +695,7 @@ def registry():
     import re
     from pathlib import Path
 
-    from app.teams.roles import ALL_TOOLS
+    from app.teams.roles import ALL_TOOLS, LEARN, LOOKUP
     from app.toolbox import tools, tools_at_work
 
     found = {s["function"]["name"] for s in tools.TOOL_SCHEMAS}
@@ -704,6 +704,8 @@ def registry():
             s["function"]["name"] for s in (group.values() if isinstance(group, dict) else group)
         }
     found |= set(ALL_TOOLS) | set(tools_at_work.AT_WORK_TOOLS)
+    # (Dispatched through constants, not by a literal name: `_tool_call_4`'s, the look-ups.)
+    found |= set(tools.SERVING_TOOLS) | set(tools.BROWSER_TOOLS) | {LEARN, LOOKUP}
     for source in Path(candidates_plans.__file__).parent.glob("*.py"):
         code = source.read_text(encoding="utf-8")
         found |= set(re.findall(r'request\.name == "(\w+)"', code))
@@ -723,11 +725,29 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_a_plans_tur
         "a candidate": Ctx("r", "c", ".", "cand", "Coder", (), 1, parent_id="wl"),
         "one the Orchestrator opened": Ctx("r", "c", ".", "x", "Explorer", (), 1, parent_id="lead"),
     }
-    reads = {*PLAN_TOOLS, *candidates_plans.OWN_READS}
+    # (Spelled out, not read from the constants checked: a wider list fails here.)
+    plan_tools = (
+        "list_dir",
+        "read_file",
+        "search",
+        "view_image",
+        "ask_user",
+        "read_notes",
+        "recall",
+    )
+    own_reads = ("show", "recall_output", "read_attachment")
+    opens = ("spawn_agent", "stop_agent", "agents_at_work")
+    assert (
+        plan_tools,
+        own_reads,
+        opens,
+    ) == (PLAN_TOOLS, candidates_plans.OWN_READS, candidates_plans.OPENS)
+    reads = {*plan_tools, *own_reads}
     walked = registry()
-    assert len(walked) > 50 and {"git", "write_shared", "write_file", "run_command"} <= walked
+    assert len(walked) >= 63 and {"command_output", "stop_command", "learn", "lookup"} <= walked
+    assert {"git", "write_shared", "write_file", "run_command"} <= walked
     for kind, ctx in kinds.items():
-        allowed = reads if kind == "a candidate" else reads | set(candidates_plans.OPENS)
+        allowed = reads if kind == "a candidate" else reads | set(opens)
         assert set(candidates_plans.allowed(runner, ctx)) == allowed, kind
         for tool in walked - allowed:
             assert candidates_plans.refuses(runner, ctx, tool), (kind, tool)

@@ -166,3 +166,13 @@ test('a plans’ card whose plans this page does not hold offers no plan to pick
   expect(screen.queryByRole('button', { name: /plan$/ })).not.toBeInTheDocument()
   expect(screen.getAllByRole('button').map(one => one.textContent)).toEqual(['Stop'])
 })
+
+test('beside "As written" the card says it always shows exactly the text that is handed on', () => {
+  holding([tab('Coder'), tab('Coder 2')])
+  render(<QuestionCard question={card(["Coder's plan", "Coder 2's plan", 'Stop'])} onAnswer={vi.fn()} />)
+  const toggle = screen.getByRole('button', { name: 'As written' })
+  const said = 'As written always shows exactly the text that is handed on.'
+  expect(toggle).toHaveAttribute('title', said)
+  expect(toggle).toHaveAccessibleDescription(said)
+  expect(screen.getByRole('tabpanel')).toHaveTextContent(said)
+})
