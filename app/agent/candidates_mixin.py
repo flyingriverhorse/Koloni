@@ -264,7 +264,16 @@ class CandidatesMixin:
         stays = None if beats(rows.get(name[winner]), top) else top
         # (Where the Judge scored the round: what it found missing in the work kept, for the next.)
         work = rows.get(name[winner], {}) if stays is None else stays
-        missing = work.get("tail") if work.get("by") == recipe_run.JUDGE else None
+        judge = (
+            {
+                "readings": len(work.get("readings") or ()),
+                "missing": work.get("tail") or [],
+                "noted": work.get("noted", True),  # (not known: held back)
+            }
+            if work.get("by") == recipe_run.JUDGE
+            else None
+        )
+        by = {one: row.get("by") for one, row in rows.items()}
 
         def ahead(state: dict) -> dict:
             """The row's state as `keep` will leave it: a round that did not beat the work kept
@@ -319,12 +328,13 @@ class CandidatesMixin:
                         unopened,
                         again,
                         evidence,
-                        missing,
+                        by,
+                        judge,
                     ),
                     koloni=True,
                 )
 
-        held = "no score" if stays is None or stays["score"] is None else f"{stays['score']:g}"
+        held = recipe_run.number(stays["score"], stays.get("by")) if stays else "no score"
         # (A pick with no score that does not go on - all of the round had none - is still the
         # user's or the Orchestrator's word: its copy is kept for the user, not thrown away.)
         unscored = stays is not None and scores.get(name[winner]) is None

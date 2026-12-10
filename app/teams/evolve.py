@@ -7,9 +7,8 @@ import re
 from pathlib import PurePosixPath
 
 from app.judge import injection
-from app.teams import candidates
+from app.teams import candidates, recipe_run
 from app.teams.board import as_data
-from app.teams.recipe_run import JUDGE
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _SENTENCE = re.compile(r"(?<=[.!?])\s")
@@ -28,13 +27,16 @@ def score_of(output: str) -> float | None:
     return score if score <= 100 else None
 
 
-# A score of the Judge's, said after it (`table`), and what a round's note says of it (`lessons`):
-# its words on the work kept, quoted as data - held back where they read like orders.
-BY_JUDGE = " by the Judge"
+# A score of the Judge's, said after it (`table`, `recipe_run.number`), and what a round's note
+# says of it (`lessons`): its words on the work kept, quoted as data - held back where they, or what
+# the Judge read, read like orders.
+BY_JUDGE = recipe_run.BY_JUDGE
 JUDGE_SCORED = (
-    " The scores are the Judge's: a small model's reading of the diffs against the request, the "
-    "lower of its readings - not a test."
+    " The Judge's scores are a small model's reading of the diffs against the request, {which} -"
+    " not a test."
 )
+LOWER = "the lower of its two readings"
+ONE_READING = "its one reading"
 MISSING = " What the Judge found missing in the work kept, in its own words: {items}."
 MISSING_NONE = " The Judge found nothing missing in the work kept."
 MISSING_HELD = " The Judge's note on what the work kept misses is held back: it reads like orders."
@@ -62,7 +64,7 @@ def table(
         return f" - {words}" if words else ""
 
     def whose(name: str) -> str:
-        return BY_JUDGE if (by or {}).get(name) == JUDGE else ""
+        return BY_JUDGE if (by or {}).get(name) == recipe_run.JUDGE else ""
 
     return " · ".join(
         f"{shown(name)}: {score:g}{whose(name)}{told(name)}"
@@ -105,7 +107,8 @@ def lessons(
     unopened: list[str] | None = None,
     again: bool = True,
     evidence: dict[str, candidates.Evidence | None] | None = None,
-    missing: list[str] | None = None,
+    by: dict[str, str | None] | None = None,
+    judge: dict | None = None,
 ) -> str:
     """KOLONİ's note of a round of candidates, for those after it.
     It says whose work went on and how it scored, and each other candidate's score and the first
@@ -119,18 +122,21 @@ def lessons(
     each candidate that was never opened; each is added at the end. `again`: a next round runs
     (`recipe_run.goes_again`) - else it says only that the recipe goes on from the work kept (a
     later step's loop back may still bring the step round). `evidence`: KOLONİ's own words on each
-    (`candidates.said`) - the pick's after the head, each other's after its own line. `missing`:
-    where the Judge scored the round, what it found missing in the work kept (`Judged.misses`:
-    read strictly, masked, cut) - said after the head as its words, each quoted, all held back
-    where one reads like orders (`MISSING_HELD`: the Judge read candidates' text, and may echo
-    it); None: the scores are not the Judge's."""
+    (`candidates.said`) - the pick's after the head, each other's after its own line. `by`: each
+    score's source, said after it (`recipe_run.number`). `judge`: where the work kept is scored
+    by the Judge, how many readings its score is of and what the Judge found missing in it
+    (`Judged.misses`: read strictly, masked, cut) - said after the head as its words, each quoted,
+    all held back where one reads like orders, or where KOLONİ noted orders in what the Judge read
+    (`noted`; `MISSING_HELD`: the Judge read candidates' text, and may echo it); None: not."""
 
     def on(name: str) -> str:
         return f"{name} on {model}" if models and (model := models.get(name)) else name
 
     def scored(name: str) -> str:
         score = scores.get(name)
-        return f"{score:g}" if score is not None else f"no score: {why.get(name) or 'none'}"
+        if score is None:
+            return f"no score: {why.get(name) or 'none'}"
+        return recipe_run.number(score, (by or {}).get(name))
 
     def told(name: str, how: str) -> str:
         words = candidates.said((evidence or {}).get(name))
@@ -152,7 +158,7 @@ def lessons(
         return f"(a candidate's line held back: {', '.join(hits)})" if hits else as_data(line)
 
     if kept is not None:
-        held = "no score" if kept["score"] is None else f"{kept['score']:g}"
+        held = recipe_run.number(kept["score"], kept.get("by"))
         head = (
             f"{ROUND_RESULT}{round_no} of {recipe}: no one beat {held}; {kept['name']}'s "
             "work stays - "
@@ -172,8 +178,10 @@ def lessons(
                 else "the recipe goes on from its work."
             )
         )
-    if missing is not None:
-        head += JUDGE_SCORED + judge_missing(missing)
+    if judge is not None:
+        which = LOWER if judge["readings"] == 2 else ONE_READING
+        held_back = MISSING_HELD if judge["noted"] else judge_missing(judge["missing"])
+        head += JUDGE_SCORED.format(which=which) + held_back
     return (
         f"{head}{told(picked, ' KOLONİ on its work: {words}.') if kept is None else ''} Lessons, "
         "in each one's own words:"

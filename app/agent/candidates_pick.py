@@ -119,9 +119,10 @@ def card(
         )
         for a in here
     ]
-    judged.remember(runner, run_id, state, here)
     moved = _recipe_moved(runner, run_id, here)
     scoring, flagless, level = _whom(state, here, cands, moved)
+    if scoring:  # (the step's start, kept while its first round is at its card)
+        judged.remember(runner, run_id, state, here)
     verdict = judged.fresh(runner, run_id, judged.kept(state, [here[at] for at in level]))
     if level and verdict is None:  # (before anything is kept for the card: it is built again)
         lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
@@ -222,9 +223,8 @@ def _kept_said(top: dict | None, held: dict[str, dict]) -> str:
     taken) and of the Judge's scores where they are the round's; "" for neither."""
     said = ""
     if top is not None:
-        score = "no score" if top["score"] is None else f"{top['score']:g}"
-        whose = evolve.BY_JUDGE if top.get("by") == recipe_run.JUDGE else ""
-        said += " " + BEST_SO_FAR.format(score=score + whose, name=top["name"])
+        score = recipe_run.number(top["score"], top.get("by"))
+        said += " " + BEST_SO_FAR.format(score=score, name=top["name"])
     if readings := next((one["readings"] for one in held.values() if "readings" in one), None):
         said += " " + (JUDGE_TWICE if len(readings) == 2 else JUDGE_ONCE)
     return said
