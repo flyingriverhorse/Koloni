@@ -519,10 +519,11 @@ def _run_on(session: Session, providers) -> list[tuple[str, RunOn, object]]:
 def _follows_chat(role: Role, conversation: Conversation | None, source: str) -> bool:
     """Whether a role's agent runs on the chat's own pick (`providers.resolved`): the chat's model
     or, with none, the default provider's - or the role's own provider where that is the chat's and
-    the role names no model there."""
+    the role names no model there, nor a Try first list (`Role.models`), which comes first."""
     return source in ("conversation", "default") or (
         source == "role"
         and not role.model_id
+        and not role.models
         and conversation is not None
         and role.provider_id == conversation.provider_id
     )

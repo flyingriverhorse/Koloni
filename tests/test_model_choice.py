@@ -313,6 +313,10 @@ def test_the_table_says_which_roles_follow_the_chat_s_model(team, project_dir): 
     assert said["Reviewer"] == ("role", "deep", True)
     assert said["Coder"] == ("role", "quick", False)
     assert said["Lead"] == ("conversation", "deep", True)
+    # The same, with a Try first list: the list comes first, so the pick is not what it follows.
+    listed = {**on_chat, "models": [{"provider_id": fast_id, "model_id": "quick"}]}
+    assert client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=listed).is_success
+    assert table(client, cid)["Reviewer"]["follows_chat"] is False
 
 
 def test_the_table_says_so_when_the_lead_itself_would_not_run(team, wait_run, project_dir):  # noqa: F811
