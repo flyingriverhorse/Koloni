@@ -1,5 +1,6 @@
 import type { Element } from 'hast'
 import {
+  type ComponentProps,
   type ReactNode,
   createContext,
   useContext,
@@ -10,10 +11,14 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import ReactMarkdown, { type Components, type UrlTransform, defaultUrlTransform } from 'react-markdown'
+import ReactMarkdown, { type Components, type ExtraProps, type UrlTransform, defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { api } from '../api/client'
 import { LONGEST_COLOURED, MOST_COLOURED, canColour, colour } from '../changes/highlight'
+import { useApp } from '../state/store'
+import { keyOf } from '../views/views'
 import { codeKind } from './codeKind'
+import { linkTo } from './projectLink'
 
 /** The words being rendered, and whether they are written to their end: a mermaid block reads them to see whether its fence has closed yet. */
 const Source = createContext({ text: '', written: false })
@@ -25,8 +30,58 @@ const Source = createContext({ text: '', written: false })
  * such a path (https://github.com/x/copies/y/tree/z) stays a link.
  */
 const IN_COPY = /^(?!(?!file:)[a-z][a-z\d+.-]*:\/\/).*?[\\/]copies[\\/][^\\/]+[\\/]tree[\\/]([^?#]+)/i
+// (A path on this machine - `file:`, `C:\…` - is kept past the renderer's check too, only to be read by `Link`: never
+// an address.)
 const urlTransform: UrlTransform = (url, key, node) =>
-  node?.tagName === 'a' && key === 'href' && IN_COPY.test(url) ? url : defaultUrlTransform(url)
+  node?.tagName === 'a' && key === 'href' && (IN_COPY.test(url) || linkTo(url, null) !== null)
+    ? url
+    : defaultUrlTransform(url)
+
+/**
+ * A link in a model's words (0.1.12). One into an agent's working copy: its path as text (B-182). One to a file of the
+ * project (`linkTo`): a button that asks the Workspace for it - opened there if the server reads it, else its path as
+ * text. Another path on this machine: text, never an address of the app. A web address: in a tab of its own.
+ * shortcut: a relative link in a note of the project's is read from the project's folder, not the note's.
+ */
+function Link({ node: _node, href, children, ...props }: ComponentProps<'a'> & ExtraProps) {
+  const root = useApp(s => s.projects.find(p => p.id === s.projectId)?.root_path ?? null)
+  const projectId = useApp(s => s.projectId)
+  const [notThere, setNotThere] = useState(false)
+  const inCopy = typeof href === 'string' ? IN_COPY.exec(href) : null
+  if (inCopy) {
+    const path = inCopy[1].replaceAll('\\', '/')
+    return (
+      <code className="md-path" title={`${path}, in the project`}>
+        {typeof children === 'string' && IN_COPY.test(children) ? path : children}
+      </code>
+    )
+  }
+  const to = typeof href === 'string' ? linkTo(href, root) : null
+  // denetim-010 #20: in a tab of its own - in the app's, a link to it with `#key=` would offer the page another key.
+  if (!to)
+    return (
+      <a href={href} {...props} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    )
+  if ('local' in to || notThere || !projectId)
+    return (
+      <code className="md-path" title={notThere ? 'Not a file of the project' : undefined}>
+        {children}
+      </code>
+    )
+  const path = to.project
+  const open = () =>
+    api.get(`/projects/${projectId}/file?path=${encodeURIComponent(path)}`).then(
+      () => useApp.getState().openFiles(keyOf(path)),
+      () => setNotThere(true),
+    )
+  return (
+    <button type="button" className="link-btn md-file" title={`${path}: open it in the Workspace`} onClick={open}>
+      {children}
+    </button>
+  )
+}
 
 /**
  * No image in a model's or an agent's words is drawn: drawing it would fetch its address
@@ -49,22 +104,7 @@ const components: Components = {
       )}
     </span>
   ),
-  a: ({ node: _node, href, children, ...props }) => {
-    const inCopy = typeof href === 'string' ? IN_COPY.exec(href) : null
-    // denetim-010 #20: in a tab of its own - in the app's, a link to it with `#key=` would offer the page another key.
-    if (!inCopy)
-      return (
-        <a href={href} {...props} target="_blank" rel="noopener noreferrer">
-          {children}
-        </a>
-      )
-    const path = inCopy[1].replaceAll('\\', '/')
-    return (
-      <code className="md-path" title={`${path}, in the project`}>
-        {typeof children === 'string' && IN_COPY.test(children) ? path : children}
-      </code>
-    )
-  },
+  a: Link,
   // An inline span that names a path or a command is coloured so (K-sohbet-renk). A fenced block's text ends in a line
   // end; it keeps its own colouring.
   code: ({ node, className, ...props }) => {

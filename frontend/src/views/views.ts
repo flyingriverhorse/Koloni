@@ -46,6 +46,20 @@ export function kindOf(path: string): View['kind'] | null {
   return ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(ending) ? 'image' : null
 }
 
+/**
+ * The suffixes Open is offered for: documents and pictures, which run nothing by being opened. The server's
+ * `opening.OPENED` decides - hiding the button is not the protection. Not .svg or .html (a browser runs their
+ * script), nor a macro or old Office file, a program, a script or an archive: a file an agent wrote could be a program.
+ */
+const OPENED = new Set(
+  '.pdf .pptx .xlsx .docx .odt .ods .odp .csv .txt .md .json .yaml .yml .toml .xml .log .png .jpg .jpeg .gif .webp .bmp'.split(
+    ' ',
+  ),
+)
+
+/** Whether Open is offered for a file: its last suffix, in any case, is a document's. */
+export const opensAsDocument = (path: string) => OPENED.has(/\.[^./\\]+$/.exec(path)?.[0].toLowerCase() ?? '')
+
 /** A server an agent's command keeps running (slice 42b): its page, live, under Previews. */
 export interface Served {
   id: string

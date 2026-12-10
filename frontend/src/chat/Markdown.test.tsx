@@ -1,11 +1,16 @@
-import { render, screen, within } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, test, vi } from 'vitest'
+import { api } from '../api/client'
+import type { Project } from '../api/types'
 import { AgentSteps } from '../agents/AgentSteps'
 import { EarlierWork } from '../agents/EarlierWork'
 import { topicOf } from '../canvas/thread.fixtures'
 import { AgentWindow } from '../agents/AgentWindow'
 import { Inspector } from '../inspector/Inspector'
 import { agent, assistantMessage, convState, openAgentFold, run, toolCall, userMessage } from '../test-fixtures'
+import { useApp } from '../state/store'
+import { keyOf } from '../views/views'
 import { Markdown } from './Markdown'
 import { MessageList } from './MessageList'
 
@@ -206,4 +211,94 @@ test('B-182: a link into an agent’s working copy is the file’s path in the p
   const { container: file } = render(<Markdown>{`[notes](file:///${copy})`}</Markdown>)
   expect(file.querySelector('code.md-path')).toHaveTextContent('notes')
   expect(within(file).queryByRole('link')).toBeNull()
+})
+
+describe('0.1.12: a link to a file of the project opens the Workspace on it', () => {
+  const root = 'C:\\work\\shop'
+  const inShop = () =>
+    useApp.setState({ projectId: 'p1', projects: [{ id: 'p1', root_path: root } as Project], filesOpen: false })
+  const reads = (ok: boolean) =>
+    vi.spyOn(api, 'get').mockImplementation(() => (ok ? Promise.resolve({}) : Promise.reject(new Error('404'))))
+
+  test.each([
+    ['reports/sales-review.pptx', 'reports/sales-review.pptx'],
+    ['./reports/./sales-review.pptx', 'reports/sales-review.pptx'],
+    ['reports/sub/../sales-review.pptx', 'reports/sales-review.pptx'],
+    ['.\\reports\\sales-review.pptx', 'reports/sales-review.pptx'],
+    ['<reports/sales review.pptx>', 'reports/sales review.pptx'],
+    ['C:/work/shop/reports/sales-review.pptx', 'reports/sales-review.pptx'],
+    ['c:\\Work\\Shop\\reports\\x.md', 'reports/x.md'],
+    ['file:///C:/work/shop/notes/a.md', 'notes/a.md'],
+  ])('%s is a button that asks for %s and opens the Workspace on it', async (href, path) => {
+    inShop()
+    const read = reads(true)
+    const { container } = render(<Markdown>{`Created [the file](${href}).`}</Markdown>)
+    expect(within(container).queryByRole('link')).toBeNull()
+    expect(container.querySelector('a')).toBeNull()
+    const button = within(container).getByRole('button', { name: 'the file' })
+    await userEvent.click(button)
+    expect(read).toHaveBeenCalledWith(`/projects/p1/file?path=${encodeURIComponent(path)}`)
+    await waitFor(() => expect(useApp.getState().filesOpen).toBe(true))
+    expect(useApp.getState().filesAt.key).toBe(keyOf(path))
+  })
+
+  test('Enter on it opens it too', async () => {
+    inShop()
+    reads(true)
+    render(<Markdown>{'[deck](reports/deck.pptx)'}</Markdown>)
+    screen.getByRole('button', { name: 'deck' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(useApp.getState().filesAt.key).toBe(keyOf('reports/deck.pptx')))
+  })
+
+  test('one the server does not read becomes its text, the Workspace left shut', async () => {
+    inShop()
+    reads(false)
+    const { container } = render(<Markdown>{'[gone](reports/gone.pptx)'}</Markdown>)
+    await userEvent.click(screen.getByRole('button', { name: 'gone' }))
+    await waitFor(() => expect(container.querySelector('code.md-path')).toHaveTextContent('gone'))
+    expect(screen.queryByRole('button', { name: 'gone' })).toBeNull()
+    expect(useApp.getState().filesOpen).toBe(false)
+  })
+
+  test.each([
+    ['../outside.pptx'],
+    ['reports/../../outside.pptx'],
+    ['C:/work/shop/../other/x.md'],
+    ['C:/work/shopping/x.md'],
+    ['D:/elsewhere/x.pptx'],
+    ['/etc/passwd'],
+    ['file:///C:/Windows/win.ini'],
+    ['file://server/share/x.pdf'],
+    ['%2E%2E/outside.pptx'],
+  ])('%s, outside the project, is its text: no link, no button, nothing asked', href => {
+    inShop()
+    const read = reads(true)
+    const { container } = render(<Markdown>{`[it](${href})`}</Markdown>)
+    expect(container.querySelector('a')).toBeNull()
+    expect(within(container).queryByRole('button')).toBeNull()
+    expect(container.querySelector('code.md-path')).toHaveTextContent('it')
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  test('with no project open a path is its text; a web address is a link as before', () => {
+    useApp.setState({ projectId: null, projects: [] })
+    const { container } = render(
+      <Markdown>{'[file](reports/x.pptx), [web](https://example.com/reports/x.pptx), [mail](mailto:a@b.c)'}</Markdown>,
+    )
+    expect(container.querySelector('code.md-path')).toHaveTextContent('file')
+    const links = within(container).getAllByRole('link')
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['https://example.com/reports/x.pptx', 'mailto:a@b.c'])
+    for (const link of links) expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  test('in a project a web address and a page anchor stay links; javascript: is no address at all', () => {
+    inShop()
+    const { container } = render(
+      <Markdown>{'[web](https://example.com/a.pdf), [here](#part), [bad](javascript:alert(1))'}</Markdown>,
+    )
+    const hrefs = Array.from(container.querySelectorAll('a')).map(link => link.getAttribute('href'))
+    expect(hrefs).toEqual(['https://example.com/a.pdf', '#part', ''])
+    expect(within(container).queryByRole('button')).toBeNull()
+  })
 })
