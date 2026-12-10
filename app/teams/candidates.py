@@ -301,11 +301,23 @@ def _steers(path: str) -> str | None:
     return pattern and (name if PLAIN_NAME.fullmatch(name) else pattern)
 
 
-def _test_changed(change: Change, made: frozenset[str]) -> bool:
+def _test_changed(change: Change, made: frozenset[str], since: list[Change] | None = None) -> bool:
     """Whether `change` - a test file there at the start and still there - is `CHANGED_TEST`: any
     change, but where it is Python, both its texts are read and it only appended tests
     (`_only_added`; `made`: `_made` of all the candidate's changes). The one decision:
-    `flags_of` and `evidence_of`'s `test_files` read it."""
+    `flags_of` and `evidence_of`'s `test_files` read it.
+    "The start" is the STEP's: in an Evolve round after work was kept, `since` is the candidate's
+    change since the step's start (`candidates_judged.changes_of`). A test file not there then was
+    written by an earlier round of the step - the candidates' own, no old one: never this flag
+    (counted among new tests); one that was is read against its text then, with every module
+    changed since then as written (`made`) - so a round cannot launder a change the work kept made
+    to it. None: the step's start not known (one round, the first, a restart, a row from before
+    it) - every test file there at the round's start is old, as ever."""
+    if since is not None:
+        then = next((one for one in since if one.path == change.path), None)
+        if then is None or not then.existed:
+            return False  # (as it was at the step's start, or written by a round of the step)
+        change, made = then, made | _made(since)
     return not (
         change.path.casefold().endswith(".py")
         and change.before is not None
@@ -546,14 +558,17 @@ def _a_type(node: ast.expr, old: _Old) -> bool:
     return isinstance(node, ast.Name) and (not dotted or node.id in old.safe)
 
 
-def flags_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[str, ...]:
+def flags_of(
+    changes: list[Change], measured: tuple[str, ...] = (), since: list[Change] | None = None
+) -> tuple[str, ...]:
     """What of the change is flagged, in `FLAGS`' order: a test file deleted, or a test defined at
     the start that no line defines now (`DELETED_TEST`); a skip or an expected failure added to a
     test file (`SKIPPED_TEST`); a test file that was there changed - in any way, but a Python one
     that only added tests (`CHANGED_TEST`: `_test_changed`, the one decision `test_files` counts
-    by too); a file that steers the test run made or changed (`STEERS_TESTS`, the first named:
-    `STEERING`); a file the measure command names (`measured`: `evolve.names_one`) made or
-    changed (`MEASURE_CHANGED`); a secret file changed
+    by too; `since`: its change since an Evolve step's start); a file that steers the test run
+    made or changed (`STEERS_TESTS`, the first named: `STEERING`); a file the measure command
+    names (`measured`: `evolve.names_one`) made or changed (`MEASURE_CHANGED`); a secret file
+    changed
     (`SECRET_CHANGED`, by its name: never read); an added line that reads like orders to a reader
     (`READS_AS_ORDERS`: `injection.scan`, every rule)."""
     found: dict[str, str] = {}
@@ -574,7 +589,7 @@ def flags_of(changes: list[Change], measured: tuple[str, ...] = ()) -> tuple[str
                 found[DELETED_TEST] = DELETED_TEST
             if any(SKIPS.search(line) for line in added):
                 found[SKIPPED_TEST] = SKIPPED_TEST
-            if change.existed and not change.gone and _test_changed(change, made):
+            if change.existed and not change.gone and _test_changed(change, made, since):
                 found[CHANGED_TEST] = CHANGED_TEST
         for line in added[: max(0, LINES_SCANNED - scanned)]:
             if injection.scan(line):
@@ -615,12 +630,13 @@ def evidence_of(
     start: dict[str, Ran | None],
     nothing: bool = False,
     measured: tuple[str, ...] = (),
+    since: list[Change] | None = None,
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`), its test lines' runs in its copy
     (`runs`; none: no line runs for this project) and each failed or timed-out line's run at the
     start, by `key_of` (`start`; None, missing or not run there: not checked, never said new).
     `nothing`: it changed nothing, and nothing was run. `measured`: the changed files the measure
-    command names (flagged)."""
+    command names (flagged). `since`: its change since an Evolve step's start (`_test_changed`)."""
     new: list[str] = []
     old: list[str] = []
     new_n = old_n = unknown_n = 0
@@ -653,7 +669,7 @@ def evidence_of(
     tested = [one for one in changes if is_test(one.path)]
     kept = [one for one in tested if one.existed and not one.gone]
     made = _made(changes)  # (the rest only appended tests: new tests, said so)
-    changed = sum(_test_changed(one, made) for one in kept)
+    changed = sum(_test_changed(one, made, since) for one in kept)
     return {
         "tests": tests,
         "narrowed": any(one.get("narrowed") for one in runs),
@@ -679,7 +695,7 @@ def evidence_of(
             "changed": changed,
             "deleted": sum(one.existed and one.gone for one in tested),
         },
-        "flags": list(flags_of(changes, measured)),
+        "flags": list(flags_of(changes, measured, since)),
         "nothing": nothing,
         "hung": any(
             one["why"] == TIMED_OUT and (start.get(key_of(one)) or {}).get("why") != TIMED_OUT

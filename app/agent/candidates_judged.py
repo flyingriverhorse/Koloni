@@ -58,7 +58,7 @@ from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.agent.stronger_mixin import typed_of
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project
-from app.teams import candidates, candidates_judge, recipe_run
+from app.teams import candidates, candidates_judge, evolve, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
@@ -314,8 +314,9 @@ def _kept_files(runner: "AgentRunner", run_id: str, base: dict) -> list | None:
 
 
 def remember(runner: "AgentRunner", run_id: str, state: dict, here: list[str]) -> None:
-    """An Evolve step's base (`_files`): the recipe's copy as its candidates were seeded, kept at
-    each card of a round with no work kept yet - the first, or one after Ask for changes."""
+    """An Evolve step's base (`_files`, `changes_of`): the recipe's copy as its candidates were
+    seeded, kept at each card of a round with no work kept yet - the first, or one after Ask for
+    changes -, measured or the Judge's."""
     if not recipe_run.goes_round(state) or state.get("kept_best", {}).get(state["at"]):
         return
     seed = next((runner._seeded[one][1] for one in here if one in runner._seeded), None)
@@ -351,6 +352,34 @@ def _texts(runner: "AgentRunner", run_id: str, seed: dict) -> dict[str, bytes]:
                 if hashlib.sha256(data).hexdigest() == digest:
                     texts[path] = data
     return texts
+
+
+def changes_of(
+    runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
+) -> tuple[list[Change], tuple[str, ...], list[Change] | None]:
+    """What `CandidatesMixin._evidence` reads of a candidate before its tests run: its change
+    since its seed (`seeded`, `moved`), the changed files its project's measure command names, and
+    - in an Evolve round after work was kept - its change since the step's start (`remember`; the
+    reader `_files` shows the Judge), the start its test files are old against
+    (`candidates._test_changed`). None for that: one round, the first, the step started again
+    (Ask for changes) or its start not known (a restart lets it go; a row from before it): every
+    test file there at the round's start is old, as ever. Blocking: in a thread."""
+    changes = runner._changes_of(child.run_id, copy, seeded, moved)
+    with runner._factory() as session:
+        measure = runner._project(session, child.cid)
+        command = measure.measure_command if measure else None
+    measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
+    held = runner._candidates_round(child)
+    state = held[0] if held else {"at": None}
+    base = runner.__dict__.get("_evolve_base", {}).get(child.run_id, {}).get(state["at"])
+    if base is None or not state.get("kept_best", {}).get(state["at"]):
+        return changes, measured, None
+    since = base["seed"]
+    return (
+        changes,
+        measured,
+        runner._changes_of(child.run_id, copy, since, copy.moved_since(since), base["texts"]),
+    )
 
 
 def forget(runner: "AgentRunner", run_id: str) -> None:

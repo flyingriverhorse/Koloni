@@ -130,8 +130,9 @@ def card(
     ]
     moved = _recipe_moved(runner, run_id, here)
     scoring, flagless, level = _whom(state, here, cands, moved)
-    if scoring:  # (the step's start, kept while its first round is at its card)
-        judged.remember(runner, run_id, state, here)
+    # (The step's start, kept while its first round is at its card - measured or the Judge's: its
+    # letters, and the start a later round's test files are old against.)
+    judged.remember(runner, run_id, state, here)
     verdict = _counted(runner, run_id, state, [here[at] for at in level])
     if level and verdict is None:  # (before anything is kept for the card: it is built again)
         lines = [(here[at], candidates.said(cands[at].evidence)) for at in level]
