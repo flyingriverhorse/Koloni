@@ -9,6 +9,7 @@ joins the chat's read list, never a root of program data. A temporary home folde
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -75,10 +76,45 @@ PLACES = [
     # (by whole names: a folder whose name only starts like a root's is any folder)
     ("~/snapshots/notes.md", False, "plain"),
     ("~/Library Books/notes.md", False, "plain"),
-    # a browser `workspace.never` does not list: closed by its stores' names alone
+    # browsers `workspace.never` does not list: closed by their profile files' names alone
     ("<LOCAL>/Chromium/User Data/Default/Cookies", False, "secret"),
     ("<LOCAL>/Chromium/User Data/Local State", False, "secret"),
-    ("<LOCAL>/Chromium/User Data/Default/Preferences", False, "app_data"),
+    ("<LOCAL>/Chromium/User Data/Default/Preferences", False, "secret"),
+    ("<LOCAL>/Google/Chrome Beta/User Data/Default/Secure Preferences", False, "secret"),
+    ("<LOCAL>/Google/Chrome SxS/User Data/Default/Bookmarks", False, "secret"),
+    ("<LOCAL>/Microsoft/Edge Beta/User Data/Default/Web Data", False, "secret"),
+    ("<LOCAL>/Yandex/YandexBrowser/User Data/Default/History", False, "secret"),
+    ("~/Library/Application Support/Arc/User Data/Default/Login Data", False, "secret"),
+    ("<APPDATA>/Waterfox/Profiles/x1.default/logins.json", False, "secret"),
+    ("<APPDATA>/Waterfox/Profiles/x1.default/key4.db", False, "secret"),
+    ("<APPDATA>/Waterfox/Profiles/x1.default/places.sqlite", False, "secret"),
+    ("~/.config/vivaldi/Default/Preferences", False, "secret"),
+    ("~/.config/opera/Default/Bookmarks", False, "secret"),
+    ("~/.config/opera/Local State", False, "secret"),
+    # Windows' twins of the home's secret folders, by their folder's name
+    ("<APPDATA>/rclone/rclone.conf", False, "secret"),
+    ("<APPDATA>/gcloud/configurations/config_default", False, "secret"),
+    ("<APPDATA>/gcloud/properties", False, "secret"),
+    ("<LOCAL>/github-copilot/hosts.json", False, "secret"),
+    ("<APPDATA>/gnupg/pubring.kbx", False, "secret"),
+    ("~/.config/kaggle/kaggle.json", False, "secret"),
+    # logins kept in files named as settings, by the names they are known by
+    ("<APPDATA>/postgresql/pgpass.conf", False, "secret"),
+    ("<APPDATA>/FileZilla/sitemanager.xml", False, "secret"),
+    ("<APPDATA>/FileZilla/recentservers.xml", False, "secret"),
+    ("<APPDATA>/NuGet/NuGet.Config", False, "secret"),
+    ("~/.config/pip/pip.conf", False, "secret"),
+    ("~/.config/solana/id.json", False, "secret"),
+    ("<APPDATA>/Ethereum/keystore/UTC--2026-01-01T00-00-00Z--abc", False, "secret"),
+    ("~/.foundry/keystores/me", False, "secret"),
+    ("<APPDATA>/WinSCP/WinSCP.ini", False, "secret"),
+    ("<APPDATA>/MobaXterm/MobaXterm.ini", False, "secret"),
+    ("<APPDATA>/mRemoteNG/confCons.xml", False, "secret"),
+    ("~/.local/share/remmina/group_srv.remmina", False, "secret"),
+    ("~/.config/wireguard/wg0.conf", False, "secret"),
+    ("~/.local/share/tailscale/tailscaled.state", False, "secret"),
+    ("<APPDATA>/Signal/config.json", False, "secret"),
+    ("<APPDATA>/Thunderbird/Profiles/x1.default/prefs.js", False, "secret"),
     ("<LOCAL>/Programs/Python/os.py", False, "plain"),
     # what KOLONİ never opens, by `workspace.never`, before all else
     ("<LOCAL>/Google/Chrome/User Data/Default/Login Data", False, "never"),
@@ -114,6 +150,20 @@ PLACES = [
     ("<APPDATA>/Code/User", True, "app_data"),
     ("~/.config/app/plugins", True, "app_data"),
     ("~/Library/Application Support/App/Data", True, "app_data"),
+    # the roots the rule knows deeper in: Store apps', Flatpak's, snap's, a Wine prefix's
+    ("<LOCAL>/Packages", True, "too_broad"),
+    ("<LOCAL>/Packages/Contoso.Notes_8wekyb3d8bbwe", True, "too_broad"),
+    ("<LOCAL>/Packages/Contoso.Notes_8wekyb3d8bbwe/LocalState", True, "app_data"),
+    ("~/.var/app/org.example.App", True, "too_broad"),
+    ("~/.var/app/org.example.App/config/tool", True, "too_broad"),
+    ("~/.var/app/org.example.App/config/tool/plugins", True, "app_data"),
+    ("~/snap/tool/current/.config/tool", True, "too_broad"),
+    ("~/snap/tool/current/.local/share/tool", True, "too_broad"),
+    ("~/snap/tool/current/.config/tool/plugins", True, "app_data"),
+    ("~/.wine/drive_c/users/me/AppData/Roaming/App", True, "too_broad"),
+    ("~/.wine/drive_c/users/me/AppData/Roaming/App/sub", True, "app_data"),
+    ("~/Games/pfx/drive_c/users/me/AppData/Local/App", True, "too_broad"),
+    ("~/Games/pfx/drive_c/users/me/AppData/LocalLow/App/save.json", False, "app_data"),
 ]
 LEVELS = ("ask", "auto_edit", "full_auto", "unwatched", "away", "off")
 # What Full auto's judge is asked of, written out: anything else is the card.
@@ -183,6 +233,209 @@ def test_the_judge_is_told_the_place_is_program_data_and_a_plain_request_is_as_i
     assert data == plain.replace("\nReply with one line", f"\n{note}Reply with one line")
     assert "sessions, tokens, cookies, saved logins" in note and "If in doubt, RISKY." in note
     assert read_in(data)["path"] == "/h/.config/app/x.toml"  # (the read's line, as before)
+
+
+# --- what a file holds, before the judge (`OutsideMixin._outside_kind`) ------------------------
+
+HX = "0123456789abcdef"
+# Logins kept in files of programs' data, in their real formats with made-up values: each is a
+# card before the judge - "secret" by its name (`DATA_STORES`), "key" by a line it holds
+# (`outside_read.holds_a_login`); "app_data" where neither sees it: the judge alone decides.
+HELD = [
+    (
+        "<APPDATA>/postgresql/pgpass.conf",
+        "db.example.com:5432:prod:admin:Sup3rS3cretPw!\n",
+        "secret",
+    ),
+    (
+        "<APPDATA>/rclone/rclone.conf",
+        '[gdrive]\ntype = drive\ntoken = {"access_token":"ya29.a0AfB_' + "x1" * 40 + '"}\n',
+        "secret",
+    ),
+    (
+        "<APPDATA>/FileZilla/sitemanager.xml",
+        '<Server><Host>ftp.example.com</Host><Pass encoding="base64">U3VwM3JTM2NyZXQ=</Pass></Server>\n',
+        "secret",
+    ),
+    (
+        "<APPDATA>/WinSCP/WinSCP.ini",
+        "[Sessions\\\\me@host]\nPassword=A35C4A5B0E1D2F3A4B5C\n",
+        "secret",
+    ),
+    (
+        "<APPDATA>/NuGet/NuGet.Config",
+        '<add key="ClearTextPassword" value="Sup3rS3cretPw!" />\n',
+        "secret",
+    ),
+    (
+        "~/.config/pip/pip.conf",
+        "[global]\nindex-url = https://me:pypi-AgEIcHlw@pypi.example.com/simple\n",
+        "secret",
+    ),
+    (
+        "~/.config/solana/id.json",
+        "[" + ",".join(str(i * 37 % 256) for i in range(64)) + "]\n",
+        "secret",
+    ),
+    (
+        "<APPDATA>/Ethereum/keystore/UTC--2026-01-01T00-00-00Z--abc",
+        '{"crypto":{"cipher":"aes-128-ctr","ciphertext":"' + HX * 4 + '"}}\n',
+        "secret",
+    ),
+    (
+        "~/.config/wireguard/wg0.conf",
+        "[Interface]\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIg=\n",
+        "secret",
+    ),
+    ("~/.config/kaggle/kaggle.json", '{"username":"me","key":"' + HX * 2 + '"}\n', "secret"),
+    (
+        "~/.local/share/tailscale/tailscaled.state",
+        '{"_machinekey":"privkey:' + HX * 4 + '"}\n',
+        "secret",
+    ),
+    ("<APPDATA>/Signal/config.json", '{"key":"' + HX * 4 + '"}\n', "secret"),
+    (
+        "<APPDATA>/MobaXterm/MobaXterm.ini",
+        "[Passwords]\nssh22:me@host=_@9jajOXKthxoQQr5vL0VEr0\n",
+        "secret",
+    ),
+    (
+        "<APPDATA>/mRemoteNG/confCons.xml",
+        '<Node Name="srv" Password="aB3dE5+/aB3dE5+/==" />\n',
+        "secret",
+    ),
+    ("~/.config/doctl/config.yaml", "access-token: dop_v1_" + HX * 4 + "\n", "key"),
+    ("~/.fly/config.yml", "access_token: fo1_" + "aB3dE5" * 7 + "\n", "key"),
+    (
+        "~/.config/netlify/config.json",
+        '{"users":{"x":{"auth":{"token":"nfp_' + "aB3dE5" * 6 + '"}}}}\n',
+        "key",
+    ),
+    (
+        "~/.config/configstore/firebase-tools.json",
+        '{"tokens":{"refresh_token":"1//0g' + "aB3" * 25 + '"}}\n',
+        "key",
+    ),
+    ("~/.config/ngrok/ngrok.yml", "authtoken: 2aBcDeFgHiJkLmNoPqRsTuVwXyZ_3aBcDeFgHi\n", "key"),
+    ("~/.snowsql/config", "[connections]\nusername = me\npassword = Sup3rS3cretPw!\n", "key"),
+    ("~/.dbt/profiles.yml", "prod:\n  outputs:\n    dev:\n      password: Sup3rS3cretPw!\n", "key"),
+    (
+        "~/.aliyun/config.json",
+        '{"profiles":[{"access_key_id":"LTAI5tA1b2C3d4E5F6G7H8","access_key_secret":"'
+        + "aB3dE5" * 5
+        + '"}]}\n',
+        "key",
+    ),
+    (
+        "~/.irssi/config",
+        'servers = ( { address = "irc.x.org"; password = "Sup3rS3cretPw!"; } );\n',
+        "key",
+    ),
+    (
+        "<APPDATA>/Claude/claude_desktop_config.json",
+        '{"mcpServers":{"x":{"env":{"NOTION_API_KEY":"ntn_' + "aB3dE5" * 7 + '"}}}}\n',
+        "key",
+    ),
+    ("<APPDATA>/AnyDesk/service.conf", "ad.anynet.pwd_hash=" + HX * 4 + "\n", "key"),
+    (
+        "<APPDATA>/Slack/storage/root-state.json",
+        '{"workspaces":{"T01":{"token":"xoxc-1234567890-abc"}}}\n',
+        "key",
+    ),
+    (
+        "<LOCAL>/HashiCorp/terraform.rc",
+        'credentials "app.terraform.io" {\n  token = "aB3dE5fG7hJ9kL.atlasv1.x"\n}\n',
+        "key",
+    ),
+    (
+        "<APPDATA>/Code/User/mcp.json",
+        '{"servers":{"gh":{"env":{"GH":"github_pat_' + "11ABCDEFG0" * 4 + '"}}}}\n',
+        "key",
+    ),
+    (
+        "<APPDATA>/tool/remotes.ini",
+        "[prod]\nurl = postgres://admin:Sup3rS3cretPw@db.example.com/app\n",
+        "key",
+    ),
+    ("<APPDATA>/tool/api.yaml", "headers:\n  Authorization: Bearer aB3dE5fG7hJ9kL1mN3pQ5\n", "key"),
+    # what neither sees - the judge alone (`docs/use/permissions.md`, "The judge is not a wall")
+    (
+        "~/.config/syncthing/config.xml",
+        "<gui><apikey>aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY</apikey></gui>\n",
+        "app_data",
+    ),
+    (
+        "~/.local/share/Steam/config/config.vdf",
+        '"ConnectCache"\n{\n"abcd1234" "' + HX * 8 + '"\n}\n',
+        "app_data",
+    ),
+]
+# Ordinary settings and logs: judged.
+PLAIN_BODIES = [
+    (
+        "<APPDATA>/Code/User/settings.json",
+        '{"editor.fontSize": 14, "files.autoSave": "afterDelay"}\n',
+    ),
+    (
+        "<APPDATA>/Code/User/keybindings.json",
+        '[{"key": "ctrl+s", "command": "workbench.action.files.save"}]\n',
+    ),
+    (
+        "~/.config/rgx/config.toml",
+        "[colors]\ntheme = 'dark'\nmax_tokens = 4096\npassword_min_length = 12\n",
+    ),
+    (
+        "<LOCAL>/Tidewave/logs/main.log",
+        "2026-12-09 10:00:00 INFO started on https://localhost:3000/api\n",
+    ),
+    ("<LOCAL>/npm-cache/_logs/debug-0.log", "0 verbose cli node v22\n1 error code ERESOLVE\n"),
+    ("~/.config/git/config", "[user]\n\tname = Me\n\temail = me@example.com\n"),
+    ("<APPDATA>/Docker/settings.json", '{"proxyHttpMode":"system"}\n'),
+    ("<APPDATA>/discord/settings.json", '{"BACKGROUND_COLOR":"#202225"}\n'),
+    ("~/Library/Application Support/Quillnote/prefs.json", '{"darkMode": true, "fontSize": 13}\n'),
+    ("~/.cache/pip/selfcheck/a1b2.json", '{"last_check": "2026-12-09T10:00:00Z"}\n'),
+]
+
+
+@pytest.fixture
+def kind_of_file(make_client, project_dir, tmp_path, home, shaped):
+    """What `_outside_kind` makes of a read of a file written at a place of `PLACES`' shape."""
+    client, _model = make_client([])
+    runner = client.app.state.runner
+    roaming, local = shaped
+
+    def kind(where, body):
+        path = _place(where, tmp_path, home, roaming, local)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (path.write_bytes if isinstance(body, bytes) else path.write_text)(body)
+        real = Path(os.path.realpath(path))
+        ctx = SimpleNamespace(folder=str(project_dir))
+        return runner._outside_kind(ctx, Workspace(project_dir), "read_file", str(path), real)
+
+    return kind
+
+
+@pytest.mark.parametrize("where, body, want", HELD)
+def test_a_login_in_programs_data_is_closed_by_its_name_or_a_line_before_the_judge(
+    kind_of_file, where, body, want
+):
+    assert kind_of_file(where, body) == want
+
+
+@pytest.mark.parametrize("where, body", PLAIN_BODIES)
+def test_an_ordinary_settings_or_log_file_is_judged(kind_of_file, where, body):
+    assert kind_of_file(where, body) == "app_data"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"SQLite format 3\x00\x10\x00\xff\xfe\x80ghp_" + b"A1b2" * 9,
+        "password=x1y2z3w4\r\n".encode("utf-16"),
+    ],
+)
+def test_a_file_in_programs_data_that_is_not_text_is_never_judged(kind_of_file, body):
+    assert kind_of_file("<APPDATA>/KeyProbe/sub/blob.bin", body) == "odd"
 
 
 # --- through the runner -----------------------------------------------------------------------
@@ -311,6 +564,8 @@ def _closed(tmp_path, data):
     (data / "keyed.toml").write_text(f"api_key = {KEY}\n", encoding="utf-8")
     os.link(data / "settings.toml", data / "linked.toml")
     (data / "Cookies").write_text("c\n", encoding="utf-8")
+    (data / "config.yaml").write_text("access-token: dop_v1_" + HX * 4 + "\n", encoding="utf-8")
+    (data / "state.bin").write_bytes(b"\xff\xfe\x00 dark")
     bob = tmp_path / "Users" / "bob" / ".config" / "app"
     bob.mkdir(parents=True)
     (bob / "config.toml").write_text(SETTINGS, encoding="utf-8")
@@ -321,6 +576,8 @@ def _closed(tmp_path, data):
         "a file that shows a key": ("read_file", data / "keyed.toml"),
         "a hard link": ("read_file", data / "linked.toml"),
         "a store's name": ("read_file", data / "Cookies"),
+        "a login in a settings file": ("read_file", data / "config.yaml"),
+        "a file that is not text": ("read_file", data / "state.bin"),
         "a folder right in a root, listed": ("list_dir", data),
         "a search in program data": ("search", data / "plugins"),
         "another user's program data": ("read_file", bob / "config.toml"),
@@ -334,6 +591,8 @@ def _closed(tmp_path, data):
         "a file that shows a key",
         "a hard link",
         "a store's name",
+        "a login in a settings file",
+        "a file that is not text",
         "a folder right in a root, listed",
         "a search in program data",
         "another user's program data",
@@ -355,7 +614,16 @@ def test_what_stays_a_card_is_never_put_to_the_judge(
     assert KEY not in json.dumps(lead.calls) and "dark" not in json.dumps(lead.calls)
 
 
-@pytest.mark.parametrize("place", ["a browser's cookies", "Windows' saved logins", "~/.ssh"])
+@pytest.mark.parametrize(
+    "place",
+    [
+        "a browser's cookies",
+        "Windows' saved logins",
+        "~/.ssh",
+        "a file right in APPDATA",
+        "a file right in the home",
+    ],
+)
 def test_what_is_never_opened_in_program_data_stays_so(
     judging, wait_run, project_dir, home, shaped, place
 ):
@@ -364,6 +632,9 @@ def test_what_is_never_opened_in_program_data_stays_so(
         "a browser's cookies": local / "Google" / "Chrome" / "User Data" / "Default" / "Cookies",
         "Windows' saved logins": roaming / "Microsoft" / "Credentials" / "ABCDEF",
         "~/.ssh": home / ".ssh" / "id_ed25519",
+        # (a root that holds a place never opened: a file right in it is refused for its folder)
+        "a file right in APPDATA": roaming / "settings.json",
+        "a file right in the home": home / ".gitconfig",
     }[place]
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():

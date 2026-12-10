@@ -15,6 +15,7 @@ from pathlib import Path, PurePath
 
 from app import judge
 from app.judge import risk_judge
+from app.shell.commands import _ADDRESS_PASSWORD, _ASSIGNED, _BEARER, holds_a_key
 from app.workspace import _cased, _home, _name, copies, far_or_device, is_secret, never
 
 READS = frozenset({"read_file", "list_dir", "search"})
@@ -53,9 +54,10 @@ OUTSIDE_SECRETS = re.compile(
     re.IGNORECASE,
 )
 # In a home folder, the roots where programs keep their data (with any folder right in the home
-# whose name starts with a dot, counted from the home), the deepest that holds a place counted:
-# a folder right in one is one program's whole data, too wide to judge. And Windows' APPDATA and
-# LOCALAPPDATA - but for LOCALAPPDATA's Temp and Programs.
+# whose name starts with a dot, counted from the home), the deepest that holds a place counted
+# (`*`: any one folder's name): a folder right in one is one program's whole data, too wide to
+# judge. And Windows' APPDATA and LOCALAPPDATA, counted as the home's - but for LOCALAPPDATA's Temp
+# and Programs; and, anywhere in the home, a Wine prefix's Windows data (`_WINE`).
 DATA_ROOTS = tuple(
     tuple(one.split("/"))
     for one in (
@@ -66,7 +68,12 @@ DATA_ROOTS = tuple(
         ".cache",
         ".var",
         ".var/app",
+        ".var/app/*/config",
+        ".var/app/*/data",
+        ".var/app/*/cache",
         "snap",
+        "snap/*/*/.config",
+        "snap/*/*/.local/share",
         "library",
         "library/application support",
         "library/caches",
@@ -76,21 +83,31 @@ DATA_ROOTS = tuple(
         "appdata",
         "appdata/roaming",
         "appdata/local",
+        "appdata/local/packages",
         "appdata/locallow",
     )
 )
+_WINE = ("drive_c", "users", "*", "appdata")
+WINE_DATA = ("roaming", "local", "locallow")
 LOCAL_OPEN = ("temp", "programs")
 # In program data, a part of a path below its root named as a store of logins, sessions,
-# histories, mail or chats, a browser's or an app's database, or a tool's folder known to keep
-# logins in plain files (Kubernetes', Maven's, Gradle's, gsutil's, s3cmd's, Terraform's, pass's,
-# Thunderbird's, Firefox's, 1Password's and hub's): a card, the judge not asked.
+# histories, mail or chats, a browser's or an app's database, a browser's profile files (of any
+# browser: one `workspace.never` does not list keeps `Login Data` and `Preferences` by those
+# names), or a tool's folder or file known to keep logins or keys in plain text (Kubernetes',
+# Maven's, Gradle's, gsutil's, s3cmd's, Terraform's, pass's, Thunderbird's, Firefox's, Signal's,
+# 1Password's, hub's, rclone's, gcloud's, Copilot's, GnuPG's, Kaggle's, PostgreSQL's, pip's,
+# NuGet's, FileZilla's, WinSCP's, MobaXterm's, mRemoteNG's, Remmina's, Tailscale's, WireGuard's,
+# wallets' keystores): a card, the judge not asked.
 # shortcut: by names only; widen it when another store turns up.
 DATA_STORES = re.compile(
     r".*(auth|cred|token|passw|secret|cookie|session|login|account|histor|keychain|keyring"
     r"|wallet|vault|mail|messages|chat).*"
-    r"|local state|web data|local storage|indexeddb|leveldb|.*\.(sqlite3?|db|vscdb|ldb)"
-    r"|\.kube|\.m2|\.gradle|\.boto|\.s3cfg|\.terraform\.d|\.password-store|\.thunderbird|\.mozilla"
-    r"|op|hub"
+    r"|local state|web data|local storage|indexeddb|leveldb|user data|preferences"
+    r"|secure preferences|bookmarks|.*\.(sqlite3?|db|vscdb|ldb|keys|remmina)"
+    r"|\.kube|\.m2|\.gradle|\.boto|\.s3cfg|\.terraform\.d|\.password-store|\.?thunderbird|\.mozilla"
+    r"|signal|op|hub|rclone|gcloud|github-copilot|gnupg|kaggle"
+    r"|pgpass(\..*)?|pip\.conf|nuget\.config|sitemanager\.xml|recentservers\.xml|keystores?"
+    r"|id\.json|winscp\.ini|mobaxterm\.ini|confcons\.xml|rclone\.conf|wg.*\.conf|tailscaled\.state"
 )
 # Cloud sync roots right in a home folder (and `OneDrive - <org>`): each, and each folder right in
 # one (`OneDrive/Documents`, `OneDrive/Belgeler`, `Dropbox/Private`), is too wide to judge.
@@ -202,20 +219,33 @@ def too_wide(folder: Path, project: Path) -> bool:
     )
 
 
-def _data_below(cased: PurePath, home: PurePath) -> tuple[str, ...] | None:
-    """The parts of a place below the root of programs' data it is in, in `home` (`DATA_ROOTS`;
-    a folder right in the home whose name starts with a dot counted from the home), or None."""
-    if not cased.is_relative_to(home):
-        return None
-    parts = cased.relative_to(home).parts
+def _below_root(parts: tuple[str, ...]) -> tuple[str, ...] | None:
+    """The parts of a place below the root of programs' data it is in, its `parts` counted from
+    a home folder (`DATA_ROOTS`, `_WINE`; a folder right in the home whose name starts with a dot
+    counted from the home), or None."""
     # (by their names in any case: on Linux a path keeps its case)
     folded = tuple(part.casefold() for part in parts)
     if folded[:2] == ("appdata", "local") and folded[2:3] and folded[2] in LOCAL_OPEN:
         return None
-    depth = max((len(root) for root in DATA_ROOTS if folded[: len(root)] == root), default=None)
+    depth = max((len(root) for root in DATA_ROOTS if _starts(folded, root)), default=None)
     if depth is None and folded[:1] and folded[0].startswith("."):
         depth = 0
+    for at in range(len(folded)):  # (a Wine prefix's, wherever it is: `~/Games/x/drive_c/...`)
+        if _starts(folded[at:], _WINE) and folded[at + 4 : at + 5] and folded[at + 4] in WINE_DATA:
+            depth = at + 5
     return None if depth is None else parts[depth:]
+
+
+def _starts(folded: tuple[str, ...], root: tuple[str, ...]) -> bool:
+    head = folded[: len(root)]
+    return len(head) == len(root) and all(
+        one in ("*", part) for one, part in zip(root, head, strict=True)
+    )
+
+
+def _data_below(cased: PurePath, home: PurePath) -> tuple[str, ...] | None:
+    """`_below_root` of a place in `home`; None for one not in it."""
+    return _below_root(cased.relative_to(home).parts) if cased.is_relative_to(home) else None
 
 
 def own_data(real: Path) -> tuple[str, ...] | None:
@@ -228,13 +258,10 @@ def own_data(real: Path) -> tuple[str, ...] | None:
     for home in homes():
         if (rest := _data_below(cased, home)) is not None:
             return rest
-    for name in ("APPDATA", "LOCALAPPDATA"):  # (where either is not in the home)
+    for name, at in (("APPDATA", "Roaming"), ("LOCALAPPDATA", "Local")):  # (one not in the home)
         for root in _both(os.environ.get(name)):
             if cased.is_relative_to(root):
-                rest = cased.relative_to(root).parts
-                if name == "LOCALAPPDATA" and rest[:1] and rest[0].casefold() in LOCAL_OPEN:
-                    return None
-                return rest
+                return _below_root(("AppData", at, *cased.relative_to(root).parts))
     return None
 
 
@@ -263,6 +290,16 @@ def not_own(real: Path) -> bool:
         and cased.is_relative_to(home.parent)
         and cased != home.parent
         for home in mine
+    )
+
+
+def holds_a_login(line: str) -> bool:
+    """Whether a line of a file in programs' data closes it before the judge: a key read_file would
+    show (`holds_a_key`), a value given to a secret's name, a bearer token or an address with a
+    password in it - the shapes `commands.OutputMask` hides in a command's output. A login kept in
+    a file named as settings (`password = ...` in a `.conf`) is no name's to catch."""
+    return holds_a_key(line) or any(
+        one.search(line) for one in (_ASSIGNED, _BEARER, _ADDRESS_PASSWORD)
     )
 
 

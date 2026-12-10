@@ -48,7 +48,14 @@ from app.teams.candidates_chat import NO_PICK_HERE
 from app.teams.roles import LEAD, find_role, pickable
 from app.teams.team import judge_chosen, judge_pick, quoted, would_run
 from app.toolbox import web
-from app.toolbox.tools import MAX_CHAT_TEAMS, MAX_QUESTION_CHARS, READ_TOOLS, WRITE_TOOLS, ToolError
+from app.toolbox.tools import (
+    MAX_CHAT_TEAMS,
+    MAX_LINE_CHARS,
+    MAX_QUESTION_CHARS,
+    READ_TOOLS,
+    WRITE_TOOLS,
+    ToolError,
+)
 from app.workspace import (
     LINKED_ELSEWHERE,
     SECRET_CARD,
@@ -855,7 +862,8 @@ class OutsideMixin:
         the path as written still holds what no plain path does once `..` is read
         (`outside_read.odd`) or it is not there; and, a file to read, "odd" for a hard link (the
         tool refuses one), "key" where read_file would show a key in it (`_shows_a_key`: asked,
-        as in the project). Blocking."""
+        as in the project) - in programs' data also where a line holds a login
+        (`outside_read.holds_a_login`), and "odd" where it is not text. Blocking."""
         if outside_read.odd(os.path.normpath(path)) or not os.path.lexists(real):
             return "odd"
         kind = outside_read.kind_of(
@@ -866,7 +874,13 @@ class OutsideMixin:
         if not real.is_file() or has_other_names(real):
             return "odd"
         granted = Workspace(ws.root, ws.links, [*ws.also, real])
-        return "key" if _shows_a_key(granted, path) else kind
+        if kind != "app_data":
+            return "key" if _shows_a_key(granted, path) else kind
+        try:
+            lines = granted.lines(path, MAX_LINE_CHARS)
+            return "key" if any(outside_read.holds_a_login(one) for one, _n in lines) else kind
+        except WorkspaceError:
+            return "odd"  # (not text: never put to the judge)
 
     async def _read_asked(
         self: "AgentRunner", ctx: Ctx, asked: tuple[str, str, dict], real: Path, kind: str
