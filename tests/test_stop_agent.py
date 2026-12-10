@@ -127,6 +127,8 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
                         call("stop_agent", {"name": "Helper"}, "x2"),
                         call("stop_agent", {"name": "Writer"}, "x3"),
                         call("stop_agent", {"name": "Nobody"}, "x4"),
+                        call("stop_agent", {"name": "Tester"}, "x5"),
+                        call("stop_agent", {"name": "Earlier"}, "x6"),
                     )
                 ),
                 text("done"),
@@ -138,14 +140,14 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     lead, asked = now["agents"][0]["id"], now["messages"][0]["id"]
     with client.app.state.session_factory() as session:
 
-        def opened(name, parent, provider_call_id, depth=1):
+        def opened(name, parent, provider_call_id, depth=1, how="spawn_agent", status="completed"):
             made = ToolCall(
                 run_id=run_id,
                 agent_id=parent,
                 message_id=asked,
                 seq=0,
                 provider_call_id=provider_call_id,
-                name="spawn_agent",
+                name=how,
                 arguments="{}",
                 status="running",
             )
@@ -157,7 +159,7 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
                 name=name,
                 tools=[],
                 depth=depth,
-                status="completed",
+                status=status,
                 parent_agent_id=parent,
                 tool_call_id=made.id,
             )
@@ -165,7 +167,9 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
             session.flush()
             return one.id
 
-        opened("Reviewer", lead, "koloni_proof_review_1")  # KOLONİ's own look
+        opened("Reviewer", lead, "koloni_proof_review_1", status="pending")  # KOLONİ's own look
+        opened("Tester", lead, "koloni_proof_test_1")  # a look that ended
+        opened("Earlier", lead, "c-e", how="message_agent")  # gone on with
         team_lead = opened("Team lead", lead, "c-t")
         opened("Helper", team_lead, "c-h", depth=2)  # a team lead's own
         opened("Writer", lead, "c-w")  # finished (all are: none holds the turn)
@@ -174,12 +178,14 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
     results = {c["provider_call_id"]: c["result"] for c in snap["tool_calls"]}
     assert results["x1"] == (
-        "error: Reviewer is at work for a step of the recipe (or is KOLONİ's own check): "
-        "the recipe decides when it ends - only the user's Stop of the team stops it"
+        "error: Reviewer is KOLONİ's - a step of a recipe or its own check, not one you opened: "
+        "the user's Stop of its team or of the check stops it"
     )
     assert results["x2"] == "error: Helper is not one you opened in this turn"
     assert results["x3"] == "error: Writer has finished"
     assert results["x4"] == "error: no agent named Nobody in this turn"
+    assert results["x5"] == "error: Tester has finished"
+    assert results["x6"] == "error: Earlier is not one you opened in this turn"
 
 
 def test_the_orchestrators_stop_agent_stops_its_own(make_client, wait_run, project_dir):
@@ -312,4 +318,16 @@ def test_a_stop_is_told_to_an_agent_as_the_users():
     assert (
         AgentRunner._where("Web", state)
         == "the Build recipe of Web is stopped (Stopped by the user)"
+    )
+
+
+def test_a_ready_rows_why_reaches_a_model_with_no_you():
+    from app.agent import AgentRunner
+    from app.teams import recipe_run
+
+    why = recipe_run.FINISHED_BY_YOU.format(at="Build it")
+    told = AgentRunner._where("Web", {"status": "ready", "why": why, "recipe": "Build"})
+    assert told == (
+        "the Build recipe of Web is ready (finished by the user at its Build it step: "
+        "what was found so far is left to the user)"
     )
