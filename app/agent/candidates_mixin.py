@@ -558,8 +558,8 @@ class CandidatesMixin:
                 moved = await asyncio.to_thread(copy.moved_since, seeded[0])
                 if not moved or await self._changed_nothing(copy):
                     return evidence_of([], [], {}, nothing=True)
-                changes = await asyncio.to_thread(
-                    self._changes_of, child.run_id, copy, seeded[0], moved
+                changes, measured, since, asked = await asyncio.to_thread(
+                    candidates_judged.changes_of, self, child, copy, seeded[0], moved
                 )
                 old = [path for path in moved if seeded[0].get(path) is not None]
                 runs = await self._tests_in(child, copy, moved, old, yes)
@@ -567,11 +567,9 @@ class CandidatesMixin:
                     one for one in runs if one["state"] == "failed" or one["why"] == TIMED_OUT
                 ]
                 start = await self._at_start(child, copy, moved, old, failed) if failed else {}
-                with self._factory() as session:
-                    measure = self._project(session, child.cid)
-                    command = measure.measure_command if measure else None
-                measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
-                return await asyncio.to_thread(evidence_of, changes, runs, start, False, measured)
+                return await asyncio.to_thread(
+                    evidence_of, changes, runs, start, False, measured, since, asked
+                )
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # (no evidence is no reason to lose the candidate's work)

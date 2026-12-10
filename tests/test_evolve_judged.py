@@ -946,3 +946,93 @@ def test_1_the_work_kept_carries_whether_koloni_noted_orders_in_what_the_judge_r
     state["scores"]["a1"] |= judged_row(60, [60, 60]) | {"asked": "r1", "noted": False}
     keep(state, "a1", "Coder")
     assert state["kept_best"]["build"]["noted"] is False
+
+
+# --- a round every candidate of which is flagged: the card says why, and what happens next -------
+
+FLAGGED_ON_SAID = (
+    "Every candidate that passed has a flag, and the Judge is shown only work with no flag: no "
+    "score this round; a next round starts from the work kept."
+)
+FLAGGED_LAST_SAID = (
+    "Every candidate that passed has a flag, and the Judge is shown only work with no flag: no "
+    "score this round, and no more rounds run."
+)
+
+
+def flagged_ev(flags=("changed how the tests run (conftest.py)",)) -> dict:
+    return {"tests": "none", "counts": {"new": 0}, "flags": list(flags), "nothing": False}
+
+
+@pytest.mark.parametrize(("flat", "on"), [(0, True), (1, False)])
+def test_the_sentence_of_a_round_all_flagged_follows_what_advance_decides(flat, on):
+    """Seen live (B): "one round only" said where a third round was opened, and "let the Judge be
+    asked" where it was on and had a model - its candidates were all flagged. The words come from
+    the step's own decision (`recipe_run.goes_again`), read again here after the pick."""
+    from app.teams.candidates import Candidate
+
+    state = evolve_state(80, most=3, scores={"a3": None, "a4": None})
+    state["kept_best"] = {"build": {"agent": "a2", "name": "Coder 2", **judged_row(70)}}
+    state["scores"]["a2"] = judged_row(70)
+    state["flat"] = {"build": flat}
+    cands = [Candidate(name, True, None, flagged_ev()) for name in ("Coder 3", "Coder 4")]
+    top = state["kept_best"]["build"]
+    said = candidates_pick._rounds_said(state, cands, True, True, top)
+    assert said == " " + (FLAGGED_ON_SAID if on else FLAGGED_LAST_SAID), said
+    assert ONE_ROUND not in said
+    keep(state, "a3", "Coder 3")  # (the word at the card: no score - the work kept stays)
+    assert recipe_run.goes_again(state, recipe_run.standing(state, state["picked"])) is on
+    # One with no flag among them: not this sentence (the Judge was shown it).
+    cands[1] = Candidate("Coder 4", True, None, flagged_ev(()))
+    assert "has a flag" not in candidates_pick._rounds_said(state, cands, True, True, top)
+
+
+def test_round_one_all_flagged_says_no_more_rounds_and_none_runs():
+    from app.teams.candidates import Candidate
+
+    state = evolve_state(80, most=3, scores={"a1": None, "a2": None})
+    cands = [Candidate(name, True, None, flagged_ev()) for name in ("Coder", "Coder 2")]
+    assert candidates_pick._rounds_said(state, cands, True, True, None) == " " + FLAGGED_LAST_SAID
+    keep(state, "a1", "Coder")  # (no work kept: the pick goes on, with no score)
+    assert not recipe_run.goes_again(state, recipe_run.standing(state, state["picked"]))
+    # (security review B3) What the Orchestrator is told as the step ends says the same reason,
+    # not "let the Judge be asked".
+    told = recipe_run.advance(state)
+    assert FLAGGED_LAST_SAID in told and ONE_ROUND not in told, told
+    assert "flagged" not in state  # (read: not said again)
+
+
+def test_rounds_all_flagged_say_the_true_reason_and_the_rounds_that_follow(
+    make, wait_run, project_dir
+):
+    """Through the runner, below Full auto: round 1 keeps Coder 2's work (the Judge's 70); in
+    rounds 2 and 3 every candidate writes conftest.py ("changed how the tests run") - the Judge is
+    shown none. Round 2's card says so and that a next round starts - and one does; round 3's says
+    no more rounds run (two in a row with nothing better) - and none does."""
+    steer = write("conftest.py", "# steers\n", id="cf")
+
+    def flagged_coder(word: str, n: int) -> list:
+        return [step(write("a.py", word, id=f"w{n}"), steer), text("built"), *FILL]
+
+    judge = Judge(scored({"y" * 10: 70}))
+    client = make(
+        {
+            **lead(3),
+            **coders("x" * 10, "y" * 10),
+            **{f"Coder {n}": flagged_coder(str(n) * 12, n) for n in range(3, 7)},
+        },
+        judge,
+    )
+    cid, run_id = go(client, project_dir, "auto_edit", drawn=rounds(most=3))
+    card = card_of(client, cid, 120)
+    answer(client, card, "Coder 2")
+    card = asked(until(client, cid, lambda s: asked(s) and "Coder 4" in asked(s)["question"], 120))
+    assert FLAGGED_ON_SAID in card["question"], card["question"]
+    assert ONE_ROUND not in card["question"] and "gave the round no score" not in card["question"]
+    answer(client, card, "Coder 3")
+    card = asked(until(client, cid, lambda s: asked(s) and "Coder 6" in asked(s)["question"], 120))
+    assert FLAGGED_LAST_SAID in card["question"], card["question"]  # (the third round came)
+    answer(client, card, "Coder 5")
+    snap = ready_and_take_in(client, cid, run_id, wait_run)
+    assert sum(a["name"].startswith("Coder") for a in snap["agents"]) == 6  # (no fourth round)
+    assert brought(project_dir) == "y" * 10 and len(judge.briefs) == 1

@@ -56,9 +56,10 @@ from typing import TYPE_CHECKING
 
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.agent.stronger_mixin import typed_of
+from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project
-from app.teams import candidates, candidates_judge, recipe_run
+from app.teams import candidates, candidates_judge, evolve, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
@@ -314,14 +315,23 @@ def _kept_files(runner: "AgentRunner", run_id: str, base: dict) -> list | None:
 
 
 def remember(runner: "AgentRunner", run_id: str, state: dict, here: list[str]) -> None:
-    """An Evolve step's base (`_files`): the recipe's copy as its candidates were seeded, kept at
-    each card of a round with no work kept yet - the first, or one after Ask for changes."""
+    """An Evolve step's base (`_files`, `changes_of`): the recipe's copy as its candidates were
+    seeded, kept at each card of a round with no work kept yet - the first, or one after Ask for
+    changes -, measured or the Judge's."""
     if not recipe_run.goes_round(state) or state.get("kept_best", {}).get(state["at"]):
         return
     seed = next((runner._seeded[one][1] for one in here if one in runner._seeded), None)
     bases = runner.__dict__.setdefault("_evolve_base", {}).setdefault(run_id, {})
-    if seed is not None and (bases.get(state["at"]) or {}).get("seed") is not seed:
-        bases[state["at"]] = {"seed": seed, "texts": _texts(runner, run_id, seed)}
+    if seed is None:  # (none known now: no stale one stands for it)
+        bases.pop(base_key(state), None)
+    elif (bases.get(base_key(state)) or {}).get("seed") is not seed:
+        bases[base_key(state)] = {"seed": seed, "texts": _texts(runner, run_id, seed)}
+
+
+def base_key(state: dict) -> tuple:
+    """Whose base it is: the part, and the row - by the first agent it opened (two teams of one
+    turn may run a part of the same id)."""
+    return state["at"], next(iter(state.get("agents") or ()), None)
 
 
 def _texts(runner: "AgentRunner", run_id: str, seed: dict) -> dict[str, bytes]:
@@ -351,6 +361,96 @@ def _texts(runner: "AgentRunner", run_id: str, seed: dict) -> dict[str, bytes]:
                 if hashlib.sha256(data).hexdigest() == digest:
                     texts[path] = data
     return texts
+
+
+def changes_of(
+    runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
+) -> tuple[list[Change], tuple[str, ...], list[Change] | None, frozenset[str] | None]:
+    """What `CandidatesMixin._evidence` reads of a candidate before its tests run: its change
+    since its seed (`seeded`, `moved`), the changed files its project's measure command names, and
+    - in an Evolve round after work was kept - its change since the step's start (`remember`; the
+    reader `_files` shows the Judge), the start its test files are old against
+    (`candidates._test_changed`). None for that: one round, the first, the step started again
+    (Ask for changes) or its start not known (a restart lets it go; a row from before it): every
+    test file there at the round's start is old, as ever. And what the conftest.py files over its
+    changed test files ask for (`_asked`). Blocking: in a thread."""
+    changes = runner._changes_of(child.run_id, copy, seeded, moved)
+    asked = _asked(copy, changes)
+    with runner._factory() as session:
+        measure = runner._project(session, child.cid)
+        command = measure.measure_command if measure else None
+    measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
+    held = runner._candidates_round(child)
+    state = held[0] if held else {"at": None}
+    base = runner.__dict__.get("_evolve_base", {}).get(child.run_id, {}).get(base_key(state))
+    if base is None or not state.get("kept_best", {}).get(state["at"]):
+        return changes, measured, None, asked
+    seed = base["seed"]
+    since = runner._changes_of(child.run_id, copy, seed, copy.moved_since(seed), base["texts"])
+    # (A test file the step began with that is gone - deleted, moved, renamed - since: its tests
+    # may live on under another name, which would read as the candidates' own: the round's start.)
+    if any(one.existed and one.gone and is_test(one.path) for one in since):
+        return changes, measured, None, asked
+    return changes, measured, since, asked
+
+
+def _asked(copy: copies.Copy, changes: list[Change]) -> frozenset[str] | None:
+    """`candidates.conftest_names` of the conftest.py files from each changed Python test file's
+    folder up to the project's root - each as the candidate's copy holds it and as it was at its
+    seed (`changes`' text then, where it changed). None: one not read (too big, not text, its
+    text then not known) - every name an added import binds is refused. Blocking."""
+    from app.agent.candidates_mixin import TEXT_READ  # (it imports this module)
+
+    then = {one.path: one for one in changes}
+    over = {
+        "/".join((*parts[:at], "conftest.py"))
+        for one in changes
+        if is_test(one.path) and one.path.casefold().endswith(".py")
+        for parts in [one.path.replace("\\", "/").split("/")[:-1]]
+        for at in range(len(parts) + 1)
+    }
+    if not over:  # (no Python test file changed: nothing an added import could bind)
+        return frozenset()
+    texts: list[str | None] = []
+    for path in sorted(over):
+        place = copy.here(path)
+        now = None
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            if place is not None and place.is_file() and place.stat().st_size <= TEXT_READ:
+                now = place.read_bytes().decode("utf-8")
+        changed = then.get(path)
+        if changed is None and place is not None and place.exists():
+            texts.append(now)  # (as it was at the seed: not changed since)
+        elif changed is not None:
+            texts += [now] if not changed.gone else []
+            texts += [changed.before] if changed.existed else []
+    return None if _plugin_named(copy, then) else candidates.conftest_names(texts)
+
+
+# A runner's config at the project's root that may load a plugin (`-p`) for every test.
+CONFIGS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml")
+CONFIGS += ("setup.cfg", "tox.ini")
+PLUGIN_OPTION = re.compile(r"(?:^|[\s\"'\[,=])-p(?:[\s=\"']|$)|(?:^|[\s\"'=])-p\w", re.M)
+
+
+def _plugin_named(copy: copies.Copy, then: dict[str, Change]) -> bool:
+    """Whether a runner config at the project's root names a plugin with -p (its fixtures reach
+    every test: `addopts = -p fix.parcels_fixtures`) - as the copy holds it, or as it was at the
+    seed; one not read (too big, not text, its text then not known) counts as naming one."""
+    from app.agent.candidates_mixin import TEXT_READ  # (it imports this module)
+
+    for name in CONFIGS:
+        place, changed = copy.here(name), then.get(name)
+        texts: list[str | None] = []
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            if place is not None and place.is_file():
+                big = place.stat().st_size > TEXT_READ
+                texts.append(None if big else place.read_bytes().decode("utf-8"))
+        if changed is not None and changed.existed:
+            texts.append(changed.before)
+        if any(one is None or PLUGIN_OPTION.search(one) for one in texts):
+            return True
+    return False
 
 
 def forget(runner: "AgentRunner", run_id: str) -> None:
@@ -560,7 +660,7 @@ def _scoring(runner: "AgentRunner", state: dict, found: tuple[str, ...]) -> tupl
     if not top:
         return None, None
     row = _base(state.get("scores", {}).get(top["agent"]) or {})
-    base = runner.__dict__.get("_evolve_base", {}).get(found[0], {}).get(state["at"])
+    base = runner.__dict__.get("_evolve_base", {}).get(found[0], {}).get(base_key(state))
     return (top["agent"], candidates.said(row.get("evidence"))), base
 
 

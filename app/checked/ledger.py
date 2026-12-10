@@ -1165,7 +1165,9 @@ def failed_line(one: Command) -> str:
 
 def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
     """One line of what an agent and the agents it opened did, counted from KOLONİ's record (no
-    model), so that its opener can tell what its report claims from what was done.
+    model), so that its opener can tell what its report claims from what was done. "wrote": each
+    file it wrote, and where not all of them stand, how many are kept (a candidate not picked:
+    none) - never "wrote 0" of work let go after.
     `seen`: its reads and web calls are on record (`handoff.counted_on`); where they are not, only
     what it is known to have done is said (no zero), and None where that is nothing.
     shortcut: `seen` is the agent's own model's; an agent under it on a CLI whose reads KOLONİ does
@@ -1181,21 +1183,23 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
     ).all()
     read = {argument(arguments, READS[name]) for name, arguments in calls if name in READS} - {None}
     web = sum(name in WEB for name, _arguments in calls)
-    changed = list(
-        dict.fromkeys(
-            path
-            for path in session.scalars(
-                select(FileChange.path)
-                .where(
-                    FileChange.run_id == run_id,
-                    FileChange.agent_id.in_(ids),
-                    FileChange.status.in_(KEPT),
-                )
-                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-            )
-            if not in_scratch(path)
+    # Written: what stands (kept: in the project, a copy, a branch), and what was written and let go
+    # after - undone, a candidate not picked, a copy turned down (its write succeeded); a change
+    # turned down on its card never was.
+    written = session.execute(
+        select(FileChange.path, FileChange.status.in_((*KEPT, "merged")))
+        .outerjoin(ToolCall, ToolCall.id == FileChange.tool_call_id)
+        .where(
+            FileChange.run_id == run_id,
+            FileChange.agent_id.in_(ids),
+            FileChange.status.not_in(NOT_WRITTEN)
+            | FileChange.status.in_(LET_GO) & (ToolCall.status == "succeeded"),
         )
-    )
+        .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+    ).all()
+    changed = list(dict.fromkeys(path for path, _ in written if not in_scratch(path)))
+    stands = {path for path, kept in written if kept}
+    kept = sum(path in stands for path in changed)
     commands = session.scalars(
         select(Command)
         .where(
@@ -1236,6 +1240,7 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         parts.append(
             f"wrote {len(changed)}"
             + (f" ({', '.join(map(_quoted, changed[:NAMED]))}{more})" if changed else "")
+            + ("" if kept == len(changed) else f", {kept or 'none'} kept")
         )
     if seen or commands:
         parts.append(
@@ -1274,6 +1279,8 @@ NO_CHANGE = (
 # A change row that never reached a file: still asked, turned down on its card, refused for a
 # conflict, a write that failed, one never made (a copy's left out is said by its `left_out`).
 NOT_WRITTEN = ("proposed", "rejected", "conflict", "failed", "discarded")
+# Of those, a change written in a copy and let go after: the copy turned down or thrown away.
+LET_GO = ("rejected", "discarded")
 # The calls a file change is on record by where no change row is: a CLI's write to a secret file,
 # or to one KOLONİ may not read, is noted only so (`AgentRunner._record_found`); diagram_image
 # writes its picture beside the diagram it names.
