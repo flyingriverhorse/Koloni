@@ -231,10 +231,11 @@ against a measure's.
   shown to the Judge and has no score. From round 2 on, **the work kept is read again in the same
   request**, as one more letter shuffled with the others, its change and KOLONİ's evidence line shown
   as theirs are; every letter's change is shown against the step's start (the recipe's copy as round 1
-  began), so the work kept and the round's work are read the same way. Nothing names it as the work
-  kept - no word, no round number, no place.
+  began - what a step before the Evolve changed is part of it), so the work kept and the round's work
+  are read the same way. Nothing names it as the work kept - no word, no round number, no place.
 - **What a score is.** A small model's reading of the diffs against your request, 0 to 100 - not a
-  test, not a measure, not a review: it cannot run the code, and a diff can still praise itself.
+  test, not a measure, not a review: it cannot run the code, and a diff can still praise itself or
+  run down the work beside it - a judge it persuades is persuaded in both orders.
   At Full auto it is asked twice (the second order backwards) and a candidate's score is **the lower
   of its two readings**; below Full auto once, a recommendation. The card says which ("The scores are
   the Judge's - … the lower of its two readings"), the scores strip and the card say "70 by the
@@ -244,7 +245,9 @@ against a measure's.
   number of an earlier request, keeps the work kept. Scores of two requests are never compared: a 72
   in round 1 and a 75 in round 2 mean nothing side by side. Where the work kept could not be shown
   whole (a file named alone, a cut), it keeps its earlier score, nothing of the round beats it, and
-  the pick is a card.
+  the card says so ("The Judge was not shown all of the work kept: it stays, whatever this round
+  scores"). Where its readings put no one of the round first (level scores, two orders that
+  disagree), its scores stand and the pick is a card: "The Judge's scores stand, not its order: …".
 - **Stopping.** The step stops once the work kept reaches its **Target** in every reading (at Full
   auto both; below it the one); with no target, at 100; after **two rounds in a row** in which nothing
   beat the work kept (a measured Evolve too, since 0.1.12); and never after more rounds than its own.
@@ -259,9 +262,13 @@ against a measure's.
 - **Cost.** At most two requests of the Judge's model a round - the work kept rides in them - so an
   Evolve of N rounds asks it 2 × N times at most, each in the turn's usage.
 - **Where the Judge gives no score** - the Judge role off, no model to ask, a limit reached, an answer
-  not read, a request that failed - the round has no score: the card says "Judge not asked: …" or
-  "Judge not counted: …", and Evolve runs no further round ("No measure command, and the Judge gave
-  the round no score: one round only - …"). Set a measure command for scores a test gives.
+  not read, a request that failed, the work changed after it was read, or the recipe's copy changed
+  under the round - the round has no score: the card says "Judge not asked: …" or "Judge not
+  counted: …" where it was due, and Evolve runs no further round ("No measure command, and the Judge
+  gave the round no score: one round only - …"); work kept from an earlier round goes on. Where none
+  passed with no flag, nothing was the Judge's to score: with work kept, the next round starts, as a
+  measured Evolve's does; with none, nothing goes in, as before. Set a measure command for scores a
+  test gives.
 
 ## It never starts by itself
 
