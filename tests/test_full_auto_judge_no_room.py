@@ -8,6 +8,7 @@ what asks at every level, a line it called risky earlier in the turn, one that r
 a model, no model to ask, the turn's token limit, an answer it gave that cannot be gone by - and Ask
 and Auto-edit. In a ☾ Away job such a line runs at night, as it does with the switch off."""
 
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -18,15 +19,30 @@ from app.db.away_models import Parked
 from app.db.judge_models import JudgeAllowed
 from app.db.models import Command, Message, Provider
 from app.judge import risk_judge
-from app.llm.limits import has_room
+from app.llm.limits import (
+    BY_SESSION,
+    CHAT,
+    FROM_RUNS,
+    PREMIUM,
+    Limits,
+    _as_of,
+    account,
+    has_room,
+)
+from app.llm.model_client import ModelUnavailable
+from app.llm.room import FRESH, of_session, out_of_room
 from app.shell.commands import harms
+from app.toolbox import advisor
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
+from tests.test_ask_advisor import ask
 from tests.test_away_park import call_result
 from tests.test_away_scenarios import ended, proposed_in, to_do
+from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
+from tests.test_claude_fresh_scenarios import SESSION, claude  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     _no_python_path,
     card,
@@ -39,6 +55,9 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
 from tests.test_full_auto_judge_list import MOVED, go_with
 from tests.test_full_auto_judge_night import GONE_WORDS, ONE, asked_of
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_spawn import step
+from tests.test_team import ADDRESS
+from tests.test_team import SECRET as KEY_OF_TESTS
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 # (the fixture's judge: "quick" on the provider "Fast", the Lead on another)
@@ -402,3 +421,163 @@ def test_a_jobs_line_runs_at_night_as_with_the_switch_off(judging, wait_run, pro
         with client.app.state.session_factory() as session:
             said_here = session.scalars(select(Message.content).where(Message.role == "koloni"))
             assert f"{NOT_ASKED}." in list(said_here)
+
+
+# --- what counts as no room: a fresh reading the provider itself reported, of the chosen model's
+# whole account (the security review of 10 Dec 2026) ----------------------------------------------
+
+NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+
+def window(name, used, resets=NOW + timedelta(hours=1), minutes=300, **more):
+    return {"name": name, "minutes": minutes, "used_percent": used, "resets_at": resets}
+
+
+def reading(*windows, at=NOW, **more):
+    return {"read_at": at, "source": FROM_RUNS, "windows": list(windows), **more}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"five_hour": {"used_percentage": 100, "resets_at": 4102444800}},  # (the review's forgery)
+        {"five_hour": {"used_percentage": 100, "resets_at": NOW.timestamp() + 5 * 3600 + 120}},
+        {"seven_day": {"used_percentage": 100, "resets_at": NOW.timestamp() + 7 * 86400 + 120}},
+        {"five_hour": {"used_percentage": 101, "resets_at": NOW.timestamp() + 60}},
+    ],
+)
+def test_a_status_line_reset_past_its_windows_length_is_refused(body):
+    with pytest.raises(ValueError):
+        of_session(body, NOW)
+
+
+def test_the_status_lines_window_never_switches_the_judge_off():
+    limits, claude = Limits(), Provider(id="c", name="Claude", kind="claude_cli")
+    full = {"five_hour": {"used_percentage": 100, "resets_at": time.time() + 3600}}
+    limits.from_session(of_session(full, datetime.now(UTC)))
+    shown = limits.last(claude)
+    assert shown["windows"][0]["used_percent"] == 100  # (shown as it was said)
+    assert not out_of_room(shown, datetime.now(UTC))
+    # (a run's own word of the same window is the provider's: it counts)
+    said = {"rateLimitType": "five_hour", "utilization": 1.0, "resetsAt": time.time() + 3000}
+    limits.said(account(claude), said)
+    assert out_of_room(limits.last(claude), datetime.now(UTC))
+
+
+def test_a_forged_status_line_window_gives_way_to_a_runs_reading():
+    # (the review: a run's 20 % did not unseat a forged 100 % that resets later - "an earlier
+    # window: over")
+    limits, claude = Limits(), Provider(id="c", name="Claude", kind="claude_cli")
+    later = time.time() + 5 * 3600
+    limits.from_session(
+        of_session({"five_hour": {"used_percentage": 100, "resets_at": later}}, datetime.now(UTC))
+    )
+    said = {"rateLimitType": "five_hour", "utilization": 0.2, "resetsAt": time.time() + 600}
+    limits.said(account(claude), said)
+    (five,) = limits.last(claude)["windows"]
+    assert (five["used_percent"], five.get(BY_SESSION)) == (20, None)
+
+
+def test_the_forged_post_is_refused_at_the_door(claude):
+    client, _answer_with, _asked = claude
+    forged = {"five_hour": {"used_percentage": 100, "resets_at": 4102444800}}
+    assert client.post(SESSION, json=forged, headers={"Origin": ""}).status_code == 422
+
+
+def test_a_plan_keys_quota_used_up_holds_only_while_fresh_and_a_good_answer_unsays_it():
+    limits = Limits()
+    key = Provider(id="k", name="Plan", kind="openai_compat", plan="coding")
+    limits.why(key, ModelUnavailable("model server returned 429: insufficient_quota"))
+    assert limits.last(key).get("used_up")
+    assert out_of_room(limits.last(key), datetime.now(UTC))
+    assert not out_of_room(limits.last(key), datetime.now(UTC) + FRESH + timedelta(seconds=1))
+    limits.api_said(account(key), {"x-ratelimit-limit-requests": "60"})
+    assert not limits.last(key).get("used_up")
+    assert not out_of_room(limits.last(key), datetime.now(UTC))
+
+
+@pytest.mark.parametrize(
+    "windows, out",
+    [
+        # (a model's own week full, the account's five hours at 10 %: not the judge's model's)
+        ([window("five_hour", 10), window("seven_day_opus", 100, minutes=10080)], False),
+        # (Copilot: premium full, chat requests left - or chat unlimited: which counter stops the
+        # judge's model is not told)
+        ([window(CHAT, 20, None, None), window(PREMIUM, 100, None, None)], False),
+        ([window(CHAT, 100, None, None), window(PREMIUM, 100, None, None)], True),
+        ([window("five_hour", 100)], True),
+        ([window(None, 100)], True),  # (Codex's)
+        ([window("weekly-models", 100, minutes=10080)], False),  # (agy's group: a model's)
+    ],
+)
+def test_only_a_window_of_the_whole_account_counts(windows, out):
+    assert out_of_room(reading(*windows), NOW) is out
+
+
+def test_a_window_that_has_reset_since_is_not_full():
+    stale = _as_of(reading(window(None, 100, NOW - timedelta(minutes=1))), NOW)
+    assert not out_of_room(stale, NOW)
+    # (one with no reset time holds only while fresh)
+    unknown = reading(window(None, 100, None), at=NOW - FRESH - timedelta(seconds=1))
+    assert not out_of_room(unknown, NOW)
+    assert out_of_room(reading(window(None, 100, None)), NOW)
+
+
+def test_a_full_window_that_has_reset_asks_the_judge(judging, wait_run, project_dir):
+    client, _lead, judge, executor = judging(
+        [cmd(LOOKED[0]), text("done")], [said("fine")], [Script([])]
+    )
+    limits = client.app.state.runner.providers.limits
+    with client.app.state.session_factory() as session:
+        fast = session.scalars(select(Provider).where(Provider.name == "Fast")).one()
+        gone = datetime.now(UTC) - timedelta(minutes=1)
+        limits._kept[account(fast)] = reading(window(None, 100, gone), at=gone)
+    _, cid, run_id = go(client, project_dir)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["judged"]["verdict"] == "fine" and len(judge.calls) == 1
+    assert executor.started[0][0] == LOOKED[0]
+
+
+@pytest.mark.parametrize("how", ["switched off", "closed to agents"])
+def test_a_stand_in_for_the_chosen_judge_model_never_switches_it_off(
+    judging, wait_run, project_dir, how
+):
+    # (the review: the user's Judge model on Big, Big not to be asked - the Fast tier's first
+    # stands in; its room is not the chosen model's: a card, as before)
+    client, _lead, judge, executor = judging([cmd(LOOKED[0]), text("left")], [], [])
+    big = client.post(
+        "/api/providers",
+        headers=OWN,
+        json={
+            "name": "Big",
+            "kind": "openai_compat",
+            "base_url": ADDRESS,
+            "api_key": KEY_OF_TESTS,
+            "for_agents": True,
+            "default_model": "deep",
+            "models": [{"name": "deep", "tier": "balanced"}],
+        },
+    ).json()
+    chosen = client.put(
+        "/api/judge", json={"provider_id": big["id"], "model_id": "deep"}, headers=OWN
+    )
+    assert chosen.status_code == 200, chosen.text
+    change = {"enabled": False} if how == "switched off" else {"for_agents": False}
+    assert client.patch(f"/api/providers/{big['id']}", json=change, headers=OWN).is_success
+    no_room(client)
+    _, cid, run_id = go(client, project_dir)
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
+    assert asked["danger"] == "KOLONİ's judge: it could not be asked: Fast has no room for it now"
+    assert executor.started == [] and judge.calls == [] and not unasked(asked["judged"])
+
+
+def test_the_advisor_tells_the_agent_no_reason_for_no_room(judging, wait_run, project_dir):
+    client, lead, quick, _ = judging([step(ask("a1")), text("went on")], [], [])
+    no_room(client)
+    _pid, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert tool_result(lead.calls[1], "a1") == advisor.NOT_NOW_PLAIN and quick.calls == []
+    assert "The advisor could not be asked this turn: Fast has no room for it now." in (
+        koloni_lines(client, cid)
+    )

@@ -447,14 +447,17 @@ What is not framed:
   cards as before. Its own "risky" is a card
   (Ask me, the default since 0.1.11) or, where you chose Refuse and go on, a refusal - an error, a slow answer, an unreadable one, no model to ask or the
   turn past its token limit is a card, never a run nor a refusal (it fails closed). Since 0.1.12 a judge
-  model with **no room** on its provider (its window or plan used up as KOLONİ read it, its money limit,
-  the month's budget) is the one exception, on your word: the command is done as with the judge's switch
-  off - one it would have looked at runs unlooked-at, in a job at night too; what asks at every level, the
-  list's own cards it would decide, a line it called risky that turn whose verdict was kept (a plain line,
-  its file hashed) and one that reads like orders stay cards. A provider whose room is only not known (its
-  last run failed) stays a card. Each such run is on its record and under Decided for you. An agent's own work spends the same
-  window, so a long turn can bring that about: a Judge model on another provider keeps the judge looking.
-  "No room" is KOLONİ's own reading of the provider, never a model's or a command's words. A refused agent is told a general reason, never the judge's sentence (it read your messages,
+  model with **no room** is the one exception, on your word: the command is done as with the judge's
+  switch off - one it would have looked at runs unlooked-at, in a job at night too; what asks at every
+  level, the list's own cards it would decide, a line it called risky that turn whose verdict was kept (a
+  plain line, its file hashed) and one that reads like orders stay cards. "No room" is a reading the
+  provider itself reported in its structured stream or API answer, fresh, of the whole account of the
+  Judge model you chose - or its money limit, or the month's budget; never the status line's reading (its
+  key is on the status line's command line, so a local program could send one; a reset further off than
+  its window is long is refused), never one model's own window, never a model standing in for the one you
+  chose, never a room only not known ([which](../use/permissions.md#full-autos-judge)). An agent's own
+  work spends the same window, so a long turn can bring it about: a Judge model on a provider your agents
+  do not use keeps the judge looking. Each such run is on its record and under Decided for you. A refused agent is told a general reason, never the judge's sentence (it read your messages,
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20
   in a turn, by any of its agents, the rest of the turn's risky commands are cards. A narrow **Always
   run** rule (`npm run build`) lets its very line by unjudged, at the project's root in a chat you watch -

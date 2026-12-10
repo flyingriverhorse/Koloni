@@ -1099,12 +1099,15 @@ class RiskJudgeMixin:
         read at each command); `UNASKED` where the model it would ask (`picked`) is measured out
         of room on its provider now (`_out_of_room`: KOLONİ's own reading of it, the month's
         budget, its money limit - never a word of a model's, a CLI's or a command's this turn);
-        None - not off. A room only not known (its last run failed), no model to ask, the turn
-        past its token limit, a model asked that gave no answer: none of these is "off" - its
-        card (`_risk_asked`)."""
+        None - not off. Only the model the user chose as Judge (Settings › Judge model) or, none
+        chosen, the Fast tier's first: one picked in place of a chosen model that cannot be asked
+        is never "off" by its room. A room only not known (its last run failed), no model to ask,
+        the turn past its token limit, a model asked that gave no answer: none of these is "off"
+        - its card (`_risk_asked`)."""
         if not app_settings(session).full_auto_judge:
             return ""
-        if picked is None:
+        chosen = judge_chosen(session)
+        if picked is None or chosen is not None and (picked[0].provider_id, picked[1]) != chosen:
             return None
         provider = session.get_one(Provider, picked[0].provider_id)
         return UNASKED.format(name=provider.name) if self._out_of_room(session, provider) else None

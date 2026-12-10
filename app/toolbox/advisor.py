@@ -30,6 +30,10 @@ ADVICE = (
     "what it may be missing."
 )
 NOT_NOW = "no advisor can be asked now: {why}"
+# ...where why is its provider's room or the turn's tokens: the agent is told no reason (it would
+# learn when Full auto's judge is off), the chat is (`NOT_ASKED_SAID`, a line no agent is given).
+NOT_NOW_PLAIN = "no advisor can be asked now"
+NOT_ASKED_SAID = "The advisor could not be asked this turn: {why}."
 NO_MODEL = (
     "no model answers with its tools off - choose an Advisor model in Settings › How agents "
     "work › More, or give a model a tier"

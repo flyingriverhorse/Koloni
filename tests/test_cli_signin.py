@@ -14,11 +14,12 @@ import pytest
 from app.agent import sandbox_denied
 from app.config import load_settings
 from app.db.models import Provider
-from app.llm.limits import CLI_HOMES, Limits, account, claude_turn, cli_home, of_session
+from app.llm.limits import CLI_HOMES, Limits, account, claude_turn, cli_home
 from app.llm.model_cli import ClaudeCliClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CodexSessionClient
 from app.llm.model_session import ClaudeSessionClient
 from app.llm.providers import Providers, check_options
+from app.llm.room import of_session
 from app.shell.commands import names_secret
 from app.workspace import Workspace, WorkspaceError
 from tests.test_chat_flow import text

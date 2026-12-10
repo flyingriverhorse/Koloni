@@ -5,6 +5,7 @@ At Full auto, after any turn but a night job's, the Orchestrator's word on them 
 import asyncio
 import logging
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import literal_column, select
@@ -27,8 +28,9 @@ from app.db.settings_models import app_settings
 from app.judge import injection
 from app.judge.masking import masked
 from app.llm import raw
-from app.llm.limits import at_limit, has_room
+from app.llm.limits import has_room
 from app.llm.providers import ask_once, mode_of
+from app.llm.room import out_of_room
 from app.memory import earlier
 from app.shapes.serialize import run_out
 from app.teams.roles import LEAD, find_role
@@ -431,16 +433,14 @@ class PoMixin:
         )
 
     def _out_of_room(self: "AgentRunner", session, provider: Provider) -> bool:
-        """Whether `provider` is known to have no room now - by KOLONİ's own measures alone: the
-        month's budget, its money limit, its last reading at its limit, used up or out of credits.
+        """Whether `provider` is known to have no room now, the strict word Full auto's judge is
+        switched off by: KOLONİ's month's budget, the provider's money limit, or what the provider
+        itself reported, fresh, of its whole account (`room.out_of_room`: never the status line's).
         Not where its room is only not known (`has_room`'s "its last run did not end well")."""
-        reading = self.providers.limits.last(provider)
         return bool(
             over_month(session)
             or past_its_limit(session, provider)
-            or at_limit(reading)
-            or reading.get("used_up")
-            or (reading.get("credits") or {}).get("has_credits") is False
+            or out_of_room(self.providers.limits.last(provider), datetime.now(UTC))
         )
 
     async def _asked_once(
