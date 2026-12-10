@@ -661,6 +661,18 @@ test('three talks round two agents one under the other: each count on its own li
       .map(b => `${a.name} over ${b.name}`),
   )
   expect(over).toEqual([])
+  // The talk between the two: a bracket round their right, its count clear of both cards (and of the left side's lines).
+  const talkBox = (await chips.filter({ has: page.locator('.edge-talk-dot') }).boundingBox())!
+  for (const id of ['c1', 'r1']) {
+    const card = (await page.locator(`.react-flow__node[data-id="agent:${id}"]`).boundingBox())!
+    const meets =
+      talkBox.x < card.x + card.width &&
+      card.x < talkBox.x + talkBox.width &&
+      talkBox.y < card.y + card.height &&
+      card.y < talkBox.y + talkBox.height
+    expect(meets, id).toBe(false)
+    expect(talkBox.x, id).toBeGreaterThan(card.x + card.width)
+  }
   // Whose is it: each names both ends; a hover marks its line and its two cards, the rest fades.
   const theirs = chips.filter({ has: page.locator('.edge-talk-dot') })
   await expect(theirs).toHaveAttribute('aria-label', /^(Coder and Reviewer|Reviewer and Coder) talked: 2 messages/)

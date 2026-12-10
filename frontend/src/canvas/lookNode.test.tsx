@@ -149,6 +149,14 @@ describe('the look before a pick on the canvas', () => {
     })
   })
 
+  test('its candidate not drawn: no node, and its agents stay drawn - a Reviewer at work is never nowhere', () => {
+    const graph = deriveGraph(
+      scene({ look_rounds: [look({ agent: 'gone', name: 'Coder 9', by: ['rv1'] })] }, LOOKERS[0]),
+    )
+    expect(graph.nodes.filter(n => n.kind === 'look')).toEqual([])
+    expect(ids(graph)).toContain('agent:rv1')
+  })
+
   test('while it looks: its agent known by KOLONİ’s own call, before the record names it', () => {
     const at = reviewer('rv1', 'c3', 'Reviewer', 'running')
     const state = scene({ look_rounds: [look({ agent: 'c3', verdict: null, why: 'the look did not end' })] }, at)

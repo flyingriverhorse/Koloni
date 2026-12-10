@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
-import { type ChipLine, ChipBoard, chipPlaces, cornersOf, outerSpot, type Pt } from './chipPlaces'
+import { Position } from '@xyflow/react'
+import { type ChipLine, ChipBoard, chipPlaces, outerSpot, type Pt, pointsOf } from './chipPlaces'
+import { lanePath } from './edges'
 
 /** How far a point is from a line through its corners. */
 function off(points: Pt[], p: Pt): number {
@@ -63,14 +65,14 @@ describe('where the 💬 counts sit', () => {
     expect(chipPlaces(outer)).toEqual(Object.fromEntries(outer.map(one => [one.id, one.at])))
   })
 
-  test('a path as edges.tsx writes it: its corners', () => {
-    expect(cornersOf('M1774,767L1797,767Q 1802,767 1802,772L1802 956')).toEqual([
-      { x: 1774, y: 767 },
-      { x: 1797, y: 767 },
-      { x: 1802, y: 767 },
-      { x: 1802, y: 772 },
-      { x: 1802, y: 956 },
-    ])
+  test('a path as edges.tsx writes it: points on the line drawn - a curve read along it, never its controls', () => {
+    const points = pointsOf('M1774,767L1797,767Q 1802,767 1802,772L1802 956')
+    expect(points[0]).toEqual({ x: 1774, y: 767 })
+    expect(points.at(-1)).toEqual({ x: 1802, y: 956 })
+    expect(points).not.toContainEqual({ x: 1802, y: 767 }) // (the corner's control point)
+    // A frame's arc (`arcPath`, a C curve out and back): every point within the curve's hull, none on its far controls.
+    const arc = pointsOf('M 100 200 C 140 200, 140 120, 100 120 L 40 120')
+    expect(Math.max(...arc.map(p => p.x))).toBeLessThan(140)
   })
 
   test('the board: a line put on is placed with the rest, and told; taken off, gone', () => {
@@ -87,4 +89,69 @@ describe('where the 💬 counts sit', () => {
     board.drop('b')
     expect(board.at('b')).toBeUndefined()
   })
+})
+
+// The same scene, drawn as edges.tsx draws it now (the owner's, 10 Dec): the Orchestrator's two lines into the cards' left
+// sides; the talk between the two, one under the other, a bracket round their right side.
+type Rect = { x: number; y: number; width: number; height: number }
+const CARDS: Rect[] = [
+  { x: 1389, y: 698, width: 385, height: 140 }, // Orchestrator
+  { x: 1896, y: 698, width: 385, height: 140 }, // Coder
+  { x: 1896, y: 887, width: 385, height: 140 }, // Reviewer
+]
+const { Right, Left } = Position
+const drawn = [
+  { id: 'agent:o>agent:c', ends: [1774, 767, Right, 1896, 767, Left] },
+  { id: 'agent:o>agent:r', ends: [1774, 767, Right, 1896, 956, Left] },
+  { id: 'talk:agent:c>agent:r', ends: [2281, 767, Right, 2281, 956, Right] },
+] as const
+const lineOf = ({
+  id,
+  ends: [sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition],
+}: (typeof drawn)[number]) => {
+  const [path, x, y] = lanePath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition }, { messages: 2 })
+  const points = pointsOf(path)
+  return { id, points, at: outerSpot(points) ?? { x, y }, width: id.startsWith('talk') ? 56 : 44, height: 24 }
+}
+/** How long two straight legs run on each other (along one x, or one y). */
+function onEach(a: [Pt, Pt], b: [Pt, Pt]): number {
+  const flat = (one: [Pt, Pt], k: 'x' | 'y') => Math.abs(one[0][k] - one[1][k]) < 0.5
+  for (const [k, o] of [
+    ['x', 'y'],
+    ['y', 'x'],
+  ] as const)
+    if (flat(a, k) && flat(b, k) && Math.abs(a[0][k] - b[0][k]) < 2) {
+      const [lo, hi] = [
+        Math.max(Math.min(a[0][o], a[1][o]), Math.min(b[0][o], b[1][o])),
+        Math.min(Math.max(a[0][o], a[1][o]), Math.max(b[0][o], b[1][o])),
+      ]
+      return Math.max(0, hi - lo)
+    }
+  return 0
+}
+const legs = (points: Pt[]) => points.slice(1).map((p, at) => [points[at], p] as [Pt, Pt])
+
+test('two one under the other that talked: a bracket on their right, on no line of their opener, its count clear of every card and count', () => {
+  const lines = drawn.map(lineOf)
+  const talk = lines.find(one => one.id.startsWith('talk'))!
+  for (const opener of lines.filter(one => one !== talk))
+    for (const a of legs(talk.points)) for (const b of legs(opener.points)) expect(onEach(a, b), opener.id).toBe(0)
+  // The bracket: right of both cards, as far out as a frame's arc goes.
+  expect(Math.min(...talk.points.map(p => p.x))).toBeGreaterThanOrEqual(2281)
+  // Its count in the middle of that leg, a few px clear of both cards.
+  expect(Math.abs(talk.at.x - 2321)).toBeLessThan(1)
+  expect(Math.abs(talk.at.y - 861.5)).toBeLessThan(2)
+  const places = chipPlaces(lines)
+  const boxes = lines.map(one => ({ ...places[one.id], width: one.width, height: one.height }))
+  const inside = (b: (typeof boxes)[number], c: Rect) =>
+    b.x + b.width / 2 > c.x &&
+    b.x - b.width / 2 < c.x + c.width &&
+    b.y + b.height / 2 > c.y &&
+    b.y - b.height / 2 < c.y + c.height
+  for (const [i, b] of boxes.entries()) {
+    // (The talk's count: clear of every card. The Orchestrator's sit where React Flow puts them, by its bend.)
+    if (lines[i] === talk) expect(CARDS.filter(c => inside(b, c))).toEqual([])
+    for (const other of boxes.slice(i + 1))
+      expect(inside(b, { ...other, x: other.x - other.width / 2, y: other.y - other.height / 2 })).toBe(false)
+  }
 })

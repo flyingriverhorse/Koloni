@@ -12,12 +12,34 @@ export type ChipLine = { id: string; points: Pt[]; at: Pt; width: number; height
 const GAP = 4
 const STEP = 4
 
-/** A path's corners as `edges.tsx` writes it (M, L, Q, C): every point it names, in order - a curve's controls too. */
-export function cornersOf(path: string): Pt[] {
-  const n = [...path.matchAll(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g)].map(Number)
+/** How many points a curve is read at. */
+const CURVE = 8
+
+/**
+ * A path as `edges.tsx` and React Flow write it (M, L, Q, C), as points on it: its corners, and each curve read at a few
+ * points along it - never its control points, which lie off the line drawn.
+ */
+export function pointsOf(path: string): Pt[] {
   const points: Pt[] = []
-  for (let at = 0; at + 1 < n.length; at += 2) points.push({ x: n[at], y: n[at + 1] })
+  for (const [, op, rest] of path.matchAll(/([MLQC])([^MLQC]*)/g)) {
+    const n = [...rest.matchAll(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g)].map(Number)
+    const given = Array.from({ length: Math.floor(n.length / 2) }, (_, at) => ({ x: n[2 * at], y: n[2 * at + 1] }))
+    const from = points[points.length - 1]
+    if ((op === 'Q' || op === 'C') && from) points.push(...curve([from, ...given]))
+    else points.push(...given)
+  }
   return points
+}
+
+/** A Bézier curve through its control points (the first its start), read at `CURVE` points after its start. */
+function curve(controls: Pt[]): Pt[] {
+  return Array.from({ length: CURVE }, (_, at) => {
+    const t = (at + 1) / CURVE
+    let row = controls
+    while (row.length > 1)
+      row = row.slice(1).map((p, i) => ({ x: row[i].x + (p.x - row[i].x) * t, y: row[i].y + (p.y - row[i].y) * t }))
+    return row[0]
+  })
 }
 
 /**

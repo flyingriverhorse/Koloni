@@ -69,7 +69,7 @@ function lookNode(state: ConvState, run: Run, row: Row, look: Look, nodes: Graph
   const frame = `team:${run.id}:${row.team_id}`
   const from = `agent:${look.agent}`
   const anchor = nodes.find(n => n.id === from)
-  if (!anchor) return by.map(a => `agent:${a.id}`)
+  if (!anchor) return [] // (its candidate not drawn: its agents stay drawn, as before - a Reviewer at work is somewhere)
   // (By its frame and its candidate - one look a candidate: the same across reloads, so a card dragged stays with it.)
   const id = `look:${frame}:${look.agent}`
   const data = lookData(look, by, run.status === 'running')

@@ -922,7 +922,8 @@ export function CanvasView({
    * A line between two of no frame (`insideLine`). B-133: talk is its bubble too (count, pair colour, who, a click) - not
    * "2 messages" -, and so is the Orchestrator's with a sub-agent it opened, on their spawn line (not one already moved
    * onto a folded frame: React Flow's curve, as before). The user's option A (21 Nov): two cards one over the other in a column - a member under its discussion
-   * or room, an agent and the one whose file it waits for - are joined round their right, on one line down that side,
+   * or room, an agent and the one whose file it waits for, two agents that talked (10 Dec, its 💬 in the middle of that
+   * side) - are joined round their right, on one line down that side,
    * into the far one's side dot: before, the line left the right dot and doubled back behind both cards. (`waits:` by its
    * id: a night's job to its report waits too.)
    * shortcut: a member or a holder in another column keeps React Flow's curve, which can loop back; route it if that is seen.
@@ -935,10 +936,11 @@ export function CanvasView({
    */
   const looseLine = (e: GraphEdge, s: Rect, t: Rect, data: LineData): Partial<Edge> => {
     const fromFrame = byId.get(e.source)?.kind === 'team'
-    if (e.messages && (e.talk || !fromFrame)) return { type: 'lane', data }
-    // (Not a line moved onto a frame: the frame spans the column of any agent under it, so it would seem stacked.)
+    // (Not a line moved onto a frame: the frame spans the column of any agent under it, so it would seem stacked. Talk with
+    // its 💬 too - the owner's, 10 Dec: their left sides are their opener's lines', and it ran on them.)
     if ((e.talk || e.id.startsWith('waits:')) && !fromFrame && stacked(s, t))
       return { type: 'lane', targetHandle: 'side-in', data }
+    if (e.messages && (e.talk || !fromFrame)) return { type: 'lane', data }
     return {}
   }
   /** A line inside one frame, or between two of none; any other line not drawn by `edges.tsx` is React Flow's. */
@@ -1292,7 +1294,7 @@ export function CanvasView({
                 if (!userMoved.current && !centre.current) requestAnimationFrame(fit)
               }}
               onNodesChange={onNodesChange}
-              onEdgeMouseEnter={(_, edge) => setHover(edge.id)}
+              onEdgeMouseEnter={(_, edge) => edge.data?.messages && setHover(edge.id)}
               onEdgeMouseLeave={() => setHover(null)}
               onNodeClick={(_, node) => {
                 const source = graph.nodes.find(n => n.id === node.id)

@@ -1,7 +1,7 @@
 import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps, Position, getSmoothStepPath } from '@xyflow/react'
-import { useContext, useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
-import { cornersOf, outerSpot, type Pt } from './chipPlaces'
-import { arcPath, bendOf } from './layout'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { outerSpot, type Pt, pointsOf } from './chipPlaces'
+import { ARC_HOOK, arcPath, bendOf } from './layout'
 import { NodeActions } from './toggleGroup'
 
 /** What the canvas hands a line of a team's frame (K-canvas-dili). */
@@ -50,17 +50,25 @@ function talkName(data: LineData): string {
 const alone = () => () => {}
 
 /**
- * Where a count sits: on the canvas's board (`chipPlaces`) with every other count of it, none over another - its line put
- * on as it is drawn, taken off when gone -; with no board, where it would sit (`at`).
+ * Where a count sits: on the canvas's board (`chipPlaces`) with every other count of it, moved off another where its line
+ * has room - its line put on as it is drawn, taken off when gone -; with no board, where it would sit (`at`). Its size is
+ * what it measures once drawn (`guess` before that; a transform does not change it): placing it does not change its size,
+ * so it is measured again only where its words change.
  */
-function useChipAt(id: string, points: Pt[] | undefined, at: Pt, width: number): Pt {
+function useChipAt(id: string, points: Pt[] | undefined, at: Pt, guess: number) {
   const { chips } = useContext(NodeActions)
-  const line = points ? JSON.stringify({ id, points, at, width, height: 24 }) : ''
+  const ref = useRef<HTMLButtonElement>(null)
+  const [size, setSize] = useState({ width: guess, height: 24 })
+  useLayoutEffect(() => {
+    const [width, height] = [ref.current?.offsetWidth ?? 0, ref.current?.offsetHeight ?? 0]
+    if (width && (width !== size.width || height !== size.height)) setSize({ width, height })
+  })
+  const line = points ? JSON.stringify({ id, points, at, ...size }) : ''
   useLayoutEffect(() => {
     if (chips && line) chips.put(JSON.parse(line))
   }, [chips, line])
   useEffect(() => () => chips?.drop(id), [chips, id])
-  return useSyncExternalStore(chips?.subscribe ?? alone, () => chips?.at(id)) ?? at
+  return { at: useSyncExternalStore(chips?.subscribe ?? alone, () => chips?.at(id)) ?? at, ref }
 }
 
 /**
@@ -84,11 +92,12 @@ function TalkLabel({
   words?: boolean
 }) {
   const { showTalk, hoverTalk } = useContext(NodeActions)
-  const at = useChipAt(id, points, { x, y }, (words ? 100 : 44) + (data.colour ? 12 : 0))
+  const { at, ref } = useChipAt(id, points, { x, y }, (words ? 100 : 44) + (data.colour ? 12 : 0))
   const mark = (on: boolean) => () => hoverTalk?.(on ? id : null)
   return (
     <EdgeLabelRenderer>
       <button
+        ref={ref}
         type="button"
         className={`edge-talk nodrag nopan${data.faded ? ' edge-faded' : ''}`}
         // (The words stay in the text colour: the pair's colour is on the border and the dot, never text to read.)
@@ -132,10 +141,33 @@ export function LaneEdge({
   style,
   data,
 }: EdgeProps<Line>) {
+  const [path, x, y] = lanePath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }, data)
+  // (Its count on its own side where it goes round outside both its ends - not in the gap it starts and ends in.)
+  const corners = pointsOf(path)
+  const spot = outerSpot(corners) ?? { x, y }
+  return (
+    <>
+      <BaseEdge id={id} path={path} {...arrowOf(markerEnd, data)} style={style} />
+      {data?.messages && <TalkLabel id={id} data={data} x={spot.x} y={spot.y} points={corners} />}
+      {data?.findings !== undefined && <FindingsLabel data={data} x={x} y={y} />}
+    </>
+  )
+}
+
+type Ends = Pick<EdgeProps<Line>, 'sourceX' | 'sourceY' | 'targetX' | 'targetY' | 'sourcePosition' | 'targetPosition'>
+
+/**
+ * A lane's path, and where React Flow would label it. Out of one card's right and into another's right side - two one over
+ * the other joined round their right (`looseLine`) -, with talk on it: a bracket as far out as a frame's arc goes
+ * (`ARC_HOOK`), its count clear of both cards in the middle of its leg.
+ */
+export function lanePath(ends: Ends, data?: LineData): [string, number, number] {
+  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = ends
   // (From a frame's door, on its left edge: inward.)
   const from = sourcePosition === Position.Left ? Position.Right : sourcePosition
   const across = from === Position.Right && targetPosition === Position.Left
   const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
+  const bracket = from === Position.Right && targetPosition === Position.Right && !!data?.messages
   const [path, x, y] = getSmoothStepPath({
     sourceX,
     sourceY,
@@ -148,17 +180,9 @@ export function LaneEdge({
     // (React Flow's 20 px stubs, longer than half the gap between two one over the other - a round's line and the cards 14 px
     // under it -, stepped back behind both: the bend half way, as `laneLegs` has it.)
     ...(upDown && { offset: Math.min(20, Math.abs(targetY - sourceY) / 2) }),
+    ...(bracket && { offset: ARC_HOOK }),
   })
-  // (Its count on its own side where it goes round outside both its ends - not in the gap it starts and ends in.)
-  const corners = cornersOf(path)
-  const spot = outerSpot(corners) ?? { x, y }
-  return (
-    <>
-      <BaseEdge id={id} path={path} {...arrowOf(markerEnd, data)} style={style} />
-      {data?.messages && <TalkLabel id={id} data={data} x={spot.x} y={spot.y} points={corners} />}
-      {data?.findings !== undefined && <FindingsLabel data={data} x={x} y={y} />}
-    </>
-  )
+  return [path, x, y]
 }
 
 /** Where a line's arrow goes: at its end, or - drawn from the end it goes to (`turned`) - at its start. */
@@ -204,7 +228,7 @@ export function ArcEdge({
   return (
     <>
       <BaseEdge id={id} path={path} {...arrowOf(markerEnd, data)} style={style} />
-      {data?.messages && <TalkLabel id={id} data={data} x={mid} y={band} points={cornersOf(path)} words />}
+      {data?.messages && <TalkLabel id={id} data={data} x={mid} y={band} points={pointsOf(path)} words />}
       {data?.findings !== undefined && <FindingsLabel data={data} x={mid} y={band} back />}
     </>
   )
