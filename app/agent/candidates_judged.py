@@ -223,6 +223,8 @@ async def _verdict(
         )
         for agent, line in shown
     ]
+    # shortcut: the brief is not fitted to the model's window - at most `longest(n)` characters
+    # (~145k for 5); pass `chars` from the model's window if a small model is seen to cut it.
     seed = secrets.randbelow(2**31)  # (one a round: the second order is the first backwards)
     readings: list[Judged] = []
     for reverse in (False, True) if full else (False,):
