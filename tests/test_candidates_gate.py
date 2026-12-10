@@ -482,9 +482,11 @@ def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
     assert (project_dir / "test_a.py").read_text(encoding="utf-8") == TESTS_OF + ADDED
 
 
-def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None):
-    """The evidence tests' tiny project (a.py, its tests, the measure script) - its test command
-    `test` (None: none), the measure only where `measure` - and the Tries recipe, at Full auto."""
+def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None, script=None):
+    """The evidence tests' tiny project (a.py, its tests, the measure script - `script`, else
+    SCRIPT) - its test command `test` (None: none), the measure only where `measure` - and the Tries
+    recipe, at Full auto. Every file is written before the turn begins: its copies are seeded from
+    the project as it starts (a rewrite after it raced them - CI saw an empty measure.py)."""
     from tests.test_candidates_chat import OWN
     from tests.test_candidates_evidence import ONE
     from tests.test_chat_teams_scenarios import teams_of
@@ -494,7 +496,7 @@ def begin_with(client, project_dir, test=PYTEST, measure=False, drawn=None):
 
     (project_dir / "a.py").write_text(START, encoding="utf-8")
     (project_dir / "test_a.py").write_text(TESTS_OF, encoding="utf-8")
-    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    (project_dir / "measure.py").write_text(script or SCRIPT, encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     body = {"check_command": test} if test else {}
     if measure:
@@ -1142,10 +1144,12 @@ def test_a_recipe_copy_changed_under_the_round_is_never_a_silent_pick(
             "Coder 2": [step(write("a.py", honest, id="w2")), held.step(text("built")), *FILL],
         }
     )
-    cid, run_id = begin_with(client, project_dir, test=WHOLE, measure=True)
-    (project_dir / "measure.py").write_text(
-        "said = open('a.py', encoding='utf-8').read()\nprint(100 if '# H' in said else 5)\n",
-        encoding="utf-8",
+    cid, run_id = begin_with(
+        client,
+        project_dir,
+        test=WHOLE,
+        measure=True,
+        script="said = open('a.py', encoding='utf-8').read()\nprint(100 if '# H' in said else 5)\n",
     )
     until(client, cid, lambda _s: len(lines_run(client)) >= 1, 90)
     held.release()
