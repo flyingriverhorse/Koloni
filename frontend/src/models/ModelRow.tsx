@@ -12,6 +12,7 @@ import {
   type Tier,
 } from '../api/types'
 import { type LoadFacts, sourceOf, useModelFacts } from './levels'
+import { shortName } from './modelName'
 import { InputIcons, inputsLine, MarkInputs, withMarks } from './inputs'
 import { type ContextTier, isCli } from './ModelsPage'
 import { NOT_ON_PLAN, type Routing, type RoutingChoice, ROUTING_WHY, routingChoices, routingOf } from './routing'
@@ -82,16 +83,6 @@ function levels(efforts: Effort[] | null | undefined): string | null {
   return low === high ? low : `${low}–${high}`
 }
 
-/** Switched off, and why where KOLONİ did it (B-396). */
-function Off({ why }: { why?: string | null }) {
-  return (
-    <>
-      <span className="tag">off</span>
-      {why && <span className="muted">{why}</span>}
-    </>
-  )
-}
-
 /** One model of the guide: its name and tier as you set them and what is known of it; unfolded, each fact with
  *  its source, its note for agents and what it was used for. */
 export function ModelRow({
@@ -158,11 +149,16 @@ export function ModelRow({
           {open ? <CaretDown size={12} /> : <CaretRight size={12} />}
         </button>
         {avail !== undefined && <span className="model-mark">{avail && <Mark {...avail} />}</span>}
-        <span className="mono model-name-text">{name}</span>
+        {/* (whole up to 40 characters, then cut in the middle: never a letter a line beside a long reason) */}
+        <span className="mono model-name-text" title={name}>
+          {shortName(name)}
+        </span>
         <InputIcons facts={withMarks(facts, row.inputs)} />
         {(avail?.retired || facts?.deprecated) && <span className="tag">being retired</span>}
-        {!on && <Off why={row.off_why} />}
+        {/* Switched off (B-396) - and why, where KOLONİ did it, on a line of its own under the name. */}
+        {!on && <span className="tag">off</span>}
       </span>
+      {!on && row.off_why && <span className="muted model-off-why">{row.off_why}</span>}
     </td>
   )
 

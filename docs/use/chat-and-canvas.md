@@ -131,6 +131,12 @@ unread and how many things wait for you.
   every task of a story is done, **Story done? - "…"** (**Close the story** / **Add a task**). Above the
   message box, **N wait** lists the chat's queue - the task at work, those waiting with **Remove** - and
   "+ your message goes first when you send one".
+- A link in an answer to a file of the project - Created `[sales-review.pptx](reports/sales-review.pptx)`, a
+  path from the project's folder or one under it written in full - opens the
+  [Workspace](workspace.md#show-in-folder) on that file, where **Show in folder** (and, for a document,
+  **Open**) take it further; a click or Enter. One KOLONİ cannot find in the project turns into its plain text.
+  A path elsewhere on your machine, or one whose `..` leads out of the project, is plain text and never a
+  link; a web address opens in a tab of its own, as before.
 - While a turn runs with agents at work, a plan of the Orchestrator's or something that waits for you,
   one line over the chat says so: "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD". A
   click opens **At work in this turn**, each agent with **Stop** and **Message**. See

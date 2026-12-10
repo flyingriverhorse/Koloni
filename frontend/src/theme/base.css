@@ -1548,6 +1548,55 @@ a.view-run {
   font-size: var(--text-meta);
 }
 
+/* Show in folder and Open (0.1.12): over a file opened, under one that is not text, and at a file row's end - there
+   seen as the row is hovered, chosen or has the focus. */
+.file-buttons {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.tree-row .file-buttons {
+  visibility: hidden;
+}
+
+.tree-row:hover .file-buttons,
+.tree-row:focus-within .file-buttons,
+.tree-row[aria-selected='true'] .file-buttons {
+  visibility: visible;
+}
+
+.tree-row .file-buttons .icon-btn {
+  width: 20px;
+  height: 20px;
+}
+
+.view-empty .file-buttons {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* Why it was refused: whole over and under the file opened; on a row, cut short, whole in its tooltip. */
+.file-buttons-said {
+  color: var(--del);
+  font-size: var(--text-meta);
+}
+
+.view-where .file-buttons {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.tree-row .file-buttons-said {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* A state as a mark, in its tag's colour (the words are the row's name and on hover). */
 .tree-mark-warn {
   color: var(--warn);

@@ -186,6 +186,19 @@ def no_search_is_waited_for(monkeypatch):
     monkeypatch.setattr(web, "_ddg_waits_until", 0.0)
 
 
+@pytest.fixture(autouse=True)
+def no_file_manager_or_program_is_started(monkeypatch):
+    """Show in folder and Open (`app.workspace.opening`) never really start Explorer or a
+    program in a test: a test that wants them stands them in."""
+    from app.workspace import opening
+
+    def refused(*args, **kwargs):
+        raise AssertionError("a test reached app.workspace.opening without standing it in")
+
+    monkeypatch.setattr(opening, "popen", refused)
+    monkeypatch.setattr(opening, "startfile", refused)
+
+
 # Slice 48 has the Lead hand code to sub-agents in a new conversation. In these modules the
 # Lead's own writes are incidental to what is tested, and come through helpers that cannot
 # take the setting without changing what the tests read: there a new conversation starts

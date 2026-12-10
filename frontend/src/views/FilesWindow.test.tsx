@@ -1334,3 +1334,108 @@ test('K-39-betik: Always run in this chat that could not be saved says so, over 
   await userEvent.click(screen.getByRole('button', { name: 'Always run in this chat' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/^It could not be saved\. Try again\.$/)
 })
+
+// --- Show in folder and Open (0.1.12) -------------------------------------------------------------
+
+const posted = (address: string) =>
+  vi
+    .mocked(fetch)
+    .mock.calls.filter(([url, init]) => url === address && init?.method === 'POST')
+    .map(([, init]) => JSON.parse(String(init?.body)))
+
+test('a file not text keeps its sentence, with Show in folder and Open under it; over it and on its row too - each posts its path', async () => {
+  disk[''].push(entry('deck.pptx'))
+  texts['deck.pptx'] = { binary: true }
+  panel({}, 'deck.pptx')
+  const empty = (await screen.findByText('Not text: there is no code to show.')).closest('.view-empty') as HTMLElement
+  // under the sentence, in words
+  const show = within(empty).getByRole('button', { name: 'Show deck.pptx in its folder' })
+  expect(show).toHaveTextContent('Show in folder')
+  const open = within(empty).getByRole('button', { name: 'Open deck.pptx with its program' })
+  expect(open).toHaveTextContent('Open')
+  // over the file, and at its row's end
+  const row = within(treeOf()).getByRole('treeitem', { name: 'deck.pptx' })
+  expect(within(row).getByRole('button', { name: 'Show deck.pptx in its folder' })).toBeInTheDocument()
+  expect(within(row).getByRole('button', { name: 'Open deck.pptx with its program' })).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: 'Show deck.pptx in its folder' })).toHaveLength(3)
+  await userEvent.click(show)
+  await userEvent.click(open)
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'deck.pptx' }])
+  expect(posted('/api/projects/p/open-file')).toEqual([{ path: 'deck.pptx' }])
+})
+
+test('Open is offered for a PDF, an Office file or a picture only - in any case; anything else has Show in folder alone', async () => {
+  const names = [
+    'Report.PDF',
+    'deck.pptx',
+    'chart.png',
+    'notes.md',
+    'data.csv',
+    'page.xml',
+    'sheet.ods',
+    'log.txt',
+    'run.bat',
+    'tool.exe',
+    'page.html',
+    'icon.svg',
+    'deck.pptm',
+    'Makefile',
+  ]
+  disk[''].push(...names.map(name => entry(name)))
+  panel()
+  await within(treeOf()).findByRole('treeitem', { name: 'run.bat' })
+  const offered = names.filter(name => {
+    const row = within(treeOf()).getByRole('treeitem', { name })
+    expect(within(row).getByRole('button', { name: `Show ${name} in its folder` })).toBeInTheDocument()
+    return within(row).queryByRole('button', { name: `Open ${name} with its program` }) !== null
+  })
+  expect(offered).toEqual(['Report.PDF', 'deck.pptx', 'chart.png'])
+})
+
+test('a row’s button posts its own path and does not open the row; its buttons are a tab stop only on the row the arrows are on', async () => {
+  panel()
+  const row = await within(treeOf()).findByRole('treeitem', { name: 'hello.py' })
+  const show = within(row).getByRole('button', { name: 'Show hello.py in its folder' })
+  expect(show).toHaveAttribute('tabindex', '-1')
+  await userEvent.click(show)
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'hello.py' }])
+  expect(asked).not.toContain('GET /api/projects/p/file?path=hello.py')
+  expect(screen.queryByRole('tab', { name: 'hello.py' })).toBeNull()
+  // in a folder: its path in the project
+  await userEvent.click(within(treeOf()).getByRole('treeitem', { name: 'src' }))
+  const inSrc = await within(treeOf()).findByRole('treeitem', { name: 'a.py' })
+  await userEvent.click(within(inSrc).getByRole('button', { name: 'Show a.py in its folder' }))
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'hello.py' }, { path: 'src/a.py' }])
+  // the row the arrows are on: its buttons follow it in the tab order
+  await userEvent.click(inSrc)
+  expect(within(inSrc).getByRole('button', { name: 'Show a.py in its folder' })).toHaveAttribute('tabindex', '0')
+})
+
+test('what the server refuses is said beside the button', async () => {
+  vi.spyOn(api, 'post').mockRejectedValueOnce({ detail: 'no such file' })
+  panel()
+  const row = await within(treeOf()).findByRole('treeitem', { name: 'hello.py' })
+  await userEvent.click(within(row).getByRole('button', { name: 'Show hello.py in its folder' }))
+  expect(await within(row).findByRole('alert')).toHaveTextContent('no such file')
+})
+
+test('a branch looked at has no Show in folder: its files are git’s, not on disk', async () => {
+  texts['hello.py'] = { text: "print('hi')\n" }
+  panel({ branch: 'refs/heads/feature' }, 'hello.py')
+  await within(treeOf()).findByRole('treeitem', { name: 'hello.py' })
+  expect(await screen.findByText('1')).toHaveClass('diff-no')
+  expect(screen.queryByRole('button', { name: /in its folder$/ })).toBeNull()
+})
+
+test('Esc on a button of a row still closes the Workspace; Enter on it is the button’s, not the row’s', async () => {
+  const onClose = vi.fn()
+  panel({ onClose })
+  const row = await within(treeOf()).findByRole('treeitem', { name: 'hello.py' })
+  const show = within(row).getByRole('button', { name: 'Show hello.py in its folder' })
+  show.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'hello.py' }])
+  expect(screen.queryByRole('tab', { name: 'hello.py' })).toBeNull()
+  await userEvent.keyboard('{Escape}')
+  expect(onClose).toHaveBeenCalledTimes(1)
+})

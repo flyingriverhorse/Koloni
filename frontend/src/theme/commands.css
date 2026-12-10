@@ -2585,8 +2585,20 @@ button.recipe-attached {
   max-width: 40ch;
 }
 
+/* A model's name keeps its own width - at most 40 characters, a longer one cut in the middle (`shortName`), the
+   whole name in its title: beside a long reason it was squeezed to a letter a line. The reason it is off stands on a
+   line of its own under it. */
 .model-name-text {
-  overflow-wrap: anywhere;
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-off-why {
+  display: block;
+  max-width: 40ch;
+  margin: 2px 0 0 32px;
 }
 
 /* What a model takes besides text (slice 85b): small icons by its name. */

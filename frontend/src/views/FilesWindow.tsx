@@ -16,6 +16,7 @@ import { ScmDiff } from '../git/ScmDiff'
 import { useMove } from '../shell/move'
 import { useApp } from '../state/store'
 import { DrawioView } from './DrawioView'
+import { FileButtons } from './FileButtons'
 import { Preview } from './Preview'
 import { CLOSED, LIVE, changeRows, changeTree, changesCount, changesSaid, standsOn } from './changeGroups'
 import { TwoPane, type TreeFile, keep, stored, useWidth } from './TwoPane'
@@ -504,6 +505,17 @@ export function FilesWindow({
       ? path.split('/').slice(-2).join('/')
       : name
   }
+  // Show in folder and Open (0.1.12): on a row of a file of the project's own - not a branch's, a copy's or a server's.
+  const rowTools = (file: TreeFile, current: boolean) => {
+    const path = named.get(file.id)
+    return (
+      !branch &&
+      path &&
+      !outside(path) &&
+      !/^(copy|preview):/.test(file.id) &&
+      file.id !== SCM_DIFF && <FileButtons projectId={project.id} path={path} tabIndex={current ? 0 : -1} />
+    )
+  }
   const change = chosen ? pane.on.get(chosen) : undefined
   const view = chosen ? viewOf(chosen) : undefined
   const frame = frameOf(expanded, moved, height, move.style)
@@ -698,6 +710,7 @@ export function FilesWindow({
         head={paneHead()}
         // (the bar's diff, wide: its code has the window, the files a button away - as in a narrow window)
         folded={expanded === 'scm'}
+        rowTools={rowTools}
       >
         {right()}
       </TwoPane>
@@ -891,6 +904,7 @@ function Opened({
         {who && ` · ${who}`}
         {view?.note && <span className="view-note"> · {view.note}</span>}
       </p>
+      {!outside(path) && !branch && <FileButtons projectId={projectId} path={path} />}
       {toggles && (
         <div className="files-modes" role="group" aria-label="Show">
           <button type="button" className="view-run" aria-pressed={!asCode} onClick={() => setAsCode(false)}>
@@ -1193,7 +1207,14 @@ function Code({
   if (read === null) return null
   // (a file outside the project is not read here: only a change to it is shown)
   if (read === 'failed') return <p className="view-empty muted">It could not be read.</p>
-  if (read.binary) return <p className="view-empty muted">Not text: there is no code to show.</p>
+  // (a .pptx, a picture: what can be done with it instead - from the project's own files, not a branch's)
+  if (read.binary)
+    return (
+      <div className="view-empty muted">
+        <p>Not text: there is no code to show.</p>
+        {!branch && <FileButtons projectId={projectId} path={path} labelled />}
+      </div>
+    )
   if (read.too_large || read.text === null) return <p className="view-empty muted">Too large to show: over 256 KB.</p>
   const lines = read.text.replace(/\n$/, '').split('\n')
   const language = lines.length <= MOST_COLOURED ? languageOf(path) : null

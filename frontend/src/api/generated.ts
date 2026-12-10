@@ -3840,6 +3840,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/open-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open File
+         * @description A document of the project opened with the system's own program: only a plain file whose
+         *     last suffix is on `opening.OPENED` - a program, a script or a macro file never (400); 409
+         *     where the system has no program for it.
+         */
+        post: operations["open_file_api_projects__project_id__open_file_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/others-instructions": {
         parameters: {
             query?: never;
@@ -3945,6 +3967,28 @@ export interface paths {
          * @description Delete a recipe kept in the folder; 404 if it is not there.
          */
         delete: operations["delete_folder_recipe_api_projects__project_id__recipes__file__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reveal File
+         * @description The system's file manager on a file of the project, the file selected (Linux: its
+         *     folder). 400 / 404 as the Workspace refuses to read it, or where its path holds what is not
+         *     handed to the system; 409 where the system could not start its file manager.
+         */
+        post: operations["reveal_file_api_projects__project_id__reveal_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -11090,6 +11134,14 @@ export interface components {
             teams?: components["schemas"]["ChatTeamIn"][] | null;
             /** Teams Mode */
             teams_mode?: ("lead" | "manual" | "none") | null;
+        };
+        /**
+         * ProjectPathIn
+         * @description A file of the project, by its path in it ('/' between folders).
+         */
+        ProjectPathIn: {
+            /** Path */
+            path: string;
         };
         /**
          * ProviderIn
@@ -19894,6 +19946,39 @@ export interface operations {
             };
         };
     };
+    open_file_api_projects__project_id__open_file_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPathIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     others_instructions_api_projects__project_id__others_instructions_get: {
         parameters: {
             query?: never;
@@ -20075,6 +20160,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reveal_file_api_projects__project_id__reveal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectPathIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
