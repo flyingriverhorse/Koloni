@@ -107,8 +107,8 @@ def state(project) -> dict:
 
 def _replace(temp: Path, target: Path) -> None:
     """os.replace, tried again (5 tries, 0.1 s apart) where Windows refuses it because the file is
-    open - the page reading it at that moment (a learning's learned.json, read by the Knowledge tab
-    as it polls). Elsewhere a refusal is the folder's own: said at once."""
+    open - by another program: this server's own reads wait for the write (`held`). Elsewhere a
+    refusal is the folder's own: said at once."""
     for attempt in range(5):
         try:
             os.replace(temp, target)
@@ -126,25 +126,28 @@ def write(root: str, name: str, text: str | None) -> None:
     rel = f"{FOLDER}/{name}"
     try:
         target = project_files._where(Path(root).resolve(), rel)
-        if target.exists() and has_other_names(target):
-            raise Refused(422, "it is another name of a file elsewhere")
-        WROTE[(str(Path(root).resolve()), rel)] = (
-            None if text is None else f"{text}\n".encode(),
-            time.monotonic(),
-        )
-        if text is None:
-            target.unlink(missing_ok=True)
-            # (An empty .koloni/, or an empty .koloni/recipes/ in it, is not left behind.)
-            for folder in target.parents[: name.count("/") + 1]:
-                with contextlib.suppress(OSError):
-                    folder.rmdir()
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            # Whole or not at all: a half-written file would be broken for git and for the page.
-            temp = target.with_name(f"{target.name}.koloni-tmp")
-            temp.unlink(missing_ok=True)  # (never written through one a command left there)
-            temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
-            _replace(temp, target)
+        # (No read of it by this server is open meanwhile: `_replace`'s tries are for another
+        # program's - an editor's, a virus scan's.)
+        with project_files.held(target):
+            if target.exists() and has_other_names(target):
+                raise Refused(422, "it is another name of a file elsewhere")
+            WROTE[(str(Path(root).resolve()), rel)] = (
+                None if text is None else f"{text}\n".encode(),
+                time.monotonic(),
+            )
+            if text is None:
+                target.unlink(missing_ok=True)
+                # (An empty .koloni/, or an empty .koloni/recipes/ in it, is not left behind.)
+                for folder in target.parents[: name.count("/") + 1]:
+                    with contextlib.suppress(OSError):
+                        folder.rmdir()
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                # Whole or not at all: a half-written file would be broken for git and the page.
+                temp = target.with_name(f"{target.name}.koloni-tmp")
+                temp.unlink(missing_ok=True)  # (never written through one a command left there)
+                temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
+                _replace(temp, target)
     except (Refused, OSError) as exc:
         raise Refused(422, f"{rel} could not be written: {exc}") from None
 

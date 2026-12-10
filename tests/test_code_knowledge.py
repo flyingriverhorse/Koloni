@@ -93,6 +93,36 @@ def test_a_rescan_reads_only_the_changed_files(monkeypatch, project_dir):
     assert graph["callers"]["foo"] == ["pkg/main.py:6", "pkg/util.py:13", "tests/test_util.py:5"]
 
 
+def test_a_scan_that_ends_as_the_page_reads_it_is_never_over_with_nothing_learned(
+    monkeypatch, project_dir
+):
+    """Windows CI: the page's poll read learned.json before the scan wrote it, then found the
+    scan over - `learned` None, `failed` None ("Not measured yet"). Here the scan ends right after
+    the read: the page says it is still learning, and the next look has what it learned."""
+    from app.api import knowledge_page
+    from app.memory import code_map, knowledge
+
+    root = _project(project_dir)
+    read = knowledge.learned
+
+    def scan_ends_meanwhile(*args):
+        found = read(*args)
+        if knowledge.learning(root, CODE):
+            code_map.scan(root, CODE)
+            knowledge.end(root, CODE)
+        return found
+
+    monkeypatch.setattr(knowledge, "learned", scan_ends_meanwhile)
+    knowledge.begin(root, CODE)
+    try:
+        first = knowledge_page.state(root, CODE)
+    finally:
+        knowledge.end(root, CODE)
+    assert first.learning and first.learned is None, first
+    then = knowledge_page.state(root, CODE)
+    assert not then.learning and then.learned is not None and then.learned.symbols == 7
+
+
 def test_lookup_says_who_calls_a_name_and_where_it_is(project_dir):
     from app.memory import code_map, knows
 

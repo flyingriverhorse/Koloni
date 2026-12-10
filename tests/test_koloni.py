@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -17,6 +18,7 @@ from app import memory as kept
 from app.db.models import Project
 from app.shell import commands
 from app.workspace import koloni
+from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
@@ -359,9 +361,9 @@ def test_a_folder_at_the_temp_name_is_refused_and_nothing_is_written(project_dir
 
 
 def test_a_file_the_page_is_reading_is_written_once_it_lets_go(project_dir, monkeypatch):
-    """Windows refuses to replace a file that is open: a learning's learned.json, read by the
-    Knowledge tab as it polls, lost what the learning wrote (CI, `test_experts_scenarios`). The
-    write is tried again; here the reader lets go at the first wait (elsewhere none is needed)."""
+    """Windows refuses to replace a file that is open - here by another program (an editor, a
+    virus scan): the write is tried again; the reader lets go at the first wait (elsewhere none is
+    needed). This server's own reads wait for the write instead (the test below)."""
     koloni.write(str(project_dir), "learned.json", "OLD")
     held = open(project_dir / ".koloni" / "learned.json", "rb")  # noqa: SIM115  (closed by the wait)
     waits = []
@@ -376,6 +378,77 @@ def test_a_file_the_page_is_reading_is_written_once_it_lets_go(project_dir, monk
         held.close()
     assert (project_dir / ".koloni" / "learned.json").read_bytes() == b"NEW\n"
     assert waits == ([0.1] if sys.platform == "win32" else [])
+
+
+class _Lock:
+    """A lock that says when a thread finds it taken (`waits`), then waits for it."""
+
+    def __init__(self, waits: threading.Event):
+        self.lock, self.waits = threading.Lock(), waits
+
+    def __enter__(self):
+        if not self.lock.acquire(blocking=False):
+            self.waits.set()
+            self.lock.acquire()
+
+    def __exit__(self, *exc):
+        self.lock.release()
+
+
+def test_a_file_this_server_is_reading_is_written_only_once_the_read_is_over(
+    project_dir, monkeypatch
+):
+    """The Knowledge tab reads learned.json (`koloni._text`) as a learning writes it: Windows
+    refused the replace while the read held it open and the learning's record was lost (CI,
+    `test_experts_scenarios`; trying again lost it where the read took longer). Read and write
+    take the file's lock: the write waits for the read, everywhere - never a replace under an
+    open read."""
+    from app.workspace import project_files
+
+    root = str(project_dir)
+    koloni.write(root, "learned.json", "OLD")
+    reading, arrived = (
+        threading.Event(),
+        threading.Event(),
+    )  # (`arrived`: the write waits, or ended)
+    monkeypatch.setattr(project_files, "_LOCKS", tuple(_Lock(arrived) for _ in range(64)))
+    opened, read, failed, replaced_open = [], [], [], []
+
+    def held_open(path, mode):  # (the read stays open until the write has come to the file)
+        file = open(path, mode)  # noqa: SIM115  (closed by text_of's `with`)
+        opened.append(file)
+        reading.set()
+        arrived.wait(scaled(10))
+        return file
+
+    monkeypatch.setattr(project_files, "open", held_open, raising=False)
+    replace = koloni._replace
+    monkeypatch.setattr(
+        koloni,
+        "_replace",
+        lambda t, to: (replaced_open.append(not opened[0].closed), replace(t, to)),
+    )
+
+    def writes():
+        try:
+            koloni.write(root, "learned.json", "NEW")
+        except koloni.Refused as exc:
+            failed.append(str(exc))
+        finally:
+            arrived.set()
+
+    reader = threading.Thread(
+        target=lambda: read.append(koloni._text(root, ".koloni/learned.json"))
+    )
+    reader.start()
+    assert reading.wait(scaled(10))
+    writer = threading.Thread(target=writes)
+    writer.start()
+    reader.join(scaled(10))
+    writer.join(scaled(10))
+    assert not failed and replaced_open == [False], (failed, replaced_open)
+    assert read == [("OLD\n", None)]
+    assert (project_dir / ".koloni" / "learned.json").read_bytes() == b"NEW\n"
 
 
 def test_the_lead_is_given_the_folders_agents_md_cut_to_the_rules_size(
