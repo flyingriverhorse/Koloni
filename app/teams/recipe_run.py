@@ -1382,14 +1382,6 @@ def drawn(step: RecipeStep) -> list[tuple[str, ...]]:
     return [(role_of(step) or "",)]
 
 
-# What a step of candidates can cost at most, in KOLONİ's words (`cost`): the recipe's numbers.
-COST = (
-    "At most, each time the recipe comes to it: {agents} agent runs ({most} candidates × {rounds} "
-    "round{s}), {judge} Judge requests, {looks} Reviewer looks (2 a round, each one reviewer - two "
-    "where the change touches security: {readers} reviewer runs) and each of the project's test "
-    "lines run {tests} times ({most} candidates' and once where a round started, a round) - "
-    "besides the project's approved tests a reviewer may run itself."
-)
 REVIEWER_ROLES = ("reviewer", "security reviewer")  # (`review_mixin.REVIEWERS`, casefolded)
 
 
@@ -1412,27 +1404,15 @@ def reviewed_after(graph: RecipeGraph, part: str) -> bool:
     return step is not None and on(step.group or step.id, frozenset({part}))
 
 
-def cost(step: RecipeStep, graph: RecipeGraph, looks: bool = True) -> str:
-    """`COST` of a step of candidates, from the drawing alone (`looks` False, or a review step on
-    every way after it: no Reviewer's look); "" for any other step."""
-    if not isinstance(step.who, WhoCandidates):
-        return ""
+def rounds_of(step: RecipeStep, graph: RecipeGraph) -> int:
+    """How many rounds the step's part runs at most, from the drawing alone: its own loop's
+    rounds and the first; 1 with none (`candidates_review.cost`)."""
     part = part_of(graph, step.id)
     loop = next(
         (one for one in graph.loops if part_of(graph, one.from_) == part_of(graph, one.to) == part),
         None,
     )
-    rounds, most = (loop.rounds or 0) + 1 if loop else 1, step.who.most
-    return COST.format(
-        agents=most * rounds,
-        most=most,
-        rounds=rounds,
-        s="" if rounds == 1 else "s",
-        judge=2 * rounds,
-        looks=(looked := 2 * rounds if looks and not reviewed_after(graph, part) else 0),
-        readers=2 * looked,
-        tests=(most + 1) * rounds,
-    )
+    return (loop.rounds or 0) + 1 if loop else 1
 
 
 def round_at(state: dict, graph: RecipeGraph, part: str) -> int:

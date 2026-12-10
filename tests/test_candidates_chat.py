@@ -121,6 +121,11 @@ def test_candidates_from_the_chat_run_n_of_the_role_in_their_own_copies_and_end_
     )
     card = asked(snap)
     assert card["question"].startswith("Candidates: Try it 3 ways:"), card["question"]
+    # (Its cost: no recipe runs it, and no Reviewer looks before a pick typed in the chat.)
+    assert (
+        "At most: 3 agent runs (3 candidates × 1 round), 2 Judge requests and" in card["question"]
+    )
+    assert "recipe" not in card["question"] and "Reviewer" not in card["question"]
     names = sorted(a["name"] for a in snap["agents"] if a["name"].startswith("Coder"))
     assert names == ["Coder", "Coder 2", "Coder 3"]
     # Each in a copy of its own: nothing is in the project before the pick and Take in.

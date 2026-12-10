@@ -173,24 +173,31 @@ def test_only_the_provisional_first_is_looked_at_in_its_own_copy(
 
 
 def test_the_cost_line_counts_agents_judge_requests_reviews_and_test_runs():
+    from app.agent import candidates_review
     from app.shapes.schemas import RecipeGraph
     from tests.test_recipe_evolve_rounds import rounds
 
     evolve = RecipeGraph.model_validate(rounds(most=2))
     (build,) = evolve.steps
-    assert recipe_run.cost(build, evolve) == (
+    assert candidates_review.cost(build, evolve) == (
         "At most, each time the recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 6 "
         "Judge requests, 6 Reviewer looks (2 a round, each one reviewer - two where the change "
         "touches security: 12 reviewer runs) and each of the project's test lines run 9 times (2 "
         "candidates' and once where a round started, a round) - besides the project's approved "
         "tests a reviewer may run itself."
     )
-    # (A recipe that reviews in a later step, or a step with no look: no Reviewer's looks.)
+    # (No look due - a review step after it, or a reason for none -: the line says nothing of it.)
     reviewed = RecipeGraph.model_validate(REVIEWED)
-    said = recipe_run.cost(reviewed.steps[0], reviewed)
-    assert "2 agent runs (2 candidates × 1 round), 2 Judge requests, 0 Reviewer looks" in said
-    assert "0 Reviewer looks" in recipe_run.cost(build, evolve, looks=False)
-    assert recipe_run.cost(reviewed.steps[1], reviewed) == ""  # (no step of candidates)
+    assert candidates_review.cost(reviewed.steps[0], reviewed) == (
+        "At most, each time the recipe comes to it: 2 agent runs (2 candidates × 1 round), 2 Judge "
+        "requests and each of the project's test lines run 3 times (2 candidates' and once where a "
+        "round started, a round)."
+    )
+    tests_only = candidates_review.cost(build, evolve, "No review: After a change is Tests only")
+    assert "Reviewer" not in tests_only and "reviewer" not in tests_only, tests_only
+    # (The chat's candidates: no recipe comes to them.)
+    assert candidates_review.cost(build, evolve, "").startswith("At most: 6 agent runs")
+    assert candidates_review.cost(reviewed.steps[1], reviewed) == ""  # (no step of candidates)
 
 
 def test_findings_that_read_like_orders_are_held_back():
@@ -555,7 +562,8 @@ def test_no_review_under_tests_only_or_for_a_small_change_and_it_is_said(
     snap = wait_run(client, cid, run_id, timeout=120)
     assert row(snap)["status"] == "in", row(snap)  # (no card: no look was due)
     assert said in results(snap), results(snap)
-    assert small or "0 Reviewer looks" in results(snap)
+    told = results(snap)  # (Tests only: no look is due, and the cost line counts none)
+    assert small or "Judge requests and each" in told and "Reviewer looks" not in told, told
     assert lookers(client) == []
 
 
