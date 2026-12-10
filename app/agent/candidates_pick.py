@@ -103,10 +103,11 @@ def card(
     full: bool,
     users: tuple[str, ...],
 ) -> tuple[str, list[str]] | None:
-    """`_pick_card`: the card, and its options - those that pass the gate, KOLONİ's pick first,
-    then Stop; at Full auto KOLONİ's pick alone where `candidates.silent` (its word, no card),
-    else the card, which the Orchestrator answers (kind "card"). None: none passed, and the step
-    goes on (`state["picked"]` set: the work kept, or `NO_PICK` to a next round)."""
+    """`_pick_card`: the card, and its options - those that pass the gate, KOLONİ's pick first
+    (no pick: in the order opened, `candidates.options`), then Stop; at Full auto KOLONİ's pick
+    alone where `candidates.silent` (its word, no card), else the card, which the Orchestrator
+    answers (kind "card"). None: none passed, and the step goes on (`state["picked"]` set: the
+    work kept, or `NO_PICK` to a next round)."""
     here = [e["agent"] for e in recipe_run.at_work(state) if e["step"] == step.id]
     # (One name an agent for the whole row - an Evolve's rounds too: a stand-in is numbered
     # across them, kept on the row, so "candidate 2" is never two agents.)
@@ -150,7 +151,7 @@ def card(
     evidence = {name: one.get("evidence") for name, one in held.items()}
     ranks, because = judged.ranks(verdict, here, level)
     cands = candidates_review.marked(state, here, cands)  # (a HOLD before the pick: a demotion)
-    ranked, chosen = candidates.order(cands, ranks), candidates.pick(cands, ranks, because)
+    chosen = candidates.pick(cands, ranks, because)
     # (The Judge's words after KOLONİ's pick: its own sentence, quoted - or why it was not had.)
     words = judged.said(verdict, dict(zip(here, (one.name for one in cands), strict=True)))
     words = words if not words or words.endswith('"') else words.rstrip(".") + "."
@@ -212,7 +213,7 @@ def card(
         decided = (agent, verdict["why"], verdict["model"]) if alone and verdict else None
         _pending(runner)[run_id] = (won, step.name, chosen[1], decided)
         return text, [won]
-    return text, [won, *(cands[at].name for at in ranked if at != chosen[0]), "Stop"]
+    return text, [*candidates.options(cands, ranks, chosen), "Stop"]
 
 
 def _counted(runner: "AgentRunner", run_id: str, state: dict, agents: list[str]) -> dict | None:

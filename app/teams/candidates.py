@@ -890,7 +890,7 @@ def pick(
     the candidates by their names as given (`shown`); where the Judge's `ranks` decided, its
     because is `judge` (KOLONİ's words and the Judge's numbers). Where only the size or the order
     opened tells them apart - no evidence - there is no pick: the first in the order, said
-    `NO_PICK_SAID` (the card's options keep that order)."""
+    `NO_PICK_SAID` (the card's options are then in the order opened: `options`)."""
     ranked = order(cands, ranks)
     if not ranked:
         return None
@@ -908,6 +908,16 @@ def pick(
         return won, NO_PICK_SAID
     because = judge if because == BECAUSE_JUDGE and judge else because
     return won, PICKED.format(name=cands[won].name, because=because)
+
+
+def options(cands: list[Candidate], ranks: list[int] | None, chosen: tuple[int, str]) -> list[str]:
+    """The pick card's options (`pick`'s `chosen`): KOLONİ's pick first, then the rest in the
+    order (`order`); where it has no pick (`NO_PICK_SAID`), all in the order opened - as the
+    card's text lists them -, so that none reads as first."""
+    ranked = order(cands, ranks)
+    if chosen[1] == NO_PICK_SAID:
+        return [cands[at].name for at in sorted(ranked)]
+    return [cands[at].name for at in (chosen[0], *(at for at in ranked if at != chosen[0]))]
 
 
 def silent(cands: list[Candidate], won: int) -> bool:

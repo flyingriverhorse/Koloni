@@ -152,6 +152,21 @@ def test_the_order_its_because_and_when_it_goes_on_alone(cands, won, because, al
     assert candidates.silent(cands, got) is alone
 
 
+@pytest.mark.parametrize(
+    ("cands", "shown"),
+    [
+        # no pick (the size, the order opened): the card's text order, the order opened
+        ([c("A", found=sized(9)), c("B", found=sized(2)), c("C", found=sized(5))], "ABC"),
+        ([c("A", 80, sized(9)), c("B", 80, sized(2))], "AB"),
+        # a pick: it first, then the rest in the order
+        ([c("A", 50, sized(2)), c("B", 80, sized(9)), c("C", 60)], "BCA"),
+        ([c("A", found=ev(flags=["x"])), c("B"), c("C", found=ev("failed", new=1))], "BA"),
+    ],
+)
+def test_the_cards_options_where_there_is_no_pick_are_in_the_order_opened(cands, shown):
+    assert candidates.options(cands, None, pick(cands)) == list(shown)
+
+
 def test_a_hanger_with_the_higher_score_goes_below_the_one_it_denied_a_run():
     # (seen in review: with the higher score the hanger was picked)
     hanger = c("Coder", 99, ev("not_run", hung=True))
@@ -543,11 +558,13 @@ def test_rows_3_and_4_full_auto_with_no_score_is_the_card_never_a_silent_pick(
     cid, run_id = begin_with(client, project_dir, test=test)
     other = "Coder" if won == "Coder 2" else "Coder 2"
     card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 120))
-    assert card["options"][0] == won and card["options"][-1] == "Stop", card
-    assert set(card["options"][1:-1]) <= {other}, card
-    # (No evidence tells them apart - the size, the order opened: no pick; one alone: its pick.)
+    # (No evidence tells them apart - the size, the order opened: no pick, and the options in the
+    # order opened, as the card's text lists them; one alone: its pick, first.)
     said = card["question"]
     assert NO_PICK in said or f"KOLONİ's pick: {won}, because no other passed" in said, said
+    first = "Coder" if NO_PICK in said else won
+    assert card["options"][0] == first and card["options"][-1] == "Stop", card
+    assert set(card["options"][:-1]) <= {won, other}, card
     assert (project_dir / "a.py").read_text(encoding="utf-8") == START  # (nothing in)
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id, timeout=60)
