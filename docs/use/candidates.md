@@ -227,7 +227,9 @@ round (since 0.1.12). Where a measure command is set, Evolve works as before, ev
 it gave no candidate a number (it failed, or printed none): that round has no score, and the Judge
 there only breaks a tie, as above. A step never sets the Judge's numbers against a measure's: set a
 measure command between rounds and the work kept by the Judge's score stays (no measured number
-beats it); take it away and the work kept by a measure's number stays, the round has no score.
+beats it - the card says so); take it away and the work kept by a measure's number stays, the
+round has no score and is the step's last ("No measure command now, but the work kept was scored by
+one: …").
 
 - **Who is scored.** Each candidate that passed KOLONİ's gate with no flag - one alone too: its score
   is what the target is read against ("KOLONİ asks you to score 1 candidate"). A flagged one is not
@@ -236,8 +238,9 @@ beats it); take it away and the work kept by a measure's number stays, the round
   as theirs are; every letter's change is shown against the step's start (the recipe's copy as round 1
   began - what a step before the Evolve changed is part of it), so the work kept and the round's work
   are read the same way. KOLONİ's words do not name it as the work kept - no word, no round number,
-  no place -, and in such a request no letter's evidence carries its change's counts ("1 file, +3
-  −1": only the work kept's would match its diff). Blind is best effort: the round's changes are
+  no place -, and in such a request each letter's evidence says only whether its tests passed or
+  were not run: nothing counted from its own start (the change's counts "1 file, +3 −1", "new tests:
+  1", failures against the start), which only the work kept's would match. Blind is best effort: the round's changes are
   made on top of the work kept, so its lines show up in theirs too.
 - **What a score is.** A small model's reading of the diffs against your request, 0 to 100 - not a
   test, not a measure, not a review: it cannot run the code, and a diff can still praise itself or
