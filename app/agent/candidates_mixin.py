@@ -210,10 +210,10 @@ class _Start:
 
 
 def _rows_told(states: list[dict]) -> str:
-    """Rows as the Orchestrator is told of them: team (recipe): status - why."""
+    """Rows as the Orchestrator is told of them: team (recipe): status - why (`recipe_run.told`)."""
     return "; ".join(
         f"{state['team']} ({state['recipe']}): {state['status']}"
-        f"{' - ' + state['why'] if state.get('why') else ''}"
+        f"{' - ' + recipe_run.told(state['why']) if state.get('why') else ''}"
         for state in states
     )
 
