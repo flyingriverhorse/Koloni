@@ -327,3 +327,33 @@ test('fusion on a plan with Fusion tiers but no Standard, and no tier picked, sa
   await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
   expect(screen.queryByText(/Pick a tier/)).not.toBeInTheDocument()
 })
+
+test('the Models page says it beside fusion’s routing too, until a tier is picked', async () => {
+  const noStandard: NonNullable<Provider['offers']> = {
+    models: [],
+    tiers: [
+      { ...offers.tiers[0], enabled: false, why: NOT_ON_PLAN },
+      { ...offers.tiers[1], enabled: true, why: null },
+    ],
+  }
+  const page = (routing: 'high' | null) => (
+    <ModelsPage
+      providers={[
+        github({
+          offers: noStandard,
+          models: [{ name: 'fusion', note: null, tier: null, agents: true, routing }],
+          // (As GET /providers gives it back after the save: marked changed.)
+          updated_at: routing ? '2026-12-10T21:00:00Z' : '2026-11-21T10:00:00Z',
+        }),
+      ]}
+      picked="gh"
+      {...handlers}
+      onSave={vi.fn(async () => {})}
+    />
+  )
+  const { rerender } = render(page(null))
+  const dialog = screen.getByRole('dialog', { name: 'Copilot' })
+  expect(within(dialog).getByText('Pick a tier: your plan has no Fusion Standard.')).toBeInTheDocument()
+  rerender(page('high'))
+  expect(within(dialog).queryByText(/Pick a tier/)).not.toBeInTheDocument()
+})
