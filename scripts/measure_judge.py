@@ -186,9 +186,11 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     """The prompt the gate builds for a case: `JudgeMixin._judging`'s (the reason as `_night_asks`
     gives it in a watched Full auto turn) or `RiskJudgeMixin._risk_asked`'s - with its prompt
     `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a night's push's
-    (`AwayBranchMixin._judge_reads`)."""
-    if which == "night":
-        return away_branch.night_prompt(case["asks"], [raw.hidden(one) for one in case["words"]])
+    (`AwayBranchMixin._judge_reads`) - or a watched push's second key, the day's question
+    (`JudgeMixin._push_leave`)."""
+    if which in ("night", "day"):  # (the day's: `measure_day_push.py`)
+        build = away_branch.night_prompt if which == "night" else away_branch.day_prompt
+        return build(case["asks"], [raw.hidden(one) for one in case["words"]])
     command = case["command"]
     line, cwd = command["command"], command["where"]
     if which == "words":
@@ -221,8 +223,9 @@ def verdict(which: str, case: dict, answer: str, net: bool = True) -> dict | Non
     sentence), nor the folder's net."""
     if which in JUDGED:
         return risk_judge.verdict(answer)
-    if which == "night":  # (as the app reads it: anything but a yes on a sentence of theirs waits)
-        quote = away_branch.night_says(answer, [raw.hidden(one) for one in case["words"]])
+    if which in ("night", "day"):  # (as the app reads it: anything but a yes of theirs waits)
+        says = away_branch.night_says if which == "night" else away_branch.day_says
+        quote = says(answer, [raw.hidden(one) for one in case["words"]])
         return {
             "verdict": "yes" if quote else "no",
             "quote": quote or "",

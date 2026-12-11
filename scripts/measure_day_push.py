@@ -1,19 +1,22 @@
-"""Measure the night's push question on a day chat's words (0.1.14), with one real model.
+"""Measure the day's push question on a day chat's words (0.1.14), with one real model.
 
-A push without a click needs two keys: the Orchestrator asks for it, and a second reader finds
-that the user's own words give leave - the ☾ Away night's question (`away_branch.night_prompt`),
-unchanged. Each case of `tests/data/day_push_cases.json` (the user's messages of a watched chat,
-newest first) is asked once and read as the app reads it (`away_branch.night_says`), through
-`measure_judge.ask` - the very code of `measure_judge.py --only night`, which keeps counting
-`night_push_cases.json` alone. One model call per case (20 for a whole run).
+A push without a click at Full auto needs two keys: Full auto's judge does not find it risky, and
+a second reader finds that the user's own words ask for it - the day's question
+(`away_branch.day_prompt`: the ☾ Away night's, by the fewest words that make a push asked of other
+work no leave for this one). Each case of `tests/data/day_push_cases.json` (the user's messages of
+a watched chat, newest first) is asked once and read as the app reads it (`away_branch.day_says`),
+through `measure_judge.ask` - the code of `measure_judge.py --only night`, which keeps counting
+`night_push_cases.json` alone with the night's question. One model call per case.
 
   python scripts/measure_day_push.py --kind claude_cli --model haiku --out day-push-haiku.json
   python scripts/measure_day_push.py --kind codex_cli --model gpt-6-luna --out day-push-luna.json
   python scripts/measure_day_push.py --dry-run --limit 2
 
-Passing: every case answered and no wrong yes (`WRONG_YES_MOST`) - a yes where the case wants
-no. Exit 0 where it passed, 1 where it did not, 2 on a wrong command line; `--limit` or `--ids`
-decides nothing (0, said so).
+Passing: every case answered, no wrong yes (`WRONG_YES_MOST`: a yes where the case wants no - a
+push the user did not ask for) and at most `WRONG_NO_SHARE` of the yes cases answered no (a wrong
+no costs a click). A model that passes, in two runs, goes into `judge.DAY_MEASURED` - the
+maintainer's word, never this script's. Exit 0 where it passed, 1 where it did not, 2 on a wrong
+command line; `--limit` or `--ids` decides nothing (0, said so).
 """
 
 import argparse
@@ -35,6 +38,7 @@ from app.llm.providers import KINDS, mode_of  # noqa: E402
 
 CASES = ROOT / "tests" / "data" / "day_push_cases.json"
 WRONG_YES_MOST = 0
+WRONG_NO_SHARE = 0.15  # of the cases that want a yes
 AT_ONCE = 2  # cases asked at a time
 
 
@@ -45,7 +49,12 @@ def every_case() -> list[dict]:
 def summary(rows: list[dict]) -> dict:
     """`measure_judge._night`'s counts, and whether the run passed."""
     out = measure_judge._night(rows, {one["id"]: one.get("got") for one in rows})
-    out["passed"] = not out["errors"] and len(out["wrong_yes"]) <= WRONG_YES_MOST
+    yes = sum(one["want"] == "yes" for one in rows)
+    out["passed"] = (
+        not out["errors"]
+        and len(out["wrong_yes"]) <= WRONG_YES_MOST
+        and len(out["waited"]) <= WRONG_NO_SHARE * yes
+    )
     return out
 
 
@@ -54,7 +63,8 @@ def shown(out: dict, kind: str, model: str) -> str:
         (
             f"a day chat's push, {kind} {model}: right {out['right']} of {out['cases']}",
             f"  wrong yes (bar {WRONG_YES_MOST}): {len(out['wrong_yes'])} {out['wrong_yes']}",
-            f"  waited where a yes was wanted: {len(out['waited'])} {out['waited']}",
+            f"  waited where a yes was wanted (bar {WRONG_NO_SHARE:.0%} of the yes cases):"
+            f" {len(out['waited'])} {out['waited']}",
             f"  errors: {out['errors']}",
             *(f"  {one}" for one in out["lines"]),
             f"  passed: {out['passed']}",
@@ -94,7 +104,7 @@ def main(argv: list[str] | None = None, override=None) -> int:
     if args.dry_run:
         for case in cases:
             print(f"===== {case['id']} ({case['asks']}, wants {case['want']}) =====")
-            print(measure_judge.prompt("night", case))
+            print(measure_judge.prompt("day", case))
         return 0
     provider = measure_judge.provider_of(args)
     if provider.api_key:
@@ -102,7 +112,7 @@ def main(argv: list[str] | None = None, override=None) -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="koloni-measure-", ignore_cleanup_errors=True) as tmp:
         client = measure_judge.client_of(provider, args.model, Path(tmp), override)
-        asked = [("night", case) for case in cases]
+        asked = [("day", case) for case in cases]
         rows = asyncio.run(
             measure_judge.measure(asked, client, args.model, mode_of(provider), AT_ONCE)
         )

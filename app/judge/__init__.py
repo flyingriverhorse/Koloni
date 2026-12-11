@@ -38,6 +38,10 @@ NIGHT_MEASURED: frozenset[tuple[str, str]] = frozenset(
         ("codex_cli", "gpt-6-sol"),
     }
 )
+# A push at Full auto in a chat the user watches - the day's own question, the second key beside
+# Full auto's judge (`away_branch.DAY_ASKED`, `RiskJudgeMixin._push_goes`): none yet. Measured with
+# `scripts/measure_day_push.py` (tests/data/day_push_cases.json); empty, every such push is a card.
+DAY_MEASURED: frozenset[tuple[str, str]] = frozenset()
 # What, in KOLONİ's environment (a CLI is given it), points Claude Code at another address,
 # model or service: then "haiku" (or "sonnet": each measured alias has its own variable) is not the
 # model measured - nor any other, for either question.
