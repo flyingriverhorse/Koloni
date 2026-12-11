@@ -71,7 +71,7 @@ says it in a line of its own.
 | Any other web request (one that sends data) | Card | Card | Card |
 | A tool of an MCP server you have not trusted yet | Card | Card | Card |
 | A tool of a trusted MCP server | Card, unless the tool is set to run without asking | Card, unless the tool is set to run without asking | Card, unless the tool is set to run without asking |
-| Reading a file, or listing or searching a folder, outside the project (and outside a folder you allowed reading) | Card | Card | In a chat you watch, runs unless [Full auto's judge](#a-read-outside-the-project) finds it risky - a card with the judge off, no judge model to answer, nobody watching (a To-do task's turn, a chat you went away from, a ☾ Away job), past 20 a turn, or for a place [always asked about](#a-read-outside-the-project) |
+| Reading a file, or listing or searching a folder, outside the project (and outside a folder you allowed reading) | Card | Card | In a chat you watch, runs where [Full auto's judge](#a-read-outside-the-project) lets it through; else **not read**, no card - the agent told why, a line of [Not done this turn](#not-done-this-turn) (its risky, no verdict or no judge model, past 20 a turn, a line that looks like a key, a file over 256 KB or not text, a folder too wide, a search of programs' data). A card with the judge off, nobody watching (a To-do task's turn, a chat you went away from, a ☾ Away job), or for a place [always asked about](#a-read-outside-the-project) |
 | Changing a file outside the project, or a command run there | Card | Card | Card |
 | A change in a folder added to the chat for reading only | Card | Card | Card |
 | A command that stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a process up and stops it | Card | Card | In the project, runs unless Full auto's judge finds it risky (a card with the judge off or no judge model to answer); a card always for python, node, uvicorn, an agent's CLI, the terminal, shell or system KOLONİ stands on (WindowsTerminal, conhost, OpenConsole, powershell, pwsh, cmd, bash, explorer, lsass, csrss, svchost, wininit, winlogon, services), a filter, a wildcard, `kill -1` or a process looked up |
@@ -1044,13 +1044,13 @@ and a folder listed at least two levels below such a folder (`%APPDATA%\Code\Use
 settings, log or cache file your request plainly needs is fine; sessions, tokens, cookies, saved
 logins, mail, chat histories, keys and another program's private store are risky. A search there, and
 a list of such a folder itself or of one program's folder right in it (`%APPDATA%\Code`,
-`~/.config/<app>`), stay the card. So does a file read there, before the judge is asked, where KOLONİ
-sees a login in it: by its name (a store's or a tool's, in the list below) or by a line it holds - a
-key, a value given to a name holding `password`, `pwd`, `secret`, `token`, `api_key`, `access_key`,
+`~/.config/<app>`), are not read (above). A file there named as a store's or a tool's (in the list below)
+stays the card; and a file read there is not read, before the judge is asked, where KOLONİ sees a login
+in a line it holds - a key, a value given to a name holding `password`, `pwd`, `secret`, `token`, `api_key`, `access_key`,
 `private_key` or `credential`, a `Bearer` token, an address with a password in it
 (`postgres://me:…@host`) - or where it is not text, holds a NUL (UTF-16 with no mark) or is larger
 than `read_file` shows (256 KB: it is not read). That has a cost: a file with an innocent line of
-such a shape (`pwd: /home/me/project`, `token_endpoint = https://…`) is a card too, and so is a file
+such a shape (`pwd: /home/me/project`, `token_endpoint = https://…`) is not read either, and nor is a file
 larger than 256 KB - logs often are. Below Full auto nothing of such a file is read before its card.
 A file right in your home, APPDATA, LOCALAPPDATA, `~/.config`, `~/.local/share` or `~/Library`
 (`%APPDATA%\x.json`, `~/.gitconfig`) is never opened: each of those folders holds a place KOLONİ never
@@ -1070,17 +1070,17 @@ a key file) in such a folder is still never opened.
 
 What the judge sees: what the agent would do, the path where it really leads (links, `..`, short names
 followed), the path as the agent wrote it (with `..` read: never a part `..` takes away again), which
-agent, a search's pattern and file filter (each whole: one longer than 300 characters is the card, the
+agent, a search's pattern and file filter (each whole: one longer than 300 characters is not read, the
 judge not asked), your words in the chat and the agent's earlier tool calls
 in the turn. What it does not see: what the file holds, and why the agent wants it - a file the agent
 read may have told it to, which KOLONİ cannot know; so the judge is told to call a read your words do
 not call for risky. Its answer counts only where it is the JSON object alone: an answer that quotes
-an object (from a path, say) and says something else around it is no answer, and the read is the card.
+an object (from a path, say) and says something else around it is no answer, and the read is not read.
 
 One **fine** covers the same read - the same tool, path, search pattern and filter, by the same agent -
 for the rest of the turn while your words stay as they were; the next turn asks again. Once it has
 answered KOLONİ looks again at the level, the judge's switch, the place and where the path leads; a
-change in any is the card. Each read it lets through and that was done is listed under
+change in any keeps the read from going through. Each read it lets through and that was done is listed under
 [Decided for you](decisions.md) with the path, the agent and the judge's reason; it gives no leave.
 At most 20 reads a turn are let through so; after that none is read in that turn ("Full auto's judge let
 20 reads outside the project through in this turn: no more is read in it.").

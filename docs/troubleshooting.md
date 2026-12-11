@@ -292,13 +292,17 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**
-Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch. It is still
-the **Read outside the project?** card where the judge finds it risky or cannot answer, after 20 such reads
-in a turn, in a turn nobody watches (a To-do task's, a chat you went away from, a ☾ Away job), and for places
-that always ask: a search of your programs' data, a store of logins, cookies or chats there by its
-name, ProgramData, another user's home, a place KOLONİ keeps (another
-project's `.koloni/`, its working copies in your user-data folder), a file that holds a key, or a folder too
-wide to judge. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
+Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch, and since
+0.1.13 such a read asks nothing there: the judge lets it through, or it is not read - the agent is told why,
+and the read is a line of the turn's [Not done this turn](use/permissions.md#not-done-this-turn), where
+**Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
+a turn, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
+outside the project?** card still comes with Full auto's judge switched off, in a turn nobody watches (a
+To-do task's, a chat you went away from, a ☾ Away job), and, at every level, for a store of logins, cookies
+or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,
+another user's home and a place KOLONİ keeps (another project's `.koloni/`, its working copies in your
+user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the
+project](use/permissions.md#a-read-outside-the-project).
 
 **Why did the answer wait for the whole test suite this time?**
 Since 0.1.12, where the last run of the same test command in that folder took 30 seconds or less, the

@@ -19,8 +19,9 @@ way, and where that ends.
   project, git work thrown away and a stop by name too, which the list asked of before, and since
   0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
   its origin (never `main`, `master` or origin's default branch; a force push of it only where the judge's
-  model was measured for it - [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)) - and puts one it
-  finds risky on a card (since 0.1.11 the default), or refuses it where you chose **Refuse and go on**.
+  model was measured for it - [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)) - and refuses one it
+  finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps its choice)
+  or puts it on a card (**Ask me**).
   It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
   then it runs. Use Full auto only for work you are ready to let run.
 - Since 0.1.12, at Full auto in a chat you watch, the judge also decides an agent's read **outside the
@@ -29,11 +30,12 @@ way, and where that ends.
   machine from there: a file the judge wrongly calls fine can be sent on. The judge sees the path, a
   search's pattern, your words and the agent's earlier tool calls - never the file, nor why the agent
   wants it. Secrets by name, your credential folders, KOLONİ's own runtime and code and the system's places stay never
-  opened; a change outside, a search of your own programs' data (dot-folders in your home, `AppData`,
-  `~/Library`, `~/.config`, …), a list of such a folder or of one program's folder in it, a store of
-  logins, sessions, cookies or chats there by its name, ProgramData, another user's home, another
-  project's `.koloni/`, the working copies KOLONİ makes in your user-data folder, a file holding a key,
-  a folder too wide to judge and a turn nobody watches stay cards
+  opened; a change outside, a store of logins, sessions, cookies or chats in your own programs' data
+  (dot-folders in your home, `AppData`, `~/Library`, `~/.config`, …) by its name, ProgramData, another
+  user's home, another project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and
+  a turn nobody watches stay cards; since 0.1.13 a read the judge does not let through, a search of your
+  programs' data, a list of such a folder or of one program's folder in it, a file holding a key and a
+  folder too wide to judge are not read, the agent told why
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
   read outside, Check what I said first, the Orchestrator's answer for you on a card and the
   candidates' Judge read an answer only where it is the JSON object alone: one an answer
@@ -250,12 +252,13 @@ of these is a wall: a script in the job reaches your repository as you could. Se
 - Files outside the project ask on a **Read outside the project?** card. Since 0.1.12, at **Full auto**
   in a chat you watch, a read there (a file read, a folder listed or searched) goes to
   [Full auto's judge](../use/permissions.md#a-read-outside-the-project) instead: its "fine" reads with
-  no card, listed under Decided for you; its "risky", or no answer, is the card. A change there, a
-  command run there, a search of your own programs' data or a store's name there, ProgramData,
-  another user's home, another project's
-  `.koloni/`, the working copies KOLONİ makes in your user-data folder, a file that holds a key, a folder too wide to judge (a home folder or one right in it, a
-  drive's root or one right in it, what holds the project) and a CLI's settings stay cards at every
-  level; the places above stay never opened.
+  no card, listed under Decided for you; since 0.1.13 its "risky", or no answer, is not read - no card,
+  the agent told why, a line of the turn's "Not done this turn". So, there, are a search of your own
+  programs' data, a file that holds a key and a folder too wide to judge (a home folder or one right in
+  it, a drive's root or one right in it, what holds the project) - cards below Full auto and in a turn nobody watches. A change there,
+  a command run there, a store's name in your programs' data, ProgramData, another user's home, another
+  project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and a CLI's settings stay
+  cards at every level; the places above stay never opened.
 - A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.
