@@ -22,6 +22,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Recipes**: in an Evolve the Judge scores, a round none of whose candidates beats the work kept no longer asks "Which candidate's work goes on?" - at any level the work kept goes on, said in the round's note and in Checked ([docs](use/candidates.md#with-no-measure-command-the-judges-score)).
 - **Recipes**: one honest number on an Evolve card the Judge scores: where its two readings differ the card shows both ("92 · 86 by the Judge"), "it scored them level" is said only of a reading that has them equal, and the work kept keeps the score it was kept with - read again beside a later round, that reading is said as one ("read again beside this round: 84 · 86"), not as its score, and never meets the step's target ([docs](use/candidates.md#with-no-measure-command-the-judges-score)).
 - **Away**: a parked command's reason says what it is - "Shared git: your own repository", "A place built when it runs", "The CLI asked to leave its sandbox" - not "Another reason" ([docs](automation/overnight.md#waiting-for-you)).
+- **CLIs**: a question Codex asked while a card of its was still waiting, and that it left open as its turn ended, is no longer sometimes lost when you answer the card - it is asked once the card is done, and Codex is started again with your answer.
 
 ### Security
 
