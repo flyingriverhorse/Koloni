@@ -12,7 +12,7 @@ import asyncio
 import contextlib
 import json
 import time
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -22,6 +22,9 @@ from app.db.models import Conversation, Message
 from app.llm.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
 from app.llm.model_session import SessionStop
 from app.shapes.serialize import message_out
+from app.stops import _through_all_stops as _through_all_stops  # (where its users take them)
+from app.stops import _through_stops as _through_stops
+from app.stops import to_its_end as to_its_end
 from app.toolbox.tools import ToolError
 from app.workspace import copies
 from app.workspace.project_view import ProjectView
@@ -346,7 +349,7 @@ class _Watch:
         self.inside: dict[str, str] = {}
         # ...and one of KOLONİ's own tools that one of them is about to call, by its name and
         # input (`inside_key`): the id of that tool use (`USED_INSIDE`).
-        self.koloni_inside: dict[str, str] = {}
+        self.koloni_inside: dict[str, list[str]] = {}  # (in the order its hook said them)
         # The roles offered to its CLI as sub-agents of its own, by the name each is
         # offered by: the role's name, and the CLI's tools it may use.
         self.roles: dict[str, tuple[str, list[str]]] = {}
@@ -365,22 +368,26 @@ class _Watch:
         """The call of the sub-agent this tool use was made in, if it was made in one."""
         return self.subs.get(self.inside.get(use_id, ""))
 
-    def koloni_under(self, name: str, arguments: str) -> str | None:
+    def koloni_under(self, name: str, arguments: str) -> tuple[str | None, bool]:
         """The call of the sub-agent a call of KOLONİ's own tool comes from, where its hook
-        said it does (`USED_INSIDE`); None for the agent's own. Failing closed: one the hook
+        said it does (`USED_INSIDE`; "" for the agent's own); None for the agent's own - and
+        whether a sub-agent's identical call was waiting: then which is whose is not told apart
+        and the call spends no allowance (the agent's own taken first). Failing closed: one the hook
         said is a sub-agent's is never the agent's own - its use's sub-agent, else one at work,
         else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer
         leaves it out).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
-        use_id = self.koloni_inside.pop(inside_key(name, arguments), None)
-        if use_id is None:
-            return None
+        queued = self.koloni_inside.get(inside_key(name, arguments)) or []
+        contested = any(queued)
+        use_id = queued.pop(queued.index("") if "" in queued else 0) if queued else ""
+        if not use_id:
+            return None, contested
         return (
             self.under(use_id)
             or next((self.subs[one] for one in self.at_work), None)
             or (next(iter(self.subs.values()), UNSEEN_SUB))
-        )
+        ), contested
 
     async def look(self, changes: Callable[[], list]) -> list:
         """A whole look at a folder it watches (`view.changes`, `project.changes`): no other
@@ -392,36 +399,6 @@ class _Watch:
                 return await asyncio.to_thread(changes)
 
         return await to_its_end(locked())
-
-
-async def _through_stops(task: asyncio.Future) -> bool:
-    """Wait for `task` to end, however many Stops cancel the waiter meanwhile - never raising
-    what it raised. The result is whether a Stop came: the waiter's cancel is taken back, for
-    its caller to end as stopped."""
-    stopped = False
-    while not task.done():
-        try:
-            await asyncio.wait({task})
-        except asyncio.CancelledError:
-            stopped = True
-            if (me := asyncio.current_task()) is not None:
-                me.uncancel()
-    return stopped
-
-
-async def _through_all_stops(tasks: Iterable[asyncio.Future]) -> None:
-    """`_through_stops` for each of `tasks`, one after another."""
-    for task in tasks:
-        await _through_stops(task)
-
-
-async def to_its_end[T](work: Awaitable[T]) -> T:
-    """`work` awaited to its end: a Stop that comes meanwhile does not cut it short, and lands
-    at the next wait after it - as it did when the work held the event loop."""
-    job = asyncio.ensure_future(work)
-    if await _through_stops(job) and (me := asyncio.current_task()) is not None:
-        me.cancel()
-    return job.result()
 
 
 class _Hold:

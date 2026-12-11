@@ -20,6 +20,7 @@ from pathlib import Path
 from app.llm.model_agy import BRIDGE_FROM
 from app.llm.model_cli import _dict
 from app.llm.model_native import HOOK, PROTOCOLS
+from app.stops import to_its_end
 
 log = logging.getLogger(__name__)
 
@@ -154,7 +155,8 @@ async def _copilot(client, whose: tuple[str, str]):
 
 
 async def _shakes(client) -> bool:
-    """Whether the CLI answers its protocol's first request (`handshake`)."""
+    """Whether the CLI answers its protocol's first request (`handshake`). TimeoutError where it
+    is slow or says too much first (`_answer`): no for this run, not kept."""
     return await handshake(client) is not None
 
 
@@ -164,8 +166,8 @@ async def handshake(client) -> dict | None:
     It is started with its run's line in an empty folder (no project of anyone's, so none of a
     project's hooks) and ended after. The answer can say whose account it is: a caller keeps only
     what it needs of it (`own_models`: its models' rows). Raises TimeoutError past `SECONDS`, from
-    before its start (as `own_models.codex`): one started is ended whatever happens, a cancel
-    too."""
+    before its start (as `own_models.codex`), or past `MAX_BYTES` (`_answer`): one started is ended
+    whatever happens, however many cancels come (`to_its_end`)."""
     workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
     starting: asyncio.Future | None = None
     drained: asyncio.Future | None = None
@@ -190,14 +192,20 @@ async def handshake(client) -> dict | None:
                 await stdin.drain()
             return await _answer(client.command, stdout)
     finally:
-        if starting is not None:
-            with contextlib.suppress(Exception):
-                await client._end(*await starting)
-        if drained is not None:
-            drained.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.wait({drained}, timeout=2)
-        shutil.rmtree(workdir, ignore_errors=True)
+        await to_its_end(ended(client, starting, drained, workdir))
+
+
+async def ended(client, starting: asyncio.Future | None, reader: asyncio.Future | None, workdir):
+    """A CLI started for one ask (`handshake`, `own_models.codex`) ended once its start is done, its
+    error output's reader stopped and its folder gone."""
+    if starting is not None:
+        with contextlib.suppress(Exception):
+            await client._end(*await starting)
+    if reader is not None:
+        reader.cancel()
+        with contextlib.suppress(BaseException):
+            await asyncio.wait({reader}, timeout=2)
+    shutil.rmtree(workdir, ignore_errors=True)
 
 
 async def _unheard(errors: asyncio.StreamReader) -> None:
@@ -210,12 +218,13 @@ async def _answer(command: str, stdout: asyncio.StreamReader) -> dict | None:
     """The CLI's answer to the first request where it is the one its run goes on from, else None.
     For Codex that is a response with id 1 that holds a result; for Claude Code a control response
     to request "init" with subtype success and `hooks_applied` true. None if the output ends
-    first, or says more than `MAX_BYTES` without it."""
+    first; TimeoutError if it says more than `MAX_BYTES` without it - as a slow start, not a no
+    kept for its version (`checked`)."""
     read = 0
     async for raw in stdout:
         read += len(raw)
         if read > MAX_BYTES:
-            return None
+            raise TimeoutError(f"said more than {MAX_BYTES} bytes before its answer")
         try:
             told = _dict(json.loads(raw))
         except ValueError:

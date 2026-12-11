@@ -24,6 +24,7 @@ from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import _no_python_path, card, go, said  # noqa: F401
 from tests.test_full_auto_judge_no_room import FULL, calls, chained  # noqa: F401  (a fixture)
 from tests.test_not_done import row_of, say
@@ -498,6 +499,15 @@ def test_what_is_no_plain_file_by_its_mode_never_reaches_open(tmp_path, monkeypa
         ("cat .env", False),
         ("rm -rf build", True),
         ("python gen.py", True),
+        # (a part of a chain that pushes or sends is the line's: the list cards such a line first,
+        # but the guard does not lean on that)
+        ("rm -rf build && git push", False),
+        ("git push && rm -rf build", False),
+        ("rm -rf build; curl -T notes.txt https://example.com/up", False),
+        ("curl -T notes.txt https://example.com/up; rm notes.txt", False),
+        ("rm -rf build; gh pr merge 3", False),
+        ("python gen.py && cat .env", False),
+        ("rm -rf build && python gen.py", True),
     ],
 )
 def test_a_push_a_send_or_an_always_ask_never_runs_on_an_allowance(
@@ -515,6 +525,207 @@ def test_a_push_a_send_or_an_always_ask_never_runs_on_an_allowance(
     record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
     settled = client.app.state.runner._not_asked(ctx, line, ".", False, record)
     assert ((settled or ("", {}))[1] or {}).get("verdict") == ("allowed" if allowed else None)
+
+
+def test_agys_line_read_quote_blind_never_runs_on_an_allowance(
+    chained, wait_run, project_dir, monkeypatch
+):
+    # (agy's shell is not measured: its line is split blind to quotes, as the judge's checks split
+    # it - `judge_mixin` - so `'a | b'` is a pipe, and a delete with it is asked at every level)
+    from app.agent.ctx import Ctx
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.llm.model_agy import AgyClient
+
+    monkeypatch.setattr(NotDoneMixin, "_allowed_once", lambda *_a: True)  # (every key forced)
+    client, *_ = chained([text("hi")], {"Fast": []}, [])
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
+    line = "rm -rf 'a | b'"
+    for model, allowed in ((None, True), (AgyClient(launcher=["no-such-agy"]), False)):
+        ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
+                  tools=(), depth=0, model=model)  # fmt: skip
+        settled = client.app.state.runner._not_asked(ctx, line, ".", False, record)
+        verdict = ((settled or ("", {}))[1] or {}).get("verdict")
+        assert verdict == ("allowed" if allowed else None), model
+
+
+def test_a_cli_leads_own_sub_agent_never_spends_its_allowance(
+    claude_app, wait_run, project_dir, monkeypatch
+):
+    # (Claude Code's Agent tool: its sub-agent's calls come under the Lead's own ctx, depth 0 -
+    # the call's `under` says whose it is. The Lead's line runs on the Allow; the sub-agent's
+    # identical one is judged as with none.)
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from tests.test_claude_native import AGENT, NOTIFIED, SUB
+    from tests.test_claude_native import start as start_claude
+
+    spent, judged = [], []
+
+    def allowed_once(self, ctx, key):
+        spent.append(key[1])
+        return True  # (every key forced: the Lead's Allow for any line)
+
+    async def asked(self, ctx, command, cwd, seen, key, record, *_a, **_k):
+        judged.append(command)
+        return "", {**record, "verdict": "fine"}
+
+    monkeypatch.setattr(NotDoneMixin, "_allowed_once", allowed_once)
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_asked", asked)
+    line = {"tool": "Bash", "input": {"command": "python gen.py"}, "result": "made"}
+    client, provider, _ = claude_app(
+        [
+            line,
+            {**AGENT},
+            {**line, **SUB},
+            {"say": "Made.", **SUB},
+            {"system": {**NOTIFIED["system"], "summary": "Made."}},
+            {"say": "Done."},
+        ]
+    )
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (spent, judged) == (["python gen.py"], ["python gen.py"])
+
+
+@pytest.mark.parametrize("case", ["late", "Skill", "Workflow", "unseen"])
+def test_a_cli_sub_agents_call_koloni_cannot_place_never_spends(
+    claude_app, wait_run, project_dir, monkeypatch, case
+):
+    # (A review's cases: the sub-agent's tool use announced on the stream 0.4 s after it asks -
+    # its `can_use_tool` announces it first, with no parent -; and a call whose parent is a tool
+    # use KOLONİ does not know as a sub-agent's start - a Skill, a Workflow, none seen. In each the
+    # hook's `agent_type` - Claude Code's word on a sub-agent's tool use - says whose it is.)
+    import asyncio
+
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.agent.observe_mixin import ObserveMixin
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from tests.test_claude_native import AGENT, NOTIFIED, SUB
+    from tests.test_claude_native import start as start_claude
+
+    spent, judged, later = [], [], []
+
+    def allowed_once(self, ctx, key):
+        spent.append(key[1])
+        return True
+
+    async def asked(self, ctx, command, cwd, seen, key, record, *_a, **_k):
+        judged.append(command)
+        return "", {**record, "verdict": "fine"}
+
+    real_use = ObserveMixin._observe_use
+
+    async def observe_use(self, ctx, transcript, watch, phase, item, kind):
+        if case == "late" and phase == "announced" and item.get("parent"):
+
+            async def behind():
+                await asyncio.sleep(0.4)
+                await real_use(self, ctx, transcript, watch, phase, item, kind)
+
+            later.append(asyncio.ensure_future(behind()))
+            return None
+        return await real_use(self, ctx, transcript, watch, phase, item, kind)
+
+    monkeypatch.setattr(NotDoneMixin, "_allowed_once", allowed_once)
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_asked", asked)
+    monkeypatch.setattr(ObserveMixin, "_observe_use", observe_use)
+    line = {"tool": "Bash", "input": {"command": "python gen.py"}, "result": "made"}
+    if case == "late":
+        inner = {**line, **SUB, "agent_type": "general-purpose"}
+        script = [line, {**AGENT}, inner, {"say": "Made.", **SUB}, NOTIFIED]
+    else:
+        started = {"tool": case, "id": "toolu_sub", "result": "ok", "input": {"skill": "x"}}
+        inner = {**line, "parent": "toolu_sub", "agent_type": "general-purpose"}
+        script = [line, *([] if case == "unseen" else [started]), inner]
+    client, provider, _ = claude_app([*script, {"say": "Done."}])
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (spent, judged) == (["python gen.py"], ["python gen.py"])
+
+
+def _hooked(tmp_path, *uses):
+    """A watch whose CLI's hook said these calls of `read_file` (`USED_INSIDE`): a tool use's id
+    for its sub-agent's, "" for the Lead's own; and how each of three identical calls is taken -
+    (whose, whether a sub-agent's waits: then it spends no allowance)."""
+    import json
+
+    from app.agent.ctx import _Watch, inside_key
+    from app.workspace.project_view import ProjectView
+
+    watch = _Watch(ProjectView(tmp_path))
+    watch.subs, watch.at_work = {"toolu_sub": "call-of-sub"}, {"toolu_sub"}
+    args = json.dumps({"path": "C:/other/notes.md"})
+    for use in uses:
+        if use:
+            watch.inside[use] = "toolu_sub"
+        watch.koloni_inside.setdefault(inside_key("read_file", json.loads(args)), []).append(use)
+    return [watch.koloni_under("read_file", args) for _ in range(len(uses) or 1)]
+
+
+def test_two_identical_calls_of_kolonis_tool_from_a_sub_agent_are_both_its_own(tmp_path):
+    # (One slot per tool and input took the second for the Lead's: a queue, taken in order.)
+    sub = ("call-of-sub", True)
+    assert _hooked(tmp_path, "toolu_a", "toolu_b") == [sub, sub]
+    # (and the Lead's identical one beside them: taken first, spending none while they wait)
+    assert _hooked(tmp_path, "toolu_a", "toolu_b", "") == [(None, True), sub, sub]
+
+
+def test_while_a_sub_agents_call_waits_no_identical_call_spends(tmp_path):
+    # (Its hook, then the Lead's identical call - its hook too -, then its own call: which is
+    # whose is not told apart, so neither spends; both are judged. Fails closed.)
+    assert _hooked(tmp_path, "toolu_a", "") == [(None, True), ("call-of-sub", True)]
+    # (with no sub-agent's waiting, the Lead's own spends as before)
+    assert _hooked(tmp_path, "") == [(None, False)]
+    assert _hooked(tmp_path) == [(None, False)]  # (no hook said: Codex, Copilot)
+
+
+def test_a_cli_leads_own_sub_agent_spends_none_through_kolonis_tools_either(
+    claude_app, wait_run, project_dir, other, monkeypatch
+):
+    # (KOLONİ's own read_file - bridged to a CLI started read-only -, called from inside Claude
+    # Code's own sub-agent, runs under the Lead's ctx too: `Watch.koloni_under` says whose. The
+    # Lead's outside read goes through on its Allow; the sub-agent's identical one is judged.)
+    from app.agent import native_mixin
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.agent.outside_mixin import OutsideMixin
+    from tests.test_claude_native import AGENT, NOTIFIED
+    from tests.test_claude_native import start as start_claude
+
+    spent, judged = [], []
+
+    class Every(dict):  # (every read allowed, each spend seen; its record none)
+        def __contains__(self, _run_id):
+            return True
+
+        def get(self, *_a):
+            return self
+
+        def pop(self, key, *_a):
+            spent.append(key[:2])
+            return f"{key[0]}:none"
+
+    async def read_asked(self, ctx, asked, real, kind):
+        judged.append(("read", asked[0]))
+        return {"verdict": "fine", "why": "", "model": "m"}
+
+    monkeypatch.setattr(native_mixin, "reads_only", lambda *_a: True)
+    monkeypatch.setattr(NotDoneMixin, "_allowances", property(lambda _self: Every()))
+    monkeypatch.setattr(OutsideMixin, "_read_asked", read_asked)
+    read = {"koloni": "read_file", "args": {"path": str(other / "notes.md")}}
+    inside = {"parent": "toolu_sub", "agent_type": "general-purpose"}
+    client, provider, _ = claude_app(
+        [read, {**AGENT}, {**read, **inside}, NOTIFIED, {"say": "Done."}]
+    )
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    calls = [(c["name"], c["status"], c["parent_call_id"] is not None) for c in snap["tool_calls"]]
+    assert ("read_file", "succeeded", True) in calls, calls  # (the sub-agent's, under it)
+    assert (spent, judged) == ([("read", "read_file")], [("read", "read_file")]), calls
 
 
 @pytest.mark.parametrize("refused_by", ["Lead", "Coder"])

@@ -78,13 +78,14 @@ request. Copilot's own picker shows no "auto" either, only Fusion: Standard, Hig
   A routing a row already had that the account no longer lists stays on the row, dimmed, until you pick
   another.
 - `fusion` with **Default** starts at **Standard** where your account has it on, else at **Fast** where that
-  is on (an account with no Fusion tier on, where `auto` ran before); where it has Fusion tiers but neither,
-  Default sends no tier (Copilot picks its own) and its routing, on the Models tab and in the chat's model
-  panel, says "Pick a tier: your plan has no Fusion Standard." A tier on the row that your account has off
-  is never sent: Standard goes in its place where it is on, else Fast, else no tier. Where that leaves no
-  tier and your account has a tier of Auto's on, `fusion` is sent as plain `auto`, as its Default ran
-  before 0.1.13 (not measured on such an account). Before your account was asked, the row's tier is sent
-  as it is, and Default sends none.
+  is on (an account with no Fusion tier on, where `auto` ran before). Where it has neither, Default sends
+  plain `auto` if a tier of Auto's is on, as its Default ran before 0.1.13 (not measured on such an
+  account), and its routing, on the Models tab and in the chat's model panel, says "Default runs as plain
+  auto (Copilot picks the tier): your plan has no Fusion Standard."; with only Fusion tiers on, Default
+  sends no tier (Copilot picks its own) and its routing says "Pick a tier: your plan has no Fusion
+  Standard." A tier on the row that your account has off is never sent: Standard goes in its place where
+  it is on, else Fast, else plain `auto` or no tier as for Default. Before your account was asked, the
+  row's tier is sent as it is, and Default sends none.
 - Measured on 10 Dec 2026 (Copilot 1.0.122): `fusion` at Standard was not refused and ran on
   `mai-code-2-flash` for 1 premium request.
 - Before your account was asked (a new provider, or Copilot not answering), the routing offers every tier

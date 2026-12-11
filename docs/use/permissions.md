@@ -4,7 +4,7 @@ The permission level decides what agents may do without asking you first. It sta
 row as three comb cells and its name (**Ask** one cell, **Auto-edit** two, **Full auto** three): a click
 lists the levels, each with a line on what it does - Ask before changes: "Each file change and command waits
 for your card"; Auto-edit files: "Writes files at once (revertible); commands still ask"; Full auto: "Changes
-and commands run; only harmful or risky actions ask" - **Plan first**, and in a project's chat **Test and
+and commands run; harmful ones ask, risky ones as Settings says" - **Plan first**, and in a project's chat **Test and
 review changes** ([what KOLONİ checks after a change](checked.md#for-one-chat), on or off for this chat; off, the
 level says "· no checks"). Each chat has its own level. A chat you start begins at the level Settings › How agents
 work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - Ask before changes unless you change it;
@@ -144,7 +144,10 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   exclusion included (`Get-ChildItem -Exclude .koloni`, `Where-Object { … -notmatch '\.koloni' }`), is
   the card. Not where the exclusion's value holds a redirect (`--exclude=x>.koloni/rules.md`), is
   `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or stands past a join the shell does not
-  see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too.
+  see (`cat a\;grep --exclude .koloni/rules.md`): those are the card too. So is a quoted Windows path
+  that ends in a backslash right before its closing quote (`grep -rn foo --exclude-dir=.koloni "C:\my
+  src\" | head`): sh reads `\"` as a quote kept in the word, PowerShell as the path's end. Drop the
+  trailing backslash.
 - The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
   writes a team's folder only, and each file says who wrote it); agents read and write it with their
   `read_shared` and `write_shared` tools.
@@ -536,8 +539,11 @@ It is not asked about:
   asdf's `python`, volta's `node` - what runs is the program the launcher picks, from the project's
   own files too (`rust-toolchain.toml`, `.python-version`), with no judge. Any other program is
   judged (`rails --version` runs the project's `bin/rails`), as is a line with a space only
-  PowerShell splits at (U+00A0 and the like), and a line whose folder is not
-  known;
+  PowerShell splits at (U+00A0 and the like), a line whose folder is not
+  known, one whose folder holds a file of the program's name with no ending or one a shell tries
+  (`node.cmd`, `node.bat`, `node.ps1`; not `Cargo.toml` - a second guard: KOLONİ starts its CLIs and
+  commands so that cmd.exe does not look in the folder first) or more files than KOLONİ looks
+  through, and any line of agy's (which shell it runs a line in is not measured);
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above
   and nothing after it - where the interpreter's folder, links and junctions followed, is the `Scripts`

@@ -263,6 +263,14 @@ _PROBED = frozenset({"node", "npm", "python", "python3", "pip", "git", "cargo", 
 # The system's own folders: Windows' tools take an unknown word for a target (`logoff --help`: a
 # session), and these hold the ones that stop the machine.
 _SYSTEM_FOLDERS = ("/sbin", "/usr/sbin", "/usr/local/sbin")
+# The entries of the line's folder looked through for a program of the probe's name (`_in_folder`).
+MOST_LOOKED = 4000
+# The endings a shell tries for a bare name (cmd's PATHEXT, PowerShell's own, sh's script): only
+# such a file of the probe's name - or one with none - runs in its place (`_in_folder`).
+_RUN_ENDINGS = frozenset(
+    ("", ".com", ".exe", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msc")
+    + (".ps1", ".sh")
+)
 
 
 def prompt(
@@ -333,7 +341,12 @@ def verdict(answer: str) -> dict | None:
     return {"verdict": got["verdict"], "why": why}
 
 
-def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None = None) -> bool:
+def ordinary(
+    command: str,
+    npm_run: bool = False,
+    here: tuple[Path, Path] | None = None,
+    blind: bool = False,
+) -> bool:
     """Whether a line is ordinary work the judge is not asked of: one plain command (`is_plain`),
     not wrapped nor in a shell, its program named bare (by its path it is the folder's own,
     which an agent can write) and in the table (`_ORDINARY`) - a test runner, a compiler or a
@@ -342,7 +355,8 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
     package.json of an agent's. Whether an agent wrote what it runs is the caller's to ask too
     (`_planted`). `here`: where the line runs and the project's own root (a working copy's base
     project) - then also the project's own venv's Python by its path running pytest as a module
-    (`own_python`). Blocking with `here`: a look at the disk.
+    (`own_python`). `blind`: agy's line - never a version or help probe (`asks_only`). Blocking
+    with `here`: a look at the disk.
     shortcut: test runners and build tools load the project's test and settings code by design -
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (what a program imports is never
@@ -367,7 +381,7 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
     if program == "npm" and npm_run and rest[:1] in (["run"], ["run-script"]):
         return len(rest) == 2 and not rest[1].startswith("-")
     if not pytest and len(rest) == 1 and rest[0] in _ASKED_ONLY:
-        return asks_only(words[0], rest[0], here)
+        return not blind and asks_only(words[0], rest[0], here)
     if program not in _ORDINARY:
         return False
     verbs, options = _ORDINARY[program]
@@ -385,7 +399,8 @@ def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
     """Whether `word asked` (`node --version`) only asks a program its version or its help: the
     word a bare name (no path, no drive) of `_PROBED`, `asked` one of `_ASKED_ONLY` that program
     reads so, and the program found on PATH (`on_path`) - never
-    one under the folder it runs in or the project (an agent's `./tool --version` runs its file).
+    one under the folder it runs in or the project (an agent's `./tool --version` runs its file),
+    nor where that folder holds a file a shell could run by the program's name (`_in_folder`).
     `here` None (where it runs not known): not. Blocking: a look at the disk."""
     name = word.strip("'\"")
     program = _program(name)
@@ -395,8 +410,26 @@ def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
         and bool(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name, re.ASCII))
         and program in _PROBED
         and (allowed is None or program in allowed)
+        and not _in_folder(program, here[0])
         and on_path(name, here)
     )
+
+
+def _in_folder(program: str, folder: Path) -> bool:
+    """Whether `folder` holds a file named `program`, alone or with an ending a shell tries
+    (`_RUN_ENDINGS`, case-folded: `node.cmd`, `NODE.bat`; not `Cargo.toml`). A second guard: KOLONİ
+    starts its CLIs and commands with cmd.exe's look in the folder off (`model_cli` `_inherited`),
+    but which shell each CLI runs a line in is not measured (agy's hook: `cmd /c`). True - fails
+    closed - where it cannot be read or holds more than MOST_LOOKED entries."""
+    try:
+        with os.scandir(folder) as entries:
+            for number, entry in enumerate(entries):
+                stem, ending = os.path.splitext(entry.name.lower())
+                if number >= MOST_LOOKED or stem == program and ending in _RUN_ENDINGS:
+                    return True
+    except OSError:
+        return True
+    return False
 
 
 def on_path(name: str, here: tuple[Path, Path]) -> bool:

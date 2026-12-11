@@ -34,6 +34,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import no_room, push_judge, risk_judge
 from app.llm import raw
+from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.nights import away
 from app.shell import commands, secret_set
@@ -559,11 +560,23 @@ def _the_lists(found: tuple[str, dict | None], record: dict | None) -> tuple[str
     return (f"{found[0]} {NOT_MEASURED}" if unmeasured else found[0]), found[1]
 
 
-def _never_allowed(command: str, line: str) -> bool:
+def _never_allowed(command: str, line: str, blind: bool = False) -> bool:
     """Whether a line may never run on the user's Allow on "Not done this turn": a push (forced
     too), a send off this machine (`harms` but no delete or overwrite: `danger`), anything asked at
-    every level (`harm_class` "always")."""
-    if push_judge.shape(command) or push_judge.forced(command) or harm_class(line) == "always":
+    every level (`harm_class` "always"; `blind`: agy's line, split blind to quotes as its shell is
+    not measured - as `judge_mixin` reads it). The whole line, and each of its parts as harm cuts
+    them (`_commands_in`: `rm -rf build && git push` pushes); a part not read is never allowed."""
+    parts = _commands_in(line, at=_BLOCKS)
+    if [commands.UNREAD] in parts:
+        return True
+    pieces = [" ".join(words) for words in parts if any(words)]
+    return _never_one(command, line, blind) or any(_never_one(p, p, blind) for p in pieces)
+
+
+def _never_one(command: str, line: str, blind: bool) -> bool:
+    """`_never_allowed` of one line or part."""
+    always = harm_class(line, blind=blind) == "always"
+    if push_judge.shape(command) or push_judge.forced(command) or always:
         return True
     return bool(harms(line, False)) and not danger(line, False)
 
@@ -662,6 +675,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         exempt: bool,
         known: bool = True,
         shell: str | None = None,
+        spends: bool = True,
     ) -> tuple[str, dict | None]:
         """Full auto's judge: why `command` (run in `cwd` of `root`, the project or the copy it
         works in) waits for the user on a card though KOLONİ found no reason of its own - asked
@@ -687,6 +701,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         said Run to on its card this turn - or not to ask about again here (`JudgeAllowed`). A
         card unasked:
         `risk_judge.risky_unasked`; one with no model to ask, `_risk_asked`.
+        `spends`: False for a call made inside a CLI's own sub-agent (its Lead's ctx, `under`): it
+        never spends its Lead's allowance (`_not_asked`).
         `known`: False where `cwd` is no fact (a CLI's folder not known, or its model's word):
         then no program is read. Nothing is kept for such a line - neither its verdict, nor a Run
         on its card -, nor for one but where the file it runs was found, hashed, and is all it
@@ -725,7 +741,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if not (watched or self._away_full_auto(ctx) or self._job_at_full_auto(ctx)):
                 return found if takes else ("", None)  # (a level changed meanwhile: its card)
             lock = _lock(command, pushes)
-            judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock)
+            judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock, spends)
             if takes and not (judged[1] or {}).get("looked"):
                 return _the_lists(found, judged[1])
             # (a push it calls risky: its card, never refused, nor counted among its refusals -
@@ -891,7 +907,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
         # for the project's own venv's Python; not where `cwd` is no fact)
         here = (root / cwd, Path(ctx.root)) if known and ctx.root else None
-        ordinary = risk_judge.ordinary(command, npm_run=True, here=here) and not below
+        agy = isinstance(ctx.model, AgyClient)  # (its shell not measured: no version probe)
+        ordinary = risk_judge.ordinary(command, npm_run=True, here=here, blind=agy) and not below
         plain = (
             (ordinary or ruled)
             and _planted(self._factory, ctx.cid, root, command, cwd) is None
@@ -925,6 +942,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         takes: bool = False,
         lock: frozenset[tuple[str, str]] | None = None,
+        spends: bool = True,
     ) -> tuple[str, dict | None]:
         """`_risk_judged`'s work, which may raise. `takes`: the list's own card put to the judge -
         no Run on its card nor "don't ask again" is kept for its line, nor its "fine" (what the
@@ -1014,7 +1032,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record["file"] = digest
         if why := risk_judge.risky_unasked(command, program[1] if program else None, earlier):
             return CARD.format(why=why), {**record, "why": why}
-        if (settled := self._not_asked(ctx, command, cwd, takes, record)) is not None:
+        if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
             return settled
         seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier)
         return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
@@ -1054,18 +1072,25 @@ class RiskJudgeMixin(JudgeRoomMixin):
         return found is not None
 
     def _not_asked(
-        self: "AgentRunner", ctx: Ctx, command: str, cwd: str | None, takes: bool, record: dict
+        self: "AgentRunner",
+        ctx: Ctx,
+        command: str,
+        cwd: str | None,
+        takes: bool,
+        record: dict,
+        spends: bool = True,
     ) -> tuple[str, dict | None] | None:
         """A line settled before the judge is asked: the user's Allow on "Not done this turn" for
         this very turn, once, of this line in this folder running this very file (`_allowed_once`:
         a file changed since is judged as any line) - it runs, its record says by whom; a watched
         turn past the judge's refusal limits (`_turn_refusals`) - each judge-only line refused
         unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
-        None: ask the judge."""
+        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance."""
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
         # (first: a push, a send or what asks at every level never runs on an allowance - it goes
         # its own way, as with none, whatever the user allowed; the list never holds one anyway)
-        if not _never_allowed(command, with_cwd(command, cwd)) and self._allowed_once(ctx, key):
+        never = _never_allowed(command, with_cwd(command, cwd), isinstance(ctx.model, AgyClient))
+        if spends and not never and self._allowed_once(ctx, key):
             # ("looked": the user's word stands for the judge's - the list's own card the judge
             # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
             return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}

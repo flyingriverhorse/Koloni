@@ -39,6 +39,7 @@ from app.llm.limits import MAX_BYTES, _AppServer
 from app.llm.model_cli import _dict
 from app.llm.model_client import EFFORTS, ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
+from app.stops import to_its_end
 
 log = logging.getLogger(__name__)
 
@@ -196,14 +197,7 @@ async def codex(executable: str | None, home: Path | None, **more) -> list:
     except (BrokenPipeError, ConnectionResetError):
         raise ModelUnavailable("Codex ended without listing its models") from None
     finally:
-        if starting is not None:
-            with contextlib.suppress(Exception):
-                await client._end(*await starting)
-        if complaints is not None:
-            complaints.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.wait({complaints}, timeout=2)
-        shutil.rmtree(workdir, ignore_errors=True)
+        await to_its_end(cli_surface.ended(client, starting, complaints, workdir))
 
 
 async def claude(executable: str | None, home: Path | None, **more) -> list:

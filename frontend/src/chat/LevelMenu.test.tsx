@@ -26,7 +26,7 @@ test('the level is three comb cells and its name; a click opens each level with 
     'Each file change and command waits for your card',
   )
   expect(within(menu).getByRole('menuitemradio', { name: 'Full auto' })).toHaveAccessibleDescription(
-    'Changes and commands run; only harmful or risky actions ask',
+    'Changes and commands run; harmful ones ask, risky ones as Settings says',
   )
   await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Full auto' }))
   expect(onMode).toHaveBeenCalledWith('full_auto')

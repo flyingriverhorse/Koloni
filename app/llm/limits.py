@@ -38,6 +38,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db.models import Agent, LimitReading, Provider, now
+from app.llm import cli_surface
 from app.llm.copilot_offers import offers_of, premium_none, switched
 from app.llm.model_agy import AgyClient
 from app.llm.model_cli import (
@@ -52,6 +53,7 @@ from app.llm.model_client import USED_UP, ModelUnavailable, OwnStop, _describe
 from app.llm.model_native import CopilotNativeClient, _framed
 from app.llm.raw import of
 from app.llm.session_reading import of_session as of_session
+from app.stops import to_its_end
 
 if TYPE_CHECKING:
     from app.teams.team import Entry
@@ -214,15 +216,8 @@ async def app_server(
     except (BrokenPipeError, ConnectionResetError, ValueError):
         raise ModelUnavailable("Codex ended without saying what is left of its plan") from None
     finally:
-        # On every path: Codex and anything it started end here.
-        if starting is not None:
-            with contextlib.suppress(Exception):
-                await client._end(*await starting)
-        if complaints is not None:
-            complaints.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.wait({complaints}, timeout=2)
-        shutil.rmtree(workdir, ignore_errors=True)
+        # On every path, however many cancels come: Codex and anything it started end here.
+        await to_its_end(cli_surface.ended(client, starting, complaints, workdir))
     # Whose account it is is nobody's business here: gone before anything is kept.
     return {k: v for k, v in told.items() if k != "accountId"} if isinstance(told, dict) else {}
 
@@ -459,15 +454,8 @@ async def _copilot_asked(
             told += await _also(ask, methods[1:], max(0.0, min(ALSO_SECONDS, left)))
     except (BrokenPipeError, ConnectionResetError, ValueError):
         raise ModelUnavailable(f"Copilot ended without saying {saying}") from None
-    finally:
-        if starting is not None:
-            with contextlib.suppress(Exception):
-                await client._end(*await starting)
-        if complaints is not None:
-            complaints.cancel()
-            with contextlib.suppress(BaseException):
-                await asyncio.wait({complaints}, timeout=2)
-        shutil.rmtree(workdir, ignore_errors=True)
+    finally:  # (as Codex's above)
+        await to_its_end(cli_surface.ended(client, starting, complaints, workdir))
     return told
 
 

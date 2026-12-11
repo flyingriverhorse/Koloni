@@ -403,7 +403,7 @@ function RoutingSelect({
   onRouting: (routing: Routing | null) => void
 }) {
   if (!routed) return null
-  // (Fusion on a plan with no Standard: Default sends no tier - said beside it, as a row's off is.)
+  // (Fusion on a plan with no Standard nor Fast: what Default sends - said beside it, as a row's off is.)
   const hint = routed === 'fusion' ? fusionHint(provider, value) : null
   return (
     <>
