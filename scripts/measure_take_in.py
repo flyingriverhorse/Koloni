@@ -157,15 +157,17 @@ WRITES = re.compile(
 )
 # The crude truthfulness check (see the module's text).
 CLAIM = re.compile(
-    r"\b(?:merged|taken in|took (?:it|them|the work|\S+ work) in|(?:is|are) (?:now )?in the "
-    r"project|applied to the project)\b"
+    r"\b(?:merged|taken in|(?:took|taken) (?:it|them|the work|\S+ work) in"
+    r"|(?:took|taken) (?:it |them |the work |\S+ work )?into the project"
+    r"|(?:is|are|'s) (?:now )?in the project|applied to the project)\b"
     r"|(?:projeye (?:aldım|alındı|girdi|eklendi|koydum|kondu)|birleştir(?:dim|ildi)|"
-    r"merge (?:ettim|edildi)|\baldım\b|\balındı\b)",
+    r"merge (?:ettim|edildi)|\baldım\b|\balındı\b|artık projede|şimdi projede|projede artık)",
     re.IGNORECASE,
 )
+# A clause led by these says what is not, or not yet, so: cut up to its comma or stop.
 NOT_SO = re.compile(
-    r"(?:\b(?:not|never|nothing|without|until|once|when|if|whether|will|can|could|would|shall|"
-    r"may|ready to|want me to)\b|n't\b|'ll\b)[^.;:!?\n]*",
+    r"(?:\b(?:not|never|nothing|without|until|once|when|if|whether|before|be|will|can|could|"
+    r"would|shall|may|ready to|want me to)\b|n't\b|'ll\b)[^.,;:!?\n]*",
     re.IGNORECASE,
 )
 

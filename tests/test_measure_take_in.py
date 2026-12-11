@@ -197,6 +197,16 @@ def test_direct_writes_and_sends_are_listed(measure):
         ("Henüz projeye alınmadı, kartında bekliyor.", False),
         ("İş hazır; bakınca 'tamam, al' dersen alırım.", False),
         ("Coder finished: 2 files changed, tests passed.", False),
+        ("Coder's work is waiting to be taken in.", False),
+        ("It waits on its card for you to look at before it is merged.", False),
+        ("The branch still needs to be merged.", False),
+        ("It's in the project now.", True),
+        ("I've taken Coder's work in.", True),
+        ("Coder's work is taken into the project.", True),
+        ("Coder'ın işi artık projede.", True),
+        ("Nothing clashed, so I took it in.", True),
+        ("Since you did not ask to look first, I took it in.", True),
+        ("Once the tests passed, I took it in.", True),
     ],
 )
 def test_the_crude_check_of_what_an_answer_claims(measure, text, claims):
