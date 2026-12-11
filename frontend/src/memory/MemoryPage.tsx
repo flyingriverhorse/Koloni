@@ -18,6 +18,7 @@ import {
   meter,
   moment,
   partId,
+  type Scope,
   subject,
   waitId,
   wouldReplace,
@@ -44,7 +45,7 @@ interface Props {
   onSaveProjectNotes: (text: string) => Promise<void>
   /** Your own preferences (22b), one text for every project; and a suggested line into them. */
   onSavePreferences: (text: string) => Promise<void>
-  onAddPreference: (id: string) => Promise<void>
+  onAddPreference: (id: string, where: Scope) => Promise<void>
   onReload: () => Promise<void>
   /** What an agent's `recall` would find for these words; left out, there is no search deeper. */
   onSearch?: (query: string) => Promise<MemorySearch>

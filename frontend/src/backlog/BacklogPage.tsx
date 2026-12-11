@@ -74,7 +74,8 @@ interface Props {
   /** A draft's stories and tasks (or a part of them) added at once. Throws ApiError. */
   onAddTree?: (tree: TodoTreeIn) => Promise<TodoTreeAdded>
   /** A new chat in the project, with this as its first message, opened. Throws ApiError. */
-  onPlan?: (message: string) => Promise<void>
+  /** `typed`: the user's own note within KOLONİ's words - what is theirs of the message (`Message.typed`). */
+  onPlan?: (message: string, typed: string) => Promise<void>
   onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
   onDelete: (taskId: string) => Promise<void>
   onDecide: (taskId: string, decision: SpawnDecision) => Promise<void>
@@ -334,7 +335,7 @@ function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps)
               type="button"
               className="btn btn-small"
               disabled={!text || drafting.busy}
-              onClick={() => void drafting.ask(() => onPlan(PLAN_ASK + text))}
+              onClick={() => void drafting.ask(() => onPlan(PLAN_ASK + text, text))}
             >
               Plan it in a chat
             </button>

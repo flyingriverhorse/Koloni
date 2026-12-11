@@ -236,7 +236,7 @@ const DECIDED: Record<ProjectMemory['decisions'][number]['kind'], string> = {
   restored: 'Restored',
   rejected: 'Rejected',
   removed: 'Removed',
-  added: 'Added to your preferences',
+  added: 'Added from a suggestion',
   rules: 'Standing rules changed',
 }
 
@@ -264,3 +264,14 @@ export function queryOf(call: ToolCall): string {
     return ''
   }
 }
+
+/** Where a line of your words is kept: this project's rules, or your preferences for every project. */
+export type Scope = 'project' | 'all'
+
+/**
+ * Whether a suggestion's line is your own sentence, as KOLONİ found the Orchestrator's quote in your words: only such
+ * a line can go into this project's rules by a click (`preference_words.own_sentence`) - never the summariser's, nor a
+ * line a model worded.
+ */
+export const ownSentence = (record: MemoryRecord) =>
+  record.origin === 'agent' && !!record.noted_by?.sentence && record.noted_by.sentence === record.text

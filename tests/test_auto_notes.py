@@ -17,6 +17,7 @@ from app.db.models import Memory, OwnRequest, Project
 from app.llm.model_client import ModelUnavailable
 from app.memory import earlier
 from tests.conftest import set_settings
+from tests.fakes import PREFERENCE_ONLY
 from tests.test_chat_flow import text
 from tests.test_earlier import a_turn, db  # noqa: F401  (a fixture)
 from tests.test_recall_scenarios import NOTES, memory, project, turn
@@ -471,7 +472,7 @@ def test_the_summariser_is_given_what_was_said_and_what_changed_and_nothing_a_to
     (note,) = kept_["journal"]
     assert (note["origin"], note["noted_by"], note["agent_id"], note["agent_name"]) == (
         "auto",
-        {**BY, "quote": None},  # (`AskedModel.quote`: suggest_preference's alone, k-tercih)
+        {**BY, **PREFERENCE_ONLY},  # (`AskedModel`'s suggest_preference fields: k-tercih)
         None,
         None,
     )

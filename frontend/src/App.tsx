@@ -881,10 +881,11 @@ export function App() {
         onAdd={useApp.getState().addTask}
         onDraft={useApp.getState().draftTasks}
         onAddTree={useApp.getState().addTree}
-        onPlan={async message => {
+        onPlan={async (message, typed) => {
           // (KOLONİ's words, sent unshown: its chat at Ask before changes, as one KOLONİ opens itself - and into it)
           const id = await useApp.getState().newConversation(project.id, { permission_mode: 'ask' })
-          await useApp.getState().send(message, {}, id)
+          // (what the user typed of it is theirs: KOLONİ's words around it are not - `Message.typed`)
+          await useApp.getState().send(message, { typed }, id)
           setView('canvas')
         }}
         onChange={useApp.getState().changeTask}

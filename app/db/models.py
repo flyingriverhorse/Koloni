@@ -1097,13 +1097,13 @@ class Memory(Base):
 
 
 class UserPreferences(Base):
-    """The user's own preferences: one text, written by the user, given to every agent in every
-    project before the project's rules; and the Judge model KOLONİ's judges ask. One row, id 1;
-    made when first saved."""
+    """The user's preferences, one text given to every agent in every project before the project's
+    rules; and the Judge model KOLONİ's judges ask. One row, id 1; made when first saved."""
 
     __tablename__ = "user_preferences"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     text: Mapped[str | None] = mapped_column(Text, default=None)
+    unconfirmed: Mapped[list | None] = mapped_column(JSON, default=None)  # (lines added alone)
     changed_at: Mapped[datetime | None] = mapped_column(default=None)
     # The Judge model KOLONİ's judges ask (`team.judge_pick`); None: the Fast tier's first.
     judge_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)

@@ -1195,7 +1195,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # shortcut: Full auto's judge reads a stopped turn's words like any other - its
             # verdict quotes none of the user's, so nothing can be told to rest on one; tell them
             # apart in its prompt once that is measured
-            said, digest, _leave = self._words_read(session, ctx, project)
+            said, digest, _leave = self._words_read(session, ctx, project, gate=True)
             full = (*key, digest) if key else None
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             found = cache.get(full) if full else None
@@ -1228,7 +1228,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record = {**record, **answered}
         if got is None:
             return CARD.format(why=failed), {**record, "why": failed}
-        if got["verdict"] == "fine" and not self._words_still(ctx, digest):
+        if got["verdict"] == "fine" and not self._words_still(ctx, digest, gate=True):
             if again:  # (as a card it could not look for: "looked" False, never kept)
                 return CARD.format(why=WORDS_MOVED_RISK), {**record, "why": WORDS_MOVED_RISK}
             return await self._risk_asked(

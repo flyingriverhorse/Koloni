@@ -36,9 +36,9 @@ from app.main import create_app
 from app.teams import handoff
 from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
 from app.toolbox.tools import OPENED_TOGETHER, SERVING_TOOLS
-from app.toolbox.tools_at_work import AT_WORK_TOOLS as AT_WORK  # (the turn tools: 0.1.11)
+from app.toolbox.tools_at_work import AT_WORK_TOOLS, KEEP_PROMPT  # (turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
-from tests.fakes import ScriptedModel
+from tests.fakes import PREFERENCE_ONLY, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -135,16 +135,16 @@ def plain(value, root: str):
     if isinstance(value, str):
         for real in (json.dumps(root)[1:-1], root):
             value = value.replace(real, "<root>")
-        # What came later (slice 84c): the findings a check role ends with, and their handing on;
-        # the Lead's going-away rule (K-gece-dil); how it splits a job (K-rol-cogul); where a
-        # sub-agent's question goes (B-182); the headings its report ends with (K-devir-1);
-        # how much of a job gets a sub-agent (K-brief-kalitesi); a checker's "ran:" (K-kanit);
-        # the Lead's one report a turn (K-r152); the Lead's question never asked in words (B-204);
-        # what KOLONİ checks at a turn's end, and the tests near a change while one works (S2).
+        # Later (84c): a check role's findings and their handing on; the Lead's going-away rule
+        # (K-gece-dil) and its rule to keep a wish (k-hafiza); how it splits a job (K-rol-cogul);
+        # a sub-agent's question (B-182); its report's headings (K-devir-1); how much a sub-agent
+        # gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no question in
+        # words (B-204); what KOLONİ checks at a turn's end and the tests near a change (S2).
         for later in (
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
             "\n\n" + AWAY_PROMPT,
+            "\n\n" + KEEP_PROMPT,
             "\n\n" + BRIEF_PROMPT,
             "\n\n" + REPORT_ONCE,
             " " + RAN,
@@ -198,7 +198,7 @@ def without_memory(tools):
         "offer_away",
         "recall_output",
         *SERVING_TOOLS,
-        *("run_checks", "read_status", *AT_WORK),  # (0.1.9; the turn tools: 0.1.11)
+        *("run_checks", "read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
     )
     if tools and isinstance(tools[0], str):
         return [name for name in tools if name not in later]
@@ -902,7 +902,7 @@ def test_a_flaky_test_koloni_noted_is_read_in_the_memory_list(mem):
     listed = mem.client.get(f"/api/projects/{mem.pid}/memory")
     assert listed.status_code == 200, listed.text
     (note,) = [one for one in listed.json()["journal"] if one["origin"] == "auto"]
-    assert note["noted_by"] == {"provider_name": "KOLONİ", "model_id": None, "quote": None}
+    assert note["noted_by"] == {"provider_name": "KOLONİ", "model_id": None, **PREFERENCE_ONLY}
     assert kept.summariser(note["noted_by"]) == "KOLONİ"
 
 
@@ -2052,7 +2052,7 @@ def cli_memory(cli_app, kind, script, project_dir, wait_run, **plan):
     assert "Sign every commit." in document["instructions"]
     assert '- "the port is 8790" (written by the user on ' in document["instructions"]
     # (every agent's: K-gecmis-zengin - and after them a session's command_output / stop_command)
-    kept = [t for t in seen["tools"] if t not in (*SERVING_TOOLS, *AT_WORK)]
+    kept = [t for t in seen["tools"] if t not in (*SERVING_TOOLS, *AT_WORK_TOOLS)]
     assert kept[-3:] == [*NEW_TOOLS, "recall_output"]
     return snap, seen, client.get(f"/api/projects/{pid}/memory").json(), client
 

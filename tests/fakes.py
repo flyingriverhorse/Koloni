@@ -12,6 +12,10 @@ def sse_body(*chunks: dict) -> bytes:
     return "".join(lines).encode()
 
 
+# `AskedModel`'s fields of suggest_preference alone: None on any other record (k-tercih, 11 Dec).
+PREFERENCE_ONLY = dict.fromkeys(("quote", "sentence", "standing", "scope", "did", "kept_in"))
+
+
 class ScriptedModel:
     """A ModelClient that replays scripted steps.
 

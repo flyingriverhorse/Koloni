@@ -1,0 +1,58 @@
+import type { MemoryRecord } from '../api/types'
+import { ownSentence, type Scope } from './memoryText'
+import { useAsk } from './useAsk'
+
+const LABEL: Record<Scope, string> = { project: 'This project', all: 'Every project' }
+
+/**
+ * A suggestion's answers (the owner, 11 Dec 2026): This project (into this project's rules), Every project (into Your
+ * preferences), Not now. The Orchestrator's scope only orders them - its pick first; This project only for your own
+ * sentence (`ownSentence`): a project's rule can let a command run, so it is never a model's wording nor written but on
+ * your click.
+ */
+export function ScopeButtons({
+  record,
+  onAdd,
+  onReject,
+}: {
+  record: MemoryRecord
+  onAdd: (id: string, where: Scope) => Promise<void>
+  onReject: (id: string) => Promise<void>
+}) {
+  const { busy, error, ask } = useAsk()
+  const offered: Scope[] = !ownSentence(record)
+    ? ['all']
+    : record.noted_by?.scope === 'project'
+      ? ['project', 'all']
+      : ['all', 'project']
+  return (
+    <>
+      <div className="decided-btns">
+        {offered.map((where, n) => (
+          <button
+            key={where}
+            type="button"
+            className={n === 0 ? 'btn btn-small btn-primary' : 'btn btn-small'}
+            disabled={busy}
+            onClick={() => void ask(() => onAdd(record.id, where))}
+          >
+            {LABEL[where]}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={busy}
+          onClick={() => void ask(() => onReject(record.id))}
+        >
+          Not now
+        </button>
+      </div>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </>
+  )
+}

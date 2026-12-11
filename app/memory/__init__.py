@@ -1089,8 +1089,8 @@ def suggest_preference(
 ) -> Memory:
     """Keep a line suggested for the user's preferences as a record that waits ("proposed", tier
     "preference"): the user adds it or says not now. It comes from the summariser, or from the
-    Orchestrator's suggest_preference tool, which marks it as its own and, in "add" mode, adds the
-    user's own sentence at once where `preference_words.adds_alone` lets it. Refused when the same
+    Orchestrator's suggest_preference tool, which marks it as its own and adds or sets it aside as
+    `preference_words.decided` says. Refused when the same
     words wait already, or are in the preferences. Not scanned for orders like a note: a preference
     is an instruction by nature, and only the user, or their "add" setting, lets it in. One on a
     subject (`about`) takes the place of a suggestion on it that still waits: the newer word, a
