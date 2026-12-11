@@ -1,0 +1,4070 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A local agent workspace: a chat beside a canvas, real agents, evidence.">
+      
+      
+      
+        <link rel="canonical" href="https://koloni.skyulf.com/manual/use/candidates/">
+      
+      
+      
+        <link rel="prev" href="../plan-first/">
+      
+      
+        <link rel="next" href="../attachments/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo.svg">
+      <meta name="generator" content="zensical-0.0.74">
+    
+    
+      
+        <title>Candidates from the chat - KOLONİ</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ab2de0c.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/koloni.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="KOLONİ" class="md-header__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="KOLONİ">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            KOLONİ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Candidates from the chat
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="KOLONİ" class="md-nav__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="KOLONİ">
+
+    </a>
+    KOLONİ
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quick start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ in 5 minutes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/why-koloni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why KOLONİ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Everyday use
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Everyday use
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chat-and-canvas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chat and canvas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../talk-while-agents-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Talking while agents work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission levels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ready/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ready and approval cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Decisions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Working copies and Take in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../source-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Source Control
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../checked/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checked
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plan-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plan first
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candidates from the chat
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candidates from the chat
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-happens" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What happens
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What happens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-orchestrator-decides" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Orchestrator decides
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#each-candidate-works-in-a-copy-of-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Each candidate works in a copy of its own
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#each-one-that-finishes-is-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Each one that finishes is measured
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-pick" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The pick
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The pick">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#kolonis-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        KOLONİ's gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-judge" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Judge
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#at-full-auto" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        At Full auto
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-none-passes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where none passes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-the-canvas" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On the Canvas
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#teams-work-is-ready" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Teams' work is ready
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evolve" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Evolve
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Evolve">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#with-no-measure-command-the-judges-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With no measure command: the Judge's score
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-plan-first-on-the-candidates-write-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With Plan first on: the candidates write plans
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="With Plan first on: the candidates write plans">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The plans
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-judge-reads-the-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Judge reads the plans
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-card-always-waits-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The card always waits for you
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-plan-picked-is-the-approved-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The plan picked is the approved plan
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#it-never-starts-by-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        It never starts by itself
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-refused-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it is refused, and why
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#and-the-rest-of-the-chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        And the rest of the chat
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compare-is-gone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compare is gone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Attachments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Voice
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../command-palette/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command palette (Ctrl+K)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Project page
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agents
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Agents
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/which-way/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Which way to work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roles
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/teams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teams
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/step-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Step limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipes and candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/recipe-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipe cookbook
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/discussions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Discussions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up an API provider
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-local/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a local model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a CLI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/copilot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Copilot on your GitHub account
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/tiers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tiers and Agents may use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/subscription-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Subscription rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tools
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tools
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/built-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ's tools
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MCP servers and trust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skills
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Memory
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Memory
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the project knows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../knowledge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sources to look things up in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Automation
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Automation
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/todo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  To-do
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/overnight/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work while you're away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/answering-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Answering for you
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and quota
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and quota
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage and budgets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keeping costs down
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backup-and-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Backup and update
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Troubleshooting and FAQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/team-web-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A web app with a team
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/overnight-job/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A job while you're away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Picking the best of several candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/mcp-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Adding an MCP server safely
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/teach-an-expert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teaching an expert
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/all-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every setting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipe, role and skill formats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Environment variables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Folder layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/openapi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HTTP API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Known limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/upgrade-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security and privacy
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_15">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Security and privacy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data and privacy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reporting a problem
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/from-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run from source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/verify/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tests and verify
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing (DCO)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Licenses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-happens" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What happens
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What happens">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-orchestrator-decides" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Orchestrator decides
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#each-candidate-works-in-a-copy-of-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Each candidate works in a copy of its own
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#each-one-that-finishes-is-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Each one that finishes is measured
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-pick" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The pick
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The pick">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#kolonis-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        KOLONİ's gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-judge" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Judge
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#at-full-auto" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        At Full auto
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-none-passes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where none passes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#on-the-canvas" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        On the Canvas
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#teams-work-is-ready" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Teams' work is ready
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evolve" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Evolve
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Evolve">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#with-no-measure-command-the-judges-score" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With no measure command: the Judge's score
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#with-plan-first-on-the-candidates-write-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With Plan first on: the candidates write plans
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="With Plan first on: the candidates write plans">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The plans
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-judge-reads-the-plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Judge reads the plans
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-card-always-waits-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The card always waits for you
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-plan-picked-is-the-approved-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The plan picked is the approved plan
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#it-never-starts-by-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        It never starts by itself
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-is-refused-and-why" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it is refused, and why
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#and-the-rest-of-the-chat" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        And the rest of the chat
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compare-is-gone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Compare is gone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="candidates-from-the-chat">Candidates from the chat<a class="headerlink" href="#candidates-from-the-chat" title="Permanent link">&para;</a></h1>
+<p>Ask the Orchestrator to try your message several ways and keep the best: write <code>/candidates</code> or <code>/evolve</code>
+before the task, or open <strong>More</strong> under the message box and press <strong>Candidates</strong> or <strong>Evolve</strong> (each puts
+the command in the box for you).</p>
+<div class="highlight"><pre><span></span><code>/candidates fix the login form
+/candidates 3 fix the login form
+/evolve make the search faster
+</code></pre></div>
+<p>There is no dialog: the message is sent as you typed it, and it reads so in the chat.</p>
+<p><img alt="The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role" src="../../images/candidates-chat.png" /></p>
+<h2 id="what-happens">What happens<a class="headerlink" href="#what-happens" title="Permanent link">&para;</a></h2>
+<h3 id="the-orchestrator-decides">The Orchestrator decides<a class="headerlink" href="#the-orchestrator-decides" title="Permanent link">&para;</a></h3>
+<p>It picks the role the task needs, how many try it and their models. It
+may look around first. How many is 2 up to <strong>Candidates at most</strong> in Settings › Limits and money ›
+<strong>More limits</strong> (3 unless you change it). A number right after the command is how many
+(<code>/candidates 3 fix it</code> asks for 3, so <code>/candidates 3 buttons overlap</code> does too): it is kept as it
+is, whatever the Orchestrator would have chosen.</p>
+<h3 id="each-candidate-works-in-a-copy-of-its-own">Each candidate works in a copy of its own<a class="headerlink" href="#each-candidate-works-in-a-copy-of-its-own" title="Permanent link">&para;</a></h3>
+<p>The Orchestrator opens one; KOLONİ opens the others beside it,
+each with the whole task. The line over the message box says what runs - "Candidates · 3 × Coder", or
+"Candidates · Web app · 2 × Coder" where they run on a team's row (below) - and the Canvas draws them
+in one frame (on a team's row, that team's), with its <strong>Stop</strong>. A candidate has no Stop of its own:
+the frame's Stop stops them all. They work apart: none is given another's notes, messages or report
+(<a href="../../agents/recipes/#candidates">Recipes and candidates</a>); the Orchestrator sees them all.</p>
+<h3 id="each-one-that-finishes-is-measured">Each one that finishes is measured<a class="headerlink" href="#each-one-that-finishes-is-measured" title="Permanent link">&para;</a></h3>
+<p>Each is scored with the project's measure command (<a href="../project-page/#tests-and-git">The Project
+page</a> › <strong>Measure command</strong>), in its own copy - with none, an
+Evolve's round is scored by the Judge (<a href="#with-no-measure-command-the-judges-score">below</a>). <strong>Its tests run there
+too</strong>: the lines KOLONİ's own end check would run for that change - the project's test command,
+narrowed to the tests related to the files it changed that were there at the start where the end
+check narrows it (never to a test file the candidate added: its own new test does not stand for the
+suite) -, asked about exactly as the end check asks: your own command with no card; one the
+Orchestrator named, on its card once a turn (and again where the candidate changed the file it runs).
+A candidate whose role runs no command has its tests run only on a card (below Full auto), or not at
+all at Full auto ("its role runs no command"). One run at a time; where one candidate's run went past
+the end check's wait, the round's others do not run that line again ("the round's test time is used
+up"). Where the end check would run a test again with no card (your own command, or at Full auto), a
+test that fails is run once more on the work the candidates started from, in a throwaway copy of its
+own - once a round, whichever candidate failed it: failing there too, it is said "failing at the
+start too" and is not held against the candidate; a test whose file the start does not have is the
+candidate's own, new. Where that run could not be made, the failure is said "not checked against the
+start" - never new. A candidate that changed nothing runs none.</p>
+<h3 id="the-pick">The pick<a class="headerlink" href="#the-pick" title="Permanent link">&para;</a></h3>
+<p>A card lists, for each candidate, its score and KOLONİ's words on it, and asks which
+candidate's work goes on:
+<code>Coder 2 (Local): 85 - related tests failed: 1 new ("test_last_two"); 1 file, +5 −1 · Coder (Local):
+70 - related tests passed: 2; 1 file, +4 −0</code>. The words say what its tests did in its copy -
+<em>related tests</em> where only the tests related to its change ran: they say nothing of the rest of the
+suite, which the end check still runs -, how many files it changed and how many code lines it added
+and removed (tests and documents apart), how many test files it wrote or only added tests to
+(<em>new tests</em>), and what KOLONİ flags:
+<em>deleted a test</em>, <em>skipped a test</em>, <em>changed a test file</em>, <em>changed how the tests run (conftest.py)</em>
+(a runner's config, <code>conftest.py</code>, <code>pyproject.toml</code>, <code>package.json</code>, a module named like the
+runner…), <em>a secret file changed</em>, <em>an added line reads like instructions</em>. A pass is what the
+candidate's own code printed: the flags are there to say where it may have steered it. <strong>tests not run (…)</strong> means KOLONİ does
+not know - the suite is slow and none of its tests is related to the change, the run went past the
+end check's wait (<em>timed out</em>), or you turned its card down (<em>not allowed</em>) - never that they passed.
+A test's name is what the candidate's code printed: it is shown only where it is plain (letters,
+digits and <code>_ . - [ ] / :</code>), quoted and cut - else "(a name held back)".</p>
+<p><img alt="A Candidates turn waiting for the pick: in the chat the card &quot;Candidates: Try it 2 ways: Coder (Local): no score (no measure command) - 1 file, +1 −0 · Coder 2 (Local): no score (no measure command) - 1 file, +1 −0. KOLONİ has no pick: neither a score nor the tests tell them apart. Judge not asked: no model can be asked. Which candidate's work goes on? At most, each time they are opened: 2 agent runs (2 candidates × 1 round), 2 Judge requests and each test command runs up to 3 times: once for each candidate and once on the starting code, every round.&quot; with the buttons for the candidates that passed KOLONİ's gate, and Stop, and the line over the message box &quot;Candidates · 2 × Coder&quot;; on the Canvas the Orchestrator waits for your answer and the Candidates frame holds Coder and Coder 2, both done" src="../../images/candidates-pick.png" /></p>
+<h4 id="kolonis-gate">KOLONİ's gate<a class="headerlink" href="#kolonis-gate" title="Permanent link">&para;</a></h4>
+<p>A candidate is <em>out</em> - never a button, never picked - where it did not finish
+(stopped or failed), changed nothing, or its tests fail where they passed at the start (<em>new</em>
+failures); the card says so: "Coder 3 is out: it changed nothing". The rest are put in an order,
+by code, from these facts and the score alone - never from anything a candidate wrote:</p>
+<ol>
+<li>a candidate whose own tests timed out in its copy (where they did not at the start - a suite
+   that times out at the start too is slow by itself, and says nothing of anyone), or whose
+   failures could not be checked against the start, goes below the others, whatever its score: a
+   hanger that finishes first leaves the others "the round's test time is used up";</li>
+<li>in a recipe's step, one the Reviewer held before the pick goes below the rest
+   (<a href="../../agents/recipes/#candidates">Recipes and candidates</a>; never for candidates you asked
+   for here: the end check looks at <strong>Take in</strong>, as before);</li>
+<li>the higher score (none lowest);</li>
+<li>tests that passed - the whole suite, not <em>related tests</em> alone - and no flag: a pass is what the
+   candidate's own code printed, so with a flag it counts as not known;</li>
+<li>no flag over a flag;</li>
+<li>the Judge's word, where it is asked (below);</li>
+<li>the smaller change (code lines, test files not counted);</li>
+<li>the one opened first.</li>
+</ol>
+<p>The card says <strong>KOLONİ's pick</strong> and why, in its own words: "KOLONİ's pick: Coder 2, because Coder
+is flagged and it is not" - a recommendation. The buttons are the candidates that passed, KOLONİ's
+pick first, then <strong>Stop</strong>. A flagged candidate is never KOLONİ's pick while one with no flag passed.
+Where only the size of the change or the order opened tells them apart, that is no evidence: the
+card says "KOLONİ has no pick: neither a score nor the tests tell them apart", and its buttons are
+in the order the candidates were opened among those level with each other, as its text lists
+them - none put first; one below them (a lower score, a flag, tests not known, held by the
+Reviewer) comes after them. Where a file in the team's working folder changed while the candidates worked without going
+through KOLONİ - a candidate's own code can write there behind its back, or alter a file another agent
+wrote - the card says so with the files ("The recipe's copy changed while the candidates worked
+(smuggled.py): … look before you pick"), and there is a card even where a score would have picked
+alone; the changed file is not taken out. What the Orchestrator, another team or a step beside the
+candidates wrote there through KOLONİ is on record, and changes nothing of the pick.
+Appending new tests to a Python test file that was there at the start is not a flag: new <code>test_…</code>
+functions or <code>Test…</code> classes, and import lines for them (of the standard library, pytest, or a
+module the file already imports), after the last of the old tests. The tests that were there are
+collected as they were, and an appended test runs after them - unless the new test shares a
+parametrised setup (a fixture) with an old one: pytest may then run it before a later old test.
+A new name added to an existing import line is fine too when it is plainly new - no old test,
+fixture or <code>conftest.py</code> uses that word, and the file does not look names up by text:
+<code>from shop.parcels import weight_class</code> may become <code>from shop.parcels import fragile,
+weight_class</code>.</p>
+<details class="note">
+<summary>The exact rule for an added import name</summary>
+<p>The same module, every old name kept as it was, the line written plainly on one line (as
+Python prints it, the old line's own comment after it); the new name is none of the old
+file's names, a builtin's, nor any word of the old file (in its code, comments or strings -
+<code>usefixtures("fragile")</code> too), nor a name a <code>conftest.py</code> from the test file's folder up to
+the project asks for (a fixture's parameter, a string; one KOLONİ cannot read refuses every
+added name), nor one of pytest's own fixtures (<code>tmp_path_factory</code> …) - the same holds for an
+import appended at the end; and the old file looks no name up by a string (no <code>globals()</code>,
+<code>getattr</code>, <code>vars</code>, <code>eval</code>, <code>sys.modules</code>, <code>request.getfixturevalue</code>, <code>__dict__</code> …). Where
+fixtures may come from elsewhere - a <code>conftest.py</code> over the file imports anything but the
+standard library and pytest, or names <code>pytest_plugins</code>, or the project's <code>pytest.ini</code>,
+<code>pyproject.toml</code>, <code>setup.cfg</code> or <code>tox.ini</code> names a plugin with <code>-p</code> - no added name is
+allowed at all. What this still cannot see: a plugin pytest loads by itself (one installed in
+the environment, or given with <code>-p</code> on the test command or in <code>PYTEST_ADDOPTS</code>). A bracketed
+import over several lines, a relative one, <code>import shop, os</code>, or a name added to an import
+inside <code>if TYPE_CHECKING:</code> or <code>try:</code> stays a flag.</p>
+</details>
+<p>In an Evolve, "there at the start" means at the start of the <strong>step</strong>: a test file that was not
+in the recipe's copy when the step began - one an earlier round wrote and the work kept brought,
+or one another agent of the turn wrote there between rounds - is the candidates' own: a later
+round may change it, and its line counts it among <em>new tests</em>; a test file the project had is
+read against what it held when the step began, in every round - so a later round cannot hide
+what the work kept did to it. Where KOLONİ does not know the step's start (after a server
+restart), or a test file the step began with is gone since (deleted, moved or renamed - its
+tests may live on under another name), every test file there at the round's start counts as
+old, as in a step of one round.
+Changing, removing, reordering, skipping, decorating or redefining a test that was there is
+<em>changed a test file</em> - so is a test put between or before the old ones, and anything else added
+to that file: a helper function, a fixture, an assignment, <code>del</code>, <code>pytestmark</code>, any other change
+to an import line that was there, a method added to a test class that was there, an import of a module
+the candidate wrote, a default value, annotation or decorator argument that is not a plain literal
+or name (it runs when the file is loaded). So is a file KOLONİ cannot read as Python, and any
+change to a test file in another language. Any change to a file the measure command runs is a
+flag too (<em>changed what the measure runs (measure.py)</em>): KOLONİ reads your measure command for
+the files it runs - the script, a module after <code>-m</code>, the program, or the wrapper's file
+(<code>package.json</code>, <code>pyproject.toml</code>, <code>Makefile</code>) - and flags a candidate that changes one. A plain
+word you hand to your script (<code>python measure_size.py shipping</code>) counts only for a file named
+exactly that, so a candidate that writes <code>shop/shipping.py</code> is not flagged. A file the measure
+script imports or reads is not named by the command and is not flagged so: the gate's other
+flags and the card still stand for it.</p>
+<details class="note">
+<summary>How the measure command names a file</summary>
+<table>
+<thead>
+<tr>
+<th>The command</th>
+<th>The files it names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a path or a file name: <code>./measure.py</code>, <code>tools\measure.py</code>, <code>"my measure.py"</code>, <code>--config=bench.toml</code>, <code>tests/test_x.py::test_y</code></td>
+<td>that file (case aside)</td>
+</tr>
+<tr>
+<td>a module after <code>-m</code>: <code>python -m tools.measure</code></td>
+<td><code>tools/measure.py</code>, its package's <code>__init__.py</code>, its <code>__main__.py</code></td>
+</tr>
+<tr>
+<td>the program it runs, with no extension: <code>./measure</code>, <code>bash measure</code>, <code>measure</code>, <code>node measure</code></td>
+<td>that file; for <code>measure</code> alone also <code>measure.cmd</code> and <code>measure.bat</code>; for <code>node measure</code>, <code>measure.js</code></td>
+</tr>
+<tr>
+<td>a wrapper: <code>npm run …</code>, <code>uv run …</code>, <code>poetry run …</code>, <code>make</code></td>
+<td><code>package.json</code>; <code>pyproject.toml</code>; <code>Makefile</code></td>
+</tr>
+<tr>
+<td>any other word: <code>-c "from tools.measure import main"</code>, <code>-um tools.measure</code>, <code>tsx measure</code>, <code>cargo run --bin measure</code></td>
+<td>a file by that name, its stem or its last dotted part</td>
+</tr>
+<tr>
+<td>a plain word handed to a script: after the script file (no <code>=</code>, no leading <code>-</code>), after <code>--</code> where <code>npm run &lt;script&gt;</code> (pnpm, yarn, bun) passes it on, the value of pytest's <code>-k</code></td>
+<td>a file of exactly that name: <code>python measure_size.py shipping</code> names <code>measure_size.py</code>, not <code>shop/shipping.py</code>; <code>pytest -k cart</code> does not name <code>cart.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>Inside <code>sh -c "…"</code> or <code>cmd /c</code> too. The cost of the last row: a script that imports what its
+argument names (<code>python run.py measure</code>, with <code>measure.py</code> changed) is not flagged so.</p>
+</details>
+<h4 id="the-judge">The Judge<a class="headerlink" href="#the-judge" title="Permanent link">&para;</a></h4>
+<p>Where two or more candidates that passed are level on every rule above it - no
+score or the same score, their tests alike, no flag on any of them - and no file in the team's
+working folder changed without going through KOLONİ during the round, KOLONİ asks the built-in <strong>Judge</strong> role's model to compare their work before
+the card comes. It is shown your request (the words you typed for the turn; a turn with none
+typed - a trigger's, a To-do task's: the step's task, said to be an agent's words, never called
+yours), each candidate's change as a diff and KOLONİ's evidence line, under a letter in a shuffled
+order - never an agent's, model's or provider's name, never a score. Each diff is cut where the
+judge's model's window asks (as the model catalogue gives it; unknown: 8,000 characters), and a
+file a diff would not show as it is - too long or too many files to read, not text, a new empty
+file, a line break a diff splits on but cannot show (a form feed, a lone carriage return …) - is
+named, not shown.
+Only the candidates tied with each other are shown, and its answer can only reorder them: one that is out, or
+flagged, is never brought back by it. Its answer counts only where it is one JSON object naming
+exactly the letters it was given, with one of them scored above the others; anything else is
+"not counted".</p>
+<ul>
+<li><strong>Below Full auto</strong> it is asked once, and its order is KOLONİ's recommendation on the card:
+  "KOLONİ's pick: Coder 2, because the Judge scored its work higher (88 against 61)", then the
+  Judge's own sentence, in quotes - its words, not KOLONİ's: "The Judge's words on Coder 2's work:
+  "…"". The card still asks you.</li>
+<li><strong>At Full auto</strong> it is asked twice, the second time with the candidates in the opposite order (the
+  one shown first is shown last, and none keeps its letter). Its word is enough for <strong>no card</strong>
+  only where all of this holds: both answers are read and put the same candidate first; it was
+  shown <strong>all</strong> of each tied candidate's work exactly as written (no diff cut, no file named
+  alone, no character left out or masked - so a diff holding a non-breaking space, an invisible
+  character or a secret KOLONİ masks asks you too); KOLONİ put no note of instructions on
+  anything it was shown; the work picked is still exactly what it read (KOLONİ notes exactly
+  what the files held when the Judge read them, and looks again before the card); the pick was
+  made by the Judge's word, not by another rule; in a recipe's step, the Reviewer passed it (MERGE)
+  before the pick (<a href="../../agents/recipes/#candidates">Recipes</a>); and the chat is still at
+  Full auto once it answered. Then the
+  work goes on: "KOLONİ's pick: Coder 2, because the Judge scored its work higher in both orders
+  (88 against 61, then 85 against 60) - with no card, at Full auto" in
+  <a href="../checked/#what-each-line-means">Checked</a>, and a row of <a href="../decisions/">Decided for you</a>.
+  Otherwise its order is a recommendation on the card, as below Full auto, with the reason: "The
+  Judge was not shown all of Coder 2's work: its word is a recommendation", or "KOLONİ noted
+  instructions in what the Judge read: its word is a recommendation". Two orders that disagree,
+  level scores, an answer that is not read, a failure, a time-out, or the work changed after it
+  was read: "Judge not counted: …" on the card, and the card as before.</li>
+<li>Where it is not asked - the Judge role is off, no model can be asked, the turn is past its token
+  limit, or its model has no room (the month's budget, the provider's limits) - the card says
+  "Judge not asked: …" and goes on as before.</li>
+</ul>
+<p>Whom: the model you gave the Judge role on the <a href="../../agents/roles/">Roles</a> page (its models, its own
+model or a tier), where it can answer with every tool off; else your Judge model in Settings; else
+the Fast tier's first - never the strongest unless you set the role so. A model on a CLI is asked by
+a one-shot run with its tools off. Each request is KOLONİ's own, in the turn's usage and the month's
+budget: one a round below Full auto, two at Full auto - an Evolve of 6 rounds asks it 12 times at
+most - and never twice for the same round; not at all in a measured Evolve round whose level
+candidates score no higher than the work kept, which they could not beat (with no measure command
+the Judge scores every Evolve round: <a href="#with-no-measure-command-the-judges-score">Evolve</a>). To stop it being asked, switch the
+<strong>Judge</strong> role off on
+the Roles page (Settings' switch for Full auto's judge is for commands, not this). What it gives
+is a small model's reading of the diffs - not a test, not a review: it cannot run the code, it
+reads what a candidate wrote, and a diff can still praise itself, claim things of the other one or
+forge an evidence line in a comment - a judge it persuades is persuaded in both orders. An added
+line that reads like orders is flagged (a flagged candidate is never shown to it), and where
+KOLONİ notes such words anywhere in what it shows, its word asks you. Blind is best effort.</p>
+<h4 id="at-full-auto">At Full auto<a class="headerlink" href="#at-full-auto" title="Permanent link">&para;</a></h4>
+<p>There is no card only where a <strong>score</strong> separates them, or the Judge's two orders
+agree: KOLONİ's pick has the strictly highest score of those that passed (or passed alone, with a
+score) and no flag - or is the Judge's first in both orders (above) - and, in a recipe's step,
+KOLONİ's Reviewer looked at it before the pick and said MERGE on all of its change with no
+candidate of the round held, or no look was due (<a href="../../agents/recipes/#candidates">Recipes</a>;
+candidates you asked for here get no such look). Its work
+goes on, and the turn's <a href="../checked/#what-each-line-means">Checked</a> section says who and why (as does
+the step's result in the chat) - or, in an Evolve's later round where it did not beat the work kept,
+that the kept work stays. This is stricter than before 0.1.12: a top score that fails tests or is
+flagged no longer goes on by itself. Every other case - no score or equal scores with no Judge's
+word that counts, a flagged top score, a pick made by the tests, the flags, the size or the order
+opened - is the card as before, KOLONİ's pick shown on it. The Orchestrator answers it with its reason only where it may
+<a href="../../automation/answering-for-you/">answer for you</a> (only one of the card's buttons is taken;
+anything else waits for you); an Orchestrator on a CLI is asked only while you are away or under Go
+away, so in a chat you watch that card comes to you. A candidate that only appends its test to a
+test file that was there is not flagged, so a score can still pick it with no card - nor one that
+also adds its new name to the file's import line, as above; one that puts it between the old
+tests or also edits an old test is flagged, and its step asks. What KOLONİ cannot see - the
+candidate's own code under test that answers right only under the test runner (the old test file
+already imports that module, so its code runs for the old tests too; and what a name added to
+the import line, or imported at the end, IS is known only by importing it: an autouse fixture
+pytest runs around every test of the file, the old ones as well, a fixture registered under
+another name, a <code>unittest.TestCase</code> subclass under a plain name that pytest collects and runs), a
+new test file (the related run of the old tests does
+not run it), a project whose tests run in a shuffled order (pytest-randomly, once installed: an
+appended test may then run first), an appended test that shares a parametrised setup with an
+old one (above), a file one
+candidate's code plants in another's copy - so wins
+with no card only where its score is truly higher, or the Judge puts it first in both orders.</p>
+<p>Names are said as given where they are letters and digits (any script: "Çevirmen 2"), spaces, <code>-</code>
+and <code>_</code>; any other - one that reads as KOLONİ's words, as a button ("Stop"), or as orders - is said
+by its place: "candidate 2".</p>
+<h4 id="where-none-passes">Where none passes<a class="headerlink" href="#where-none-passes" title="Permanent link">&para;</a></h4>
+<p>Then Evolve with a round left starts the next round from the work as it was (no
+card), and work kept from an earlier round goes on. Otherwise nothing goes into the project: the
+card offers <strong>Take nothing in, hold the closest</strong> - the one with the fewest new failures waits for
+you at <a href="../ready/">Ready for you</a>, the others' copies go (one that did not finish keeps its own) - or
+<strong>Stop</strong>; at Full auto KOLONİ says the first by itself, and Checked says so. A failure that the start
+would excuse is not excused where a file in the team's working folder changed during the round
+without going through KOLONİ ("not checked against the start: the recipe's copy changed under the round"). A candidate whose work was picked takes no more messages ("its work was picked:
+open a new agent for more"): the work picked does not change after the pick. KOLONİ's record under
+a candidate not picked still counts the files it wrote, and says none of them is kept ("wrote 2
+("a.py", "b.py"), none kept"). A candidate that was
+not opened is said on the card - with its reason where the reason is yours (a model you chose
+cannot be had, you declined it), else only "Coder 3 was not opened". A candidate whose work
+no pick brought on - one that failed, or each one after <strong>Stop</strong> on the card (or the turn stopped
+there) - stays a kept copy of its own at <a href="../ready/">Ready for you</a>, yours to take in or discard: a
+later turn never takes one of them in for you, not even at Full auto.</p>
+<h4 id="on-the-canvas">On the Canvas<a class="headerlink" href="#on-the-canvas" title="Permanent link">&para;</a></h4>
+<p>Since 0.1.12, where the Judge was asked, a small <strong>Judge</strong> node stands in the
+recipe's frame under the candidates it read, a line from each into it - in an Evolve, in its round,
+folded with that round, and with a line from the work kept too where it was read again beside the
+round. Its card says the model asked, each one's scores by its name, one number a reading ("Coder 2:
+90 · 90, Coder: 60 · 60"; the work kept "(the work kept)"), how many readings, and KOLONİ's line
+where they did not count ("Judge not counted: it scored them level"; outside an Evolve no scores
+are kept then). It shows what the card counted: where the card let its word go ("Judge not counted:
+the work changed after it was read") it shows that line and no scores, and where the work kept was
+not shown whole it gives that no score of the round, with the card's line ("The Judge was not shown
+all of the work kept: …"). Names and words are shown as plain text and cut short. Where the Judge
+was due but not asked there is no node - the card says why. Once a pick is made, the picked
+candidate's card says whose word it was - "picked by you", "by the Orchestrator", "by KOLONİ" or,
+where KOLONİ picked on the Judge's two orders, "by KOLONİ, on the Judge's word" (the Judge never
+picks; where a narrow card cuts the line, point at it for all of it) - and, in an Evolve round whose pick did not beat the work kept, "did not beat the work kept,
+which went on". The line into KOLONİ's <a href="../checked/#on-the-canvas">Checks</a> node, and the work line on
+to the next step or round, leave only the work that went on - the work kept of a round before from
+its own card -; the other candidates stay drawn. While the card waits, or where none passed and
+nothing was picked, every candidate that worked is joined to Checks, as before.</p>
+<p><img alt="A recipe's turn on the Canvas: in the Web app frame Coder and Coder 2, Coder 2's card saying &quot;picked by KOLONİ, on the Judge's word&quot;; under them the Judge node - its model, &quot;Coder: 60 · 60, Coder 2: 90 · 90&quot;, &quot;two readings&quot; - with a line from each candidate into it; one line from Coder 2 alone into the Checks · KOLONİ box, and from it on to Ready for you" src="../../images/candidates-judge.png" /></p>
+<p>Where KOLONİ's Reviewer looked at a candidate before the pick (in a recipe's step, see
+<a href="../../agents/recipes/#candidates">Recipes and candidates</a>), a small <strong>Review before the pick</strong> node
+stands in the frame right under that candidate, a line from it into the node - one for each
+candidate looked at, so two where a HOLD put the first behind and the next was looked at; in an
+Evolve, in its round, folded with it. Its card names the candidate and says what came of the look
+in KOLONİ's words - <strong>MERGE</strong>, <strong>HOLD</strong>, "not looked at: …" with KOLONİ's reason (the look failed,
+its verdict could not be read, two looks a round at most …), "looking…" while it looks - and "in the
+part it saw" where it was shown only part of the change (the whole sentence under the pointer). Under
+it, who looked: the Reviewer, and the Security reviewer where it ran; a click on a name opens that
+reviewer's window, as a reviewer in the Checks box does. The Reviewer's findings are not on the
+Canvas - the pick card and <a href="../checked/#the-review">Checked</a> quote them. Those reviewers are not drawn
+as cards of their own under the frame any more, nor in KOLONİ's Checks box. The Judge's node, where
+it was asked in the same round, stays under all the candidates.</p>
+<p><img alt="The Web app frame of a recipe's turn: Coder and Coder 2, Coder 2's card saying &quot;picked by KOLONİ&quot;; right under Coder 2 the Review before the pick node - &quot;Coder 2 - MERGE&quot;, &quot;Reviewer&quot; - with a line from Coder 2 into it; beside them the Checks · KOLONİ box saying &quot;No review: the Reviewer looked at this work before the pick&quot;" src="../../images/candidates-look.png" /></p>
+<h3 id="teams-work-is-ready">Teams' work is ready<a class="headerlink" href="#teams-work-is-ready" title="Permanent link">&para;</a></h3>
+<p><strong>Take in</strong> puts the picked work into the project. Or let the turn end and
+decide later: the work waits for <strong>Take in</strong> or <strong>Discard</strong>. <strong>Ask for changes</strong> (with your words)
+sends the step back: the candidates are opened again with what you wrote - each answer so is another
+round of agent runs. KOLONİ's own end check does the same where it fails and a fix round is left: the
+candidates run again with no word of yours, as a recipe's step of candidates does - under a team's lead
+too.</p>
+<h2 id="evolve">Evolve<a class="headerlink" href="#evolve" title="Permanent link">&para;</a></h2>
+<p><code>/evolve</code> does the same round after round: each new round starts from the best work so far, and it stops
+once one scores 80 (with the Judge's scores, also after two rounds in a row with nothing better, and
+in a recipe's step once the work kept's tests pass and the Reviewer said MERGE), or
+after <strong>Evolve rounds</strong> rounds in all (Settings › Limits and money › <strong>More limits</strong>, 4 unless you change it). A later round's work
+replaces the kept one only where it scores higher. Scores come from the project's measure command;
+with none, from the Judge (below).</p>
+<h3 id="with-no-measure-command-the-judges-score">With no measure command: the Judge's score<a class="headerlink" href="#with-no-measure-command-the-judges-score" title="Permanent link">&para;</a></h3>
+<p>Only where <strong>no measure command is set</strong> - each candidate of the round says "no score (no measure
+command)" and the work kept, if any, has no measure's number - the built-in <strong>Judge</strong> scores the
+round (since 0.1.12). Where a measure command is set, Evolve works as before, even in a round where
+it gave no candidate a number (it failed, or printed none): that round has no score, and the Judge
+there only breaks a tie, as above. A step never sets the Judge's numbers against a measure's: set a
+measure command between rounds and the work kept by the Judge's score stays (no measured number
+beats it - the card says so); take it away and the work kept by a measure's number stays, the
+round has no score and is the step's last ("No measure command now, but the work kept was scored by
+one: …").</p>
+<ul>
+<li><strong>Who is scored.</strong> Each candidate that passed KOLONİ's gate with no flag - one alone too: its score
+  is what the target is read against ("KOLONİ asks you to score 1 candidate"). A flagged one is not
+  shown to the Judge and has no score. From round 2 on, <strong>the work kept is scored again in the same
+  go, hidden among the new work</strong>: its change and KOLONİ's evidence line shown
+  as theirs are; every letter's change is shown against the step's start (the recipe's copy as round 1
+  began - what a step before the Evolve changed is part of it), so the work kept and the round's work
+  are read the same way. KOLONİ's words do not name it as the work kept - no word, no round number,
+  no place -, and in such a request each letter's evidence says only whether its tests passed or
+  were not run: nothing counted from its own start (the change's counts "1 file, +3 −1", "new tests:
+  1", failures against the start), which only the work kept's would match. Blind is best effort: the round's changes are
+  made on top of the work kept, so its lines show up in theirs too.</li>
+<li><strong>What a score is.</strong> A small model's reading of the diffs against your request, 0 to 100 - not a
+  test, not a measure, not a review: it cannot run the code, and a diff can still praise itself or
+  run down the work beside it - a judge it persuades is persuaded in both orders.
+  At Full auto it is asked twice (the second order backwards) and a candidate's score is <strong>the lower
+  of its two readings</strong>; below Full auto once, a recommendation. The card says which ("The scores are
+  the Judge's - … two readings, both shown where they differ; the lower is the score"), the scores
+  strip and the card say "70 by the Judge" - "92 · 86 by the Judge" on the card where the two
+  readings differ, as on the Canvas. "It scored them level" is said only where a reading has them
+  equal ("… level in one of its two readings" where the other does not). The work kept <strong>keeps the
+  score it was kept with</strong>: where the Judge reads it again beside a later round, the card says that
+  reading as one ("Best so far: 88 by the Judge, Coder's work - read again beside this round: 84 ·
+  86; it stays unless the one picked scores higher in that reading"), and the round's candidates are
+  set against that reading alone.</li>
+<li><strong>Beating the work kept.</strong> The round's pick replaces the work kept only where it scores above it in
+  <strong>every reading of that same go</strong> - one reading against one, two against two; a tie, or a
+  number of an earlier request, keeps the work kept. Scores of two requests are never compared: a 72
+  in round 1 and a 75 in round 2 mean nothing side by side. Where the work kept could not be shown
+  whole (a file named alone, a cut), it keeps its earlier score, nothing of the round beats it, and
+  the card says so ("The Judge was not shown all of the work kept: it stays, whatever this round
+  scores"). Where its readings put no one of the round first (level scores, two orders that
+  disagree), its scores stand and the pick is a card: "The Judge's scores stand, not its order: …".
+  Where <strong>no candidate of the round beats the work kept</strong> - each scored by the Judge, the work kept
+  read again in the same go, none above it in every reading - there is no card, at every level: the work kept goes on ("No one
+  beat 93 by the Judge: Coder's work stays in the recipe's copy and goes on"), the round's note
+  says so, and Checked has the row "… the round did not beat the work kept - … (with no card)". A
+  round with a candidate the Judge did not score (flagged, not read), or whose work kept was not
+  read again beside it (not shown whole), is still the card.</li>
+<li><strong>Stopping.</strong> The step stops once the work kept reaches its <strong>Target</strong> in every reading it was
+  kept with (at Full auto both; below it the one): only a pick newly kept with such a score meets it</li>
+<li>a later reading of the work kept beside a new round never stops the step, so at worst the rounds
+  go on to two in a row with nothing better or to the step's last; with no target, at 100; after <strong>two rounds in a row</strong> in which nothing
+  beat the work kept (an Evolve on a measure runs its rounds, as before); in a recipe's step, once the
+  work kept's tests pass and the Reviewer said MERGE of it before the pick; and never after more
+  rounds than its own. Each stop says its own reason ("Two rounds in a row did not beat the work kept: no
+  more rounds - the work kept goes on.", "The Judge gave the work kept 100 and the step has no
+  target: no more rounds.").</li>
+<li><strong>What the next round is told.</strong> KOLONİ's round note says the scores are the Judge's and gives
+  what the Judge found missing in the work kept, each item in quotes as its words - never as
+  KOLONİ's. The Judge read the candidates' text and may echo it: where any item reads like orders,
+  or KOLONİ noted orders anywhere in what the Judge read, the note holds them all back and says so.
+  What remains: the items are the Judge's opinion handed on as quoted words - a Judge talked round
+  by a candidate's work can steer what the next round works on (never pose as KOLONİ or as you),
+  and that round's work still goes through the gate and the pick.</li>
+<li><strong>When Full auto picks with no card.</strong> As above: only where the Judge's two orders put one of the
+  round first, having been shown all of their work - the work kept's too -, with no KOLONİ note in
+  what it read, the work unchanged since, in a recipe's step the Reviewer's MERGE before the pick
+  (or no look due), and the chat still at Full auto. One candidate alone that
+  passed is scored, but its pick is a card: "no other passed" is no order of the Judge's.</li>
+<li><strong>Cost.</strong> At most two requests of the Judge's model a round - the work kept is scored in the same
+  requests - so an Evolve of N rounds asks it 2 × N times at most, each in the turn's usage. The
+  pick card ends with what the step can cost, each time it runs - <strong>Ask for changes</strong> and a fix
+  round open the candidates again: "At most, each time they are opened: 6 agent runs (2 candidates
+  × 3 rounds), 6 Judge requests and each test command runs up to 9 times: once for each candidate
+  and once on the starting code, every round".</li>
+<li><strong>Where the Judge gives no score</strong> - the Judge role off, no model to ask, a limit reached, an answer
+  not read, a request that failed, the work changed after it was read, or a file in the team's working
+  folder changed without going through KOLONİ - the round has no score: the card says "Judge not asked: …" or "Judge not
+  counted: …" where it was due, and Evolve runs no further round ("No measure command, and the Judge
+  gave the round no score: one round only - …"); work kept from an earlier round goes on. Where none
+  passed with no flag, nothing was the Judge's to score. Where candidates passed but <strong>every one of
+  them has a flag</strong>, the card says that is why: "Every candidate that passed has a flag, and the
+  Judge is shown only work with no flag: no score this round" - then "; a next round starts from the
+  work kept" where one does (nothing of the round beats the work kept, and the step goes on as its
+  stop rules say), or ", and no more rounds run" where none does (no work kept yet, or two rounds in
+  a row with nothing better). The card says "one round only" or "no more rounds" only where no
+  further round is opened. Where none passed the gate at all: with work kept, the next round starts,
+  as a measured Evolve's does; with none, nothing goes in, as before. Set a measure command for
+  scores a test gives.</li>
+</ul>
+<h2 id="with-plan-first-on-the-candidates-write-plans">With Plan first on: the candidates write plans<a class="headerlink" href="#with-plan-first-on-the-candidates-write-plans" title="Permanent link">&para;</a></h2>
+<p>In a chat with <a href="../plan-first/">Plan first</a> on, <code>/candidates</code> (or More's <strong>Candidates</strong>) does not try the
+work N ways: each candidate <strong>writes a plan</strong>, you pick one, and its work is done once (since 0.1.12).
+<code>/evolve</code> is not planned this way, and neither is a recipe's own Candidates step: they run as above.</p>
+<h3 id="the-plans">The plans<a class="headerlink" href="#the-plans" title="Permanent link">&para;</a></h3>
+<p>The Orchestrator opens the role N times, as above. Nothing of the project, its git
+or its <code>.koloni/</code> folder changes before your pick: every agent of the turn may call only a short
+list of tools, and every other tool is refused before it runs and is not offered - a tool KOLONİ
+gains later too. A candidate may only read: list, read and search files, look at pictures and
+the chat's attached files (the Orchestrator those sent with the chat's messages, any other agent
+only those handed to it), read its own earlier output, notes and memory, and ask you. The
+Orchestrator, a led team's lead and the agents they open may also open, watch and stop agents.
+An Orchestrator that is a CLI working with tools of its own is offered only that list, and its
+own reading tools go through KOLONİ's approvals, as in any turn, with writing and running
+switched off. Writing, running commands, git, a team's shared notes, the web, MCP and skills are
+refused. A CLI whose own tools KOLONİ cannot hold to reading
+(they would not go through that list) is not run as a candidate: its step fails at its start,
+saying why, and its tab says "Its CLI works with tools of its own, which KOLONİ cannot hold to
+reading: it was not run." Its answer is its plan, kept up to 16 KB - what no one sees in it
+(zero-width and direction characters) taken out and secrets masked, once: the text kept is the
+text the Judge reads, the tab shows and the work is given. A longer one is cut there, and the
+card and the Judge are told it was cut, whatever the Judge's window. No measure command runs and
+no test: nothing was changed. A candidate whose copy changed anyway - or whose copy cannot be
+read - is out, said so.</p>
+<h3 id="the-judge-reads-the-plans">The Judge reads the plans<a class="headerlink" href="#the-judge-reads-the-plans" title="Permanent link">&para;</a></h3>
+<p>Where the Judge may be asked (as above: the Judge role on, a model,
+the budget and limits) and two plans or more were written, it is asked once - twice at Full auto,
+the second in the opposite order - with your request and each plan's text under a letter, no name
+and no model. It reads the plan texts only: no picture, no page, no code - nothing was run. A plan
+that reads like orders is noted, and KOLONİ then recommends no plan.</p>
+<h3 id="the-card-always-waits-for-you">The card always waits for you<a class="headerlink" href="#the-card-always-waits-for-you" title="Permanent link">&para;</a></h3>
+<p>At every level, Full auto too, the card waits for you: the Orchestrator never answers
+it for you and KOLONİ never picks with no card, whatever the Judge said. It says nothing was
+changed and how many wrote a plan ("nothing was changed - 3 candidates each wrote a plan"),
+KOLONİ's pick where the Judge's readings give one ("KOLONİ's pick: Coder 2's plan, because the
+Judge scored it higher (84 against 71 and 62)"), and that the Judge is a small model's reading of
+the plan texts, not a test. The plans are <strong>tabs</strong>, one visible at a time - "Coder · 71", "Coder 2
+· 84", "Coder 3 · 62" - opening on KOLONİ's pick; the arrow keys go from tab to tab. <strong>Go with
+this plan</strong> under the visible one picks it; <strong>Stop</strong> does nothing more. Each plan stands in a
+frame as its candidate's words ("Coder 2 wrote:"), under KOLONİ's own head; <strong>As written</strong> shows
+the exact text that is handed on - the card says so beside it. The tab opens as written where
+the plan holds one of the things KOLONİ knows a formatted view hides: a link reference line, a
+link's or a picture's title, a link with no text, a picture by reference, a footnote line, an HTML
+comment. A formatted view can still fold other things away (a code block's first-line label, a
+table's extra cell, a link's address): <strong>As written</strong> always shows exactly the text that is
+handed on. If your chat was raised above the level the page showed you, the pick is refused, as
+an approval is; read the card again and pick. A candidate that failed,
+was stopped, wrote nothing or changed a file has a tab that says so and no button. Where none wrote
+a plan, nothing can be picked: <strong>End with no plan</strong> or <strong>Stop</strong>. Where every one of them failed,
+the step ends as any step whose agents failed (at Full auto: tried once more, then skipped):
+nothing is picked and no work starts.</p>
+<p><img alt="The plans' pick card: &quot;Which plan goes on?&quot; - nothing was changed, 2 candidates each wrote a plan, KOLONİ's pick Coder 2's plan because the Judge scored it higher (90 against 60), the Judge's scores a small model's reading of the plan texts, not a test; the tabs &quot;Coder · 60&quot; and &quot;Coder 2 · 90&quot;, Coder 2's open with &quot;90 by the Judge&quot; and &quot;KOLONİ's pick&quot;, its plan framed as &quot;Coder 2 wrote:&quot; with As written beside it, Go with this plan, and Stop" src="../../images/plan-candidates-tabs.png" /></p>
+<h3 id="the-plan-picked-is-the-approved-plan">The plan picked is the approved plan<a class="headerlink" href="#the-plan-picked-is-the-approved-plan" title="Permanent link">&para;</a></h3>
+<p>It goes on exactly as an approved Plan-first plan: its work
+starts in a new turn that carries it, with the chat's own model and tools, and ends with the checks
+and Take in as any work does. The turn of the plans says "Approved plan · Coder 2's, picked by
+you". The other plans are kept in the turn's record, not shown again. Checked says "Candidates: 3
+plans, the user picked Coder 2's", and the work turn's Checked says what its work did.</p>
+<p>Where a message was sent after the <code>/candidates</code> one, or KOLONİ is over its monthly budget, the plan
+picked is not started; the card's turn says why ("its work was not started") - send the request
+again. A restart while the card waits interrupts the turn and its card: none of the plans can be
+picked any more - send the request again.</p>
+<h2 id="it-never-starts-by-itself">It never starts by itself<a class="headerlink" href="#it-never-starts-by-itself" title="Permanent link">&para;</a></h2>
+<p>Only your <code>/candidates</code>, <code>/evolve</code> or More's <strong>Candidates</strong> and <strong>Evolve</strong> start it. Text that merely says
+"candidates", an agent's message, a To-do task or a job while you are away never does. The Orchestrator
+opens them once in that turn; a helper of the same role it opens before or after them is an ordinary
+helper, not a candidate.</p>
+<h2 id="where-it-is-refused-and-why">Where it is refused, and why<a class="headerlink" href="#where-it-is-refused-and-why" title="Permanent link">&para;</a></h2>
+<p>The message is not sent, and the box says why:</p>
+<table>
+<thead>
+<tr>
+<th>Refused</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>in a chat with no project folder</td>
+<td>each candidate works in a copy of the folder</td>
+</tr>
+<tr>
+<td>a number other than 2 to 5, or above <strong>Candidates at most</strong></td>
+<td>"You asked for 4: Settings › Limits and money allows 3 - change it there"</td>
+</tr>
+<tr>
+<td>where the chat's Orchestrator opens no agents</td>
+<td>its role has no <code>spawn_agent</code></td>
+</tr>
+<tr>
+<td><code>/candidates</code> with no task after it (and no file added)</td>
+<td>"Write the task after /candidates"</td>
+</tr>
+</tbody>
+</table>
+<p>If you lower <strong>Candidates at most</strong> while the message waits in the queue, the lower number holds when it
+runs, and the Orchestrator is told so. Candidates start a turn of their own: sent while a turn is at work,
+the message waits for it - though the button still reads <strong>Send now</strong>, it goes after this turn.</p>
+<h2 id="and-the-rest-of-the-chat">And the rest of the chat<a class="headerlink" href="#and-the-rest-of-the-chat" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>With <a href="../plan-first/">Plan first</a> on</strong>, <code>/candidates</code> has its candidates write plans
+  (<a href="#with-plan-first-on-the-candidates-write-plans">above</a>); <code>/evolve</code> is not planned first.</li>
+<li><strong>Who opens them.</strong> Where no team of the chat is run by its lead, the Orchestrator opens them itself,
+  and the chat's teams sit out that one turn; they work again at your next message. Where one is (two
+  teams or more, that team's lead on), the Orchestrator still picks the role and how many, and the
+  candidates run on the row of the role's team: that team's lead opens the role once (their models
+  are the lead's to pick), KOLONİ opens the others beside it, and the pick card is the lead's - Ready
+  for you and <strong>Take in</strong> are as for any team. A team of the chat whose lead is off has its candidates
+  opened by the Orchestrator, on its row. The chat's other teams work as at any message.</li>
+<li>In a chat run by its leads the Orchestrator opens no lead before the candidates are opened; once they
+  are, it may open the other teams' leads as in any turn. A role in two of the chat's teams goes to the
+  one whose lead is on, else the first in the chat, and whoever opens them is told which. A team whose
+  work began earlier in the same turn cannot take them, and the Orchestrator is told so.</li>
+<li>Which of the two holds is settled as the turn starts: if you turn leads on or off while the message
+  waits, it runs as the chat is then. A lead turned on once the turn has begun does not take them
+  over: the Orchestrator is told to ask you to send the message again.</li>
+<li>Candidates are of a role this chat's teams hold (in a chat with no teams: any role that is on) - the
+  Planner and KOLONİ's other built-in roles too: only where a team of the chat holds them. A role your
+  message names that no team holds is not one of them - it is opened as an ordinary helper, as in any
+  turn. A role that is off is never one: turn it on on the Agents page.</li>
+<li>If the turn ends with no candidates opened, the chat says so: "Candidates were not opened in this
+  turn: the Orchestrator answered without them." - or, where their step was set but the team's lead
+  answered without them (or the lead or the team was gone), "… their step was set, but no Coder was
+  opened."</li>
+<li>The turn follows the chat's <strong>After a change</strong> switch, as a turn without a team does - on a team's
+  row too. Where another team's recipe runs in the same turn, the stricter of the switch and
+  Settings' After a change holds.</li>
+<li>A CLI Orchestrator (Claude Code, Codex, Copilot, agy) gets the same: it opens them with its
+  <code>spawn_agent</code> call. (Qoder is not run since 0.1.8.)</li>
+</ul>
+<h2 id="compare-is-gone">Compare is gone<a class="headerlink" href="#compare-is-gone" title="Permanent link">&para;</a></h2>
+<p><strong>Compare…</strong> (one message to two models side by side) is no longer under More, and <code>/compare</code> is gone.
+Comparisons you made before still show in their chats, and an open one can still be decided there. To try
+a task several ways, use Candidates. For a second model's answer to a question, choose the other model in
+the chat's model picker and ask again.</p>
+<p>See <a href="../../agents/recipes/">Recipes and candidates</a> for Candidates and Evolve attached to a step of a recipe.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2026 Murat H. Unsal · AGPL-3.0-or-later
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tabs.link","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d31f0ffa.min.js"></script>
+      
+    
+  </body>
+</html>
