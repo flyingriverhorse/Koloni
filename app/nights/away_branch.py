@@ -32,6 +32,7 @@ from app.db.models import Agent, Run
 from app.llm import raw
 from app.shell import secret_set
 from app.shell.commands import _TOKENS, _commands_in, _git_sub, _program
+from app.shell.push_forms import unread_push
 from app.workspace import copies
 
 # The job's first message ends with this where it works on its branch (`backlog.first_message`).
@@ -323,7 +324,7 @@ def pushes(command: str) -> bool:
     handed (`bash -c`, `cmd /c`), as `git -C . push` or git's own `git-push`. A line too deep to
     read is not (its card asks it: `reaches_shared_git`)."""
     return any(
-        words and (_program(words[0]) == "git-push" or _git_sub(words)[0] == "push")
+        words and (_git_sub(words)[0] == "push" or unread_push(words, _program(words[0])))
         for words in _commands_in(command)
     )
 

@@ -20,7 +20,7 @@ way, and where that ends.
   0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
   its origin (never `main`, `master` or origin's default branch; a force push of it only where the judge's
   model was measured for it - [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured);
-  since 0.1.14 a push goes only where a sentence of yours asks for it too -
+  in 0.1.14 every push at Full auto waits on its card -
   [two keys](../use/permissions.md#two-keys-for-a-push)) - and refuses one it
   finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps its choice)
   or puts it on a card (**Ask me**).

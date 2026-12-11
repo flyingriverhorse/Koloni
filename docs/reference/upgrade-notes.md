@@ -20,12 +20,13 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.1.14
 
-**A push at Full auto waits for your sentence.** A plain push of your feature branch no longer goes out on
-Full auto's judge's **fine** alone: a sentence of yours in the chat must ask for this push too, read by
-a judge model measured for that question - and none is measured yet. So a push that went out unasked
-before now waits on its card; where you said "Push it." the card quotes you, one click
-([two keys](../use/permissions.md#two-keys-for-a-push)). With the older choice **judge** of Check what
-I said first kept, a push now waits on its card too, until the model is measured.
+**A push at Full auto waits on its card.** A plain push of your feature branch no longer goes out on
+Full auto's judge's **fine** alone: it also needs a sentence of yours asking for it, read by a question
+that is built and measured but off for every model in this release. So a push that went out unasked
+before - or on the older choice **judge** of Check what I said first - now waits on its card; where you
+said "Push it." the card quotes you, one click. A push KOLONİ cannot read as one it knows (`git
+send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub push`, …) is a card at every
+level ([two keys](../use/permissions.md#two-keys-for-a-push)).
 
 **A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
 Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.

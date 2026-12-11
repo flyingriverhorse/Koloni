@@ -18,11 +18,14 @@ from app import judge
 from app.agent.judge_mixin import (
     DAY_NO_ROOM,
     DAY_NOT_MEASURED,
+    DAY_NOT_YOURS,
+    DAY_TOO_LONG,
     PUSH_NO_ANSWER,
     PUSH_NO_SENTENCE,
     PUSH_NOT_ASKED,
 )
-from app.db.models import Command
+from app.db.models import Command, Message, Run, now
+from app.db.settings_models import app_settings
 from app.judge import risk_judge
 from app.nights import away_branch, decisions
 from tests.conftest import scaled
@@ -229,7 +232,15 @@ def test_main_is_always_its_card(measured, day_on, wait_run, pushed, line):  # n
 
 
 @pytest.mark.parametrize("words", [("yes", "Push it."), ("no", "")], ids=["asked", "unasked"])
-def test_a_force_push_needs_your_sentence_too(measured, day_on, wait_run, pushed, words):  # noqa: F811
+def test_today_a_force_push_on_a_patched_set_follows_the_two_keys(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    words,
+):
+    # (as the code is, with the set patched on - no promise: before any model goes into
+    # `judge.DAY_MEASURED` a force push is to be a card whatever the words, finding (a) there)
     client, _lead, judged, executor = measured(
         [cmd(FORCE), text("x")], [said("fine"), day(*words)], [Script([])]
     )
@@ -366,3 +377,121 @@ def test_the_older_check_still_runs_a_command_that_is_no_push(judging, wait_run,
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and ran["judged"]["kind"] == "words", ran
     assert len(judge_model.calls) == 1
+
+
+# --- closed on the day's side: what never reaches a yes -----------------------------------------
+
+
+def test_a_turn_koloni_started_never_asks_the_day_question(measured, day_on, wait_run, pushed):  # noqa: F811
+    # (the review's probe A: a going-on turn KOLONİ wrote the message of, after "Push it.")
+    client, _lead, judged, executor = measured(
+        [text("fixed"), cmd("git push"), text("left")], [said("fine"), day("yes", "Push it.")], []
+    )
+    _, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
+    wait_run(client, cid, run_id, 30)
+    with client.app.state.session_factory() as session:
+        turn = session.get_one(Run, run_id)
+        run = Run(conversation_id=cid, topic_id=turn.topic_id, status="running", started_at=now())
+        session.add(run)
+        session.flush()
+        said_by_koloni = "KOLONİ: go on - rewrite the parser instead."
+        session.add(
+            Message(conversation_id=cid, run_id=run.id, role="user", content=said_by_koloni)
+        )
+        session.commit()
+        new = run.id
+    client.portal.call(lambda: [client.app.state.runner.start(new)])  # (not awaited: it runs on)
+    asked = card(client, cid)
+    wait_run(client, cid, new, 30)
+    assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS)
+    assert asked_of(judged)[1] == [] and executor.started == []
+
+
+def test_words_longer_than_it_reads_whole_are_not_asked(measured, day_on, wait_run, pushed):  # noqa: F811
+    client, _lead, judged, executor = measured([cmd("git push"), text("x")], [said("fine")], [])
+    _, cid, run_id = go(client, pushed, "Fix the footer. " * 300 + "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_TOO_LONG)
+    assert asked_of(judged)[1] == [] and executor.started == []
+
+
+def test_past_the_turns_token_limit_it_is_not_asked(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    client, _lead, judged, executor = measured([cmd("git push"), text("x")], [said("fine")], [])
+    runner = client.app.state.runner
+    leave = runner._push_leave
+
+    async def past_the_limit(ctx):  # (after Full auto's judge: only the day's question is held)
+        with client.app.state.session_factory() as session:
+            app_settings(session).turn_token_limit = 1
+            session.commit()
+        return await leave(ctx)
+
+    monkeypatch.setattr(runner, "_push_leave", past_the_limit)
+    _, cid, run_id = go(client, pushed, "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NO_ROOM)
+    assert asked_of(judged)[1] == [] and executor.started == []
+
+
+def test_an_answer_it_cannot_read_is_its_card(measured, day_on, wait_run, pushed):  # noqa: F811
+    client, _lead, _judged, executor = measured(
+        [cmd("git push"), text("x")], [said("fine"), text("Sure, push it!")], []
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
+
+
+def test_a_model_asked_in_place_of_your_judge_model_is_not_asked(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (your Judge model is another, not to be had: the Fast tier's first answers in its place -
+    # measured or not, never for the day's question)
+    monkeypatch.setattr("app.agent.judge_mixin.judge_chosen", lambda _s: ("gone", "haiku"))
+    client, _lead, judged, executor = measured([cmd("git push"), text("x")], [said("fine")], [])
+    _, cid, run_id = go(client, pushed, "Push it.")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED)
+    assert asked_of(judged)[1] == [] and executor.started == []
+
+
+def test_a_yes_resting_on_a_stopped_turn_is_its_card(measured, day_on, wait_run, pushed):  # noqa: F811
+    client, _lead, judged, executor = measured(
+        [text("ok"), cmd("git push"), text("left")], [said("fine"), day("yes", "Push it.")], []
+    )
+    _, cid, first = go(client, pushed, "Push it.")
+    wait_run(client, cid, first, 30)
+    with client.app.state.session_factory() as session:
+        session.get_one(Run, first).status = "cancelled"
+        session.commit()
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "Now add the export."}
+    )
+    assert sent.status_code == 201, sent.text
+    asked = card(client, cid)
+    wait_run(client, cid, sent.json()["run"]["id"], 30)
+    assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
+    assert "- Push it." in asked_of(judged)[1][0]  # (read - a no there holds back - but no leave)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="finding (f), `judge.DAY_MEASURED`: the reader takes the model's yes on a sentence that"
+    " says no - the measured question is all that holds it back",
+)
+def test_a_yes_on_a_sentence_that_says_no_is_none():
+    assert away_branch.day_says(yes("Do not push it."), ["Do not push it."]) is None

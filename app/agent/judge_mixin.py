@@ -115,6 +115,7 @@ PUSH_NO_SENTENCE = "KOLONİ's judge found no sentence of yours asking for this p
 PUSH_NOT_ASKED = "KOLONİ's judge was not asked whether your words ask for this push: {why}"
 DAY_NOT_MEASURED = "no judge model is measured for that question yet"
 DAY_TOO_LONG = "your words are longer than it reads whole"
+DAY_NOT_YOURS = "this turn is not one you started"
 DAY_NO_ROOM = "the turn is past its token limit, or its model's provider has no room"
 # ...or no answer it could read.
 PUSH_NO_ANSWER = "KOLONİ's judge did not answer whether your words ask for this push"
@@ -508,8 +509,12 @@ class JudgeMixin:
         measured for the question (`judge.DAY_MEASURED`, `_judge_model`'s `day`), the turn past its
         token limit or no room on its provider, their words longer than it reads whole (never
         cut: a "don't" may stand past the cut), no answer it can read, a yes on words not theirs,
-        or their words changed while it read them (`_words_still`)."""
+        or their words changed while it read them (`_words_still`) - and first of all a turn that is
+        not the user's own (`Run.by_user`, as `_said_so` reads it: a To-do task's, a recipe's, the
+        Scout's, a job's, one KOLONİ went on with never asks it)."""
         with self._factory() as session:
+            if not session.get_one(Run, ctx.run_id).by_user:
+                return "", PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS)
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
             asks = (
