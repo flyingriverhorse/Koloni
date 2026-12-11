@@ -136,20 +136,16 @@ class _NobodyToAsk(ToolError):
 @dataclass
 class _Slow:
     """A watched turn's Orchestrator while its model is asked (`AgentRunner._slow`).
-    It holds its clock (None: off), the card about it, and how many cards since its model said
-    anything."""
+    It holds its clock (None: off)."""
 
     agent_id: str
     timer: asyncio.TimerHandle | None = None
-    card: asyncio.Future | None = None
-    waited: int = 0
 
     def off(self) -> None:
-        """No clock, and its card closed (it ends by itself); the count of waits starts over."""
-        for left in (self.timer, self.card):
-            if left is not None:
-                left.cancel()
-        self.timer, self.waited = None, 0
+        """No clock."""
+        if self.timer is not None:
+            self.timer.cancel()
+        self.timer = None
 
 
 class _Transcript:

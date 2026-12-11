@@ -27,8 +27,7 @@ from tests.test_migration_0002 import _config
 from tests.test_model_cli import gone
 from tests.test_parallel import until
 from tests.test_questions import OWN
-from tests.test_recipe_run_scenarios import asked
-from tests.test_slow_model import ASKED, armed
+from tests.test_slow_model import armed, lines, told
 from tests.test_spawn import reported, role_id, spawn
 from tests.turn_helpers import HeldClock
 
@@ -1675,7 +1674,7 @@ def test_a_codex_that_crashes_while_its_command_runs_fails_the_turn_at_once(
     assert snap["commands"][0]["status"] == "killed"
 
 
-def test_a_codex_orchestrator_silent_too_long_is_asked_about_on_a_card(
+def test_a_codex_orchestrator_silent_too_long_is_said_in_the_chat(
     native_app, wait_run, project_dir
 ):
     # K-yavas: Codex at its 5-hour limit answered every 7-10 minutes (tests/test_slow_model.py).
@@ -1683,7 +1682,9 @@ def test_a_codex_orchestrator_silent_too_long_is_asked_about_on_a_card(
     clock = client.app.state.runner.call_later = HeldClock()
     cid, run_id = start(client, project_dir, provider)
     fire(client, armed(clock, timeout=30)[0])  # (set as its run began)
-    said = asked(until(client, cid, asked))["question"]
-    assert said.startswith("Codex") and said.endswith(f"has not answered for 5 min.{ASKED}"), said
+    (said,) = lines(told(client, cid))
+    assert said.startswith("No answer from Codex") and said.endswith(
+        "for 5 minutes - Stop ends the turn."
+    ), said
     assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"

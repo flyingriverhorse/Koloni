@@ -817,7 +817,7 @@ class LoopMixin:
                         *(self._servers.pop(key).end() for key in mine), return_exceptions=True
                     )
                 )
-            await self._slow_ended(ctx)  # (before the turn's end is on record)
+            self._slow_ended(ctx)
             if later:  # (last: a second Stop leaves nothing above undone)
                 await self._stopped_later(later)
                 later = []

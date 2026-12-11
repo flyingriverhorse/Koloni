@@ -49,6 +49,11 @@ row, "Tests went from 214 to 210 (4 removed)", sent back to be fixed: where the 
 **The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**
 are gone; a chip you hid in this browser shows again ([step limits](../agents/step-limits.md)).
 
+**A silent Orchestrator model is said, not asked about.** After 5 minutes with no word, a line in the
+chat says so; the **Keep waiting** / **Stop and pick another model** card is gone. Press **Stop** to end
+the turn. A card of that kind still open as you upgrade is closed by the restart
+([step limits](../agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it
