@@ -1028,9 +1028,10 @@ export function laneLine(s: Rect, t: Rect, door: boolean, boxes: Rect[], taken: 
   const legs = way
     ? way.slice(1).map((q, k) => ({ x1: way[k].x, y1: way[k].y, x2: q.x, y2: q.y }))
     : laneLegs(s, t, door)
-  if (!legs.some(leg => alongAny(leg, taken))) return way
-  // Where it would run along a line drawn before it (`taken`): a lane of its own beside it, into the same dot - not round to
-  // another side of its card (the review, 11 Dec: a door's line went round to its card's far side); else as it was.
+  if (!taken.length || (!way && !legs.some(leg => alongAny(leg, taken)))) return way
+  // Beside the lines drawn before it (`taken`) - its way round again with lanes beside them, so off them - where that way comes
+  // into the same dot: not round to another side of its card (the review, 11 Dec: a door's line went round to its card's far
+  // side); else as it was. (One React Flow draws clear of them stays so.)
   const kept = laneWay(s, t, door, boxes, taken)
   const end = legs[legs.length - 1]
   const last = kept?.[kept.length - 1]
