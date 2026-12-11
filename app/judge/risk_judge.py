@@ -400,7 +400,7 @@ def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
     word a bare name (no path, no drive) of `_PROBED`, `asked` one of `_ASKED_ONLY` that program
     reads so, and the program found on PATH (`on_path`) - never
     one under the folder it runs in or the project (an agent's `./tool --version` runs its file),
-    nor where that folder holds a file of the program's name (`_in_folder`: cmd.exe runs it first).
+    nor where that folder holds a file a shell could run by the program's name (`_in_folder`).
     `here` None (where it runs not known): not. Blocking: a look at the disk."""
     name = word.strip("'\"")
     program = _program(name)
@@ -417,10 +417,10 @@ def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
 
 def _in_folder(program: str, folder: Path) -> bool:
     """Whether `folder` holds a file named `program`, alone or with an ending a shell tries
-    (`_RUN_ENDINGS`, case-folded: `node.cmd`, `NODE.bat`; not `Cargo.toml`): cmd.exe runs a bare
-    name from the folder first, and which shell each CLI runs a line in is not measured (agy's
-    hook: `cmd /c`). True - fails closed - where it cannot be read or holds more than MOST_LOOKED
-    entries."""
+    (`_RUN_ENDINGS`, case-folded: `node.cmd`, `NODE.bat`; not `Cargo.toml`). A second guard: KOLONİ
+    starts its CLIs and commands with cmd.exe's look in the folder off (`model_cli` `_inherited`),
+    but which shell each CLI runs a line in is not measured (agy's hook: `cmd /c`). True - fails
+    closed - where it cannot be read or holds more than MOST_LOOKED entries."""
     try:
         with os.scandir(folder) as entries:
             for number, entry in enumerate(entries):
