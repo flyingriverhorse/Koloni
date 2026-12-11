@@ -19,7 +19,7 @@ How to write an entry (every release looks the same):
   `([docs](docs/use/ready.md))`; the release notes point them at the version's tag.
 -->
 
-## [Unreleased]
+## [0.1.13] - 2026-12-11
 
 ### Added
 
