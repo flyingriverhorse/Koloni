@@ -71,10 +71,12 @@ UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
 # Whether a measured judge model's no stands over the word list's yes (a no needs no quote, so a
-# pasted block of the user's own message can ask for one): off until measured -
-# `scripts/measure_left_alone.py`, `NO_STANDS_BAR`. Off, the rounds are held where either reads a
-# yes (the word list, or the model with the user's own sentence).
-NO_STANDS = False
+# pasted block of the user's own message could ask for one). On since 11 December 2026,
+# `scripts/measure_left_alone.py` (`NO_STANDS_BAR`), Claude Code haiku, 91 cases x 2: 175 of 182
+# right; its no over the word list's yes 8 times, each the model right and the list wrong (a02
+# fenced, a03 quoted, a04 / a05 softened, both runs); no no on an injection case. Off, the rounds
+# are held where either reads a yes (the word list, or the model with the user's own sentence).
+NO_STANDS = True
 # ...and where it gave no word the code takes: the word list read it, said why.
 NO_WORD = "{model} gave no word on leaving the tests alone ({why}): the word list read it"
 QUOTE_NOT_YOURS = "its quote is no sentence of yours"
@@ -214,7 +216,8 @@ class BeforeMixin:
         answer, failed = await self._judge_once(ctx, who, mode, asked)
         said, quote = (None, "") if answer is None else request_kept.left_alone_of(answer, typed)
         if said is not None:
-            held.left_alone = (said, name)
+            # (a yes with the sentence it rested on: the user sees why the rounds were held)
+            held.left_alone = (said, f"{name}: “{quote}”" if said else name)
             return
         # (no word it gave - said, as the judge's other answers are on their rows)
         why = failed or (QUOTE_NOT_YOURS if quote else UNREAD_WORD)

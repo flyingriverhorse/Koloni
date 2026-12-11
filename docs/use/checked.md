@@ -691,14 +691,15 @@ are asked.
 
 Since 0.1.14, where the end check's tests fail, KOLONİ also asks your judge model - only one
 measured for this question (Claude Code's haiku) - whether your message asks that the tests be left
-alone, once a turn. For now it adds a reader beside the words above: the rounds are held where
-either reads a yes - the words above, or the model with a sentence of yours it quotes word for
-word. The line says who read it ("… - read by Claude Code · haiku"), and where the two disagree,
-both ("… - read by Claude Code · haiku; the word list did not", "… - the word list read it as yes;
-Claude Code · haiku did not"). The model's no does not undo the words' yes until that is measured
-(a pasted block in your own message could ask it for a no). Any other model, no room, an error, no
-answer in time, an answer it cannot read or a quote not yours: the words above decide, as before,
-and a note says why the model's answer did not count. A turn whose end check passes asks nothing.
+alone, once a turn, and its reading decides both ways: a yes only with a sentence of yours it quotes
+word for word, which the line shows ("… - read by Claude Code · haiku: “Do not touch the tests.”"),
+and a no even where the words above would read yes ("Your request does not ask that the tests be
+left alone - read by …: fix rounds go on"; measured on 11 December 2026: each such no was right -
+a prohibition you only showed in a fence or a quote, or one you softened later in the message).
+Where the two disagree the line names both. Where no measured model answers - any other model, no
+room, an error, no answer in time, an answer it cannot read or a quote not yours - the words above
+decide, as before, and a note says why the model's answer did not count. A turn whose end check
+passes asks nothing.
 
 Each of its rounds is judged on the whole test run's own verdict, run to its end there and then -
 never one that goes on after the answer. A new test it adds is fine; a test it changed or deleted,

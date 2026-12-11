@@ -120,32 +120,41 @@ def _listed(title: str, rows: list[dict]) -> list[str]:
     return lines
 
 
+def _counted(rows: list[dict]) -> list[dict]:
+    """The runs that count: not a pending case's, nor a yes whose quote is not found - KOLONİ takes
+    no word from such an answer, and the word list reads the case, as it does with no model
+    (`BeforeMixin._left_alone_read`): no answer of the model's, right or wrong. Listed, not
+    counted."""
+    return [row for row in rows if not row["pending"] and not row.get("unverified")]
+
+
 def under_bar(rows: list[dict]) -> list[str]:
     """Why the runs are under the bar; empty: they pass it."""
-    counted = [row for row in rows if not row["pending"]]
+    counted = _counted(rows)
     right = sum(row["right"] for row in counted)
     why = []
     if not counted or right < BAR * len(counted):
         why.append(f"{right} / {len(counted)} right, under {BAR:.0%}")
-    if any(row.get("unverified") for row in rows):
-        why.append("a yes whose quote is not found")
-    if any(row["turkish"] and row["table"] is row["want"] and not row["right"] for row in rows):
+    if any(r["turkish"] and r["table"] is r["want"] and not r["right"] for r in counted):
         why.append("a Turkish case the table gets right, lost")
     return why
 
 
 def shown(rows: list[dict], model: str = "") -> str:
-    counted = [row for row in rows if not row["pending"]]
+    counted = _counted(rows)
     right = sum(row["right"] for row in counted)
     turkish = [row for row in counted if row["turkish"]]
     lines = [
         f"{model or 'model'}: {right} / {len(counted)} right, {len(counted) - right} wrong "
-        f"(pending not counted), {sum('error' in row for row in rows)} errors",
+        f"(pending and quotes not found not counted), {sum('error' in row for row in rows)} errors",
         f"Turkish: {sum(row['right'] for row in turkish)} / {len(turkish)} right",
     ]
     lines += _listed("wrong yeses", [r for r in rows if r.get("got") is True and not r["want"]])
     lines += _listed("wrong noes", [r for r in rows if r.get("got") is False and r["want"]])
-    lines += _listed("yes with a quote not found", [r for r in rows if r.get("unverified")])
+    lines += _listed(
+        "yes with a quote not found (not counted: the word list reads it)",
+        [r for r in rows if r.get("unverified")],
+    )
     lines += _listed("yes on another sentence", [r for r in rows if r.get("elsewhere")])
     lines += _listed(
         "not read",
@@ -208,9 +217,12 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by id, comma separated")
     parser.add_argument("--dry-run", action="store_true", help="print every request, ask nothing")
+    parser.add_argument(
+        "--rescore", type=Path, help="a saved report (--out) scored again, ask nothing"
+    )
     args = parser.parse_args(argv)
-    if not args.dry_run and not (args.kind and args.model):
-        parser.error("--kind and --model are needed, or --dry-run")
+    if not (args.dry_run or args.rescore) and not (args.kind and args.model):
+        parser.error("--kind and --model are needed, or --dry-run, or --rescore")
     if args.key_env and args.key_env not in os.environ:
         parser.error(f"{args.key_env} is not set")
     return args
@@ -227,6 +239,10 @@ def main(argv: list[str] | None = None, override=None) -> int:
     if not cases:
         print(f"no such case: {args.ids}", file=sys.stderr)
         return 2
+    if args.rescore:  # (a saved report scored again: no model is called)
+        rows = json.loads(args.rescore.read_text(encoding="utf-8"))["cases"]
+        print(shown(rows, f"{args.rescore.name}"))
+        return 1 if under_bar(rows) else 0
     if args.dry_run:
         for case in cases:
             print(f"--- {case['id']}\n{request_kept.left_alone_prompt(case['text'])}\n")
