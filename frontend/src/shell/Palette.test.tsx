@@ -183,6 +183,18 @@ afterEach(() => {
 })
 
 const palette = () => screen.queryByRole('dialog', { name: 'Go to' })
+/**
+ * Keys pressed, or words pasted in one go (the box takes them as one change: these tests find by the words, not
+ * as each is typed - the first test does that). Each looks first whether its test timed out: one that did
+ * presses nothing more on the next test's page (under load a timed-out test's keys went on there, and the next
+ * test found no palette).
+ */
+const live =
+  (signal: AbortSignal) =>
+  (text: string, how: 'keyboard' | 'paste' = 'keyboard') => {
+    signal.throwIfAborted()
+    return userEvent[how](text)
+  }
 const options = () =>
   within(palette()!)
     .getAllByRole('option')
@@ -300,12 +312,15 @@ test('a section of the settings picked over a page picked before leaves that pag
   expect(screen.getByRole('heading', { name: 'How agents work' })).toBeInTheDocument()
 })
 
-test('0.1.10: a section is found by its new name, and by a name it had before - listed by its new one', async () => {
+test('0.1.10: a section is found by its new name, and by a name it had before - listed by its new one', async ({
+  signal,
+}) => {
   render(<App />)
   await screen.findByLabelText('Message')
+  const keys = live(signal)
   const find = async (words: string) => {
-    await userEvent.keyboard('{Control>}k{/Control}')
-    await userEvent.type(within(palette()!).getByRole('combobox'), words)
+    await keys('{Control>}k{/Control}')
+    await keys(words, 'paste')
     return within(palette()!)
       .getAllByRole('option')
       .map(one => one.textContent)
@@ -327,21 +342,24 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
       (await find(old)).some(one => one?.includes(now)),
       old,
     ).toBe(true)
-    await userEvent.keyboard('{Escape}')
+    await keys('{Escape}')
   }
   await find('when the work')
-  await userEvent.keyboard('{Enter}')
+  await keys('{Enter}')
   expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeInTheDocument()
 })
 
-test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its More, or the rules', async () => {
+test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its More, or the rules', async ({
+  signal,
+}) => {
   render(<App />)
   await screen.findByLabelText('Message')
+  const keys = live(signal)
   const go = async (words: string, shown: string) => {
-    await userEvent.keyboard('{Control>}k{/Control}')
-    await userEvent.type(within(palette()!).getByRole('combobox'), words)
+    await keys('{Control>}k{/Control}')
+    await keys(words, 'paste')
     expect(within(palette()!).getAllByRole('option')[0]).toHaveTextContent(shown)
-    await userEvent.keyboard('{Enter}')
+    await keys('{Enter}')
   }
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
@@ -350,8 +368,8 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
   expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
   // ...and, second, what moved onto the Project page, opened in its window.
-  await userEvent.keyboard('{Control>}k{/Control}')
-  await userEvent.type(within(palette()!).getByRole('combobox'), 'commands and secrets')
+  await keys('{Control>}k{/Control}')
+  await keys('commands and secrets', 'paste')
   await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
   expect(screen.getByLabelText(/^This machine/)).toBeVisible()
   await go('runs without asking', 'Project › Runs without asking')
