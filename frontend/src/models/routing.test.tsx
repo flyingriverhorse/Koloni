@@ -390,3 +390,31 @@ test('an account whose Auto balance has no Fusion routing offers it as fusion’
   ])
   expect(fusionHint(github({ offers: plain }), null)).toBeNull()
 })
+
+test('fusion’s Default hint says what the server sends on each account shape (`copilot_offers.fusion_routing`)', () => {
+  type Tier = NonNullable<Provider['offers']>['tiers'][number]
+  const tier = (id: string, type: 'auto' | 'fusion', fusion: string | null): Tier => ({
+    id,
+    name: id,
+    type,
+    fusion,
+    enabled: true,
+    why: null,
+  })
+  const hint = (...tiers: Tier[]) => fusionHint(github({ offers: { models: [], tiers } }), null)
+  const plainAuto = 'Default runs as plain auto (Copilot picks the tier): your plan has no Fusion Standard.'
+  // Fusion Standard on: fusion at Standard - what the routing's title says Default is.
+  expect(hint(tier('balance', 'auto', 'standard'), tier('hydrafusion', 'fusion', 'high'))).toBeNull()
+  // Auto's own balance with no Fusion routing: auto at balance, Fusion Standard itself (measured 10 Dec 2026).
+  expect(hint(tier('balance', 'auto', null))).toBeNull()
+  // Only Fast: auto at Fast - the title's "else Fast".
+  expect(hint(tier('fast', 'auto', null))).toBeNull()
+  // Only an Auto tier with no Fusion routing: plain auto.
+  expect(hint(tier('efficiency', 'auto', null))).toBe(plainAuto)
+  // Fusion High and such an Auto tier: plain auto too, not fusion with no tier.
+  expect(hint(tier('hydrafusion', 'fusion', 'high'), tier('efficiency', 'auto', null))).toBe(plainAuto)
+  // Only Fusion High: fusion with no tier.
+  expect(hint(tier('hydrafusion', 'fusion', 'high'))).toBe('Pick a tier: your plan has no Fusion Standard.')
+  // A tier picked: no hint.
+  expect(fusionHint(github({ offers: { models: [], tiers: [tier('efficiency', 'auto', null)] } }), 'high')).toBeNull()
+})

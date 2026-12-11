@@ -28,12 +28,16 @@ export const ROUTING_WHY: Record<'auto' | 'fusion', string> = {
     'How Copilot picks the model for each turn. High and Max run each turn on several models and keep one: they cost more. Fast is Copilot’s hidden fast tier. Default: Standard where your plan has it on, else Fast where that is on, else Copilot’s own. A tier your plan has off is never sent.',
 }
 
-/** What fusion's routing says where its account has Fusion tiers on but neither Standard nor Fast, and the row names
- *  none: Default then sends no tier (`copilot_offers.fusion_routing`). Null otherwise. */
+/** What fusion's routing says where the row names none and its account has neither Standard nor Fast on
+ *  (`copilot_offers.fusion_routing`): with a tier of Auto's on, Default sends plain auto; else, with Fusion High or Max
+ *  on, fusion with no tier. Null otherwise: Default is Standard, else Fast, as its title says. */
 export function fusionHint(provider: Provider | null | undefined, routing: Routing | null | undefined): string | null {
-  const on = (provider?.offers?.tiers ?? []).filter(t => t.enabled).map(fusionOf)
-  const lacks = on.some(tier => tier === 'high' || tier === 'max') && !on.includes('standard') && !on.includes('fast')
-  return lacks && !routing ? 'Pick a tier: your plan has no Fusion Standard.' : null
+  const enabled = (provider?.offers?.tiers ?? []).filter(t => t.enabled)
+  const on = enabled.map(fusionOf)
+  if (routing || on.includes('standard') || on.includes('fast')) return null
+  if (enabled.some(t => t.type === 'auto'))
+    return 'Default runs as plain auto (Copilot picks the tier): your plan has no Fusion Standard.'
+  return on.some(tier => tier === 'high' || tier === 'max') ? 'Pick a tier: your plan has no Fusion Standard.' : null
 }
 
 /** A routing as its select offers it; `off`: why the account does not offer it now (null: it does). */
