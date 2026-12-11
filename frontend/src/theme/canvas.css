@@ -1749,6 +1749,11 @@ button.shared-row:hover,
   margin: 0 8px 0 -4px;
 }
 
+/* (Its button may shrink below its words' width: its picked text is cut short, its window icon kept in place.) */
+.node-chip .node-chip-button {
+  min-width: 0;
+}
+
 .node-round {
   width: 100%;
 }
