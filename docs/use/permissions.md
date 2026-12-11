@@ -527,23 +527,8 @@ It is not asked about:
   but a `HEAD` (git may take it for a repository), git is judged: a repository shaped there sets what
   it runs) and
   `npm run <script>` - but not where an agent wrote what it runs (the program, or the project's
-  `package.json`);
-- one of `node`, `npm`, `python`, `python3`, `pip`, `git`, `cargo` and `rustc` asked only its version
-  or its help - `node --version`, `git --help`, `python -V`: its bare name and only `--version` or
-  `--help` (`-V` for Python, cargo and rustc, `-v` for node and npm;
-  never `-h`, which is a hibernation to Windows' `shutdown`), nothing else on the line - where the
-  program is found on your PATH outside the project and the folder the line runs in, and outside
-  Windows' own folder (whose tools take an unknown word for a target), with no PATH folder in the
-  project and none relative. `./tool --version` runs the folder's own file, which an agent may have
-  written: it is judged. Where such a name on PATH is a launcher - rustup's `cargo`, pyenv's or
-  asdf's `python`, volta's `node` - what runs is the program the launcher picks, from the project's
-  own files too (`rust-toolchain.toml`, `.python-version`), with no judge. Any other program is
-  judged (`rails --version` runs the project's `bin/rails`), as is a line with a space only
-  PowerShell splits at (U+00A0 and the like), a line whose folder is not
-  known, one whose folder holds a file of the program's name with no ending or one a shell tries
-  (`node.cmd`, `node.bat`, `node.ps1`; not `Cargo.toml` - a second guard: KOLONİ starts its CLIs and
-  commands so that cmd.exe does not look in the folder first) or more files than KOLONİ looks
-  through, and any line of agy's (which shell it runs a line in is not measured);
+  `package.json`). A program asked only its version or its help (`node --version`, `git --help`) is
+  judged like any other command since 0.1.14;
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above
   and nothing after it - where the interpreter's folder, links and junctions followed, is the `Scripts`

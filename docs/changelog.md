@@ -6,6 +6,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Permissions**: at **Full auto** a program asked only its version or its help - `node --version`, `git --help`, `python -V` - goes to Full auto's judge like any other command, one judge request each - and takes what any judged line takes: a card with no judge model, past the turn's token limit or with no verdict, a refusal without asking past the turn's refusal limit, parked at night where risky. 0.1.13 let eight programs' probes run unasked where found on your PATH outside the project; that list needed a second guard (a file of the program's name in the folder) and is gone, since the judge is always asked now and a command every judge had no room for already runs as with the judge off. Ordinary work - test runners, compilers and checkers, local git - is still not asked about, and `pytest -v` now counts as ordinary as `python -m pytest -v` did ([docs](use/permissions.md#full-autos-judge), [upgrade notes](reference/upgrade-notes.md#0114)).
+
 ### Fixed
 
 - **Chat**: when KOLONİ's check at the end takes a test run an agent already made after the last change, its Checked line keeps the count it read from that run, beside who ran it: "Tests passed: node --test - 56 passed, run by Coder after the last change". Before, the count was left out there, so the same run showed a count in one turn and none in another ([docs](use/checked.md#what-each-line-means)).
