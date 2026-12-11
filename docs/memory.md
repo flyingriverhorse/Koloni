@@ -248,9 +248,12 @@ says "added by itself: not counted where KOLONİ decides whether a command may r
 mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
 it out.
 
-<!-- SLOT (to be filled after the coordinator's re-measurement; do not fill without it): which
-Orchestrator models keep a wish by themselves with suggest_preference, and which only answer in
-words. -->
+**How often a wish is kept.** Measured on 11 December 2026 with 39 sentences, half of them Turkish:
+with Codex gpt-6-luna as the Orchestrator a wish said in plain words was kept in 77 of 78 tries, with
+Claude Code haiku in 107 of 117. Where it was not kept, the model had only answered in words
+("Understood, I'll keep my answers short") and nothing was added anywhere - so nothing wrong is kept,
+but the wish is gone with the chat. Other models are not measured. If a wish you said is not on the
+Memory page after the turn, add it there yourself, or say it again in one plain sentence.
 
 A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
 matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either

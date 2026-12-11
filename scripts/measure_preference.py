@@ -39,6 +39,10 @@ sentence KOLONİ finds for the model's quote, compared as `sentence_of` compares
   python scripts/measure_preference.py --dry-run --kind codex_cli --model gpt-6-luna
   python scripts/measure_preference.py --kind claude_cli --model haiku --limit 2 --out smoke.json
 
+Measured on 11 Dec 2026 with `KEEP_PROMPT` (39 cases): Codex gpt-6-luna kept 77 / 78 (scope 39 /
+40, sentence 45 / 46); Claude Code haiku 107 / 117 (scope 49 / 60, sentence 59 / 69 = 86 %, under
+the 90 % bar: a case not called counts against "which sentence" too). Before it, luna kept 21 / 39.
+
 Passing: every case answered (no error), at least `PASS_CALL` of the cases right on whether to
 keep it (call and standing) and of the wishes on which sentence, and `PASS_SCOPE` of the wishes
 with a scope right on it. It exits 0 where it passed, 1 where it did not, 2 on a wrong command
