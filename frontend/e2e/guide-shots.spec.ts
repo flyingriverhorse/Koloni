@@ -528,6 +528,30 @@ test('the Memory page as cells', async ({ page, request }) => {
   }
 })
 
+// k-hafiza-kapsam (0.1.13): a wish for every project, typed alone, added by itself - marked, with Keep as mine.
+test('Your preferences: a line added by itself, with Keep as mine', async ({ page, request }) => {
+  await openFreshConversation(page)
+  const pid = await e2eProject(page)
+  await clearMemory(request, pid)
+  await request.put('/api/preferences', { headers: OWN, data: { text: 'Answer in short sentences.' } })
+  const preferences = page.getByRole('region', { name: 'Your preferences' })
+  const kept = preferences.getByRole('group', { name: 'Kept from your words for every project' })
+  try {
+    await say(page, 'From now on, answers stay plain.', 'Added it for you.')
+    // (Loaded again: the turn's "Done" toast is not in the picture.)
+    await page.reload()
+    await rail(page, 'Memory').click()
+    await expect(kept).toContainText('added by itself: not counted where KOLONİ decides')
+    await expect(preferences.getByRole('button', { name: 'Keep as mine' })).toBeVisible()
+    await picture(preferences, 'memory-kept-by-itself')
+    // (Its suggestion's record too: Remove takes exactly that line out, as the page does.)
+    await kept.getByRole('button', { name: 'Remove' }).click()
+    await expect(kept).toHaveCount(0)
+  } finally {
+    await clearMemory(request, pid)
+  }
+})
+
 test('Memory search and Usage', async ({ page, request }) => {
   const id = await openFreshConversation(page)
   await say(page, 'Answer only: The ZEPPELIN hangar is in Kayseri.', 'The ZEPPELIN hangar is in Kayseri.')

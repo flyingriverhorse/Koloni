@@ -248,6 +248,8 @@ says "added by itself: not counted where KOLONİ decides whether a command may r
 mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
 it out.
 
+![Your preferences on the Memory page: "Answer in short sentences." typed by you and "From now on, answers stay plain." added by the Orchestrator; under the box that line's row says for every project, from the chat, added by itself: not counted where KOLONİ decides whether a command may run, with Keep as mine, Move to this project and Remove](images/memory-kept-by-itself.png)
+
 **How often a wish is kept.** Measured on 11 December 2026 with 39 sentences, half of them Turkish:
 with Codex gpt-6-luna as the Orchestrator a wish said in plain words was kept in 77 of 78 tries, with
 Claude Code haiku in 107 of 117. Where it was not kept, the model had only answered in words
