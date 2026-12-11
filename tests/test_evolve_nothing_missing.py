@@ -19,6 +19,7 @@ from tests.test_evolve_judged import (
     evolve_state,
     judged_row,
     lead,
+    notes,
     read,
     scored,
 )
@@ -112,3 +113,5 @@ def test_full_auto_a_measured_judge_s_two_empty_misses_end_the_evolve_after_its_
     assert NOTHING.strip() in " ".join(
         t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"
     )
+    (note,) = notes(client)  # (its round note promises no next round)
+    assert "a next round starts" not in note, note
