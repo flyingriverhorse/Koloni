@@ -31,6 +31,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, go, said
 from tests.test_full_auto_judge_classes import FORCE, measured  # noqa: F401  (a fixture)
+from tests.test_judge_scenarios import begin, judging, verdict_line  # noqa: F401  (a fixture)
 from tests.test_push_judge import BRANCH, card, card_says, git, pushed  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -135,7 +136,8 @@ def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run,
     assert ran["status"] == "exited" and executor.started[0][0] == "git push", ran
     with client.app.state.session_factory() as session:
         record = session.get_one(Command, ran["id"]).judged
-        rows = decisions.of(session, pid).rows
+        log = decisions.of(session, pid)
+    rows = log.rows
     assert (record["verdict"], record["quote"], record["push"]["branch"]) == (
         "fine",
         "Push it.",
@@ -144,11 +146,7 @@ def test_your_push_it_goes_out_and_the_log_quotes_it(measured, day_on, wait_run,
     (row,) = [one for one in rows if one.id == f"command:{ran['id']}"]
     assert row.what == f"Pushed {BRANCH} to origin - on your word: 'Push it.'", row
     assert (row.who, row.source, row.seen) == ("your_words", "message", None)
-    assert decisions.of(session_of(client), pid).judge_fine == 0
-
-
-def session_of(client):
-    return client.app.state.session_factory()
+    assert log.judge_fine == 0  # (listed, not counted)
 
 
 def test_a_push_that_failed_is_no_row_of_yours():
@@ -173,6 +171,7 @@ def test_an_earlier_push_then_a_new_task_is_its_card(measured, day_on, wait_run,
     )
     assert sent.status_code == 201, sent.text
     asked = card(client, cid)
+    wait_run(client, cid, sent.json()["run"]["id"], 30)
     assert card_says(client, cid, asked) == PUSH_NO_SENTENCE and executor.started == []
     words = asked_of(judged)[1][0]
     assert words.index("- Now add the dark mode toggle.") < words.index("- Push the login fix.")
@@ -307,3 +306,36 @@ def test_the_git_tool_s_push_goes_out_only_on_your_word(measured, day_on, wait_r
         assert card_says(client, cid, asked_card) == PUSH_NO_SENTENCE
         assert not origin_has(pushed)
     assert [len(one) for one in asked_of(judged)] == [1, 1]
+
+
+# --- the older "Check what I said first" choice: a route of its own, as before 0.1.14 -------------
+
+
+@pytest.mark.parametrize(
+    ("onto", "line", "words"),
+    [
+        (BRANCH, f"git push origin {BRANCH}", f"Push {BRANCH} to origin now."),
+        ("main", "git push origin main", "Push main to origin now."),
+    ],
+)
+def test_the_older_check_of_your_words_still_runs_a_push_it_finds_named(
+    judging,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    onto,
+    line,
+    words,
+):
+    # (pinned as it is, not as wished: where the project keeps the older choice "judge" of Check
+    # what I said first - migration 0200 kept it only where every project had made it - a "run" on
+    # a whole sentence of this turn's own words that names the push lets it go with neither Full
+    # auto's judge nor the day's question asked; `JudgeMixin._judging`, `_this_turns_word`. An open
+    # question for the owner, outside this slice)
+    git(pushed, "switch", "-q", onto)
+    client, _lead, judge_model, executor = judging(
+        [cmd(line), text("pushed")], [verdict_line("run", words)], [Script([])]
+    )
+    _, cid, run_id = begin(client, pushed, words)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started[0][0] == line, ran
+    assert ran["judged"]["kind"] == "words" and len(judge_model.calls) == 1

@@ -1036,7 +1036,10 @@ ask for this push". A push on both keys is a row of
 The second question is asked only of a judge model measured for it - your Judge model, or with none
 chosen the Fast tier's first, as for the night's question. **No model is measured for it yet**: until
 one is, every push at Full auto waits on its card (quoting your "Push it." where you said it, one
-click). The force push the judge takes needs the second key too. A push to `main`, `master` or
+click). The force push the judge takes needs the second key too. One route stays as before: where your
+KOLONİ keeps the older choice **judge** of [Check what I said first](#check-what-i-said-first), a push
+a whole sentence of yours in this turn names - its branch, `main` too where you name it - runs on that
+check alone, as it did before 0.1.14. A push to `main`, `master` or
 origin's default branch, a force push in any other shape, a delete of a remote branch, tags, a mirror
 and another remote stay cards at every level, as before.
 
