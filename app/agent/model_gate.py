@@ -19,6 +19,7 @@ from dataclasses import replace
 from sqlalchemy.orm import Session
 
 from app.db.models import Agent, Conversation, Provider, Role
+from app.llm.copilot_offers import asked_again
 from app.llm.providers import ClosedToAgents, NotListed
 from app.teams.roles import shown_name
 from app.teams.team import (
@@ -174,9 +175,7 @@ def listed_as(entry: Entry, model: str | None, model_from: str | None) -> str | 
     shortcut: the longer form is matched by its parts, not by a table of each CLI's names; add one
     if a CLI is seen reporting a listed model by a name that is not it with digits after."""
     routed = model_from in ("auto", "fusion")
-    asked = model_from if routed else model
-    if asked == "auto" and not entry.allows("auto") and entry.allows("fusion"):
-        asked = "fusion"  # (its row became fusion's: migration 0215)
+    asked = asked_again(model_from if routed else model, entry.allows)
     if not asked or asked in NOT_A_MODEL or not (routed or model_from is None):
         return None
     if entry.allows(asked):

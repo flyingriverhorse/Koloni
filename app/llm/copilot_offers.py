@@ -26,6 +26,7 @@ its word on that model. One the user switched off stays off.
 """
 
 import re
+from collections.abc import Callable
 
 from app.llm.model_cli import _dict
 from app.llm.model_session import ROUTINGS
@@ -34,6 +35,9 @@ from app.llm.model_session import ROUTINGS
 AUTO, FUSION = "auto", "fusion"
 # Auto's hidden tier (enabled, not in Copilot's picker) that fusion's row reaches as its Fast.
 FAST = "fast"
+# What fusion's row is sent as where its account's Auto has no Fusion tier for it (`fusion_routing`,
+# `model_session.AS_AUTO`): Auto's own balance, or plain auto.
+AUTO_BALANCE, AUTO_PLAIN = "auto-balance", "auto"
 MOST_MODELS = 200
 MOST_TIERS = 20
 MAX_TEXT = 300
@@ -47,6 +51,19 @@ NO_PREMIUM = (
 # Said after why Copilot refused a model its account listed then (`AgentRunner._refused`): such a
 # row is the user's to switch on again, whatever the list says later.
 LISTED_REFUSED = ", though your Copilot account listed it: switch it on to try it again"
+
+
+def asked_again(name: str | None, listed: Callable[[str], bool]) -> str | None:
+    """The name an agent recorded on Copilot asks for again: its own, but auto is fusion where the
+    provider's list (`listed`) holds fusion and no auto - its row became fusion (migration 0215)."""
+    return FUSION if name == AUTO and not listed(AUTO) and listed(FUSION) else name
+
+
+def ran_again(model_from: str | None, model: str | None, rows: list[dict] | None) -> str | None:
+    """The model an agent is run on again from its record (`AgentRunner._ctx_after`): the auto or
+    fusion it asked for, not the model that picked; else the one it ran on (`asked_again`)."""
+    asked = model_from if model_from in (AUTO, FUSION) else model
+    return asked_again(asked, lambda name: any(row["name"] == name for row in rows or []))
 
 
 def _text(value: object, most: int = MAX_TEXT) -> str | None:
@@ -97,27 +114,27 @@ def offers_of(listed: object) -> dict | None:
 
 
 def _routing(tier: dict) -> str | None:
-    """The routing fusion's row takes for a tier: the one its Fusion takes (standard, high, max),
-    or `fast` for Auto's Fast tier; None for any other."""
-    return tier["fusion"] or (FAST if tier["type"] == AUTO and tier["id"] == FAST else None)
+    """The routing fusion's row takes for a tier: the one its Fusion takes (standard, high, max);
+    `fast` for Auto's Fast tier; Standard for Auto's own `balance` with no Fusion routing (Fusion
+    Standard is Auto's balance, measured 10 Dec 2026); None for any other."""
+    if tier["fusion"] or tier["type"] != AUTO:
+        return tier["fusion"]
+    return {FAST: FAST, "balance": "standard"}.get(tier["id"])
 
 
 def _of(name: str, tier: dict) -> bool:
-    """Whether a tier is one of `name`'s: auto's by its type; fusion's by the routing fusion's row
-    takes for it (`_routing`), one KOLONİ can send (`ROUTINGS`) - whatever its type: Standard is an
-    auto tier, `balance`, whose `fusionTier` is standard (the owner ran Fusion Standard on such an
-    account, 10 Dec 2026), and Auto's Fast is fusion's Fast (`fusion_routings`), so an account with
-    Fast on and no Fusion tier on still offers fusion, as it offered auto. A fusion tier with no
-    such routing counts for nothing, as the page offers none (frontend/src/models/routing.ts
-    `routingChoices`)."""
-    return tier["type"] == AUTO if name == AUTO else _routing(tier) in ROUTINGS[FUSION]
+    """Whether a tier is one of `name`'s: auto's by its type; fusion's too (no account that ran
+    auto loses its row: the owner, 11 Dec 2026), and a fusion tier by the routing fusion's row takes
+    for it (`_routing`), one KOLONİ can send (`ROUTINGS`). A fusion tier with no such routing counts
+    for nothing, as the page offers none (frontend/src/models/routing.ts `routingChoices`)."""
+    return tier["type"] == AUTO or name == FUSION and _routing(tier) in ROUTINGS[FUSION]
 
 
 def offered(name: str, offers: dict) -> bool | None:
     """Whether the account offers a row's model; None if that is not known.
-    Auto is offered while one of its auto tiers is on, fusion while one of its tiers with a Fusion
-    routing is on (`_of`), any other model by its list. An answer with no tiers says nothing of
-    auto or fusion."""
+    Auto is offered while one of its auto tiers is on, fusion while one of those or one of its
+    tiers with a Fusion routing is on (`_of`), any other model by its list. An answer with no tiers
+    says nothing of auto or fusion."""
     if name in (AUTO, FUSION):
         if not offers["tiers"]:
             return None
@@ -126,19 +143,30 @@ def offered(name: str, offers: dict) -> bool | None:
 
 
 def fusion_routings(offers: dict) -> set[str]:
-    """The routings of fusion's row the account has on: its Fusion tiers', and Auto's Fast."""
+    """The routings of fusion's row the account has on: its Fusion tiers', Auto's Fast, and Auto's
+    own balance as Standard."""
     return {r for t in offers["tiers"] if t["enabled"] and (r := _routing(t)) in ROUTINGS[FUSION]}
 
 
 def fusion_routing(stored: str | None, offers: dict | None) -> str | None:
     """The routing fusion is started at: its row's, where the account has it on; else Standard
     where it has that on (the owner, 10 Dec 2026: Standard is the default - never a dearer tier
-    started unasked); else Fast where that is on (an account with no Fusion tier on); else none,
-    Copilot's own. Where the account's tiers are not known, the row's, as before."""
+    started unasked); else Fast where that is on; else none, Copilot's own. Where the account's
+    tiers are not known, the row's, as before.
+    Where its Auto has no Fusion tier for it, fusion runs as auto ran (`model_session.AS_AUTO`):
+    Standard from Auto's own balance as `AUTO_BALANCE` (`--model auto --auto-tier balance`, measured
+    the one thing, 10 Dec 2026); none, with a tier of Auto's on, as `AUTO_PLAIN` (`--model auto`).
+    shortcut: plain auto is the line its row's Default ran before 0.1.13, not a turn measured on
+    such an account; which of its tiers Copilot then picks is not read back - measure one."""
     if not (offers and offers["tiers"]):
         return stored
     on = fusion_routings(offers)
-    return stored if stored in on else next((r for r in ("standard", FAST) if r in on), None)
+    routing = stored if stored in on else next((r for r in ("standard", FAST) if r in on), None)
+    if routing == "standard" and not any(
+        t["enabled"] and t["fusion"] == "standard" for t in offers["tiers"]
+    ):
+        return AUTO_BALANCE
+    return AUTO_PLAIN if routing is None and offered(AUTO, offers) else routing
 
 
 def offered_names(offers: dict) -> list[str]:

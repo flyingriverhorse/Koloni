@@ -382,3 +382,11 @@ test('fusion on a plan with Fast on and no Standard starts at Fast: no tier to p
   expect(fusionHint(github({ offers: tiers(true) }), null)).toBeNull()
   expect(fusionHint(github({ offers: tiers(false) }), null)).toBe('Pick a tier: your plan has no Fusion Standard.')
 })
+
+test('an account whose Auto balance has no Fusion routing offers it as fusion’s Standard, as the server sends it', () => {
+  const plain = { models: [], tiers: [{ ...offers.tiers[0], fusion: null }] }
+  expect(routingChoices(github({ offers: plain }), 'fusion')).toEqual([
+    { value: 'standard', label: 'Standard', off: null },
+  ])
+  expect(fusionHint(github({ offers: plain }), null)).toBeNull()
+})

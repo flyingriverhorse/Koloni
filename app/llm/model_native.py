@@ -5391,7 +5391,9 @@ class CopilotNativeClient(CodexNativeClient):
             # choose ...' - is the routing's, not the model's (its row stays on: `_refused`).
             tier = re.search(r'Auto preference "[^"]+" is disabled: ([^;]+)', unasked)
             if tier:
-                routing = (self._session._routing or "its routing").capitalize()
+                routing = self._session._routing or "its routing"
+                # (Fusion's Standard sent as Auto's own balance is Standard on its row.)
+                routing = ("standard" if routing == "auto-balance" else routing).capitalize()
                 raise OwnStop(
                     f"Copilot refused {self._model} at {routing} ({tier[1].strip().rstrip('.')}): "
                     "pick another routing for it on the Models page or in the chat's model panel"

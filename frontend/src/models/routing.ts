@@ -71,9 +71,11 @@ export function routingChoices(
   return choices
 }
 
-/** The routing fusion's row takes for one of the account's tiers: its Fusion one, or Fast for Auto's Fast tier. */
+/** The routing fusion's row takes for one of the account's tiers: its Fusion one; Fast for Auto's Fast tier, Standard
+ *  for Auto's own balance with none (sent as Auto's balance: `copilot_offers.fusion_routing`). */
 function fusionOf(tier: NonNullable<Provider['offers']>['tiers'][number]): string | null | undefined {
-  return tier.fusion ?? (tier.type === 'auto' && tier.id === 'fast' ? 'fast' : null)
+  if (tier.fusion || tier.type !== 'auto') return tier.fusion
+  return tier.id === 'fast' ? 'fast' : tier.id === 'balance' ? 'standard' : null
 }
 
 /** The routings a model takes: Copilot's fusion on your GitHub account (its one routed row since 0.1.13); null for any

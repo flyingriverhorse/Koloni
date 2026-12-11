@@ -66,8 +66,11 @@ request. Copilot's own picker shows no "auto" either, only Fusion: Standard, Hig
 
 - Once your account was asked, it offers every tier that has a Fusion routing, by Copilot's own names: on
   24 Nov 2026 **Standard** (on: it is Copilot's Auto `balance`, which has one), and **High** and **Max**,
-  both off. Where none of them is on, and Fast (below) is not either, `fusion` itself is switched off; once
-  one is on again, a `fusion` KOLONİ switched off comes back on by itself (one you switched off stays off).
+  both off. An account whose Auto `balance` has no Fusion routing offers it as **Standard**, sent as Auto's
+  own, `--model auto --auto-tier balance` (measured the same thing as Fusion Standard, 10 Dec 2026).
+- `fusion` is offered wherever Copilot's Auto is, at any tier: no account that used `auto` loses its row.
+  Where no tier of Auto's or Fusion's is on, `fusion` itself is switched off; once one is on again, a
+  `fusion` KOLONİ switched off comes back on by itself (one you switched off stays off).
 - It offers **Fast** too: Copilot's hidden Auto tier, on in the account though Copilot's own picker does
   not show it. KOLONİ sends it as it always did, `--model auto --auto-tier fast`: the one way a run with it
   was measured (a native run that went well).
@@ -78,8 +81,10 @@ request. Copilot's own picker shows no "auto" either, only Fusion: Standard, Hig
   is on (an account with no Fusion tier on, where `auto` ran before); where it has Fusion tiers but neither,
   Default sends no tier (Copilot picks its own) and its routing, on the Models tab and in the chat's model
   panel, says "Pick a tier: your plan has no Fusion Standard." A tier on the row that your account has off
-  is never sent: Standard goes in its place where it is on, else Fast, else no tier. Before your account
-  was asked, the row's tier is sent as it is, and Default sends none.
+  is never sent: Standard goes in its place where it is on, else Fast, else no tier. Where that leaves no
+  tier and your account has a tier of Auto's on, `fusion` is sent as plain `auto`, as its Default ran
+  before 0.1.13 (not measured on such an account). Before your account was asked, the row's tier is sent
+  as it is, and Default sends none.
 - Measured on 10 Dec 2026 (Copilot 1.0.122): `fusion` at Standard was not refused and ran on
   `mai-code-2-flash` for 1 premium request.
 - Before your account was asked (a new provider, or Copilot not answering), the routing offers every tier

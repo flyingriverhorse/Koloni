@@ -416,34 +416,71 @@ def tiers(*told: dict) -> dict:
 
 STANDARD, HIGH, MAX, FAST = MEASURED_AUTO["tiers"]
 PLAIN_BALANCE = {k: v for k, v in STANDARD.items() if k != "fusionTier"}  # (no Fusion routing)
+ON = {"status": {"enabled": True}}
+OFF = {"status": {"enabled": False}}
 
 
-def test_fusion_goes_off_with_the_truth_only_where_no_tier_with_a_fusion_routing_is_on():
-    fast_off = {**FAST, **OFF}
-    none_at_all = tiers(PLAIN_BALANCE, fast_off)
+def test_fusion_goes_off_with_the_truth_only_where_neither_auto_nor_fusion_is_offered():
+    fast_off, balance_off = {**FAST, **OFF}, {**PLAIN_BALANCE, **OFF}
+    none_at_all = tiers(balance_off, fast_off)
     assert (offered("fusion", none_at_all), fusion_routing(None, none_at_all)) == (False, None)
     assert switched([{"name": "fusion"}], none_at_all, False) == [
         {"name": "fusion", "enabled": False, "off_why": NOT_LISTED}
     ]
-    # High and Max listed, both off, and Standard with no Fusion routing: Copilot's own words.
-    (row,) = switched([{"name": "fusion"}], tiers(PLAIN_BALANCE, HIGH, MAX, fast_off), False)
+    # High and Max listed, both off, and no tier of Auto's on: Copilot's own words.
+    (row,) = switched([{"name": "fusion"}], tiers(balance_off, HIGH, MAX, fast_off), False)
     assert (row["enabled"], row["off_why"]) == (False, f"Copilot says: {NOT_ON_PLAN}")
+
+
+def sent_for(settings_env, offers: dict, row: dict, mode: str = "session"):
+    """The client production builds for fusion's row on an account that offers this."""
+    provider = Provider(id="g", name="Copilot", kind="copilot_cli", mode=mode)
+    provider.models, provider.offers = [row], offers
+    provider.updated_at = datetime(2026, 12, 11, tzinfo=UTC)
+    return Providers(load_settings(settings_env)).client(provider, "fusion")
 
 
 def test_an_account_with_fast_on_and_no_fusion_tier_offers_fusion_at_fast(settings_env):
     # (The review's H1: auto was offered on such an account, so its migrated row stays on.)
-    told = tiers(PLAIN_BALANCE, HIGH, MAX, FAST)
+    told = tiers({**PLAIN_BALANCE, **OFF}, HIGH, MAX, FAST)
     assert offered("auto", told) is True
     assert (offered("fusion", told), offered_names(told)) == (True, ["fusion"])
     assert (fusion_routing(None, told), fusion_routing("high", told)) == ("fast", "fast")
     migrated = {"name": "fusion", "routing": "standard"}  # (0215 maps auto's balance to Standard)
     assert switched([migrated], told, False) == [migrated]
-    provider = Provider(id="g", name="Copilot", kind="copilot_cli", mode="session")
-    provider.models, provider.offers = [migrated], told
-    provider.updated_at = datetime(2026, 12, 11, tzinfo=UTC)
-    client = Providers(load_settings(settings_env)).client(provider, "fusion")
+    client = sent_for(settings_env, told, migrated)
     assert isinstance(client, CopilotSessionClient)
     assert client._account_arguments()[-4:] == ["--model", "auto", "--auto-tier", "fast"]
+
+
+@pytest.mark.parametrize(
+    ("told", "line", "capi"),
+    [
+        # Its Standard is Auto's own balance, with no Fusion routing: sent as auto ran it, the
+        # measured one thing (copilot-fusion-auto-olcum.json: "--model auto --auto-tier balance").
+        (
+            (PLAIN_BALANCE, {**FAST, **OFF}),
+            ["--model", "auto", "--auto-tier", "balance"],
+            "balance",
+        ),
+        # Only another tier of Auto's on: plain auto, as its row's Default ran before.
+        (({**PLAIN_BALANCE, "id": "efficiency"}, {**FAST, **OFF}), ["--model", "auto"], None),
+    ],
+)
+@pytest.mark.parametrize("mode", ["session", "native"])
+def test_no_account_that_ran_auto_loses_its_row(settings_env, told, line, capi, mode):
+    offers = tiers(*told)
+    assert offered("auto", offers) is True and offered("fusion", offers) is True
+    migrated = {"name": "fusion", "routing": "standard"}  # (0215 maps auto's balance to Standard)
+    assert switched([migrated], offers, False) == [migrated]
+    client = sent_for(settings_env, offers, migrated, mode)
+    assert client._model == "fusion"  # (what it is said to run on, and asked for again)
+    if mode == "session":
+        sent = client._account_arguments()
+        assert sent[sent.index("--model") :] == line and "--fusion-tier" not in sent
+    else:
+        assert client._session.sent == "auto"
+        assert client._session.capi() == ({"capi": {"autoTier": capi}} if capi else {})
 
 
 def test_a_fusion_tier_with_no_routing_koloni_can_send_counts_for_nothing():
@@ -451,13 +488,8 @@ def test_a_fusion_tier_with_no_routing_koloni_can_send_counts_for_nothing():
     bare = {"id": "f", "type": "fusion", "status": {"enabled": True}}
     ultra = {**bare, "id": "u", "fusionTier": "ultra"}
     for odd in (bare, ultra):
-        told = tiers(PLAIN_BALANCE, odd)
+        told = tiers({**PLAIN_BALANCE, **OFF}, odd)
         assert (offered("fusion", told), fusion_routing(None, told)) == (False, None), odd
-        assert offered("auto", told) is True
-
-
-ON = {"status": {"enabled": True}}
-OFF = {"status": {"enabled": False}}
 
 
 @pytest.mark.parametrize(

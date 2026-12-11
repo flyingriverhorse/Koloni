@@ -60,7 +60,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
-from app.llm import catalog, models_dev
+from app.llm import catalog, copilot_offers, models_dev
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
@@ -1181,8 +1181,8 @@ class ContextMixin:
         )
         if provider is None:
             raise OwnStop("the provider it ran on is no longer set up")
-        # (Asked for auto, it asks for auto again: not the model Copilot's auto picked, `_ran_on`.)
-        model_name = agent.model_from if agent.model_from in ("auto", "fusion") else agent.model_id
+        # (Asked for auto or fusion, it asks for that again: not the model it picked, `_ran_on`.)
+        model_name = copilot_offers.ran_again(agent.model_from, agent.model_id, provider.models)
         return Ctx(
             run.id,
             run.conversation_id,

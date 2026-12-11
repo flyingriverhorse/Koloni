@@ -45,9 +45,10 @@ another's data and any change outside stay cards
 **Copilot's `auto` row becomes `fusion`.** A Copilot on your GitHub account offers one routed row, `fusion`:
 Fusion Standard is Auto's `balance` (measured on 10 Dec 2026), and Copilot's own picker shows no "auto"
 ([One routed row](../models/copilot.md#one-routed-row-fusion)). Your `auto` row is carried over (0215, below).
-On an account with no Fusion tier on, `fusion` stays on where `auto` was offered: it runs at Copilot's hidden
-**Fast**, the tier `auto` reached there. Like `auto`, it runs while chat requests are left with premium
-requests used up.
+No account that used `auto` loses its row: `fusion` is offered wherever `auto` was, and where your
+account's Auto has no Fusion tier, it runs as `auto` did - Standard as Auto's own `balance`, else
+Copilot's hidden **Fast**, else plain `auto`. Like `auto`, it runs while chat requests are left with
+premium requests used up.
 
 **Codex and Claude Code list their own models.** On the Models page their rows say whether each is usable now,
 an alias says the model it runs today (`opus → claude-opus-5-5`), and a row with no note of yours takes its CLI's

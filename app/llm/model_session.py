@@ -894,6 +894,10 @@ ROUTINGS = {
     "fusion": ("standard", "high", "max", "fast"),
 }
 ROUTE_FLAGS = {"auto": ("--auto-tier", "autoTier"), "fusion": ("--fusion-tier", "fusionTier")}
+# fusion's routings sent as Auto's - the model `auto`, with Auto's tier (None: none): its Fast, and
+# where its account's Auto has no Fusion tier for it (`copilot_offers.fusion_routing`), Standard as
+# Auto's own balance and none as plain auto. The last two are KOLONİ's picks, never a row's.
+AS_AUTO = {"fast": "fast", "auto-balance": "balance", "auto": None}
 
 
 class CopilotSessionClient(CliSessionClient):
@@ -945,7 +949,12 @@ class CopilotSessionClient(CliSessionClient):
         self._context = context  # the model row's tier
         # The model row's routing: only its auto's or fusion's own, only on GitHub's account.
         self._routing = (
-            routing if not base_url and routing in ROUTINGS.get(str(model), ()) else None
+            routing
+            if not base_url
+            and (
+                routing in ROUTINGS.get(str(model), ()) or model == "fusion" and routing in AS_AUTO
+            )
+            else None
         )
         # Its `auto` on GitHub takes no level (`level_in_name`): none is sent.
         self.level_named = not base_url and level_in_name("copilot_cli", model)
@@ -1066,8 +1075,15 @@ class CopilotSessionClient(CliSessionClient):
         """The model's name as Copilot is sent it on GitHub's account: its row's, but fusion's
         Fast is Auto's hidden `fast` tier, sent as it always was, `auto` (a native run with it went
         well; `--fusion-tier fast` is not measured). Everything else - what an agent asks for
-        again, what it is said to have run on - keeps the row's name."""
-        return "auto" if (self._model, self._routing) == ("fusion", "fast") else self._model
+        again, what it is said to have run on - keeps the row's name. Fusion is sent as auto too
+        where its account's Auto has no Fusion tier for it (`AS_AUTO`)."""
+        return "auto" if self._model == "fusion" and self._routing in AS_AUTO else self._model
+
+    @property
+    def _tier(self) -> str | None:
+        """The tier sent with `sent` (its routing; Auto's own where fusion is sent as auto)."""
+        as_auto = self._model == "fusion" and self._routing in AS_AUTO
+        return AS_AUTO[self._routing] if as_auto and self._routing else self._routing
 
     def _account_arguments(self) -> list[str]:
         """What depends on where the model comes from: the secret to keep out of the
@@ -1077,7 +1093,7 @@ class CopilotSessionClient(CliSessionClient):
         arguments = ["--secret-env-vars=COPILOT_GITHUB_TOKEN"] if self._api_key else []
         if self._model:
             arguments += ["--model", str(self.sent)]
-        if self._routing:
+        if tier := self._tier:
             # --fusion-tier measured live on 1.0.122 (10 Dec 2026,
             # scripts/measure_copilot_fusion.py, -p session): "--model fusion --fusion-tier
             # standard" was not refused, ran on mai-code-2-flash, 1 premium request; fusion with
@@ -1088,7 +1104,7 @@ class CopilotSessionClient(CliSessionClient):
             # named the model `auto`, ran on mai-code-2-flash, 1 premium request each.
             # shortcut: --fusion-tier high/max and auto's other tiers are not run; measure each
             # with one cheap turn.
-            arguments += [ROUTE_FLAGS[str(self.sent)][0], self._routing]
+            arguments += [ROUTE_FLAGS[str(self.sent)][0], tier]
         return [*arguments, *self.context_arguments()]
 
     def capi(self) -> dict:
@@ -1097,7 +1113,7 @@ class CopilotSessionClient(CliSessionClient):
         2026): `session.model.getCurrent` keeps it (Fusion Standard as Auto Balance), both at once
         is refused, and a tier the plan lacks is refused at session.create (`CopilotNativeClient`).
         shortcut: protocol 3's flat `capi` is not measured (no 1.0.105 left to run it on)."""
-        return {"capi": {ROUTE_FLAGS[str(self.sent)][1]: self._routing}} if (self._routing) else {}
+        return {"capi": {ROUTE_FLAGS[str(self.sent)][1]: tier}} if (tier := self._tier) else {}
 
     def context_arguments(self) -> list[str]:
         """Copilot's long context window, where the model's row asks for it; nothing for the
