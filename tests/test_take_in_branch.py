@@ -13,6 +13,7 @@ from app.agent import card_closed
 from app.agent.take_in_texts import CONFLICTED, MERGED, NOTHING_WAITS, ON_BRANCH, WAITS
 from tests.conftest import Gate
 from tests.test_chat_flow import text
+from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
 from tests.test_take_in_tool import LONG, again, branched, model_of, result_of, take
@@ -470,3 +471,61 @@ def test_keep_this_branch_on_a_waiting_card_merges_and_leaves_the_branch(
     assert done.status_code == 200, done.text
     assert line(project_dir) == "TWO-agent"
     assert "koloni/two" in branches(project_dir) and worktrees(project_dir) == 1
+
+
+# --- a pull request's project (the owner, 12 Dec 2026: in this release too) -------------------
+
+
+def pull_request_project(make_client, repo, lead, **project):
+    from tests.test_dal_takim import on_branch
+
+    return on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        then=lead,
+        project=project,
+    )
+
+
+def test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click_opens_it(
+    make_client, wait_run, repo, github
+):
+    from app.agent.take_in_texts import PR_THEIRS
+    from tests.test_dal_takim import gh_calls, pushed_main
+
+    bare, log = github
+    client, cid, run_id = pull_request_project(
+        make_client, repo, [take(id="t")], finish_way="pull_request"
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)  # (at Full auto: nothing opened unasked)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["branch"]["way"] == "pull_request"
+    assert result_of(model_of(client), "t") == WAITS.format(why=PR_THEIRS)
+    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    assert git(bare, "branch", "--list") == ""
+    pushed_main(repo)
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    merge = done.json()
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "pull_request"
+    assert merge["commit"]["url"] == "https://github.com/owner/repo/pull/7"
+    assert git(bare, "rev-parse", "refs/heads/koloni/fix") == merge["commit"]["sha"]
+    assert lines(repo)[1] == "two"  # (nothing merged here)
+    assert git(repo, "branch", "--list", "koloni/*") == ""
+
+
+def test_a_card_that_asks_the_way_is_not_take_ins_and_the_users_choice_is_kept(
+    make_client, wait_run, repo, github
+):
+    from app.agent.take_in_texts import WAY_THEIRS
+
+    client, cid, run_id = pull_request_project(make_client, repo, [take(id="t")])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["branch"]["ask_way"]
+    assert result_of(model_of(client), "t") == WAITS.format(why=WAY_THEIRS)
+    done = client.post(f"/api/merges/{merge['id']}/approve", json={"way": "merge", "shown": {}})
+    assert done.status_code == 200, done.text
+    assert lines(repo)[1].rstrip("\r") == "TWO-agent"
+    assert client.get("/api/projects").json()[0]["finish_way"] == "merge"

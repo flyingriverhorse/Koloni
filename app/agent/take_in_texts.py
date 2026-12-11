@@ -168,6 +168,13 @@ CONFLICTED = (
 )
 AT_WORK = "{name} is at work again: its work waits until it is done"
 IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
+# ...and where its project's work goes as a pull request, or which way is not chosen yet: never
+# take_in's - a push leaves the machine, and the way is the user's (the owner, 12 Dec 2026).
+PR_THEIRS = "a pull request is the user's to open, from its card"
+WAY_THEIRS = (
+    "which way its work goes - merged here or sent as a pull request - is the user's to choose, "
+    "on its card"
+)
 ROOT_OF_PART = (
     "a copy of one part changes a file at the project's root, which that part's check does not "
     "vouch for"

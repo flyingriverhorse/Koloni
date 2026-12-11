@@ -2947,8 +2947,11 @@ class AgentRunner(
                 merge.check = {**merge.check, "stale": _is_stale(merge.check, files)}
             changes = []
             if not left:
-                # (A Discard after a Take in of some of it: what was taken is the card's.)
-                taken = any(one["state"] == "applied" for one in files.values())
+                # (A Discard after a Take in of some of it: what was taken is the card's. "sent":
+                # a waiting branch sent as a pull request - its files went nowhere here.)
+                taken = decision == "sent" or any(
+                    one["state"] == "applied" for one in files.values()
+                )
                 merge.status = (
                     "applied" if taken else "rejected" if decision == "reject" else "discarded"
                 )
@@ -2973,9 +2976,11 @@ class AgentRunner(
                     closed = closed.where(FileChange.path.in_(list(files) + asked))
                 changes = session.scalars(closed).all()
                 for change in changes:  # ("merged": a waiting branch's, `_merge_waiting`)
-                    change.status = {"reject": "rejected", "merged": "merged"}.get(
-                        decision, "discarded"
-                    )
+                    change.status = {
+                        "reject": "rejected",
+                        "merged": "merged",
+                        "sent": "merged",
+                    }.get(decision, "discarded")
                     change.decided_at = now()
             session.commit()
             applied = merge.status == "applied"
