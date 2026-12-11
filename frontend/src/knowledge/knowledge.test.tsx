@@ -344,7 +344,7 @@ test('an open card whose first learning ends turns to its Guide', async () => {
   expect(screen.getByRole('tab', { name: 'Guide' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('Not known yet: not measured, every question answered, or what it found no page for', async () => {
+test('Not known yet: not measured, every question answered, or what it named no page and line for', async () => {
   // K-bilgi 7: what a clicked learning's questions of its guide could not answer from its pages.
   const asked = (unknown: string[] | null) => ({
     ...MLFLOW,
@@ -360,7 +360,9 @@ test('Not known yet: not measured, every question answered, or what it found no 
   cleanup()
   await open({ items: [asked(['Model aliases', 'Tracing'])] })
   await tab('Not known yet · 2')
-  expect(screen.getByText(/found no page for/).nextElementSibling?.textContent).toBe('Model aliasesTracing')
+  expect(
+    screen.getByText(/named no page and line of its documents that answer these:/).nextElementSibling?.textContent,
+  ).toBe('Model aliasesTracing')
   expect(screen.getByText('Model aliases').tagName).toBe('LI')
   // (Its pages hold more than its guide: Learn more may cover them.)
   expect(screen.getByText('Learn more may cover them.')).toBeInTheDocument()

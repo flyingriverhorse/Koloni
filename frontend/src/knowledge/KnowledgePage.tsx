@@ -620,7 +620,7 @@ function Card({
               }
             />
           )}
-          {/* K-bilgi 7: what a clicked learning's questions of its guide found no page and line for (a scan is not asked). */}
+          {/* K-bilgi 7: what a clicked learning's questions of its guide answered with no page and line of its pages (a scan is not asked). */}
           {key === 'unknown' && <NotKnown unknown={unknown ?? null} more={more} />}
           {key === 'settings' && settingsTab()}
           {key === 'copy' && (
@@ -677,7 +677,9 @@ function NotKnown({ unknown, more }: { unknown: string[] | null; more: boolean }
   if (unknown.length === 0) return <p className="muted">It answered every question KOLONİ asked it, from its pages.</p>
   return (
     <>
-      <p className="muted">Asked as its learning ended, it found no page for:</p>
+      <p className="muted">
+        Asked as its learning ended, it named no page and line of its documents that answer these:
+      </p>
       <ul>
         {unknown.map(one => (
           <li key={one}>{one}</li>
