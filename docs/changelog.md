@@ -32,6 +32,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Removed
 
 - **Checked**: KOLONİ's own readers of slides, diagrams, data files and Word files are gone (Settings › When the work is done › More › **Check by kind of work**: **Slides**, **Diagrams**, **Data**, and the same boxes of a recipe's Checks step): a `.pptx`, `.drawio`, `.svg`, `.mmd`, `.puml`, `.csv`, `.ipynb` or `.docx` a turn writes is said "not checked: only Markdown and plain text are read" with the documents, and a broken one no longer goes back as a fix round. Where they matter, have the project's own check read them - its test command, or a CI line under **Run these**; the Reviewer still reads the change. A setting or a recipe saved with those boxes reads as before, the boxes left out ([docs](use/checked.md))
+- **Checked**: **Pages** no longer reads a page's accessibility: images without alt text, buttons, links or fields with no name, text below its contrast, a page hidden from screen readers. A ticked **Pages** still opens a changed page (or the running preview) at 375, 768 and 1280 px for console errors and sideways scrolling, with its screenshots. To have a page's accessibility looked at, ask for it: the **Accessibility reviewer** role reads a page with KOLONİ's browser tools ([docs](use/checked.md))
 
 
 ## [0.1.13] - 2026-12-11
