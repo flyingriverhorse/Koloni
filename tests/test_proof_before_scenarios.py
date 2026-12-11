@@ -896,10 +896,13 @@ def asked_left(judge):
     return [one for one in judge.calls if ASKED_LEFT in json.dumps(one, ensure_ascii=False)]
 
 
-def left_turn(judging, wait_run, project_dir, monkeypatch, answers, measured=True, tests=True):
-    """A turn whose work fails its tests, on the user's LEAVE, a test file changed where `tests`;
-    its judge model ("quick" on Fast) measured for the question where `measured`, answering
-    `answers`: (its Checked rows, the judge)."""
+def left_turn(
+    judging, wait_run, project_dir, monkeypatch, answers, measured=True, tests=True, fails=True
+):
+    """A turn on the user's LEAVE whose work fails its tests (passes them: not `fails`), a test
+    file changed where `tests` (else only the code, as the live case); its judge model ("quick" on
+    Fast) measured for the question where `measured`, answering `answers`: (its Checked rows, the
+    judge)."""
     from app import judge as judges
     from app.checked import request_kept
 
@@ -917,7 +920,7 @@ def left_turn(judging, wait_run, project_dir, monkeypatch, answers, measured=Tru
     client, _lead, judge, _executor = judging(
         [*wrote, write("a.py", "x = 1\n"), text("done"), text("fixed"), text("fixed again")],
         answers,
-        [failing(ONE), failing(ONE), passing()] * 4,
+        [failing(ONE), failing(ONE), passing()] * 4 if fails else [passing()] * 4,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST, content=LEAVE, fix_rounds=1)
     return [(r["text"], r["state"]) for r in checked(wait_run(client, cid, run_id))], judge
@@ -961,7 +964,7 @@ def test_a_measured_models_no_stands_over_the_phrase_tables_yes(
     assert len(asked_left(judge)) == 1  # (once a turn, its fix round too)
 
 
-@pytest.mark.parametrize("how", ["unmeasured", "no_test_file", "error", "unread"])
+@pytest.mark.parametrize("how", ["unmeasured", "error", "unread"])
 def test_with_no_word_of_a_measured_model_the_phrase_table_reads_it(
     judging, wait_run, project_dir, monkeypatch, how
 ):
@@ -975,8 +978,24 @@ def test_with_no_word_of_a_measured_model_the_phrase_table_reads_it(
         monkeypatch,
         answers,
         measured=how != "unmeasured",
-        tests=how != "no_test_file",
     )
     assert (s11.LEFT_ALONE_SAID, "failed") in rows, rows
     asked = 1 if how in ("error", "unread") else 0
     assert len(asked_left(judge)) == asked, asked_left(judge)
+
+
+def test_the_live_shape_only_the_code_changed_is_asked_once_and_its_yes_holds(
+    judging, wait_run, project_dir, monkeypatch
+):
+    # (9 Dec live: only shop/pricing.py changed, the user said to leave the tests alone, they fail)
+    yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
+    rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4, tests=False)
+    assert (f"{s11.LEFT_ALONE_SAID} - read by {QUICK}", "failed") in rows, rows
+    assert len(asked_left(judge)) == 1
+
+
+def test_an_end_check_that_passes_asks_nothing(judging, wait_run, project_dir, monkeypatch):
+    yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
+    rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4, fails=False)
+    assert any(text_.startswith("Tests passed") for text_, _state in rows), rows
+    assert asked_left(judge) == []

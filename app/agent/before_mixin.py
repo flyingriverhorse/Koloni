@@ -169,16 +169,15 @@ class BeforeMixin:
         self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
     ) -> None:
         """Whether the user asked that the tests be left alone, asked of the judge model once a
-        turn - only where its tests fail (not a lint's or a type check's alone), the turn changed
-        a test file in the project, the user typed words, and the model passed this question's
-        measurement (`_left_alone_judge`). Its word stands only where `left_alone_of` reads it:
-        a yes with a sentence of what the user typed, or a no; anything else - not measured, no
+        turn - only where its tests fail (not a lint's or a type check's alone: where the phrase
+        table is read too), the user typed words, and the model passed this question's
+        measurement (`_left_alone_judge`); never where the end check passed (`kept` empty).
+        Its word stands only where `left_alone_of` reads it: a yes with a sentence of what the
+        user typed, or a no; anything else - not measured, no
         room, an error, no answer in time, an unread answer, a quote not theirs - leaves it to
         the phrase table (`request_kept.tests_left_alone`), as before."""
-        if (
-            held.left_alone is not None
-            or all(ci_commands.checks_files(run.command) for run, _output in kept)
-            or not any(proof.is_test(one.path) for one in held.changes if one.in_project)
+        if held.left_alone is not None or all(
+            ci_commands.checks_files(run.command) for run, _output in kept
         ):
             return
         held.left_alone = (None, "")  # (once a turn, whatever comes of it)
