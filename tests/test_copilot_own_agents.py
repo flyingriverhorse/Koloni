@@ -876,7 +876,7 @@ def test_at_full_auto_a_sub_agents_git_line_is_judged_where_its_folder_is_not_kn
     )
     runner, judged = client.app.state.runner, []
 
-    async def judging(ctx, command, cwd, root, known, takes=False, lock=None):
+    async def judging(ctx, command, cwd, root, known, takes=False, lock=None, spends=True):
         judged.append((command, cwd, known))
         return "", None
 

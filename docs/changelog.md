@@ -42,6 +42,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Settings**: a search whose exclusion holds a redirect (`grep -r foo . --exclude=x>.koloni/rules.md`), whose "exclusion" is `-e`'s pattern (`grep -v -e --exclude .koloni/rules.md`), or that stands past a join the shell does not see (`cat a\;grep --exclude .koloni/rules.md`, `cp a\;grep -v .git/hooks/pre-commit`) is asked again - each was read as a name passed by or a read, and the file went unseen ([docs](use/permissions.md#the-folders-koloni)).
 - **Settings**: a line holding a space PowerShell splits words at but a plain reader does not (U+00A0, U+2003 and the like) is never a job's own git nor a version probe: it is asked - `git log --format=%h<U+00A0>--output=../x` ran as a job's own git ([docs](use/permissions.md#full-autos-judge)).
 - **Tools**: **What does it do?** on an MCP server's package lists an address on `*.github.io` (a page anyone can put up) or a short link (`goo.gl`, `goo.gle`) as one the package can reach - before, it was only counted among its documentation links ([docs](tools/mcp.md)).
+- **Ready**: a sub-agent of Claude Code's or Copilot's own (one its Orchestrator starts inside the CLI) can no longer make a call you allowed with **Allow and go on**: only the going-on turn's Orchestrator itself can; the sub-agent's same line is judged as any other ([docs](use/permissions.md#full-autos-judge)).
 
 ## [0.1.12] - 2026-12-10
 

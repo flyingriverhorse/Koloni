@@ -589,6 +589,7 @@ class ApprovalsMixin:
             (night, judged),
             exempt=bool(before or free or always) or "run_command" not in ctx.tools,
             known=at is not None and not claimed,
+            spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)
         )
         reason = before or night
         if not reason and given.get("urls") and level != "full_auto":

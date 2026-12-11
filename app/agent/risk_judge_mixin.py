@@ -665,6 +665,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         exempt: bool,
         known: bool = True,
         shell: str | None = None,
+        spends: bool = True,
     ) -> tuple[str, dict | None]:
         """Full auto's judge: why `command` (run in `cwd` of `root`, the project or the copy it
         works in) waits for the user on a card though KOLONİ found no reason of its own - asked
@@ -690,6 +691,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         said Run to on its card this turn - or not to ask about again here (`JudgeAllowed`). A
         card unasked:
         `risk_judge.risky_unasked`; one with no model to ask, `_risk_asked`.
+        `spends`: False for a call made inside a CLI's own sub-agent (its Lead's ctx, `under`): it
+        never spends its Lead's allowance (`_not_asked`).
         `known`: False where `cwd` is no fact (a CLI's folder not known, or its model's word):
         then no program is read. Nothing is kept for such a line - neither its verdict, nor a Run
         on its card -, nor for one but where the file it runs was found, hashed, and is all it
@@ -728,7 +731,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if not (watched or self._away_full_auto(ctx) or self._job_at_full_auto(ctx)):
                 return found if takes else ("", None)  # (a level changed meanwhile: its card)
             lock = _lock(command, pushes)
-            judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock)
+            judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock, spends)
             if takes and not (judged[1] or {}).get("looked"):
                 return _the_lists(found, judged[1])
             # (a push it calls risky: its card, never refused, nor counted among its refusals -
@@ -928,6 +931,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         takes: bool = False,
         lock: frozenset[tuple[str, str]] | None = None,
+        spends: bool = True,
     ) -> tuple[str, dict | None]:
         """`_risk_judged`'s work, which may raise. `takes`: the list's own card put to the judge -
         no Run on its card nor "don't ask again" is kept for its line, nor its "fine" (what the
@@ -1017,7 +1021,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record["file"] = digest
         if why := risk_judge.risky_unasked(command, program[1] if program else None, earlier):
             return CARD.format(why=why), {**record, "why": why}
-        if (settled := self._not_asked(ctx, command, cwd, takes, record)) is not None:
+        if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
             return settled
         seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier)
         return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
@@ -1057,19 +1061,25 @@ class RiskJudgeMixin(JudgeRoomMixin):
         return found is not None
 
     def _not_asked(
-        self: "AgentRunner", ctx: Ctx, command: str, cwd: str | None, takes: bool, record: dict
+        self: "AgentRunner",
+        ctx: Ctx,
+        command: str,
+        cwd: str | None,
+        takes: bool,
+        record: dict,
+        spends: bool = True,
     ) -> tuple[str, dict | None] | None:
         """A line settled before the judge is asked: the user's Allow on "Not done this turn" for
         this very turn, once, of this line in this folder running this very file (`_allowed_once`:
         a file changed since is judged as any line) - it runs, its record says by whom; a watched
         turn past the judge's refusal limits (`_turn_refusals`) - each judge-only line refused
         unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
-        None: ask the judge."""
+        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance."""
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
         # (first: a push, a send or what asks at every level never runs on an allowance - it goes
         # its own way, as with none, whatever the user allowed; the list never holds one anyway)
         never = _never_allowed(command, with_cwd(command, cwd), isinstance(ctx.model, AgyClient))
-        if not never and self._allowed_once(ctx, key):
+        if spends and not never and self._allowed_once(ctx, key):
             # ("looked": the user's word stands for the judge's - the list's own card the judge
             # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
             return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}

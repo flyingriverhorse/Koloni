@@ -24,6 +24,7 @@ from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import _no_python_path, card, go, said  # noqa: F401
 from tests.test_full_auto_judge_no_room import FULL, calls, chained  # noqa: F401  (a fixture)
 from tests.test_not_done import row_of, say
@@ -538,6 +539,46 @@ def test_agys_line_read_quote_blind_never_runs_on_an_allowance(
         settled = client.app.state.runner._not_asked(ctx, line, ".", False, record)
         verdict = ((settled or ("", {}))[1] or {}).get("verdict")
         assert verdict == ("allowed" if allowed else None), model
+
+
+def test_a_cli_leads_own_sub_agent_never_spends_its_allowance(
+    claude_app, wait_run, project_dir, monkeypatch
+):
+    # (Claude Code's Agent tool: its sub-agent's calls come under the Lead's own ctx, depth 0 -
+    # the call's `under` says whose it is. The Lead's line runs on the Allow; the sub-agent's
+    # identical one is judged as with none.)
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from tests.test_claude_native import AGENT, NOTIFIED, SUB
+    from tests.test_claude_native import start as start_claude
+
+    spent, judged = [], []
+
+    def allowed_once(self, ctx, key):
+        spent.append(key[1])
+        return True  # (every key forced: the Lead's Allow for any line)
+
+    async def asked(self, ctx, command, cwd, seen, key, record, *_a, **_k):
+        judged.append(command)
+        return "", {**record, "verdict": "fine"}
+
+    monkeypatch.setattr(NotDoneMixin, "_allowed_once", allowed_once)
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_asked", asked)
+    line = {"tool": "Bash", "input": {"command": "python gen.py"}, "result": "made"}
+    client, provider, _ = claude_app(
+        [
+            line,
+            {**AGENT},
+            {**line, **SUB},
+            {"say": "Made.", **SUB},
+            {"system": {**NOTIFIED["system"], "summary": "Made."}},
+            {"say": "Done."},
+        ]
+    )
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (spent, judged) == (["python gen.py"], ["python gen.py"])
 
 
 @pytest.mark.parametrize("refused_by", ["Lead", "Coder"])
