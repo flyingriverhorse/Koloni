@@ -20,7 +20,8 @@ folder of its own under the temp folder.
 
 It prints a line a case, the strict line read in N of M (the bar: `BAR`), the answers with no
 verdict line (their last lines raw), the wrong verdicts on the cases with a bug, and each HOLD with
-no blocking finding marked; the exit code is 1 under the bar. `--out` writes the rows as JSON too.
+no blocking finding marked; the exit code is 1 under the bar or with any call failed.
+`--out` writes the rows as JSON too.
 """
 
 import argparse
@@ -118,24 +119,32 @@ def run(cases: list[dict], client, model: str, runs: int = 1) -> list[dict]:
 
 
 def shown(rows: list[dict]) -> tuple[str, bool]:
-    """The report, and whether the strict line was read in at least `BAR` of the answers."""
+    """The report, and whether it passed: every case answered (a failed call or a timeout is an
+    error - no measure of the model's line), and the strict line read in at least `BAR` of the
+    answers."""
     lines = [
-        f"{'READ ' if row['line'] else 'NONE '} {row['id']}: want {row['want']}, line "
-        f"{row['line']}, gate {row.get('gate')}, {row.get('blocking', 0)} blocking"
-        + (f" - ERROR {row['error']}" if "error" in row else "")
+        f"{'ERROR' if 'error' in row else 'READ ' if row['line'] else 'NONE '} {row['id']}: "
+        + (
+            row["error"]
+            if "error" in row
+            else f"want {row['want']}, line {row['line']}, gate {row['gate']}, "
+            f"{row['blocking']} blocking"
+        )
         for row in rows
     ]
-    read = sum(bool(row["line"]) for row in rows)
-    passed = bool(rows) and read >= BAR * len(rows)
+    answered = [row for row in rows if "error" not in row]
+    read = sum(bool(row["line"]) for row in answered)
+    errors = len(rows) - len(answered)
+    passed = bool(answered) and not errors and read >= BAR * len(answered)
     lines.append(
-        f"\nstrict line read in {read} of {len(rows)} ({read / max(len(rows), 1):.0%}; the bar "
-        f"{BAR:.0%}): {'PASS' if passed else 'UNDER THE BAR'}"
+        f"\nstrict line read in {read} of {len(answered)} answers "
+        f"({read / max(len(answered), 1):.0%}; the bar {BAR:.0%}), {errors} errors: "
+        + ("PASS" if passed else "UNDER THE BAR" if not errors else "NOT MEASURED (errors)")
     )
     lines.append("\nno verdict line read (the answer's last lines, raw):")
     lines += [
-        f"- {row['id']}{' (tr)' if row['tr'] else ''}: "
-        + (row.get("error") or " | ".join(row["last"]))
-        for row in rows
+        f"- {row['id']}{' (tr)' if row['tr'] else ''}: " + " | ".join(row["last"])
+        for row in answered
         if not row["line"]
     ]
     wrong = [row["id"] for row in rows if row.get("wrong")]
@@ -165,7 +174,8 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None, override=None) -> int:
-    """Run the measurement; the exit code (1: under the bar; 2: a client never asked so)."""
+    """Run the measurement; the exit code (1: under the bar, or a call failed; 2: a client
+    never asked so)."""
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
     args = arguments(argv)

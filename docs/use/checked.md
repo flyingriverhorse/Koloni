@@ -1036,7 +1036,7 @@ also what does not fit in the diff the Reviewer is shown.
 - **The verdict line** (since 0.1.13) is read exactly, never guessed from the Reviewer's prose. It
   is a line of the report's own - not one quoted (`>`), in a code block (``` or ~~~), indented as
   code or a diff line (`+Verdict: MERGE` from a README in the change is not the Reviewer's) - that
-  says `Verdict`, then `:`, `-` or `—`, then MERGE or HOLD and at most a full stop, in any letter
+  says `Verdict`, then `:`, `-`, `–` or `—`, then MERGE or HOLD and at most a full stop, in any letter
   case. Bold, a heading, a list dash or a number around it are fine: `**Verdict:** HOLD`,
   `## Verdict: HOLD`, `- Verdict — merge.`, `1. Verdict: MERGE`. Anything else is no verdict:
   "Verdict: MERGE once it is fixed", "Verdict: MERGE, with nits", "Final verdict: HOLD",
@@ -1047,7 +1047,8 @@ also what does not fit in the diff the Reviewer is shown.
 - **No verdict line and no blocking finding is no pass**: the section says "✗ Review gave no
   verdict line (Reviewer, `provider · model`): not counted as a pass - you decide (Fix it)". Nothing
   is sent back - the Reviewer named nothing to fix - and the turn ends with the change on hold for
-  you: read the Reviewer's report, then press **Fix it** or leave the change as it is.
+  you: read the Reviewer's report, then tell the Orchestrator what to change or leave it as it is.
+  Work waiting in a recipe's copy is not taken in by itself ("Not taken in: on hold").
 - **Stop this check** ends a look that runs now too: "Review stopped by you - not checked".
 - No look: a small change, **Tests only**, tests that still fail (they are fixed first - not those
   that were failing before this turn: said, not sent back, they hold no look back), a turn
@@ -1459,8 +1460,8 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own Undo. Work in a copy of its own adds ", and the work stays out of the project". Under the answer it reads "After the answer above: Not a pass: …". |
 | – Not checked for an undo of your request: `why` | KOLONİ's look for a fix round that undid your change could not be made. It is said, never taken for a pass. |
 | ✗ Not a pass: `model` changed a test without leave (`files`) | Its diagnosis was not test-wrong, yet it changed or deleted a test - or what says which tests run: a `conftest.py`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`, `package.json`, a Vitest, Vite, Jest, Karma, Mocha or Playwright config: the tests passing then is no pass, and the work stays as failing. **Fix it** asks for the fix, saying why in KOLONİ's own words (never the file names or output a model chose). `pytest.toml` and `.pytest.ini` count, and a Vitest workspace. |
-| ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE: the work stays as failing. |
-| ✗ Not a pass: the Reviewer did not read `model`'s test change (`why`) | Its test-wrong change needs a fresh MERGE from the Reviewer; the Reviewer could not look, gave no verdict, or the turn's token limit was reached: the work stays as failing. |
+| ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE - a HOLD, a blocking finding, or no verdict line: the work stays as failing. |
+| ✗ Not a pass: the Reviewer did not read `model`'s test change (`why`) | Its test-wrong change needs a fresh MERGE from the Reviewer; the Reviewer could not look, or the turn's token limit was reached: the work stays as failing. |
 | – Started over in a fresh copy: `why` | The stronger model said approach-wrong: the copy's changes were dropped and the work began again from the start state. |
 | – Strongest skipped: over its limit | That tier's provider is past its limit of spend: it is not handed the fix. |
 | ✗ Not taken in: 2 tests still fail after rounds by `A` and `B` | The work stays in its copy, with the stronger model's question: **Take in anyway** or **Fix it** with your answer. |

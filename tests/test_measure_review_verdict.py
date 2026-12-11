@@ -87,10 +87,16 @@ def test_a_run_counts_each_case_and_says_what_was_not_read(capsys):
     assert [row["line"] for row in rows] == ["MERGE", None, None] * 2
     assert rows[2]["error"] == "RuntimeError: the CLI stopped"
     said, passed = measure.shown(rows)
-    assert not passed and "strict line read in 2 of 6 (33%; the bar 95%): UNDER THE BAR" in said
+    # (a failed call is no measure of the model's line: an error, and the run is no pass)
+    assert (
+        not passed and "read in 2 of 4 answers (50%; the bar 95%), 2 errors: NOT MEASURED" in said
+    )
+    assert "ERROR clean-type-hints: RuntimeError: the CLI stopped" in said
     assert "- clean-rename: Fine. | Verdict: MERGE, with nits | Findings: none" in said
+    said, passed = measure.shown(rows[:2])
+    assert not passed and "read in 1 of 2 answers (50%; the bar 95%), 0 errors: UNDER" in said
     said, passed = measure.shown(rows[:1])
-    assert passed and "strict line read in 1 of 1" in said
+    assert passed and "strict line read in 1 of 1 answers" in said
     assert measure.main(["--dry-run"]) == 0
     assert f"{len(CASES)} briefs built" in capsys.readouterr().out
 

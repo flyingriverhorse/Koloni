@@ -977,7 +977,7 @@ class StrongerMixin:
         it); None: it is one. No verdict (a run not run, timed out or still running; a failed
         tests row); a test (or what steers the tests) changed without a test-wrong verdict; a
         test-wrong change that a fresh look of KOLONİ's Reviewer, whatever its size, did not
-        MERGE: held, or not read (it failed, gave no verdict, the turn's limit)."""
+        MERGE: held (no verdict line holds too), or not read (it failed, the turn's limit)."""
         command = wanted[0][0].command if wanted else None
         # (A test changed without leave is said whatever ran - first, never hidden behind a
         # missing verdict; the test is no "New tests" of the turn then)
