@@ -66,7 +66,13 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
-from app.agent import candidates_pick, candidates_plans, candidates_review, reproduce_step
+from app.agent import (
+    candidates_pick,
+    candidates_plans,
+    candidates_review,
+    card_closed,
+    reproduce_step,
+)
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -171,7 +177,6 @@ from app.agent.merge import MAX_LINES_COMPARED as MAX_LINES_COMPARED
 from app.agent.merge import (
     _as_branch,
     _branch_files,
-    _check_is_over,
     _cli,
     _digest_now,
     _few,
@@ -206,6 +211,7 @@ from app.agent.merge import (
     prune_commit_sides,
     unchosen,
 )
+from app.agent.merge import _check_is_over as _check_is_over
 from app.agent.merge import _command_names as _command_names
 from app.agent.merge import _projects_lines as _projects_lines
 from app.agent.merge import _put_back as _put_back
@@ -2768,9 +2774,7 @@ class AgentRunner(
             asked = session.scalars(
                 select(Merge).where(Merge.agent_id == owner, Merge.status == "pending")
             ).all()
-            for merge in asked:
-                merge.status, merge.decided_at = "discarded", now()
-                _check_is_over(merge)
+            card_closed.close(self._merge_decisions, session, asked, owner)
             left = session.scalars(
                 select(FileChange).where(
                     FileChange.agent_id.in_(self._line_of(owner)),
@@ -2852,6 +2856,7 @@ class AgentRunner(
         with contextlib.suppress(Exception), self._factory() as session:
             line = self._line_of(owner)
             merge = kept_on_record(session, copy.root, line, why, always=True)
+            shown = card_closed.kept(self._merge_decisions, session, owner, merge)  # (ends waits)
             if merge is not None:
                 # Shown at once as after a restart: to be taken or discarded. Where it
                 # cannot be looked at it stays as on record - only to discard.
@@ -2865,8 +2870,8 @@ class AgentRunner(
                 if check is not None and merge.check is None:
                     merge.check = check
             session.commit()
-            if merge is not None:
-                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(merge))
+            for one in shown:
+                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(one))
         self._release(owner)
 
     async def decide_kept(
@@ -3088,13 +3093,7 @@ class AgentRunner(
         chose of each file that clashes, and (`said`) of a branch whether it is kept after its
         merge and which way it goes, of Take in which files alone (`only`); False if nothing
         waits."""
-        future = self._merge_decisions.get(merge_id)
-        if future is None or future.done():
-            return False
-        self._merge_choices[merge_id] = dict(choices or {})
-        self._branch_said[merge_id] = dict(said or {})
-        future.set_result(decision)
-        return True
+        return card_closed.decide(self, merge_id, decision, choices, said)  # (closes the other)
 
     async def commit_taken(self, merge_id: str, message: str, hooks: str | None = None) -> None:
         """The user's own click on Commit: the files that were taken from an agent are
@@ -3412,6 +3411,8 @@ class AgentRunner(
                 left_out = await self._merge(owner, copy, status, once, asked)
                 if why := self._no_branch.pop(owner.agent_id, None):
                     left_out = NO_BRANCH.format(name=owner.name, why=why) + left_out
+        except card_closed.Closed as closed:  # (closed as its copy ended: dropped or kept)
+            return closed.told(owner.name, copy.branch)
         except asyncio.CancelledError:
             if owner.agent_id in self._given_back:  # (kept at the turn's end)
                 raise
@@ -3728,7 +3729,7 @@ class AgentRunner(
                 self._merge_decisions[merge_id] = future
                 self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
                 try:
-                    decision = await self._users_word(ctx, future)
+                    decision = await card_closed.word(self, ctx, copy, merge_id, future)
                 finally:
                     self._merge_decisions.pop(merge_id, None)
                     self._merge_choices.pop(merge_id, None)
@@ -3813,7 +3814,7 @@ class AgentRunner(
             copy.root,
             copy.branch or "",
             [path for path in changed if path not in held],
-            f"{self._shown_name(ctx)}: {first}\n\nKoloni-Agent: {ctx.name}",
+            self._commit_message(ctx, copy, first),
             self.settings.runtime_root / "no-hooks",
         )
         return held
@@ -4243,7 +4244,7 @@ class AgentRunner(
             self._merge_decisions[merge_id] = future
             self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
             try:
-                decision = await self._users_word(ctx, future)
+                decision = await card_closed.word(self, ctx, copy, merge_id, future)
             finally:
                 self._merge_decisions.pop(merge_id, None)
                 choices = self._merge_choices.pop(merge_id, {})

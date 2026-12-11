@@ -17,6 +17,7 @@ from app.agent.ctx import Ctx, announce
 from app.agent.merge import _secret_forms
 from app.agent.risk_judge_mixin import NO_CARD_HERE
 from app.db.models import Agent, BacklogTask, Run, Story, now
+from app.nights import away_branch
 from app.teams.team import only_in_project, quoted
 from app.todo import backlog, stories
 from app.workspace import copies
@@ -255,6 +256,18 @@ class StoryBranchMixin:
         subject; the commit's `Koloni-Agent:` trailer keeps its recorded name."""
         with self._factory() as session:
             return self._title(session, ctx.cid, ctx.name)
+
+    def _commit_message(self: "AgentRunner", ctx: Ctx, copy: copies.Copy, first: str) -> str:
+        """KOLONİ's commit on a branch (`_commit_line`): who, what, and the `Koloni-Agent:`
+        trailer. What: the user's words on the Orchestrator's own branch; on a sub-agent's, its
+        branch's name made readable - the task line its opener wrote goes in the body (a model's
+        sentence, a lead-in ending in ":" among them, is no title for a commit that may go out:
+        seen live 10 Dec 2026)."""
+        if not ctx.depth:
+            return f"{self._shown_name(ctx)}: {first}\n\nKoloni-Agent: {ctx.name}"
+        named = (copy.branch or "").removeprefix(git.BRANCH_PREFIX).replace("-", " ")
+        named = away_branch.titled(named, copy.every_secret())  # (as the task line is: `first`)
+        return f"{self._shown_name(ctx)}: {named}\n\n{first}\n\nKoloni-Agent: {ctx.name}"
 
     def _kept_branch_gone(
         self: "AgentRunner",
