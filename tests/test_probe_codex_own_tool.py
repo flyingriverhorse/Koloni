@@ -2,9 +2,11 @@
 `list_mcp_resources` in 3 of 20 guide asks). What a stop does today, through the session's own
 rule with the stand-in app-server, and scripts/probe_codex_own_tool.py's counting (no real model).
 
-The app-server tells KOLONİ of such a tool only as an item it began (a notification, no id): there
-is no request of Codex's to answer before it runs, so KOLONİ cannot answer the listing itself there,
-and the session stops as for any tool of its own."""
+What KOLONİ can say to a request of Codex's app-server is yes or no (`DECLINED`, `_decide`), never
+a tool's result: it cannot answer the listing itself there. The stop comes from its item, ended and
+not declined (`CodexSessionClient.run_session`).
+shortcut: whether the real listing is asked about first (a request KOLONİ would decline) is not
+measured - the stand-in asks only for a step with "elicit"; the probe's `--out` shows it (`seen`)."""
 
 import asyncio
 import importlib.util
@@ -49,11 +51,11 @@ def codex(tmp_path: Path, script: list[dict]) -> tuple[CodexSessionClient, Path]
     return CodexSessionClient(launcher=FAKE, timeout=30, env=env), record
 
 
-def test_a_listing_of_its_own_ends_a_tool_less_ask_with_nothing_to_answer_first(tmp_path):
+def test_a_listing_of_its_own_that_ran_ends_a_tool_less_ask(tmp_path):
     client, record = codex(tmp_path, [LISTING, {"say": "SOURCE: none\nKNOWN: no"}])
     with pytest.raises(OwnStop, match=r"used a tool of its own \(list_mcp_resources\)"):
         asyncio.run(ask_once(client, "gpt-6-luna", [{"role": "user", "content": "Hi?"}]))
-    # (No request of Codex's came before it: nothing KOLONİ could have answered.)
+    # (As the stand-in sends it, unasked: nothing went to KOLONİ before it ended.)
     assert json.loads(record.read_text(encoding="utf-8"))["answers"] == []
 
 
