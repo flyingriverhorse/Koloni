@@ -1156,8 +1156,10 @@ test.describe('proven finish (0.1.6)', () => {
   // Keep N as the count beside Fix it is the user's word. (Not clicked: the green count stays 3 for the next run.)
   test('Checked: fewer tests than the last green run, with Keep N as the count', async ({ page }) => {
     test.setTimeout(120_000)
-    const had = (await (await page.request.get('/api/settings')).json()) as { fix_rounds: number | null }
-    await setProject(page, { fix_rounds: 1, stronger_model: false })
+    const had = (await (await page.request.get('/api/settings')).json()) as {
+      fix_rounds: number | null
+      stronger_model: boolean
+    }
     try {
       // (3 tests until kanit.py is written, then 2: the k-kanit turn's drop.)
       writeFileSync(
@@ -1165,6 +1167,8 @@ test.describe('proven finish (0.1.6)', () => {
         "import os\nprint(('2' if os.path.exists('kanit.py') else '3') + ' passed')\n",
       )
       await openFreshConversation(page)
+      // (after the fresh chat, which puts the app's settings back: one fix round, no stronger model)
+      await setProject(page, { fix_rounds: 1, stronger_model: false })
       await checksOn(page, 'python count_tests.py')
       await level(page, 'auto_edit')
       await say(page, 'write the counted file, k-sayi', 'Wrote sayi.py.')
@@ -1175,9 +1179,10 @@ test.describe('proven finish (0.1.6)', () => {
       const checked = chat.getByRole('region', { name: 'Checked' }).last()
       await expect(checked.getByRole('button', { name: 'Keep 2 as the count' })).toBeVisible({ timeout: 60_000 })
       await expect(checked).toContainText('Tests went from 3 to 2 (1 removed)')
+      await expect(checked).toContainText('Still fewer tests, or more skipped, after 1 fix rounds')
       await picture(checked, 'checked-keep-count')
     } finally {
-      await setProject(page, { fix_rounds: had.fix_rounds, stronger_model: true })
+      await setProject(page, { fix_rounds: had.fix_rounds, stronger_model: had.stronger_model })
     }
   })
 

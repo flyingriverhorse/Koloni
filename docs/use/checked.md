@@ -530,7 +530,7 @@ discard leave the count. Work already in the project says the drop on its latest
 count the green state. Either way the row then says "Tests went from 4 to 3 (1 removed) - kept as
 the count at your word".
 
-![The Checked section of a turn whose suite passed with fewer tests: Tests passed: python count_tests.py - 2 passed; Tests went from 3 to 2 (1 removed), failed; Stopped after round 1 - you decide (Fix it); the folded Not checked · 2; Sent back to fix: round 1; and the buttons Fix it and Keep 2 as the count](../images/checked-keep-count.png)
+![The Checked section of a turn whose suite passed with fewer tests: Tests passed: python count_tests.py - 2 passed; Tests went from 3 to 2 (1 removed), failed; Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it); the folded Not checked · 2; Sent back to fix: 1 of 1 rounds (tests removed or skipped); and the buttons Fix it and Keep 2 as the count](../images/checked-keep-count.png)
 
 Only a click on KOLONİ's own page does it - no agent, no answer for you,
 no night - and only while the count is still the one the row was measured against: a count
@@ -540,7 +540,7 @@ row stays true. A Take in anyway then takes the work in and keeps no count, and 
 says so ("Taken in - the count of tests was not kept: …"). ☾ Away's **Take in** and **Take in all**
 say beside the button, before the click, the count they keep - only where the click will keep it;
 the chat's Take in anyway says it with "unless the count changed since". **Undo these changes** on
-the turn whose drop you kept puts the count back as it was before your click - only where it reverted every
+the turn whose drop you kept (or a **Restore to before** that takes it back) puts the count back as it was before your click - only where it reverted every
 file that keep took in, a test file among them, and no later run or click wrote the count anew;
 its answer says so ("The count of tests is back to 48, as before your keep.") and the row ends "… -
 then put back by Undo turn". The Project page's **Forget it** (Tests and git › Named by the

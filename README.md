@@ -92,7 +92,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
   needs a count of tests that ran, unless the command is yours or an approved CI line. A fix round that
   undoes the change you asked for is no pass, "leave the tests alone" in your message starts none, and
-  fewer tests than at the last green run fail until you keep the new count yourself. [What KOLONİ checked](docs/use/checked.md)
+  fewer tests than at the last green run is a failure whatever the agent says - the new count is kept on your click. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
   said first** finds a line of yours that allows it; in a chat you watch at Full auto the judge decides a plain push of

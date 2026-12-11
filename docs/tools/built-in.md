@@ -84,7 +84,8 @@ them -, waited for. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CH
 Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer says
 which tests failed, where and on what assertion (pytest, Playwright), and when the failure looks
 like the environment rather than the code. It is no fix round, and the turn's end still runs its
-own checks. See
+own checks - but since 0.1.14 a Reviewer's MERGE of the whole change it asked for stands for the
+end while nothing has changed since, and no second Reviewer is opened. See
 [Checks on asking](../use/checked.md#checks-on-asking). Its `tests` argument tells KOLONİ which
 commands run the project's tests, as the Orchestrator read them in the project - `[{"command":
 "...", "folder": "."}]`, at most 5, `[]` for none -, kept with the project and run from then on
