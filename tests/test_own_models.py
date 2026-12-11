@@ -18,7 +18,7 @@ import pytest
 
 from app.api import providers as api
 from app.db.models import Provider
-from app.llm import cli_surface, own_models
+from app.llm import cli_surface, limits, own_models
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
 from app.teams.team import describe, guide
@@ -416,7 +416,7 @@ def held(monkeypatch):
 
 
 @pytest.mark.parametrize("cancels", [1, 2])
-@pytest.mark.parametrize("which", ["claude", "codex"])
+@pytest.mark.parametrize("which", ["claude", "codex", "limits"])
 @pytest.mark.anyio
 async def test_a_reader_cancelled_ends_its_cli_however_many_cancels_come(
     tmp_path, monkeypatch, held, caplog, which, cancels
@@ -432,6 +432,8 @@ async def test_a_reader_cancelled_ends_its_cli_however_many_cancels_come(
         )
         if which == "claude"
         else own_models.codex(None, home, launcher=FAKE_CODEX)
+        if which == "codex"
+        else limits.app_server(None, launcher=FAKE_CODEX, home=home)  # (its plan's reader)
     )
     before = asyncio.all_tasks()
     task = asyncio.ensure_future(reading)
