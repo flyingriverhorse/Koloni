@@ -529,3 +529,63 @@ def test_a_card_that_asks_the_way_is_not_take_ins_and_the_users_choice_is_kept(
     assert done.status_code == 200, done.text
     assert lines(repo)[1].rstrip("\r") == "TWO-agent"
     assert client.get("/api/projects").json()[0]["finish_way"] == "merge"
+
+
+# --- a clash after the turn: the branch goes back to its writer --------------------------------
+
+
+def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
+    make_client, wait_run, project_dir
+):
+    from tests.test_claim_scenarios import write
+    from tests.test_take_in_scenarios import LINES
+
+    held = Gate()
+    both = LINES.replace("two", "TWO-both")
+    coder = [
+        step(edit("two", "TWO-agent")),
+        held.step(text("done")),
+        step(call("read_file", {"path": "lines.txt"}, "r")),
+        step(write("lines.txt", both, "w")),  # (it puts the two together, marks gone)
+        text("brought up to date"),
+    ]
+    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    lead = [take(id="t"), up, take(id="t2"), text("in")]
+    client, _pid, cid, run_id = branched(make_client, project_dir, lead, coder=coder)
+    held.wait_partial()
+    target = project_dir / "lines.txt"
+    target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
+    git(project_dir, "commit", "-q", "-am", "mine")
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    model = model_of(client)
+    assert snap["runs"][0]["status"] == "completed"
+    why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
+    assert result_of(model, "t") == WAITS.format(why=why)
+    said = [str(m.get("content")) for m in model.calls_of["Coder"][-1]]
+    assert any("now hold git's conflict marks" in one and "lines.txt" in one for one in said)
+    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
+    assert line(project_dir) == "TWO-both"
+    assert branches(project_dir) == "" and worktrees(project_dir) == 1
+
+
+def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run, project_dir):
+    held = Gate()
+    coder = [step(edit("two", "TWO-agent")), held.step(text("done")), text("left as it is")]
+    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    client, _pid, cid, run_id = branched(
+        make_client, project_dir, [take(id="t"), up, take(id="t2"), text("waits")], coder=coder
+    )
+    held.wait_partial()
+    target = project_dir / "lines.txt"
+    target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
+    git(project_dir, "commit", "-q", "-am", "mine")
+    before = untouched(project_dir)
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    answer = result_of(model_of(client), "t2")
+    assert "still holds git's conflict marks" in answer and answer.startswith("WAITS: ")
+    assert untouched(project_dir) == before
+    (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
+    assert untouched(project_dir) == before

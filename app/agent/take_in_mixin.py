@@ -78,6 +78,9 @@ class TakeInMixin:
         # One take_in at a time in a turn (a CLI may call twice at once); each turn's list.
         self._take_in_locks: dict[str, asyncio.Lock] = {}
         self._waiting_lists: dict[str, str] = {}
+        # A go-on's branch brought up to date with files left marked (`_bring_up`), by its copy's
+        # owner: what the merge was, until its end looks whether they were put together.
+        self._brought_up: dict[str, tuple[str, str, list[str]]] = {}
 
     def _take_in_forget(self: "AgentRunner", run_id: str) -> None:
         """`_lead_tools_forget`'s part: the turn is over."""
@@ -260,6 +263,9 @@ class TakeInMixin:
         )
         first = self._first_line(owner, copy)
         held = await self._commit_line(owner, copy, first)
+        marks = None  # (a merge `_bring_up` began: committed now - its marks all taken out?)
+        if up := self._brought_up.pop(owner.agent_id, None):
+            marks = await asyncio.to_thread(git.resolved, copy.root, copy.branch or "", *up)
         look = await self._branch_look(copy)
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
@@ -272,7 +278,7 @@ class TakeInMixin:
         state = {
             **{key: look[key] for key in ("name", "conflicts", "dirty", "tip")},
             "into": copy.start[0],
-            "note": blocked or noted,
+            "note": marks or blocked or noted,
             "start": list(copy.start),
             "snapshot": copy.snapshot_sha,
             "line": first,
@@ -280,6 +286,7 @@ class TakeInMixin:
             "ask_way": ask_way,
             "pr_off": pr_off,
             "config": (self._git_at_start.get(owner.run_id) or {}).get("all"),
+            "marks": marks,
             **said_too,
         }
         why = PR_THEIRS if way == "pull_request" else WAY_THEIRS if ask_way else None
@@ -343,7 +350,7 @@ class TakeInMixin:
                 if moved
                 else AT_WORK.format(name=ctx.name)
                 if busy or ctx.agent_id in self._copies
-                else None
+                else state.get("marks")  # (never merged with git's marks in it)
             )
             if pr is not None:
                 why = why or _pr_held(state, pr, look, secret)
@@ -505,13 +512,43 @@ class TakeInMixin:
             run_id, payload = merge.run_id, merge_out(merge)
         self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
 
-    def _free_waiting(self: "AgentRunner", earlier: str) -> None:
+    def _bring_up(
+        self: "AgentRunner", owner: str, copy: copies.Copy, into: str | None, at: str | None = None
+    ) -> None:
+        """An agent told to go on whose waiting branch did not merge cleanly gets its branch up to
+        date first (the owner, 12 Dec 2026: the branch goes back to its writer): KOLONİ merges
+        `into` - the branch its card was made for - into its worktree, as a resolve does
+        (`git.merge_in`), and where files are left marked the agent is told which
+        (`RESOLVE_WORDS`, after its message `at`, else its last); its commit at its end concludes
+        the merge (`git.commit_branch`). Where git will not, nothing is done: the next card says
+        it still clashes.
+        shortcut: git runs on the event loop, as a go-on's other steps do; a thread if felt."""
+        from app.agent import RESOLVE_WORDS  # (it imports this)
+
+        if not into or not copy.branch:
+            return
+        try:
+            before, sha, marked = git.merge_in(
+                copy.root, copy.branch, into, self.settings.runtime_root / "no-hooks"
+            )
+        except git.Refused:
+            return
+        if marked:
+            self._brought_up[owner] = (before, sha, marked)
+            words = RESOLVE_WORDS.format(into=into, branch=copy.branch, files=_few(marked))
+            if at is None and owner in self._ctxs:
+                self._nudge(self._ctxs[owner], words)
+            else:
+                self._nudges.setdefault(owner, []).append((at, words))
+
+    def _free_waiting(self: "AgentRunner", earlier: str) -> str | None:
         """An agent told to go on in a later turn (`_branch_again`) gets its waiting branch back:
         its card is withdrawn - not turned down: no files, no card - its worktree folder removed
         and git's record of it dropped, the branch kept (`git.drop_branch`), so that the branch
         opens again at the commit it waits at. Not a card being decided (`_deciding`): that one
-        is the decision, and the agent goes on in a copy."""
-        runtime = self.settings.runtime_root
+        is the decision, and the agent goes on in a copy. The branch it is merged into where it
+        did not merge cleanly, for its agent to bring it up to date (`_bring_up`); else None."""
+        runtime, update = self.settings.runtime_root, None
         with self._factory() as session:
             kept = session.scalars(
                 select(Merge).where(
@@ -546,10 +583,12 @@ class TakeInMixin:
                         runtime / "no-hooks",
                         keep=True,
                     )
+                update = update or (merge.branch.get("conflicts") and merge.branch.get("into"))
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
                 merge.check, merge.decided_at = None, now()
                 session.commit()
                 self.bus.emit(run.conversation_id, run.id, "merge.updated", merge_out(merge))
+        return update
 
     def _take_in_level(self: "AgentRunner", ctx: Ctx) -> str:
         with self._factory() as session:

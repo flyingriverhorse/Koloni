@@ -2402,7 +2402,7 @@ class AgentRunner(
         taken back - git refuses the branch while it is checked out there: the agent gets a copy."""
         if self._copy_owner(target) != target.agent_id:
             return  # (it works in its opener's copy: a branch is its owner's)
-        self._free_waiting(earlier)
+        update = self._free_waiting(earlier)  # (a clash on its card: `into`, for `_bring_up`)
         with self._factory() as session:
             record = session.get_one(Agent, earlier).copy or {}
             # (`left_on`: its branch not opened again last time, and still there to try.)
@@ -2446,6 +2446,7 @@ class AgentRunner(
                 "snapshot": record.get("snapshot"),
                 "from_head": record.get("from_head"),
                 "not_taken": record.get("not_taken"),
+                "update": update,
             }
 
     async def _copy_record(
@@ -2475,6 +2476,7 @@ class AgentRunner(
             where["not_taken"] = list(made.not_taken)
             if left:
                 where["tip"] = left["tip"] or left["start"][1]
+                self._bring_up(owner, made, left.get("update"), left["at"])
             # (git's config as its work begins, if no watch took it yet: a pull
             # request's push asks where it changed - `_merge_branch`.)
             if ctx.run_id not in self._git_at_start:
@@ -2604,7 +2606,7 @@ class AgentRunner(
         its kept cards - waiting, being decided, or turned down - are taken out of what it
         has seen, and told to it (`_told_of_copy`)."""
         copy, kept_id = self._kept_live.pop(owner, (None, None))
-        payload = None
+        payload = update = None
         with self._factory() as session:
             kept = list(
                 session.scalars(
@@ -2634,6 +2636,7 @@ class AgentRunner(
                     pass
                 else:
                     # Withdrawn, not turned down: no files, so no card and no "not applied".
+                    update = (mine.branch or {}).get("conflicts") and mine.branch["into"]
                     mine.status, mine.files, mine.kept_in = "discarded", [], None
                     mine.check, mine.decided_at = None, now()
                     session.commit()
@@ -2645,6 +2648,7 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
+            self._bring_up(owner, copy, update)  # (its branch's clash: brought up to date)
             return copy
         if paths:
             folder = self._ctxs[owner].folder
