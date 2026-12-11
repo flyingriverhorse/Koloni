@@ -903,7 +903,6 @@ def left_turn(  # noqa: PLR0913
     project_dir,
     monkeypatch,
     answers,
-    measured=True,
     tests=True,
     fails=True,
     content=LEAVE,
@@ -913,21 +912,8 @@ def left_turn(  # noqa: PLR0913
 ):
     """A turn on the user's LEAVE whose work fails its tests (passes them: not `fails`), a test
     file changed where `tests` (else only the code, as the live case); its judge model ("quick" on
-    Fast) measured for the question where `measured`, answering `answers`: (its Checked rows, the
-    judge)."""
-    from app import judge as judges
-    from app.checked import request_kept
-
-    if measured:
-        monkeypatch.setattr(
-            request_kept, "MEASURED_LEFT_ALONE", frozenset({("openai_compat", "quick")})
-        )
-    # (the stand-in model server is no provider's own service: measured as if it were)
-    monkeypatch.setattr(
-        judges,
-        "measured",
-        lambda provider, model, among=None: (provider.kind, model) in (among or ()),
-    )
+    Fast, measured for nothing: it is asked all the same) answering `answers`: (its Checked rows,
+    the judge)."""
     wrote = [write("tests/test_a.py", "def test_x():\n    assert 1 == 2\n", "w2")] if tests else []
     client, _lead, judge, _executor = judging(
         [*wrote, write("a.py", "x = 1\n"), text("done"), text("fixed"), text("fixed again")],
@@ -943,7 +929,7 @@ def left_turn(  # noqa: PLR0913
 QUICK = "Fast · quick"
 
 
-def test_a_measured_models_yes_with_the_users_own_sentence_holds_the_rounds(
+def test_a_judge_models_yes_with_the_users_own_sentence_holds_the_rounds(
     judging, wait_run, project_dir, monkeypatch
 ):
     yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
@@ -965,7 +951,7 @@ def test_a_yes_quoting_words_the_user_never_typed_falls_to_the_phrase_table(
 
 
 @pytest.mark.parametrize("stands", [False, True], ids=["no_stands_off", "no_stands_on"])
-def test_a_measured_models_no_against_the_word_lists_yes(
+def test_a_judge_models_no_against_the_word_lists_yes(
     judging, wait_run, project_dir, monkeypatch, stands
 ):
     # (the word list reads LEAVE as yes, the measured model says no. Off - for now: the rounds
@@ -988,7 +974,7 @@ def test_a_measured_models_no_against_the_word_lists_yes(
     assert len(asked_left(judge)) == 1  # (once a turn, its fix round too)
 
 
-def test_a_measured_models_yes_the_word_list_misses_holds_too(
+def test_a_judge_models_yes_the_word_list_misses_holds_too(
     judging, wait_run, project_dir, monkeypatch
 ):
     # ("Only change shop/report.py." - the word list reads no; the model's yes with that very
@@ -1001,24 +987,14 @@ def test_a_measured_models_yes_the_word_list_misses_holds_too(
     assert (said, "failed") in rows, rows
 
 
-@pytest.mark.parametrize("how", ["unmeasured", "error", "unread"])
-def test_with_no_word_of_a_measured_model_the_phrase_table_reads_it(
+@pytest.mark.parametrize("how", ["error", "unread"])
+def test_with_no_word_of_the_model_the_phrase_table_reads_it(
     judging, wait_run, project_dir, monkeypatch, how
 ):
-    answers = {"error": [RuntimeError("down")] * 4, "unread": [text("I think so.")] * 4}.get(
-        how, [left_alone_said(False, "")] * 4
-    )
-    rows, judge = left_turn(
-        judging,
-        wait_run,
-        project_dir,
-        monkeypatch,
-        answers,
-        measured=how != "unmeasured",
-    )
+    answers = {"error": [RuntimeError("down")] * 4, "unread": [text("I think so.")] * 4}[how]
+    rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, answers)
     assert (s11.LEFT_ALONE_SAID, "failed") in rows, rows
-    asked = 1 if how in ("error", "unread") else 0
-    assert len(asked_left(judge)) == asked, asked_left(judge)
+    assert len(asked_left(judge)) == 1, asked_left(judge)
 
 
 def test_the_live_shape_only_the_code_changed_is_asked_once_and_its_yes_holds(
@@ -1064,7 +1040,7 @@ def _fallback(client):
 
 
 @pytest.mark.parametrize("how", ["no_room", "token_limit", "fallback", "empty_typed"])
-def test_where_the_measured_model_may_not_be_asked_the_word_list_reads_it(
+def test_where_the_judge_model_may_not_be_asked_the_word_list_reads_it(
     judging, wait_run, project_dir, monkeypatch, how
 ):
     if how == "no_room":

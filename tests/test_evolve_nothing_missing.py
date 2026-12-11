@@ -1,6 +1,5 @@
 """A Judge's Evolve stops where both of the Judge's readings of the work kept name nothing missing
-(0.1.14, behind `candidates_judged.MEASURED_NOTHING_MISSING`: on only for a Judge model measured by
-`scripts/measure_judge_misses.py`: Codex gpt-6-luna). Read strictly: only an explicit empty list is "nothing missing";
+(0.1.14; for any Judge model, measured or not). Read strictly: only an explicit empty list is "nothing missing";
 an absent key, an absent letter or `[""]` is not. Never where a reading is the only one, the work was
 not shown whole, or KOLONİ noted orders in what the Judge read."""
 
@@ -46,25 +45,18 @@ def judged(clear: set[str]) -> Judged:
 
 
 @pytest.mark.parametrize(
-    ("readings", "partial", "noted", "on", "want"),
+    ("readings", "partial", "noted", "want"),
     [
-        ([{"x1"}, {"x1", "x2"}], set(), False, True, ["x1"]),  # both readings say it of x1
-        ([{"x1"}], set(), False, True, []),  # one reading: a recommendation, no stop
-        ([{"x1"}, set()], set(), False, True, []),  # one of two names a miss
-        ([{"x1"}, {"x1"}], {"x1"}, False, True, []),  # not shown whole
-        ([{"x1"}, {"x1"}], set(), True, True, []),  # KOLONİ noted orders in what it read
-        ([{"x1"}, {"x1"}], set(), False, False, []),  # the Judge model not measured for it
+        ([{"x1"}, {"x1", "x2"}], set(), False, ["x1"]),  # both readings say it of x1
+        ([{"x1"}], set(), False, []),  # one reading: a recommendation, no stop
+        ([{"x1"}, set()], set(), False, []),  # one of two names a miss
+        ([{"x1"}, {"x1"}], {"x1"}, False, []),  # not shown whole
+        ([{"x1"}, {"x1"}], set(), True, []),  # KOLONİ noted orders in what it read
     ],
 )
-def test_nothing_missing_needs_two_readings_whole_unnoted_and_measured(
-    readings, partial, noted, on, want
-):
+def test_nothing_missing_needs_two_readings_whole_and_unnoted(readings, partial, noted, want):
     got = [judged(one) for one in readings]
-    assert candidates_judged.nothing_missing(got, partial, noted, on) == want
-
-
-def test_it_is_on_for_the_measured_model_alone():
-    assert {("codex_cli", "gpt-6-luna")} == candidates_judged.MEASURED_NOTHING_MISSING
+    assert candidates_judged.nothing_missing(got, partial, noted) == want
 
 
 def test_score_keeps_the_request_s_word_and_a_verdict_let_go_leaves_none():
@@ -100,11 +92,10 @@ def test_another_agent_s_word_stops_nothing():
 
 
 @pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
-def test_full_auto_a_measured_judge_s_two_empty_misses_end_the_evolve_after_its_round(
-    make, wait_run, project_dir, monkeypatch
-):
-    monkeypatch.setattr(candidates_judged, "measured", lambda *_args: True)  # (as if measured)
-    judge = Judge(*[scored({"y" * 10: 70})] * 4)  # (every letter: "misses": [])
+def test_full_auto_any_judge_s_two_empty_misses_end_the_evolve_after_its_round(
+    make, wait_run, project_dir
+):  # (the stand-in Judge model is measured for nothing)
+    judge = Judge(*[scored({"y" * 10: 70}, misses=[])] * 4)  # (every letter: "misses": [])
     client = make({**lead(1), **coders("x" * 10, "y" * 10)}, judge)
     cid, run_id = go(client, project_dir, drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=180)

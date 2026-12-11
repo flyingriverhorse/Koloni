@@ -5,8 +5,8 @@ report quotes the request (a `test-wrong` stands only then). `undone`: the files
 back as they were before the turn - the request's own change undone (no pass, whatever the tests
 say; KOLONİ takes nothing back by itself).
 `LEFT_ALONE_ASKED` / `left_alone_of`: the same question as `tests_left_alone`, asked of a cheap
-model and read strictly - only of one measured for it (`MEASURED_LEFT_ALONE`,
-`BeforeMixin._left_alone_read`); with no word of such a model, the phrase table reads it.
+model and read strictly (`BeforeMixin._left_alone_read`); with no word of the model, the phrase
+table reads it.
 Every text is cut to `MOST_CHARS` before a pattern reads it: a message or a report is no bound."""
 
 import bisect
@@ -191,11 +191,11 @@ A sentence ends at . ! ? or ; before a space, or at a line break.
 Reply with one line of JSON and nothing else:
 {{"left_alone": true | false, "quote": "<the one sentence of theirs that asks it, copied \
 exactly with its end mark, or empty>"}}"""
-# The (provider kind, model) pairs that passed `scripts/measure_left_alone.py`, read with
-# `judge.measured(provider, model, MEASURED_LEFT_ALONE)`. 11 Dec 2026, 83 cases x 2 runs (166
-# calls each): Claude Code haiku passed (at least 95 % right; every yes's quote found; 3 answers
-# wrong where the phrase table was right); Codex gpt-6-luna did not (145 / 164, 88 %).
-MEASURED_LEFT_ALONE: frozenset[tuple[str, str]] = frozenset({("claude_cli", "haiku")})
+# No set of "measured" models gates the question: the Judge's pick is asked, whatever it is (11
+# Dec 2026: a wrong read is shown on the row and can be taken back). What
+# `scripts/measure_left_alone.py` found, 11 Dec 2026, 83 cases x 2 runs (166 calls each): Claude
+# Code haiku passed (at least 95 % right; every yes's quote found; 3 answers wrong where the phrase
+# table was right); Codex gpt-6-luna did not (145 / 164, 88 %).
 
 
 def left_alone_prompt(typed: str) -> str:

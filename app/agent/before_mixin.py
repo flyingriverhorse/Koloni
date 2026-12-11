@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import judge, memory
+from app import memory
 from app.agent.ctx import Ctx
 from app.agent.stronger_mixin import LEFT_ALONE, steers_tests, typed_of
 from app.checked import ci_commands, ledger, proof, proof_before, request_kept, test_found
@@ -225,10 +225,10 @@ class BeforeMixin:
 
     def _left_alone_judge(self: "AgentRunner", session, ctx: Ctx):
         """Whom `_left_alone_read` asks: the judge model (`judge_pick`: the user's Judge model,
-        else the Fast tier's first) - never one asked because the chosen one is down -, measured
-        for this question (`request_kept.MEASURED_LEFT_ALONE`), with room on its provider and the
-        turn under its token limit: (it as `ctx` asks it, its provider's mode, its name); None
-        else."""
+        else the Fast tier's first) - never one asked because the chosen one is down -, whether
+        measured for this question or not (a wrong read is on the row and taken back), with room on
+        its provider and the turn under its token limit: (it as `ctx` asks it, its provider's mode,
+        its name); None else."""
         conversation = session.get_one(Conversation, ctx.cid)
         project = project_of(session, conversation)
         chosen = judge_chosen(session)
@@ -245,7 +245,6 @@ class BeforeMixin:
         limit = app_settings(session).turn_token_limit
         if (
             fallback
-            or not judge.measured(provider, fast[1], request_kept.MEASURED_LEFT_ALONE)
             or limit
             and self._turn_spent(session, ctx.run_id)[0] > limit
             or not self._has_room(session, provider, project)

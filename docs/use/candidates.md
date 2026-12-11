@@ -343,7 +343,7 @@ too.
 `/evolve` does the same round after round: each new round starts from the best work so far, and it stops
 once one scores 80 (with the Judge's scores, also after two rounds in a row with nothing better,
 in a recipe's step once the work kept's tests pass and the Reviewer said MERGE, and - since 0.1.14,
-at Full auto with a Judge model measured for it - once both of the Judge's readings name nothing
+at Full auto, with any Judge model - once both of the Judge's readings name nothing
 missing in the work kept), or
 after **Evolve rounds** rounds in all (Settings › Limits and money › **More limits**, 4 unless you change it). A later round's work
 replaces the kept one only where it scores higher. Scores come from the project's measure command;
@@ -406,8 +406,8 @@ one: …").
   beat the work kept (an Evolve on a measure runs its rounds, as before); in a recipe's step, once the
   work kept's tests pass and the Reviewer said MERGE of it before the pick; at Full auto, where
   both of the Judge's readings of the work kept named nothing missing (its `"misses"` an empty
-  list in each - shown whole, no KOLONİ note in what it read), where the Judge is a model this was
-  measured with (Codex gpt-6-luna on 11 December 2026) - this stop can come below a **Target** you
+  list in each - shown whole, no KOLONİ note in what it read), with any Judge model (measured on 11 December 2026: Codex gpt-6-luna
+  called nothing missing for none of 9 gapped works) - this stop can come below a **Target** you
   set; and never after more rounds than its own. Each stop says its own reason ("Two
   rounds in a row did not beat the work kept: no more rounds - the work kept goes on.", "The Judge
   gave the work kept 100 and the step has no target: no more rounds.", "The Judge found nothing
