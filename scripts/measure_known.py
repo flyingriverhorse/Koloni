@@ -1,10 +1,11 @@
-"""Measure a cheap model on a knowledge guide's KNOWN line (0.1.14).
+"""Measure a cheap model on a knowledge guide's SOURCE and KNOWN lines (0.1.14).
 
 As a learning the user clicked for ends, KOLONİ asks its guide a few questions (`knowledge.measure`)
 and keeps the ones it could not answer as "Not known yet". The guide's model says so itself: it is
-asked to end its answer with one line, KNOWN: yes or KNOWN: no (`knowledge.MEASURE_ASKED`), read
-strictly (`strict.line_of`); an answer counts as known only where that line says yes and it names a
-page and line (`knowledge.answered`). No phrase table reads its words.
+asked to end its answer with two lines, SOURCE: <page>:<line> (or none) and KNOWN: yes / no
+(`knowledge.MEASURE_ASKED`), read strictly (`strict.line_of`); an answer counts as known only where
+KNOWN says yes and SOURCE names a page and line its pages have (`knowledge.answered`: checked by
+code). No phrase table reads its words.
 
 Each case of `tests/data/knowledge_known_cases.json` - a title, English or Turkish - is asked as the
 measure asks it (`knowledge.asked_of`: its guide and the parts `lookup` finds, no tools) of a small
@@ -14,10 +15,12 @@ that provider (`measure_judge.client_of`; a CLI in its session mode). Its read t
 are answered: offered none, Codex once reached for one of its own and KOLONİ stopped the session
 (`OwnStop`, 3 of 20 runs) - such a run is tried once more, then kept as an error. (The product's
 measure offers no tools: what a run here does with them is noted on its row, `calls`.) Half the
-titles are answered by its pages; the other half have their words in the pages but not their
-answer. A case is right where its line is there and says what the case wants (`line_right`);
-`counted_right` is what the page would show (`answered`, with the page and line). It spends
-`--runs` calls a case (20 cases), and one more for a run stopped once.
+titles are answered by its pages - some in a page's last line, some at a line past 150 (`filler`)
+- the other half have their words in the pages but not their answer. A case is right where its
+KNOWN line is there and says what it wants (`line_right`); its SOURCE line, where it is a page and
+line (of the page the case names, if it names one) for a yes, `none` for a no (`source_right`);
+(a range, :12-14, counts as a page and line); `counted_right` is what the page would show
+(`answered`). It spends `--runs` calls a case (28 cases), and one more for a run stopped once.
 
   # Claude Code (its own sign-in), the haiku model
   python scripts/measure_known.py --kind claude_cli --model haiku --out known-haiku.json
@@ -26,7 +29,7 @@ answer. A case is right where its line is there and says what the case wants (`l
   # Every request, and that lookup finds parts for each title (no model call)
   python scripts/measure_known.py --dry-run --limit 2
 
-Exit 1 under the bar (`BAR` of the runs with the line there and right, and of the counted reading),
+Exit 1 under the bar (`BAR` of the runs with each line there and right, and of the counted one),
 2 on a wrong command line or a case lookup finds nothing for (it would never be asked).
 """
 
@@ -68,6 +71,7 @@ TOOLS = [one for one in TOOL_SCHEMAS if one["function"]["name"] in READ_TOOLS]
 MOST_CALLS = 6  # read tool calls a run at most; then it is told to answer
 SPENT = f"error: no more calls ({MOST_CALLS}) - answer now"
 SESSION_KINDS = ("claude_cli", "codex_cli", "copilot_cli")
+FILLER = "Appendix row {n}: kept empty."  # (a page's `filler` lines, before its text)
 
 
 def every() -> dict:
@@ -89,6 +93,9 @@ def write(root: Path, lang: str, fake: dict) -> dict:
     (kept / knowledge.PAGES).mkdir(parents=True)
     (kept / knowledge.GUIDE).write_text(fake["guide"], encoding="utf-8")
     for name, part in fake["pages"].items():
+        if isinstance(part, dict):  # (its answer past many lines: a long line number)
+            rows = [FILLER.format(n=n) for n in range(1, part["filler"] + 1)]
+            part = "\n".join([*rows, part["text"]])
         text = f"Source: https://docs.test/{lang}/{name}\n\n{part}"
         (kept / knowledge.PAGES / name).write_text(web.framed(text, knowledge.WHAT), "utf-8")
     learned = {"learned_at": "2026-12-01T00:00:00+00:00", "pages": [], "guide_from": 1}
@@ -105,13 +112,20 @@ def asked(root: Path, known: dict, case: dict) -> list[dict] | None:
     return knowledge.asked_of(str(root), known, question, case["title"])
 
 
-def scored(case: dict, said: str) -> dict:
-    """A case's row for one answer: the line it gave (None: none clear) and whether it is right."""
+def scored(case: dict, said: str, root: Path, known: dict) -> dict:
+    """A case's row for one answer: the lines it gave (None: none clear), whether each is right,
+    and whether it is counted as known as the page would count it."""
     line = strict.line_of(said, knowledge.KNOWN, knowledge.SAYS_KNOWN)
-    counted = knowledge.answered(said)
+    source = strict.line_of(said, knowledge.SOURCE, knowledge.SAYS_SOURCE)
+    page = (source or "none").removeprefix(f"{knowledge.PAGES}/").partition(":")[0]
+    counted = knowledge.answered(said, str(root), known)
     return {
         "line": line,
         "line_right": line == case["want"],
+        "source": source,
+        "source_right": page == "none"
+        if case["want"] == "no"
+        else page != "none" and case.get("page", page) == page,
         "counted": counted,
         "counted_right": counted is (case["want"] == "yes"),
         "answer": raw.hidden(said),
@@ -162,7 +176,9 @@ async def answer(client, model: str, sent: list[dict], root: Path) -> tuple[str,
     return "", made
 
 
-async def ask(case: dict, sent: list[dict], client, model: str, run: int, root: Path) -> dict:
+async def ask(
+    case: dict, sent: list[dict], client, model: str, run: int, root: Path, known: dict
+) -> dict:
     """One case asked: its row of the report (an error's row says it). A run KOLONİ's own rule
     stopped (`OwnStop`) is tried once more; a second stop is an error, never a wrong line."""
     row: dict = {"id": case["id"], "lang": case["lang"], "want": case["want"], "run": run}
@@ -179,19 +195,22 @@ async def ask(case: dict, sent: list[dict], client, model: str, run: int, root: 
             return {**row, "error": f"no answer in {SECONDS} s"}
         except Exception as exc:  # (a failed call is an error, never a pass)
             return {**row, "error": raw.hidden(f"{type(exc).__name__}: {exc}")[:WHY_CHARS]}
-    return {**row, "tries": tried, "calls": made, **scored(case, said)}
+    return {**row, "tries": tried, "calls": made, **scored(case, said, root, known)}
 
 
 def summary(rows: list[dict]) -> dict:
     """The run's counts, the wrong ones and the errors, and whether it passed the bar."""
     answered = [row for row in rows if "error" not in row]
     line = sum(row["line_right"] for row in answered)
+    source = sum(row["source_right"] for row in answered)
     counted = sum(row["counted_right"] for row in answered)
     return {
         "runs": len(rows),
         "line_right": [line, len(rows)],
         "no_line": [row["id"] for row in answered if row["line"] is None],
         "wrong_line": [row["id"] for row in answered if row["line"] and not row["line_right"]],
+        "source_right": [source, len(rows)],
+        "wrong_source": [row["id"] for row in answered if not row["source_right"]],
         "counted_right": [counted, len(rows)],
         "by_lang": {
             lang: sum(row["line_right"] for row in answered if row["lang"] == lang)
@@ -199,7 +218,7 @@ def summary(rows: list[dict]) -> dict:
         },
         "errors": [row["id"] for row in rows if "error" in row],
         "tried_again": [row["id"] for row in rows if row.get("stopped")],
-        "passed": bool(rows) and min(line, counted) >= BAR * len(rows),
+        "passed": bool(rows) and min(line, source, counted) >= BAR * len(rows),
     }
 
 
@@ -210,12 +229,14 @@ def shown(out: dict, model: str) -> str:
             f"  line there and right: {out['line_right'][0]} / {out['line_right'][1]}",
             f"  no clear line: {out['no_line']}",
             f"  wrong line: {out['wrong_line']}",
-            f"  counted right (line and page): {out['counted_right'][0]} / "
+            f"  SOURCE right: {out['source_right'][0]} / {out['source_right'][1]} "
+            f"{out['wrong_source']}",
+            f"  counted right (KNOWN yes, a SOURCE that is there): {out['counted_right'][0]} / "
             f"{out['counted_right'][1]}",
             f"  by language (line right): {out['by_lang']}",
             f"  errors (not counted as lines): {out['errors']}",
             f"  stopped by KOLONİ's rule, tried again: {out['tried_again']}",
-            f"  passed: {out['passed']} (both >= {BAR:.0%})",
+            f"  passed: {out['passed']} (all three >= {BAR:.0%})",
         )
     )
 
@@ -292,7 +313,9 @@ def main(argv: list[str] | None = None, override=None) -> int:
 
         async def all_runs() -> list[dict]:
             return [
-                await ask(case, sent[case["id"]] or [], client, args.model, n, root)
+                await ask(
+                    case, sent[case["id"]] or [], client, args.model, n, root, known[case["lang"]]
+                )
                 for n in range(1, args.runs + 1)
                 for case in cases
             ]

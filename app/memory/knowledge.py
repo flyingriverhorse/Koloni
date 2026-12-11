@@ -2764,32 +2764,24 @@ def asked_of(root: str, knowledge: dict, question: str, about: str | None = None
 
 MEASURED = 5  # questions asked of a guide as a click's learning ends
 MEASURE_ASKED = (
-    "What do your documents say about {title}? End your answer with one line: KNOWN: yes where "
-    "your documents answer it, KNOWN: no where they do not."
+    "What do your documents say about {title}? End your answer with two lines: SOURCE: the page "
+    "and line that answer it (pages/0001.md:12, or :12-14 for a few lines), or SOURCE: none; then "
+    "KNOWN: yes where your documents answer it, KNOWN: no where they do not."
 )
 # The parts GUIDE_ASKED has every guide write: no topic of its own to ask about.
 FIXED_PARTS = frozenset(
-    {
-        "what it offers",
-        "ready functions",
-        "short examples",
-        "pitfalls",
-        "sections",
-        "found while answering",
-        "how the code works",
-        "what the project does",
-        "main flow",
-        "modules",
-        "key types and functions",
-        "where to start reading",
-    }
+    {"what it offers", "ready functions", "short examples", "pitfalls", "sections"}
+    | {"found while answering", "how the code works", "what the project does", "main flow"}
+    | {"modules", "key types and functions", "where to start reading"}
 )
 HEADING = re.compile(r"^#{1,3}[ \t]+(.+?)[ \t#]*$", re.MULTILINE)
-CITED = re.compile(r"\b\d{4}\.md:\d+")
-# Its answer's own line (`MEASURE_ASKED`), read strictly (`strict.line_of`): exactly "KNOWN: yes" or
-# "KNOWN: no", any letter case; one that begins "KNOWN:" (or -, –, —) and is not one is unclear.
+# Its answer's own lines (`MEASURE_ASKED`), read strictly (`strict.line_of`), any letter case:
+# "KNOWN: yes" / "no", "SOURCE: none" / a page and line; one that begins so and is not one, unclear.
 KNOWN = re.compile(r"known:[ \t]*(yes|no)\.?", re.IGNORECASE)
 SAYS_KNOWN = re.compile(r"known[ \t]*[:—–-]", re.IGNORECASE)
+SOURCE = re.compile(r"(?ai)source:[ \t]*(none|(?:pages/)?\d{4}\.md:\d{1,7}(?:[-–]\d{1,7})?)\.?")
+MOST_LINES = 20  # of a SOURCE's range ("pages/0001.md:12-14"); a longer one names no source
+SAYS_SOURCE = re.compile(r"source[ \t]*[:—–-][ \t]*(?:none|pages/|\d{4}\.md)", re.IGNORECASE)
 
 
 def _plain_title(text: str) -> str:
@@ -2817,11 +2809,19 @@ def questions(text: str) -> list[str]:
     )
 
 
-def answered(said: str) -> bool:
-    """Whether an answer counts as known: it names a page and line (`CITED`) and its own line says
-    KNOWN: yes - the guide's word, no phrase read; no clear line is not known (the harmless side:
-    a topic shown as not known yet is one Learn more may cover, one shown known misleads)."""
-    return bool(CITED.search(said)) and strict.line_of(said, KNOWN, SAYS_KNOWN) == "yes"
+def answered(said: str, root: str, knowledge: dict) -> bool:
+    """Whether an answer counts as known: its own lines say KNOWN: yes and SOURCE: a page and line
+    its pages have (a fact checked; not whether that line holds the answer). Else not known - the
+    harmless side: shown not known yet, Learn more may cover it; shown known, it misleads."""
+    source = (strict.line_of(said, SOURCE, SAYS_SOURCE) or "").removeprefix(f"{PAGES}/")
+    name, _colon, line = source.partition(":")
+    known = strict.line_of(said, KNOWN, SAYS_KNOWN) == "yes"
+    if not known or not NAMED.fullmatch(name) or name not in _parts(learned(root, knowledge)):
+        return False
+    page = koloni._text(root, f"{koloni.FOLDER}/{folder_of(knowledge)}/{PAGES}/{name}")[0] or ""
+    first, _dash, last = line.replace("–", "-").partition("-")
+    first, last = int(first), int(last or first)  # (each, not its frame's first or last line)
+    return 1 < first <= last < len(page.splitlines()) and last - first < MOST_LINES
 
 
 async def measure(
@@ -2869,7 +2869,7 @@ async def measure(
             asked += 1
             one, known = _spent(answer, price, chars)
             spent, exact = spent + one, exact and known
-            if not answered(said):
+            if not answered(said, root, knowledge):
                 unknown.append(title)
         measured += 1
     whole = measured == len(titles)

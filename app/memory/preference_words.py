@@ -302,6 +302,21 @@ def unconfirmed(session: Session) -> list[str]:
     ]
 
 
+# Where the lines added by themselves stand in what a model is given (`given`): never under
+# `kept.PREFERENCES_HEAD`, which says the user wrote them.
+NOTED_HEAD = "Noted by KOLONİ from the chat, not yet confirmed by the user:"
+
+
+def given(session: Session) -> list[str]:
+    """Your preferences as every agent is given them (`kept.briefing`): the user's own lines under
+    `kept.PREFERENCES_HEAD`, the lines added by themselves apart under `NOTED_HEAD`."""
+    noted = "\n".join(unconfirmed(session))
+    return [
+        kept.rules_block(confirmed(session), kept.PREFERENCES_HEAD),
+        kept.rules_block(noted, NOTED_HEAD),
+    ]
+
+
 def confirmed(session: Session) -> str | None:
     """Your preferences as what may LOOSEN or speak for the user reads them (Full auto's judge, the
     outside-read judge, the Orchestrator answering for the user): without the lines added by

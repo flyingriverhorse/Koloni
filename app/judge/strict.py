@@ -76,12 +76,16 @@ def line_of(answer: str, exact: re.Pattern, speaks: re.Pattern) -> str | None:
     """The one word an answer's own line says, as a Reviewer's verdict line is read
     (`review_mixin.verdict_of`): a line outside a fenced block, its stars and the spaces around it
     taken off, that is `exact` whole - its first group, in lower case. None where there is none,
-    two that differ, or a line `speaks` begins that is not one (an unclear word is no word)."""
-    found, fenced = set(), False
+    two that differ, a line `speaks` begins that is not one (an unclear word is no word), or an
+    exact one inside a fence that says otherwise: a fence line in an echoed page can turn inside
+    and out, so a word the model quoted never outweighs its own."""
+    found: dict[bool, set[str]] = {False: set(), True: set()}
+    fenced = False
     for plain in (line.replace("*", "").strip() for line in answer.splitlines()):
         fenced ^= plain.startswith(("```", "~~~"))
-        if not fenced and (got := exact.fullmatch(plain)):
-            found.add(got[1].casefold())
+        if got := exact.fullmatch(plain):
+            found[fenced].add(got[1].casefold())
         elif not fenced and speaks.match(plain):
             return None
-    return found.pop() if len(found) == 1 else None
+    said = found[False]
+    return said.pop() if len(said) == 1 and found[True] <= said else None
