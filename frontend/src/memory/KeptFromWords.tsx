@@ -1,7 +1,7 @@
 import { api } from '../api/client'
 import type { MemoryRecord, ProjectMemory } from '../api/types'
 import { useApp } from '../state/store'
-import { ownSentence, rowId, type Scope } from './memoryText'
+import { byClick, rowId, type Scope } from './memoryText'
 import { RecordCard } from './RecordCard'
 import { useAsk } from './useAsk'
 
@@ -69,7 +69,7 @@ function KeptLine({ record, where, unconfirmed }: { record: MemoryRecord; where:
       actions={
         <div className="memory-actions">
           {unconfirmed && <KeepAsMine line={record.text} busy={busy} ask={ask} />}
-          {(to === 'all' || ownSentence(record)) && (
+          {(to === 'all' || byClick(record)) && (
             <button type="button" className="btn btn-small" disabled={busy} onClick={() => post('move', { to })}>
               Move to {KEPT[to]}
             </button>

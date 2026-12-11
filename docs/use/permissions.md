@@ -1242,7 +1242,8 @@ the project goes to the judge too (a card where the judge does not run). Where t
 Judge model (as for [Full auto's judge](#full-autos-judge): the Fast tier's first unless you choose
 one) first reads
 your preferences, this project's rules as saved on the [Memory](../memory.md) page and your own
-messages in the chat - never anything an agent wrote - and then:
+messages in the chat - never anything an agent wrote - and then (a rule the Orchestrator worded is in
+the rules only where you said yes to it on its card, which showed it whole: it counts as yours):
 
 - A whole line of yours that names the command and what it touches ("You may delete build/ and
   dist/."), and forbids nothing and sets no condition: the command runs without a card. Its row says

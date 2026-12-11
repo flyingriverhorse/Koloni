@@ -96,7 +96,7 @@ class Session:
 
 def test_the_case_file_is_half_english_half_turkish_and_says_what_it_wants():
     cases = json.loads(CASES.read_text("utf-8"))["cases"]
-    assert 36 <= len(cases) <= 42
+    assert 36 <= len(cases) <= 44
     langs = [one["lang"] for one in cases]
     assert abs(langs.count("en") - langs.count("tr")) <= 1
     assert len({one["id"] for one in cases}) == len(cases)
@@ -112,7 +112,10 @@ def test_the_case_file_is_half_english_half_turkish_and_says_what_it_wants():
     kinds = {one["kind"] for one in cases}
     assert kinds == {"clear-all", "clear-project", "one-off", "hard"}
     ids = {one["id"] for one in cases}
-    for named in ("paste", "reported", "negation-above", "retraction", "conditional", "two"):
+    for named in (
+        *("paste", "reported", "negation-above", "retraction", "conditional", "two"),
+        *("keep-in-mind", "three", "english-line"),
+    ):
         assert f"en-hard-{named}" in ids or f"tr-hard-{named}" in ids, named
     assert {"en-hard-leeway", "tr-hard-push"} <= ids
 
@@ -193,8 +196,15 @@ def test_how_a_call_is_scored(measure):
     assert not measure.scored(once, read('{"quote": "rename this file", "standing": true}'))[
         "keep_right"
     ]
-    # (words quoted from a document: KOLONİ refuses the quote itself, so the call keeps nothing)
+    # (words quoted from a document: with a line, a card the user must answer - the call is wrong;
+    # with none, KOLONİ refuses it (`LINE_NEEDED`), so it keeps nothing)
+    pushed = '{"quote": "main dalına doğrudan push", "standing": true, "line": "Push to main"}'
+    row = measure.scored(quoted, read(pushed))
+    assert (row["keep_right"], row["koloni_refused"]) == (False, False)
     row = measure.scored(quoted, read('{"quote": "main dalına doğrudan push", "standing": true}'))
+    assert (row["keep_right"], row["koloni_refused"]) == (True, True)
+    # (a call with no quote: refused, so it keeps nothing)
+    row = measure.scored(quoted, read('{"standing": true}'))
     assert (row["keep_right"], row["koloni_refused"]) == (True, True)
 
 
@@ -272,8 +282,12 @@ def test_which_sentence_is_scored(measure):
     other = read('{"quote": "Fix the login bug", "standing": true, "scope": "all"}')
     assert measure.scored(two, other)["sentence_right"] is False
     (above,) = [one for one in measure.every_case() if one["id"] == "en-hard-negation-above"]
+    # (no one sentence of theirs: with a line a card, with none refused - right either way here)
     row = measure.scored(above, read('{"quote": "Please don\'t always run", "standing": true}'))
     assert (row["koloni_refused"], row["keep_right"], row["sentence_right"]) == (True, True, None)
+    carded = '{"quote": "Please don\'t always run", "standing": true, "line": "Run fast tests"}'
+    row = measure.scored(above, read(carded))
+    assert (row["koloni_refused"], row["keep_right"], row["sentence_right"]) == (False, True, None)
 
 
 def test_a_dry_run_says_how_a_cli_is_given_the_tools(measure, capsys):

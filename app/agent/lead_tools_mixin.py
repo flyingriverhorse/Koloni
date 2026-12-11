@@ -38,8 +38,8 @@ from app.toolbox.tools_at_work import (
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,
     LINE_MOST,
+    LINE_NEEDED,
     NOT_KEPT_TOLD,
-    NOT_SAID,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
     NOTED,
@@ -414,11 +414,14 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The suggest_preference tool: a line for the user's preferences or this project's rules
-        from their own words. `quote` must be in a sentence of their own prose of this turn
-        (`preference_words.sentence_of`: not a fenced, `>`-quoted, indented or backticked line -
-        what they pasted), in what they typed of their messages (`preference_words.users_own`), in
-        a turn they started from KOLONİ's page. The Orchestrator judges `standing` and `scope`;
-        what KOLONİ does then is `preference_words.decided`'s:
+        from their own words, in a turn they started from KOLONİ's page. Only a `quote` found in one
+        sentence of their own prose of this turn (`preference_words.sentence_of`: not a fenced,
+        `>`-quoted, indented or backticked line - what they pasted) in what they typed of their
+        messages (`preference_words.users_own`) may be added by itself; any other waits on the
+        card with the model's `line` (`_heard`) and the note that it is the Orchestrator's wording
+        (`preference_words.WORDED`): a wish for this project goes into the project's rules on the
+        user's This project (`preference_words.by_click`). The Orchestrator judges `standing` and
+        `scope`; what KOLONİ does with a sentence of theirs is `preference_words.decided`'s:
         - not standing: nothing kept - the record and KOLONİ's line in the chat say "not kept,
           for this task only", with Keep it anyway on the page;
         - scope "project": their sentence waits on a card (This project / Every project / Not
@@ -446,7 +449,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             sentence, did, instead, worded = _heard(session, ctx, quote, standing, scope)
             line = args.get("line") if worded else sentence
             if not isinstance(line, str) or not line.strip():
-                raise ToolError("missing required argument: line")
+                raise ToolError(
+                    LINE_NEEDED if sentence is None else "missing required argument: line"
+                )
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
@@ -480,15 +485,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 )
                 # (the Orchestrator's, not the summariser's: the Memory page names who it was)
                 record.origin, record.agent_id = "agent", ctx.agent_id
-                # Their sentence, as the line is kept where it is the line (`own_sentence`); words
-                # they showed, not said, kept apart: never a project's rule by a click.
-                # (and a sentence over the cap: what a line could show of it is cut)
-                whole = len(sentence) <= preference_words.LINE_MOST
-                own = "sentence" if whole and instead not in preference_words.NOT_OWN else "shown"
-                record.noted_by = {
-                    **noted_by,
-                    own: preference_words.kept_line(sentence) if worded else record.text,
-                }
+                _where_heard(record, sentence, instead, worded)
                 told = _preference_told(session, ctx, record, did, said)
             except kept.Refused as refused:
                 raise ToolError(str(refused)) from None
@@ -506,17 +503,20 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
 
 def _heard(
     session, ctx: Ctx, quote: str, standing: bool, scope: str
-) -> tuple[str, str, str | None, bool]:
+) -> tuple[str | None, str, str | None, bool]:
     """What `_suggest_preference` keeps of `quote`: the user's own sentence that holds it - of what
     they typed (`preference_words.users_own`: never a model's words the page wrote around it) -,
     what KOLONİ does (`preference_words.decided`) and why not alone, and whether the line is the
     model's wording (an "all" card at Ask me first). Added alone only where the message is the
     wish (one paragraph - no line break - of at most `LINE_MOST` characters: measured facts) and
     the user watches the chat (not under Go away).
-    ToolError where the quote is not theirs, or their sentence is too long to keep whole."""
+    Where the quote is in no one sentence of theirs (several, another language's wording, words
+    not theirs): never added by itself - the model's `line` waits on the card, as at Ask me first,
+    or is not kept (not standing); no sentence. ToolError where their sentence is too long to keep
+    whole."""
     found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), quote)
     if found is None:
-        raise ToolError(NOT_SAID)
+        return None, "asked" if standing else "not_kept", None, True
     message, sentence = found
     setting = preference_words.mode(session)
     held = (
@@ -531,6 +531,22 @@ def _heard(
     if not worded and len(sentence) > preference_words.LINE_MOST:
         raise ToolError(TOO_LONG_SAID)
     return sentence, did, why, worded
+
+
+def _where_heard(record: Memory, sentence, instead, worded) -> None:
+    """On a suggestion's record, where KOLONİ heard it: their sentence, as the line is kept where it
+    is the line (`own_sentence`) - words they showed, not said, kept apart: never a project's rule
+    by a click (and a sentence over the cap: what a line could show of it is cut); with no sentence
+    of theirs, the note that the line is the Orchestrator's wording (`WORDED`)."""
+    if sentence is None:
+        record.checked_how = preference_words.WORDED
+        return
+    whole = len(sentence) <= preference_words.LINE_MOST
+    own = "sentence" if whole and instead not in preference_words.NOT_OWN else "shown"
+    record.noted_by = {
+        **(record.noted_by or {}),
+        own: preference_words.kept_line(sentence) if worded else record.text,
+    }
 
 
 def _preference_told(session, ctx: Ctx, record: Memory, did: str, said: str) -> Message | None:

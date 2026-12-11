@@ -197,11 +197,21 @@ card; a preference never can - so a model may add to your preferences, never to 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
 now on - a wish for later turns, not a request for this one task ("from now on don't ask me for X",
 "write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
-It is made only from your own words: the Orchestrator quotes your sentence of that turn, and KOLONİ
-checks the quote is in a sentence of your own prose - never a fenced, `>`-quoted, indented or
-backticked line (what you pasted: an agent's report, a file), an agent's words or a tool's, nor the
-words KOLONİ's page wrote around your answer (**Fix it**: only what you typed counts). KOLONİ cannot
-tell a paragraph you pasted without marking it from one you typed, so it keeps to your short messages.
+It is added by itself only from one sentence of your own, word for word. Anything else the
+Orchestrator understood waits on a card that shows its wording; nothing is kept without your yes.
+The Orchestrator quotes your words of that turn, and KOLONİ looks for the quote in one sentence of
+your own prose - never a fenced, `>`-quoted, indented or backticked line (what you pasted: an agent's
+report, a file), an agent's words or a tool's, nor the words KOLONİ's page wrote around your answer
+(**Fix it**: only what you typed counts), nor a message holding a line break the chat's box never
+sends. Where it is not one sentence of yours - several sentences, a wish you said in other words or
+another language, or words that are not yours - the card shows the Orchestrator's line in full, and
+says "The Orchestrator heard a wish for this project. Worded by the Orchestrator, not a sentence you
+typed:" where it would say "From your words"; the Memory page and Ready for you show "Worded by the
+Orchestrator, not a sentence you typed" under the line. What you keep is that line, as shown: a wish
+for this project into the project's rules with **This project**, or into Your preferences with
+**Every project**; the record names the Orchestrator as its writer and you as the one who said yes.
+KOLONİ cannot tell a paragraph you pasted without marking it from one you typed, so it adds by itself
+only from your short messages.
 
 The Orchestrator judges two things and says them with the quote: whether it is a **standing** wish
 (for later turns) or only for this task, and its **scope** - **this project** (it names something of
@@ -220,8 +230,9 @@ the call on record, shows it, and lets you change it:
   - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
     turn it around - goes into Your preferences at once, and the chat says so: "Added to your
     preferences: "…"" with **Undo**, which takes exactly that line out again (and never an edit of yours
-    made meanwhile). Only a wish typed alone is added so: a message that is one short paragraph (no
-    line break, at most 300 characters), in a chat you are watching. Anything else waits on the card,
+    made meanwhile). Only a wish typed alone is added so: one sentence of yours, in a message that is
+    one short paragraph (no line break, at most 300 characters), in a chat you are watching. Anything
+    else waits on the card,
     your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
     wish said while you are away from the chat, a sentence that names a push, a pull request or a merge
     (those are your word each time), one that names a command or code (`ruff format`), a question, a piece of a
@@ -233,8 +244,9 @@ the call on record, shows it, and lets you change it:
     it as shown, **Not now** writes nothing.
 
 The card's buttons come in the order the Orchestrator heard it, its pick first. The Memory page and
-Ready for you show the same suggestion. **This project** takes only your own sentence; a line the
-Orchestrator worded goes only into Your preferences.
+Ready for you show the same suggestion. **This project** takes your own sentence, or a line the
+Orchestrator worded for this project, on your click; a line it worded for every project goes only
+into Your preferences.
 
 **A wish added by itself does not count where KOLONİ decides.** "Added by itself" means the Orchestrator
 put the line in with no click of yours. It reaches every agent as a wish about how to work, but where a

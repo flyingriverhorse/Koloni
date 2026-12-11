@@ -269,9 +269,12 @@ export function queryOf(call: ToolCall): string {
 export type Scope = 'project' | 'all'
 
 /**
- * Whether a suggestion's line is your own sentence, as KOLONİ found the Orchestrator's quote in your words: only such
- * a line can go into this project's rules by a click (`preference_words.own_sentence`) - never the summariser's, nor a
- * line a model worded.
+ * Whether your click may put a suggestion's line into this project's rules (`preference_words.by_click`): your own
+ * sentence, as KOLONİ found the Orchestrator's quote in your words, or a line the Orchestrator worded for this project
+ * (`checked_how` says so: `preference_words.WORDED`), shown whole on its card - never the summariser's, nor a line it
+ * worded for every project.
  */
-export const ownSentence = (record: MemoryRecord) =>
-  record.origin === 'agent' && !!record.noted_by?.sentence && record.noted_by.sentence === record.text
+export const byClick = (record: MemoryRecord) =>
+  record.origin === 'agent' &&
+  ((!!record.noted_by?.sentence && record.noted_by.sentence === record.text) ||
+    (!!record.checked_how && record.noted_by?.scope === 'project'))

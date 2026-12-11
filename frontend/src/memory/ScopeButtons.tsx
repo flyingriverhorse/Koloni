@@ -1,5 +1,5 @@
 import type { MemoryRecord } from '../api/types'
-import { ownSentence, type Scope } from './memoryText'
+import { byClick, type Scope } from './memoryText'
 import { useAsk } from './useAsk'
 
 const LABEL: Record<Scope, string> = { project: 'This project', all: 'Every project' }
@@ -7,8 +7,8 @@ const LABEL: Record<Scope, string> = { project: 'This project', all: 'Every proj
 /**
  * A suggestion's answers (the owner, 11 Dec 2026): This project (into this project's rules), Every project (into Your
  * preferences), Not now. The Orchestrator's scope only orders them - its pick first; This project only for your own
- * sentence (`ownSentence`): a project's rule can let a command run, so it is never a model's wording nor written but on
- * your click.
+ * sentence or the Orchestrator's line for this project, shown whole (`byClick`): a project's rule can let a command
+ * run, so it is never written but on your click.
  */
 export function ScopeButtons({
   record,
@@ -20,7 +20,7 @@ export function ScopeButtons({
   onReject: (id: string) => Promise<void>
 }) {
   const { busy, error, ask } = useAsk()
-  const offered: Scope[] = !ownSentence(record)
+  const offered: Scope[] = !byClick(record)
     ? ['all']
     : record.noted_by?.scope === 'project'
       ? ['project', 'all']
