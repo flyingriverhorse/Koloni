@@ -1424,7 +1424,7 @@ a rule of yours that names a push or a pull request, checks that are not green o
 leave it waiting.
 Anything else of git (switching branches, reset, stash, fetch, config) is parked for you.
 
-KOLONİ's own check of [code style and types](checked.md#documents-diagrams-data-and-slides) runs
+KOLONİ's own check of [code style and types](checked.md#documents-config-files-and-scripts) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Ask and Auto-edit it asks
 on a card - a yes is that line in that folder for the turn, and **Always** keeps that line, never
 the bare program; in a ☾ Away job it is ordinary work and runs with no card (since 0.1.11). A program an agent wrote - this turn, or an earlier turn in an
