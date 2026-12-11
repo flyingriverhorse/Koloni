@@ -187,6 +187,9 @@ SHELL_GUT = Script(["\n"], exit_code=0, writes={TEST: "def test_calc(): pass\n"}
 OLDER = "def test_calc(): assert True\n"
 OLDER_W = step(write(TEST, OLDER, "wo0"))
 EXISTING = "tests/test_existing.py"
+NODE_TEST = "tests/integration-check.cjs"
+NODE_W = step(write(NODE_TEST, "test('note search ignores case', () => { throw 1 })\n", "wn"))
+NODE_RED = cmd(f'node --test --test-name-pattern="note search ignores case" {NODE_TEST}', "kn")
 EXISTING_RED, EXISTING_GREEN = cmd(f"{PYTEST} {EXISTING}", "ke"), cmd(f"{PYTEST} {EXISTING}", "kf")
 EXISTING_SED = cmd(f"sed -i s/assert 0/pass/ {EXISTING}", "kx")
 EXISTING_FAILS = Script(
@@ -234,6 +237,9 @@ CASES = {
         "in",
     ),
     "a run that ran no test": ([RED_W, RED_RUN], "none ran"),
+    # (Node's own runner, as seen live on 11 Dec: its red counts like pytest's)
+    "a node --test red, its test untouched": ([NODE_W, NODE_RED], "in"),
+    "a node --test red that ran no test": ([NODE_W, NODE_RED], "none ran"),
 }
 RUNS = {
     "gutted, no green": [REPRO],
@@ -262,6 +268,18 @@ RUNS = {
         Script(["----\nRan 1 test in 0.001s\n\nOK\n"]),
     ],
     "a run that ran no test": [Script(["\nno tests ran in 0.01s\n"], exit_code=5)],
+    "a node --test red, its test untouched": [
+        Script(
+            [
+                "\u2716 note search ignores case (1.2ms)\n\u2139 tests 3\n\u2139 pass 0\n"
+                "\u2139 fail 3\n"
+            ],
+            exit_code=1,
+        )
+    ],
+    "a node --test red that ran no test": [
+        Script(["\u2139 tests 0\n\u2139 pass 0\n\u2139 fail 0\n"], exit_code=1)
+    ],
 }
 
 

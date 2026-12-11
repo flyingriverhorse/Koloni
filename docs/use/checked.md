@@ -300,7 +300,8 @@ again.
 ### What a pass counts
 
 Where KOLONİ reads a count from the runner's summary (pytest, jest, vitest, go, cargo, dotnet,
-Maven, Gradle, RSpec, PHPUnit), the line gives it. It reads the count the runner prints - it does
+Maven, Gradle, RSpec, PHPUnit, Node's own `node --test`), the line gives it; `deno test` is read as
+a test run, judged by its exit code. It reads the count the runner prints - it does
 not verify it -, from the last 4,000 characters of the output (cargo's and go's from all of it): a
 summary further up, with a coverage table printed after it, reads as no count. Any other runner is
 judged by its exit code alone, and the line says so: "Tests passed (by exit code, no count)".
