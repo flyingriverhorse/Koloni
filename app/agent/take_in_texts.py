@@ -11,8 +11,9 @@ TAKE_IN_SCHEMA = _fn(
     "take_in",
     "Take work that waits into the project. An agent's finished work does not go in by itself: it "
     "waits, in its copy or on its branch, and its facts come under its report (WAITS: ...) or in "
-    "the list of work still waiting. Take it in where those facts say you may; never where the "
-    "user said they want to look at it first or that it should not go in yet. Left alone, it "
+    "the list of work still waiting, with whether you may take it in now. Take it in only where "
+    "they say you may, and never where the user said they want to look at it first or that it "
+    "should not go in yet. Left alone, it "
     "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
     "which words. The answer's first line is TAKEN, MERGED <commit>, PULL REQUEST <address> or "
     "WAITS: <why> - then it is not in: tell the user so.",
@@ -35,25 +36,38 @@ TAKE_IN_SCHEMA = _fn(
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
 # `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {tests}: passed, failed or none, {clashes}: none
-# or the files, {may}: what the chat allows (`MAY_*` - the model is told the level nowhere else).
+# or the files, {may}: what the ceiling allows now (`MAY_*`, `WAITS_FOR_USER`).
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; own tests: {tests}; clashes: "
-    "{clashes}. {may} take_in puts it in; left alone it waits on its card."
+    "{clashes}. {may}"
 )
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
 IN_COPY = "in its copy"
+# The ceiling (KOLONİ's, on measured facts, not on words): on the Orchestrator's own judgement
+# only at Full auto (or in a ☾ Away job) and only where the work's tests did not fail; else only
+# where a message of the user's came after the work began to wait - whether that message asks
+# for it is the model's reading. Where it is closed, take_in answers WAITS (`NOT_SAID`, `RED`).
+# (a) Full auto, tests not failed: its own judgement.
 MAY_FULL_AUTO = (
     "This chat is at Full auto: you may take it in yourself, unless the user said they want to "
-    "look at it first."
+    "look at it first. take_in puts it in; left alone it waits on its card."
 )
-# {level}: the level as the page names it ("Ask before changes", "Auto-edit files").
-MAY_ASKED = "This chat is at {level}: take it in only where the user asked for it in this chat."
-# Red work, at any level: never on the Orchestrator's own judgement (the owner, 11 Dec 2026).
-MAY_RED = "Its tests failed: take it in only where the user asked for it in this chat."
-# In a ☾ Away job: going away was the user's leave for green work.
-MAY_AWAY = "The user went away and left this work to you: you may take it in."
+# (b) Below Full auto, or tests failed, in the turn the work began to wait: closed.
+WAITS_FOR_USER = (
+    "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
+)
+# (c) A later turn: a message of the user's came since it began to wait.
+MAY_IF_ASKED = (
+    "Take it in only if the user's new message asks for this piece; left alone it waits on its "
+    "card."
+)
+# In a ☾ Away job, tests not failed: going away was the user's leave.
+MAY_AWAY = (
+    "The user went away and left this work to you: you may take it in. take_in puts it in; left "
+    "alone it waits on its card."
+)
 
 # Each turn, in the Orchestrator's instructions: work of earlier turns still waiting (rebuilt each
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
@@ -72,12 +86,15 @@ PULL_REQUEST = (
     "PULL REQUEST {url}: {branch} is pushed and waits there for review; nothing is merged here."
 )
 WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
+# Its whys where the ceiling is closed (b).
+NOT_SAID = "the user has not said so since it was ready"
+RED = "its tests failed, and the user has not said so since it was ready"
 NOTHING_WAITS = "nothing named {name} waits to be taken in"
 
 # Ready for you's line at a recipe's end, where its work waits for take_in("the recipe").
 RECIPE_WAITS = (
     "WAITS: the recipe's work is not in the project - {files} {place}; its checks: {tests}. "
-    '{may} take_in("the recipe") puts it in; left alone it waits on Ready for you.'
+    '{may} Its name for take_in is "the recipe"; on Ready for you, the user can take it in too.'
 )
 
 # A ☾ Away job's own words, in place of `backlog.AWAY_JOB` (whose "nothing of it goes into the
