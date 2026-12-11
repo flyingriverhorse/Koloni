@@ -218,6 +218,25 @@ def test_a_word_on_its_way_as_the_copy_is_kept_takes_nothing_in(make_client, wai
     kept_then_taken(client, repo, snap)
 
 
+def test_a_word_on_its_way_as_the_copy_is_dropped_takes_nothing_in(make_client, wait_run, repo):
+    # Take in given, and the copy dropped (a Stop of its later turn) before that wait wakes: the
+    # yes is not carried out on a copy that is gone - nothing reaches the project, no card waits.
+    client, cid, run_id, snap = spawned_then_told(make_client, repo, PLAIN, permission_mode="ask")
+    runner, one = client.app.state.runner, snap["merges"][0]
+
+    def both():
+        assert runner.decide_merge(one["id"], "approve")
+        runner._drop_copy(one["agent_id"])
+
+    client.portal.call(both)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["discarded", "discarded"]
+    assert "TWO-agent" not in (repo / "lines.txt").read_text()
+    said = [m["content"] or "" for m in snap["messages"]]
+    assert any("card was closed without a word on it: nothing" in one for one in said), said
+
+
 @pytest.mark.parametrize("spawn", [SPAWN, PLAIN], ids=["branch", "plain"])
 def test_both_cards_decided_at_once_take_the_work_in_once(make_client, wait_run, repo, spawn):
     # Both words given before either wait wakes: the first closes the other card - nothing taken
