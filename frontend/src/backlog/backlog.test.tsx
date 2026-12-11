@@ -464,7 +464,7 @@ test('the note is written as stories and tasks (a goal it names is not shown: 0.
 
 test('with no model to ask the button says why; Plan it in a chat asks for the Hive keeper', async () => {
   const props = page()
-  const onPlan = vi.fn(async (_message: string) => {})
+  const onPlan = vi.fn(async (_message: string, _typed: string) => {})
   const why = 'There is no model to ask: add a provider on the Models page.'
   render(
     <BacklogPage
@@ -482,7 +482,7 @@ test('with no model to ask the button says why; Plan it in a chat asks for the H
   expect(write).toBeDisabled()
   expect(write).toHaveAccessibleDescription(`${HIVE_KEEPER_DOES} ${why}`)
   await userEvent.click(box.getByRole('button', { name: 'Plan it in a chat' }))
-  expect(onPlan).toHaveBeenCalledWith(`${PLAN_ASK}şifre sıfırlama lazım`)
+  expect(onPlan).toHaveBeenCalledWith(`${PLAN_ASK}şifre sıfırlama lazım`, 'şifre sıfırlama lazım')
   expect(props.onAdd).not.toHaveBeenCalled()
 })
 

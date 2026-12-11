@@ -981,7 +981,8 @@ export interface paths {
         /**
          * Seen
          * @description The user's OK on a command the check of their words let run without a card, or
-         *     did not run - it leaves Decided for you.
+         *     did not run, or one run as with Full auto's judge off as every judge was refused for want of
+         *     room - it leaves Decided for you.
          */
         post: operations["seen_api_commands__command_id__seen_post"];
         delete?: never;
@@ -1523,6 +1524,31 @@ export interface paths {
          *     for its rule, once.
          */
         post: operations["false_alarm_api_conversations__conversation_id__warnings__warning_id__false_alarm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/not-done/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Done Said
+         * @description The user's Allow and Leave on turn `run_id`'s list - from the app's own page alone (the
+         *     router's guard: never an agent's command). Each line said is seen. Where any is allowed: ONE
+         *     going-on turn of its chat on KOLONİ's message (`not_done.told`), queued behind a turn at work,
+         *     and in it each allowed call passes once (`NotDoneMixin.allow_once`) - nothing runs from here.
+         *     {"run": the going-on turn or None}. 404 no such line, 409 said already, the user away, or a
+         *     budget spent.
+         */
+        post: operations["not_done_said_api_decisions_not_done__run_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2309,9 +2335,31 @@ export interface paths {
         put?: never;
         /**
          * Add To Preferences
-         * @description Add a line the summariser suggested to the preferences; "not now" is `reject`.
+         * @description Every project, on a suggestion's card: its line into the preferences; "not now" is
+         *     `reject`.
          */
         post: operations["add_to_preferences_api_memory__memory_id__add_to_preferences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/{memory_id}/add-to-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add To Rules
+         * @description This project, on a suggestion's card: the user's own sentence into the project's rules
+         *     (and its .koloni/rules.md) - only from the app's own page: no agent writes a rule.
+         */
+        post: operations["add_to_rules_api_memory__memory_id__add_to_rules_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2359,6 +2407,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/memory/{memory_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Line
+         * @description Move a line kept from a suggestion between Your preferences and this project's rules.
+         */
+        post: operations["move_line_api_memory__memory_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/memory/{memory_id}/reject": {
         parameters: {
             query?: never;
@@ -2373,6 +2441,26 @@ export interface paths {
          * @description Say no to a waiting note, or take a record out of effect. It stays on record.
          */
         post: operations["reject_api_memory__memory_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/{memory_id}/remove-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Line
+         * @description Take a line kept from a suggestion out of wherever it is kept; its record says so.
+         */
+        post: operations["remove_line_api_memory__memory_id__remove_line_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2598,6 +2686,27 @@ export interface paths {
         patch: operations["patch_command_api_own_commands__command_id__patch"];
         trace?: never;
     };
+    "/api/preference-lines/{message_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Preference Line
+         * @description Keep it anyway on KOLONİ's "Not kept, for this task only: …" line: the suggestion waits on
+         *     its card again (never added by itself) - only from the app's own page.
+         */
+        post: operations["keep_preference_line_api_preference_lines__message_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/preference-lines/{message_id}/undo": {
         parameters: {
             query?: never;
@@ -2664,6 +2773,27 @@ export interface paths {
          */
         put: operations["set_from_words_api_preferences_from_words_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preferences/keep-as-mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep As Mine
+         * @description Keep as mine on a line of Your preferences added by itself: the user confirms it, and what
+         *     decides whether a command may run reads it from now on - only from the app's own page.
+         */
+        post: operations["keep_as_mine_api_preferences_keep_as_mine_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3783,7 +3913,7 @@ export interface paths {
         };
         /**
          * Read Memory
-         * @description The project's memory as the page shows it.
+         * @description The project's memory as the page shows it, with the lines kept from suggestions.
          */
         get: operations["read_memory_api_projects__project_id__memory_get"];
         put?: never;
@@ -4258,7 +4388,8 @@ export interface paths {
          * Availability
          * @description Whether each model of the guide, the catalogue and the provider's own list can be used
          *     now. No model is run: a CLI is looked for and asked only its own sign-in status, the
-         *     provider only its list. With `free`, only what costs nothing: whether a CLI's command is
+         *     provider only its list (Codex and Claude Code theirs as kept, `own_models`; read again with
+         *     `again`, the page's Check). With `free`, only what costs nothing: whether a CLI's command is
          *     on this machine - nothing is started and nobody is asked.
          */
         get: operations["availability_api_providers__provider_id__availability_get"];
@@ -6187,12 +6318,22 @@ export interface components {
          *     goes to, or the summariser that made a note of what a turn found.
          */
         AskedModel: {
+            /** Did */
+            did?: ("added" | "asked" | "not_kept") | null;
+            /** Kept In */
+            kept_in?: ("project" | "all") | null;
             /** Model Id */
             model_id: string | null;
             /** Provider Name */
             provider_name: string;
             /** Quote */
             quote?: string | null;
+            /** Scope */
+            scope?: ("project" | "all") | null;
+            /** Sentence */
+            sentence?: string | null;
+            /** Standing */
+            standing?: boolean | null;
         };
         /**
          * AttachmentOut
@@ -7199,8 +7340,9 @@ export interface components {
         };
         /**
          * CheckedLook
-         * @description One look of a pass: KOLONİ's agent, its role and the verdict KOLONİ acted on (None: none
-         *     said) - and its report's own word where that differs (a MERGE with a blocking finding).
+         * @description One look of a pass: KOLONİ's agent, its role and the verdict KOLONİ acted on (None: it did
+         *     not look) - and its report's own word where that differs (a MERGE with a blocking finding; "no
+         *     verdict line", a hold).
          */
         CheckedLook: {
             /** Agent Id */
@@ -7861,6 +8003,8 @@ export interface components {
          *     orders.
          */
         Decision: {
+            /** Allow Ids */
+            allow_ids?: string[] | null;
             /** Answer */
             answer?: string | null;
             /**
@@ -7878,8 +8022,14 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "not_done";
+            /** Lines */
+            lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
+            /** More Lines */
+            more_lines?: number | null;
+            /** Open Ids */
+            open_ids?: string[] | null;
             /** Options */
             options?: string[] | null;
             /** Quote */
@@ -7906,6 +8056,35 @@ export interface components {
             who: "orchestrator" | "judge" | "your_words";
             /** Why */
             why: string | null;
+        };
+        /**
+         * DecisionLine
+         * @description A line of a row of several: a command run as with the judge off (`kind` "unasked": its id -
+         *     the row's OK is its OK too) - or of a turn's "Not done this turn" (`kind` "not_done": its id
+         *     "command:<id>" / "read:<id>", what it is, why it was not done, whether the user said Allow or
+         *     Leave on it). `command`: the line or the path, as `quote` is shown.
+         */
+        DecisionLine: {
+            /** Command */
+            command: string;
+            /** Id */
+            id: string;
+            /** Instead Of */
+            instead_of?: string | null;
+            /**
+             * Kind
+             * @default command
+             * @enum {string}
+             */
+            kind: "command" | "read";
+            /** Said */
+            said?: ("allowed" | "left" | "done") | null;
+            /** Seen */
+            seen?: boolean | null;
+            /** Why */
+            why?: string | null;
+            /** Why Not */
+            why_not?: string | null;
         };
         /**
          * DecisionLink
@@ -9079,8 +9258,12 @@ export interface components {
          *     (it was asked; `why` is the check's own sentence where it said so). Full auto's judge is `kind`
          *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
-         *     where none was asked) or "refuse" (not run; its agent was told the judge's sentence - the
-         *     app's setting Refuse and go on). `kind` "said" is a verdict "ask" - the command still got its
+         *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
+         *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
+         *     off: every judge model asked was refused by its provider for want of room - `why` names the
+         *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
+         *     the same line and file, in the going-on turn they opened).
+         *     `kind` "said" is a verdict "ask" - the command still got its
          *     card, one click - whose card quotes the sentence of the user's own message in this turn
          *     (`quote`, `source` "message") that asked for this push, pull request or merge
          *     (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any other
@@ -9121,7 +9304,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "run" | "ask" | "refuse" | "fine" | "risky";
+            verdict: "run" | "ask" | "refuse" | "fine" | "risky" | "unasked" | "allowed";
             /**
              * Why
              * @default
@@ -9523,6 +9706,14 @@ export interface components {
              * @default []
              */
             windows: components["schemas"]["LimitWindow"][];
+        };
+        /**
+         * LineIn
+         * @description A line of Your preferences, as it stands there.
+         */
+        LineIn: {
+            /** Line */
+            line: string;
         };
         /**
          * ListedBacklogTask
@@ -10311,13 +10502,26 @@ export interface components {
         };
         /** ModelState */
         ModelState: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
             /** Name */
             name: string;
+            /** Note */
+            note?: string | null;
+            /** Read On */
+            read_on?: string | null;
+            /** Resolved */
+            resolved?: string | null;
             /**
              * Retired
              * @default false
              */
             retired: boolean;
+            /** Source */
+            source?: string | null;
             /**
              * State
              * @enum {string}
@@ -10358,6 +10562,17 @@ export interface components {
             /** Unknown Agents */
             unknown_agents: number;
         };
+        /**
+         * MoveIn
+         * @description Where a kept line goes: "project" (this project's rules) or "all" (Your preferences).
+         */
+        MoveIn: {
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "project" | "all";
+        };
         /** NeverOut */
         NeverOut: {
             /** Path */
@@ -10393,6 +10608,17 @@ export interface components {
             title: string | null;
             /** Why */
             why: string;
+        };
+        /**
+         * NotDoneIn
+         * @description The user's word on lines of a turn's "Not done this turn" (`not_done.Line.id`s): Allow (a
+         *     going-on turn in which each may be done once) or Leave (nothing runs).
+         */
+        NotDoneIn: {
+            /** Allow */
+            allow?: string[];
+            /** Leave */
+            leave?: string[];
         };
         /**
          * NotedChangeIn
@@ -10983,6 +11209,11 @@ export interface components {
              * @default []
              */
             decisions: components["schemas"]["MemoryDecision"][];
+            /**
+             * From Words
+             * @default []
+             */
+            from_words: components["schemas"]["MemoryOut"][];
             /** Journal */
             journal: components["schemas"]["MemoryOut"][];
             last_auto?: components["schemas"]["LastAuto"] | null;
@@ -11017,6 +11248,11 @@ export interface components {
              * @default []
              */
             suggestions: components["schemas"]["MemoryOut"][];
+            /**
+             * Unconfirmed
+             * @default []
+             */
+            unconfirmed: string[];
         };
         /** ProjectOut */
         ProjectOut: {
@@ -15982,6 +16218,43 @@ export interface operations {
             };
         };
     };
+    not_done_said_api_decisions_not_done__run_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     noted_change_api_decisions__decision_id__change_post: {
         parameters: {
             query?: never;
@@ -17312,6 +17585,37 @@ export interface operations {
             };
         };
     };
+    add_to_rules_api_memory__memory_id__add_to_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     approve_api_memory__memory_id__approve_post: {
         parameters: {
             query?: never;
@@ -17378,7 +17682,73 @@ export interface operations {
             };
         };
     };
+    move_line_api_memory__memory_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reject_api_memory__memory_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_line_api_memory__memory_id__remove_line_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -17799,6 +18169,35 @@ export interface operations {
             };
         };
     };
+    keep_preference_line_api_preference_lines__message_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     undo_preference_line_api_preference_lines__message_id__undo_post: {
         parameters: {
             query?: never;
@@ -17922,6 +18321,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FromWordsOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_as_mine_api_preferences_keep_as_mine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -20690,6 +21120,7 @@ export interface operations {
         parameters: {
             query?: {
                 free?: boolean;
+                again?: boolean;
             };
             header?: never;
             path: {

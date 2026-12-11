@@ -255,9 +255,11 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   reply with it. What reviewers and checks say is theirs, never yours: framed as data, masked, cut at
   20,000 characters. Where it reads like orders to an agent, the chat warns you, as it does for a web
   page or an MCP tool.
-- **suggest_preference** - when you say how you want work done from now on, your own sentence for
-  Your preferences, quoted from your prose of the turn: added at once with **Undo** in the chat, or - with
-  **New preferences from your words** at **Ask me first** - on a card with **Add** and **Not now**. See
+- **suggest_preference** - when you say how you want work done from now on, your own sentence,
+  quoted from your prose of the turn, with the Orchestrator's call: only for this task (not kept, with
+  **Keep it anyway**), for this project (a card with **This project**, **Every project** and **Not now**),
+  or for every project (added to Your preferences at once with **Undo** in the chat, or - with **New
+  preferences from your words** at **Ask me first** - on the same card). See
   [Memory](../memory.md#who-writes-what).
 - **try_changes_together** - an API model's, only while the work of two or more of its agents waits for
   your Take in and the project has a test command of its own: their changes tried together in a

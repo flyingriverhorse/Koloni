@@ -45,7 +45,7 @@ export type Folded = Pick<AppSettings, 'disposable_deletes' | 'longest_command' 
  *  folded value that lets more run, or shows more, is never unsaid. */
 export function askedMore(now: Folded): string[] {
   return [
-    now.full_auto_judge && now.judge_risky === 'refuse' && 'a command the judge finds risky is refused',
+    now.full_auto_judge && now.judge_risky === 'ask' && 'a command the judge finds risky waits for you on a card',
     now.disposable_deletes && 'agents delete what is disposable without asking',
     now.longest_command !== USUAL.longest_command && `a command may take ${now.longest_command} minutes at most`,
     !now.hide_secrets && 'secret files are not hidden from commands',
@@ -85,7 +85,7 @@ function judgeSaid(now: Judged) {
       ? 'At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card.'
       : now.judge_risky === 'ask'
         ? 'At Full auto a small model looks at each command the list does not stop; one it finds risky waits for you on a card.'
-        : 'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it asks you.'
+        : 'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying.'
   const words =
     now.full_auto_judge && !none && now.judge_words
       ? ' It also lets a delete or a push run when a line you saved names it.'

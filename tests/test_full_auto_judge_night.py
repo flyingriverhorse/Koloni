@@ -180,7 +180,9 @@ def test_no_answer_parks_it_with_the_lists_own_sentence(
     assert row.what == "rm -rf build" and row.data["reason"] != "judge"
     assert row.data["judge"] is None and row.data["danger"] == "Deletes files or disks."
     assert executor.started == [] and (job["state"], job["why"]) == ("waits", "1 parked")
-    assert len(asked_of(judge)) == (why == "no answer")
+    assert len(asked_of(judge)) == 2 * (
+        why == "no answer"
+    )  # (0.1.13: no verdict - asked once more, the same judge)
 
 
 def test_a_fine_whose_target_became_a_link_meanwhile_is_parked(

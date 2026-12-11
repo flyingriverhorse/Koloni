@@ -143,6 +143,9 @@ test('while the canvas works, its nodes at work stay in view as the chat grows a
 
   // A reviewer at work selected: the inspector slides in and the canvas narrows; the zoom stays,
   // and the reviewer stays in view, clear of the chat.
+  // (The zoom it is drawn at once the view stands still: read while the canvas still went out to take the new
+  // nodes in, it was 1.02485 on a CI runner - and 0.97375 once there.)
+  await settled(page)
   const drawnAt = await zoom()
   const reviewer = running.filter({ has: page.locator('.node-title', { hasText: /^Reviewer$/ }) })
   await reviewer.locator('.node-title').click()

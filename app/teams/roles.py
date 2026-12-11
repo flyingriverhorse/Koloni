@@ -926,6 +926,10 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
         return (
             None
             if role.name.casefold() in allowed
+            # (Seen live: a ready row's refusal had a stronger model open a role it offered none.)
+            else f"{where}: the {role.name} role is not one of its roles now - none of its steps "
+            "is open: open no agent for it"
+            if not allowed
             else (
                 f"{where}: the {role.name} role is not one of its roles now - open the step's role "
                 "named there now, with spawn_agent; do not ask the user which"

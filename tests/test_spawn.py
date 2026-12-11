@@ -64,11 +64,10 @@ def begin(client, project_dir, mode="ask", content="please check my greeting", *
 
 
 def reported(result: str) -> str:
-    """A spawn_agent result without KOLONİ's line on a thin task (K-brief-kalitesi): a test's
-    task is short, and the line is asserted once (`test_a_thin_task_is_said_to_its_opener`) -
-    nor its record line (K-kanit), asserted in `test_child_runs_with_a_clean_context_...`, nor
-    the line on a role that writes and changed nothing (L1), asserted in `test_no_change`."""
-    said = re.sub(r"\n\nWhat it did\b[^\n]*", "", result.split("\n\nKOLONİ: the task you gave")[0])
+    """A spawn_agent result without its record line (K-kanit), asserted in
+    `test_child_runs_with_a_clean_context_...`, nor the line on a role that writes and changed
+    nothing (L1), asserted in `test_no_change`."""
+    said = re.sub(r"\n\nWhat it did\b[^\n]*", "", result)
     return said.replace(f"\n\n{NO_CHANGE}", "")
 
 
@@ -256,14 +255,11 @@ def test_child_runs_with_a_clean_context_and_its_report_returns(make_client, wai
 
     back = model.calls[3][-1]
     assert back["role"] == "tool"
-    # (K-kanit: what it did, counted by KOLONİ - none of it, beside a report that claims nothing)
+    # (K-kanit: what it did, counted by KOLONİ - none of it, beside a report that claims nothing;
+    # and no word on how the task reads: its opener judges the task it wrote)
     assert back["content"] == (
         "Reviewer finished.\n\nNo problems found.\n\nWhat it did, from "
         "KOLONİ's record: read 0 files, wrote 0, ran 0 commands, 0 web."
-        "\n\nKOLONİ: the task you gave "
-        "Reviewer is short (24 characters); its report may miss what you "
-        "meant - next time say the goal, what done looks like, the files, "
-        "what to leave alone, and the report you want."
     )
 
     lead, kid = snap["agents"]
@@ -1029,22 +1025,6 @@ def test_a_folder_in_a_task_is_made_relative_only_where_it_is_that_folder_whole(
     assert _relative(f"Keep {proj}.bak and {proj}-2", found) == f"Keep {proj}.bak and {proj}-2"
     assert _relative(f"Not x{proj}{sep}a.py", found) == f"Not x{proj}{sep}a.py"
     assert _relative(f"Up {proj}{sep}..{sep}x", found) == f"Up {proj}{sep}..{sep}x"
-
-
-def test_a_thin_task_is_judged_by_its_length_and_what_it_names():
-    # K-brief-kalitesi: short, or naming no file nor part and no report or check.
-    from app.agent import thin_task
-
-    assert thin_task("Review hello.py for bugs") == "short (24 characters)"
-    assert thin_task("Look at the whole thing and do what seems right to you") == (
-        "short (54 characters) and names no file or check"
-    )
-    long = "Go through the greeting and make it friendlier for a first-time visitor. " * 3
-    assert thin_task(long) == "names no file or check"
-    assert thin_task(long + "Tell me what you changed.") is None
-    assert thin_task(long + "It lives in src/greeting.py.") is None
-    assert thin_task(long + "Work in ./ only.") is None
-    assert thin_task(long, names_part=True) is None
 
 
 def test_a_task_naming_the_copy_and_the_project_says_them_two_ways():

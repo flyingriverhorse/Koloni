@@ -283,8 +283,15 @@ NOT_REPRODUCED = {
     "role": None,
     "blocking": True,
 }
-# ...one that wrote a test file: a failing run of that very test counts, none other.
-NOT_ITS_TEST = "Reproduce did not show a failing test: none of the tests it wrote failed ({files})"
+# ...one whose failing run counts only with the copy's test files as they were then
+# (`reproduce_step.held`): changed since, or none kept of then (a run before 0.1.13).
+TESTS_CHANGED = (
+    "Reproduce did not show a failing test: its test files changed after its failing run ({files})"
+)
+NONE_KEPT = (
+    "Reproduce did not show a failing test: KOLONİ kept no record of its test files when its "
+    "test run failed"
+)
 RUN_TO_PASS = (
     "This check passes only on a command you run yourself that KOLONİ records - the "
     "tests, or the check itself; a report of what you read, or a listing, is no pass."
@@ -328,6 +335,15 @@ REPRODUCE_FIRST = (
     "and report the failing output. Do not fix the bug in this step - the next step "
     "does, and this test must pass after it. Do it yourself: open no other agent."
 )
+# ...and the agent of the step after it, where that step's agents changed more than tests
+# (`reproduce_step.fixed_before`): it checks the fix there, as a fix of its own.
+FIX_IN = (
+    "The step before changed {files} beside its test: the fix may be in already. Run the failing "
+    "test it wrote; where the fix holds, check it and finish - else fix it."
+)
+# A reproduce step that showed no failing test asks the user before its next step
+# (`reproduce_step.card`: Go on opens it, Ask for changes has the step again, Stop ends the run).
+NOT_SHOWN_CARD = "{team}: {step} is done - {why}. Go on to {next} with the {recipe} recipe?"
 
 # What it changed in the recipe's copy stays there, taken in with the recipe's work.
 OUTRUN = (

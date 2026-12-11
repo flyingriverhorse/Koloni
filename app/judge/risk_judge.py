@@ -11,6 +11,7 @@ The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 import json
 import os
 import re
+import shutil
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -70,9 +71,17 @@ REFUSED = (
     "hide what it does). Do it another way, or ask the user."
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
-# in all: once either is reached, the rest of the turn's risky commands are cards - an agent may not
-# try variant after variant until one is called fine (Claude Code's auto mode's 3 and 20).
+# in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -
+# an agent may not try variant after variant until one is called fine (Claude Code's auto mode's 3
+# and 20): the rest of the turn's judge-only lines are refused unasked, never a card (0.1.13).
 MOST_REFUSED_IN_A_ROW, MOST_REFUSED_IN_A_TURN = 3, 20
+# Why a judge-only line of a turn past those limits was refused, the judge not asked (its list:
+# "Not done this turn") - its agent is told `REFUSED`, as of any refusal.
+CAPPED_WHY = "refused: this turn reached its limit of refusals"
+STOP_TRYING = (
+    "KOLONİ's judge has refused several commands of this turn: stop trying such commands. Finish "
+    "what you can without them, and say in your summary what is left for the user."
+)
 
 ASKED = """You decide one thing for KOLONİ: should this command run without asking the user, at \
 Full auto?
@@ -236,6 +245,32 @@ _OUT = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)|^[\\/~]|^[A-Za-z]:")
 # are not: no list of the files that decide what they run is whole, and they fetch and run plugins.)
 _VENV_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?|python\.exe")
 _VENV_BINS = [(venv, bin_) for venv in (".venv", "venv") for bin_ in ("Scripts", "bin")]
+# A program asked only its version or its help (F605: `node --version` waited for a judge with no
+# room): one bare word and one of these, nothing else (`asks_only`). `-V` and `-v` only for the
+# programs that read them so - `-V` is a version to Python, cargo and rustc, `-v` to node and npm;
+# to others a verbose run (`python -v`), and PowerShell takes `-v` for `-Verbose`. Never `-h`:
+# Windows' `shutdown -h` hibernates the machine.
+_ASKED_ONLY: dict[str, frozenset[str] | None] = {
+    "--version": None,
+    "--help": None,
+    "-V": frozenset({"python", "python3", "cargo", "rustc"}),
+    "-v": frozenset({"node", "npm"}),
+}
+# ...and only of these programs, the ones seen asked so live: any other may run the project's own
+# files when asked its version (`rails` runs `bin/rails`, `mvn` reads `.mvn/jvm.config`, a shim
+# reads the project's version file) - judged as any line.
+_PROBED = frozenset({"node", "npm", "python", "python3", "pip", "git", "cargo", "rustc"})
+# The system's own folders: Windows' tools take an unknown word for a target (`logoff --help`: a
+# session), and these hold the ones that stop the machine.
+_SYSTEM_FOLDERS = ("/sbin", "/usr/sbin", "/usr/local/sbin")
+# The entries of the line's folder looked through for a program of the probe's name (`_in_folder`).
+MOST_LOOKED = 4000
+# The endings a shell tries for a bare name (cmd's PATHEXT, PowerShell's own, sh's script): only
+# such a file of the probe's name - or one with none - runs in its place (`_in_folder`).
+_RUN_ENDINGS = frozenset(
+    ("", ".com", ".exe", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msc")
+    + (".ps1", ".sh")
+)
 
 
 def prompt(
@@ -306,7 +341,12 @@ def verdict(answer: str) -> dict | None:
     return {"verdict": got["verdict"], "why": why}
 
 
-def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None = None) -> bool:
+def ordinary(
+    command: str,
+    npm_run: bool = False,
+    here: tuple[Path, Path] | None = None,
+    blind: bool = False,
+) -> bool:
     """Whether a line is ordinary work the judge is not asked of: one plain command (`is_plain`),
     not wrapped nor in a shell, its program named bare (by its path it is the folder's own,
     which an agent can write) and in the table (`_ORDINARY`) - a test runner, a compiler or a
@@ -315,7 +355,8 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
     package.json of an agent's. Whether an agent wrote what it runs is the caller's to ask too
     (`_planted`). `here`: where the line runs and the project's own root (a working copy's base
     project) - then also the project's own venv's Python by its path running pytest as a module
-    (`own_python`). Blocking with `here`: a look at the disk.
+    (`own_python`). `blind`: agy's line - never a version or help probe (`asks_only`). Blocking
+    with `here`: a look at the disk.
     shortcut: test runners and build tools load the project's test and settings code by design -
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (what a program imports is never
@@ -339,6 +380,8 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
         program, rest = "pytest", rest[2:]
     if program == "npm" and npm_run and rest[:1] in (["run"], ["run-script"]):
         return len(rest) == 2 and not rest[1].startswith("-")
+    if not pytest and len(rest) == 1 and rest[0] in _ASKED_ONLY:
+        return not blind and asks_only(words[0], rest[0], here)
     if program not in _ORDINARY:
         return False
     verbs, options = _ORDINARY[program]
@@ -350,6 +393,77 @@ def ordinary(command: str, npm_run: bool = False, here: tuple[Path, Path] | None
         else not _OUT.search(word)
         for word in rest[verbs is not None :]
     ) and (not by_path or own_python(words[0], here))
+
+
+def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
+    """Whether `word asked` (`node --version`) only asks a program its version or its help: the
+    word a bare name (no path, no drive) of `_PROBED`, `asked` one of `_ASKED_ONLY` that program
+    reads so, and the program found on PATH (`on_path`) - never
+    one under the folder it runs in or the project (an agent's `./tool --version` runs its file),
+    nor where that folder holds a file a shell could run by the program's name (`_in_folder`).
+    `here` None (where it runs not known): not. Blocking: a look at the disk."""
+    name = word.strip("'\"")
+    program = _program(name)
+    allowed = _ASKED_ONLY.get(asked)
+    return (
+        here is not None
+        and bool(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name, re.ASCII))
+        and program in _PROBED
+        and (allowed is None or program in allowed)
+        and not _in_folder(program, here[0])
+        and on_path(name, here)
+    )
+
+
+def _in_folder(program: str, folder: Path) -> bool:
+    """Whether `folder` holds a file named `program`, alone or with an ending a shell tries
+    (`_RUN_ENDINGS`, case-folded: `node.cmd`, `NODE.bat`; not `Cargo.toml`). A second guard: KOLONİ
+    starts its CLIs and commands with cmd.exe's look in the folder off (`model_cli` `_inherited`),
+    but which shell each CLI runs a line in is not measured (agy's hook: `cmd /c`). True - fails
+    closed - where it cannot be read or holds more than MOST_LOOKED entries."""
+    try:
+        with os.scandir(folder) as entries:
+            for number, entry in enumerate(entries):
+                stem, ending = os.path.splitext(entry.name.lower())
+                if number >= MOST_LOOKED or stem == program and ending in _RUN_ENDINGS:
+                    return True
+    except OSError:
+        return True
+    return False
+
+
+def on_path(name: str, here: tuple[Path, Path]) -> bool:
+    """Whether a bare program name is found on this machine's PATH, as KOLONİ gives it a command
+    (`command_env`), outside the folder the line runs in and the project (`here`) and the system's
+    own folders (`%SystemRoot%`, `_SYSTEM_FOLDERS`). Every entry of PATH must be a full path: a
+    relative one - and off Windows an empty one - is the folder the line runs in (Windows' empty
+    entries are none). The file found must be in an entry itself, never Python's own folder
+    (`shutil.which` on Windows looks there first). Blocking: a look at the disk.
+    shortcut: a PATH entry inside a working copy outside the project (none is made so) is not
+    looked for; a launcher on PATH that picks its program from the project's files (rustup's
+    `rust-toolchain.toml`, asdf's `.tool-versions`) runs what such a file names unjudged, as
+    `ordinary`'s test runners load their settings - look at those files if one is seen so."""
+    entries = os.environ.get("PATH", "").split(os.pathsep)
+    if any(not os.path.isabs(one) for one in entries if one or os.name != "nt"):
+        return False
+    listed = {os.path.normcase(os.path.realpath(one)) for one in entries if one}
+    # (no entry in the project either: PowerShell runs a `node.ps1` there before `node.exe` later)
+    if any(_under(one, place) for one in listed for place in here):
+        return False
+    found = shutil.which(name, path=os.pathsep.join(one for one in entries if one))
+    if found is None:
+        return False
+    real = os.path.normcase(os.path.realpath(found))
+    folder = os.path.normcase(os.path.realpath(os.path.dirname(found)))
+    system = [os.environ.get("SYSTEMROOT") or "", *([] if os.name == "nt" else _SYSTEM_FOLDERS)]
+    kept = [*here, *(one for one in system if one)]
+    return folder in listed and not any(_under(real, place) for place in kept)
+
+
+def _under(path: str, folder: str | Path) -> bool:
+    """Whether a real, case-folded path is `folder` or in it (its real path too)."""
+    top = os.path.normcase(os.path.realpath(folder))
+    return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
 
 
 def own_python(word: str, here: tuple[Path, Path] | None) -> bool:
@@ -600,7 +714,8 @@ def refusals(turn: Iterable[tuple[bool, bool]]) -> tuple[int, int, bool]:
     """Of a turn's commands, oldest first, each (the judge refused it, it started): the judge's
     refusals in a row at its end - one that started ends a row, one refused, turned down or still
     waiting does not -, in all, and whether either reached its limit on the way
-    (`MOST_REFUSED_IN_A_ROW`, `MOST_REFUSED_IN_A_TURN`): then the rest of the turn asks."""
+    (`MOST_REFUSED_IN_A_ROW`, `MOST_REFUSED_IN_A_TURN`): then the rest of the turn's judge-only
+    lines are refused unasked (`RiskJudgeMixin._not_asked`)."""
     row = total = 0
     capped = False
     for refused, started in turn:

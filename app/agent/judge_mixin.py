@@ -31,7 +31,9 @@ from app.db.models import Conversation, Message, Project, Provider, Run, project
 from app.db.settings_models import app_settings
 from app.judge import risk_judge
 from app.llm import raw
+from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
+from app.memory import preference_words
 from app.nights import away
 from app.shell import cards
 from app.shell.commands import _reasons, harm_class, with_cwd
@@ -228,7 +230,7 @@ class JudgeMixin:
             or cwd not in ("", ".")
             or ctx.root is None
             or ctx.run_id in self._away_jobs
-            or harm_class(command) != "soft"
+            or harm_class(command, blind=isinstance(ctx.model, AgyClient)) != "soft"
         ):
             return None
         refs = await asyncio.to_thread(_refs, Path(ctx.root))
@@ -271,7 +273,7 @@ class JudgeMixin:
             or asked_anyway
             or self._stood_aside(ctx.run_id)
             # (In a job an instruction file is no file the check may let go: `standing_asked`.)
-            or harm_class(line, job) != "soft"
+            or harm_class(line, job, isinstance(ctx.model, AgyClient)) != "soft"
             or not (self._full_auto(ctx) or self._away_full_auto(ctx))
         ):
             return reason, None
@@ -396,24 +398,29 @@ class JudgeMixin:
         folder (`only_deletes`, with `harm_class` "soft"). False in any other turn."""
         if ctx.run_id not in self._away_jobs and away.gone_from(session, ctx.cid) is None:
             return False
-        return harm_class(line, True) != "soft" or not only_deletes(line)
+        return harm_class(
+            line, True, isinstance(ctx.model, AgyClient)
+        ) != "soft" or not only_deletes(line)
 
     def _words_read(
-        self: "AgentRunner", session, ctx: Ctx, project: Project
+        self: "AgentRunner", session, ctx: Ctx, project: Project, gate: bool = False
     ) -> tuple[dict[str, list[str]], str, list[str]]:
         """What a judge reads of the user's words in `ctx`'s turn (`_users_said`: the user's
         preferences, the project's rules as saved and their messages), their digest, and the
         messages a run may rest on. The digest covers which turns give leave too, so a turn that
         ended differently since changes it. In a job whose night runs, the chat read is the one
         the user went away from, never the job's own task text. Read by the check of the user's
-        words and by Full auto's judge."""
+        words and by Full auto's judge. `gate`: for a judge whose "fine" lets a command run or a
+        read go (Full auto's, the outside-read judge's) - the preferences the user confirmed only
+        (`preference_words.confirmed`); the check of the words, which can only refuse on them,
+        reads every line."""
         night = away.night_of(session, ctx.cid) if ctx.run_id in self._away_jobs else None
         cid = night.conversation_id if night else ctx.cid
-        texts, leave = self._users_said(session, cid, project.rules)
+        texts, leave = self._users_said(session, cid, project.rules, gate)
         digest = hashlib.sha256(json.dumps([texts, leave], sort_keys=True).encode()).hexdigest()
         return texts, digest, leave
 
-    def _words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
+    def _words_still(self: "AgentRunner", ctx: Ctx, digest: str, gate: bool = False) -> bool:
         """Whether the user's words of `ctx`'s turn, gathered again once a judge answered - the
         project's rules read anew -, are still those `digest` was taken of (a "Don't." sent in
         the up to 20 s, or 90 s for a CLI, the judge may take is never passed over:
@@ -421,7 +428,8 @@ class JudgeMixin:
         project)."""
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            return project is not None and self._words_read(session, ctx, project)[1] == digest
+            read = self._words_read(session, ctx, project, gate) if project else None
+            return read is not None and read[1] == digest
 
     @staticmethod
     def _users_words(session, cid: str, rules: str | None) -> dict[str, list[str]]:
@@ -431,7 +439,9 @@ class JudgeMixin:
         return JudgeMixin._users_said(session, cid, rules)[0]
 
     @staticmethod
-    def _users_said(session, cid: str, rules: str | None) -> tuple[dict[str, list[str]], list[str]]:
+    def _users_said(
+        session, cid: str, rules: str | None, gate: bool = False
+    ) -> tuple[dict[str, list[str]], list[str]]:
         """`_users_words`'s words, and with them those of its messages a run may rest on, as the
         judge is shown them (the last perhaps cut): each whose turn did not end `NO_LEAVE`
         (stopped, failed or cut off by a restart). Such a turn's words are read all the same,
@@ -450,7 +460,10 @@ class JudgeMixin:
         ).all()
         shown = [raw.hidden(content) for content, _status in found]
         said = judge.said(
-            raw.hidden(kept.preferences(session) or ""), raw.hidden(rules or ""), shown
+            # (`gate`: no line added by itself - it never loosens; refusing reads every line)
+            raw.hidden((preference_words.confirmed if gate else kept.preferences)(session) or ""),
+            raw.hidden(rules or ""),
+            shown,
         )
         # (`judge.said` keeps the ones with words in their order, the last perhaps cut: each kept
         # one is the turn's of its place among those)

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.usage import over_limit
 from app.db.models import Conversation, Provider, Role, UserPreferences
-from app.llm import catalog
+from app.llm import catalog, own_models
 from app.llm.limits import plan_used
 from app.llm.model_native import CopilotNativeClient
 from app.llm.providers import (
@@ -107,6 +107,9 @@ class Entry:
     # Of `models`, those whose note is the catalogue's - none of the user's, or the one a fill
     # copied from the catalogue - with the day it was read: (name, note, day).
     catalogue: tuple[tuple[str, str, str | None], ...] = ()
+    # Of `models`, those with no note of the user's whose CLI's own list describes them, before
+    # the catalogue (`own_models`): (name, the vendor's words, the day read, which list).
+    listed: tuple[tuple[str, str, str, str], ...] = ()
     # Of `models`, what each is known to take besides text, in words: (name,
     # "sees images and video").
     sees: tuple[tuple[str, str], ...] = ()
@@ -156,12 +159,18 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
             )
         }
         # The user's own note wins. None, or one of the catalogue's tier notes word for word (a
-        # fill copied it): the catalogue's note for the tier the row has now, with its day.
-        noted = []
+        # fill copied it): the CLI's own list's description, else the catalogue's note for the
+        # tier the row has now, with its day.
+        noted, vendor = [], []
         for m in mine:
             note, entry = m.get("note"), known.get(m["name"], {})
-            if note not in (None, *catalog.NOTES.values()) or not (note or entry):
-                continue  # the user's own, or a model the catalogue has nothing on
+            if note not in (None, *catalog.NOTES.values()):
+                continue  # the user's own
+            if said := own_models.described(provider, m["name"]):
+                vendor.append((m["name"], *said))
+                continue
+            if not (note or entry):
+                continue  # a model the catalogue has nothing on
             said = catalog.NOTES.get(m.get("tier") or entry.get("tier") or "", note)
             if said:
                 day = (entry.get("source") or {}).get("read_on")
@@ -203,6 +212,7 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
                     (m["name"], m["order"]) for m in mine if m.get("tier") and "order" in m
                 ),
                 catalogue=tuple(noted),
+                listed=tuple(vendor),
                 # (A CLI's model is said to see only what its CLI is given: images, `IMAGE_CLIS`.)
                 sees=tuple(
                     (m["name"], words)
@@ -860,13 +870,28 @@ def quoted(text: str) -> str:
 def describe(entries: Iterable[Entry]) -> str:
     """The guide as an agent reads it, one line for each provider."""
     entries = list(entries)
-    marked = ", unless marked as the catalogue's" if any(e.catalogue for e in entries) else ""
+    marks = [
+        whose
+        for whose, any_ in (
+            ("the catalogue's", any(e.catalogue for e in entries)),
+            ("a CLI's own list's", any(e.listed for e in entries)),
+        )
+        if any_
+    ]
+    marked = f", unless marked as {' or '.join(marks)}" if marks else ""
     lines = [
         "Other models you may give the sub-agent, by provider (optional: when a note fits "
         f"the job, or when the user asks for it by name; the notes are the user's{marked}):"
     ]
     for entry in entries:
-        from_catalogue = {name: (note, day) for name, note, day in entry.catalogue}
+        noted = {
+            name: (note, f"the catalogue's note{f' ({day})' if day else ''}")
+            for name, note, day in entry.catalogue
+        }
+        # (A vendor's words, said to be its list's: never the user's nor KOLONİ's.)
+        noted |= {
+            name: (note, f"{whose}'s note ({day})") for name, note, day, whose in entry.listed
+        }
         sees = dict(entry.sees)
         line = f"- {quoted(entry.name)} ({entry.kind}, {entry.runs})."
         if entry.note:
@@ -876,19 +901,15 @@ def describe(entries: Iterable[Entry]) -> str:
             listed = []
             for name, note in entry.models:
                 # The tier the user gave it, in KOLONİ's fixed words; then their note, or
-                # the catalogue's, said to be that.
-                said, day = from_catalogue.get(name, (None, None))
+                # the CLI's list's or the catalogue's, said to be that.
+                said, whose = noted.get(name, (None, None))
                 more = "; ".join(
                     filter(
                         None,
                         [
                             f"{tiers[name]} tier" if name in tiers else None,
                             sees.get(name),
-                            f"the catalogue's note{f' ({day})' if day else ''}: {quoted(said)}"
-                            if said
-                            else quoted(note)
-                            if note
-                            else None,
+                            f"{whose}: {quoted(said)}" if said else quoted(note) if note else None,
                         ],
                     )
                 )
@@ -906,4 +927,9 @@ def describe(entries: Iterable[Entry]) -> str:
         else:
             line += " Default model: its own choice."
         lines.append(line)
+    if any(e.listed for e in entries):
+        lines.append(
+            "A model a CLI's own list names is not proven to run on this account: only a turn "
+            "on it shows that."
+        )
     return "\n".join(lines)

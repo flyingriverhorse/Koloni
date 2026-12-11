@@ -218,7 +218,8 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await picture(page, 'models')
   // (As a new project has it, 0.1.5: the harness's own is "everything waits", 10 minutes - and, 0.1.9, Full auto's
   // judge on.)
-  await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true })
+  // (0.1.13: and what the judge does with a risky command as a new KOLONİ has it - Refuse and go on.)
+  await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true, judge_risky: 'refuse' })
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
   await withFastJudge(page, async () => {
@@ -230,10 +231,10 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
     await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
     await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toBeDisabled()
     await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
-    // (More open: its first row, what the judge does with a risky command - Ask me, the default since 0.1.11.)
+    // (More open: its first row, what the judge does with a risky command - Refuse and go on, the default since 0.1.13.)
     const risky = settings.getByLabel('When the judge finds a command risky')
     await openMore(settings, risky)
-    await expect(risky).toHaveValue('ask')
+    await expect(risky).toHaveValue('refuse')
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })
@@ -524,6 +525,30 @@ test('the Memory page as cells', async ({ page, request }) => {
   } finally {
     await clearMemory(request, pid)
     rmSync(moved, { force: true })
+  }
+})
+
+// k-hafiza-kapsam (0.1.13): a wish for every project, typed alone, added by itself - marked, with Keep as mine.
+test('Your preferences: a line added by itself, with Keep as mine', async ({ page, request }) => {
+  await openFreshConversation(page)
+  const pid = await e2eProject(page)
+  await clearMemory(request, pid)
+  await request.put('/api/preferences', { headers: OWN, data: { text: 'Answer in short sentences.' } })
+  const preferences = page.getByRole('region', { name: 'Your preferences' })
+  const kept = preferences.getByRole('group', { name: 'Kept from your words for every project' })
+  try {
+    await say(page, 'From now on, answers stay plain.', 'Added it for you.')
+    // (Loaded again: the turn's "Done" toast is not in the picture.)
+    await page.reload()
+    await rail(page, 'Memory').click()
+    await expect(kept).toContainText('added by itself: not counted where KOLONİ decides')
+    await expect(preferences.getByRole('button', { name: 'Keep as mine' })).toBeVisible()
+    await picture(preferences, 'memory-kept-by-itself')
+    // (Its suggestion's record too: Remove takes exactly that line out, as the page does.)
+    await kept.getByRole('button', { name: 'Remove' }).click()
+    await expect(kept).toHaveCount(0)
+  } finally {
+    await clearMemory(request, pid)
   }
 })
 
@@ -1007,8 +1032,9 @@ test.describe('proven finish (0.1.6)', () => {
     page,
   }) => {
     await openFreshConversation(page)
-    // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu.)
-    await setProject(page, { after_change: 'check', full_auto_judge: true })
+    // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused, a new
+    // KOLONİ's since 0.1.13.)
+    await setProject(page, { after_change: 'check', full_auto_judge: true, judge_risky: 'refuse' })
     // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
     await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
     await page.reload()

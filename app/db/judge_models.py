@@ -44,3 +44,10 @@ class JudgedRead(Base):
     why: Mapped[str] = mapped_column(String(300))
     model: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(default=now)
+    # (0.1.13) A read at Full auto in a chat watched that was NOT read: why (`NOT_READ_WHY`'s key),
+    # listed for the user under "Not done this turn" - and when they said Leave or Allow on it.
+    # None, None: a read the judge let through.
+    unread: Mapped[str | None] = mapped_column(String(16), default=None)
+    seen_at: Mapped[datetime | None] = mapped_column(default=None)
+    said: Mapped[str | None] = mapped_column(String(8), default=None)  # allowed / left / done
+    target: Mapped[str | None] = mapped_column(String(64), default=None)  # (`identity`)

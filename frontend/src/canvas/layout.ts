@@ -1,6 +1,6 @@
 import { checksSize } from './checksLoop'
 import type { ChecksData } from './checksNode'
-import type { AgentData, GraphEdge, GraphNode, GroupData, TeamData } from './deriveGraph'
+import type { AgentData, GraphEdge, GraphNode, GroupData, RoundData, TeamData } from './deriveGraph'
 import type { SharedData } from './sharedColumn'
 
 /** How the lines that are not plain are dashed: on the canvas, and in its legend. */
@@ -23,6 +23,8 @@ export const NODE_W = 220
 export const NODE_H = 80
 export const COL_GAP = 70
 export const ROW_GAP = 28
+/** Under an Evolve's Judge, over the next round's line: room for its spine's arrow to be seen (the owner's, 11 Dec). */
+export const JUDGE_GAP = ROW_GAP + 20
 /** Between two boxes one under the other that a findings line joins: room for the line to be seen. */
 export const FOUND_GAP = 64
 
@@ -222,9 +224,13 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
           new Set(rounds?.flat()),
           atOnce,
         )
-        let [top, width, end] = [y, NODE_W, y]
+        let [top, width, end, pair] = [y, NODE_W, y, 0]
+        const evolve =
+          rounds?.some(round => (byId.get(round[0])?.data as Partial<RoundData> | undefined)?.evolve) ?? false
         for (const row of rows) {
-          let [x, height] = [left, 0]
+          // (An Evolve's Judge under the candidates it read side by side: centred under the pair, so that both lines come
+          // straight down into its top - the owner's, 11 Dec: under the first alone, the second's bent round it.)
+          let [x, height] = [left + (evolve && row[0].kind === 'judge' && pair ? (pair - NODE_W) / 2 : 0), 0]
           for (const node of row) {
             positions[node.id] = { x, y: top }
             const size =
@@ -237,8 +243,9 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
             height = Math.max(height, size.height)
           }
           end = top + height
-          top = end + (row[0].kind === 'round' ? IN_GAP : ROW_GAP)
+          top = end + gapUnder(row[0], evolve)
           width = Math.max(width, x - ROW_GAP - left)
+          pair = row.length > 1 ? x - ROW_GAP - left : 0
         }
         if (rows.length === 0) continue // (none of it drawn)
         bottom = Math.max(bottom, end)
@@ -692,6 +699,16 @@ function checksInFrame(own: GraphNode[], positions: Record<string, Point>, sizes
   const y = Math.max(high, high + (low - high - size.height) / 2)
   positions[checks.id] = { x: Math.max(...boxes.map(b => b.x + b.width)) + COL_GAP, y }
   return Math.max(0, y + size.height - low)
+}
+
+/**
+ * The gap under a row of a frame's column, by its first node: a round's line close over its cards - in an Evolve (`evolve`) a
+ * row's gap, room for the line into Checks out of the top of a pick hemmed in by the card beside it (the owner's, 11 Dec) -;
+ * under an Evolve's Judge, JUDGE_GAP; else a row's gap.
+ */
+const gapUnder = (node: GraphNode, evolve: boolean) => {
+  if (node.kind === 'round') return evolve ? ROW_GAP : IN_GAP
+  return evolve && node.kind === 'judge' ? JUDGE_GAP : ROW_GAP
 }
 
 /** A column's nodes in rows: an agent of a round or of steps at once beside the one before it of its round, so many to a row. */

@@ -236,7 +236,7 @@ const DECIDED: Record<ProjectMemory['decisions'][number]['kind'], string> = {
   restored: 'Restored',
   rejected: 'Rejected',
   removed: 'Removed',
-  added: 'Added to your preferences',
+  added: 'Added from a suggestion',
   rules: 'Standing rules changed',
 }
 
@@ -264,3 +264,17 @@ export function queryOf(call: ToolCall): string {
     return ''
   }
 }
+
+/** Where a line of your words is kept: this project's rules, or your preferences for every project. */
+export type Scope = 'project' | 'all'
+
+/**
+ * Whether your click may put a suggestion's line into this project's rules (`preference_words.by_click`): your own
+ * sentence, as KOLONİ found the Orchestrator's quote in your words, or a line the Orchestrator worded for this project
+ * (`checked_how` says so: `preference_words.WORDED`), shown whole on its card - never the summariser's, nor a line it
+ * worded for every project.
+ */
+export const byClick = (record: MemoryRecord) =>
+  record.origin === 'agent' &&
+  ((!!record.noted_by?.sentence && record.noted_by.sentence === record.text) ||
+    (!!record.checked_how && record.noted_by?.scope === 'project'))

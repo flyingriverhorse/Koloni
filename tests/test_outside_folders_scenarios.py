@@ -290,10 +290,13 @@ def test_a_path_named_by_anybody_but_the_user_opens_nothing(
         ]
     )
     pid = project(client, project_dir)
-    cid, _run_id = converse(client, pid, mode="full_auto", content="read the readme")
-    snap = wait_status(client, cid, "waiting_approval")  # asked, at Full auto too
-    assert conversation(client, cid)["also_in"] == []
-    assert snap["tool_calls"][-1]["status"] == "pending"
+    cid, run_id = converse(client, pid, mode="full_auto", content="read the readme")
+    # (at Full auto in a chat watched: not read, no card - 0.1.13; nothing opened either way)
+    snap = wait_run(client, cid, run_id)
+    assert conversation(client, cid)["also_in"] == conversation(client, cid)["read_in"] == []
+    assert snap["tool_calls"][-1]["status"] == "failed"
+    assert "not read: " in snap["tool_calls"][-1]["result"]
+    assert "other notes" not in json.dumps(_model.calls)  # (nothing of it reached the model)
 
 
 # (~/.codex is a CLI's own folder since K-ev-klasoru: a file there is a card - tests/test_cli_home.py)
@@ -313,11 +316,17 @@ def test_a_secret_folder_named_by_the_user_is_not_opened(make_client, wait_run, 
 # --- any other path: asked -----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
-def test_another_path_outside_is_asked_for_at_every_level(make_client, project_dir, other, mode):
+@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+def test_another_path_outside_is_asked_for_below_full_auto(
+    make_client, wait_run, project_dir, other, mode
+):
     client, _model = make_client([read(other / "notes.md"), text("ok")])
     pid = project(client, project_dir)
-    cid, _run_id = converse(client, pid, mode=mode)
+    cid, run_id = converse(client, pid, mode=mode)
+    if mode == "full_auto":  # (0.1.13, a chat watched: not read, no card - its agent told why)
+        (tool,) = wait_run(client, cid, run_id)["tool_calls"]
+        assert tool["status"] == "failed" and "not read: " in tool["result"]
+        return
     snap = wait_status(client, cid, "waiting_approval")
     (tool,) = snap["tool_calls"]
     assert tool["status"] == "pending" and other.name in json.dumps(tool)
@@ -328,7 +337,9 @@ def test_allowed_once_it_is_asked_for_again_next_time(make_client, wait_run, pro
         [read(other / "notes.md", "r1"), read(other / "notes.md", "r2"), text("ok")]
     )
     pid = project(client, project_dir)
-    cid, run_id = converse(client, pid, mode="full_auto")
+    cid, run_id = converse(
+        client, pid, mode="auto_edit"
+    )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
     first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     once = client.post(
         f"/api/tool-calls/{first['id']}/approve", json={"scope": "once"}, headers={"Origin": ORIGIN}
@@ -349,7 +360,9 @@ def test_allowed_for_its_folder_it_is_not_asked_for_again(
         [read(other / "notes.md", "r1"), read(other / "notes.md", "r2"), text("ok")]
     )
     pid = project(client, project_dir)
-    cid, run_id = converse(client, pid, mode="full_auto")
+    cid, run_id = converse(
+        client, pid, mode="auto_edit"
+    )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
     first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     assert (
         client.post(
@@ -383,7 +396,9 @@ def test_a_link_inside_a_listed_folder_does_not_lead_past_the_list(
     junction(other / "door", beyond)
     client, _model = make_client([read(other / "door" / "secret.md"), text("ok")])
     pid = project(client, project_dir, also_in=[str(other)])
-    cid, _run_id = converse(client, pid, mode="full_auto")
+    cid, _run_id = converse(
+        client, pid, mode="auto_edit"
+    )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
     snap = wait_status(client, cid, "waiting_approval")  # it is where the link leads
     (tool,) = snap["tool_calls"]
     assert tool["status"] == "pending" and "beyond" not in (tool["result"] or "")

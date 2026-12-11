@@ -30,3 +30,21 @@ test('suggest_preference at Add them, tell me: the chat says what was added, and
   rerender(<KoloniLine message={line('Coder was named but never opened.')} />)
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 })
+
+test('suggest_preference heard a wish for this task alone: the chat says it was not kept, and Keep it anyway puts it on its card', async () => {
+  const asked = vi.fn(async () => new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', asked)
+  const loadMemory = vi.fn().mockResolvedValue(undefined)
+  useApp.setState({ loadMemory })
+  const said = 'Not kept, for this task only: "Please rename hello.py now."'
+  const { rerender } = render(<KoloniLine message={line(said)} />)
+  expect(screen.getByRole('note')).toHaveTextContent(`${said} · Keep it anyway`)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Keep it anyway' }))
+  await waitFor(() =>
+    expect(asked).toHaveBeenCalledWith('/api/preference-lines/m1/keep', expect.objectContaining({ method: 'POST' })),
+  )
+  expect(loadMemory).toHaveBeenCalled()
+  rerender(<KoloniLine message={line(`${said} · on a card`)} />)
+  expect(screen.queryByRole('button', { name: 'Keep it anyway' })).toBeNull()
+})

@@ -3,6 +3,7 @@ model switched off is never an agent's pick; the user can still pick it by hand.
 
 from app.llm.providers import list_providers
 from app.teams.team import guide
+from tests.fakes import PREFERENCE_ONLY
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_spawn import begin
@@ -138,8 +139,8 @@ def test_the_lead_asks_how_hard_the_first_fast_model_in_the_users_order(
         row["role"]: row
         for row in client.get("/api/roles/models", params={"conversation_id": cid}).json()
     }
-    # (`AskedModel.quote`: suggest_preference's alone, k-tercih)
-    asked = {"provider_name": "Fast", "model_id": "quick", "quote": None}
+    # (`AskedModel`'s suggest_preference fields, k-tercih)
+    asked = {"provider_name": "Fast", "model_id": "quick", **PREFERENCE_ONLY}
     assert rows["Lead"]["asks_how_hard"] == asked
     lead = wait_run(client, cid, run_id)["agents"][0]
     assert (lead["asked_how_hard"], lead["chosen_why"]) == (

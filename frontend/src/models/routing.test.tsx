@@ -7,7 +7,7 @@ import { agent, convState, run } from '../test-fixtures'
 import { namedOf } from './levels'
 import { ModelPicker } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
-import { routingChoices, withRouting } from './routing'
+import { fusionHint, routingChoices, withRouting } from './routing'
 
 const github = (over: Partial<Provider> = {}): Provider => ({
   id: 'gh',
@@ -49,29 +49,28 @@ const options = (select: HTMLElement) =>
     .getAllByRole('option')
     .map(option => option.textContent)
 
-test('Copilot’s auto and fusion on your GitHub account take a routing on their row, saved at once', async () => {
+test('Copilot’s fusion on your GitHub account takes a routing on its row, Fast too, saved at once; an auto typed by hand none', async () => {
   const onSave = vi.fn(async () => {})
   render(<ModelsPage providers={[github()]} {...handlers} onSave={onSave} />)
   await userEvent.click(screen.getByRole('button', { name: /^Copilot/ }))
   const dialog = screen.getByRole('dialog', { name: 'Copilot' })
-  const auto = within(dialog).getByLabelText('Routing of auto')
-  // (Before its account was asked: every routing the package knows.)
-  expect(options(auto)).toEqual(['Default', 'Efficiency', 'Balance', 'Intelligence', 'Fast'])
-  expect(auto).toHaveValue('')
+  // (M1: fusion is its one routed row - Fusion Standard is Auto's balance)
+  expect(within(dialog).queryByLabelText('Routing of auto')).not.toBeInTheDocument()
   const fusion = within(dialog).getByLabelText('Routing of fusion')
-  expect(options(fusion)).toEqual(['Default', 'Standard', 'High', 'Max'])
+  // (Before its account was asked: every routing the package knows, and Auto's hidden Fast.)
+  expect(options(fusion)).toEqual(['Default', 'Standard', 'High', 'Max', 'Fast'])
   expect(fusion).toHaveValue('high')
-  expect(fusion).toHaveAttribute('title', expect.stringMatching(/cost more than auto/))
+  expect(fusion).toHaveAttribute('title', expect.stringMatching(/they cost more/))
   expect(within(dialog).queryByLabelText('Routing of gpt-x')).not.toBeInTheDocument()
-  await userEvent.selectOptions(auto, 'balance')
+  await userEvent.selectOptions(fusion, 'fast')
   expect(onSave).toHaveBeenLastCalledWith('gh', {
     models: [
-      { name: 'auto', note: null, tier: 'fast', agents: true, routing: 'balance' },
-      { name: 'fusion', note: null, tier: null, agents: true, routing: 'high' },
+      { name: 'auto', note: null, tier: 'fast', agents: true },
+      { name: 'fusion', note: null, tier: null, agents: true, routing: 'fast' },
       { name: 'gpt-x', note: null, tier: 'strongest', agents: true },
     ],
   })
-  expect(await within(dialog).findByText('auto: balance routing.')).toBeInTheDocument()
+  expect(await within(dialog).findByText('fusion: fast routing.')).toBeInTheDocument()
 })
 
 test('a Copilot on a model server of your own has no routing', async () => {
@@ -90,31 +89,41 @@ test('a Copilot on a model server of your own has no routing', async () => {
 test('the chat’s model panel shows Copilot’s routing and saves it on its Models row; none for another model', async () => {
   const onRouting = vi.fn(async () => {})
   const { unmount } = render(
-    <ModelPicker providers={[github()]} providerId="gh" modelId="auto" onSave={async () => {}} onRouting={onRouting} />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
-  const routing = screen.getByLabelText('Routing')
-  expect(
-    screen.getByText('Saved on its Models row: every chat and agent on Copilot · auto uses it.'),
-  ).toBeInTheDocument()
-  await userEvent.selectOptions(routing, 'balance')
-  expect(onRouting).toHaveBeenLastCalledWith('gh', [
-    { name: 'auto', note: null, tier: 'fast', agents: true, routing: 'balance' },
-    { name: 'fusion', note: null, tier: null, agents: true },
-    { name: 'gpt-x', note: null, tier: 'strongest', agents: true },
-  ])
-  unmount()
-  render(
     <ModelPicker
       providers={[github()]}
       providerId="gh"
-      modelId="gpt-x"
+      modelId="fusion"
       onSave={async () => {}}
       onRouting={onRouting}
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
-  expect(screen.queryByLabelText('Routing')).not.toBeInTheDocument()
+  const routing = screen.getByLabelText('Routing')
+  expect(
+    screen.getByText('Saved on its Models row: every chat and agent on Copilot · fusion uses it.'),
+  ).toBeInTheDocument()
+  await userEvent.selectOptions(routing, 'standard')
+  expect(onRouting).toHaveBeenLastCalledWith('gh', [
+    { name: 'auto', note: null, tier: 'fast', agents: true },
+    { name: 'fusion', note: null, tier: null, agents: true, routing: 'standard' },
+    { name: 'gpt-x', note: null, tier: 'strongest', agents: true },
+  ])
+  unmount()
+  // (another model, and an auto typed by hand: none)
+  for (const modelId of ['gpt-x', 'auto']) {
+    const { unmount: gone } = render(
+      <ModelPicker
+        providers={[github()]}
+        providerId="gh"
+        modelId={modelId}
+        onSave={async () => {}}
+        onRouting={onRouting}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
+    expect(screen.queryByLabelText('Routing')).not.toBeInTheDocument()
+    gone()
+  }
 })
 
 // As Copilot 1.0.114's models.list said the user's account on 24 Nov 2026 (app/llm/copilot_offers.py keeps it so).
@@ -148,14 +157,11 @@ test('once its account was asked, a routing offers only its tiers, by its names;
   expect(onProviders).toHaveBeenCalledWith()
   await userEvent.click(screen.getByRole('button', { name: /^Copilot/ }))
   const dialog = screen.getByRole('dialog', { name: 'Copilot' })
-  const auto = within(dialog).getByLabelText('Routing of auto')
-  // Its own `fast` is offered (not in Copilot's picker, on in the account); a routing it does not list stays, dimmed.
-  expect(options(auto)).toEqual(['Default', 'Standard', 'Fast', 'Efficiency — not on your plan'])
-  expect(within(auto).getByRole('option', { name: 'Efficiency — not on your plan' })).toBeDisabled()
-  expect(auto).toHaveValue('efficiency')
+  expect(within(dialog).queryByLabelText('Routing of auto')).not.toBeInTheDocument()
   const fusion = within(dialog).getByLabelText('Routing of fusion')
-  // (Fusion's from every tier with a Fusion routing, as the server reads them: balance's Standard is on.)
-  expect(options(fusion)).toEqual(['Default', 'Standard', 'High — not on your plan', 'Max — not on your plan'])
+  // (Fusion's from every tier with a Fusion routing, as the server reads them: balance's Standard is on; and the
+  // account's own `fast`, on though not in Copilot's picker, as its Fast.)
+  expect(options(fusion)).toEqual(['Default', 'Standard', 'High — not on your plan', 'Max — not on your plan', 'Fast'])
   expect(within(fusion).getByRole('option', { name: 'Standard' })).toBeEnabled()
   const high = within(fusion).getByRole('option', { name: 'High — not on your plan' })
   expect(high).toBeDisabled()
@@ -185,7 +191,7 @@ test('the chat’s model panel reads Copilot’s provider again as it opens on i
     <ModelPicker
       providers={[github({ offers })]}
       providerId="gh"
-      modelId="auto"
+      modelId="fusion"
       onSave={async () => {}}
       onRouting={async () => {}}
       onProviders={onProviders}
@@ -194,7 +200,13 @@ test('the chat’s model panel reads Copilot’s provider again as it opens on i
   expect(onProviders).not.toHaveBeenCalled() // (not before it is opened)
   await userEvent.click(screen.getByRole('button', { name: /^Model:/ }))
   expect(onProviders).toHaveBeenCalledWith()
-  expect(options(screen.getByLabelText('Routing'))).toEqual(['Default', 'Standard', 'Fast'])
+  expect(options(screen.getByLabelText('Routing'))).toEqual([
+    'Default',
+    'Standard',
+    'High — not on your plan',
+    'Max — not on your plan',
+    'Fast',
+  ])
 })
 
 test('a fill of a Copilot account that lists no models proposes only what it offers, and says why', async () => {
@@ -202,7 +214,7 @@ test('a fill of a Copilot account that lists no models proposes only what it off
     'Your Copilot account lists no models by name now: only what it offers is proposed, and each other model is ' +
     'switched off until Copilot lists it again.'
   const onFill = vi.fn(async () => ({
-    models: [{ name: 'auto', note: null, tier: 'fast' as const, agents: true }],
+    models: [{ name: 'fusion', note: null, tier: 'fast' as const, agents: true }],
     left_out: 0,
     note,
   }))
@@ -219,7 +231,7 @@ test('a fill of a Copilot account that lists no models proposes only what it off
   expect(onFill).toHaveBeenCalledWith('gh')
   expect(screen.getByText(note)).toHaveAttribute('role', 'note')
   expect(screen.getByText(/not saved yet/)).toBeInTheDocument()
-  expect(screen.getByLabelText('Routing of auto')).toBeInTheDocument()
+  expect(screen.getByLabelText('Routing of fusion')).toBeInTheDocument()
 })
 
 test('fusion picks its own level, as auto does', () => {
@@ -356,4 +368,53 @@ test('the Models page says it beside fusion’s routing too, until a tier is pic
   expect(within(dialog).getByText('Pick a tier: your plan has no Fusion Standard.')).toBeInTheDocument()
   rerender(page('high'))
   expect(within(dialog).queryByText(/Pick a tier/)).not.toBeInTheDocument()
+})
+
+test('fusion on a plan with Fast on and no Standard starts at Fast: no tier to pick', () => {
+  const tiers = (fast: boolean): NonNullable<Provider['offers']> => ({
+    models: [],
+    tiers: [
+      { ...offers.tiers[0], enabled: false, why: NOT_ON_PLAN },
+      { ...offers.tiers[1], enabled: true, why: null },
+      { ...offers.tiers[3], enabled: fast },
+    ],
+  })
+  expect(fusionHint(github({ offers: tiers(true) }), null)).toBeNull()
+  expect(fusionHint(github({ offers: tiers(false) }), null)).toBe('Pick a tier: your plan has no Fusion Standard.')
+})
+
+test('an account whose Auto balance has no Fusion routing offers it as fusion’s Standard, as the server sends it', () => {
+  const plain = { models: [], tiers: [{ ...offers.tiers[0], fusion: null }] }
+  expect(routingChoices(github({ offers: plain }), 'fusion')).toEqual([
+    { value: 'standard', label: 'Standard', off: null },
+  ])
+  expect(fusionHint(github({ offers: plain }), null)).toBeNull()
+})
+
+test('fusion’s Default hint says what the server sends on each account shape (`copilot_offers.fusion_routing`)', () => {
+  type Tier = NonNullable<Provider['offers']>['tiers'][number]
+  const tier = (id: string, type: 'auto' | 'fusion', fusion: string | null): Tier => ({
+    id,
+    name: id,
+    type,
+    fusion,
+    enabled: true,
+    why: null,
+  })
+  const hint = (...tiers: Tier[]) => fusionHint(github({ offers: { models: [], tiers } }), null)
+  const plainAuto = 'Default runs as plain auto (Copilot picks the tier): your plan has no Fusion Standard.'
+  // Fusion Standard on: fusion at Standard - what the routing's title says Default is.
+  expect(hint(tier('balance', 'auto', 'standard'), tier('hydrafusion', 'fusion', 'high'))).toBeNull()
+  // Auto's own balance with no Fusion routing: auto at balance, Fusion Standard itself (measured 10 Dec 2026).
+  expect(hint(tier('balance', 'auto', null))).toBeNull()
+  // Only Fast: auto at Fast - the title's "else Fast".
+  expect(hint(tier('fast', 'auto', null))).toBeNull()
+  // Only an Auto tier with no Fusion routing: plain auto.
+  expect(hint(tier('efficiency', 'auto', null))).toBe(plainAuto)
+  // Fusion High and such an Auto tier: plain auto too, not fusion with no tier.
+  expect(hint(tier('hydrafusion', 'fusion', 'high'), tier('efficiency', 'auto', null))).toBe(plainAuto)
+  // Only Fusion High: fusion with no tier.
+  expect(hint(tier('hydrafusion', 'fusion', 'high'))).toBe('Pick a tier: your plan has no Fusion Standard.')
+  // A tier picked: no hint.
+  expect(fusionHint(github({ offers: { models: [], tiers: [tier('efficiency', 'auto', null)] } }), 'high')).toBeNull()
 })

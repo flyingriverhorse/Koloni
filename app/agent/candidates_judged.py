@@ -82,6 +82,8 @@ NO_MODEL = "no model can be asked"
 TURN_LIMIT = "the turn is past its token limit"
 NO_ROOM = "its model has no room now (the month's budget or its provider's limits)"
 LEVEL = "it scored them level"
+# (Q7, F605: the card showed 92 and 86 beside "level" - one reading's tie, the other's not.)
+LEVEL_ONE = "it scored them level in one of its two readings"
 APART = "the two orders did not agree"
 HIGHER = "the Judge scored its work higher ({n} against {m})"
 HIGHER_BOTH = (
@@ -239,10 +241,9 @@ def _counted(
         }
     first = [who for who, place in rank.items() if place == 1]
     if len(first) != 1:
-        level = any(
-            list(one.scores.values()).count(max(one.scores.values())) > 1 for one in readings
-        )
-        return _record(agents, said.format(why=LEVEL if level else APART), model)
+        level = [list(one.scores.values()).count(max(one.scores.values())) > 1 for one in readings]
+        why = (LEVEL_ONE if not all(level) else LEVEL) if any(level) else APART
+        return _record(agents, said.format(why=why), model)
     return {
         "who": agents,
         "both": len(readings) == 2,
@@ -531,7 +532,10 @@ def score(state: dict, here: list[str], verdict: dict | None, scorable: bool) ->
     - again at each build, from the measure's rows (`_base`), so a verdict let go (`fresh`) leaves
     none: each candidate's row, and the work kept's (`kept_best`) with its score in the same
     request - only where it was shown whole (`partial`): else it keeps its earlier one, which no
-    score of this request beats (`candidates.beats`). `scorable`: some candidate passed with no
+    score of this request beats (`candidates.beats`). The work kept keeps the score it was kept
+    with (F605: "88 by the Judge", then "Best so far: 84"): this request's readings of it are only
+    for comparing within them (`beats`), and said so (`candidates_pick._kept_said`); a work kept
+    with no score takes this one. `scorable`: some candidate passed with no
     flag - where none of them got a reading (the Judge not asked, not read, the recipe's copy
     moved), the round is said unscored (`state["unscored"]`): the step goes no further round
     (`recipe_run.goes_again`). Where none passed with no flag, nothing was the Judge's to score:
@@ -544,7 +548,9 @@ def score(state: dict, here: list[str], verdict: dict | None, scorable: bool) ->
     tops = state.get("kept_best", {})
     if tops.get(at):
         whole = read is not None and tops[at]["agent"] not in (verdict or {}).get("partial", ())
-        tops[at] = _judged(_base(tops[at]), read if whole else None, tops[at]["agent"])
+        base = _base(tops[at])
+        again = _judged(base, read if whole else None, tops[at]["agent"])
+        tops[at] = again if base.get("score") is None else {**again, "score": base["score"]}
     if scorable and read is None:
         state["unscored"] = at
     else:

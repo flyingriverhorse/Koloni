@@ -26,15 +26,15 @@ const WORDS_WHY =
 const JUDGE_SHOWN =
   'A small model looks at each command the list does not stop. One request of your Judge model (below) for each such command, on your plan or your bill.'
 const JUDGE_REST =
-  'At Full auto - in a chat you watch, a To-do task’s turn in a chat and a job while you’re away - a command the list does not stop is sent to the model first, with your words: one it finds risky waits for you on a card, or is refused where you chose Refuse and go on (under More). Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. One it cannot get an answer for - no model to ask among them - waits for you on a card, whichever you choose, and the chat says why. Off: Full auto as before.'
-/** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does, or a card - the
- *  default since 0.1.11, and the row under More. */
+  'At Full auto - in a chat you watch, a To-do task’s turn in a chat and a job while you’re away - a command the list does not stop is sent to the model first, with your words: one it finds risky is refused (Refuse and go on, under More) or waits for you on a card (Ask me). Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. It is asked even when its provider’s window reads full - it spends credits there as your agents do. Only where its provider refuses it for want of room is another Fast-tier model on another provider asked (two at most); where every one refuses, the command runs as with this switch off, and Ready for you lists the turn’s such commands in one row. One it cannot get an answer for otherwise - no model, no answer it can read - waits for you on a card, and the chat says why. Off: Full auto as before.'
+/** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does - a new
+ *  install's default since 0.1.13 -, or a card; the row under More. */
 const JUDGE_RISKY: [value: AppSettings['judge_risky'], label: string][] = [
   ['refuse', 'Refuse and go on'],
   ['ask', 'Ask me'],
 ]
 const RISKY_WHY =
-  'Only while Full auto’s judge is on (above). Ask me (the default): it waits for you on a card, “KOLONİ’s judge: …”. Refuse and go on: the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in a turn, each risky one waits for you on a card for the rest of the turn. In a job while you’re away it is always parked for you, and a card the judge could not answer for (no answer in time, none it could read, no room to ask) waits at either.'
+  'Only while Full auto’s judge is on (above). Refuse and go on (the default since 0.1.13; an install from before keeps its choice): the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in a turn, the agent is told once to stop trying such commands and to say what is left; for the rest of the turn each command only the judge would look at is refused without asking it. Ask me: it waits for you on a card, “KOLONİ’s judge: …”. In a job while you’re away it is always parked for you, and a card the judge could not answer for (no answer in time, none it could read) waits at either.'
 
 /** What a link or Ctrl+K asked of the section, each time with a new count: More open. */
 export type AskedFor = { what: 'more'; n: number }
@@ -192,7 +192,7 @@ function useOpening(settings: AppSettings) {
 
 /** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ -
  *  under it its box for your words (§8), which may be ticked only once measured, and always unticked; and, for More
- *  (`risky`, 0.1.11), what it does with a command it finds risky (a card unless you say Refuse and go on; not while it
+ *  (`risky`, 0.1.11), what it does with a command it finds risky (refused unless you say Ask me, 0.1.13; not while it
  *  is off). */
 function useFullAutoJudge(settings: AppSettings) {
   const [on, setOn] = useField(settings.full_auto_judge)

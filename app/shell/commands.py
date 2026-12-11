@@ -18,7 +18,9 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import copy_venv, read_edges
+from app.shell import copy_venv, quoting, read_edges
+from app.shell.quoting import PS_SPACES, hidden, shown
+from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
     NET_PATH,
     SEARCH_DOES,
@@ -1923,6 +1925,7 @@ _OWN_FLAGS: dict[str, tuple[frozenset[str], frozenset[str], tuple[str, ...]]] = 
     "diff": (
         frozenset(
             {
+                "--check",  # (whitespace errors, said; with `--output` it would write: not listed)
                 "--stat",
                 "--name-only",
                 "--name-status",
@@ -2040,6 +2043,13 @@ _OWN_FLAGS: dict[str, tuple[frozenset[str], frozenset[str], tuple[str, ...]]] = 
 }
 # Options before the subcommand that change nothing of where git works or what it runs.
 _GLOBAL_OWN = frozenset({"--no-pager", "--literal-pathspecs", "--no-optional-locks"})
+# ...and before `commit` alone, the identity it is made with, for that commit (F605: a job's own
+# commit on a machine with none): `-c user.name=<a plain name>`, `-c user.email=<a plain address>`.
+# Never another key (`core.*`, `alias.*`, `credential.*`, `include.*`, hooks, an editor: they run
+# or read something), nor a value with a path, a variable, a `!` or a quote in it.
+_IDENTITY = re.compile(
+    r"(?i:user\.name)=\w[\w .-]{0,63}|(?i:user\.email)=[\w.+-]{1,64}@[\w.-]{1,253}"
+)
 # The one bundle of short options taken (agents write `commit -am`):
 # of commit's, `a` and `q`, each once, `m` last where it is - its value the next word. A letter
 # twice is refused where it is read (`_own_git`).
@@ -2075,6 +2085,11 @@ def _outside(path: str) -> bool:
     return plain.startswith("/") or bool(re.match(r"[A-Za-z]:", plain)) or ".." in plain.split("/")
 
 
+def _identity(before: list[str], at: int) -> bool:
+    """Whether `before[at]` is the value of a `-c` pair before it that sets a commit's identity."""
+    return 0 < at < len(before) and before[at - 1] == "-c" and bool(_IDENTITY.fullmatch(before[at]))
+
+
 def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
     """Whether one git invocation is an agent's own work in its branch's worktree: a subcommand of
     `_OWN_FLAGS` with only its options, each exactly as listed (a value only where listed - the
@@ -2083,7 +2098,11 @@ def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
     listed, a stash only looked at (a push lands in the user's own list), a checkout or switch
     only onto `own` - the worktree's own branch - or of paths after `--`."""
     sub, rest = _git_sub(words)
+    if any(PS_SPACES.search(word) for word in words):  # (PowerShell's words are not these)
+        return False
     before = words[1 : len(words) - len(rest) - (1 if sub else 0)]
+    if sub == "commit" and len(" ".join(words)) <= quoting.MOST:  # (`-c <identity>`: `_IDENTITY`)
+        before = [w for at, w in enumerate(before) if not _identity(before, at + (w == "-c"))]
     if not set(before) <= _GLOBAL_OWN:
         return False
     if sub is None:
@@ -2318,49 +2337,6 @@ def _curing(line: str, outer: frozenset[str] = frozenset()) -> Callable[[str], s
         return pattern.sub("x", target) if pattern else target
 
     return cured
-
-
-def _shell_words(line: str) -> list[str]:
-    """A line's words with what each holds kept whole - its quotes, a `$( ... )` and a `( ... )`
-    with the spaces and quotes inside (`"$(dirname "$(git rev-parse --git-dir)")/x"`, `((Split-Path
-    $p) + '/x')`) - and what joins or redirects commands (`;` `&` `|` `<` `>` `>&` `,` a line's
-    end) as words of their own. Linear; a quote or a bracket that does not close holds the rest.
-    shortcut: an escaped quote (`"a\\"b"`) closes its quotes here; read escapes if that is met."""
-    words: list[str] = []
-    word: list[str] = []
-    held: list[str] = []
-    for at, char in enumerate(line):
-        if _holding(char, line[at - 1 : at], held) or not (char.isspace() or char in ";&|<>,"):
-            word.append(char)
-            continue
-        if word:
-            words.append("".join(word))
-            word = []
-        if char in "&|" and words and words[-1] == ">":  # (`2>&1`, `>& f`; `>|`: a write)
-            words[-1] = ">" + char
-        elif not char.isspace() or char == "\n":
-            words.append(char)
-    return [*words, "".join(word)] if word else words
-
-
-def _holding(char: str, before: str, held: list[str]) -> bool:
-    """Whether `char` is in quotes or a bracket, or opens or closes one (for `_shell_words`);
-    `held`: the ones open, innermost last. In double quotes `$(` opens a bracket; in a bracket
-    quotes open anew."""
-    top = held[-1] if held else ""
-    if top in ("'", '"'):
-        if char == top:
-            held.pop()
-        elif top == '"' and char == "(" and before == "$":
-            held.append("(")
-        return True
-    if char in "'\"(":
-        held.append(char)
-        return True
-    if char == ")" and top == "(":
-        held.pop()
-        return True
-    return bool(held)
 
 
 def _writes_built(line: str, depth: int = 0, outer: frozenset[str] = frozenset()) -> bool:
@@ -3486,11 +3462,12 @@ _POSIX_SHELL = re.compile(r"(?i)(?<![\w.-])(?:sh|bash|zsh|wsl)(?:\.exe)?(?![\w.-
 # What a search is told to pass by - `rg -g '!.koloni'`, `--glob=!x`, `grep
 # --exclude-dir=.koloni`, `find -not -path x`, `! -path x` - is not a path it opens (not
 # `--exclude-from x`: that one reads x). Only in a part of the line a searcher, a grep or find
-# runs, and none past a bare `--`: to `cp -- --exclude .koloni/x` they are a file's names.
-# shortcut: such a word given as another option's value (`grep -e --exclude .koloni/x`) passes too.
+# runs, and none past a bare `--`: to `cp -- --exclude .koloni/x` they are a file's names. Never
+# a value holding a redirect or a join (`--exclude=x>.koloni/rules.md` writes it), nor a word
+# given as `-e`'s / `-f`'s value (`grep -v -e --exclude .koloni/rules.md` prints the file).
 _PASSED_BY = re.compile(
-    r"""(?i)\s(?:(?:-g|--i?glob)[\s=]+['"]?!|--exclude(?:-dir)?[\s=]+"""
-    r"""|(?:-not|!)\s+-i?path\s+)['"]?[^\s'"]+['"]?"""
+    r"""(?i)(?<!(?-i:\s-e))(?<!(?-i:\s-f))\s(?:(?:-g|--i?glob)[\s=]+['"]?!|--exclude(?:-dir)?[\s=]+"""
+    r"""|(?:-not|!)\s+-i?path\s+)['"]?[^\s'"<>;&|]+['"]?"""
 )
 
 
@@ -3512,7 +3489,9 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     command = as_own(command)  # (an agent's own tree by its full path is its own)
     # Quotes and escapes taken out first: `.ko`loni`, `.ko""loni` and `.k^oloni` are the name
     # to PowerShell and cmd. (Split at `:` too: `-Path:.koloni\x`, `.koloni::$DATA`.)
-    kept = " ".join(map(_passed_by, _PARTS.split(command)))
+    # (none where a join may be no join to the shell: `cp a\;grep --exclude=x .koloni/rules.md`)
+    parts = _PARTS.split(command)
+    kept = " ".join(parts if quoting.unseen_join(command) else map(_passed_by, parts))
     # `.koloni/tmp/` is the agents' scratch, no standing name - its `.koloni`
     # is left out, the rest of the path judged as any. Not where the line can climb back out
     # of it or build a path from it (`_climbs`: `cd .koloni/tmp; echo x > ../rules.md`,
@@ -3754,7 +3733,8 @@ def names_standing(command: str) -> str:
     # (A line that enters the scratch is judged whole: its `cd` alone would name `.koloni` -
     # and with its inline code, which may learn where it is: `_WHERE`.)
     entered = _ENTERS.match(rest)
-    if "$(" in rest or entered or not all(map(_balanced, parts)):
+    # (and where a join may be none to the shell: `cp a\;grep -v .git/hooks/pre-commit` copies)
+    if "$(" in rest or entered or not all(map(_balanced, parts)) or quoting.unseen_join(rest):
         parts = [rest]
     named |= {".koloni"} if entered and names_koloni(command) else set()
     named |= {
@@ -6015,7 +5995,7 @@ _SOFT = re.compile(
 )
 
 
-def harm_class(command: str, instructions: bool = True) -> HarmClass:
+def harm_class(command: str, instructions: bool = True, blind: bool = False) -> HarmClass:
     """Which kind of harm (`harms`) a command does: one a check of the user's own words may let run
     ("soft": each part only deletes, throws away, stops programs by name or sends off, `_SOFT`;
     from a copy stopping by name is asked at every level, `copy_reason`) or one asked at every
@@ -6023,11 +6003,11 @@ def harm_class(command: str, instructions: bool = True) -> HarmClass:
     steers later turns, a path out of the folder, a line handed to another program); "" for none.
     Every part is looked at, not the first sentence `harms` gives: `rm -rf build && cat .env`
     deletes first, and opens a secret too. A continued line is read joined too: the higher."""
-    classes = [_harm_class(line, instructions) for line in _readings(command)]
+    classes = [_harm_class(line, instructions, blind) for line in _readings(command)]
     return "always" if "always" in classes else "soft" if "soft" in classes else ""
 
 
-def _harm_class(command: str, instructions: bool) -> HarmClass:
+def _harm_class(command: str, instructions: bool, blind: bool = False) -> HarmClass:
     """`harm_class`'s answer for one reading of a line."""
     harmful = False
     for said in _reasons(command, instructions):
@@ -6036,10 +6016,12 @@ def _harm_class(command: str, instructions: bool) -> HarmClass:
         harmful = harmful or bool(said)
     if not harmful:
         return ""
-    return "always" if _asked_anyway(command, instructions) else "soft"
+    return "always" if _asked_anyway(command, instructions, blind=blind) else "soft"
 
 
-def _asked_anyway(command: str, instructions: bool, judged: bool = False) -> bool:
+def _asked_anyway(
+    command: str, instructions: bool, judged: bool = False, blind: bool = False
+) -> bool:
     """Whether a harm is one asked at every level (for `harm_class`): a secret (named after an `@`
     too: `-F f=@id_rsa`), `.koloni`, a file that steers later turns, a line handed to another
     program (`runs_another`: a variable set before it, `xargs`, `sudo`, a shell), a path out of
@@ -6056,7 +6038,7 @@ def _asked_anyway(command: str, instructions: bool, judged: bool = False) -> boo
         or names_secret(_as_read(command).replace("@", " "))
         or names_koloni(command)
         or standing_asked(command, instructions)
-        or runs_another(command)
+        or runs_another(command, blind)  # (`blind`: agy's line, `runs_another`)
         or bool(_UNSEEN.search(command))
         or _stops_koloni(command)
         or any(map(_leads_out, words))
@@ -6213,7 +6195,7 @@ def _filters(stage: str) -> bool:
     return program in _FILTERS or program.startswith("format-")
 
 
-def runs_another(command: str) -> str:
+def runs_another(command: str, blind: bool = False) -> str:
     """Why a command runs what cannot be looked at here: a part of it hands its rest to a shell or a
     word that runs another command (`cmd /c`, `bash -c`, `env`, `sudo`, `timeout 60`, `VAR=1 cmd`),
     or a pipe hands its output to anything but a filter (`_filters`: not `| python`, `| iex`,
@@ -6222,15 +6204,20 @@ def runs_another(command: str) -> str:
     tests so (`python -m unittest 2>&1 | Select-Object -Last 20`). A shell handed a script stays a
     shell (`pwsh -c "git push" origin`: pwsh joins every word after `-c` into its script, so what
     runs is not what the quotes show).
-    shortcut: a `|` in quotes (`Select-String "a|b"`) splits the pipe there, so such a line asks;
-    split outside quotes if that is met at night.
+    A `|`, `;` or line's end in quotes - in sh's reading and PowerShell's both, a here-string's body
+    too - is text, no stage (`quoting.hidden`: `git log --format="%an | %cn"`); a line those
+    readings do not follow is split blind to quotes, as before - and so is every line of `blind`'s
+    (agy's: shortcut: its shell is not measured and its hook runs through `cmd /c`, where `'` is no
+    quote; read quotes once measured).
     shortcut: `reg add` is in no rule (`taskkill` is a stop by name, `py -m pip` an install), and a
     name renamed and run outside a pipe (`Set-Alias` splicing) is not seen; add them when met."""
     renames = bool(_RENAMES.search(command))
     if _CALLED.search(_JOINED.sub(" ", command)):
         return ANOTHER
-    for part in _CHAIN.split(_JOINED.sub(" ", command)):
-        first, *stages = part.split("|")
+    joined = _JOINED.sub(" ", command)
+    for part in _CHAIN.split(joined if blind or renames else hidden(joined)):  # (as before)
+        first, *stages = map(shown, part.split("|"))
+        part = shown(part)  # (its blocks read blind to quotes: `(cmd /c x)`, as before)
         if (
             is_wrapped(first)
             or _in_a_shell(first)

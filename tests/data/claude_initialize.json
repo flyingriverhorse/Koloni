@@ -1,0 +1,127 @@
+{
+ "about": "Claude Code 2.1.341's answer to the `initialize` control request (measured 10 Dec 2026 by scripts/measure_cli_models.py, signed in: 16 models), the `response` of its control_response, trimmed to seven models; the account is made up. `tests/fake_claude_native_cli.py` answers with `answer` where its plan names it.",
+ "answer": {
+  "commands": [],
+  "agents": [],
+  "output_style": "default",
+  "account": {
+   "apiProvider": "firstParty",
+   "email": "someone@example.com",
+   "organization": "Example Org",
+   "subscriptionType": "max"
+  },
+  "models": [
+   {
+    "value": "default",
+    "resolvedModel": "claude-opus-5-5",
+    "displayName": "Default (recommended)",
+    "description": "Opus 5.5 · Best for everyday, complex tasks",
+    "supportsEffort": true,
+    "supportedEffortLevels": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "supportsAdaptiveThinking": true,
+    "supportsAutoMode": true,
+    "supportsFastMode": true
+   },
+   {
+    "value": "opus",
+    "resolvedModel": "claude-opus-5-5",
+    "displayName": "Opus 5.5",
+    "description": "For complex work and everyday tasks",
+    "supportsEffort": true,
+    "supportedEffortLevels": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "supportsAdaptiveThinking": true,
+    "supportsAutoMode": true,
+    "supportsFastMode": true
+   },
+   {
+    "value": "sonnet",
+    "resolvedModel": "claude-sonnet-5-5",
+    "displayName": "Sonnet 5.5",
+    "description": "Most efficient for simpler tasks",
+    "supportsEffort": true,
+    "supportedEffortLevels": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "supportsAdaptiveThinking": true,
+    "supportsAutoMode": true
+   },
+   {
+    "value": "haiku",
+    "resolvedModel": "claude-haiku-5-5",
+    "displayName": "Haiku 5.5",
+    "description": "Fastest for quick answers",
+    "supportsEffort": true,
+    "supportedEffortLevels": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "supportsAdaptiveThinking": true,
+    "supportsAutoMode": true
+   },
+   {
+    "value": "claude-haiku-4-5-20251001",
+    "resolvedModel": "claude-haiku-4-5-20251001",
+    "displayName": "Haiku 4.5",
+    "description": "Fastest for quick answers",
+    "overflow": true,
+    "supportsThinkingOff": true
+   },
+   {
+    "value": "claude-opus-4-6",
+    "resolvedModel": "claude-opus-4-6",
+    "displayName": "Opus 4.6",
+    "description": "Best for everyday, complex tasks",
+    "overflow": true,
+    "supportsEffort": true,
+    "supportedEffortLevels": [
+     "low",
+     "medium",
+     "high",
+     "max"
+    ],
+    "supportsAdaptiveThinking": true,
+    "supportsAutoMode": true
+   },
+   {
+    "value": "claude-mythos-5-2",
+    "resolvedModel": "claude-mythos-5-2",
+    "displayName": "Mythos 5.2",
+    "description": "",
+    "overflow": true,
+    "supportsEffort": true,
+    "supportedEffortLevels": [
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "supportsAdaptiveThinking": true,
+    "supportsAutoMode": true
+   }
+  ],
+  "pid": 4242,
+  "claude_code_version": "2.1.341",
+  "current_permission_mode": "default",
+  "hooks_applied": true
+ }
+}

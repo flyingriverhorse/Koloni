@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import object_session
 
-from app import memory
 from app.agent.cards import _answer, lead_pick
 from app.agent.ctx import Ctx
 from app.agent.words import (
@@ -40,7 +39,7 @@ from app.db.settings_models import app_settings
 from app.llm import raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import ask_once, mode_of
-from app.memory import earlier
+from app.memory import earlier, preference_words
 from app.nights import away, parked
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.team import quoted
@@ -535,7 +534,10 @@ class QuestionsMixin:
             saved = "".join(
                 LEAD_SAVED.format(what=what, text=quoted(raw.hidden(words)))
                 for what, words in (
-                    ("Their preferences", memory.preferences(session)),
+                    (
+                        "Their preferences",
+                        preference_words.confirmed(session),
+                    ),  # (none added alone)
                     ("This project's rules", rules),
                 )
                 if words

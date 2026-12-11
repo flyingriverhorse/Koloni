@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from app.agent import asks_open
 from app.agent.cards import _glob_could_take, _shared
-from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
+from app.agent.ctx import UNSEEN_SUB, Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.merge import _planned_edit
 from app.agent.words import (
     ANSWER_PREFIX,
@@ -275,6 +275,9 @@ class ApprovalsMixin:
             await asyncio.sleep(0.05)
         if use_id not in watch.announced:
             return {"behavior": "deny", "message": "KOLONİ knows of no such tool use"}
+        # Read again (what announced it says which sub-agent's it is); one the CLI's hook says is a
+        # sub-agent's (`agent_type`) is one where KOLONİ knows none - a Skill's: fails closed.
+        under = watch.under(use_id) or (UNSEEN_SUB if kind else None)
         # While its own question waits for the user, a CLI's own tools only read (`asks_open`).
         if tool not in asks_open.CLI_READS and asks_open.waits(self, ctx):
             return deny(asks_open.STILL_OPEN, fixed=True)
@@ -589,6 +592,7 @@ class ApprovalsMixin:
             (night, judged),
             exempt=bool(before or free or always) or "run_command" not in ctx.tools,
             known=at is not None and not claimed,
+            spends=under is None,  # (the Lead's allowance is the Lead's: never its sub-agent's)
         )
         reason = before or night
         if not reason and given.get("urls") and level != "full_auto":

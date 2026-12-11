@@ -1930,8 +1930,7 @@ class CodexNativeClient(CliStepClient):
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
                 await on_text(("\n\n" if spoke or commentary else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
-            while waited and outlived() and not server.ended:
-                await asyncio.sleep(0.1)
+            await server.let_go_done(waited)  # (nothing in line cut by the server closing)
             result = await self._turn_outcome(
                 broke, server, unasked, usage, failure, complaint, process
             )
@@ -2995,7 +2994,7 @@ class ClaudeNativeClient(CodexNativeClient):
         writing = asyncio.Lock()
         ours = {PREFIX + name for name in self._offered}  # KOLONİ's tools it was given
         asked: set[str] = set()  # the tool uses KOLONİ was asked about
-        roles_of: dict[str, str] = {}  # tool uses of a role run inside it -> its name
+        roles_of: dict[str, str] = {}  # tool uses inside a sub-agent of its -> its kind
         # Its tools at work, and its requests KOLONİ is answering: none of it is silence.
         busy: set[str] = set()
         translate = self._translator()
@@ -3438,16 +3437,16 @@ class ClaudeNativeClient(CodexNativeClient):
             # is asked about every one - KOLONİ's too, which would be its Lead's.
             kind = str(given.get("agent_type") or "")
             use_id = str(given.get("tool_use_id") or request.get("tool_use_id") or "")
-            if kind.startswith(INSIDE):
+            if kind:  # (any sub-agent's: a role's is held to its tools, none spends an Allow)
                 roles_of[use_id] = kind
-            elif kind and tool in ours:
+            if not kind.startswith(INSIDE) and tool in ours:  # (the Lead's own too: id "")
                 await call_tool(
                     USED_INSIDE,
                     json.dumps(
                         {
                             "tool": tool.removeprefix(PREFIX),
                             "input": given.get("tool_input"),
-                            "id": use_id,
+                            "id": use_id if kind else "",
                         }
                     ),
                 )
@@ -3470,7 +3469,7 @@ class ClaudeNativeClient(CodexNativeClient):
             asked.add(use_id)
             if use_id:  # (only it writes here: no model can make such a request up)
                 await on_item("announced", {"id": use_id})
-            if use_id not in roles_of and only_given(
+            if not roles_of.get(use_id, "").startswith(INSIDE) and only_given(
                 str(tool), _dict(request.get("input")), ours_skills, plugin
             ):
                 reply = {"behavior": "allow", "updatedInput": request.get("input")}
@@ -5199,7 +5198,7 @@ class CopilotNativeClient(CodexNativeClient):
                                 "tools": ["*"],
                             }
                         },
-                        **({"model": self._model} if self._model else {}),
+                        **({"model": self._session.sent} if self._model else {}),
                         # Only the tools KOLONİ judges: its own, and KOLONİ's by the names
                         # Copilot gives an MCP server's tools (`CopilotSessionClient`). Read-only:
                         # of its own only view - no shell, no edit (`_approve` refuses
@@ -5391,7 +5390,9 @@ class CopilotNativeClient(CodexNativeClient):
             # choose ...' - is the routing's, not the model's (its row stays on: `_refused`).
             tier = re.search(r'Auto preference "[^"]+" is disabled: ([^;]+)', unasked)
             if tier:
-                routing = (self._session._routing or "its routing").capitalize()
+                routing = self._session._routing or "its routing"
+                # (Fusion's Standard sent as Auto's own balance is Standard on its row.)
+                routing = ("standard" if routing == "auto-balance" else routing).capitalize()
                 raise OwnStop(
                     f"Copilot refused {self._model} at {routing} ({tier[1].strip().rstrip('.')}): "
                     "pick another routing for it on the Models page or in the chat's model panel"

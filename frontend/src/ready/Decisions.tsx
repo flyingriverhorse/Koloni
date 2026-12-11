@@ -256,8 +256,100 @@ function Row({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: str
           )}
         </span>
         {row.why && <q className="muted decision-why">{row.why}</q>}
+        {row.kind === 'not_done' ? <NotDone row={row} onDone={onDone} /> : row.lines && <Lines lines={row.lines} />}
         <RowActions row={row} onOpenChat={onOpenChat} onDone={onDone} />
       </div>
+    </li>
+  )
+}
+
+/** A turn's commands run as with Full auto's judge off (`kind` "unasked"): its count, and each line on unfold. */
+function Lines({ lines }: { lines: NonNullable<Decision['lines']> }) {
+  return (
+    <details className="decision-lines">
+      <summary>{lines.length === 1 ? 'The command' : `The ${lines.length} commands`}</summary>
+      <ul>
+        {lines.map(line => (
+          <li key={line.id}>
+            <code>{line.command}</code>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+/** A turn's "Not done this turn" (0.1.13): what the judge refused and the reads not read, each with why. Nothing runs
+ *  from here: Allow and go on opens one turn of the chat in which the agent may do each allowed call once; Leave lets it
+ *  be. Your own words in the chat work too. */
+function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
+  const { busy, error, ask } = useAsk()
+  // (the ids the server gave, shown or not - an "all" names exactly these)
+  const open = row.open_ids ?? []
+  const allowable = row.allow_ids ?? []
+  const say = (allow: string[], leave: string[]) =>
+    void ask(() => api.post(`/decisions/not-done/${recordOf(row)}`, { allow, leave })).then(fine =>
+      onDone(fine && allow.length ? 'A new turn of its chat started' : undefined),
+    )
+  return (
+    <div className="decision-lines">
+      <ul aria-label="Not done this turn">
+        {(row.lines ?? []).map(line => (
+          <NotDoneLine key={line.id} line={line} busy={busy} say={say} />
+        ))}
+      </ul>
+      {!!row.more_lines && <p className="muted">and {row.more_lines} more</p>}
+      {open.length > 1 && (
+        <p className="decision-actions">
+          {allowable.length > 0 && (
+            <button type="button" className="btn btn-small" disabled={busy} onClick={() => say(allowable, [])}>
+              Allow all {allowable.length} and go on
+            </button>
+          )}
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([], open)}>
+            Leave all {open.length}
+          </button>
+        </p>
+      )}
+      {open.length > 0 && <p className="muted memory-hint">or tell the Orchestrator what you want done</p>}
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  )
+}
+
+type Line = NonNullable<Decision['lines']>[number]
+/** Your word on a line, told apart: allowed - and done once its call was made in the turn it opened - or left. */
+const SAID: Record<NonNullable<Line['said']>, string> = { allowed: 'allowed', done: 'allowed · done', left: 'left' }
+
+/** A line of "Not done this turn": the command or the read, why it was not done, and what you can say on it. */
+function NotDoneLine({ line, busy, say }: { line: Line; busy: boolean; say: (a: string[], l: string[]) => void }) {
+  return (
+    <li>
+      {line.kind === 'read' ? 'Read ' : 'Run '}
+      <code>{line.command}</code>
+      {line.why && <q className="muted decision-why">{line.why}</q>}
+      {line.instead_of && <span className="muted decided-note"> (asked {line.instead_of})</span>}
+      {line.seen ? (
+        <span className="muted decided-note"> {SAID[line.said ?? 'left']}</span>
+      ) : (
+        <>
+          {' '}
+          {line.why_not ? (
+            <span className="muted decided-note">{line.why_not}</span>
+          ) : (
+            <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([line.id], [])}>
+              Allow and go on
+            </button>
+          )}
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([], [line.id])}>
+            Leave
+          </button>
+        </>
+      )}
     </li>
   )
 }
@@ -280,9 +372,15 @@ async function okOnly(row: Decision): Promise<void> {
   const id = recordOf(row)
   if (row.kind === 'task') return s.seenTask(id)
   if (row.kind === 'noted') return void (await api.post(`/decisions/${id}/ok`))
-  if (row.kind === 'command') return here(row) ? s.commandSeen(id) : void (await api.post(`/commands/${id}/seen`))
+  if (row.kind === 'command') return commandOk(row, id)
+  // (a turn's commands run as with the judge off: one OK, each of them seen)
+  if (row.kind === 'unasked') return void (await Promise.all((row.lines ?? []).map(line => commandOk(row, line.id))))
   return here(row) ? s.decidedOk(id) : void (await api.post(`/questions/${id}/ok`))
 }
+
+/** Your OK on a command: the open chat's store is told at once. */
+const commandOk = async (row: Decision, id: string) =>
+  here(row) ? useApp.getState().commandSeen(id) : void (await api.post(`/commands/${id}/seen`))
 
 /** Your Change: another answer, to the agent that asked while it works; a To-do choice the other way - only in the state
  *  its row showed (`expect`): one moved on since is refused, never an agent's change dropped or applied by it. */
@@ -352,7 +450,7 @@ function RowActions({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (
   return (
     <div className="decision-actions">
       <RowLink row={row} onOpenChat={onOpenChat} />
-      {row.seen === false && (
+      {row.seen === false && row.kind !== 'not_done' && (
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => act(() => ok(row))}>
           OK
         </button>

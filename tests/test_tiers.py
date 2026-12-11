@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.db.models import Agent, OwnRequest, Provider, Role
 from app.llm.model_client import ModelUnavailable
 from app.teams.roles import seed_builtin_roles
+from tests.fakes import PREFERENCE_ONLY
 from tests.test_board_scenarios import go, talk
 from tests.test_chat_flow import text
 from tests.test_max_agents import cancel, queued
@@ -15,7 +16,7 @@ from tests.test_tier_scenarios import ORIGIN, WHY, role_tier, spawn, tiered
 
 # The model a lead's "how hard is this message" went to, as a lead shows it (`AskedModel`: no
 # quote - that is suggest_preference's).
-ASKED = {"provider_name": "Fast", "model_id": "quick", "quote": None}
+ASKED = {"provider_name": "Fast", "model_id": "quick", **PREFERENCE_ONLY}
 
 
 def table(client, cid=None):

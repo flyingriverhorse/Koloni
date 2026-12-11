@@ -44,6 +44,11 @@ MISSING_NONE = " The Judge found nothing missing in the work kept."
 MISSING_HELD = " The Judge's note on what the work kept misses is held back: it reads like orders."
 
 
+def readings_said(readings: list[float]) -> str:
+    """The Judge's readings of one work as KOLONİ says them, in the order read: "92 · 86"."""
+    return " · ".join(f"{one:g}" for one in readings)
+
+
 def table(
     scores: dict[str, float | None],
     why: dict[str, str | None],
@@ -51,6 +56,7 @@ def table(
     evidence: dict[str, candidates.Evidence | None] | None = None,
     by: dict[str, str | None] | None = None,
     first: list[str] | None = None,
+    readings: dict[str, list[float] | None] | None = None,
 ) -> str:
     """The candidates' scores as a card says them, best first - `first`'s names before them, in
     that order (a card with no pick: as its buttons, `candidates.listed`).
@@ -58,7 +64,9 @@ def table(
     candidate has no score. With `models`, each name is followed by its model: "Coder 2
     (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
     2: 85 - tests passed: 4; 1 file, +3 −0". `by`: a score's source where it is the Judge's
-    (`recipe_run.JUDGE`), said after it: "Coder 2: 85 by the Judge"."""
+    (`recipe_run.JUDGE`), said after it: "Coder 2: 85 by the Judge". `readings`: where the Judge's
+    readings of one differ, both in the order read, as the canvas shows them (Q7, F605: "92" beside
+    "it scored them level" was one reading's): "Coder 2: 92 · 86 by the Judge"."""
 
     def shown(name: str) -> str:
         return f"{name} ({model})" if models and (model := models.get(name)) else name
@@ -70,8 +78,12 @@ def table(
     def whose(name: str) -> str:
         return BY_JUDGE if (by or {}).get(name) == recipe_run.JUDGE else ""
 
+    def number(name: str, score: float) -> str:
+        read = (readings or {}).get(name) or []
+        return readings_said(read) if len(set(read)) > 1 else f"{score:g}"
+
     return " · ".join(
-        f"{shown(name)}: {score:g}{whose(name)}{told(name)}"
+        f"{shown(name)}: {number(name, score)}{whose(name)}{told(name)}"
         if (score := scores[name]) is not None
         else f"{shown(name)}: no score ({why.get(name) or 'none'}){told(name)}"
         for name in [*(first or []), *(one for one in best(scores) if one not in (first or []))]

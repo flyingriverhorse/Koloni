@@ -53,7 +53,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 ## How it works
 
 1. **Add a provider** on the Models page: a CLI you are signed in to, your llama.cpp server, or an
-   API key. Each role can run on a different one; a role on Copilot can take `auto` or `fusion`.
+   API key. Each role can run on a different one; a role on Copilot can take `fusion`.
 2. **Open a folder** and write what you want, at one of three levels: **Ask before changes**,
    **Auto-edit files** or **Full auto**. **Plan first** adds a plan to approve before anything moves.
 3. **The Orchestrator works or delegates.** 32 built-in roles (Coder, Reviewer, Tester, Researcher,
@@ -98,9 +98,12 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   your feature branch, and a force push of it where its model was measured for it); below Full auto a delete asks too, unless you let
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
-  project and git work thrown away too - and puts one it finds risky on a card - or, with **Refuse and go
-  on**, refuses it and the agent goes on another way; in a chat you watch it also decides a plain read
-  outside the project - your programs' data too, where a login store or a key stays a card -, each one it lets through listed under Decided for you; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
+  project and git work thrown away too - and refuses one it finds risky, the agent going on another way
+  (**Refuse and go on**, a new KOLONİ's default) - or, with **Ask me**, puts it on a card; in a chat you
+  watch it also decides a plain read outside the project - your programs' data too, where a login store
+  stays a card -: one it lets through is listed under Decided for you, one it does not is not read, and
+  the turn's **Not done this turn** lets you allow it once after the turn; where no judge's provider has
+  room, the commands it would look at run as with it off, listed once; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent in its own copy; a command that reaches another agent's copy,
   your linked `node_modules` or `.venv`, or stops programs by name asks at every level.
@@ -108,8 +111,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Knowledge and memory**: experts learn from docs, a public GitHub repository or a folder on
   this machine (code kept as text, a free symbol map, answers with file:line); notes agents keep
   and you approve - one Memory page, with what the project knows and its sources, and one tool,
-  Recall, that looks in both; the Orchestrator keeps a rule you state for your preferences, from your own
-  words only. [Memory](docs/memory.md) · [Sources](docs/knowledge.md)
+  Recall, that looks in both; the Orchestrator keeps a wish you state, from your own words only - for
+  every project in your preferences, for this project in its rules on your click. [Memory](docs/memory.md) · [Sources](docs/knowledge.md)
 - **Work**: one page of two tabs - **Ready for you**, what was done (the last ☾ Away's report), one list
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
   Settings pages say how each thing stands in the same honeycomb cells. [Ready for you](docs/use/ready.md)
@@ -143,10 +146,13 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 |---|---|---|
 | Claude Code | session (KOLONİ's tools over MCP) or native (experimental; goes on in its session on its own sign-in) | `claude auth login` |
 | Codex | session (KOLONİ's tools over MCP) or native (experimental; goes on in its thread on its own sign-in) | `codex login` |
-| GitHub Copilot CLI | session or native (experimental; goes on in its session; asks before its tools; from 1.0.114 on through KOLONİ's own hook); `auto` and `fusion` pick the model, with a routing; on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
+| GitHub Copilot CLI | session or native (experimental; goes on in its session; asks before its tools; from 1.0.114 on through KOLONİ's own hook); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
 | agy (experimental) | reads (its default) or native | agy's own sign-in |
 | llama.cpp `llama-server` | OpenAI-compatible, started with `--jinja`; the Server tab starts and stops it | — |
 | Anthropic API, any OpenAI-compatible API | per token | your key |
+
+Codex and Claude Code list their own models: each row says whether it is usable now, and an alias says
+the model it runs today (`opus → claude-opus-5-5`).
 
 KOLONİ never signs in for you; CLI use counts against your plan with that vendor. Which CLI can do
 what, measured: [CLIs](docs/reference/cli.md).

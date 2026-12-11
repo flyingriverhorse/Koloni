@@ -300,7 +300,8 @@ again.
 ### What a pass counts
 
 Where KOLONİ reads a count from the runner's summary (pytest, jest, vitest, go, cargo, dotnet,
-Maven, Gradle, RSpec, PHPUnit), the line gives it. It reads the count the runner prints - it does
+Maven, Gradle, RSpec, PHPUnit, Node's own `node --test`), the line gives it; `deno test` is read as
+a test run, judged by its exit code. It reads the count the runner prints - it does
 not verify it -, from the last 4,000 characters of the output (cargo's and go's from all of it): a
 summary further up, with a coverage table printed after it, reads as no count. Any other runner is
 judged by its exit code alone, and the line says so: "Tests passed (by exit code, no count)".
@@ -360,9 +361,9 @@ KOLONİ's test run is asked about as the Orchestrator's own command would be:
   auto's judge](permissions.md#full-autos-judge) first, as an agent's own command does, unless it is
   ordinary work (`python -m pytest -q`, `npm test`, `cargo test` and the like, with nothing an agent
   wrote in what it runs): the same question, the same switch, the same answer kept for the turn. Fine,
-  it runs; risky, it does what Settings says for a risky command - **Ask me** (the default since
-  0.1.11): its card, which shows the sentence; **Refuse and go on**: not run, and the section says the
-  judge refused it, never the judge's own sentence. Where no judge model can answer, or its answer
+  it runs; risky, it does what Settings says for a risky command - **Refuse and go on** (a new
+  KOLONİ's default since 0.1.13): not run, and the section says the judge refused it, never the judge's
+  own sentence; **Ask me**: its card, which shows the sentence. Where no judge model can answer, or its answer
   cannot be read, its card. Your own command and approved CI lines are not judged.
 - While you're away - a job of **Away** while its night runs, or the chat you went away from -
   KOLONİ runs the project's tests itself, with no card of your level, as at **Full auto**: your own
@@ -553,12 +554,28 @@ adds a test beside a change of the code, the new test runs alone on the old code
 that keeps the new test). It must fail there: "The new test fails on the old code ✓"; one that
 passes there too is said - "The new test passes on the old code too: it may not catch the bug".
 
-In a recipe, the **Reproduce it** step must leave a test run of its own that failed - of a test
-file it wrote, where it wrote one: a test of that file named failing (by its file, or, where the
-runner names none - jest, go - by its name in that file). A run that failed because the file did
-not even load (a syntax error, collecting) shows no bug. One that did not is held, and the recipe stops at Ready for
-you: "Reproduce did not show a failing test: none of the tests it wrote failed (…)", or "… no test
-run of its own on record failed".
+In a recipe, a failing test run of the **Reproduce it** step shows the bug only if the copy's test
+files are, at the step's end, exactly as they were when that run ended. "The copy's test files" are
+the files the step's copy holds differently from the project - changed, new or deleted - that a
+test runner would take for tests by name or place (`test_x.py`, `x_test.go`, `x.test.ts`, anything
+under a `tests/` folder - `tests/data/expected.json` too - but `conftest.py`); whoever changed one, with a tool or
+through the shell, it counts: a test rewritten after the failing run, one restored to an older
+text, or a new test file added shows no bug, with or without a passing run after it, while a fix
+in the code beside an untouched test does. No test name in the run's output is needed, so any
+runner counts; a run its runner said ran no test (`no tests ran`) is none. What a test reads from
+outside such files - any `conftest.py`, an expected-output file outside a test folder - is not
+watched: the ready Bugfix's Checks review is what sees those. A step without such a run is held, and a card asks
+before the next step: "Reproduce did not show a failing test: its test files changed after its
+failing run (tests/test_login.py)" - the files that changed since that run, by name -, "… no test run of
+its own on record failed", or, where KOLONİ kept no record of the test files at that run, "… KOLONİ kept
+no record of its test files when its test run failed" - **Go on**, **Ask for changes**
+or **Stop**. At Full auto, and while you are away (**When you're away**: the Orchestrator answers), the
+Orchestrator answers it for you (Go on or Ask for changes, on record); Stop stays yours. After Go
+on, Ready for you says it again ("Not checked: …"), and its Take in stays yours: Full auto does not
+take the work in by itself. The rule holds for a step's agent on an API model, on a CLI run as a
+session (KOLONİ's tools its only tools - the default for Claude Code, Codex and Copilot) and on
+Claude Code working natively; one on Codex, Copilot or agy working natively with tools of its own
+is not held to it - its step goes on to the next.
 
 ## A stronger model
 
@@ -688,8 +705,7 @@ own check ran nothing still waits on its Ready for you card, as before - never t
 A Reviewer's hold at the end of the Fix rounds is not handed to a stronger model yet: the user
 decides (Fix it). Work in a copy - a recipe's, before Ready for you - that a look still holds is
 not taken in by itself either, at any level: no Ready for you card, not even at Auto-edit, and
-not at Full auto; the section says "Not taken in: on hold - a look's findings still stand after
-its fix rounds", with **Take in anyway** and **Fix it**. So is work in a copy whose check by kind
+not at Full auto; the section says "Not taken in: on hold - a look of KOLONİ's still holds it: its findings after its fix rounds, or no verdict line", with **Take in anyway** and **Fix it**. So is work in a copy whose check by kind
 of work (a page, a document, a config file, a script) still fails after its fix rounds: "Not taken
 in: KOLONİ's checks of what it wrote still fail after its fix rounds". A later pass of the
 same turn never lets that one go - it may not check the kind again (not judged, not run, out of
@@ -1025,17 +1041,31 @@ also what does not fit in the diff the Reviewer is shown.
   the section says "Still on hold after round 1: not settled by the last look - you decide (Fix
   it)" ("nothing changed" where KOLONİ checked again and found no change).
 - A HOLD is a hold: one that marks no finding blocking, or writes its findings as prose, goes
-  back with its own words as the finding. The verdict is a line of its own (not one quoted, in a
-  code block - ``` or ~~~ - or indented as code): `Verdict: MERGE`, `Final verdict: HOLD`, `1. Verdict: HOLD`, a `## Verdict`
-  heading or `Verdict:` with the word on the next line. Its first verdict word decides: HOLD,
-  REQUEST CHANGES, REJECT and BLOCK hold, unless a "not" or "no" stands just before it ("MERGE -
-  no reason to hold this back", "I'd not block: MERGE" merge); a MERGE negated or said not to be
-  ("do not MERGE", "MERGE is not possible yet", "MERGE? No - HOLD", "not ready to merge",
-  "MERGE is unsafe", "MERGE - blocked", "MERGE (blocked)") holds, and so does a MERGE on a condition ("MERGE once the SQL injection is
-  fixed", "MERGE only after the fix"); NEEDS CHANGES and FAIL hold, APPROVE and LGTM merge. A negation reaches no
-  further than a comma, a full stop or a dash: "No. HOLD until the test is fixed" holds. A
-  "Previous verdict" line is not this look's. Any HOLD wins; a report with no verdict is "Review
-  gave no verdict: not counted".
+  back with its own words as the finding.
+- **The verdict line** (since 0.1.13) is read exactly, never guessed from the Reviewer's prose -
+  the live try's Tester's too. It
+  is a line of the report's own - not one quoted (`>`), in a code block (``` or ~~~), indented as
+  code or a diff line (`+Verdict: MERGE` from a README in the change is not the Reviewer's) - that
+  says `Verdict`, then `:`, `-`, `–` or `—`, then MERGE or HOLD and at most a full stop, in any letter
+  case. Bold, a heading, a list dash or a number around it are fine: `**Verdict:** HOLD`,
+  `## Verdict: HOLD`, `- Verdict — merge.`, `1. Verdict: MERGE`. Anything else is no verdict:
+  "Verdict: MERGE once it is fixed", "Verdict: MERGE, with nits", "Final verdict: HOLD",
+  "Karar: MERGE", a `## Verdict` heading with the word on the next line. A line of the report's
+  own that begins as a verdict line but is not one ("Verdict: HOLD until fixed", "Verdict: MERGE or
+  HOLD") makes its verdict unclear, whatever else it says: no verdict. Where the report has
+  several exact verdict lines, any HOLD wins.
+- A blocking finding still decides over the word: a MERGE that marks one blocking holds, and a
+  report with blocking findings and no verdict line holds as they say.
+- **No verdict line (or an unclear one) and no blocking finding is no pass**: the section says
+  "✗ Review gave no verdict line (Reviewer, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do" (the Tester's: "✗ Try gave no
+  verdict line (Tester, …): …"). Nothing is sent back: nothing is named to fix.
+  Where the work is already in the project, it stays there under a red row and red checks, with no
+  **Fix it** of its own: read the report, then tell the Orchestrator what to change, or leave it.
+  Where the work waits in a recipe's copy, it is not taken in by itself: "Not taken in: on hold -
+  …", with **Take in anyway** and **Fix it** (the Tester never tries work in a copy).
+- A job while you're away does not look again: its branch's checks are red, its push waits, and
+  the morning's report lists the row under the job's **Not checked** ("Review gave no verdict line
+  (…): not counted as a pass - …").
 - **Stop this check** ends a look that runs now too: "Review stopped by you - not checked".
 - No look: a small change, **Tests only**, tests that still fail (they are fixed first - not those
   that were failing before this turn: said, not sent back, they hold no look back), a turn
@@ -1264,6 +1294,10 @@ turn ends without it.
   running at 2:00"; one that never got to start says "Tests not run" and why. Until the run
   takes less than that again (for example, when an agent's run of the same command does), later
   such turns say "Tests not run" and why, instead of waiting again.
+- Of a turn's wait for its tests, a run loses only the time it waited for another of KOLONİ's test
+  runs or for work that holds its copy (a review's command, Code style's run) - never KOLONİ's own
+  steps, nor the time a card waited for your answer (since 0.1.13). So a run that had its whole wait
+  and ran past it is not run again in the next turn you watch: that turn says "Tests not run" and why.
 - **Stop** during the turn ends the turn as Stopped. The section says "Tests not finished:
   stopped".
 
@@ -1403,7 +1437,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Review: Security reviewer (`provider · model`) - 1 blocking finding, though its verdict said MERGE | A blocking finding holds the change, whatever its verdict word says. |
 | – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. |
 | – Review gave no findings section: not counted | Its report had no findings section: nothing was sent back. |
-| – Review gave no verdict: not counted (`role`, `provider · model`) | Its report had no verdict line KOLONİ could read: nothing was sent back. |
+| ✗ Review gave no verdict line (`role`, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | Its report had no exact `Verdict: MERGE` / `Verdict: HOLD` line (or an unclear one) and no blocking finding: the change is held for you, nothing was sent back. |
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |
 | – No review: changes made by a command are not recorded | The turn's only change was a command's: there is no diff for a Reviewer to read. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A file git tracks changed while one of KOLONİ's own runs went on - by the run, or by you meanwhile. **Put back** (your click) restores each still as the run left it. |
@@ -1429,7 +1463,8 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Tried `line`: exit 2 · Tried `line`: it did not end in 30 s | Its `--help` failed or ran on: sent back as a fix round. |
 | ✓ Tried: Tester (`provider · model`) on `address` - MERGE, no findings · ✗ … - HOLD, 2 findings, 1 blocking | The Tester went through the change on the chat's preview; a blocking finding goes back as a fix round. |
 | – Not tried: `why` | No live try: the tests still fail, nobody watches the turn, the tool does not answer `--help` or has an unusual name, no preview can run, the work waits in a working copy, KOLONİ's own runs fill the machine, or the Tester has no browser tools. |
-| – Try gave no verdict: not counted (Tester, `provider · model`) | The Tester's report had no verdict line: nothing was sent back. |
+| ✗ Try gave no verdict line (Tester, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | The Tester's report had no exact verdict line (or an unclear one) and no blocking finding: no pass, held for you, nothing was sent back. |
+| – Try gave no findings section: not counted (Tester, `provider · model`) | The Tester said MERGE with no findings section: nothing was sent back. |
 | – Not checked: `kinds` - the turn ended before KOLONİ's check / Not checked on the last change: `kinds` | The turn ended before these checks, or changed such a file after them. |
 | – Coverage: 72% of the changed lines are run by tests (`tool`) | Of the turn's changed lines a test could run, the share the whole suite ran, by the project's own coverage tool. |
 | – Coverage: not measured (`why`) | The flags failed (the run went again without them; not tried again till the coverage settings change), or no report was written or it could not be read. |
@@ -1447,12 +1482,12 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Not a pass: a fix round put `file` back as it was before your request - you decide | A fix round undid a file of the change you asked for: no round or stronger tier after it. KOLONİ takes nothing back by itself - the round's change has its own Undo. Work in a copy of its own adds ", and the work stays out of the project". Under the answer it reads "After the answer above: Not a pass: …". |
 | – Not checked for an undo of your request: `why` | KOLONİ's look for a fix round that undid your change could not be made. It is said, never taken for a pass. |
 | ✗ Not a pass: `model` changed a test without leave (`files`) | Its diagnosis was not test-wrong, yet it changed or deleted a test - or what says which tests run: a `conftest.py`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`, `package.json`, a Vitest, Vite, Jest, Karma, Mocha or Playwright config: the tests passing then is no pass, and the work stays as failing. **Fix it** asks for the fix, saying why in KOLONİ's own words (never the file names or output a model chose). `pytest.toml` and `.pytest.ini` count, and a Vitest workspace. |
-| ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE: the work stays as failing. |
-| ✗ Not a pass: the Reviewer did not read `model`'s test change (`why`) | Its test-wrong change needs a fresh MERGE from the Reviewer; the Reviewer could not look, gave no verdict, or the turn's token limit was reached: the work stays as failing. |
+| ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE - a HOLD, a blocking finding, or no verdict line: the work stays as failing. |
+| ✗ Not a pass: the Reviewer did not read `model`'s test change (`why`) | Its test-wrong change needs a fresh MERGE from the Reviewer; the Reviewer could not look, or the turn's token limit was reached: the work stays as failing. |
 | – Started over in a fresh copy: `why` | The stronger model said approach-wrong: the copy's changes were dropped and the work began again from the start state. |
 | – Strongest skipped: over its limit | That tier's provider is past its limit of spend: it is not handed the fix. |
 | ✗ Not taken in: 2 tests still fail after rounds by `A` and `B` | The work stays in its copy, with the stronger model's question: **Take in anyway** or **Fix it** with your answer. |
-| ✗ Not taken in: on hold - a look's findings still stand after its fix rounds | Work in a copy (a recipe's) that the Reviewer or Security reviewer still holds stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
+| ✗ Not taken in: on hold - a look of KOLONİ's still holds it: its findings after its fix rounds, or no verdict line | Work in a copy (a recipe's) that the Reviewer or Security reviewer still holds - or whose look gave no verdict line - stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
 | ✗ Not taken in: KOLONİ's checks of what it wrote still fail after its fix rounds | Work in a copy (a recipe's, an Away job's, a branch turn's) whose page, document, config file or script still fails its check by kind of work stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
 | Taken in anyway. | You took the held work in as it was: said under the lines, not as a line of its own. **Fix it** now asks for the fix as for work in the project, where a line still fails; a turn that changes nothing after it says the work still fails. |
 | ✗ Still failing after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; the stronger models' rounds did not make it pass. |

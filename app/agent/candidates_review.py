@@ -124,7 +124,7 @@ ASK = (
     "{instructions} Read the files you need; change nothing. With run_command you may run only a "
     "command that only reads, or the project's approved test command exactly as set. Report "
     "concrete problems with file and line. End with a line `Verdict: MERGE` (it may go on as it "
-    "is) or `Verdict: HOLD` (it must change first), then your findings. "
+    "is) or `Verdict: HOLD` (it must change first), alone on its line, then your findings. "
     + FINDINGS_PROMPT.format(roles=review_mixin.FIXER)
     + " "
     + BEFORE_THE_WORK
@@ -255,8 +255,13 @@ def after(
     """The pick's card (`candidates_pick.card`) as the Reviewer leaves it: its one option
     `JUDGE_DUE` while a look at the provisional first is due (`now`, then built again); both
     held at Full auto with an Evolve round left, the next round (None: `_go_round`); else the
-    card, with what the Reviewer said of each it looked at, or why not, and the step's cost."""
-    if made is None or made[1] == [candidates_pick.JUDGE_DUE]:
+    card, with what the Reviewer said of each it looked at, or why not, and the step's cost. No
+    look where no candidate beat the work kept (`candidates_pick.unbeaten`): none of it goes in."""
+    if (
+        made is None
+        or made[1] == [candidates_pick.JUDGE_DUE]
+        or candidates_pick.unbeaten(runner, run_id)
+    ):
         return made
     text, options = made
     first = runner._pick_names.get(run_id, {}).get(options[0]) if options else None

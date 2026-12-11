@@ -121,22 +121,33 @@ _WSL_HOME = re.compile(r"/mnt/[a-z]/users/[^/]+", re.IGNORECASE)
 _ODD = re.compile(r'[{}"\x00-\x1f\x7f]')
 
 
+# What a read is at Full auto in a turn the user watches where the judge does not let it through,
+# by its place's kind (0.1.13): not read, no card - its agent told why (`_outside_judged`). The rest
+# stay the card: a secret's name, KOLONİ's own, a share or a device, another's data.
+UNREAD = frozenset({"plain", "app_data", "too_broad", "key", "odd", "never"})
+
+
 def decide(level: str, action: str, kind: str, word: str | None = None) -> str:
     """The one rule for a path outside the project: "allowed" (a read where the user allowed
     reading), "judge" (ask Full auto's judge, `word` not yet had), "through" (its "fine": read
-    with no card) or "card" (the outside card, as at every level). `level`: the turn's - "ask",
-    "auto_edit", "full_auto" (a turn the user watches at Full auto), "unwatched" (Full auto with
-    nobody watching: a To-do task's turn, a chat they went away from) or "away" (a ☾ Away job's).
+    with no card), "not_read" (no card: not read, its agent told why) or "card" (the outside card,
+    as at every level). `level`: the turn's - "ask", "auto_edit", "full_auto" (a turn the user
+    watches at Full auto), "unwatched" (Full auto with nobody watching: a To-do task's turn, a chat
+    they went away from), "off" (Full auto's judge switched off) or "away" (a ☾ Away job's).
     A read of a plain place, or a file read or a folder listed in the user's own program data
-    (`JUDGED`), at Full auto alone goes to the judge, and only its `word` "fine" lets it through; a
-    change, a run, any other place, level or word - and anything not known here - is the card."""
+    (`JUDGED`), at Full auto alone goes to the judge, and only its `word` "fine" lets it through;
+    there any other word, and a read of an `UNREAD` kind the judge is not asked of, is not read
+    (0.1.13). A change, a run, any other place or level - and anything not known here - is the
+    card."""
     if action in READS and kind == "allowed":
         return "allowed"
-    if level != "full_auto" or action not in JUDGED.get(kind, ()):
+    if level != "full_auto" or action not in READS:
         return "card"
+    if action not in JUDGED.get(kind, ()):
+        return "not_read" if kind in UNREAD else "card"
     if word is None:
         return "judge"
-    return "through" if word == "fine" else "card"
+    return "through" if word == "fine" else "not_read"
 
 
 def outside_secret(rel: str) -> bool:

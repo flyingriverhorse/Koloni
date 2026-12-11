@@ -670,9 +670,7 @@ def asked_for(doing: Doing, said: dict[str, list[str]], known: set[str]) -> str:
 def plainly_asks(lines: list[tuple[str, bool, str]]) -> bool:
     """Whether a message's prose (`_headed`'s lines, headings too) asks plainly: no question, says
     no to nothing, says nothing the user does or will do (`_NOT_ASKED`), takes nothing back
-    (`_RETRACTS`) and sets no condition: the look at the whole message `_decides` makes, and
-    suggest_preference's before it adds a sentence of the user's with no click
-    (`preference_words.adds_alone`)."""
+    (`_RETRACTS`) and sets no condition: the look at the whole message `_decides` makes."""
     said = " ".join(line for line, is_prose, _head in lines if is_prose)
     prose = _plain(said)
     return not (

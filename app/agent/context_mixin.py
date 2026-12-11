@@ -60,7 +60,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
-from app.llm import catalog, models_dev
+from app.llm import catalog, copilot_offers, models_dev
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
@@ -71,6 +71,7 @@ from app.teams.team import asked_how_hard, guide, quoted, would_run
 from app.todo import backlog, stories, topics
 from app.toolbox import browser
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
+from app.toolbox.tools_at_work import KEEP_PROMPT
 from app.workspace import WorkspaceError, attachments, in_scratch, koloni, never
 
 if TYPE_CHECKING:
@@ -407,25 +408,8 @@ ANSWERING_PROMPT = (
     "know; you may read files, and you cannot change anything or call on anyone in this turn."
 )
 
-# Seen live: "Uyumaya gidiyorum. Bu gece şunları bitir: …" - the Orchestrator did the work at once.
-# A message with a phrase that may say the user goes away is followed, for an Orchestrator that
-# has offer_away, by a note of KOLONİ's (a cue, not a reading: whether they go is its to see).
-# Phrases, not words: "config dosyası yokken", "time.sleep", "deploy tonight's build" are work.
-# (`re.IGNORECASE` folds i, ı, I and İ together.)
-AWAY_CUES = re.compile(
-    r"\b(?:ben yokken|uyuyorum|(?:uyumaya|yatmaya) gidiyorum|yatıyorum|sabaha kadar"
-    r"|bu gece (?:şunları|bunları|şunu|bunu)|bu gece\b[^.\n]{0,40}\bbitir"
-    r"|going to (?:bed|sleep)|off to bed|while i(?:['’]?m| am) (?:away|out|gone)|overnight\b"
-    r"|tonight,? (?:please )?(?:do|finish|work))",
-    re.IGNORECASE,
-)
-AWAY_NOTE = (
-    "KOLONİ: this message may say the user is going away (to sleep, out) and lists work "
-    "for meanwhile. If it does, start none of that work and open no agent for it: put "
-    "each piece on the To-do list with add_task, then call offer_away - only their Go "
-    "away starts it."
-)
-# The Orchestrator's standing rule, for words in any language that AWAY_CUES cannot list.
+# The Orchestrator's standing rule, in any language. (Seen live: "Uyumaya gidiyorum. Bu gece şunları
+# bitir: …" - the work done at once. Measured 11 Dec 2026 without a phrase list's nudge: offered.)
 AWAY_PROMPT = (
     "If the user says, in any language or words, that they are going away (to sleep, "
     "out) and gives work for meanwhile, put each piece on the To-do list with add_task, "
@@ -1181,8 +1165,8 @@ class ContextMixin:
         )
         if provider is None:
             raise OwnStop("the provider it ran on is no longer set up")
-        # (Asked for auto, it asks for auto again: not the model Copilot's auto picked, `_ran_on`.)
-        model_name = agent.model_from if agent.model_from in ("auto", "fusion") else agent.model_id
+        # (Asked for auto or fusion, it asks for that again: not the model it picked, `_ran_on`.)
+        model_name = copilot_offers.ran_again(agent.model_from, agent.model_id, provider.models)
         return Ctx(
             run.id,
             run.conversation_id,
@@ -1570,8 +1554,8 @@ class ContextMixin:
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT + (" " + ASKED_IN_WORDS if ctx.depth == 0 else "")
-        if "offer_away" in has:
-            system += "\n\n" + AWAY_PROMPT
+        for name, said in (("offer_away", AWAY_PROMPT), ("suggest_preference", KEEP_PROMPT)):
+            system += f"\n\n{said}" if name in has else ""
         if "message_agent" in ctx.tools:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
@@ -1663,9 +1647,8 @@ class ContextMixin:
         return system
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """Whether After a change is on for this turn (`proof.after_change_of`: Test and
-        review or Tests only) in a project - decided once a turn, so that its agents' words stay
-        the same at every step (the prompt cache's prefix) whatever is switched meanwhile."""
+        """Whether After a change is on for this turn (`proof.after_change_of`: Test and review or
+        Tests only) in a project - decided once a turn, so its agents' words stay the same."""
         said = self._checks_said.get(ctx.run_id)
         if said is None:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -2053,14 +2036,6 @@ class ContextMixin:
                     **({"blocks": row.blocks} if h.replays and row.blocks else {}),
                 }
             )
-        if (
-            row.role == "user"
-            and row.run_id == ctx.run_id
-            and "offer_away" in h.has
-            and AWAY_CUES.search(row.content)
-        ):
-            # (Under its words, as what KOLONİ says of its files is: it stays the last.)
-            messages[-1] = {**messages[-1], "content": f"{messages[-1]['content']}\n\n{AWAY_NOTE}"}
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})
 

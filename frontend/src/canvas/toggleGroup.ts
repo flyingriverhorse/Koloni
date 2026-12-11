@@ -14,8 +14,9 @@ export interface Actions {
   finishTeam?: (teamId: string) => Promise<void>
   /** Show who said what on a talk line, by its id, and only that line (K-canvas-dili). */
   showTalk?: (edgeId: string) => void
-  /** A talk line hovered or focused - its 💬 or the line - marks it and its two cards; null: none. */
-  hoverTalk?: (edgeId: string | null) => void
+  /** A talk line hovered or focused - its 💬 or the line - marks it and its two cards; null: none. `byPointer`: a hover,
+   *  none started by a pan of the canvas's own (`HoverGate`). */
+  hoverTalk?: (edgeId: string | null, byPointer?: boolean) => void
   /** Where each 💬 count sits, none over another (`chipPlaces`). */
   chips?: ChipBoard
   /** K-shared-bagli: light a card and its team's line - or a team's frame and its card - by its node's id. */

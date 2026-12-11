@@ -19,8 +19,10 @@ import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
 import { readyLines, settleChecks } from './checksLoop'
 import { type ChecksData, checksNode } from './checksNode'
+import { evolveSpine, roundsOf } from './evolveSpine'
 import { type JudgeData, judgeNodes } from './judgeNode'
 import { type LookData, lookNodes } from './lookNode'
+import { workForks } from './workForks'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
 
@@ -184,6 +186,10 @@ export interface RoundData extends GroupData {
   said: string
   result: string
   colour: string
+  /** A round of an Evolve (the owner's, 11 Dec): its spine comes into its line (`evolveSpine`), a row's gap over its cards. */
+  evolve?: boolean
+  /** An Evolve's newest round: its line over its cards, where the spine comes in - it folds nothing. */
+  newest?: boolean
 }
 
 /** A job of a night while you were away, and the night's report (slice 106): as the server says them. */
@@ -806,6 +812,11 @@ export function deriveGraph(
     // drawn instead of the spawn lines. A loop back is no work line (its findings are). A helper keeps its spawn line.
     for (const row of frames) workLines(state, run, row, nodes, edges, unspawned)
     judgeNodes(run, frames, nodes, edges)
+    evolveSpine(
+      nodes.filter(n => n.kind === 'team' && n.runId === run.id),
+      nodes,
+      edges,
+    )
     for (const id of lookNodes(state, run, frames, nodes, edges)) inChecks.add(id)
 
     // K-takimlar-arasi: a request between teams is one short line from the asker's frame to the asked lead's; who asked
@@ -1145,7 +1156,7 @@ function workLines(
     active: row.state.status === 'running',
     door: true,
   })
-  workForks(frame, roots, heads, passes, open, edges)
+  workForks(frame, { roots, heads, passes }, open, edges, at => row.state.steps[at]?.rounds != null)
   // Laid out so: its lead, then a column for each step, its passes one under the other; a helper under the agent
   // that opened it. (Its passes not known - a row from before, no recipe - it is laid out as a tree.)
   if (passes.length === 0) return
@@ -1171,29 +1182,38 @@ function workLines(
   ;(nodes.find(n => n.id === frame)!.data as TeamData).columns = columns
 }
 
-/** A frame's work lines: from its door into its first agents, then from each pass on to the next (`open`: whether an agent is at work). */
-function workForks(
-  frame: string,
-  roots: string[],
-  heads: string[],
-  passes: { at: number; agents: string[] }[],
-  open: (id: string) => boolean,
-  edges: GraphEdge[],
+/**
+ * A round's line (`foldRounds`), before its agents in `nodes` and at the head of its `ids`: what it folds - not an Evolve's
+ * newest round's (`newest`), which folds nothing -, by its step's id and its place (`n`).
+ */
+function roundLine(
+  state: ConvState,
+  of: {
+    run: Run
+    frame: string
+    step?: string
+    pass: { agents: string[] }
+    newest: boolean
+    live: boolean
+    evolve: boolean
+  },
+  { ids, n }: { ids: string[]; n: number },
+  drawn: GraphNode[],
+  nodes: GraphNode[],
 ) {
-  const at = (id: string) => `agent:${id}`
-  // From each of `from` to the first of `to`, and from the first of `from` to each of `to`: one fork, one join.
-  const fork = (from: string[], to: string[]) => {
-    for (const [source, target] of [...to.map(t => [from[0], t]), ...from.slice(1).map(s => [s, to[0]])])
-      edges.push({ id: `work:${source}>${target}`, source, target, active: open(target.slice(6)), work: true })
-  }
-  fork([frame], (heads.length ? heads : passes.length ? passes[0].agents : roots).map(at))
-  let before = heads.length ? { at: -1, agents: heads } : null
-  for (const pass of passes) {
-    // (On, and from a round of a loop to itself to its next - K-evrim's candidates; never back, as a review's loop, nor
-    // into a pass off its strip.)
-    if (before && pass.at >= before.at && pass.at >= 0) fork(before.agents.map(at), pass.agents.map(at))
-    before = pass
-  }
+  // By its step's id: what the user opened or folded stays with it, whatever columns are drawn before it.
+  const id = `round:${of.frame}:${of.step}:${n}`
+  if (!of.newest) for (const node of drawn) node.round = id
+  const counted = of.pass.agents.filter(one => ids.includes(`agent:${one}`))
+  const data = roundData(state, counted, drawn, n, of.live)
+  // (Before its agents: what is folded comes after what folds it - `foldGraph`.)
+  const first = nodes.findIndex(node => ids.includes(node.id))
+  const line = { id, kind: 'round' as const, runId: of.run.id, refId: of.run.id, team: of.frame }
+  nodes.splice(first < 0 ? nodes.length : first, 0, {
+    ...line,
+    data: of.evolve ? { ...data, evolve: true, newest: of.newest } : data,
+  })
+  ids.unshift(id)
 }
 
 function foldRounds(
@@ -1208,45 +1228,27 @@ function foldRounds(
   const at = (id: string) => `agent:${id}`
   // The user's (4 Nov): a step that ran more than once - a loop's rounds - shows each earlier round (its pass, and the
   // helpers its agents opened) as one line, its agents under it once opened; the newest in full, its finished agents
-  // chips. A step that ran once is as before. (A loop to itself - K-evrim's candidates - is a pass a round: B-391.)
+  // chips. A step that ran once is as before. (A loop to itself - K-evrim's candidates - is a pass a round: B-391.) An
+  // Evolve's rounds (the owner's, 11 Dec) each have their line, its newest's too - over its cards, folding nothing: where
+  // its spine comes into each round (`evolveSpine`) -, its first round too; its cards side by side.
   for (const column of columns) {
     const ran = passes.filter(pass => pass.agents.some(id => column.ids.includes(at(id))))
-    if (ran.length < 2) continue
-    const all: string[][] = ran.map(() => [])
-    let k = 0
-    for (const id of new Set(column.ids)) {
-      // (An agent in two passes - opened again for its step - is of the newest: one at work is never folded away.)
-      const own = ran.findLastIndex(pass => pass.agents.some(one => at(one) === id))
-      if (own >= 0) k = own
-      all[k].push(id)
-    }
-    const rounds = all.flatMap((ids, n) => (ids.length ? [{ ids, n }] : []))
-    if (rounds.length < 2) continue
-    for (const [i, { ids, n }] of rounds.entries()) {
-      const drawn = nodes.filter(node => ids.includes(node.id))
-      if (i === rounds.length - 1) {
+    const evolve = ran.length > 0 && row.state.steps[ran[0].at]?.rounds != null
+    const rounds = roundsOf(column.ids, ran)
+    if (rounds.length < (evolve ? 1 : 2)) continue
+    const live = run.status === 'running' || run.status === 'waiting_approval'
+    for (const [i, round] of rounds.entries()) {
+      const drawn = nodes.filter(node => round.ids.includes(node.id))
+      const newest = i === rounds.length - 1
+      if (newest && rounds.length > 1)
         for (const node of drawn)
           chipOf(
             node.data as AgentData,
             state.agents.find(a => a.id === node.agentId),
           )
-        continue
-      }
-      // By its step's id: what the user opened or folded stays with it, whatever columns are drawn before it.
-      const id = `round:${frame}:${row.state.steps[ran[n].at]?.id}:${n}`
-      for (const node of drawn) node.round = id
-      // (Before its agents: what is folded comes after what folds it - `foldGraph`.)
-      const first = nodes.findIndex(node => ids.includes(node.id))
-      const counted = ran[n].agents.filter(one => ids.includes(at(one)))
-      nodes.splice(first < 0 ? nodes.length : first, 0, {
-        id,
-        kind: 'round',
-        runId: run.id,
-        refId: run.id,
-        team: frame,
-        data: roundData(state, counted, drawn, n, run.status === 'running' || run.status === 'waiting_approval'),
-      })
-      ids.unshift(id)
+      const pass = ran[round.n]
+      const of = { run, frame, step: row.state.steps[pass.at]?.id, pass, newest, live, evolve }
+      if (!newest || evolve) roundLine(state, of, round, drawn, nodes)
     }
     column.ids = rounds.flatMap(round => round.ids)
     column.rounds = rounds.map(round => round.ids)

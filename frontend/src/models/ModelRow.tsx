@@ -11,7 +11,7 @@ import {
   type Provider,
   type Tier,
 } from '../api/types'
-import { type LoadFacts, sourceOf, useModelFacts } from './levels'
+import { dayOf, type LoadFacts, sourceOf, useModelFacts } from './levels'
 import { shortName } from './modelName'
 import { InputIcons, inputsLine, MarkInputs, withMarks } from './inputs'
 import { type ContextTier, isCli } from './ModelsPage'
@@ -131,7 +131,6 @@ export function ModelRow({
   // Each time what was tried is taken away, or Find again is pressed, the facts are read again.
   const [forgot, setForgot] = useState(0)
   const facts = useModelFacts(onFacts, provider ? provider.id : null, name, forgot)
-  const noteId = useId()
   const [open, setOpen] = useState(false)
   const efforts = facts?.efforts
   const price = facts?.price
@@ -161,6 +160,13 @@ export function ModelRow({
         <span className="mono model-name-text" title={name}>
           {shortName(name)}
         </span>
+        {/* An alias, and the model its CLI says it runs today (`resolved`): what is sent stays the name. */}
+        {avail?.resolved && (
+          <span className="mono muted" title={`What ${name} runs today, as ${avail.source} says: ${avail.resolved}`}>
+            → <span className="visually-hidden">runs today </span>
+            {shortName(avail.resolved)}
+          </span>
+        )}
         <InputIcons facts={withMarks(facts, row.inputs)} />
         {(avail?.retired || facts?.deprecated) && <span className="tag">being retired</span>}
         {/* Switched off (B-396) - and why, where KOLONİ did it, on a line of its own under the name. */}
@@ -235,23 +241,7 @@ export function ModelRow({
               )}
             </dd>
           </div>
-          <div>
-            <dt>
-              <label htmlFor={noteId}>Its note for agents</label>
-            </dt>
-            <dd>
-              <input
-                id={noteId}
-                className="input"
-                aria-label={`Note of ${name}`}
-                value={row.note}
-                maxLength={120}
-                placeholder="Optional: what it is for"
-                onChange={e => onNote(e.target.value)}
-                onBlur={onNoteDone}
-              />
-            </dd>
-          </div>
+          <NoteField name={name} note={row.note} avail={avail} onNote={onNote} onNoteDone={onNoteDone} />
           {/* shortcut: which roles the Lead picked it for is not in the usage record; add it with Agents' history (81b). */}
           <Known name="Used in 30 days" value={used} />
         </dl>
@@ -306,6 +296,46 @@ export function ModelRow({
       </tr>
       {open && factsRow()}
     </>
+  )
+}
+
+/** Its note for agents as you write it; with none of yours, its CLI's own description is its note, said to be that CLI's
+ *  list's (`avail.note`, `source`, `read_on`). */
+function NoteField({
+  name,
+  note,
+  avail,
+  onNote,
+  onNoteDone,
+}: {
+  name: string
+  note: string
+  avail?: Availability['models'][number] | null
+  onNote: (note: string) => void
+  onNoteDone: () => void
+}) {
+  const noteId = useId()
+  return (
+    <div>
+      <dt>
+        <label htmlFor={noteId}>Its note for agents</label>
+      </dt>
+      <dd>
+        <input
+          id={noteId}
+          className="input"
+          aria-label={`Note of ${name}`}
+          value={note}
+          maxLength={120}
+          placeholder={avail?.note ?? 'Optional: what it is for'}
+          onChange={e => onNote(e.target.value)}
+          onBlur={onNoteDone}
+        />
+        {!note && avail?.note && avail.read_on && (
+          <span className="src">{`${avail.source}, read ${dayOf(avail.read_on, false)}`}</span>
+        )}
+      </dd>
+    </div>
   )
 }
 
@@ -373,7 +403,7 @@ function RoutingSelect({
   onRouting: (routing: Routing | null) => void
 }) {
   if (!routed) return null
-  // (Fusion on a plan with no Standard: Default sends no tier - said beside it, as a row's off is.)
+  // (Fusion on a plan with no Standard nor Fast: what Default sends - said beside it, as a row's off is.)
   const hint = routed === 'fusion' ? fusionHint(provider, value) : null
   return (
     <>

@@ -210,6 +210,20 @@ reaches yours**. Until you choose, the first finished branch on a GitHub project
 push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks,
 the tests the team wrote run on the branch as before a sub-agent's work is added: your own command at every level,
 **Ask before changes** and **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
+At **Full auto**, where the way is **Merge**, a finished branch whose tests pass, or that has no test of its own, is
+merged by KOLONİ with no card, the branch is deleted, and the Orchestrator is told so - an agent's report written
+before the merge may still say "not merged". At the other levels it waits on its card: to look at a chat's branch
+before it goes in, use **Ask before changes** or **Auto-edit files** for that chat.
+KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
+for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
+sends the same agent on while its card waits, a second card comes for the same work - on a branch or in a
+copy; a word on either closes the other. Where the agent then stops unfinished, or is stopped, its work in a
+copy is kept on one card for you to take in or discard; either way the agent's opener is told what became
+of the work. **Merge**, **Open pull request** and **Discard** act only on what their card showed: where the
+branch moved since - the agent went on, another agent committed there, a rebase - nothing is merged, pushed or
+discarded on that click (nor is a way to finish chosen there saved), the card is shown again as the branch is now,
+saying so ("koloni/login-form moved since this card was shown (a1b2c3d → 9f8e7d6): nothing was merged or
+discarded - look again at what it holds now"), its tests run again on it, and your next click decides.
 
 Opening a pull request needs **gh** (GitHub's CLI) installed and signed in (`gh auth login`), and the
 project's `origin` must be the GitHub repository gh sees. Until then the card says why it cannot open one.
@@ -243,7 +257,7 @@ first"). The rest of the work goes on; an ordinary value (`production`, a path) 
 file named as a secret (`.env.local`, `token.json`, a data file in a `secrets` folder -
 [which names](../reference/known-limits.md#git)) goes up with a pull request only on your click, at
 Full auto too: its card says "token.json: named as a secret - it goes to GitHub only on your click". A
-task's name goes up as the commit's subject and the pull request's title mentioning nobody and closing
+task's name goes up in KOLONİ's commit on the branch (above) and as the pull request's title, mentioning nobody and closing
 no issue, a token by its shape (`ghp_…`, a password in an address) masked: a zero-width joiner follows each `@` and comes before the number a closing keyword names
 (`Fixes #12`, `Fixes GH-9`, an issue's link), and no control character is kept; the pull request's
 body puts what an agent wrote - the task, the files' names, the check, its notes - in code.

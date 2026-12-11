@@ -8,6 +8,7 @@ import os
 import pytest
 
 from app.agent.stronger_mixin import ON_HOLD
+from tests.conftest import scaled
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
@@ -371,7 +372,7 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     import contextlib
 
     from app.agent.ctx import Ctx
-    from app.agent.proof_mixin import ProofMixin
+    from app.agent.proof_later_mixin import ProofLaterMixin
     from app.agent.review_mixin import ReviewMixin
     from app.workspace import copies
 
@@ -384,7 +385,7 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     class Runner:
         _ctxs, _copies, _copy_locks = {"lead": object()}, {"lead": copy}, {}
         _works_in = staticmethod(lambda _ctx: "lead")
-        _copy_lock = ProofMixin._copy_lock
+        _copy_lock = ProofLaterMixin._copy_lock
         _look_kept, _look_untrace = ReviewMixin._look_kept, ReviewMixin._look_untrace
         _look_trace = staticmethod(ReviewMixin._look_trace)
 
@@ -475,7 +476,7 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     async def both():
         slot = Slots(1)
         await slot.acquire()  # (another run has the machine)
-        check = Check("r", "c", "p", "tests", "pytest -q", ".", None)
+        check = Check("r", "c", "p", "tests", "pytest -q", ".")
         going = asyncio.ensure_future(
             runner._run_tests_now(
                 lead, TestRun("pytest -q", ".", True), "run", Proof(), None, "m", check, (slot, 1)
@@ -504,7 +505,7 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
     # let go by the lock its key found then, which a junction's path could make another one)
     import asyncio
 
-    from app.agent.proof_mixin import SLOT_BUSY, ProofMixin
+    from app.agent.proof_later_mixin import SLOT_BUSY, ProofLaterMixin
     from app.toolbox.tools import ToolError
     from app.workspace import copies
 
@@ -516,8 +517,8 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
 
     class Runner:
         _copy_locks: dict = {}
-        _copy_lock = ProofMixin._copy_lock
-        _window_open, _window_close = ProofMixin._window_open, ProofMixin._window_close
+        _copy_lock = ProofLaterMixin._copy_lock
+        _window_open, _window_close = ProofLaterMixin._window_open, ProofLaterMixin._window_close
 
         async def _tests_put_back(self, *_args):
             return None
@@ -537,6 +538,20 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
         runner._copy_locks.clear()  # (its path reads another way now: another key, another lock)
         await runner._window_close(copy, look)
         assert not held.locked()
+        # What other work held the copy is said in `look` - off the run's wait (`_run_tests_now`):
+        # held past the wait, all of it; let go of after a while, that while.
+        busy: dict = {}
+        held = runner._copy_lock(copy)
+        await held.acquire()
+        with pytest.raises(ToolError, match=SLOT_BUSY):
+            await runner._window_open(copy, busy, 0.2, [])
+        assert busy["other"] >= 0.2, busy
+        asyncio.get_running_loop().call_later(0.3, held.release)
+        look = {"other": 1.0}  # (its wait for the machine before)
+        await runner._window_open(copy, look, scaled(5), [])
+        # (0.3 s of it, as a timer measures it: Windows' clock ticks in ~15 ms)
+        assert 0.25 <= look["other"] - 1.0 < scaled(5), look
+        await runner._window_close(copy, look)
 
     try:
         asyncio.run(go())
@@ -551,7 +566,7 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
     import asyncio
 
     from app.agent.kinds_mixin import KindsMixin
-    from app.agent.proof_mixin import ProofMixin
+    from app.agent.proof_later_mixin import ProofLaterMixin
     from app.agent.review_mixin import COPY_BUSY
     from app.workspace import copies
 
@@ -562,7 +577,7 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
 
     class Runner:
         _copy_locks: dict = {}
-        _copy_lock = ProofMixin._copy_lock
+        _copy_lock = ProofLaterMixin._copy_lock
         _copy_window = KindsMixin._copy_window
 
     runner = Runner()

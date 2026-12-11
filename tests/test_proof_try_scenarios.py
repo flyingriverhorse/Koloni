@@ -19,7 +19,7 @@ from tests.test_agent_writes import write
 from tests.test_browser import served  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_proof_background_scenarios import approve_write, until
-from tests.test_proof_end_scenarios import OWN, PASS, begin, failing, texts
+from tests.test_proof_end_scenarios import OWN, PASS, begin, checked, failing, texts
 from tests.test_spawn import call, step
 
 pytestmark = pytest.mark.no_po
@@ -136,6 +136,50 @@ def test_the_testers_blocking_finding_goes_back_once_and_it_is_not_tried_again(
     ), shown
     assert shown.count("Blocking: Start does nothing when clicked") == 1, shown
     assert shown[-1] == "Sent back to fix: 1 of 2 rounds (1 problem in the try)"
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        "I opened it and clicked Start; it seems fine.",
+        # (a hold said with words after it is no verdict line - still a hold, the user's)
+        "I clicked Submit.\nVerdict: HOLD because the form does not submit",
+    ],
+)
+def test_a_tester_with_no_verdict_line_holds_and_sends_nothing_back(
+    fake, preview, make_client, wait_run, project_dir, report, monkeypatch
+):
+    from app.agent.stronger_mixin import StrongerMixin
+
+    seen, kept = [], StrongerMixin._on_hold
+
+    async def on_hold(self, ctx, held):  # (what the gate's end holds work back by)
+        seen.append(held.verdict)
+        await kept(self, ctx, held)
+
+    monkeypatch.setattr(StrongerMixin, "_on_hold", on_hold)
+    client, model = make_client(
+        {
+            "Lead": [write("src/App.tsx", SCREEN), text("done")],
+            "Tester": [tries(preview), text(report)],
+        },
+        executor=ScriptedExecutor([PASS]),
+    )
+    cid, run_id = begin(client, project_dir, check_command=CHECK)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    rows = [(r["state"], r["text"]) for r in checked(snap) if r["kind"] == "try"]
+    assert rows == [
+        (
+            "failed",
+            f"Try gave no verdict line (Tester, {SIGN}): not counted as a pass - you decide: read "
+            "its report and tell the Orchestrator what to do",
+        )
+    ], rows
+    assert not nudged(model)  # (no fix round: nothing is named to fix)
+    # (a hold, as the Reviewer's: it reaches `_on_hold` - the Tester never tries work in a copy,
+    # where it would keep it out - and no second "Still on hold" row says it again)
+    assert seen and seen[-1] == "HOLD", seen
+    assert not [r for r in checked(snap) if r["text"].startswith("Still on hold")], checked(snap)
 
 
 def test_with_no_preview_koloni_starts_the_dev_server_on_a_free_port_and_stops_it_after(

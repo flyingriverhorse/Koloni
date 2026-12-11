@@ -205,6 +205,16 @@ PARSERS: tuple[tuple[Callable[[str], Counts | None], bool], ...] = (
         False,
     ),
     (_vitest, False),
+    (
+        _last(
+            # node --test: its TAP (`# tests 3`) and spec reporter's (`ℹ tests 3`) summary
+            r"(?m)^[#ℹ] tests \d+\s*$(?:\n^[#ℹ] suites \d+\s*$)?\n^[#ℹ] pass (?P<p>\d+)\s*$"
+            r"\n^[#ℹ] fail (?P<f>\d+)\s*$(?:\n^[#ℹ] cancelled (?P<c>\d+)\s*$)?"
+            r"(?:\n^[#ℹ] skipped (?P<s>\d+)\s*$)?(?:\n^[#ℹ] todo (?P<t>\d+)\s*$)?",
+            lambda m: Counts(_n(m, "p"), _n(m, "f") + _n(m, "c"), _n(m, "s") + _n(m, "t")),
+        ),
+        False,
+    ),
     (_go, True),
     (_pytest_like, False),
 )

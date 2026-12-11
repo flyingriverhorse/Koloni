@@ -2,8 +2,9 @@ import { type KeyboardEvent, useState } from 'react'
 import type { MemoryRecord } from '../api/types'
 import { Cell } from '../shell/Cell'
 import { usePanel } from '../shell/usePanel'
-import { FACT_CELL, factStands, leftHow, rowId, waitId } from './memoryText'
+import { FACT_CELL, factStands, leftHow, rowId, type Scope, waitId } from './memoryText'
 import { Evidence, RecordBody, RecordCard } from './RecordCard'
+import { ScopeButtons } from './ScopeButtons'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 
 /** Up and down move between a menu's items. */
@@ -317,40 +318,23 @@ export function JournalNote({
   )
 }
 
-/** A line KOLONİ's summariser suggests for your preferences (22b): added by you, or not. Never by itself. */
+/** A line suggested for your preferences (22b) or, of your own sentence, this project's rules: kept by you, or not. Never by itself. */
 export function Suggestion({
   record,
   onAdd,
   onReject,
 }: {
   record: MemoryRecord
-  onAdd: (id: string) => Promise<void>
+  onAdd: (id: string, where: Scope) => Promise<void>
   onReject: (id: string) => Promise<void>
 }) {
-  const { busy, error, ask } = useAsk()
   return (
     <RecordCard
       record={record}
-      error={error}
       id={rowId(record.id)}
       actions={
         <div className="memory-actions">
-          <button
-            type="button"
-            className="btn btn-small btn-primary"
-            disabled={busy}
-            onClick={() => void ask(() => onAdd(record.id))}
-          >
-            Add
-          </button>
-          <button
-            type="button"
-            className="btn btn-small"
-            disabled={busy}
-            onClick={() => void ask(() => onReject(record.id))}
-          >
-            Reject
-          </button>
+          <ScopeButtons record={record} onAdd={onAdd} onReject={onReject} />
         </div>
       }
     />

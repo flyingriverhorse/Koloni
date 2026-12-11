@@ -361,6 +361,8 @@ def test_on_list():
         ("brook-vast-5-5", None, ("tiny",), None),  # none of the list
         ("gpt-6-luna", "auto", ("auto",), "auto"),  # Copilot's auto: auto again
         ("gpt-6-luna", "fusion", ("fusion",), "fusion"),
+        ("gpt-6-luna", "auto", ("fusion",), "fusion"),  # auto's row is fusion's since 0215
+        ("gpt-6-luna", "auto", ("tiny",), None),
         ("tiny", "settings", ("tiny",), None),  # read from the CLI's settings: none asked
         ("claude default", None, ("tiny",), None),  # the words for its own default
         (None, None, ("tiny",), None),

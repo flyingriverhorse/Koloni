@@ -49,6 +49,8 @@ _NARROWS_OF = {
     "ctest": {"-R", "-L", "-E", "-LE", "--tests-regex", "--label-regex", "--exclude-regex"},
     "rspec": {"-e", "--example", "--tag", "-t"},
     "phpunit": {"--group", "--testsuite", "--exclude-group"},
+    "node --test": {"--test-name-pattern", "--test-skip-pattern", "--test-only"},
+    "deno test": {"--filter"},
 }
 _VALUE_OF = {
     "unittest": {"-s", "-t", "--start-directory", "--top-level-directory"},

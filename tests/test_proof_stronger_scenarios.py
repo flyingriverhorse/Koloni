@@ -514,9 +514,9 @@ def test_a_test_wrong_round_the_reviewer_did_not_read_is_no_pass(
         },
         [failing(), PASS],
     )
-    assert any(
-        one.startswith("Not a pass: the Reviewer did not read big-model") for one in texts
-    ), texts
+    # (no verdict line is a hold since 0.1.13 - fail closed - not an unread look)
+    how = "held" if unread == "no verdict" else "did not read"
+    assert any(one.startswith(f"Not a pass: the Reviewer {how} big-model") for one in texts), texts
 
 
 def test_a_conftest_that_deselects_the_test_is_a_test_change(

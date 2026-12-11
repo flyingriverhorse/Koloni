@@ -3,6 +3,8 @@
 answers the read), "refuse" (it answers the read with an error), "gone" (it ends before
 answering), "loud" (more notifications than anyone reads, then the answer). What it answers
 also says how it was started; FAKE_APP_SERVER_STARTED names a file it adds its process id to.
+`model/list` is answered with the measured list (`tests/data/codex_model_list.json`), in two pages
+where FAKE_APP_SERVER is "pages", with an error where it is "refuse".
 
 With FAKE_CLI_PLAN it is Codex working natively instead (`native`).
 """
@@ -704,6 +706,19 @@ for line in sys.stdin:
         ready = True
         # What it says unasked comes in between.
         say({"method": "remoteControl/status/changed", "params": {"status": "off"}})
+    elif asked.get("method") == "model/list":
+        listed = json.loads(
+            (Path(__file__).parent / "data" / "codex_model_list.json").read_text(encoding="utf-8")
+        )["answer"]
+        if mode == "refuse":
+            say({"id": asked["id"], "error": {"code": -32600, "message": "not now"}})
+            continue
+        if mode == "pages":
+            later = asked.get("params", {}).get("cursor") == "2"
+            data = listed["data"][2:] if later else listed["data"][:2]
+            listed = {"data": data, "nextCursor": None if later else "2"}
+        say({"method": "account/updated", "params": {}})
+        say({"id": asked["id"], "result": listed})
     elif asked.get("method") == "account/rateLimits/read":
         say({"method": "account/updated", "params": {"id": 2}})
         # Many of them, and a request of its own that happens to carry the same id.

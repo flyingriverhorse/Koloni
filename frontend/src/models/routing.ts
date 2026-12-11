@@ -3,7 +3,9 @@ import type { ListedModel } from './ModelsPage'
 
 export type Routing = NonNullable<Provider['models'][number]['routing']>
 
-/** Copilot's routings of its own auto and fusion (its 1.0.114 package: `AutoTier`, `FusionTier`), as shown. */
+/** Copilot's routings of its own auto and fusion (its 1.0.114 package: `AutoTier`, `FusionTier`), as shown. Since 0.1.13
+ *  fusion is the one routed row on your GitHub account (Fusion Standard is Auto's balance, measured 10 Dec 2026); its Fast
+ *  is Auto's hidden Fast tier, sent as `--model auto --auto-tier fast`. */
 export const ROUTINGS: Record<'auto' | 'fusion', [Routing, string][]> = {
   auto: [
     ['efficiency', 'Efficiency'],
@@ -15,6 +17,7 @@ export const ROUTINGS: Record<'auto' | 'fusion', [Routing, string][]> = {
     ['standard', 'Standard'],
     ['high', 'High'],
     ['max', 'Max'],
+    ['fast', 'Fast'],
   ],
 }
 
@@ -22,15 +25,19 @@ export const ROUTINGS: Record<'auto' | 'fusion', [Routing, string][]> = {
 export const ROUTING_WHY: Record<'auto' | 'fusion', string> = {
   auto: 'How Copilot’s auto picks the model for each request. Default: Copilot’s own.',
   fusion:
-    'Fusion High and Max run each turn on several models and keep one: they cost more than auto. Default: Standard where your plan has it on, else Copilot’s own. A tier your plan has off is never sent.',
+    'How Copilot picks the model for each turn. High and Max run each turn on several models and keep one: they cost more. Fast is Copilot’s hidden fast tier. Default: Standard where your plan has it on, else Fast where that is on, else Copilot’s own. A tier your plan has off is never sent.',
 }
 
-/** What fusion's routing says where its account has Fusion tiers on but not Standard, and the row names none: Default
- *  then sends no tier (`copilot_offers.fusion_routing`). Null otherwise. */
+/** What fusion's routing says where the row names none and its account has neither Standard nor Fast on
+ *  (`copilot_offers.fusion_routing`): with a tier of Auto's on, Default sends plain auto; else, with Fusion High or Max
+ *  on, fusion with no tier. Null otherwise: Default is Standard, else Fast, as its title says. */
 export function fusionHint(provider: Provider | null | undefined, routing: Routing | null | undefined): string | null {
-  const on = (provider?.offers?.tiers ?? []).filter(t => t.enabled && t.fusion).map(t => t.fusion)
-  const lacks = on.some(tier => tier === 'high' || tier === 'max') && !on.includes('standard')
-  return lacks && !routing ? 'Pick a tier: your plan has no Fusion Standard.' : null
+  const enabled = (provider?.offers?.tiers ?? []).filter(t => t.enabled)
+  const on = enabled.map(fusionOf)
+  if (routing || on.includes('standard') || on.includes('fast')) return null
+  if (enabled.some(t => t.type === 'auto'))
+    return 'Default runs as plain auto (Copilot picks the tier): your plan has no Fusion Standard.'
+  return on.some(tier => tier === 'high' || tier === 'max') ? 'Pick a tier: your plan has no Fusion Standard.' : null
 }
 
 /** A routing as its select offers it; `off`: why the account does not offer it now (null: it does). */
@@ -57,9 +64,10 @@ export function routingChoices(
   const known = new Map(ROUTINGS[routed])
   const tiers = provider?.offers?.tiers ?? []
   if (tiers.length === 0) return ROUTINGS[routed].map(([value, label]) => ({ value, label, off: null }))
-  // Auto's by their ids; Fusion's by the routing any tier takes for it (its `fusion`: Standard is an auto tier's).
+  // Auto's by their ids; Fusion's by the routing any tier takes for it (its `fusion`: Standard is an auto tier's), and
+  // Auto's Fast as fusion's Fast (`copilot_offers._routing`).
   const choices = tiers.flatMap(t => {
-    const value = (routed === 'auto' ? t.type === 'auto' && t.id : t.fusion) as Routing | false | null | undefined
+    const value = (routed === 'auto' ? t.type === 'auto' && t.id : fusionOf(t)) as Routing | false | null | undefined
     return value && known.has(value) ? [{ value, label: t.name, off: t.enabled ? null : (t.why ?? NOT_ON_PLAN) }] : []
   })
   if (current && !choices.some(c => c.value === current))
@@ -67,14 +75,20 @@ export function routingChoices(
   return choices
 }
 
-/** The routings a model takes: Copilot's auto or fusion on your GitHub account; null for any other. */
+/** The routing fusion's row takes for one of the account's tiers: its Fusion one; Fast for Auto's Fast tier, Standard
+ *  for Auto's own balance with none (sent as Auto's balance: `copilot_offers.fusion_routing`). */
+function fusionOf(tier: NonNullable<Provider['offers']>['tiers'][number]): string | null | undefined {
+  if (tier.fusion || tier.type !== 'auto') return tier.fusion
+  return tier.id === 'fast' ? 'fast' : tier.id === 'balance' ? 'standard' : null
+}
+
+/** The routings a model takes: Copilot's fusion on your GitHub account (its one routed row since 0.1.13); null for any
+ *  other, an `auto` typed by hand too. */
 export function routingOf(
   provider: Provider | null | undefined,
   model: string | null | undefined,
 ): 'auto' | 'fusion' | null {
-  return provider?.kind === 'copilot_cli' && !provider.base_url && (model === 'auto' || model === 'fusion')
-    ? model
-    : null
+  return provider?.kind === 'copilot_cli' && !provider.base_url && model === 'fusion' ? model : null
 }
 
 /** A provider's list as its Models tab saves it, with one model's routing changed (null: Copilot's default). */

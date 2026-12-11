@@ -582,6 +582,26 @@ function nextStep(all, tools = [], model = '') {
         .slice(messages.findLastIndex(m => m.tool_calls?.length))
         .some(m => m.role === 'tool' && /again/.test(String(m.content)))
     if (!again) return say('Evolved.')
+    // (The owner's pictures of 11 Dec - `k-evolve-canvas`: the first Coder of a round the longer, so the left one is
+    // picked; round 3's both shorter than round 2's pick, so the work kept goes on.)
+    const owner = messages.some(m => m.role === 'user' && /ev2 owner/.test(String(m.content)))
+    const longs = [
+      [25, 20],
+      [35, 30],
+      [33, 31],
+      [45, 40],
+    ][Math.min(rounds, 3)]
+    // (`ev2 owner one`: stopped after its first round.)
+    const one = messages.some(m => m.role === 'user' && /ev2 owner one/.test(String(m.content)))
+    if (owner && (rounds > 3 || (one && rounds > 0))) return say('Evolved.')
+    if (owner)
+      return toolCalls(
+        longs.map((long, i) => [
+          `cev2-${rounds}${i}`,
+          'spawn_agent',
+          { role: 'Coder', task: `Write ev2.py at ${long}, ev2` },
+        ]),
+      )
     return toolCalls(
       // (Each round longer, its second Coder the longest of it: round 2 beats round 1, its Coder 4 picked.)
       [0, 5].map(more => [
@@ -869,6 +889,11 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   if (last.role === 'user') {
+    // suggest_preference's scope (11 Dec 2026): a wish heard for this project - its card, This project / Every project.
+    const wish = /from now on, (tests live under tests\/unit|answers stay short|answers stay plain)/i.exec(last.content)
+    // ("plain": a wish for every project, typed alone - added by itself, until Keep as mine)
+    const scope = /plain/.test(wish?.[1] ?? '') ? 'all' : 'project'
+    if (wish) return toolCall('c1211', 'suggest_preference', { quote: wish[1], standing: true, scope })
     // Slice 49: a plan turn (told so in its instructions) answers with a plan; the work turn
     // of an approved one says it went by it.
     if (String(messages[0].content).includes('This turn is for a plan only'))
@@ -1235,6 +1260,14 @@ function nextStep(all, tools = [], model = '') {
     return say('Wrote three files.')
   if (/write the reviewed change, k-rehber/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote the change.')
+  if (
+    /from now on, (tests live under|answers stay short|answers stay plain)/i.test(
+      String(messages.findLast(m => m.role === 'user')?.content),
+    )
+  ) {
+    if (result.startsWith('Added')) return say('Added it for you.')
+    return say(result.startsWith('Suggested') ? 'It waits for you on a card.' : `Not kept: ${result}`)
+  }
   if (/write the checked file, k-kanit/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'Wrote kanit.py.' : `kanit.py was not written: ${result}`)
   }

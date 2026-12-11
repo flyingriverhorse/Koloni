@@ -20,13 +20,15 @@ from pathlib import Path
 from app.llm.model_agy import BRIDGE_FROM
 from app.llm.model_cli import _dict
 from app.llm.model_native import HOOK, PROTOCOLS
+from app.stops import to_its_end
 
 log = logging.getLogger(__name__)
 
 SURFACE = json.loads(Path(__file__).with_name("cli_surface.json").read_text(encoding="utf-8"))
 # The CLIs with a version to judge (`note`).
 KINDS = {"codex_cli": "codex", "claude_cli": "claude", "copilot_cli": "copilot"}
-SECONDS = 30.0  # from its start to its answer (Claude Code's own wait: START_SECONDS)
+SECONDS = 30.0  # from before its start to its answer (Claude Code's own wait: START_SECONDS)
+MAX_BYTES = 2**20  # of all it says before it answers (`limits.MAX_BYTES`, Codex's own list's)
 # What each says first in its protocol, as its run says it (`_converse`, `_control`); agy has
 # no protocol, Copilot says its own (`_copilot`).
 FIRST = {
@@ -153,54 +155,85 @@ async def _copilot(client, whose: tuple[str, str]):
 
 
 async def _shakes(client) -> bool:
-    """Whether the CLI answers its protocol's first request.
+    """Whether the CLI answers its protocol's first request (`handshake`). TimeoutError where it
+    is slow or says too much first (`_answer`): no for this run, not kept."""
+    return await handshake(client) is not None
+
+
+async def handshake(client) -> dict | None:
+    """What the CLI answers its protocol's first request - Codex's result, Claude Code's control
+    response's own `response` - or None where it does not answer it as its run goes on from.
     It is started with its run's line in an empty folder (no project of anyone's, so none of a
-    project's hooks) and ended after. What it answers is kept nowhere: it can say whose account it
-    is. Raises TimeoutError past `SECONDS`."""
+    project's hooks) and ended after. The answer can say whose account it is: a caller keeps only
+    what it needs of it (`own_models`: its models' rows). Raises TimeoutError past `SECONDS`, from
+    before its start (as `own_models.codex`), or past `MAX_BYTES` (`_answer`): one started is ended
+    whatever happens, however many cancels come (`to_its_end`)."""
     workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
-    process = job = drained = None
+    starting: asyncio.Future | None = None
+    drained: asyncio.Future | None = None
     try:
-        command, shim = client._command()
-        # (Claude Code's line names KOLONİ's bridge with no bridge.json yet: the bridge exits
-        # at once, `mcp_bridge.where`, and its server is only missing.)
-        arguments = await asyncio.to_thread(
-            client._native_arguments, workdir, workdir / "bridge.json"
-        )
-        process, job = await client._start(
-            [*command, *arguments], shim, workdir, client._native_env(workdir)
-        )
-        stdin, stdout, errors = process.stdin, process.stdout, process.stderr
-        assert stdin is not None and stdout is not None and errors is not None  # all piped
-        drained = asyncio.ensure_future(errors.read())  # so that it cannot fill up
-        body = json.dumps(FIRST[client.command]).encode("utf-8")
-        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
-            stdin.write(body + b"\n")
-            await stdin.drain()
-        return await asyncio.wait_for(_answer(client.command, stdout), SECONDS)
+        async with asyncio.timeout(SECONDS):
+            command, shim = client._command()
+            # (Claude Code's line names KOLONİ's bridge with no bridge.json yet: the bridge exits
+            # at once, `mcp_bridge.where`, and its server is only missing.)
+            arguments = await asyncio.to_thread(
+                client._native_arguments, workdir, workdir / "bridge.json"
+            )
+            starting = asyncio.ensure_future(
+                client._start([*command, *arguments], shim, workdir, client._native_env(workdir))
+            )
+            process, _job = await asyncio.shield(starting)
+            stdin, stdout, errors = process.stdin, process.stdout, process.stderr
+            assert stdin is not None and stdout is not None and errors is not None  # all piped
+            drained = asyncio.ensure_future(_unheard(errors))
+            body = json.dumps(FIRST[client.command]).encode("utf-8")
+            with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                stdin.write(body + b"\n")
+                await stdin.drain()
+            return await _answer(client.command, stdout)
     finally:
-        if process is not None:
-            await client._end(process, job)
-        if drained is not None:
-            drained.cancel()
-        shutil.rmtree(workdir, ignore_errors=True)
+        await to_its_end(ended(client, starting, drained, workdir))
 
 
-async def _answer(command: str, stdout: asyncio.StreamReader) -> bool:
-    """Whether the CLI's answer to the first request is the one its run goes on from.
+async def ended(client, starting: asyncio.Future | None, reader: asyncio.Future | None, workdir):
+    """A CLI started for one ask (`handshake`, `own_models.codex`) ended once its start is done, its
+    error output's reader stopped and its folder gone."""
+    if starting is not None:
+        with contextlib.suppress(Exception):
+            await client._end(*await starting)
+    if reader is not None:
+        reader.cancel()
+        with contextlib.suppress(BaseException):
+            await asyncio.wait({reader}, timeout=2)
+    shutil.rmtree(workdir, ignore_errors=True)
+
+
+async def _unheard(errors: asyncio.StreamReader) -> None:
+    """Its error output read as it comes, none kept: so that it cannot fill up."""
+    while await errors.read(2**16):
+        pass
+
+
+async def _answer(command: str, stdout: asyncio.StreamReader) -> dict | None:
+    """The CLI's answer to the first request where it is the one its run goes on from, else None.
     For Codex that is a response with id 1 that holds a result; for Claude Code a control response
-    to request "init" with subtype success and `hooks_applied` true. False if the output ends
-    first."""
+    to request "init" with subtype success and `hooks_applied` true. None if the output ends
+    first; TimeoutError if it says more than `MAX_BYTES` without it - as a slow start, not a no
+    kept for its version (`checked`)."""
+    read = 0
     async for raw in stdout:
+        read += len(raw)
+        if read > MAX_BYTES:
+            raise TimeoutError(f"said more than {MAX_BYTES} bytes before its answer")
         try:
             told = _dict(json.loads(raw))
         except ValueError:
             continue
         if command == "codex" and told.get("id") == 1 and "method" not in told:
-            return "result" in told
+            return _dict(told["result"]) if "result" in told else None
         response = _dict(told.get("response"))
         if told.get("type") == "control_response" and response.get("request_id") == "init":
-            return (
-                response.get("subtype") == "success"
-                and _dict(response.get("response")).get("hooks_applied") is True
-            )
-    return False
+            said = _dict(response.get("response"))
+            ok = response.get("subtype") == "success" and said.get("hooks_applied") is True
+            return said if ok else None
+    return None

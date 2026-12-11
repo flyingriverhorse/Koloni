@@ -6,7 +6,7 @@ type Mode = 'add' | 'ask'
 
 /** The setting's words (the user's, 28 Nov). */
 export const FROM_WORDS_WHY =
-  'When you say in a chat how you want work done from now on, the Orchestrator can keep it in Your preferences, in every project. Add them, tell me: your own sentence is added at once - never the model’s wording - and the chat says so, with Undo. Ask me first: a card in the chat shows your words and the line, for Add or Not now.'
+  'When you say in a chat how you want work done from now on, in every project, the Orchestrator can keep it in Your preferences. Add them, tell me: a wish typed alone, in one short paragraph, is added at once in your own words - never the model’s wording - and the chat says so, with Undo; it does not count where KOLONİ decides until you Keep it as yours. A longer message, or one said while you are away, waits on a card. Ask me first: a card in the chat shows your words and the line, for Every project or Not now. A wish for this project only always waits on a card, for This project, Every project or Not now.'
 
 /** Settings › How agents work › More: New preferences from your words - Add them, tell me (the default) or Ask me
  *  first; kept as it is changed. Its row, and `set`: said on More's button where it is Ask me first. */

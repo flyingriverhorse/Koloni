@@ -246,11 +246,16 @@ has a row for its dashed line. See [Follow-up tasks](../automation/todo.md#follo
 
 A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds each earlier round into
 one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to
-open that round's agents in place.
+open that round's agents in place. An **Evolve** reads top down, each round with its line - its newest
+too, over its cards -: one line from the Orchestrator into the frame (as its recipe's first step); in each round its candidates side by
+side and a line from each into the Judge under them; one line straight down from each round's Judge (or,
+folded, its line) to the next round's line; and one line from the work that went on into the Checks node.
+The work kept from an earlier round that a later Judge read has no line of its own: the Judge's card names
+it with its scores, and its card says it was picked. A round still at work has no line out of it yet.
 
 In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
-under the candidates it read, a line from each into it: its model, each one's scores and how many
-readings. The picked candidate's card says whose word it was ("picked by you"), and only the work that
+under the candidates it read - centred under them where they stand side by side -, a line from each
+into it: its model, each one's scores and how many readings. The picked candidate's card says whose word it was ("picked by you"), and only the work that
 went on is joined to the Checks node. Where KOLONİ's Reviewer looked at a candidate before the pick, a
 small **Review before the pick** node stands right under that candidate, a line from it: the verdict
 in KOLONİ's words (MERGE, HOLD, or "not looked at: …" and why) and who looked - a click on a name opens

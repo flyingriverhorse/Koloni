@@ -39,6 +39,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
+from app.llm.model_agy import AgyClient
 from app.llm.model_cli import CliStepClient
 from app.llm.model_native import ClaudeNativeClient, CopilotNativeClient
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
@@ -578,7 +579,7 @@ class AwayMixin(AwayBranchMixin):
         # the agent at run_checks if its own test line is still seen to make a night's job wait.
         return (
             harms(command)
-            or runs_another(command)
+            or runs_another(command, blind=isinstance(ctx.model, AgyClient))
             or (installs(command) if copy is not None and copy.links else "")
         )
 

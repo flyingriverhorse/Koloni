@@ -61,7 +61,7 @@ them ("1 240 / 4 000 characters").
 | Kind | Who writes it | Where you see it |
 |---|---|---|
 | **Your preferences** | You - and the Orchestrator, from your own words ([how](#who-writes-what)). One text, used in every project. | **Your words**, at the right |
-| **This project's rules** | You. Kept in the folder's `.koloni/rules.md`, so they go into git with the project. | **Your words** |
+| **This project's rules** | You - also by a click on a card the Orchestrator suggests from your words ([how](#who-writes-what)). Kept in the folder's `.koloni/rules.md`, so they go into git with the project. | **Your words** |
 | **Project notes** | You, ticking lines on the **Add to Project notes?** card at the end of a turn. | **Your words**, under the rules |
 | **Facts** (the core) | You, or an agent's proposal that you approved. | **Facts**, at the left |
 | **Notes** (the journal) | Agents, while they work, and KOLONİ's own note-taker if you switch it on. | **Notes**, under the facts |
@@ -77,8 +77,14 @@ folder's text, with **Use the folder's rules here** to take it into the box. Ful
 
 KOLONİ may also suggest a preference: its summariser, from a finished message, and the Orchestrator,
 from your own words, where it does not add them at once ([how](#who-writes-what)). A suggestion shows
-under **Your preferences** with a "suggested" tag and the buttons **Add** and **Reject**. It is not
-kept until you press **Add**.
+under **Your preferences** with a "suggested" tag and the buttons **Every project** (into Your
+preferences), **This project** (into this project's rules - offered only where the line is your own
+sentence) and **Not now**. It is not kept until you press one.
+
+Each line kept from a suggestion is listed under the box it went into - Your preferences or This
+project's rules - with where it came from ("from the chat "…"", the day) and two buttons: **Move to this
+project** / **Move to every project**, and **Remove**, which takes exactly that line out. A line a model
+worded (the summariser's, or one at **Ask me first**) moves only into Your preferences.
 
 ### Project notes
 
@@ -184,32 +190,92 @@ in its **⋯** menu.
 **Your words on a card become a fact.** When you ask for changes on a card and say why, that text
 is kept as a fact, shown as "said by you at a card, asking for changes".
 
-**This project's rules are yours alone.** No agent writes them. Into your preferences the Orchestrator
-adds by itself only your own sentence, as below; a line a model worded enters only on your **Add**.
+**This project's rules are yours alone.** No agent writes them: a line goes in only when you type it
+or click **This project** on a card. (A line of the rules can let Full auto run a command without its
+card; a preference never can - so a model may add to your preferences, never to the rules.)
 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
-now on - a rule, not a request for this one task ("from now on don't ask me for X", "write commits in
-Turkish", "never push without asking") - the Orchestrator can keep it for Your preferences. It is made
-only from your own words: the Orchestrator quotes your sentence of that turn, and KOLONİ checks the quote
-is in a sentence of your own prose - never a fenced, `>`-quoted, indented or backticked line (what you
-pasted: an agent's report, a file), an agent's words or a tool's. What then is your setting, **New
-preferences from your words** (Settings › How agents work, under More):
+now on - a wish for later turns, not a request for this one task ("from now on don't ask me for X",
+"write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
+It is added by itself only from one sentence of your own, word for word. Anything else the
+Orchestrator understood waits on a card that shows its wording; nothing is kept without your yes.
+The Orchestrator quotes your words of that turn, and KOLONİ looks for the quote in one sentence of
+your own prose - never a fenced, `>`-quoted, indented or backticked line (what you pasted: an agent's
+report, a file), an agent's words or a tool's, nor the words KOLONİ's page wrote around your answer
+(**Fix it**: only what you typed counts), nor a message holding a line break the chat's box never
+sends. Where it is not one sentence of yours - several sentences, a wish you said in other words or
+another language, or words that are not yours - the card shows the Orchestrator's line in full, and
+says "The Orchestrator heard a wish for this project. Worded by the Orchestrator, not a sentence you
+typed:" where it would say "From your words"; the Memory page and Ready for you show "Worded by the
+Orchestrator, not a sentence you typed" under the line. What you keep is that line, as shown: a wish
+for this project into the project's rules with **This project**, or into Your preferences with
+**Every project**; the record names the Orchestrator as its writer and you as the one who said yes.
+KOLONİ cannot tell a paragraph you pasted without marking it from one you typed, so it adds by itself
+only from your short messages.
 
-- **Add them, tell me** (the default): your own sentence - never the model's wording, which could turn it
-  around - goes into Your preferences at once, and the chat says so: "Added to your preferences: "…"" with
-  **Undo**, which takes exactly that line out again (and never an edit of yours made meanwhile). Only a plain
-  rule is added so: a sentence in a message that asks nothing, says no to nothing, sets no condition and
-  takes nothing back, that opens with no quotation mark and is under no heading ("The bot said:"), names no
-  push, pull request or merge (those are your word each time) and reads as no request for this work
-  ("please …", "now", a file's name). Anything else waits on the card below, your own sentence on it.
-- **Ask me first**: a card in the chat, **Suggested by the Orchestrator**, shows "The Orchestrator
-  suggests, from your words "…":" and "Add this to your preferences: "…"?" with **Add** and **Not now**.
-  **Add** keeps the line as shown; **Not now** writes nothing. The Memory page and Ready for you show the
-  same suggestion.
+The Orchestrator judges two things and says them with the quote: whether it is a **standing** wish
+(for later turns) or only for this task, and its **scope** - **this project** (it names something of
+this project: a file, a folder, a tool or a convention of it) or **every project** (it names nothing of
+this project); only when truly unsure it says this project, the narrower side. KOLONİ does not second-guess that with word lists; it keeps
+the call on record, shows it, and lets you change it:
 
-Either way it is masked and cut at 300 characters, one that reads like orders to an agent is refused, a
-line you have or that waits already is not kept twice, and at most 3 are kept in a turn. A sub-agent
-cannot do it. Your words it came from are kept with it. A line of Your preferences never lets Full auto run
+- **Only for this task**: nothing is kept. The chat says "Not kept, for this task only: "…"" with
+  **Keep it anyway**, which puts it on the card below.
+- **This project**: always a card in the chat, **Suggested by the Orchestrator**: "From your words "…",
+  the Orchestrator heard a wish for this project:" and "Keep this: "…"?" with **This project**, **Every
+  project** and **Not now**. Nothing is added anywhere until you click - also while you are away: the
+  card waits for you.
+- **Every project**: what then is your setting, **New preferences from your words** (Settings › How
+  agents work, under More):
+  - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
+    turn it around - goes into Your preferences at once, and the chat says so: "Added to your
+    preferences: "…"" with **Undo**, which takes exactly that line out again (and never an edit of yours
+    made meanwhile). Only a wish typed alone is added so: one sentence of yours, in a message that is
+    one short paragraph (no line break, at most 300 characters), in a chat you are watching. Anything
+    else waits on the card,
+    your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
+    wish said while you are away from the chat, a sentence that names a push, a pull request or a merge
+    (those are your word each time), one that names a command or code (`ruff format`), a question, a piece of a
+    sentence (after a `;`, or a line that goes on from the line above - "Please don't" over "always run
+    the slow tests."), and words you showed rather than said (a sentence that quotes something, opens
+    with a quotation mark or stands under a heading such as "The bot said:"). Words you showed, a piece
+    of a sentence and a question never get **This project**.
+  - **Ask me first**: the same card, with the Orchestrator's wording of the line; **Every project** adds
+    it as shown, **Not now** writes nothing.
+
+The card's buttons come in the order the Orchestrator heard it, its pick first. The Memory page and
+Ready for you show the same suggestion. **This project** takes your own sentence, or a line the
+Orchestrator worded for this project, on your click; a line it worded for every project goes only
+into Your preferences.
+
+**A wish added by itself does not count where KOLONİ decides.** "Added by itself" means the Orchestrator
+put the line in with no click of yours. It reaches every agent as a wish about how to work, but where a
+line of your preferences could let something through or speak for you - Full auto's judge, the judge of
+a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
+lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
+mine**. Where a line can only stop something (the check of your words, a push held back at night),
+every line counts, so a "never" added by itself still holds. The mark is kept with the line itself:
+deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line
+says "added by itself: not counted where KOLONİ decides whether a command may run", with **Keep as
+mine** beside it (also for a line whose chat is in another project); **Undo** and **Remove** still take
+it out.
+
+![Your preferences on the Memory page: "Answer in short sentences." typed by you and "From now on, answers stay plain." added by the Orchestrator; under the box that line's row says for every project, from the chat, added by itself: not counted where KOLONİ decides whether a command may run, with Keep as mine, Move to this project and Remove](images/memory-kept-by-itself.png)
+
+**How often a wish is kept.** Measured on 11 December 2026 with 39 sentences, half of them Turkish:
+with Codex gpt-6-luna as the Orchestrator a wish said in plain words was kept in 77 of 78 tries, with
+Claude Code haiku in 107 of 117. Where it was not kept, the model had only answered in words
+("Understood, I'll keep my answers short") and nothing was added anywhere - so nothing wrong is kept,
+but the wish is gone with the chat. Other models are not measured. If a wish you said is not on the
+Memory page after the turn, add it there yourself, or say it again in one plain sentence.
+
+A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
+matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either
+way a line is masked, one that reads like orders to an agent is refused, a
+line you have or that waits already is not kept twice, and at most 3 are kept in a turn; one that would
+not fit in your preferences is refused and leaves nothing behind. A sub-agent
+cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
+project or every project), what KOLONİ did and your answer. A line of Your preferences never lets Full auto run
 a command without its card - it can only stop one ([Check what I said first](use/permissions.md#check-what-i-said-first)).
 
 **Automatic notes** are off by default. Switch them on under Settings › Memory and web ›

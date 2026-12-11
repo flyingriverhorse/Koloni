@@ -18,6 +18,83 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.1.13
+
+**A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it
+does not run, its agent is told and goes on, and you see it under Decided for you. An install you upgrade keeps
+what it had (since 0.1.11 that is **Ask me**, a card, unless you chose otherwise): to have the new default,
+choose **Refuse and go on** in Settings › When you're asked › **More**. With Refuse and go on, after 3
+refusals in a row or 20 in a turn the agent is now told to stop trying - no card any more for the rest of
+the turn.
+
+**Full auto's judge is always asked**, also when its provider's window reads full or the month's budget is
+spent - it spends credits there as your agents do. Only where its provider refuses the judge's own request
+for want of room is another Fast-tier model on another provider asked; where every one refuses, the command
+runs as with the judge switched off, and Ready for you lists the turn's such commands in one row. Give the
+Fast tier a model on a second provider to keep the judge looking
+([Full auto's judge](../use/permissions.md#full-autos-judge)).
+
+**A read outside the project at Full auto no longer opens a card** in a chat you watch: a read the judge does
+not let through, and a file or folder that was always its card (a line that looks like a login, over 256 KB,
+too wide a folder), is not read, and the agent is told why. What the judge refused and the reads not read are
+the turn's **Not done this turn** under Ready for you's Decided for you: **Allow and go on** opens one new turn
+in which the agent may make each such call once; **Leave** lets it be. A secret's name, KOLONİ's own places, a share,
+another's data and any change outside stay cards
+([A read outside the project](../use/permissions.md#a-read-outside-the-project)).
+
+**Copilot's `auto` row becomes `fusion`.** A Copilot on your GitHub account offers one routed row, `fusion`:
+Fusion Standard is Auto's `balance` (measured on 10 Dec 2026), and Copilot's own picker shows no "auto"
+([One routed row](../models/copilot.md#one-routed-row-fusion)). Your `auto` row is carried over (0215, below).
+No account that used `auto` loses its row: `fusion` is offered wherever `auto` was, and where your
+account's Auto has no Fusion tier, it runs as `auto` did - Standard as Auto's own `balance`, else
+Copilot's hidden **Fast**, else plain `auto`. Like `auto`, it runs while chat requests are left with
+premium requests used up.
+
+**Codex and Claude Code list their own models.** On the Models page their rows say whether each is usable now,
+an alias says the model it runs today (`opus → claude-opus-5-5`), and a row with no note of yours takes its CLI's
+own description as its note for agents. Nothing of yours changes; see
+[Your providers](../models/providers.md#codex-and-claude-codes-own-lists).
+
+**The ready Bugfix no longer skips Fix it.** A Debugger that showed the bug and fixed it too in **Reproduce
+it** goes on to **Fix it**, which is told the fix may be in and checks it. Where no test of its failed on
+record - a failing run counts only if the copy's test files are, at the step's end, as they were when it
+ended - a card now asks before Fix it: **Go on**,
+**Ask for changes** or **Stop** (at Full auto and while you are away the Orchestrator may answer Go on or Ask
+for changes; Stop is yours). Before, the recipe stopped at Ready for you there. After Go on, Ready for you
+still says no bug was shown, and Full auto does not take the work in by itself
+([Recipe cookbook](../agents/recipe-cookbook.md)).
+
+**A test run that timed out is not run again while you watch.** Of a turn's wait for its tests, a run now
+loses only the time it waited for another of KOLONİ's test runs or for work that holds its copy, so one that
+had its whole wait and ran past it is not waited for again in the next turn you watch
+([How long it waits](../use/checked.md#how-long-it-waits)).
+
+**A question Codex left open as its turn ended** while a card of its waited is no longer lost: it is asked
+once the card is done, and Codex starts again with your answer. A second question behind it is refused on
+the record - one question at a time.
+
+**A wish you say in a chat is kept where you meant it.** The Orchestrator says whether it is for this task,
+this project or every project. One for this project always waits on a card (**This project**, **Every
+project**, **Not now**); one for every project is added by itself only where you typed it alone (one short
+paragraph, at most 300 characters, in a chat you watch). A line added by itself reaches agents, but Full auto's
+judge, the judge of a read outside the project and the Orchestrator answering for you leave it out until you
+press **Keep as mine** on the Memory page. Lines added so before 0.1.13 are marked by the upgrade (0216,
+below): look at Your preferences once and keep what is yours ([Memory](../memory.md#who-writes-what)).
+
+**A Reviewer's or Tester's look needs its verdict line.** Its verdict is read from one exact line,
+`Verdict: MERGE` or `Verdict: HOLD`; "LGTM", "APPROVE" or a verdict in its prose no longer count. A look with
+no such line and no blocking finding is no pass: the change is held for you ("Review gave no verdict line
+(…)"); KOLONİ asks the Reviewer and the Tester for the line ([The review](../use/checked.md#the-review)).
+
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+
+| Migration | What it does to your data |
+|---|---|
+| 0213 | **When the judge finds a command risky** defaults to **Refuse and go on**: the column's default, and the app's row where the database has no chat yet (a new install - its row cannot otherwise be told from one you upgrade). A KOLONİ with a chat keeps its row as it is. Going back puts the column's default back to Ask me and leaves the row. |
+| 0214 | Reads outside the project keep why one was not read at Full auto, and your Leave or Allow on it, for **Not done this turn**. Going back drops both: those reads leave the list. |
+| 0215 | On each Copilot provider on your GitHub account (none on a model server of your own), the `auto` row is renamed `fusion` and keeps its place, tier, **Agents may use**, on / off, note, context and tier order. Its routing is mapped: Balance, Efficiency and Intelligence to **Standard** (Fusion has no tier like the other two), Fast to **Fast**, Default stays Default. Standard runs as Auto's own `balance` tier; on an account whose Auto has no `balance` (nor a Fusion Standard), the row runs at Auto's **Fast** where that is on, else as plain `auto` (Copilot picks the tier) where another Auto tier is on, else as `fusion` with no tier - not the tier it ran at before. Where the provider has a `fusion` row already, that row wins and the `auto` row is dropped, with all it held (its tier, Agents may use, on / off, note and routing could differ). The provider's Default, and every chat, discussion member, role (its own model and its **Try first** list), the Judge model, the new chat's model, a knowledge's model and a recipe's candidates' models that named `auto` on it name `fusion`. Past agents, turns and usage keep `auto` as they were written; an agent that ran on `auto` and is continued runs on `fusion`. A recipe in a project's own folder (`.koloni/recipes/`) is a file: one that names `auto` there is refused as it runs, as any model not in the list is, until you pick `fusion` in it. Going back keeps the `fusion` rows, but takes **Fast** off them (the older version refuses it there): they run at Standard. |
+| 0216 | Your preferences keep which of their lines were added by themselves (the Orchestrator's, with no click of yours). A line whose kept suggestion says it was added so, and that your preferences still hold, is marked; every other line - typed or clicked - stays yours. A marked line says "added by itself" on the Memory page until **Keep as mine**. Going back drops the mark: every line is read as yours again. |
+
 ### 0.1.12
 
 **Compare is gone** from under More and from the `/` menu (`/compare`), and `POST

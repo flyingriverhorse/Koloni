@@ -375,8 +375,14 @@ one: …").
   run down the work beside it - a judge it persuades is persuaded in both orders.
   At Full auto it is asked twice (the second order backwards) and a candidate's score is **the lower
   of its two readings**; below Full auto once, a recommendation. The card says which ("The scores are
-  the Judge's - … the lower of its two readings"), the scores strip and the card say "70 by the
-  Judge", and the best so far is the work kept's score of this round's request.
+  the Judge's - … two readings, both shown where they differ; the lower is the score"), the scores
+  strip and the card say "70 by the Judge" - "92 · 86 by the Judge" on the card where the two
+  readings differ, as on the Canvas. "It scored them level" is said only where a reading has them
+  equal ("… level in one of its two readings" where the other does not). The work kept **keeps the
+  score it was kept with**: where the Judge reads it again beside a later round, the card says that
+  reading as one ("Best so far: 88 by the Judge, Coder's work - read again beside this round: 84 ·
+  86; it stays unless the one picked scores higher in that reading"), and the round's candidates are
+  set against that reading alone.
 - **Beating the work kept.** The round's pick replaces the work kept only where it scores above it in
   **every reading of that same go** - one reading against one, two against two; a tie, or a
   number of an earlier request, keeps the work kept. Scores of two requests are never compared: a 72
@@ -385,8 +391,16 @@ one: …").
   the card says so ("The Judge was not shown all of the work kept: it stays, whatever this round
   scores"). Where its readings put no one of the round first (level scores, two orders that
   disagree), its scores stand and the pick is a card: "The Judge's scores stand, not its order: …".
-- **Stopping.** The step stops once the work kept reaches its **Target** in every reading (at Full
-  auto both; below it the one); with no target, at 100; after **two rounds in a row** in which nothing
+  Where **no candidate of the round beats the work kept** - each scored by the Judge, the work kept
+  read again in the same go, none above it in every reading - there is no card, at every level: the work kept goes on ("No one
+  beat 93 by the Judge: Coder's work stays in the recipe's copy and goes on"), the round's note
+  says so, and Checked has the row "… the round did not beat the work kept - … (with no card)". A
+  round with a candidate the Judge did not score (flagged, not read), or whose work kept was not
+  read again beside it (not shown whole), is still the card.
+- **Stopping.** The step stops once the work kept reaches its **Target** in every reading it was
+  kept with (at Full auto both; below it the one): only a pick newly kept with such a score meets it
+  - a later reading of the work kept beside a new round never stops the step, so at worst the rounds
+  go on to two in a row with nothing better or to the step's last; with no target, at 100; after **two rounds in a row** in which nothing
   beat the work kept (an Evolve on a measure runs its rounds, as before); in a recipe's step, once the
   work kept's tests pass and the Reviewer said MERGE of it before the pick; and never after more
   rounds than its own. Each stop says its own reason ("Two rounds in a row did not beat the work kept: no

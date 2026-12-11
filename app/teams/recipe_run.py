@@ -340,9 +340,10 @@ def _stopped(state: dict, at: str, picked: dict, who, rounds: bool) -> str:
 
 def standing(state: dict, agent: str) -> dict:
     """`agent`'s row of `state["scores"]`, with the score of the work kept where `agent`'s is that
-    work (`kept_best`): read again in each round's request where the Judge scores
-    (`candidates_judged.score`), its row is of an earlier round. `checks`: its tests passed whole
-    in its copy and the Reviewer said MERGE of it before a pick of this part (`state["looked"]`)."""
+    work (`kept_best`): the one it was kept with - the Judge's reading of it beside a later round
+    is for comparing within that round alone (`candidates_judged.score`). `checks`: its tests
+    passed whole in its copy and the Reviewer said MERGE of it before a pick of this part
+    (`state["looked"]`)."""
     row = state.get("scores", {}).get(agent) or {}
     row = row | ({"checks": True} if checks_pass(state, agent) else {})
     top = state.get("kept_best", {}).get(state["at"]) or {}
@@ -893,12 +894,15 @@ def fills_review(state: dict, role: str) -> bool:
     return fills(state, role) in _reviews(graph_of(state), state["at"])
 
 
-def not_checked(state: dict, why: str | None) -> None:
+def not_checked(state: dict, why: str | None, entry: dict | None = None) -> None:
     """Stop the run at Ready for you where the user declined a check's command.
     Such a check checked nothing, and nothing a fixer could act on. Given `why` while the run is
     at work, it sets the status to ready, `unchecked` and `why`, as a check that failed does at
-    Full auto (`unchecked` keeps Full auto from taking it in)."""
-    if why and state["status"] == RUNNING:
+    Full auto (`unchecked` keeps Full auto from taking it in). At a step with the id "reproduce"
+    (`entry`'s) it is kept on the entry instead: its card asks first, its next step to come."""
+    if why and entry is not None and entry["step"] == "reproduce":
+        entry["unshown"] = why
+    elif why and state["status"] == RUNNING:
         state["status"], state["unchecked"], state["why"] = READY, True, why
 
 
@@ -1125,12 +1129,14 @@ def advance(state: dict) -> str:
         if stop
         else f"findings are left after {name_of(graph, at)}"
     )
+    # (A why the user said Go on past - no bug shown, `not_checked` - is not lost to it.)
+    kept_why = "; ".join(filter(None, [state.get("unchecked") and state.get("why"), left_why]))
     if found and end is None and not fixes:
         # No round left (or no loop) with findings left - the work does not go on.
         state["status"] = READY
-        state["why"] = left_why
+        state["why"] = kept_why
         return (
-            f"The recipe stops here: {state['why']}. The user is asked what to do with "
+            f"The recipe stops here: {left_why}. The user is asked what to do with "
             "the work (Ready for you)."
         )
     state["done"] += [at, *passed]
@@ -1195,7 +1201,7 @@ def advance(state: dict) -> str:
     if ready and found:
         # (a last review's findings with no round left are said as above - its card names
         # them and offers Fix the findings.)
-        state["why"] = left_why
+        state["why"] = kept_why
     return (
         "The recipe is at its end: the user is asked to take the work in."
         if ready
@@ -1236,7 +1242,7 @@ def back_to(state: dict, anew: bool = True) -> str:
         at=back,
         here=[],
         skipped=[],
-        why=None,
+        why=state.get("why") if state.get("unchecked") else None,  # (still the user's to hear)
         kept_best={},
         flat={},
         asked=state.get("asked", 0) + 1,
