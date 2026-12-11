@@ -1,5 +1,5 @@
 import type { GraphEdge, GraphNode, GroupData } from './deriveGraph'
-import { type Box, PORT, ROW_GAP, type Side, SIDES, TEAM_FOOT, route, same, stacked, wallsOf } from './layout'
+import { type Box, PORT, ROW_GAP, type Side, SIDES, TEAM_FOOT, TEAM_PAD, route, same, stacked, wallsOf } from './layout'
 
 type Rect = { x: number; y: number; width: number; height: number }
 type Point = { x: number; y: number }
@@ -10,6 +10,15 @@ export type Drawn = { source: string; target: string; legs: { x1: number; y1: nu
 /** The foot a frame writes its done line in, once its recipe is finished (`wallsOf`). */
 export const footOf = (frame: GraphNode | undefined) =>
   (frame?.data as GroupData | undefined)?.finished ? TEAM_FOOT : 0
+
+/** The strip over a finished frame's foot, under its last row: a box with no lanes of its own. */
+const stripOver = (f: Rect): Box => ({
+  x: f.x,
+  y: f.y + f.height - TEAM_FOOT - TEAM_PAD,
+  width: f.width,
+  height: TEAM_PAD,
+  quiet: true,
+})
 
 /** The side of `r` a point of a line is on; null: none. */
 function sideAt(r: Rect, p: Point): Side | null {
@@ -139,30 +148,36 @@ function wayIn(source: string, box: GraphNode, turn: Turn, into: Side[], free: S
   // (Its right or foot; where other lines use both - the Orchestrator's spawn line and the Scout's -, a side they leave free.)
   const open = (['right', 'foot', 'top', 'left'] as const).filter(side => !taken.has(side))
   const ahead = open.filter(side => side === 'right' || side === 'foot')
-  const sides: Side[] = hemmed ? ['foot'] : ahead.length ? ahead : open.length ? open : ['right', 'foot']
-  // (Beside the frame's own lines of other ends, not on them - `frameRoutes` -; where no way goes so, as before.)
-  const legs = framed ? legsBut(drawn.get(box.team!) ?? [], source, box.id) : []
-  return firstWay(s, t, others, sides, [into, free], legs)
+  // (Hemmed, where its foot is shut - a finished frame's last row, `stripOver` - or taken by a line: over the row.)
+  const sides: Side[] = hemmed ? ['foot', 'top'] : ahead.length ? ahead : open.length ? open : ['right', 'foot']
+  // (Beside the frame's own lines of other ends, not on them - `frameRoutes` -, and round the strip over a finished frame's
+  // foot - the owner's, 11 Dec: the line into Checks ran along its done line.)
+  const near = framed
+    ? { legs: legsBut(drawn.get(box.team!) ?? [], source, box.id), strip: footOf(frame) ? [stripOver(f!)] : [] }
+    : { legs: [], strip: [] }
+  return firstWay(s, t, others, sides, [into, free], near)
 }
 
-/** `wayIn`'s way: off the lines `legs`, into `into` else any of `free`; then on them. */
+/** `wayIn`'s way: off the lines and round the strip `near` it, into `into` else any of `free`; then through the strip, then on them. */
 function firstWay(
   s: Rect,
   t: Rect,
   others: Box[],
   sides: Side[],
   [into, free]: [Side[], Side[]],
-  legs: Drawn['legs'],
+  { legs, strip }: { legs: Drawn['legs']; strip: Box[] },
 ): Point[] | null {
-  const tries: [number, Side[], Drawn['legs']][] = [
-    [PORT, into, legs],
-    [PORT, free, legs],
-    [PORT, into, []],
-    [PORT, free, []],
-    [PORT / 3, free, []],
+  const tries: [number, Side[], Drawn['legs'], Box[]][] = [
+    [PORT, into, legs, strip],
+    [PORT, free, legs, strip],
+    [PORT, into, legs, []],
+    [PORT, free, legs, []],
+    [PORT, into, [], []],
+    [PORT, free, [], []],
+    [PORT / 3, free, [], []],
   ]
-  for (const [gap, ways, beside] of tries) {
-    const way = route(s, t, others, gap, sides, ways, beside)
+  for (const [gap, ways, beside, shut] of tries) {
+    const way = route(s, t, [...others, ...shut], gap, sides, ways, beside)
     if (way) return way
   }
   return null
