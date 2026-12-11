@@ -2317,7 +2317,7 @@ class CodexSessionClient(CodexNativeClient):
         Each tool call is a step of its own (it names no message: `on_message` is not told)."""
         server = ToolServer(tools or [], call_tool)
         workdir: Path | None = None
-        line: list[str] = []  # (as sent: `codex_listing.let_through`)
+        listed = codex_listing.Listed()  # (its line as sent, and its listings let through)
 
         async def on_item(phase: str, item: dict) -> None:
             # Its context and plan are shown live; a tool of its own that did anything (a
@@ -2326,7 +2326,7 @@ class CodexSessionClient(CodexNativeClient):
                 if on_live:
                     on_live(item)
             elif phase == "completed" and item.get("status") not in ("failed", "declined"):
-                if await codex_listing.let_through(self, item, line):
+                if listed.let_through(self, item):
                     return  # (KOLONİ's MCP resources listed, none: logged)
                 server._end(
                     OwnStop(
@@ -2342,7 +2342,7 @@ class CodexSessionClient(CodexNativeClient):
             bridge_config = bridge_file(server, workdir)
             command, shim = self._command()
             arguments = await asyncio.to_thread(self._native_arguments, workdir, bridge_config)
-            line.extend(arguments)
+            listed.line.extend(arguments)
             copies = await asyncio.to_thread(image_copies, messages, workdir)
             given = [
                 {
