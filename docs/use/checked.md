@@ -555,12 +555,14 @@ passes there too is said - "The new test passes on the old code too: it may not 
 
 In a recipe, the **Reproduce it** step must leave a test run of its own that failed - of a test
 file it wrote, where it wrote one: a test of that file named failing (by its file, or, where the
-runner names none - jest, go - by its name in that file), with that test file unchanged since the
-run: a later passing run - its own fix - does not take it back, a test changed after it does (to
-pass, or with no run after it). Files a test reads that are no test files - `conftest.py`, an
-expected-output file outside a test folder - are not watched so: the ready Bugfix's Checks review
-is what sees those. A run that failed because the file did not even load (a syntax error, collecting) shows no bug. One
-that did not is held, and a card asks before the next step: "Reproduce did not show a failing test:
+runner names none - jest, go - by its name in that file), with that test file in its copy still
+the text it wrote before the run: a later passing run - its own fix - does not take it back; a
+test changed after it does, by a write or through the shell (to pass, back to an older text, or
+gone), with or without a run after it. Where it wrote no test, a run of its own counts only where
+it names a failing test. Only test files by their name are watched so (`test_x.py`, `x_test.go`,
+`x.test.ts`); what a test reads besides - `conftest.py`, expected-output files, a test folder's
+data - is not: the ready Bugfix's Checks review is what sees those. A run that failed because the
+file did not even load (a syntax error, collecting) shows no bug. One that did not is held, and a card asks before the next step: "Reproduce did not show a failing test:
 none of the tests it wrote failed (…)", or "… no test run of its own on record failed" - **Go on**,
 **Ask for changes** or **Stop**. At Full auto, and while you are away (**When you're away**: the Orchestrator answers), the
 Orchestrator answers it for you (Go on or Ask for changes, on record); Stop stays yours. After Go

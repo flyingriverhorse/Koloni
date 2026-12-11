@@ -10,6 +10,7 @@ from app.agent.words import FIX_IN, NOT_ITS_TEST, NOT_REPRODUCED, NOT_SHOWN_CARD
 from app.checked import ledger, proof, proof_before
 from app.db.models import FileChange, ToolCall
 from app.teams import handoff, recipe_run
+from app.workspace import WorkspaceError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, Ctx
@@ -18,11 +19,14 @@ if TYPE_CHECKING:
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
     """The agent of a recipe's reproduce step must leave on record a test run that failed (one that
     really ran tests: `ledger.failed_runs`, a later pass of the fix clearing none) naming a failing
-    test of a test file it wrote, where that file is unchanged since the run - any failing run of
-    its own only where it wrote none. A test rewritten after its red run, to pass or else, shows no
-    bug (a narrower green, a comment in the code beside it, no green at all: the same). Else it did
-    not show the bug: held, and its step's card asks before the step after it (`card`). Not where
-    its CLI's work is not seen (`handoff.counted_on`)."""
+    test of a test file it wrote, where that file in its copy now is the text its write recorded
+    before the run - any failing run of its own that names a failing test (`ledger.failing_named`)
+    only where it wrote none. A test changed after its red run - by a write or through the shell,
+    to pass or to an older text, or gone - shows no bug; nor does a run in which no test failed by
+    name (a file that did not load). Else it did not show the bug: held, and its step's card asks
+    before the step after it (`card`). Not where its CLI's work is not seen (`handoff.counted_on`).
+    shortcut: a runner whose failing tests `ledger.failing_named` does not read (unittest, mocha)
+    never shows one, as in `proof_before.reproduces`."""
     if not runner._in_step(session, child, "reproduce") or not handoff.counted_on(child.model):
         return []
     changes = (
@@ -40,8 +44,7 @@ def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
         .tuples()
         .all()
     )
-    texts = {path: after for path, after, _at, _call in changes}
-    wrote = proof_before.new_tests(texts)
+    wrote = proof_before.new_tests({path: None for path, _after, _at, _call in changes})
     reds = ledger.failed_runs(session, child.agent_id)
     calls = dict(
         session.execute(
@@ -52,20 +55,30 @@ def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
         .tuples()
         .all()
     )
+    ws = runner._ws(child)
+
+    def now(path: str) -> str | None:  # (gone, or unreadable: not what was recorded)
+        try:
+            return ws.read_text_or_none(path)
+        except WorkspaceError:
+            return None
+
+    def then(red) -> dict[str, str]:
+        """Each test file it wrote as its write recorded it before `red` ran - by the order of
+        the tool calls; with none to order by, by the time, a tie counted as after."""
+        at = calls.get(red.tool_call_id or "")
+        return {
+            path: after or ""
+            for path, after, when, call in changes
+            if path in wrote and (call < at if call and at else when < red.created_at)
+        }
 
     def shows(red) -> bool:
-        named = [p for p in wrote if proof_before.reproduces(red.output or "", {p: texts[p] or ""})]
-        at = calls.get(red.tool_call_id or "")
-        # (After it by the order of the tool calls; with none to order by, by the time - a tie
-        # counts as after: no bug shown.)
-        return (
-            not wrote
-            or bool(named)
-            and not any(
-                path in named and (call > at if call and at else when >= red.created_at)
-                for path, _after, when, call in changes
-            )
-        )
+        if not wrote:
+            return bool(ledger.failing_named(ledger.tail(red.output or "")))
+        texts = then(red)
+        named = [p for p in texts if proof_before.reproduces(red.output or "", {p: texts[p]})]
+        return bool(named) and all(now(path) == texts[path] for path in named)
 
     if any(shows(red) for red in reds):
         return []

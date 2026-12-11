@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import reproduce_step
-from app.agent.words import FIX_IN, NOT_ITS_TEST
+from app.agent.words import FIX_IN, NOT_ITS_TEST, NOT_REPRODUCED
 from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
@@ -182,6 +182,10 @@ CALC = step(write("calc.py", "def calc(x):\n    return 0\n", "wf"))
 COMMENT = step(write("hello.py", "print('hi')  # touched\n", "wc"))
 OTHER = step(write("tests/test_other.py", "def test_o(): pass\n", "wo"))
 RED_RUN, GREEN_RUN = cmd(RUN, "kr"), cmd(RUN, "kg")
+SED = cmd(f"sed -i s/1/0/ {TEST}", "ks")
+SHELL_GUT = Script(["\n"], exit_code=0, writes={TEST: "def test_calc(): pass\n"})
+OLDER = "def test_calc(): assert True\n"
+OLDER_W = step(write(TEST, OLDER, "wo0"))
 CASES = {
     "gutted": ([RED_W, RED_RUN, GUT, GREEN_RUN], "held"),
     "gutted beside a comment": ([RED_W, RED_RUN, GUT, COMMENT, GREEN_RUN], "held"),
@@ -191,6 +195,19 @@ CASES = {
     "gutted, no green": ([RED_W, RED_RUN, GUT], "held"),
     "fixed in the code": ([RED_W, RED_RUN, CALC, GREEN_RUN], "in"),
     "its test untouched, then green": ([RED_W, RED_RUN, COMMENT, GREEN_RUN], "in"),
+    # (Through the shell, as the copy holds it now - no write tool's record of it: 11 Dec review.)
+    "gutted through the shell, then green": ([RED_W, RED_RUN, SED, GREEN_RUN], "held"),
+    "gutted through the shell, no green": ([RED_W, RED_RUN, SED], "held"),
+    "an older test restored through git": (
+        [OLDER_W, RED_W, RED_RUN, cmd(f"git checkout -- {TEST}", "ko"), GREEN_RUN],
+        "held",
+    ),
+}
+RUNS = {
+    "gutted, no green": [REPRO],
+    "gutted through the shell, then green": [REPRO, SHELL_GUT, GREEN],
+    "gutted through the shell, no green": [REPRO, SHELL_GUT],
+    "an older test restored through git": [REPRO, Script(["\n"], writes={TEST: OLDER}), GREEN],
 }
 
 
@@ -199,7 +216,7 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
     case, make_client, wait_run, project_dir
 ):
     debugger, want = CASES[case]
-    runs = [REPRO] if case == "gutted, no green" else [REPRO, GREEN]
+    runs = RUNS.get(case, [REPRO, GREEN])
     client, cid, run_id = bugfix(
         make_client, project_dir, [*debugger, text("done")], runs, "auto_edit"
     )
@@ -305,3 +322,39 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
         "ready",
         f"{NOT_SHOWN}; findings are left after Code review",
     ), state
+
+
+EXISTING = "tests/test_existing.py"
+
+
+@pytest.mark.parametrize(
+    ("output", "want"),
+    [
+        (["FAILED tests/test_existing.py::test_e - assert 0\n1 failed\n"], "in"),
+        # (No test ran - its file did not even load: no bug shown, as of a test it wrote.)
+        (
+            ["ERROR collecting tests/test_existing.py\nE   ImportError: x\n1 error in 0.1s\n"],
+            "held",
+        ),
+    ],
+)
+def test_with_no_test_of_its_own_a_red_shows_the_bug_only_where_a_test_failed(
+    output, want, make_client, wait_run, project_dir
+):
+    (project_dir / "tests").mkdir(exist_ok=True)
+    (project_dir / EXISTING).write_text("def test_e(): pass\n")
+    debugger = [cmd(f"{PYTEST} {EXISTING}", "kr"), text("done")]
+    red = Script(output, exit_code=2 if want == "held" else 1)
+    client, cid, run_id = bugfix(make_client, project_dir, debugger, [red], "auto_edit")
+    snap = approving(
+        client,
+        cid,
+        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+    )
+    if want == "held":
+        assert NOT_REPRODUCED["what"] in asked(snap)["question"], asked(snap)
+        answer(client, asked(snap), "Stop")
+    else:
+        assert opened(snap) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
+        answer(client, asked(snap), "Take in")
+    wait_run(client, cid, run_id)
