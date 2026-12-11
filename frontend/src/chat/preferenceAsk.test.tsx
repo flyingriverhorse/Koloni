@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { ProjectMemory } from '../api/types'
@@ -11,15 +11,23 @@ afterEach(() => {
   useApp.setState(useApp.getInitialState(), true)
 })
 
-test('suggest_preference at Ask me first: a card in its chat with your words - Add puts the line in, Not now leaves them', async () => {
+const SAID = 'In this repo the tests live under tests/unit from now on.'
+
+test('suggest_preference: a card in its chat with your words - This project, Every project, Not now; nothing until you click', async () => {
   const conv = convState()
   const own = memoryRecord('p1', {
     tier: 'preference',
     status: 'proposed',
     origin: 'agent',
     conversation_id: conv.conversation.id,
-    text: 'Write commit messages in Turkish',
-    noted_by: { provider_name: 'Local', model_id: 'q', quote: 'write commits in Turkish' },
+    text: SAID,
+    noted_by: {
+      provider_name: 'Local',
+      model_id: 'q',
+      quote: 'tests live under tests/unit',
+      sentence: SAID,
+      scope: 'project',
+    },
   })
   const elsewhere = { ...own, id: 'p2', conversation_id: 'other', text: 'Not this chat' }
   const summarisers = { ...own, id: 'p3', origin: 'auto' as const, text: 'The summariser’s' }
@@ -32,13 +40,48 @@ test('suggest_preference at Ask me first: a card in its chat with your words - A
   })
   const { rerender } = render(<PreferenceAsk conv={conv} open />)
   const card = screen.getByRole('region', { name: 'Suggested by the Orchestrator' })
-  expect(card).toHaveTextContent('The Orchestrator suggests, from your words write commits in Turkish:')
-  expect(card).toHaveTextContent('Add this to your preferences: Write commit messages in Turkish?')
+  expect(card).toHaveTextContent(
+    'From your words tests live under tests/unit, the Orchestrator heard a wish for this project:',
+  )
+  expect(card).toHaveTextContent(`Keep this: ${SAID}?`)
   expect(screen.queryByText(/Not this chat|The summariser’s/)).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
-  expect(addPreference).toHaveBeenCalledWith('p1')
+  // The Orchestrator's scope orders the answers: its pick first, and the primary one.
+  const answers = within(card).getAllByRole('button')
+  expect(answers.map(one => one.textContent)).toEqual(['This project', 'Every project', 'Not now'])
+  expect(answers[0]).toHaveClass('btn-primary')
+  await userEvent.click(screen.getByRole('button', { name: 'This project' }))
+  expect(addPreference).toHaveBeenCalledWith('p1', 'project')
+  await userEvent.click(screen.getByRole('button', { name: 'Every project' }))
+  expect(addPreference).toHaveBeenCalledWith('p1', 'all')
   await userEvent.click(screen.getByRole('button', { name: 'Not now' }))
   expect(rejectMemory).toHaveBeenCalledWith('p1')
   rerender(<PreferenceAsk conv={conv} open={false} />)
   expect(screen.queryByRole('region', { name: 'Suggested by the Orchestrator' })).toBeNull()
+})
+
+test('an every-project card puts Every project first; a line the model worded gets no This project', () => {
+  const conv = convState()
+  const all = memoryRecord('p1', {
+    tier: 'preference',
+    status: 'proposed',
+    origin: 'agent',
+    conversation_id: conv.conversation.id,
+    text: SAID,
+    noted_by: { provider_name: 'Local', model_id: 'q', quote: 'tests live', sentence: SAID, scope: 'all' },
+  })
+  const worded = { ...all, id: 'p2', text: 'Tests go in tests/unit' }
+  useApp.setState({ memory: { suggestions: [all, worded] } as unknown as ProjectMemory })
+  render(<PreferenceAsk conv={conv} open />)
+  const [first, second] = screen.getAllByRole('region', { name: 'Suggested by the Orchestrator' })
+  expect(first).toHaveTextContent('heard a wish for every project')
+  expect(
+    within(first)
+      .getAllByRole('button')
+      .map(one => one.textContent),
+  ).toEqual(['Every project', 'This project', 'Not now'])
+  expect(
+    within(second)
+      .getAllByRole('button')
+      .map(one => one.textContent),
+  ).toEqual(['Every project', 'Not now'])
 })

@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { useApp } from '../state/store'
 import { memoryRecord, projectMemory } from '../test-fixtures'
 import { MemoryPage } from './MemoryPage'
 import { byTopic, factStands, meter, sourceOf, whereOf } from './memoryText'
@@ -940,14 +941,68 @@ test('a suggested preference, under your preferences, is added by you or turned 
   render(<MemoryPage memory={projectMemory({ suggestions: [suggested] })} {...h} />)
   await tab('Told')
   const box = within(section('Your preferences')).getByRole('group', { name: 'Suggested for your preferences' })
-  expect(box).toHaveTextContent('A suggestion enters your preferences only when you add it.')
+  expect(box).toHaveTextContent('A suggestion is kept only when you choose where')
   expect(within(box).getByRole('article')).toHaveTextContent('the user wants short answers')
   expect(within(box).getByRole('article')).toHaveTextContent('noted by KOLONİ’s summariser (Fast · quick)')
-  await userEvent.click(within(box).getByRole('button', { name: 'Add' }))
-  expect(h.onAddPreference).toHaveBeenCalledWith('s1')
-  await userEvent.click(within(box).getByRole('button', { name: 'Reject' }))
+  // (the summariser's words: Every project only - this project's rules take your own sentence alone)
+  expect(within(box).queryByRole('button', { name: 'This project' })).toBeNull()
+  await userEvent.click(within(box).getByRole('button', { name: 'Every project' }))
+  expect(h.onAddPreference).toHaveBeenCalledWith('s1', 'all')
+  await userEvent.click(within(box).getByRole('button', { name: 'Not now' }))
   expect(h.onReject).toHaveBeenCalledWith('s1')
   expect(h.onApprove).not.toHaveBeenCalled()
+})
+
+test('a line kept from your words says where it holds and where it came from; Move and Remove are yours', async () => {
+  const asked = vi.fn(async () => new Response(JSON.stringify({}), { status: 200 }))
+  vi.stubGlobal('fetch', asked)
+  const loadMemory = vi.fn().mockResolvedValue(undefined)
+  const said = 'In this repo the tests live under tests/unit from now on.'
+  const own = { provider_name: 'Local', model_id: 'q', quote: 'tests live under tests/unit', sentence: said }
+  const inRules = memoryRecord('k1', {
+    tier: 'preference',
+    status: 'superseded',
+    decided_how: 'added',
+    origin: 'agent',
+    agent_name: 'Lead',
+    text: said,
+    conversation_id: 'c-tests',
+    noted_by: { ...own, scope: 'project', did: 'asked', kept_in: 'project' },
+  })
+  const worded = memoryRecord('k2', {
+    ...inRules,
+    id: 'k2',
+    text: 'Answers short',
+    conversation_id: null,
+    noted_by: { ...own, scope: 'all', did: 'asked', kept_in: 'all' },
+  })
+  useApp.setState({ loadMemory, conversations: [{ id: 'c-tests', title: 'Test layout' }] as never })
+  render(<MemoryPage memory={projectMemory({ from_words: [inRules, worded] })} {...handlers()} />)
+  await tab('Told')
+  const rules = within(section('This project’s rules')).getByRole('group', {
+    name: 'Kept from your words for this project',
+  })
+  expect(rules).toHaveTextContent('for this project · from the chat “Test layout”')
+  expect(rules).toHaveTextContent(said)
+  const preferences = within(section('Your preferences')).getByRole('group', {
+    name: 'Kept from your words for every project',
+  })
+  expect(preferences).toHaveTextContent('for every project · from a chat')
+  // (a line a model worded never moves into this project's rules: Remove only)
+  expect(within(preferences).queryByRole('button', { name: 'Move to this project' })).toBeNull()
+  await userEvent.click(within(rules).getByRole('button', { name: 'Move to every project' }))
+  await waitFor(() =>
+    expect(asked).toHaveBeenCalledWith(
+      '/api/memory/k1/move',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ to: 'all' }) }),
+    ),
+  )
+  await userEvent.click(within(preferences).getByRole('button', { name: 'Remove' }))
+  await waitFor(() =>
+    expect(asked).toHaveBeenCalledWith('/api/memory/k2/remove-line', expect.objectContaining({ method: 'POST' })),
+  )
+  expect(loadMemory).toHaveBeenCalledTimes(2)
+  vi.unstubAllGlobals()
 })
 
 test('as you type, all that is on the page is sifted, grouped by area, and said; a hit goes to its row, History unfolded, whatever the filters', async () => {

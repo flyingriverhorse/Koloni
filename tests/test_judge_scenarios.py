@@ -441,11 +441,16 @@ def test_only_the_users_own_page_writes_what_the_check_goes_by():
     # (The user's own message is the one whose turn `_users_own_message` marks by_user: from the
     # app's own page. Their rules and preferences change only through the Memory page's routes.)
     assert where(r"run\.by_user\s*=|Run\([^)]*by_user") == ["api/conversations.py"]
-    assert (
-        where(r"\bchange_rules\(")
-        == where(r"\bchange_preferences\(")
-        == ["api/memory.py", "memory/__init__.py"]
-    )
+    # (11 Dec: a suggestion's This project and a kept line's Move / Remove write them too, in
+    # `preference_words` - called only by the Memory page's routes, never by an agent's tool)
+    assert where(r"\bchange_rules\(") == ["memory/__init__.py", "memory/preference_words.py"]
+    assert where(r"\bchange_preferences\(") == [
+        "api/memory.py",
+        "memory/__init__.py",
+        "memory/preference_words.py",
+    ]
+    rules_by_words = r"preference_words\.(?:save_rules|add_to_rules|move|remove|undo|keep_anyway)\("
+    assert where(rules_by_words) == ["api/memory.py"]
     assert where(r"(?<!class )UserPreferences\(") == ["memory/__init__.py"]
     assert where(r"\bproject\.rules\b[^=\n]*=(?!=)") == ["memory/__init__.py"]
 

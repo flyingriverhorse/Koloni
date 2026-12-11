@@ -1030,8 +1030,8 @@ export const useApp = create<AppStore>()((set, get) => {
       await get().loadMemory()
     },
 
-    async addPreference(memoryId) {
-      await api.post('/memory/' + memoryId + '/add-to-preferences')
+    async addPreference(memoryId, where) {
+      await api.post('/memory/' + memoryId + (where === 'project' ? '/add-to-rules' : '/add-to-preferences'))
       await get().loadMemory()
     },
 

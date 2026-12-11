@@ -27,7 +27,7 @@ from app.shapes.schemas import (
     RulesOut,
 )
 from app.shapes.serialize import message_out
-from app.workspace import koloni, views
+from app.workspace import views
 
 router = APIRouter(prefix="/api", tags=["memory"])
 
@@ -60,8 +60,13 @@ def _done(request: Request, session: Session, project: Project, change) -> dict:
 
 @router.get("/projects/{project_id}/memory", response_model=ProjectMemoryOut)
 async def read_memory(project_id: str, session: Session = Depends(get_session)):
-    """The project's memory as the page shows it."""
-    return kept.overview(session, _project(session, project_id))
+    """The project's memory as the page shows it, with the lines kept from suggestions."""
+    project = _project(session, project_id)
+    found = [
+        kept.out(session, project.root_path, one)
+        for one in preference_words.kept_lines(session, project)
+    ]
+    return {**kept.overview(session, project), "from_words": found}
 
 
 @router.get("/projects/{project_id}/memory/search", response_model=MemorySearchOut)
@@ -125,11 +130,8 @@ async def set_rules(
     """The user's standing rules for agents working in this project."""
     project = _project(session, project_id)
     try:
-        # Into the folder's .koloni/rules.md too, where what is in effect changes.
-        if (tidy := kept.check_rules(body.rules)) != kept.rules_in_effect(project):
-            koloni.save_rules(project.root_path, tidy)
-        kept.change_rules(project, body.rules)
-    except (kept.Refused, koloni.Refused) as exc:
+        preference_words.save_rules(project, body.rules)  # (into .koloni/rules.md too)
+    except kept.Refused as exc:
         raise HTTPException(exc.status, str(exc)) from None
     session.commit()
     announce_memory(request.app.state.session_factory, request.app.state.bus, project.id)
@@ -186,9 +188,69 @@ async def set_preferences(body: PreferencesIn, session: Session = Depends(get_se
 async def add_to_preferences(
     memory_id: str, request: Request, session: Session = Depends(get_session)
 ):
-    """Add a line the summariser suggested to the preferences; "not now" is `reject`."""
+    """Every project, on a suggestion's card: its line into the preferences; "not now" is
+    `reject`."""
     record, project = _record(session, memory_id)
-    return _done(request, session, project, lambda: kept.add_preference(session, record))
+
+    def add():
+        kept.add_preference(session, record)
+        record.noted_by = {**(record.noted_by or {}), "kept_in": "all"}
+        session.commit()
+        return record
+
+    return _done(request, session, project, add)
+
+
+@router.post(
+    "/memory/{memory_id}/add-to-rules",
+    response_model=MemoryOut,
+    dependencies=[Depends(require_own_origin)],
+)
+async def add_to_rules(memory_id: str, request: Request, session: Session = Depends(get_session)):
+    """This project, on a suggestion's card: the user's own sentence into the project's rules
+    (and its .koloni/rules.md) - only from the app's own page: no agent writes a rule."""
+    record, project = _record(session, memory_id)
+    return _done(
+        request, session, project, lambda: preference_words.add_to_rules(session, project, record)
+    )
+
+
+class MoveIn(BaseModel):
+    """Where a kept line goes: "project" (this project's rules) or "all" (Your preferences)."""
+
+    to: Literal["project", "all"]
+
+
+@router.post(
+    "/memory/{memory_id}/move",
+    response_model=MemoryOut,
+    dependencies=[Depends(require_own_origin)],
+)
+async def move_line(
+    memory_id: str, body: MoveIn, request: Request, session: Session = Depends(get_session)
+):
+    """Move a line kept from a suggestion between Your preferences and this project's rules."""
+    record, project = _record(session, memory_id)
+    return _done(
+        request, session, project, lambda: preference_words.move(session, project, record, body.to)
+    )
+
+
+@router.post(
+    "/memory/{memory_id}/remove-line",
+    response_model=MemoryOut,
+    dependencies=[Depends(require_own_origin)],
+)
+async def remove_line(memory_id: str, request: Request, session: Session = Depends(get_session)):
+    """Take a line kept from a suggestion out of wherever it is kept; its record says so."""
+    record, project = _record(session, memory_id)
+
+    def remove():
+        preference_words.remove(session, project, record)
+        session.commit()
+        return record
+
+    return _done(request, session, project, remove)
 
 
 @router.post(
@@ -307,14 +369,33 @@ async def undo_preference_line(
 ):
     """Undo on KOLONİ's "Added to your preferences: …" line: exactly that line out of Your
     preferences, the chat's line marked undone - only from the app's own page."""
+    _on_line(request, session, message_id, preference_words.undo)
+
+
+@router.post(
+    "/preference-lines/{message_id}/keep",
+    status_code=204,
+    dependencies=[Depends(require_own_origin)],
+)
+async def keep_preference_line(
+    message_id: str, request: Request, session: Session = Depends(get_session)
+):
+    """Keep it anyway on KOLONİ's "Not kept, for this task only: …" line: the suggestion waits on
+    its card again (never added by itself) - only from the app's own page."""
+    _on_line(request, session, message_id, preference_words.keep_anyway)
+
+
+def _on_line(request: Request, session: Session, message_id: str, change) -> None:
+    """Do `change` on KOLONİ's line in the chat, commit, and show the line as it is now."""
     message = session.get(Message, message_id)
     if message is None:
         raise HTTPException(404, "no such line")
     try:
-        preference_words.undo(session, message)
+        record = change(session, message)
     except kept.Refused as exc:
         raise HTTPException(exc.status, str(exc)) from None
     session.commit()
     request.app.state.bus.emit(
         message.conversation_id, message.run_id, "message.completed", message_out(message)
     )
+    announce_memory(request.app.state.session_factory, request.app.state.bus, record.project_id)

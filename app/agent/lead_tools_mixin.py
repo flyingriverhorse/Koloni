@@ -38,6 +38,7 @@ from app.toolbox.tools_at_work import (
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,
     LINE_MOST,
+    NOT_KEPT_TOLD,
     NOT_SAID,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
@@ -47,6 +48,7 @@ from app.toolbox.tools_at_work import (
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
+    STANDING_SCOPE,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     SUGGESTED_FULL,
@@ -410,26 +412,32 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
     # --- suggest_preference -------------------------------------------------
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The suggest_preference tool: a line for the user's preferences from their own words.
-        `quote` must be in a sentence of their own prose of this turn
+        """The suggest_preference tool: a line for the user's preferences or this project's rules
+        from their own words. `quote` must be in a sentence of their own prose of this turn
         (`preference_words.sentence_of`: not a fenced, `>`-quoted, indented or backticked line -
         what they pasted), in their messages as `words_of_the_turn` reads them, in a turn they
-        started from KOLONİ's page. Their setting (`preference_words.mode`) says what then:
-        - "add" (Add them, tell me - the default): their sentence itself goes into Your
-          preferences at once - never the model's wording: `line` is not read, no paraphrase can
-          turn it around -, and KOLONİ's line in the chat says so, with Undo on the page; where
-          their sentence is not a plain rule (a question, a condition, a push ...:
-          `preference_words.adds_alone` says why) it waits on a card as in "ask", and the model
-          is told why (`SUGGESTED_INSTEAD`);
-        - "ask" (Ask me first): `line` waits on a card - their quote above it - for their Add.
+        started from KOLONİ's page. The Orchestrator judges `standing` and `scope`; what KOLONİ
+        does then is `preference_words.decided`'s:
+        - not standing: nothing kept - the record and KOLONİ's line in the chat say "not kept,
+          for this task only", with Keep it anyway on the page;
+        - scope "project": their sentence waits on a card (This project / Every project / Not
+          now) - a project's rule is never written but on the user's click;
+        - scope "all", at their setting "add" (the default): their sentence itself - never the
+          model's wording - goes into Your preferences at once, the chat's line says so, with
+          Undo; one `adds_alone` holds back (a push, words shown not said) waits on the card, and
+          the model is told why (`SUGGESTED_INSTEAD`); at "ask": `line` waits on the card.
         Masked, on one line, cut; one that reads like orders to an agent refused
         (`injection.scan`); at most SUGGESTED_MOST a turn, counted on record; one in the
-        preferences or waiting already refused. The masked quote kept on the record
-        (`noted_by.quote`). The record is the one `memory.suggest_preference` makes for the
-        summariser, with the Orchestrator named as its origin."""
+        preferences or waiting already refused. On the record (`noted_by`): the masked quote and
+        sentence, `standing`, `scope` and what KOLONİ did (`did`); the user's answer is its
+        decision. The record is the one `memory.suggest_preference` makes for the summariser,
+        with the Orchestrator named as its origin."""
         quote = args.get("quote")
         if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
             raise ToolError("quote: the user's own sentence that states it, word for word")
+        standing, scope = args.get("standing"), args.get("scope")
+        if not isinstance(standing, bool) or scope not in preference_words.SCOPES:
+            raise ToolError(STANDING_SCOPE)
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             if project is None or not session.get_one(Run, ctx.run_id).by_user:
@@ -438,11 +446,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             if found is None:
                 raise ToolError(NOT_SAID)
             message, sentence = found
-            adds = preference_words.mode(session) == "add"
-            # (no plain rule of theirs - a question, a condition, a push...: the card, their words)
-            instead = preference_words.adds_alone(message, sentence) if adds else None
-            adds = adds and instead is None
-            line = sentence if adds or instead else args.get("line")
+            setting = preference_words.mode(session)
+            did, instead = preference_words.decided(setting, standing, scope, message, sentence)
+            # (the model's wording only on an "all" card at Ask me first: else their own sentence)
+            worded = setting == "ask" and scope == "all" and did == "asked"
+            line = args.get("line") if worded else sentence
             if not isinstance(line, str) or not line.strip():
                 raise ToolError("missing required argument: line")
             said = preference_words.kept_line(line)
@@ -463,8 +471,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 "provider_name": ctx.provider,
                 "model_id": ctx.model_name,
                 "quote": preference_words.kept_line(quote),
+                "sentence": preference_words.kept_line(sentence),
+                **{"standing": standing, "scope": scope, "did": did},
             }
-            told: Message | None = None
             try:
                 record = kept.suggest_preference(
                     session,
@@ -476,17 +485,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 )
                 # (the Orchestrator's, not the summariser's: the Memory page names who it was)
                 record.origin, record.agent_id = "agent", ctx.agent_id
-                if adds:
-                    kept.add_preference(session, record)
-                    told = Message(
-                        conversation_id=ctx.cid,
-                        run_id=ctx.run_id,
-                        role="koloni",
-                        content=preference_words.ADDED.format(line=quoted(said)),
-                    )
-                    session.add(told)
-                    session.flush()
-                    record.noted_by = {**noted_by, "line_id": told.id}  # (its Undo's)
+                told = _preference_told(session, ctx, record, did, said)
             except kept.Refused as refused:
                 raise ToolError(str(refused)) from None
             session.commit()
@@ -497,7 +496,32 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
         if instead:
             return SUGGESTED_INSTEAD.format(why=instead, line=quoted(said))
-        return (ADDED_TOLD if adds else SUGGESTED).format(line=quoted(said))
+        answer = {"added": ADDED_TOLD, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
+        return answer.format(line=quoted(said))
+
+
+def _preference_told(session, ctx: Ctx, record: Memory, did: str, said: str) -> Message | None:
+    """`_suggest_preference`'s step after its record: an added line goes into Your preferences
+    and a set-aside one ("not_kept", by the agent) is put aside - each with KOLONİ's line in the
+    chat (Undo, Keep it anyway: `line_id`); a card's is none. Not committed."""
+    if did == "asked":
+        return None
+    if did == "added":
+        kept.add_preference(session, record)
+        record.noted_by = {**(record.noted_by or {}), "kept_in": "all"}
+    else:
+        kept._retire(record, "rejected", "agent", "rejected")
+    said_as = preference_words.ADDED if did == "added" else preference_words.NOT_KEPT
+    told = Message(
+        conversation_id=ctx.cid,
+        run_id=ctx.run_id,
+        role="koloni",
+        content=said_as.format(line=quoted(said)),
+    )
+    session.add(told)
+    session.flush()
+    record.noted_by = {**(record.noted_by or {}), "line_id": told.id}
+    return told
 
 
 def _on_github(root: Path) -> bool:

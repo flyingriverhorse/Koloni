@@ -2335,9 +2335,31 @@ export interface paths {
         put?: never;
         /**
          * Add To Preferences
-         * @description Add a line the summariser suggested to the preferences; "not now" is `reject`.
+         * @description Every project, on a suggestion's card: its line into the preferences; "not now" is
+         *     `reject`.
          */
         post: operations["add_to_preferences_api_memory__memory_id__add_to_preferences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/{memory_id}/add-to-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add To Rules
+         * @description This project, on a suggestion's card: the user's own sentence into the project's rules
+         *     (and its .koloni/rules.md) - only from the app's own page: no agent writes a rule.
+         */
+        post: operations["add_to_rules_api_memory__memory_id__add_to_rules_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2385,6 +2407,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/memory/{memory_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Line
+         * @description Move a line kept from a suggestion between Your preferences and this project's rules.
+         */
+        post: operations["move_line_api_memory__memory_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/memory/{memory_id}/reject": {
         parameters: {
             query?: never;
@@ -2399,6 +2441,26 @@ export interface paths {
          * @description Say no to a waiting note, or take a record out of effect. It stays on record.
          */
         post: operations["reject_api_memory__memory_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/{memory_id}/remove-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Line
+         * @description Take a line kept from a suggestion out of wherever it is kept; its record says so.
+         */
+        post: operations["remove_line_api_memory__memory_id__remove_line_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2622,6 +2684,27 @@ export interface paths {
          * @description Change a command; name, description and template sent as null stay as they are.
          */
         patch: operations["patch_command_api_own_commands__command_id__patch"];
+        trace?: never;
+    };
+    "/api/preference-lines/{message_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Preference Line
+         * @description Keep it anyway on KOLONİ's "Not kept, for this task only: …" line: the suggestion waits on
+         *     its card again (never added by itself) - only from the app's own page.
+         */
+        post: operations["keep_preference_line_api_preference_lines__message_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/preference-lines/{message_id}/undo": {
@@ -3809,7 +3892,7 @@ export interface paths {
         };
         /**
          * Read Memory
-         * @description The project's memory as the page shows it.
+         * @description The project's memory as the page shows it, with the lines kept from suggestions.
          */
         get: operations["read_memory_api_projects__project_id__memory_get"];
         put?: never;
@@ -6214,12 +6297,22 @@ export interface components {
          *     goes to, or the summariser that made a note of what a turn found.
          */
         AskedModel: {
+            /** Did */
+            did?: ("added" | "asked" | "not_kept") | null;
+            /** Kept In */
+            kept_in?: ("project" | "all") | null;
             /** Model Id */
             model_id: string | null;
             /** Provider Name */
             provider_name: string;
             /** Quote */
             quote?: string | null;
+            /** Scope */
+            scope?: ("project" | "all") | null;
+            /** Sentence */
+            sentence?: string | null;
+            /** Standing */
+            standing?: boolean | null;
         };
         /**
          * AttachmentOut
@@ -10439,6 +10532,17 @@ export interface components {
             /** Unknown Agents */
             unknown_agents: number;
         };
+        /**
+         * MoveIn
+         * @description Where a kept line goes: "project" (this project's rules) or "all" (Your preferences).
+         */
+        MoveIn: {
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "project" | "all";
+        };
         /** NeverOut */
         NeverOut: {
             /** Path */
@@ -11075,6 +11179,11 @@ export interface components {
              * @default []
              */
             decisions: components["schemas"]["MemoryDecision"][];
+            /**
+             * From Words
+             * @default []
+             */
+            from_words: components["schemas"]["MemoryOut"][];
             /** Journal */
             journal: components["schemas"]["MemoryOut"][];
             last_auto?: components["schemas"]["LastAuto"] | null;
@@ -17441,6 +17550,37 @@ export interface operations {
             };
         };
     };
+    add_to_rules_api_memory__memory_id__add_to_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     approve_api_memory__memory_id__approve_post: {
         parameters: {
             query?: never;
@@ -17507,7 +17647,73 @@ export interface operations {
             };
         };
     };
+    move_line_api_memory__memory_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reject_api_memory__memory_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_line_api_memory__memory_id__remove_line_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -17916,6 +18122,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OwnCommandOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_preference_line_api_preference_lines__message_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -4,9 +4,12 @@ import type { Message } from '../api/types'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
 
-// KOLONİ's own words for a line suggest_preference added (`app/memory/preference_words.py`: ADDED, UNDONE).
+// KOLONİ's own words for a line suggest_preference added or set aside (`app/memory/preference_words.py`: ADDED,
+// UNDONE, NOT_KEPT, ON_A_CARD).
 const ADDED = 'Added to your preferences: '
 const UNDONE = ' · undone'
+const NOT_KEPT = 'Not kept, for this task only: '
+const ON_A_CARD = ' · on a card'
 
 /** A line of KOLONİ's own in the chat, which no agent wrote: on git, on where a turn's work is, or another. */
 export function KoloniLine({ message, onShowGit }: { message: Message; onShowGit?: () => void }) {
@@ -35,7 +38,8 @@ export function KoloniLine({ message, onShowGit }: { message: Message; onShowGit
       </p>
     )
   }
-  if (message.content.startsWith(ADDED)) return <AddedLine message={message} />
+  const way = WAYS.find(one => message.content.startsWith(one.said))
+  if (way) return <WayBackLine message={message} way={way} />
   // A role a Lead's answer named but never opened this turn (K-lead-andigi-rol); at Take in, what stays in a copy (B-383).
   // Above the answer it follows (`answerLast`).
   return (
@@ -45,15 +49,21 @@ export function KoloniLine({ message, onShowGit }: { message: Message; onShowGit
   )
 }
 
-/** suggest_preference (Add them, tell me): "Added to your preferences: “…”" - your own sentence - with Undo, which takes
- *  exactly that line out of Your preferences; once undone, the line says so (` · undone`). */
-function AddedLine({ message }: { message: Message }) {
+/** suggest_preference's own lines, each with its one way back, which goes once (its line then ends with `done`). */
+const WAYS = [
+  // Added at once (a wish for every project, Add them, tell me): Undo takes exactly that line out of where it is kept.
+  { said: ADDED, done: UNDONE, label: 'Undo', path: 'undo' },
+  // Not kept (the Orchestrator heard a wish for this task alone): Keep it anyway puts it on its card - never added by itself.
+  { said: NOT_KEPT, done: ON_A_CARD, label: 'Keep it anyway', path: 'keep' },
+]
+
+function WayBackLine({ message, way }: { message: Message; way: (typeof WAYS)[number] }) {
   const { busy, error, ask } = useAsk()
-  const undone = message.content.endsWith(UNDONE)
+  const done = message.content.endsWith(way.done)
   return (
     <p className="msg msg-from muted" role="note">
       {message.content}
-      {!undone && (
+      {!done && (
         <>
           {' · '}
           <button
@@ -62,12 +72,12 @@ function AddedLine({ message }: { message: Message }) {
             disabled={busy}
             onClick={() =>
               void ask(async () => {
-                await api.post(`/preference-lines/${message.id}/undo`)
+                await api.post(`/preference-lines/${message.id}/${way.path}`)
                 await useApp.getState().loadMemory()
               })
             }
           >
-            Undo
+            {way.label}
           </button>
         </>
       )}

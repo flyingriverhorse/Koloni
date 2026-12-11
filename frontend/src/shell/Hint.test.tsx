@@ -204,7 +204,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       )
       // (0.1.10: your words are beside the core, no tab to open.)
     },
-    [/Added, it is told to every agent in every project as your instruction\./],
+    [/Every project: told to every agent in every project as your instruction\./],
   ],
   [
     'The approval cards',

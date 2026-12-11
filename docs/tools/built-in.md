@@ -113,8 +113,9 @@ work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them i
 **agents_at_work** (who of the turn is at work, since when, what each waits for and last said), **update_plan** (its
 plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times a turn: your
 **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
-**Decided for you**), **suggest_preference** (your own sentence of the turn for Your preferences,
-added with **Undo**, or on a card you **Add** - as you set it) and, where the project is a git repository,
+**Decided for you**), **suggest_preference** (your own sentence of the turn, with its call: only for
+this task - not kept -, for this project - a card: **This project** / **Every project** -, or for every
+project - added to Your preferences with **Undo**, or on the card, as you set it) and, where the project is a git repository,
 **git** (the repository, one action a call: status, stage, unstage, commit, branch, fetch, pull, push,
 pull_request, stash, and
 pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is

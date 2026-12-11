@@ -4,6 +4,8 @@ import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { KEPT_IN_FOLDER } from '../shell/ProjectSettings'
 import { FolderRules, ProjectNotes, RulesBox } from './forms'
+import { KeptFromWords } from './KeptFromWords'
+import type { Scope } from './memoryText'
 import { Suggestion } from './records'
 
 const TOLD_MORE =
@@ -26,7 +28,7 @@ const boxRules = (memory: ProjectMemory) => (memory.rules_differ ? (memory.rules
 interface Props {
   memory: ProjectMemory
   onSavePreferences: (text: string) => Promise<void>
-  onAddPreference: (id: string) => Promise<void>
+  onAddPreference: (id: string, where: Scope) => Promise<void>
   onReject: (id: string) => Promise<void>
   onSaveRules: (rules: string) => Promise<void>
   onSaveProjectNotes: (text: string) => Promise<void>
@@ -60,6 +62,7 @@ export function YourWords({ memory, linked, onLinked, ...on }: Props) {
           onSave={on.onSavePreferences}
         />
         <Suggested records={memory.suggestions ?? []} onAdd={on.onAddPreference} onReject={on.onReject} />
+        <KeptFromWords memory={memory} where="all" />
       </Paper>
       <Paper title="This project’s rules" why="Kept in the folder’s .koloni/rules.md too, so they go into git.">
         {/* Keyed by what is saved, so the text follows a save made here or elsewhere. */}
@@ -78,6 +81,7 @@ export function YourWords({ memory, linked, onLinked, ...on }: Props) {
           </p>
         )}
         {memory.rules_not_read && <p className="alert">{memory.rules_not_read}</p>}
+        <KeptFromWords memory={memory} where="project" />
       </Paper>
       <Paper title="Project notes">
         <ProjectNotes text={memory.project_notes} onSave={on.onSaveProjectNotes} />
@@ -96,27 +100,29 @@ export function YourWords({ memory, linked, onLinked, ...on }: Props) {
   )
 }
 
-/** What KOLONİ's summariser suggests for your preferences (22b), under them: added by you, or not. Never by itself. */
+/** What is suggested for your preferences (22b) or this project's rules, under your preferences: kept by you, or not. Never by itself. */
 function Suggested({
   records,
   onAdd,
   onReject,
 }: {
   records: MemoryRecord[]
-  onAdd: (id: string) => Promise<void>
+  onAdd: (id: string, where: Scope) => Promise<void>
   onReject: (id: string) => Promise<void>
 }) {
   if (records.length === 0) return null
   return (
     <div role="group" aria-label="Suggested for your preferences" className="memory-section">
       <div className="muted memory-hint">
-        {/* (What Add does is read before it is clicked: in sight, the rest behind the "?".) */}
-        <span className="tag">suggested</span> Added, it is told to every agent in every project as your instruction.{' '}
+        {/* (What a button does is read before it is clicked: in sight, the rest behind the "?".) */}
+        <span className="tag">suggested</span> Every project: told to every agent in every project as your instruction.
+        This project: into this project’s rules.{' '}
         <Hint doc={GUIDE.memoryKinds}>
           What KOLONİ’s summariser took for a preference of yours from a finished message, or what the Orchestrator
-          suggested from your own words. A suggestion enters your preferences only when you add it. At New preferences
-          from your words: Add them, tell me, the Orchestrator adds a plain rule of yours itself, and its chat says so
-          with Undo.
+          suggested from your own words. A suggestion is kept only when you choose where: Every project puts it in your
+          preferences; This project - offered for your own sentence only - puts it in this project’s rules. At New
+          preferences from your words: Add them, tell me, the Orchestrator adds a wish of yours for every project
+          itself, and its chat says so with Undo; one for this project always waits here.
         </Hint>
       </div>
       {records.map(record => (

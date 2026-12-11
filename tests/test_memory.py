@@ -38,7 +38,7 @@ from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
 from app.toolbox.tools import OPENED_TOGETHER, SERVING_TOOLS
 from app.toolbox.tools_at_work import AT_WORK_TOOLS as AT_WORK  # (the turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
-from tests.fakes import ScriptedModel
+from tests.fakes import PREFERENCE_ONLY, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -902,7 +902,7 @@ def test_a_flaky_test_koloni_noted_is_read_in_the_memory_list(mem):
     listed = mem.client.get(f"/api/projects/{mem.pid}/memory")
     assert listed.status_code == 200, listed.text
     (note,) = [one for one in listed.json()["journal"] if one["origin"] == "auto"]
-    assert note["noted_by"] == {"provider_name": "KOLONİ", "model_id": None, "quote": None}
+    assert note["noted_by"] == {"provider_name": "KOLONİ", "model_id": None, **PREFERENCE_ONLY}
     assert kept.summariser(note["noted_by"]) == "KOLONİ"
 
 

@@ -228,37 +228,57 @@ GIT_SCHEMA = _fn(
 # (`LeadToolsMixin._suggest_preference`).
 SUGGEST_PREFERENCE_SCHEMA = _fn(
     "suggest_preference",
-    "When the user states how they want work done from now on - a standing rule, not a request "
+    "When the user states how they want work done from now on - a standing wish, not a request "
     'for this one task ("from now on don\'t ask me for X", "write commits in Turkish", "never '
-    'push without asking") - keep it for their preferences. Quote their own sentence of this '
-    "turn, word for word: KOLONİ checks it is theirs (their prose, not what they pasted). As "
-    "their setting says, their sentence itself is added at once and they can undo it, or your "
-    "line waits on a card for their Add. At most 3 a turn.",
+    'push without asking") - keep it. Quote their own sentence of this turn, word for word: '
+    "KOLONİ checks it is theirs (their prose, not what they pasted). An instruction about the "
+    "present task alone is no preference: do not call this, or say standing false. A wish that "
+    "names this project's files, folders, stack or conventions is scope project; one about how "
+    "the user likes to work anywhere is scope all; when unsure, project - the narrower side, "
+    "which the user widens with one click. A project one waits on a card for the user's click; "
+    "an all one, as their setting says, is added at once in their own words with Undo, or waits "
+    "on a card. At most 3 a turn.",
     {
         "line": {
             "type": "string",
             "description": "The preference as one plain line (at most 300 characters), for a card "
-            "where they are asked first; where their sentence is added at once it is not read.",
+            "where they are asked first; where their own sentence is kept it is not read.",
         },
         "quote": {
             "type": "string",
             "description": "The user's own sentence in this turn that states it, word for word.",
         },
+        "standing": {
+            "type": "boolean",
+            "description": "true: it holds for later turns too; false: only for this task.",
+        },
+        "scope": {
+            "type": "string",
+            "enum": ["project", "all"],
+            "description": "project: for this project; all: for every project.",
+        },
     },
-    ["quote"],
+    ["quote", "standing", "scope"],
 )
 SUGGESTED_MOST = 3  # a turn's
 QUOTE_LEAST = 8  # characters of a quote that can be told for the user's (not "yes")
 SUGGESTED = (
-    "Suggested for the user's preferences: {line}. They see it on a card in the chat and decide: "
-    "nothing is added unless they press Add."
+    "Suggested: {line}. It waits on a card in the chat, where the user keeps it for this project "
+    "or for every project: nothing is kept until they click."
 )
 ADDED_TOLD = (
     "Added to the user's preferences, in their own words: {line}. The chat says so, and they can "
     "undo it."
 )
 SUGGESTED_INSTEAD = (
-    "Not added at once - {why}: their sentence {line} waits on a card in the chat for their Add."
+    "Not added at once - {why}: their sentence {line} waits on a card in the chat for their click."
+)
+NOT_KEPT_TOLD = (
+    "Not kept, for this task only: {line}. The chat says so, and the user can keep it anyway."
+)
+STANDING_SCOPE = (
+    "standing: true or false (does it hold for later turns too?); scope: project or all (this "
+    "project, or every project?)"
 )
 SUGGESTED_FULL = (
     f"suggest_preference was used {SUGGESTED_MOST} times in this turn: say the rest in your answer"

@@ -1,5 +1,6 @@
 import type { MemorySearch } from '../api/types'
 import type { NewFact } from './forms'
+import type { Scope } from './memoryText'
 
 /** The store's actions on the open project's memory (moved out of `AppStore` to keep the store's file in its size). */
 export interface MemoryActions {
@@ -14,7 +15,7 @@ export interface MemoryActions {
   saveRules(rules: string): Promise<void>
   /** Your own preferences (22b), one text for every project; and a suggested line into them. Each throws ApiError. */
   savePreferences(text: string): Promise<void>
-  addPreference(memoryId: string): Promise<void>
+  addPreference(memoryId: string, where?: Scope): Promise<void>
   /** What an agent's `recall` would find for these words, in the open project. Throws ApiError. */
   searchMemory(query: string): Promise<MemorySearch>
 }
