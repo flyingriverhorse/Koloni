@@ -512,9 +512,13 @@ ones - as the project's last green state. A later pass with fewer tests, or more
 failure, whatever the Orchestrator's answer says of it: "Tests went from 214 to 210 (4 removed)",
 "Skipped rose from 3 to 9" - sent back like a failing test. Since 0.1.14 no sentence of the agent's
 lets a drop by ("I removed the obsolete test" was enough before): an agent is never the witness of
-its own drop. Where you asked for the tests to go, the row stays failed and the decision is yours
-(work kept in a copy asks "Should the tests that went be put back, or is it right they went?").
-Fewer tests are put down to something outside the
+its own drop. The count moves only on your own word. Work kept in a copy for its drop says "Not
+taken in: fewer of its tests run, or more are skipped …" and asks "Should the tests that went be put
+back, or is it right they went?": **Take in anyway** there - where you asked for the tests to go -
+makes the counts that run showed the green state from then on, your word kept with it (who, which
+card, from what); **Fix it** or a discard leave it. Settings' **Forget it** drops the count together
+with the test command KOLONİ kept. Work already in the project has no such word yet: its row stays
+failed, and so does each later turn's against the same count. Fewer tests are put down to something outside the
 turn only where KOLONİ can show it, test by test: the green run listed each of its passes by name
 and this run does too (pytest with `-v`; jest and vitest list files, not tests, so theirs never
 add up), and every test missing now lives in a file the turn did not touch in any way - nor did

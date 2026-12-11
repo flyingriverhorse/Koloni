@@ -10,7 +10,11 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from pathlib import Path
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.checked import ledger
+from app.db.models import Conversation, Merge, Message, Run, now, project_of
 
 # A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
 BUGFIX = re.compile(
@@ -251,3 +255,47 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
     if skipped > was["skipped"]:
         said.append(f"Skipped rose from {was['skipped']} to {skipped}")
     return said
+
+
+def green_taken_in(session: Session, merge: Merge) -> None:
+    """The user's Take in anyway on work held for fewer tests, or more skipped (its turn's
+    "not_taken" row of this merge, its code "removed"): each command whose drop held it is green
+    from now on at the counts of the run that row showed, the user's word on record with it
+    (`taken_in`: who, which card, from what). The only way a turn's own drop moves the project's
+    last green state - never an agent's or the Orchestrator's sentence. Not committed.
+    shortcut: a command kept under more than one folder is left as it was (its row names no
+    folder); keep the folder on the row if one is seen so."""
+    note = session.scalars(
+        select(Message.blocks)
+        .where(Message.run_id == merge.run_id, Message.role == "checked")
+        .order_by(Message.created_at.desc())
+    ).first()
+    rows = (note or {}).get("rows") or []
+    if not any(
+        one["kind"] == "not_taken"
+        and one.get("merge_id") == merge.id
+        and one.get("reason") == "removed"
+        for one in rows
+    ):
+        return
+    run = session.get_one(Run, merge.run_id)
+    project = project_of(session, session.get_one(Conversation, run.conversation_id))
+    if project is None:
+        return
+    green = dict(project.tests_green or {})
+    for command in {one["command"] for one in rows if one.get("reason") == "removed"} - {None}:
+        counts = next(
+            (one["counts"] for one in rows if one["command"] == command and one["counts"]), None
+        )
+        keys = [key for key in green if key.endswith(f" {command}")]
+        if counts is None or len(keys) != 1:
+            continue
+        was = green[keys[0]]
+        green[keys[0]] = {
+            "ran": counts["passed"] + counts["failed"],
+            "skipped": counts["skipped"],
+            "at": now().isoformat(),
+            "ids": None,
+            "taken_in": {"by": "user", "merge": merge.id, "from": [was["ran"], was["skipped"]]},
+        }
+    project.tests_green = green

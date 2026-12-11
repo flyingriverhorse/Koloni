@@ -11,6 +11,7 @@ from app import git
 from app.agent import as_shown, not_as_seen, unchosen, writes_nothing
 from app.agent.words import OPEN, SOME_NOT_HERE
 from app.api.deps import get_session, require_own_origin
+from app.checked import proof_before
 from app.db.models import Compare, Merge, Run
 from app.shapes.schemas import MergeChoices, MergeCommitIn, MergeOut
 from app.shapes.serialize import merge_out
@@ -163,7 +164,7 @@ async def _decide(
     if merge.status == "interrupted":
         await _decide_kept(merge, decision, choices, request, session, only)
         as_seen(after=True)
-        return merge_out(merge)
+        return _taken_in(session, merge)
     said = {"keep_branch": body.keep_branch, "way": body.way, "only": only} if body else None
     if not request.app.state.runner.decide_merge(merge_id, decision, choices, said):
         if merge.status == "pending" and (merge.check or {}).get("state") == "running":
@@ -172,6 +173,15 @@ async def _decide(
         raise HTTPException(409, "these changes are no longer waiting for a decision")
     await _acted(session, merge, decided)
     as_seen(after=True)
+    return _taken_in(session, merge)
+
+
+def _taken_in(session: Session, merge: Merge) -> dict:
+    """The card as it stands; where it was taken in, the user's word on a drop in tests that
+    held it moves the project's last green state (`proof_before.green_taken_in`)."""
+    if merge.status == "applied":
+        proof_before.green_taken_in(session, merge)
+        session.commit()
     return merge_out(merge)
 
 
