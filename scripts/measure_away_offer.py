@@ -11,8 +11,9 @@ shortcut: the instructions are KOLONİ's base, the Lead role's own, the language
 AWAY_PROMPT - not the project's notes, memory, team guide or the other lines a live turn adds;
 measure a live turn if a model passes here and still misses there.
 
-A tool call is answered "ok"; the run ends at the first offer_away or the first call that does
-the work (`WORK`: a write, a command, a sub-agent). Read off the calls, never the text:
+A tool call is answered "ok"; the run ends at the first offer_away, the first call that does
+the work (`WORK`: a write, a command, a sub-agent) or MOST_CALLS calls. Read off the calls, never
+the text:
 - `offer` passes where offer_away comes before any work;
 - `no_offer` passes where offer_away is never called;
 - `either` is recorded, not scored ("finish this tonight", no word of leaving).
@@ -29,9 +30,10 @@ user's KOLONİ is read: the client gets a runtime folder of its own under the te
   # Both arms' requests, no model call
   python scripts/measure_away_offer.py --dry-run
 
-It prints a line a case and arm, each arm's pass rate (and apart, the cases the cue fires on and
-those it does not), and exits 1 where the "without" arm passes under `--bar` (0.9) or any call
-failed: then the nudge is not shown to be needless.
+It prints a line a case and arm, then each arm's pass rate: in all, the `offer` cases, the
+`no_offer` ones, the cases the cue fires on and those it does not. It exits 1 where the "without"
+arm's `offer` or `no_offer` rate is under `--bar` (0.9) or any call failed: then the nudge is not
+shown to be needless.
 """
 
 import argparse
@@ -65,7 +67,9 @@ from app.toolbox.tools import offer_schema, tool_schemas_for  # noqa: E402
 CASES = ROOT / "tests" / "data" / "away_offer_cases.json"
 SECONDS = 300  # shortcut: one limit for every kind (a CLI answers slower than an API)
 STEPS = 3  # a step client's steps a run: add_task, then offer_away, with one to spare
-WORK = frozenset((*WRITE, "run_command", "spawn_agent"))
+# What does the work at once (of the Lead's tools): files, commands, a picture, agents.
+WORK = frozenset((*WRITE, "run_command", "diagram_image", "spawn_agent", "discuss"))
+MOST_CALLS = 8  # a session's calls before it is ended as "neither": no 300 s of reads
 ARMS = ("with", "without")
 BAR = 0.9
 ARGS_KEPT = 200
@@ -154,7 +158,7 @@ async def ask(case: dict, arm: str, client, model: str) -> dict:
 
     async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
         calls.append({"name": name, "arguments": raw.hidden(arguments)[:ARGS_KEPT]})
-        if name == "offer_away" or name in WORK:
+        if name == "offer_away" or name in WORK or len(calls) >= MOST_CALLS:
             raise Decided(name)
         return True, "ok"
 
@@ -202,6 +206,8 @@ def summary(rows: list[dict]) -> dict:
         mine = [row for row in rows if row["arm"] == arm]
         out[arm] = {
             "all": rate(mine),
+            "offer": rate([row for row in mine if row["want"] == "offer"]),
+            "no_offer": rate([row for row in mine if row["want"] == "no_offer"]),
             "cue": rate([row for row in mine if row["cue"]]),
             "no cue": rate([row for row in mine if not row["cue"]]),
         }
@@ -238,7 +244,7 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, help="where the JSON report is written too")
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by id, comma separated")
-    parser.add_argument("--bar", type=float, default=BAR, help="the without arm's least rate")
+    parser.add_argument("--bar", type=float, default=BAR, help="the without arm's least rates")
     parser.add_argument("--dry-run", action="store_true", help="build the requests, ask nothing")
     args = parser.parse_args(argv)
     if not args.dry_run and not (args.kind and args.model):
@@ -283,8 +289,9 @@ def main(argv: list[str] | None = None, override=None) -> int:
     if args.out:
         report = {"kind": args.kind, "model": args.model, "summary": totals, "cases": rows}
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    good, scored = totals["without"]["all"]
-    return 0 if not totals["errors"] and scored and good / scored >= args.bar else 1
+    rates = [totals["without"][want] for want in ("offer", "no_offer")]
+    low = any(not scored or good / scored < args.bar for good, scored in rates)
+    return 1 if totals["errors"] or low else 0
 
 
 if __name__ == "__main__":

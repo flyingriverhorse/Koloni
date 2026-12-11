@@ -68,7 +68,8 @@ def test_each_case_is_asked_with_and_without_the_nudge_and_scored_off_its_calls(
     sent = [m[-1]["content"] for m in model.asked if m[-1]["role"] == "user"]
     assert sum(AWAY_NOTE in one for one in sent) == 1  # (en-leave-bed's with arm alone)
     shown = capsys.readouterr().out
-    assert "with the nudge: all 2 / 3" in shown and "without the nudge: all 1 / 3" in shown
+    assert "with the nudge: all 2 / 3; offer 1 / 2" in shown
+    assert "without the nudge: all 1 / 3; offer 0 / 2; no_offer 1 / 1" in shown
 
 
 class Session:
@@ -80,7 +81,9 @@ class Session:
         self.names, self.fails = names, fails
 
     async def run_session(self, model_id, messages, tools, call_tool, on_text):
-        assert "offer_away" in {t["function"]["name"] for t in tools}
+        # (the Lead's whole set: it can put work on To-do, and do it at once too)
+        offered = {t["function"]["name"] for t in tools}
+        assert {"offer_away", "add_task", "spawn_agent", "write_file", "run_command"} <= offered
         for name in self.names:
             await call_tool(name, '{"title": "docs"}')
         if self.fails:
@@ -97,6 +100,9 @@ def test_a_session_ends_at_its_deciding_call_and_an_error_is_never_a_pass(tmp_pa
     assert (offered["got"], offered["pass"]) == ("offered", True)
     assert [c["name"] for c in offered["calls"]] == ["add_task", "offer_away"]
     assert asked(Session(["read_file"]))["got"] == "neither"
+    # (one that only reads is ended after MOST_CALLS calls, not at the time limit)
+    reads = asked(Session(["read_file"] * 20))
+    assert (reads["got"], len(reads["calls"])) == ("neither", measure.MOST_CALLS)
     failed = asked(Session([], fails=RuntimeError("the service is down")))
     assert "pass" not in failed and "service is down" in failed["error"]
     # (a session that ends in an error after its deciding call is read by that call)
