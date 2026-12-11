@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app.agent import AgentRunner, found_mixin
+from app.agent import AgentRunner, found_mixin, review_mixin
 from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
 from app.agent.proof_mixin import PROOF_CALL, Proof
 from app.agent.review_mixin import REVIEWERS, ReviewMixin
@@ -613,6 +613,55 @@ def test_a_look_on_asking_never_stands_for_the_ends_other_work(
     assert roles == ["Reviewer", "Reviewer", "Security reviewer"], roles
     assert passes(snap)[:2] == ["asked", "check"] and len(looks_of(snap)) == 3
     assert "Sent back to fix: 1 of 2 rounds (2 blocking findings)" in texts(snap), texts(snap)
+
+
+@pytest.mark.no_po  # (the Scout's own request would take a scripted step)
+@pytest.mark.parametrize("own", [True, False])
+def test_a_whole_merge_on_asking_stands_for_the_end_on_the_same_work(
+    make_client, wait_run, project_dir, monkeypatch, own
+):
+    # (live, 11 Dec: run_checks' Reviewer said MERGE, the Lead opened a Reviewer of its own, and
+    # the end opened KOLONİ's second look at work no file of which had changed since)
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    its_own = [step(call("spawn_agent", {"role": "Reviewer", "task": "read a.py"}, "s1"))]
+    client, _model = make_client(
+        {
+            "Lead": [write("a.py", BIG), asked(), *(its_own if own else []), text("done")],
+            "Reviewer": [MERGE],
+            "Reviewer 2": [text("a.py reads well")],  # (the Lead's own: neither counts nor resets)
+            "Reviewer 3": [MERGE],
+        },
+        executor=ScriptedExecutor([PASS, PASS]),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(snap)[0].startswith("CHECKS: green\n")
+    assert passes(snap)[:2] == ["asked", "check"] and len(looks_of(snap)) == 1, looks_of(snap)
+    assert any(one.startswith("Review: Reviewer") for one in texts(snap)), texts(snap)
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize("first", ["hold", "cut"])
+def test_a_hold_or_a_cut_look_on_asking_is_looked_at_again_at_the_end(
+    make_client, wait_run, project_dir, monkeypatch, first
+):
+    # (only a MERGE that saw the whole change stands: a hold, or one shown part of it, does not)
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    if first == "cut":
+        monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", 100)
+    client, _model = make_client(
+        {
+            "Lead": [write("a.py", BIG), asked(), text("done"), text("left as it is")],
+            "Reviewer": [hold("a.py is too long") if first == "hold" else MERGE],
+            "Reviewer 2": [MERGE],
+        },
+        executor=ScriptedExecutor([PASS, PASS, PASS]),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 2, looks_of(snap)
 
 
 def test_no_ready_for_you_pass_starts_inside_an_asked_one_nor_is_one_asked_beside_it(

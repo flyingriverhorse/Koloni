@@ -12,6 +12,7 @@ the kinds' checks."""
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import re
@@ -340,6 +341,15 @@ def looked_over(changes: list[proof.Change], whole: str) -> tuple[proof.Review, 
     return reasons, reasons.big or bool(reasons.security) or bool(proof.removed_tests(changes))
 
 
+def work_key(seen, whole: str, unrecorded: str | None) -> tuple:
+    """The work a look saw: the turn's newest change on record (`proof.last_change`), every line of
+    its diff by digest, and what commands changed off the record (`Proof.unrecorded`). A look
+    "passed the same work, fully seen" where this key is the same now and every review row it left
+    is "passed" - MERGE, nothing blocking, its findings section said, the whole diff shown (`left`
+    none; "in the part it saw" is a note)."""
+    return seen, hashlib.sha256(whole.encode("utf-8", "surrogatepass")).hexdigest(), unrecorded
+
+
 def _docs_lines(changes: list[proof.Change]) -> int:
     """The lines of documents the turn wrote in the project, added and removed together; a deleted
     file counts for none."""
@@ -361,10 +371,11 @@ class ReviewMixin:
         Orchestrator is told to fix, or None where nothing goes back. Its rows replace the last
         pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
         the recipe's own Review step (or a look before a pick) looked, the tests still fail, nothing
-        changed since the last look, the change is small, the turn's token limit is reached, or the
-        turn's only change was made by a command (no record of it) - but a change in which a
-        stronger model changed a test is always looked at. A big change to documents alone is read
-        once instead (`_docs_look`)."""
+        changed since the last look, a look of KOLONİ's in this turn - run_checks' too - passed this
+        very work whole (`work_key`: its rows stand), the change is small, the turn's token limit
+        is reached, or the turn's only change was made by a command (no record of it) - but a
+        change in which a stronger model changed a test is always looked at. A big change to
+        documents alone is read once instead (`_docs_look`)."""
         held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -378,6 +389,7 @@ class ReviewMixin:
         if (copy := self._kept_work(ctx)) is not None:  # (Fix it: the whole kept work is looked at)
             kept = await asyncio.to_thread(merge.kept_work, copy, ctx.agent_id)
             diff, whole, left = proof.cut([(one.path, text) for one, text in kept], MAX_REVIEW_DIFF)
+        key = work_key(seen, whole, held.unrecorded)
         forced = held.review_forced  # (a stronger model changed a test - always read)
         off = REVIEW_OFF if held.checks.own else TESTS_ONLY  # (the recipe's, or Tests only)
         failing = proof.still_failing(held.rows)  # (not one failing before this turn)
@@ -396,6 +408,10 @@ class ReviewMixin:
         )
         if why is not None:  # (a HOLD's findings still stand under it)
             held.rows += [*held.looked, proof.row("review", "note", why)]
+            return None
+        if not forced and held.passed is not None and held.passed[0] == key:
+            held.verdict, held.looked, held.looked_at = "MERGE", held.passed[1], seen
+            held.rows += held.looked
             return None
         if (
             held.verdict == "MERGE"
@@ -418,7 +434,7 @@ class ReviewMixin:
         # (Every line of the change - not the part of it the Reviewer is shown.)
         reasons, code = looked_over(held.changes, whole)
         if not (code or forced) and (held.docs_read or _docs_lines(held.changes) > proof.BIG_LINES):
-            return await self._docs_look(ctx, held, diff, len(whole), left, seen, over)
+            return await self._docs_look(ctx, held, diff, len(whole), left, key, over)
         if held.verdict is None and not (forced or code):  # (a deleted test is looked at)
             held.rows.append(
                 proof.row("review", "note", SMALL.format(lines=reasons.lines, files=reasons.files))
@@ -433,7 +449,7 @@ class ReviewMixin:
             *(self._review_look(ctx, role, brief(role)) for role in held.lookers)
         )
         held.looked_at = seen
-        return self._review_said(ctx, held, looks, len(whole), left, diff)
+        return self._review_said(ctx, held, looks, len(whole), left, diff, key)
 
     async def _docs_look(
         self: "AgentRunner",
@@ -442,7 +458,7 @@ class ReviewMixin:
         diff: str,
         total: int,
         left: list[str],
-        seen,
+        key: tuple,
         over: bool,
     ) -> str | None:
         """A big change to documents with no code review asked, read once a turn by the Reviewer
@@ -476,8 +492,8 @@ class ReviewMixin:
             f"The change{cut}:\n{injection.noted(diff or '(no text diff)', 'agent')}"
         )
         look = await self._review_look(ctx, REVIEWERS[0], brief)
-        held.looked_at = seen
-        return self._review_said(ctx, held, [look], total, left, diff, READ_AS)
+        held.looked_at = key[0]
+        return self._review_said(ctx, held, [look], total, left, diff, key, READ_AS)
 
     def _review_said(
         self: "AgentRunner",
@@ -487,6 +503,7 @@ class ReviewMixin:
         total: int,
         left: list[str],
         diff: str,
+        key: tuple = (),
         what: str = "Review",
     ) -> str | None:
         """Turn the looks into the gate's rows and verdict, and return the fix round the
@@ -600,6 +617,8 @@ class ReviewMixin:
             )
         held.looked = rows
         held.rows += rows
+        whole = merged and all(one["state"] == "passed" for one in rows if one["kind"] == "review")
+        held.passed = (key, rows) if whole else None  # (`work_key`)
         if not sent:
             return None
         held.review_rounds += 1
