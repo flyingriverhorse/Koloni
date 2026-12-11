@@ -1,6 +1,6 @@
 """A Judge's Evolve stops where both of the Judge's readings of the work kept name nothing missing
 (0.1.14, behind `candidates_judged.MEASURED_NOTHING_MISSING`: on only for a Judge model measured by
-`scripts/measure_judge_misses.py`). Read strictly: only an explicit empty list is "nothing missing";
+`scripts/measure_judge_misses.py`: Codex gpt-6-luna). Read strictly: only an explicit empty list is "nothing missing";
 an absent key, an absent letter or `[""]` is not. Never where a reading is the only one, the work was
 not shown whole, or KOLONİ noted orders in what the Judge read."""
 
@@ -63,8 +63,8 @@ def test_nothing_missing_needs_two_readings_whole_unnoted_and_measured(
     assert candidates_judged.nothing_missing(got, partial, noted, on) == want
 
 
-def test_it_is_off_until_measured():
-    assert frozenset() == candidates_judged.MEASURED_NOTHING_MISSING
+def test_it_is_on_for_the_measured_model_alone():
+    assert {("codex_cli", "gpt-6-luna")} == candidates_judged.MEASURED_NOTHING_MISSING
 
 
 def test_score_keeps_the_request_s_word_and_a_verdict_let_go_leaves_none():

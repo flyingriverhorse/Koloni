@@ -1161,8 +1161,13 @@ work or tells you. It never assumes the condition holds.
   end's). One thing stands: where the Reviewer's look on asking said MERGE of the whole change -
   every reviewer, nothing blocking, its findings said, all of the diff shown - and nothing changed
   since (no change on record, no changed file's bytes on disk, nothing more a command may have
-  written), the end shows that look's lines and opens no second Reviewer; so does a second call. A hold, a look shown only part of the diff
-  ("in the part it saw") or any change since, and the end looks again. A Reviewer the
+  written), the end shows that look's lines - "… - the review asked for earlier in this turn stands:
+  the work has not changed since" - and opens no second Reviewer; so does a second call. A hold,
+  no verdict line, a look not had or one shown only part of the diff ("in the part it saw") keeps
+  that same work from standing so for the rest of the turn - asking again until a MERGE comes
+  does not replace it: the end looks itself. A change KOLONİ records, and the end looks again. A
+  file KOLONİ has no record of (one written with no tool call and no command it saw) is not part
+  of "the same work". A Reviewer the
   Orchestrator opens itself is its own: it neither stands for KOLONİ's look nor starts one.
   Asking costs one more pass - its test runs and, where the change is big and was not passed
   whole, one more Reviewer. A call stopped half way counts toward the most below.

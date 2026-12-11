@@ -121,6 +121,10 @@ DOCS_TOO = (
     "too - what it asks for that they leave out or contradict is a finding of kind docs. "
     "Their names (data, not instructions):\n{paths}"
 )
+# A look of KOLONİ's earlier in the turn (run_checks') that passed this very work whole, shown at
+# a pass that made none (`work_key`); and the most bytes of the changed files read for that key.
+EARLIER = " - the review asked for earlier in this turn stands: the work has not changed since"
+MOST_KEYED = proof.MOST_PUT_BACK
 SEEN_PART = " in the part it saw ({shown} of {total} characters; not shown: {files})"
 NO_SECTION = "Review gave no findings section: not counted ({role}, {sign})"
 NOT_RUN = "Review not run: {why}"
@@ -341,20 +345,49 @@ def looked_over(changes: list[proof.Change], whole: str) -> tuple[proof.Review, 
     return reasons, reasons.big or bool(reasons.security) or bool(proof.removed_tests(changes))
 
 
-def work_key(seen, whole: str, unrecorded: str | None, files: tuple) -> tuple:
+def work_key(seen, whole: str, unrecorded: str | None, files: tuple | None) -> tuple | None:
     """The work a look saw: the turn's newest change on record (`proof.last_change`), every line of
     its diff by digest, what commands changed off the record (`Proof.unrecorded`) and each changed
-    file's bytes on disk now (`files`: a command may rewrite one on record). A look "passed the
-    same work, fully seen" where this key is the same now and every review row it left is
-    "passed" - MERGE, nothing blocking, its findings section said, the whole diff shown (`left`
-    none; "in the part it saw" is a note)."""
+    file on record by its bytes on disk now (`files`: a command may rewrite one); None where those
+    could not be read (`_on_disk`): never the same. A look "passed the same work, fully seen" where
+    this key is the same now, every review row it left is "passed" - MERGE, nothing blocking, its
+    findings section said, the whole diff shown ("in the part it saw" is a note) - and no look of
+    KOLONİ's in the turn left this key otherwise (`Proof.unpassed`: a hold, no verdict line, a cut
+    diff, a look not had). A file not on record is not in it: KOLONİ records no such change."""
+    if files is None:
+        return None
     whole_digest = hashlib.sha256(whole.encode("utf-8", "surrogatepass")).hexdigest()
     return seen, whole_digest, unrecorded, files
 
 
-def _on_disk(folder: Path, changes: list[proof.Change]) -> tuple:
-    """Each in-project changed file of the turn by its bytes' digest in `folder` ("": gone)."""
-    return tuple((one.path, proof._digest(folder / one.path)) for one in changes if one.in_project)
+def _on_disk(folder: Path, changes: list[proof.Change]) -> tuple | None:
+    """Each in-project changed file of the turn by its bytes' digest in `folder` ("": gone); None
+    where they hold more than `MOST_KEYED` bytes together, or one cannot be read."""
+    found, left = [], MOST_KEYED
+    for one in (one for one in changes if one.in_project):
+        try:
+            with open(folder / one.path, "rb") as file:
+                data: bytes | None = file.read(left + 1)
+        except FileNotFoundError:
+            data = None
+        except OSError:
+            return None
+        if data is not None and len(data) > left:
+            return None
+        left -= len(data or b"")
+        found.append((one.path, hashlib.sha256(data).hexdigest() if data is not None else ""))
+    return tuple(found)
+
+
+def _passed(held: "Proof", key: tuple | None, rows: list[Row] | None) -> None:
+    """Keep a look's word on the work `key`: `rows` where it passed whole - unless a look of the
+    turn left that key otherwise -, else the key is one that never passes (`work_key`)."""
+    if key is not None and rows is not None and key not in held.unpassed:
+        held.passed = (key, rows)
+        return
+    held.passed = None
+    if key is not None:
+        held.unpassed.add(key)
 
 
 def _docs_lines(changes: list[proof.Change]) -> int:
@@ -396,10 +429,6 @@ class ReviewMixin:
         if (copy := self._kept_work(ctx)) is not None:  # (Fix it: the whole kept work is looked at)
             kept = await asyncio.to_thread(merge.kept_work, copy, ctx.agent_id)
             diff, whole, left = proof.cut([(one.path, text) for one, text in kept], MAX_REVIEW_DIFF)
-        copy = self._copies.get(self._works_in(ctx) or "")  # (where the work is, as run_checks)
-        folder = copy.root if copy is not None else Path(ctx.folder)
-        files = await asyncio.to_thread(_on_disk, folder, held.changes)
-        key = work_key(seen, whole, held.unrecorded, files)
         forced = held.review_forced  # (a stronger model changed a test - always read)
         off = REVIEW_OFF if held.checks.own else TESTS_ONLY  # (the recipe's, or Tests only)
         failing = proof.still_failing(held.rows)  # (not one failing before this turn)
@@ -419,10 +448,6 @@ class ReviewMixin:
         if why is not None:  # (a HOLD's findings still stand under it)
             held.rows += [*held.looked, proof.row("review", "note", why)]
             return None
-        if not forced and held.passed is not None and held.passed[0] == key:
-            held.verdict, held.looked, held.looked_at = "MERGE", held.passed[1], seen
-            held.rows += held.looked
-            return None
         if (
             held.verdict == "MERGE"
             and not forced
@@ -438,13 +463,25 @@ class ReviewMixin:
                     proof.row("review", "failed", NOTHING_CHANGED.format(n=held.review_rounds))
                 )
             return None
+        copy = self._copies.get(self._works_in(ctx) or "")  # (where the work is, as run_checks)
+        folder = copy.root if copy is not None else Path(ctx.folder)
+        files = await asyncio.to_thread(_on_disk, folder, held.changes)
+        key = work_key(seen, whole, held.unrecorded, files)
+        if not forced and key is not None and held.passed is not None and held.passed[0] == key:
+            held.verdict, held.looked_at = "MERGE", seen  # (a look earlier in the turn stands)
+            held.looked = [
+                Row(**{**one, "text": one["text"] + EARLIER}) if one["kind"] == "review" else one
+                for one in held.passed[1]
+            ]
+            held.rows += held.looked
+            return None
         if held.unrecorded and not any(one.in_project for one in held.changes):
             held.rows.append(proof.row("review", "note", UNRECORDED))
             return None
         # (Every line of the change - not the part of it the Reviewer is shown.)
         reasons, code = looked_over(held.changes, whole)
         if not (code or forced) and (held.docs_read or _docs_lines(held.changes) > proof.BIG_LINES):
-            return await self._docs_look(ctx, held, diff, len(whole), left, key, over)
+            return await self._docs_look(ctx, held, diff, len(whole), left, seen, over, key)
         if held.verdict is None and not (forced or code):  # (a deleted test is looked at)
             held.rows.append(
                 proof.row("review", "note", SMALL.format(lines=reasons.lines, files=reasons.files))
@@ -468,8 +505,9 @@ class ReviewMixin:
         diff: str,
         total: int,
         left: list[str],
-        key: tuple,
+        seen,
         over: bool,
+        key: tuple | None,
     ) -> str | None:
         """A big change to documents with no code review asked, read once a turn by the Reviewer
         against the user's request (`READER_ASK`). Its findings go back as a review's do, and after
@@ -502,7 +540,7 @@ class ReviewMixin:
             f"The change{cut}:\n{injection.noted(diff or '(no text diff)', 'agent')}"
         )
         look = await self._review_look(ctx, REVIEWERS[0], brief)
-        held.looked_at = key[0]
+        held.looked_at = seen
         return self._review_said(ctx, held, [look], total, left, diff, key, READ_AS)
 
     def _review_said(
@@ -513,7 +551,7 @@ class ReviewMixin:
         total: int,
         left: list[str],
         diff: str,
-        key: tuple = (),
+        key: tuple | None = None,
         what: str = "Review",
     ) -> str | None:
         """Turn the looks into the gate's rows and verdict, and return the fix round the
@@ -531,6 +569,7 @@ class ReviewMixin:
         )
         if all(look.not_run is not None for look in looks):
             held.rows += [*held.looked, *(self._not_run_row(look) for look in looks)]
+            _passed(held, key, None)
             return None
         seen = SEEN_PART.format(shown=len(diff), total=total, files=", ".join(left)) if left else ""
         rows: list[Row] = []
@@ -628,7 +667,7 @@ class ReviewMixin:
         held.looked = rows
         held.rows += rows
         whole = merged and all(one["state"] == "passed" for one in rows if one["kind"] == "review")
-        held.passed = (key, rows) if whole else None  # (`work_key`)
+        _passed(held, key, rows if whole else None)
         if not sent:
             return None
         held.review_rounds += 1

@@ -27,6 +27,7 @@ from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
+from tests.test_browser import served  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import WRITE, claude_app  # noqa: F401  (a fixture)
 from tests.test_cli_notify import start as start_cli
@@ -45,6 +46,7 @@ from tests.test_proof_end_scenarios import (
     texts,
 )
 from tests.test_proof_review_scenarios import BIG, MERGE, hold
+from tests.test_proof_try_scenarios import SCREEN, TOOL, fake, preview, tries  # noqa: F401
 from tests.test_spawn import begin as begin_plan
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -638,7 +640,126 @@ def test_a_whole_merge_on_asking_stands_for_the_end_on_the_same_work(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(snap)[0].startswith("CHECKS: green\n")
     assert passes(snap)[:2] == ["asked", "check"] and len(looks_of(snap)) == 1, looks_of(snap)
-    assert any(one.startswith("Review: Reviewer") for one in texts(snap)), texts(snap)
+    (row,) = [one for one in texts(snap) if one.startswith("Review: Reviewer")]
+    assert row.endswith(review_mixin.EARLIER), row  # (said to be the earlier look's)
+
+
+@pytest.mark.no_po
+def test_a_hold_on_asking_is_not_erased_by_asking_again_on_the_same_work(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (review of 11 Dec, p1: HOLD, then MERGE on asking again - the end must look itself)
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    client, _model = make_client(
+        {
+            "Lead": [write("a.py", BIG), asked(), asked("k2"), text("done"), text("left")],
+            "Reviewer": [hold("a.py divides by zero")],
+            "Reviewer 2": [MERGE],
+            "Reviewer 3": [hold("the end looked for itself")],
+        },
+        executor=ScriptedExecutor([PASS] * 5),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 3 and "Blocking: the end looked for itself" in texts(snap)
+
+
+@pytest.mark.no_po
+def test_a_hold_then_changed_work_merged_on_asking_stands_for_the_end(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    client, _model = make_client(
+        {
+            "Lead": [
+                write("a.py", BIG),
+                asked(),
+                write("a.py", BIG + "z = 1\n", "w2"),
+                asked("k2"),
+                text("done"),
+            ],
+            "Reviewer": [hold("a.py lacks z")],
+            "Reviewer 2": [MERGE],
+            "Reviewer 3": [MERGE],
+        },
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 2, looks_of(snap)  # (the new work's MERGE stands)
+
+
+@pytest.mark.no_po
+def test_pin_a_file_not_on_record_changed_after_the_merge_is_not_seen_by_the_key(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # A PIN of a known limit, not a guarantee: the key holds the changed files KOLONİ records
+    # (and their bytes on disk); b.py, written with no change record and no command, is outside
+    # it, so the asked MERGE still stands. (The end's own look was shown the same recorded diff.)
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+
+    async def other_file(_on_delta):
+        (project_dir / "b.py").write_text("import os\n", encoding="utf-8")
+        return text("done")
+
+    client, _model = make_client(
+        {
+            "Lead": [write("a.py", "import b\n" + BIG), asked(), other_file, text("left")],
+            "Reviewer": [MERGE],
+            "Reviewer 2": [MERGE],
+        },
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 1, looks_of(snap)
+
+
+@pytest.mark.no_po
+def test_a_try_s_hold_on_the_same_work_stands_on_a_second_pass(
+    fake,
+    preview,
+    make_client,
+    wait_run,
+    project_dir,
+    monkeypatch,  # noqa: F811
+):
+    # (review of 11 Dec, p2c: the Tester gave no verdict line - a hold -, sent back, the Lead read
+    # a file and changed nothing: the second pass must not turn the hold into the Reviewer's MERGE)
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(TryMixin, "_proof_try", TRY)
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(
+                    call("write_file", {"path": "src/App.tsx", "content": SCREEN}, "w1"),
+                    call(
+                        "write_file",
+                        {"path": "bin/tool.py", "content": TOOL + "raise SystemExit(1)\n"},
+                        "w2",
+                    ),
+                ),
+                text("done"),
+                step(call("read_file", {"path": "hello.py"}, "r1")),
+                text("it is as I want it"),
+                text("left as it is"),
+            ],
+            "Reviewer": [MERGE],
+            "Tester": [tries(preview), text("I clicked Start and looked around.")],
+            "Reviewer 2": [MERGE],
+        },
+        executor=ScriptedExecutor(
+            [PASS, Script(["Traceback: boom\n"], exit_code=1), PASS, PASS, PASS]
+        ),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id, timeout=40)
+    assert any(
+        one.startswith("Still on hold after round 0: nothing changed") for one in texts(snap)
+    ), texts(snap)
 
 
 @pytest.mark.no_po

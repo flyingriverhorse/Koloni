@@ -106,10 +106,14 @@ SAME_KIND = re.compile(r"(?:related )?tests passed(?:: \d+)?|tests not run \(.+\
 MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
 ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
-# The (provider kind, model) pairs whose "misses": [] passed `scripts/measure_judge_misses.py` (no
-# "nothing missing" of work with a planted gap), read with `judge.measured`: none yet. Only for
-# those does a Judge's Evolve stop where both readings name nothing missing (`nothing_missing`).
-MEASURED_NOTHING_MISSING: frozenset[tuple[str, str]] = frozenset()
+# The (provider kind, model) pairs whose "misses": [] passed `scripts/measure_judge_misses.py` on
+# `tests/data/judge_misses_cases.json` (no "nothing missing" of work with a planted gap), read with
+# `judge.measured`. Only for those does a Judge's Evolve stop where both readings name nothing
+# missing (`nothing_missing`). 11 Dec 2026, two runs each: Codex gpt-6-luna 0 / 9 gaps called
+# nothing missing, 7 / 7 complete cases would stop; Claude Code haiku 0 / 9, but it named a miss
+# on nearly every complete case (1 / 7, then 1 / 6 with one errored): left out, the stop would
+# never come.
+MEASURED_NOTHING_MISSING: frozenset[tuple[str, str]] = frozenset({("codex_cli", "gpt-6-luna")})
 
 
 def nothing_missing(readings: list[Judged], partial: set[str], noted: bool, on: bool) -> list[str]:
