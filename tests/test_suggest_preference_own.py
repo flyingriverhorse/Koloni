@@ -75,10 +75,9 @@ def test_words_shown_that_name_a_push_never_become_a_rule(make_client, wait_run,
     [
         ("Please don't\nalways run the slow tests.", "always run the slow tests"),
         ("I don't want this; always run the slow tests.", "always run the slow tests"),
-        ("Should I always skip the slow tests?", "always skip the slow tests"),
     ],
 )
-def test_a_piece_of_a_sentence_or_a_question_is_never_added_alone(
+def test_a_piece_of_a_sentence_is_never_added_alone(
     make_client, wait_run, project_dir, content, quote
 ):
     client, pid, told = asked(make_client, wait_run, project_dir, content, quote)
@@ -86,6 +85,20 @@ def test_a_piece_of_a_sentence_or_a_question_is_never_added_alone(
     assert read["preferences"] is None, told
     (waiting,) = read["suggestions"]
     assert waiting["noted_by"]["sentence"] is None  # (no This project for it)
+
+
+def test_a_sentence_ending_in_a_question_mark_is_the_orchestrators_call(
+    make_client, wait_run, project_dir
+):
+    # (0.1.14: no card for the "?" alone - the Orchestrator said standing, for every project, so
+    # the user's own short sentence is added with Undo, and is theirs for This project on a Move)
+    said = "Always ask me before deleting anything, ok?"
+    client, pid, told = asked(make_client, wait_run, project_dir, said, "ask me before deleting")
+    assert told.startswith("Added to the user's preferences"), told
+    read = memory(client, pid)
+    assert read["preferences"] == said
+    (kept,) = read["from_words"]
+    assert kept["noted_by"]["sentence"] == said
 
 
 def test_a_quote_inside_a_code_span_is_not_the_users(make_client, wait_run, project_dir):

@@ -302,6 +302,13 @@ def test_what_koloni_does_with_the_call():
     # a file's name and "please ... now" are no longer read by code: the model said standing
     now = "Please keep tests in tests/unit now and always."
     assert preference_words.decided("add", True, "all", now, now) == ("added", None)
+    # nor a "?" at its end (0.1.14): whether a sentence asks or wishes is the model's call too
+    for said in (
+        "From now on always run the tests first, ok?",
+        "Bundan sonra commit mesajlarını Türkçe yaz, olur mu?",
+    ):
+        assert preference_words.decided("add", True, "all", said, said) == ("added", None)
+        assert preference_words.decided("add", False, "all", said, said) == ("not_kept", None)
 
 
 @pytest.mark.parametrize(

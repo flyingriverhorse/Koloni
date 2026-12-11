@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Changed
+
+- **Memory**: a wish you say with a question tail - "Always ask me before deleting anything, ok?", "Bundan sonra commit mesajlarını Türkçe yaz, olur mu?" - is no longer sent to a card only because it ends in "?". Whether a sentence asks something or states a wish is the Orchestrator's call, as for any other sentence: a wish for every project typed alone is added with **Undo**, a real question is not kept ([docs](docs/memory.md#who-writes-what)).
+
 ### Fixed
 
 - **Chat**: when KOLONİ's check at the end takes a test run an agent already made after the last change, its Checked line keeps the count it read from that run, beside who ran it: "Tests passed: node --test - 56 passed, run by Coder after the last change". Before, the count was left out there, so the same run showed a count in one turn and none in another ([docs](docs/use/checked.md#what-each-line-means)).
