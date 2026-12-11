@@ -477,6 +477,17 @@ get a card, at any level. You decide once, when their work comes back:
 - In the chat you went away from, your own command, your CI's lines, a line KOLONİ kept before
   0.1.11 and a named line that is ordinary work run the test with no card; any other named line
   waits on its card. At night nothing of a ☾ Away job goes into the project.
+- **With Claude Code as the Orchestrator** (0.1.14) none of the above goes in by itself, at any
+  level: the sub-agent's work waits, its tests run as before, and the Orchestrator is told the
+  facts (its files, its tests passed or failed, clashes). The Orchestrator takes it in with
+  `take_in`: at Full auto on its own judgement where the tests did not fail; at any level where
+  your message asked for it ("…and put it in", "even if a test fails, take it"); in a later turn
+  where you say so ("ok, take it"). Say "I'll look first" and it waits. Not taken in, it waits on
+  its card when the turn ends, and the next turn's Orchestrator is told it still waits. A clash
+  with your own change, a secret, a steering file or a lockfile always waits for your card. The
+  card says **Taken in by the Orchestrator** - with your words where it relied on them - and
+  [Decided for you](../automation/answering-for-you.md#decided-for-you) has a row of it; **Undo turn** takes it out. Every other model
+  keeps the way above until it is measured for this.
 
 Files that steer agents are held for your card at every level.
 
