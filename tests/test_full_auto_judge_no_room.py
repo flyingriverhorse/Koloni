@@ -57,7 +57,10 @@ from tests.test_spawn import step
 from tests.test_team import ADDRESS, SECRET
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
-LOOKED = ["python gen.py", "node --version"]
+LOOKED = [
+    "python gen.py",
+    "node gen.js",
+]  # (not `node --version`: asked only its version, a program is ordinary)
 # A provider's refusal of the judge's own request for want of room, as its client raises it: an
 # HTTP 429 (`limits.classify` reads the status), and credits out (the provider's own words first).
 FULL = ModelUnavailable("model server returned 429: rate limit reached for requests")
