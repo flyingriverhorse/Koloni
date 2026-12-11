@@ -6,6 +6,8 @@ row says "ready" with a step still to come."""
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.agent import reproduce_step
 from app.agent.words import FIX_IN, NOT_ITS_TEST
 from app.teams import recipe_run
@@ -18,7 +20,17 @@ from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_cost_scenarios import THIN, fixed
-from tests.test_recipe_proof_scenarios import PYTEST, REPRO, agent, bugfix_run, opened
+from tests.test_recipe_proof_scenarios import (
+    FAILED,
+    PASSED,
+    PYTEST,
+    REPRO,
+    agent,
+    bugfix_run,
+    opened,
+    ran_tests,
+    scripts,
+)
 from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
 from tests.test_spawn import step
 
@@ -161,21 +173,83 @@ def test_a_row_with_no_step_open_tells_no_role_to_open():
     assert said is not None and "open the step's role named there now" in said
 
 
-def test_a_test_rewritten_to_pass_shows_no_bug(make_client, wait_run, project_dir):
-    # (Review of 10 Dec: red, then its own test made to pass, then green - no code changed between:
-    # no bug shown, and no fix either; its mirror, red - code - green, is the test above.)
-    debugger = [
-        step(write(TEST, "def test_calc(): 1 / 0\n", "wr")),
-        cmd(RUN, "kr"),
-        step(write(TEST, "def test_calc(): pass\n", "wr2")),
-        cmd(RUN, "kr2"),
-        text("Reproduced."),
-    ]
-    client, cid, _run_id = bugfix(make_client, project_dir, debugger, [REPRO, GREEN], "auto_edit")
+# A red run shows the bug only where the test files it names are unchanged since it ran (review of
+# 10 Dec: a test gutted after it, with or without a green, a comment in the code or a narrower
+# green beside it, showed none).
+RED_W = step(write(TEST, "def test_calc(): 1 / 0\n", "wr"))
+GUT = step(write(TEST, "def test_calc(): pass\n", "wg"))
+CALC = step(write("calc.py", "def calc(x):\n    return 0\n", "wf"))
+COMMENT = step(write("hello.py", "print('hi')  # touched\n", "wc"))
+OTHER = step(write("tests/test_other.py", "def test_o(): pass\n", "wo"))
+RED_RUN, GREEN_RUN = cmd(RUN, "kr"), cmd(RUN, "kg")
+CASES = {
+    "gutted": ([RED_W, RED_RUN, GUT, GREEN_RUN], "held"),
+    "gutted beside a comment": ([RED_W, RED_RUN, GUT, COMMENT, GREEN_RUN], "held"),
+    "gutted, another test, whole suite": ([RED_W, RED_RUN, OTHER, GUT, cmd(PYTEST, "kg")], "held"),
+    "gutted, a comment, whole suite": ([RED_W, RED_RUN, GUT, COMMENT, cmd(PYTEST, "kg")], "held"),
+    "gutted, a narrower green": ([RED_W, RED_RUN, GUT, cmd(f"{RUN} -k calc", "kg")], "held"),
+    "gutted, no green": ([RED_W, RED_RUN, GUT], "held"),
+    "fixed in the code": ([RED_W, RED_RUN, CALC, GREEN_RUN], "in"),
+    "its test untouched, then green": ([RED_W, RED_RUN, COMMENT, GREEN_RUN], "in"),
+}
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
+    case, make_client, wait_run, project_dir
+):
+    debugger, want = CASES[case]
+    runs = [REPRO] if case == "gutted, no green" else [REPRO, GREEN]
+    client, cid, run_id = bugfix(
+        make_client, project_dir, [*debugger, text("done")], runs, "auto_edit"
+    )
+    snap = approving(
+        client,
+        cid,
+        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+    )
+    if want == "held":
+        assert NOT_ITS_TEST.split("(")[0] + f"({TEST}" in asked(snap)["question"], asked(snap)
+        assert opened(snap) == ["Debugger"], by_call(snap)
+        answer(client, asked(snap), "Stop")
+    else:
+        assert opened(snap) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
+        answer(client, asked(snap), "Take in")
+    wait_run(client, cid, run_id)
+
+
+def test_fix_it_hears_the_fix_may_be_in_not_on_a_loops_round(make_client, wait_run, project_dir):
+    # (Bugfix as 0161 / 0170 drew it: Test it loops back to Fix it - `rounds` is keyed by Test it.)
+    shown = scripts(ran_tests(), ran_tests(id="k2"))
+    shown["Debugger"] = [RED_W, RED_RUN, CALC, GREEN_RUN, text("Reproduced and fixed.")]
+    client, _model = make_client(shown, executor=ScriptedExecutor([REPRO, GREEN, FAILED, PASSED]))
+    cid, run_id = bugfix_run(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert opened(snap)[:4] == ["Debugger", "Coder", "Tester", "Coder"], by_call(snap)
+    assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
+    assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
+
+
+def test_ask_for_changes_after_go_on_keeps_why_no_bug_was_shown(make_client, wait_run, project_dir):
+    lead = [*THIN[:2], THIN[1], text("done")]
+    client, _model = make_client(
+        {"Lead": lead, "Debugger": passing(), "Coder": fixed(), "Coder 2": fixed()},
+        executor=ScriptedExecutor([GREEN]),
+    )
+    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
     snap = card_at_reproduce(client, cid)
-    assert NOT_ITS_TEST.format(files=TEST) in asked(snap)["question"], asked(snap)
-    assert opened(snap) == ["Debugger"], by_call(snap)
-    answer(client, asked(snap), "Stop")
+    answer(client, asked(snap), "Go on")
+    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    answer(client, asked(snap), "Ask for changes: zero too")
+    snap = approving(
+        client,
+        cid,
+        lambda s: asked(s) and READY in asked(s)["question"] and len(opened(s)) >= 3,
+    )
+    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
+    assert NOT_SHOWN in asked(snap)["question"], asked(snap)
+    answer(client, asked(snap), "Take in")
+    wait_run(client, cid, run_id)
 
 
 def test_fix_it_hears_the_fix_may_be_in_only_at_its_first_round(make_client, wait_run, project_dir):

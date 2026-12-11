@@ -40,9 +40,9 @@ first: until then no picker offers them.
 
 In Bugfix the Debugger only shows the bug: it writes a test that fails because of it, runs it and
 reports the failing output, and fixes nothing; the Coder's fix must make that test pass. Where it
-fixed the bug anyway (its test failed, it changed the code, then the test passed), Fix it still
-runs: the Coder is told the fix may be in, runs the test and checks it. A test it rewrote to pass
-shows no bug. Where no test of its failed on record, a card asks before Fix it - "Reproduce did
+fixed the bug anyway (its test failed, then passed with that test file unchanged), Fix it still
+runs: the Coder is told the fix may be in, runs the test and checks it. A test it changed after
+its failing run shows no bug. Where no test of its failed on record, a card asks before Fix it - "Reproduce did
 not show a failing test: … Go on to Fix it?" - **Go on**, **Ask for changes** (Reproduce it again,
 with those words) or **Stop**. It is yours; at Full auto, and while you are away (**When you're away**: the Orchestrator answers),
 the Orchestrator answers it for you (Go on or Ask for changes, its answer on record) - Stop stays

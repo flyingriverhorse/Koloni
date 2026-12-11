@@ -8,7 +8,7 @@ from sqlalchemy import literal_column, select
 
 from app.agent.words import FIX_IN, NOT_ITS_TEST, NOT_REPRODUCED, NOT_SHOWN_CARD
 from app.checked import ledger, proof, proof_before
-from app.db.models import FileChange
+from app.db.models import FileChange, ToolCall
 from app.teams import handoff, recipe_run
 
 if TYPE_CHECKING:
@@ -17,38 +17,57 @@ if TYPE_CHECKING:
 
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
     """The agent of a recipe's reproduce step must leave on record a test run that failed (one that
-    really ran tests) of a test file it wrote - any failing run of its own only where it wrote none:
-    one that still stands (`ledger.failed_tests`), or one a later pass cleared
-    (`ledger.cleared_runs`) where, between the two, the step changed a file that is no test
-    (`proof.is_test`): the bug shown, then fixed. A test rewritten to pass shows none. Else it did
+    really ran tests: `ledger.failed_runs`, a later pass of the fix clearing none) naming a failing
+    test of a test file it wrote, where that file is unchanged since the run - any failing run of
+    its own only where it wrote none. A test rewritten after its red run, to pass or else, shows no
+    bug (a narrower green, a comment in the code beside it, no green at all: the same). Else it did
     not show the bug: held, and its step's card asks before the step after it (`card`). Not where
-    its CLI's work is not seen (`handoff.counted_on`).
-    shortcut: "between" by the records' times, a tie counted in; order them by the tool calls if a
-    change at the very moment of a run is ever met."""
+    its CLI's work is not seen (`handoff.counted_on`)."""
     if not runner._in_step(session, child, "reproduce") or not handoff.counted_on(child.model):
         return []
     changes = (
         session.execute(
-            select(FileChange.path, FileChange.after_content, FileChange.created_at)
+            select(
+                FileChange.path,
+                FileChange.after_content,
+                FileChange.created_at,
+                literal_column("tool_calls.rowid"),
+            )
+            .outerjoin(ToolCall, ToolCall.id == FileChange.tool_call_id)
             .where(FileChange.agent_id == child.agent_id)
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         )
         .tuples()
         .all()
     )
-    texts = {path: after for path, after, _at in changes}
+    texts = {path: after for path, after, _at, _call in changes}
     wrote = proof_before.new_tests(texts)
-    tests = {path: texts[path] or "" for path in wrote}
-    fixed = [at for path, _after, at in changes if not proof.is_test(path)]
+    reds = ledger.failed_runs(session, child.agent_id)
+    calls = dict(
+        session.execute(
+            select(ToolCall.id, literal_column("tool_calls.rowid")).where(
+                ToolCall.id.in_([red.tool_call_id for red in reds if red.tool_call_id])
+            )
+        )
+        .tuples()
+        .all()
+    )
 
-    def shows(one) -> bool:  # (a failing TEST of a file it wrote - not a command that names it)
-        return not wrote or proof_before.reproduces(one.output or "", tests)
+    def shows(red) -> bool:
+        named = [p for p in wrote if proof_before.reproduces(red.output or "", {p: texts[p] or ""})]
+        at = calls.get(red.tool_call_id or "")
+        # (After it by the order of the tool calls; with none to order by, by the time - a tie
+        # counts as after: no bug shown.)
+        return (
+            not wrote
+            or bool(named)
+            and not any(
+                path in named and (call > at if call and at else when >= red.created_at)
+                for path, _after, when, call in changes
+            )
+        )
 
-    standing = ledger.failed_tests(session, child.agent_id)
-    if (standing is not None and shows(standing)) or any(
-        shows(red) and any(red.created_at <= at <= green.created_at for at in fixed)
-        for red, green in ledger.cleared_runs(session, child.agent_id)
-    ):
+    if any(shows(red) for red in reds):
         return []
     what = NOT_ITS_TEST.format(files=", ".join(wrote)) if wrote else NOT_REPRODUCED["what"]
     runner._not_checked[child.agent_id] = f"Not checked: {what}"  # (`recipe_run.not_checked`)
@@ -86,7 +105,7 @@ def fixed_before(session, state: dict, step: str) -> str:
     if (
         step != "fix"
         or state.get("asked")
-        or state["rounds"].get(state["at"])
+        or any(state["rounds"].values())  # (keyed by the step a loop goes back from)
         or not any(one.id == "reproduce" for one in graph.steps)
     ):
         return ""
