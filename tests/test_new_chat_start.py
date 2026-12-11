@@ -137,6 +137,26 @@ def test_a_new_chat_automatic_stored_before_0_1_14_is_read_by_nothing(client, pr
     assert "lead_auto" not in chat and pick(chat) == ("ask", False, None, None)
 
 
+def test_automatic_sent_by_a_script_is_refused_in_settings_and_ignored_by_a_chat(
+    client, project_dir
+):
+    """0.1.14: "Orchestrator model: automatic" is gone - a setting a script still sends is refused
+    (422, nothing saved); a chat's PATCH with it changes nothing of the chat."""
+    before = client.get("/api/settings").json()
+    sent = client.patch("/api/settings", json={"new_chat_lead_auto": True}, headers=OWN)
+    assert sent.status_code == 422
+    assert client.get("/api/settings").json() == before
+    chat = _chat(client, _project(client, project_dir))
+    patched = client.patch(
+        f"/api/conversations/{chat['id']}", json={"lead_auto": True}, headers=OWN
+    )
+    assert patched.status_code == 200, patched.text
+    after = client.get(f"/api/conversations/{chat['id']}").json()["conversation"]
+    assert after == {**chat, "updated_at": after["updated_at"]} and "lead_auto" not in after
+    with client.app.state.session_factory() as session:
+        assert session.get_one(Conversation, chat["id"]).lead_auto is False
+
+
 def test_a_new_kolonis_chats_start_as_before(client, project_dir):
     pid = _project(client, project_dir)
     made = (

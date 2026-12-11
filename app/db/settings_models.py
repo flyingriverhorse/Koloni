@@ -104,8 +104,7 @@ class AppSettings(Base):
     # A new chat starts with (`app.db.models.new_chat`): its permission level ("ask",
     # "auto_edit", "full_auto" - only where the user opened it from the app's own page), Plan
     # first (a plain chat plans once moved into a folder), its model (None: the Models page's
-    # first; one that cannot be used now is none) and "Orchestrator model: automatic". A chat then
-    # keeps its own.
+    # first; one that cannot be used now is none). A chat then keeps its own.
     new_chat_mode: Mapped[str] = mapped_column(String(12), default="ask", server_default="ask")
     new_chat_plan_first: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()

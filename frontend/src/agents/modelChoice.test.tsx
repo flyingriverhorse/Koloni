@@ -96,6 +96,25 @@ test('a sub-agent the Lead gave a tier says why that tier, not a model’s guess
   expect(screen.queryByText(/guess/)).not.toBeInTheDocument()
 })
 
+test('a lead whose tier’s first model was passed over, or a plan turn’s that stepped down, says why its model, in its reason', async () => {
+  for (const why of [
+    'Local was not answering when last looked at: the next balanced model', // (its role on a tier)
+    'Claude Code is past its plan’s share: one tier lower, balanced', // (a plan turn, stepped down)
+  ]) {
+    const state = convState({
+      runs: [run('r', 'completed')],
+      agents: [agent('r', 'completed', { id: 'lead', provider_name: 'Local', model_id: 'big-model', chosen_why: why })],
+      messages: [userMessage('r', 'find it')],
+    })
+    const view = render(
+      <AgentWindow state={state} agentId="lead" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
+    )
+    expect(await modelIn('Agent window')).toHaveTextContent(`big-model · why this model: “${why}”`)
+    expect(screen.queryByText(/guess/)).not.toBeInTheDocument()
+    view.unmount()
+  }
+})
+
 test('a lead from before 0.1.14 whose model followed the message keeps its guess, said as a fast model’s', async () => {
   const GUESS = 'hard: the failure only shows under load'
   const state = convState({

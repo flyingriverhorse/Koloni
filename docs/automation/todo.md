@@ -70,6 +70,12 @@ description tells it to). Each proposal waits under **Waiting for your word** li
 **Add to To-do**, **Edit** or **Not wanted**; an added task runs once you give it to a chat
 ([Doing tasks in a chat](#doing-tasks-in-a-chat)). No separate request is made after a turn.
 
+A proposal you turned down is not remembered: the Orchestrator can propose the same work again. Nothing caps
+how many it proposes in a turn. One that looks like a task still open is proposed all the same, and the
+Orchestrator is told which task it looks like - it is never refused for that. One whose words read like orders
+to an agent says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
+you, as for the Scout's proposals before.
+
 Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each turn that did something,
 for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more
 request. That is gone, with its setting and its box on the canvas. Proposals it made before still show

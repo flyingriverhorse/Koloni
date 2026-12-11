@@ -14,6 +14,10 @@ import { CopyRaw } from './CopyRaw'
 import { LET_THROUGH, letThrough } from './ownWork'
 import { ToolChips } from './SpawnApproval'
 
+/** What a reason on record is said as: a sub-agent's tier, a lead's guess of how hard (before 0.1.14), else its model's. */
+const whyLabel = (depth: number, why: string) =>
+  depth > 0 ? 'why this tier' : /^(easy|normal|hard)\b/.test(why) ? AUTO_MODEL : 'why this model'
+
 /** A time on record, as the user's clock reads it; "—" where there is none. */
 export function when(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString() : '—'
@@ -144,9 +148,9 @@ function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {
   return (
     <>
       {agent.chosen && ` · chosen by ${titleOf(opener?.name ?? '') || 'the agent that opened it'}`}
-      {/* A lead whose model followed the message (before 0.1.14): nobody chose it, and the reason is a model's
-          guess; a sub-agent the Lead gave a tier: why (B-76). */}
-      {!agent.chosen && agent.chosen_why && ` · ${agent.depth > 0 ? 'why this tier' : AUTO_MODEL}`}
+      {/* Why: a sub-agent the Lead gave a tier (B-76); a Lead whose tier's first model was passed over, or a plan
+          turn's stepped down - or, before 0.1.14, whose model followed the message: a fast model's guess. */}
+      {!agent.chosen && agent.chosen_why && ` · ${whyLabel(agent.depth, agent.chosen_why)}`}
       {/* Why, in that agent's own words. */}
       {agent.chosen_why && `: “${agent.chosen_why}”`}
     </>

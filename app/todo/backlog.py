@@ -1174,9 +1174,16 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
     return "\n".join(lines)
 
 
-def add_task(session: Session, project_id: str, args: dict, chat: str | None = None) -> str:
+def add_task(
+    session: Session,
+    project_id: str,
+    args: dict,
+    chat: str | None = None,
+    orders: list[str] | None = None,
+) -> str:
     """An agent's add_task: a proposed task, in the story it names, said back with an open task it
-    looks like. `chat`: the one it is proposed in (☾ Away ticks it there)."""
+    looks like. `chat`: the one it is proposed in (☾ Away ticks it there). `orders`: the injection
+    rules its words break (`injection.scan`), said on its row as a Scout's proposal's were."""
     fields = _fields(args, title_required=True)
     # The first task not done yet that looks like this one: said, never refused - a likeness
     # wrongly seen must not hold the work up.
@@ -1195,6 +1202,8 @@ def add_task(session: Session, project_id: str, args: dict, chat: str | None = N
         {**fields, "proposed_in": chat, "story_id": story and story.id},
         "agent",
     )
+    if orders:
+        task.po = {"chat": chat, "injection": orders}
     session.flush()
     said = (
         f"proposed task {task.id} ({task.title!r})"

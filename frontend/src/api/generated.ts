@@ -536,7 +536,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Task
-         * @description Delete a task; a Scout's proposal that was never worked on counts as turned down.
+         * @description Delete a task.
          */
         delete: operations["delete_task_api_backlog__task_id__delete"];
         options?: never;
@@ -6720,12 +6720,13 @@ export interface components {
         };
         /**
          * BacklogPoOut
-         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 (nothing writes
-         *     one since): still shown, and still the user's to add, OK or change.
+         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 - still shown,
+         *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
+         *     read like orders (`injection` alone).
          */
         BacklogPoOut: {
             /** Chat */
-            chat: string;
+            chat?: string | null;
             /**
              * Injection
              * @default []
@@ -6741,7 +6742,7 @@ export interface components {
              */
             seen: boolean;
             /** Why */
-            why: string;
+            why?: string | null;
         };
         /**
          * BacklogTaskIn

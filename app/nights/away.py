@@ -683,9 +683,9 @@ _told_looked_at: set[str] = set()
 
 
 def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
-    """A job in a new chat: as the chat gone from - its model, Orchestrator model: automatic, Plan
-    first and its level (the chat's rules hold tonight too; what nobody watching may do unasked
-    is held to, `AgentRunner._night_asks`), none of Settings' A new chat starts with - with the
+    """A job in a new chat: as the chat gone from - its model, Plan first and its level (the
+    chat's rules hold tonight too; what nobody watching may do unasked is held to,
+    `AgentRunner._night_asks`), none of Settings' A new chat starts with - with the
     job's team, else the teams the user picked there. Who changes the files, when a sub-agent
     asks, who answers while you are away and the sub-agent limits are the app's (`app_settings`),
     as any chat's. On a branch its first message says so (`AWAY_BRANCH_JOB`)."""

@@ -101,8 +101,8 @@ class AppSettingsOut(Out):
     search_agy: bool
     # Notifications: an agent's shown on the user's desktop.
     notify_desktop: bool
-    # A new chat starts with: its level, Plan first, its model (null: the Models page's
-    # first; a provider gone since stays, as the Judge model's) and "Orchestrator model: automatic".
+    # A new chat starts with: its level, Plan first and its model (null: the Models page's
+    # first; a provider gone since stays, as the Judge model's).
     new_chat_mode: PermissionMode
     new_chat_plan_first: bool
     new_chat_provider_id: str | None

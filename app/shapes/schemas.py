@@ -585,7 +585,6 @@ class RunOut(Out):
     by_user: bool
     # The chat's teams as this turn left them; None: no team ran, or from before this was kept.
     teams: list[ChatTeamOut] | None = None
-    # The Scout's request after the turn; None where it was not asked.
 
 
 class CompareChoice(BaseModel):
@@ -4212,7 +4211,8 @@ class BacklogTaskOut(Out):
     stuck: str | None = None
     # Doing, its turn waiting for the user's word now (`backlog.waiting`): the list's only.
     waiting: bool = False
-    # Proposed by the Scout at a turn's end (`BacklogTask.po`); None: not its.
+    # Proposed by the Scout at a turn's end (before 0.1.14), or by add_task with words that read
+    # like orders (`BacklogTask.po`); None: neither.
     po: "BacklogPoOut | None" = None
     # ☾ Away: the chat an agent proposed it in (None: the user's), and when it was made.
     proposed_in: str | None = None
@@ -4234,12 +4234,13 @@ class BacklogTaskOut(Out):
 
 
 class BacklogPoOut(BaseModel):
-    """A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 (nothing writes
-    one since): still shown, and still the user's to add, OK or change."""
+    """A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 - still shown,
+    and still the user's to add, OK or change - or one an agent proposed with add_task whose words
+    read like orders (`injection` alone)."""
 
-    chat: str
-    # The words of the turn's record the proposal came from.
-    why: str
+    chat: str | None = None
+    # The words of the turn's record the Scout's proposal came from; None: not the Scout's.
+    why: str | None = None
     # At Full auto, the Lead's word on it and why; `seen`: the user's OK of that word.
     lead: Literal["add", "no"] | None = None
     lead_why: str | None = None

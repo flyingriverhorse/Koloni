@@ -1598,8 +1598,9 @@ class BacklogTask(Base):
     # it goes on in its topic, `stories.topic_for`}. Replaced whole (`backlog.set_flow`): a JSON
     # field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Proposed by the Scout at a turn's end (before 0.1.14; nothing writes it now but the user's
-    # "seen"): {"chat": the conversation, "why": the words of the turn's record it came from,
+    # Proposed by the Scout at a turn's end (before 0.1.14; now only add_task's words that read
+    # like orders write it, {"chat", "injection"}, and the user's "seen"): {"chat": the
+    # conversation, "why": the words of the turn's record it came from,
     # "lead": "add" | "no" - the Lead's word at Full auto - or None, "lead_why", "seen": the
     # user's OK of that word}. Still read: shown, OK'd, decided. None: not the Scout's. Replaced
     # whole, as `flow` is.

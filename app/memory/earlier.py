@@ -470,6 +470,3 @@ def told(session: Session, project_id: str, query: str, also: "kept.Also | None"
             tag += f"; {TRIED}"
         lines.append(f"- {quoted(kept.one_line(said.excerpt))} ({kind} {who}{where}{when}{tag})")
     return "\n".join([HEAD, *lines]) if lines else NOTHING
-
-
-# --- what KOLONİ knows beside the lead's "how hard" question ------------------
