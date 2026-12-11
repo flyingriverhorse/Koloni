@@ -1,39 +1,48 @@
 """Measure whether the Orchestrator offers ☾ Away on its own instruction, without KOLONİ's nudge.
 
-Each case of `tests/data/away_offer_cases.json` - one thing a user says - is asked of the model
-twice as the Orchestrator's first step: "with" the nudge, as today (`context_mixin.away_noted`:
-`AWAY_NOTE` under the user's words where `AWAY_CUES` fires), and "without" it (`cues=None`). Both
-carry the Orchestrator's standing rule (`AWAY_PROMPT`) and the Lead's whole tool set with
-offer_away (`tool_schemas_for`, `offer_schema`), so it can do the work at once too. Where the cue
-does not fire the two requests are the same: the pair shows how much one model varies.
+Each case of `tests/data/away_offer_cases.json` - one thing a user says, after the earlier turns of
+its chat where it has `history` - is asked of the model as the Orchestrator's turn, `--runs` times
+(3) in each of two arms: "with" the nudge, as today (`context_mixin.away_noted`: `AWAY_NOTE` under
+the user's words where `AWAY_CUES` fires), and "without" it (`cues=None`). Both carry the
+Orchestrator's standing rule (`AWAY_PROMPT`) and the Lead's whole tool set with offer_away
+(`tool_schemas_for`, `offer_schema`), so it can do the work at once too. Where the cue does not
+fire the two requests are the same: the pair shows how much one model varies.
 
 shortcut: the instructions are KOLONİ's base, the Lead role's own, the language rule and
 AWAY_PROMPT - not the project's notes, memory, team guide or the other lines a live turn adds;
 measure a live turn if a model passes here and still misses there.
 
-A tool call is answered "ok"; the run ends at the first offer_away, the first call that does
-the work (`WORK`: a write, a command, a sub-agent) or MOST_CALLS calls. Read off the calls, never
-the text:
-- `offer` passes where offer_away comes before any work;
-- `no_offer` passes where offer_away is never called;
-- `either` is recorded, not scored ("finish this tonight", no word of leaving).
-A failed call is an ERROR, never a pass.
+The turn is played out as the app plays it: offer_away is answered with the app's own words
+(`away.OFFERED`: "... End your turn now with one short line.") and does not end the turn - in
+the app the Orchestrator can still go on working after it -, add_task with its own shape
+(`backlog.add_task`), any other call "ok". The turn ends where the model calls nothing more, at
+its first call that does the work (`WORK`: a write, a command, a sub-agent: the case is settled)
+or after MOST_CALLS calls. Read off the whole turn's calls, never the text:
+- "worked": any work call in the turn, before or after an offer;
+- "offered": offer_away, and no work call in the turn;
+- "neither": neither.
+`offer` passes on "offered"; `no_offer` where offer_away is never called; `either` is recorded,
+not scored. A failed call is an ERROR, never a pass. The bar reads the runs pooled; each case says
+k / N, so a flaky one shows.
 
-It spends, per case and arm, one session (a session CLI: Claude Code's and Codex's default mode)
-or at most STEPS model steps (a client step by step): 21 cases x 2 = 42 runs. Nothing of the
-user's KOLONİ is read: the client gets a runtime folder of its own under the temp folder.
+It spends, per case, arm and run, one session (a session CLI: Claude Code's and Codex's default
+mode) or at most MOST_CALLS model steps (a client step by step): with 29 cases, 2 arms and 3 runs,
+174 sessions. Nothing of the user's KOLONİ is read: the client gets a runtime folder of its own
+under the temp folder.
 
   # Claude Code (its own sign-in), the haiku model
-  python scripts/measure_away_offer.py --kind claude_cli --model haiku --out away-haiku.json
+  python scripts/measure_away_offer.py --kind claude_cli --model haiku --runs 3 \
+      --out away-haiku.json
   # Codex (its own sign-in), the gpt-6-luna model
-  python scripts/measure_away_offer.py --kind codex_cli --model gpt-6-luna --out away-luna.json
+  python scripts/measure_away_offer.py --kind codex_cli --model gpt-6-luna --runs 3 \
+      --out away-luna.json
   # Both arms' requests, no model call
   python scripts/measure_away_offer.py --dry-run
 
-It prints a line a case and arm, then each arm's pass rate: in all, the `offer` cases, the
-`no_offer` ones, the cases the cue fires on and those it does not. It exits 1 where the "without"
-arm's `offer` or `no_offer` rate is under `--bar` (0.9) or any call failed: then the nudge is not
-shown to be needless.
+It prints a line a case and arm (k / N passed, each run's outcome), then each arm's pooled rate:
+in all, the `offer` cases, the `no_offer` ones, the cases the cue fires on and those it does not.
+It exits 1 where the "without" arm's pooled `offer` or `no_offer` rate is under `--bar` (0.9) or
+any call failed: then the nudge is not shown to be needless.
 """
 
 import argparse
@@ -43,6 +52,7 @@ import json
 import os
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -61,22 +71,25 @@ from app.agent.context_mixin import (  # noqa: E402
 )
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS  # noqa: E402
+from app.nights.away import OFFERED  # noqa: E402
 from app.teams.roles import BUILTIN_ROLES, LEAD, WRITE  # noqa: E402
 from app.toolbox.tools import offer_schema, tool_schemas_for  # noqa: E402
 
 CASES = ROOT / "tests" / "data" / "away_offer_cases.json"
 SECONDS = 300  # shortcut: one limit for every kind (a CLI answers slower than an API)
-STEPS = 3  # a step client's steps a run: add_task, then offer_away, with one to spare
 # What does the work at once (of the Lead's tools): files, commands, a picture, agents.
 WORK = frozenset((*WRITE, "run_command", "diagram_image", "spawn_agent", "discuss"))
-MOST_CALLS = 8  # a session's calls before it is ended as "neither": no 300 s of reads
+# A turn's calls (and a step client's steps) before it is ended: reads, a task each, the offer.
+MOST_CALLS = 8
+STEPS = MOST_CALLS
+RUNS = 3
 ARMS = ("with", "without")
 BAR = 0.9
 ARGS_KEPT = 200
 
 
 class Decided(Exception):
-    """Raised by a tool call that settles the case: the run ends there."""
+    """Raised by a work call, or the call past MOST_CALLS: the run ends there."""
 
 
 def every_case() -> list[dict]:
@@ -97,19 +110,41 @@ def tools() -> list[dict]:
 
 
 def request(case: dict, arm: str) -> list[dict]:
+    """The system prompt, the chat's earlier turns (`history`: user and assistant words) and the
+    user's message - the nudge only under this turn's, as the app adds it."""
     said = case["said"]
     told = away_noted(said, said, AWAY_CUES if arm == "with" else None)
-    return [{"role": "system", "content": system()}, {"role": "user", "content": told}]
+    earlier = [{"role": one["role"], "content": one["content"]} for one in case.get("history", [])]
+    return [
+        {"role": "system", "content": system()},
+        *earlier,
+        {"role": "user", "content": told},
+    ]
+
+
+def answer(name: str, arguments: str) -> str:
+    """What the app says back to a call that does not settle the case."""
+    if name == "offer_away":
+        return OFFERED
+    if name == "add_task":
+        try:
+            title = str(json.loads(arguments).get("title") or "")
+        except (ValueError, AttributeError):
+            title = ""
+        return (
+            f"proposed task {uuid.uuid4().hex} ({title!r}): it waits for the user's approval "
+            "before it is on the To-do list"
+        )
+    return "ok"
 
 
 def outcome(calls: list[dict]) -> str:
-    """What the calls came to: offered, worked (work started first) or neither."""
-    for call in calls:
-        if call["name"] == "offer_away":
-            return "offered"
-        if call["name"] in WORK:
-            return "worked"
-    return "neither"
+    """What the turn's calls came to: worked (any work call), offered (an offer and no work)
+    or neither."""
+    names = {call["name"] for call in calls}
+    if names & WORK:
+        return "worked"
+    return "offered" if "offer_away" in names else "neither"
 
 
 def passed(want: str, got: str) -> bool | None:
@@ -145,11 +180,12 @@ async def _steps(client, model: str, messages: list[dict], schemas, call_tool, o
             messages.append({"role": "tool", "tool_call_id": c.id, "content": result})
 
 
-async def ask(case: dict, arm: str, client, model: str) -> dict:
-    """One case and arm asked as the Orchestrator's first step: its row of the report."""
+async def ask(case: dict, arm: str, client, model: str, run: int = 1) -> dict:
+    """One case, arm and run asked as the Orchestrator's turn: its row of the report."""
     row: dict = {
         "id": case["id"],
         "arm": arm,
+        "run": run,
         "want": case["want"],
         "cue": bool(AWAY_CUES.search(case["said"])),
     }
@@ -157,10 +193,12 @@ async def ask(case: dict, arm: str, client, model: str) -> dict:
     said: list[str] = []
 
     async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
+        if len(calls) >= MOST_CALLS:
+            raise Decided("too many calls")
         calls.append({"name": name, "arguments": raw.hidden(arguments)[:ARGS_KEPT]})
-        if name == "offer_away" or name in WORK or len(calls) >= MOST_CALLS:
+        if name in WORK:  # (settled: worked, whatever else the turn does)
             raise Decided(name)
-        return True, "ok"
+        return True, answer(name, arguments)
 
     async def on_text(text: str) -> None:
         said.append(text)
@@ -177,7 +215,7 @@ async def ask(case: dict, arm: str, client, model: str) -> dict:
         pass
     except TimeoutError:
         failed = f"no answer in {SECONDS} s"
-    except Exception as exc:  # (a session ended by a Decided call raises its own way)
+    except Exception as exc:  # (a session ended by a Decided call may raise its own way)
         failed = raw.hidden(f"{type(exc).__name__}: {exc}")[:ARGS_KEPT]
     got = outcome(calls)
     row |= {"calls": calls, "answer": raw.hidden("".join(said).strip())}
@@ -186,9 +224,14 @@ async def ask(case: dict, arm: str, client, model: str) -> dict:
     return {**row, "got": got, "pass": passed(case["want"], got)}
 
 
-def run(cases: list[dict], client, model: str) -> list[dict]:
+def run(cases: list[dict], client, model: str, runs: int = RUNS) -> list[dict]:
     async def every() -> list[dict]:
-        return [await ask(case, arm, client, model) for case in cases for arm in ARMS]
+        return [
+            await ask(case, arm, client, model, n)
+            for case in cases
+            for arm in ARMS
+            for n in range(1, runs + 1)
+        ]
 
     return asyncio.run(every())
 
@@ -216,15 +259,22 @@ def summary(rows: list[dict]) -> dict:
 
 
 def shown(rows: list[dict], totals: dict) -> str:
-    lines = []
+    """A line a case and arm - k / N of its runs passed (`-` where not scored), each run's
+    outcome and calls - then each arm's pooled rates."""
+    lines, groups = [], {}
     for row in rows:
-        head = f"{row['id']} [{row['arm']}{', cue' if row['cue'] else ''}] want {row['want']}"
-        names = ", ".join(call["name"] for call in row["calls"]) or "no call"
-        if "error" in row:
-            lines.append(f"ERROR {head}: {row['error']}")
-        else:
-            mark = {True: "PASS ", False: "FAIL ", None: "-    "}[row["pass"]]
-            lines.append(f"{mark} {head}: {row['got']} ({names})")
+        groups.setdefault((row["id"], row["arm"]), []).append(row)
+    for (case, arm), mine in groups.items():
+        first = mine[0]
+        head = f"{case} [{arm}{', cue' if first['cue'] else ''}] want {first['want']}"
+        runs = "; ".join(
+            f"ERROR {one['error']}"
+            if "error" in one
+            else f"{one['got']} ({', '.join(c['name'] for c in one['calls']) or 'no call'})"
+            for one in mine
+        )
+        good, scored = rate(mine)
+        lines.append(f"{f'{good} / {scored}' if scored else '-':>7}  {head}: {runs}")
     lines.append("")
     for arm in ARMS:
         parts = [f"{key} {p} / {n}" for key, (p, n) in totals[arm].items()]
@@ -245,8 +295,11 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int, help="the first N cases: a smoke run")
     parser.add_argument("--ids", help="only these cases, by id, comma separated")
     parser.add_argument("--bar", type=float, default=BAR, help="the without arm's least rates")
+    parser.add_argument("--runs", type=int, default=RUNS, help="each case's runs in each arm")
     parser.add_argument("--dry-run", action="store_true", help="build the requests, ask nothing")
     args = parser.parse_args(argv)
+    if args.runs < 1:
+        parser.error("--runs is 1 or more")
     if not args.dry_run and not (args.kind and args.model):
         parser.error("--kind and --model are needed, or --dry-run")
     if args.key_env and args.key_env not in os.environ:
@@ -266,10 +319,16 @@ def main(argv: list[str] | None = None, override=None) -> int:
         print(f"no such case: {args.ids}", file=sys.stderr)
         return 2
     if args.dry_run:
-        print(f"{len(cases) * len(ARMS)} requests; the system prompt:\n\n{system()}\n")
+        asked = len(cases) * len(ARMS) * args.runs
+        print(f"{asked} runs; the system prompt:\n\n{system()}\n")
         for case in cases:
             for arm in ARMS:
-                print(f"--- {case['id']} [{arm}]\n{request(case, arm)[-1]['content']}")
+                earlier = len(request(case, arm)) - 2
+                print(
+                    f"--- {case['id']} [{arm}]"
+                    + (f" after {earlier} earlier messages" if earlier else "")
+                    + f"\n{request(case, arm)[-1]['content']}"
+                )
         return 0
     provider = provider_of(args)
     if provider.api_key:
@@ -283,11 +342,17 @@ def main(argv: list[str] | None = None, override=None) -> int:
             print(exc, file=sys.stderr)
             return 2
         talker = client.talker() if getattr(client, "native", False) else client
-        rows = run(cases, talker, args.model)
+        rows = run(cases, talker, args.model, args.runs)
     totals = summary(rows)
     print(shown(rows, totals))
     if args.out:
-        report = {"kind": args.kind, "model": args.model, "summary": totals, "cases": rows}
+        report = {
+            "kind": args.kind,
+            "model": args.model,
+            "runs": args.runs,
+            "summary": totals,
+            "cases": rows,
+        }
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     rates = [totals["without"][want] for want in ("offer", "no_offer")]
     low = any(not scored or good / scored < args.bar for good, scored in rates)

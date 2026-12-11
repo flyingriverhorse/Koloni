@@ -658,7 +658,9 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     # nothing grows the prompt only: counted once)
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     budget = (
-        9668  # (368 of it once counted as twice a line on a thin task, since cut: kept)
+        # (368 of it slack the shortened links' share needs: once labelled as twice a thin-task
+        # line, which never reached this request)
+        9668
         + len(ASK_NOT_REPORT)
         + len(NO_CHANGE_TOLD)
         + 440
