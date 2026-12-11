@@ -1503,10 +1503,9 @@ def briefing(
     subject the work names (`work`: for the Orchestrator the user's message of the turn, for a
     sub-agent its task) - and of those only the ones whose source still reads the same, the user's
     own words with no file behind them, and those the user approved from an agent's working state
-    (`_given_as`). Whatever of the core is not given is spoken of in one line - how many, and that
-    `recall` looks them up - instead of the block when nothing is given, at its end when some is. An
-    agent that is not offered `recall` (`can_recall`) is not told so. Returns the text ("" when
-    there is nothing) and the ids of the facts in it."""
+    (`_given_as`). The rest of the core is spoken of in one line - how many, `recall` looks them up
+    - in place of the block, or at its end; not to an agent without `recall` (`can_recall`).
+    Returns the text ("" when there is nothing) and the ids of the facts in it."""
     facts = list(
         session.scalars(
             select(Memory)
@@ -1532,9 +1531,10 @@ def briefing(
     core = core_block(lines) or (look_up_line(rest) if rest else "")
     rules = rules_in_effect(project)
     mine = rules == project.rules
-    # The user's preferences first - theirs in every project - then this project's rules.
+    from app.memory import preference_words  # (preferences, then rules; it imports this module)
+
     parts = [
-        rules_block(preferences(session), PREFERENCES_HEAD),
+        *preference_words.given(session),
         rules_block(
             rules if mine or not rules else quoted(rules), RULES_HEAD if mine else FOLDER_RULES_HEAD
         ),

@@ -251,7 +251,8 @@ Orchestrator worded for this project, on your click; a line it worded for every 
 into Your preferences.
 
 **A wish added by itself does not count where KOLONİ decides.** "Added by itself" means the Orchestrator
-put the line in with no click of yours. It reaches every agent as a wish about how to work, but where a
+put the line in with no click of yours. It reaches every agent as a wish about how to work - apart from
+your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the user:" - but where a
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
 a read outside the project, the Orchestrator answering a card or an agent's question for you - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
