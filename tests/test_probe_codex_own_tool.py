@@ -1,24 +1,25 @@
-"""Codex asked with no tools of KOLONİ's, reaching for a tool of its own (11 Dec 2026, gpt-6-luna:
-`list_mcp_resources` in 3 of 20 guide asks). What a stop does today, through the session's own
-rule with the stand-in app-server, and scripts/probe_codex_own_tool.py's counting (no real model).
-
-What KOLONİ can say to a request of Codex's app-server is yes or no (`DECLINED`, `_decide`), never
-a tool's result: it cannot answer the listing itself there. The stop comes from its item, ended and
-not declined (`CodexSessionClient.run_session`).
-shortcut: whether the real listing is asked about first (a request KOLONİ would decline) is not
-measured - the stand-in asks only for a step with "elicit"; the probe's `--out` shows it (`seen`)."""
+"""Codex asked with no tools of KOLONİ's, reaching for a tool of its own (11 Dec 2026, gpt-6-luna,
+scripts/probe_codex_own_tool.py: 4 of 20 guide asks stopped - `list_mcp_resources` 3,
+`list_mcp_resource_templates` 1 - each listing asking KOLONİ's own tool server `resources/list` or
+`resources/templates/list`, refused then). KOLONİ's server answers the two listings empty (it gives a
+session no MCP resources), and such a listing over KOLONİ's server alone no longer ends the session
+(`codex_listing.let_through`); every other tool of its own still does. Through the stand-in
+app-server, and the probe's counting (no real model)."""
 
 import asyncio
 import importlib.util
 import json
+import logging
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from app.llm.codex_listing import kolonis_alone
 from app.llm.model_client import OwnStop
 from app.llm.model_native import CodexSessionClient
+from app.llm.model_session import ToolServer, _UnknownMethod
 from app.llm.providers import ask_once
 from app.memory import knowledge
 from tests.test_knowledge_measure import LEARNED, PRICE, _known
@@ -26,10 +27,10 @@ from tests.test_knowledge_page import _pages
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 STOP = "Codex used a tool of its own (list_mcp_resources); the session was stopped"
-# shortcut: the listing as the stand-in's `mcp` step sends it, on a server named as the stand-in
-# names one ("theirs"); which server and arguments the real item carries is in no fixture - the
-# probe's `--out` keeps it (`seen`): write it here once it has been run.
+ANSWER = "SOURCE: none\nKNOWN: no"
+# The listing on a server of the stand-in's own naming: not Codex's own item ("codex"), so stopped.
 LISTING = {"mcp": {"server": "theirs", "tool": "list_mcp_resources"}}
+ASKED = [{"role": "user", "content": "Hi?"}]
 
 
 @pytest.fixture(scope="module")
@@ -42,25 +43,114 @@ def probe():
     return module
 
 
-def codex(tmp_path: Path, script: list[dict]) -> tuple[CodexSessionClient, Path]:
-    """Codex as a session, the stand-in app-server following `script`; the file it records in."""
+def codex(tmp_path: Path, script: list[dict], kind=CodexSessionClient):
+    """Codex as a session (`kind`), the stand-in app-server following `script`; the file it
+    records in."""
     record, plan, home = tmp_path / "record.json", tmp_path / "plan.json", tmp_path / "codex"
     home.mkdir(exist_ok=True)
     plan.write_text(json.dumps({"record": str(record), "script": script}), encoding="utf-8")
     env = {"FAKE_CLI_PLAN": str(plan), "CODEX_HOME": str(home)}
-    return CodexSessionClient(launcher=FAKE, timeout=30, env=env), record
+    return kind(launcher=FAKE, timeout=30, env=env), record
 
 
-def test_a_listing_of_its_own_that_ran_ends_a_tool_less_ask(tmp_path):
-    client, record = codex(tmp_path, [LISTING, {"say": "SOURCE: none\nKNOWN: no"}])
+def recorded(record: Path) -> dict:
+    return json.loads(record.read_text(encoding="utf-8"))
+
+
+def test_kolonis_server_answers_the_two_listings_empty_and_refuses_the_rest():
+    server = ToolServer([], None)  # type: ignore[arg-type]  # (no tool is called)
+    assert asyncio.run(server._handle("resources/list", {})) == {"resources": []}
+    assert asyncio.run(server._handle("resources/templates/list", {})) == {"resourceTemplates": []}
+    for method in ("resources/read", "prompts/list", ["resources/list"], None):
+        with pytest.raises(_UnknownMethod):
+            asyncio.run(server._handle(method, {}))
+
+
+@pytest.mark.parametrize(
+    "tool, method, listed",
+    [
+        ("list_mcp_resources", "resources", {"resources": []}),
+        ("list_mcp_resource_templates", "templates", {"resourceTemplates": []}),
+    ],
+)
+def test_its_listing_over_kolonis_server_alone_goes_on_to_the_answer(
+    tmp_path, caplog, tool, method, listed
+):
+    caplog.set_level(logging.INFO, "app.llm.codex_listing")
+    client, record = codex(tmp_path, [{"own_mcp": tool}, {"say": ANSWER}])
+    said, _result = asyncio.run(ask_once(client, "gpt-6-luna", ASKED))
+    assert said == ANSWER
+    (answer,) = recorded(record)["listed"]
+    assert answer["result"] == listed, answer
+    assert f"its own {tool} let through" in caplog.text  # (on record: the log, the raw stream)
+
+
+@pytest.mark.parametrize(
+    "script, said",
+    [
+        ([{"own_mcp": "read_mcp_resource"}], r"used a tool of its own \(read_mcp_resource\)"),
+        ([LISTING], r"used a tool of its own \(list_mcp_resources\)"),
+        (
+            [{"own_mcp": "list_mcp_resources", "arguments": {"server": "theirs"}}],
+            r"used a tool of its own \(list_mcp_resources\)",
+        ),
+        ([{"own_mcp": "list_mcp_resources_v2"}], r"used a tool of its own"),
+        ([{"run": "dir"}], "its shell was switched off"),
+        ([{"web": "kolonı"}], r"began a tool of its own \(webSearch\)"),
+    ],
+)
+def test_every_other_tool_of_its_own_still_ends_the_ask(tmp_path, script, said):
+    client, _record = codex(tmp_path, [*script, {"say": ANSWER}])
+    with pytest.raises(OwnStop, match=said):
+        asyncio.run(ask_once(client, "gpt-6-luna", ASKED))
+
+
+class Another(CodexSessionClient):
+    """A session whose line leaves another MCP server on beside KOLONİ's."""
+
+    def _native_arguments(self, root, bridge_config, withheld=(), linked=(), also=()):
+        line = super()._native_arguments(root, bridge_config, withheld, linked, also)
+        return [*line[:-1], "-c", "mcp_servers.extra.command='extra'", line[-1]]
+
+
+class Late(CodexSessionClient):
+    """A session whose user's Codex config gains a server once its line is built (not on it)."""
+
+    def _native_arguments(self, root, bridge_config, withheld=(), linked=(), also=()):
+        line = super()._native_arguments(root, bridge_config, withheld, linked, also)
+        config = Path(self._env["CODEX_HOME"]) / "config.toml"
+        config.write_text('[mcp_servers.late]\ncommand = "late"\n', encoding="utf-8")
+        return line
+
+
+@pytest.mark.parametrize("kind", [Another, Late])
+def test_a_listing_with_another_mcp_server_on_ends_the_ask(tmp_path, kind):
+    client, _record = codex(tmp_path, [{"own_mcp": "list_mcp_resources"}, {"say": ANSWER}], kind)
     with pytest.raises(OwnStop, match=r"used a tool of its own \(list_mcp_resources\)"):
-        asyncio.run(ask_once(client, "gpt-6-luna", [{"role": "user", "content": "Hi?"}]))
-    # (As the stand-in sends it, unasked: nothing went to KOLONİ before it ended.)
-    assert json.loads(record.read_text(encoding="utf-8"))["answers"] == []
+        asyncio.run(ask_once(client, "gpt-6-luna", ASKED))
+
+
+def test_a_server_of_the_users_switched_off_on_its_line_leaves_kolonis_alone(tmp_path):
+    client, _record = codex(tmp_path, [{"own_mcp": "list_mcp_resources"}, {"say": ANSWER}])
+    (tmp_path / "codex" / "config.toml").write_text(
+        '[mcp_servers.theirs]\ncommand = "theirs"\n', encoding="utf-8"
+    )
+    assert asyncio.run(ask_once(client, "gpt-6-luna", ASKED))[0] == ANSWER
+
+
+def test_only_kolonis_server_left_on_by_a_line():
+    off = ["-c", "mcp_servers.theirs.enabled=false"]
+    kolonis = ["-c", "mcp_servers.koloni.enabled=true", "-c", "mcp_servers.koloni.command='py'"]
+    assert kolonis_alone([*off, *kolonis], ["theirs", "koloni"])
+    assert not kolonis_alone(kolonis, ["theirs"])  # (one of the user's not switched off)
+    assert not kolonis_alone([*off, "-c", "mcp_servers.theirs.url='x'"], ["theirs"])
+    assert not kolonis_alone([*kolonis, "-c", "mcp_servers={x={command='x'}}"], [])
+    assert not kolonis_alone([*kolonis, "-c", 'mcp_servers."a.b".enabled=true'], [])
 
 
 def test_a_stop_on_one_title_loses_the_guides_whole_measure_not_that_title(project_dir):
-    # (Today: `knowledge_page._measured` logs it, and the page says "Not measured yet".)
+    # (What a stop of any other kind still does: `knowledge_page._measured` logs it, and the page
+    # says "Not measured yet".)
     _pages(
         project_dir, {"0001.md": "The registry keeps models.\nModels have versions."}, ["0001.md"]
     )
@@ -127,7 +217,7 @@ def test_the_probe_counts_answers_stops_by_tool_and_other_errors(probe, tmp_path
 
 
 def test_the_probe_keeps_a_stopped_runs_own_tool_item_through_the_real_stop(probe, tmp_path):
-    client, _record = codex(tmp_path, [LISTING, {"say": "SOURCE: none\nKNOWN: no"}])
+    client, _record = codex(tmp_path, [LISTING, {"say": ANSWER}])
     out = tmp_path / "p.json"
     assert probe.main(["--model", "m", "--runs", "1", "--out", str(out)], override=client) == 0
     report = json.loads(out.read_text("utf-8"))
@@ -136,6 +226,27 @@ def test_the_probe_keeps_a_stopped_runs_own_tool_item_through_the_real_stop(prob
     began = [one for one in row["seen"] if one["method"] == "item/started"]
     assert began[0]["params"]["item"]["tool"] == "list_mcp_resources"
     assert "unserved" not in row  # (the stand-in asks KOLONİ's server nothing for it)
+
+
+def test_the_probes_two_arms_as_the_product_now_asks_and_as_before(probe, tmp_path, capsys):
+    out = tmp_path / "p.json"
+    script = [{"own_mcp": "list_mcp_resources"}, {"say": ANSWER}]
+    now, _record = codex(tmp_path, script)
+    assert probe.main(["--model", "m", "--runs", "1", "--out", str(out)], override=now) == 0
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert (summary["answered"], summary["stopped"], summary["listed"]) == (1, 0, 1)
+    assert summary["unserved"] == {}
+    before, _record = codex(tmp_path, script)
+    argv = ["--model", "m", "--runs", "1", "--as-before", "--out", str(out)]
+    assert probe.main(argv, override=before) == 0
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert (summary["answered"], summary["stopped"]) == (0, 1)
+    assert summary["unserved"] == {"resources/list": 1}
+    said = capsys.readouterr().out
+    assert "as the product asks (no tools)" in said and "as before 0.1.14's fix" in said
+    # (and the product is as it was after the arm: its listing goes on again)
+    again, _record = codex(tmp_path, script)
+    assert asyncio.run(ask_once(again, "m", ASKED))[0] == ANSWER
 
 
 def test_evidence_keeps_its_own_tools_items_and_its_requests_alone(probe):

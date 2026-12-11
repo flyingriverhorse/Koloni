@@ -55,6 +55,14 @@ SECOND_BRIDGE = (
     "had it, or the CLI started KOLONİ's bridge again), so the run is stopped"
 )
 INIT_WAIT_SECONDS = 10.0
+# MCP's two listings of resources, each answered empty: KOLONİ gives a session no MCP resources.
+# Codex's own listing tools ask them (`codex_listing.LISTINGS`); the keys are those Codex
+# hands its model (measured 11 Dec 2026, scripts/probe_codex_own_tool.py: `{"resources":[]}`,
+# `{"resourceTemplates":[]}` - with this server refusing both, -32601). `initialize` still names
+# tools alone: Codex asked without a resources capability (measured), and naming one is a change
+# its model may see. shortcut: what Codex does with this answer (not with a refusal) is not
+# measured - the probe's second arm (`--runs 20`) shows it.
+LISTED_EMPTY = {"resources/list": "resources", "resources/templates/list": "resourceTemplates"}
 # How long a CLI is asked to wait for one tool: an approval can take a while.
 TOOL_WAIT_MS = str(24 * 60 * 60 * 1000)
 
@@ -424,8 +432,8 @@ class ToolServer:
             writer.close()
 
     async def _handle(self, method: object, params: dict) -> dict:
-        """Answer one MCP request (initialize, ping, tools/list, tools/call); any other raises
-        _UnknownMethod."""
+        """Answer one MCP request (initialize, ping, tools/list, tools/call, the two listings of
+        resources: `LISTED_EMPTY`); any other raises _UnknownMethod."""
         if method == "initialize":
             wanted = params.get("protocolVersion")
             return {
@@ -439,6 +447,8 @@ class ToolServer:
             return {"tools": self.describe()}
         if method == "tools/call":
             return await self._call(params)
+        if isinstance(method, str) and method in LISTED_EMPTY:  # (a method may be any JSON)
+            return {LISTED_EMPTY[method]: []}
         raise _UnknownMethod(f"method not supported: {method}")
 
     async def _call(self, params: dict) -> dict:

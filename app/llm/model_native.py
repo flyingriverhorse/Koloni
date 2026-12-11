@@ -26,7 +26,7 @@ from pathlib import Path, PureWindowsPath
 
 from app.checked.ledger import TESTS
 from app.extensions.skills import RUNS_AS_IT_LOADS, front
-from app.llm import mcp_bridge
+from app.llm import codex_listing, mcp_bridge
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.llm.model_cli import (
@@ -2317,6 +2317,7 @@ class CodexSessionClient(CodexNativeClient):
         Each tool call is a step of its own (it names no message: `on_message` is not told)."""
         server = ToolServer(tools or [], call_tool)
         workdir: Path | None = None
+        line: list[str] = []  # (as sent: `codex_listing.let_through`)
 
         async def on_item(phase: str, item: dict) -> None:
             # Its context and plan are shown live; a tool of its own that did anything (a
@@ -2325,6 +2326,8 @@ class CodexSessionClient(CodexNativeClient):
                 if on_live:
                     on_live(item)
             elif phase == "completed" and item.get("status") not in ("failed", "declined"):
+                if await codex_listing.let_through(self, item, line):
+                    return  # (KOLONİ's MCP resources listed, none: logged)
                 server._end(
                     OwnStop(
                         f"{self.label} used a tool of its own "
@@ -2339,6 +2342,7 @@ class CodexSessionClient(CodexNativeClient):
             bridge_config = bridge_file(server, workdir)
             command, shim = self._command()
             arguments = await asyncio.to_thread(self._native_arguments, workdir, bridge_config)
+            line.extend(arguments)
             copies = await asyncio.to_thread(image_copies, messages, workdir)
             given = [
                 {

@@ -3,8 +3,12 @@
 KOLONİ asks a model some things with no tools at all (`providers.ask_once`): the knowledge guide's
 "What do your documents say about <title>?" (`knowledge.MEASURE_ASKED`), the judges' questions, the
 day's words, a To-do proposal. In a Codex session a tool of Codex's own that ran ends the session
-(`CodexSessionClient.run_session`: `OwnStop`). Seen 11 Dec 2026 with gpt-6-luna: in 3 of 20 guide
-asks it reached for `list_mcp_resources`, and the ask was lost.
+(`CodexSessionClient.run_session`: `OwnStop`). Seen 11 Dec 2026 with gpt-6-luna (this probe, its
+first run): 4 of 20 guide asks stopped on `list_mcp_resources` / `list_mcp_resource_templates`,
+each asking KOLONİ's tool server `resources/list` / `resources/templates/list`, refused then. Since,
+KOLONİ's server answers those two empty and such a listing over KOLONİ's server alone goes on
+(`app.llm.codex_listing`); `--as-before` turns that off in this process alone (never in the
+product), to run the first arm again.
 
 This asks the guide's question `--runs` times exactly as the product does - `ask_once`, no tools,
 nothing tried again (not `measure_known.py`'s answered read tools and second try) - over the small
@@ -18,6 +22,8 @@ server - the only one a session has on - so that KOLONİ could answer it there?)
 
   # Codex (its own sign-in), its luna model: 20 model requests
   python scripts/probe_codex_own_tool.py --model gpt-6-luna --runs 20 --out probe-luna.json
+  # The same, as before the fix (the listings refused and stopped): 20 more
+  python scripts/probe_codex_own_tool.py --model gpt-6-luna --runs 20 --as-before
   # The requests alone: no client is built, no model asked
   python scripts/probe_codex_own_tool.py --dry-run
 
@@ -43,38 +49,52 @@ sys.path.append(str(ROOT / "scripts"))  # (measure_known, measure_judge: after a
 from measure_judge import client_of, provider_of  # noqa: E402
 from measure_known import asked, every, scored, write  # noqa: E402
 
-from app.llm import raw  # noqa: E402
+from app.llm import codex_listing, model_session, raw  # noqa: E402
 from app.llm.model_client import OwnStop  # noqa: E402
 from app.llm.model_native import CodexSessionClient  # noqa: E402
-from app.llm.model_session import SERVER, ToolServer  # noqa: E402
+from app.llm.model_session import SERVER, ToolServer, _UnknownMethod  # noqa: E402
 from app.llm.providers import ask_once  # noqa: E402
 
 SECONDS = 300
 WHY_CHARS = 300
 # The stop's own words (`CodexSessionClient.run_session`, `_unwanted`): the tool in brackets.
 OWN = re.compile(r"(?:used|began|asked for) a tool of its own \(([^)]*)\)")
-# What KOLONİ's tool server answers (`ToolServer._handle`); any other method is refused there.
-SERVED = frozenset({"initialize", "ping", "tools/list", "tools/call"})
 # The items of a session that are no tool: its words, thoughts, plan and compaction.
 QUIET = CodexSessionClient.ITEMS - {"fileChange", "mcpToolCall"}
+LISTINGS = codex_listing.LISTINGS  # (as the product has them, whatever `--as-before` does)
 
 
 @contextlib.contextmanager
 def unserved(seen: list[str]):
-    """While this lasts, each MCP method KOLONİ's tool server is asked and does not serve is added
-    to `seen` (it is still refused, as ever)."""
+    """While this lasts, each MCP method KOLONİ's tool server is asked and refuses is added to
+    `seen` (it is still refused, as ever)."""
     handle = ToolServer._handle
 
     async def noted(self, method, params):
-        if method not in SERVED:
+        try:
+            return await handle(self, method, params)
+        except _UnknownMethod:
             seen.append(str(method)[:80])
-        return await handle(self, method, params)
+            raise
 
     ToolServer._handle = noted
     try:
         yield
     finally:
         ToolServer._handle = handle
+
+
+@contextlib.contextmanager
+def as_before(yes: bool):
+    """With `yes`, while this lasts and in this process alone: the listings refused by KOLONİ's
+    server and stopping the session, as before 0.1.14's fix."""
+    listed, listings = model_session.LISTED_EMPTY, codex_listing.LISTINGS
+    if yes:
+        model_session.LISTED_EMPTY, codex_listing.LISTINGS = {}, frozenset()
+    try:
+        yield
+    finally:
+        model_session.LISTED_EMPTY, codex_listing.LISTINGS = listed, listings
 
 
 def evidence(lines: list[str]) -> list[dict]:
@@ -99,6 +119,12 @@ def evidence(lines: list[str]) -> list[dict]:
         if own or ("id" in message and "method" in message):
             kept.append(message)
     return kept
+
+
+def listings_in(found: list[dict]) -> list[str]:
+    """The listings of MCP resources `evidence` saw ended (`LISTINGS`), in order."""
+    ended = [one["params"]["item"] for one in found if one.get("method") == "item/completed"]
+    return [str(item["tool"]) for item in ended if item.get("tool") in LISTINGS]
 
 
 def stopped_on(exc: OwnStop) -> str | None:
@@ -131,6 +157,8 @@ async def run(client, model: str, n: int, case: dict, sent: list[dict], root: Pa
     lines = [one["text"] for one in kept["lines"] if one["stream"] == "stdout"]
     if found := evidence(lines):
         row["seen"] = found
+    if row.get("answered") and (listed := listings_in(found)):
+        row["listed"] = listed
     if seen:
         row["unserved"] = seen
     return row
@@ -146,6 +174,7 @@ def summary(rows: list[dict]) -> dict:
         "stopped": sum("stopped" in row for row in rows),
         "by_tool": dict(Counter(row["stopped"] for row in rows if "stopped" in row)),
         "errors": sum("error" in row for row in rows),
+        "listed": sum("listed" in row for row in rows),
         "unserved": dict(Counter(one for row in rows for one in row.get("unserved", []))),
     }
 
@@ -154,7 +183,8 @@ def shown(out: dict, arm: str) -> str:
     return (
         f"{arm}: {out['runs']} runs · answered {out['answered']} (lines right {out['right']}) · "
         f"stopped on a tool of its own {out['stopped']} {out['by_tool']} · other errors "
-        f"{out['errors']} · MCP methods its server does not serve {out['unserved']}"
+        f"{out['errors']} · listed MCP resources and went on {out['listed']} · MCP methods its "
+        f"server refused {out['unserved']}"
     )
 
 
@@ -165,6 +195,9 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--runs", type=int, default=20, help="how many times it is asked")
     parser.add_argument("--out", type=Path, help="where the JSON report is written too")
     parser.add_argument("--dry-run", action="store_true", help="print the requests, ask nothing")
+    parser.add_argument(
+        "--as-before", action="store_true", help="the listings refused and stopping, as before"
+    )
     args = parser.parse_args(argv)
     if not args.dry_run and not args.model:
         parser.error("--model is needed, or --dry-run")
@@ -217,11 +250,13 @@ def main(argv: list[str] | None = None, override=None) -> int:
                 for n, case in enumerate(cases, 1)
             ]
 
-        rows = asyncio.run(all_runs())
+        with as_before(args.as_before):
+            rows = asyncio.run(all_runs())
     out = summary(rows)
-    print(shown(out, f"as the product asks (no tools), codex {args.model}"))
+    arm = "as before 0.1.14's fix" if args.as_before else "as the product asks (no tools)"
+    print(shown(out, f"{arm}, codex {args.model}"))
     if args.out:
-        report = {"model": args.model, "summary": out, "runs": rows}
+        report = {"model": args.model, "as_before": args.as_before, "summary": out, "runs": rows}
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     return 0
 

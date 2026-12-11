@@ -36,6 +36,11 @@ ACCOUNT = {
 }
 RUN_ASKED = "item/commandExecution/requestApproval"
 PATCH_ASKED = "item/fileChange/requestApproval"
+# Its own listing tools and what each asks an MCP server (scripts/probe_codex_own_tool.py, 11 Dec).
+LISTINGS = {
+    "list_mcp_resources": "resources/list",
+    "list_mcp_resource_templates": "resources/templates/list",
+}
 
 
 def say(message: dict) -> None:
@@ -76,6 +81,10 @@ def native() -> None:  # noqa: C901
         {"write_abs": "C:/elsewhere/x.txt", ...}         the same, by absolute path
         {"delete": "a.py"}                               a patch that deletes a file
         {"mcp": {"server": "s", "tool": "t", ...}}       a call to one of its own MCP servers
+        {"own_mcp": "list_mcp_resources"}                a tool of its own about MCP, as measured
+                                                         (11 Dec 2026): items of server "codex"
+                                                         ("arguments"); its two listings ask
+                                                         KOLONİ's server first ("listed")
         {"web": "query"}                                 a web search
         {"compaction": true}                             it compacted its thread (an item)
         {"koloni": "ask_user", "args": {...}}            a call to KOLONİ's MCP server, for real
@@ -517,6 +526,20 @@ def native() -> None:  # noqa: C901
                     "result": {"content": [{"type": "text", "text": call.get("result", "")}]},
                 },
             )
+        elif "own_mcp" in action:
+            body = {
+                "id": item_id,
+                "type": "mcpToolCall",
+                "server": "codex",
+                "tool": action["own_mcp"],
+                "arguments": action.get("arguments", {}),
+            }
+            item("started", {**body, "status": "inProgress"})
+            method = LISTINGS.get(action["own_mcp"])
+            if method:  # (it asks every MCP server it has on: here KOLONİ's alone)
+                record.setdefault("listed", []).append(koloni(method, {}))
+                save()
+            item("completed", {**body, "status": "completed"})
         elif "web" in action:
             item("completed", {"id": item_id, "type": "webSearch", "query": action["web"]})
         elif "begin" in action:  # an item of that type, begun, at work for "hold" s, then done
