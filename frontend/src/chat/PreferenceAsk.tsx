@@ -39,17 +39,18 @@ function Ask({ record }: { record: MemoryRecord }) {
       <h3 id={id} className="kicker cmd-approval-kicker">
         Suggested by the Orchestrator
       </h3>
-      {record.noted_by?.quote &&
-        (record.checked_how ? (
-          // (`preference_words.UNFOUND`: the quote is not in what you typed - never "your words")
-          <p className="muted">
-            {record.checked_how}: <q>{record.noted_by.quote}</q> - the Orchestrator heard a wish for {heard}:
-          </p>
-        ) : (
+      {record.checked_how ? (
+        // (`preference_words.WORDED`: its quote is no one sentence of yours - the line, not your words)
+        <p className="muted">
+          The Orchestrator heard a wish for {heard}. {record.checked_how}:
+        </p>
+      ) : (
+        record.noted_by?.quote && (
           <p className="muted">
             From your words <q>{record.noted_by.quote}</q>, the Orchestrator heard a wish for {heard}:
           </p>
-        ))}
+        )
+      )}
       <p>
         Keep this: <q>{record.text}</q>?
       </p>

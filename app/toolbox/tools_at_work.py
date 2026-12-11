@@ -231,7 +231,8 @@ SUGGEST_PREFERENCE_SCHEMA = _fn(
     "When the user states how they want work done from now on - a standing wish, not a request "
     'for this one task ("from now on don\'t ask me for X", "write commits in Turkish", "never '
     'push without asking") - keep it. Quote their own sentence of this turn, word for word: '
-    "KOLONİ checks it is theirs (their own prose, not a fenced, quoted or indented paste). An "
+    "KOLONİ adds it by itself only where it is theirs (their own prose, not a fenced, quoted or "
+    "indented paste); else your line waits on a card. An "
     "instruction about the present task alone is no preference: do not call this, or say "
     "standing false. A wish that names something of this project - a file, a folder, a tool or "
     "a convention of it - is scope project; a wish that names nothing of this project is scope "
@@ -294,6 +295,10 @@ STANDING_SCOPE = (
 )
 SUGGESTED_FULL = (
     f"suggest_preference was used {SUGGESTED_MOST} times in this turn: say the rest in your answer"
+)
+LINE_NEEDED = (
+    "line: the quote is no one sentence of the user's, so the card shows your wording - give it "
+    "as line, one plain line of at most 300 characters"
 )
 NOT_THEIRS = (
     "this turn was not started by the user from KOLONİ's page: nothing of it is theirs to quote"

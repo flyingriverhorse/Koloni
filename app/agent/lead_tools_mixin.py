@@ -38,6 +38,7 @@ from app.toolbox.tools_at_work import (
     ASK_ADVISOR_SCHEMA,
     GIT_SCHEMA,
     LINE_MOST,
+    LINE_NEEDED,
     NOT_KEPT_TOLD,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
@@ -417,8 +418,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         sentence of their own prose of this turn (`preference_words.sentence_of`: not a fenced,
         `>`-quoted, indented or backticked line - what they pasted) in what they typed of their
         messages (`preference_words.users_own`) may be added by itself; any other waits on the
-        card with the model's `line` (`_heard`), its note saying where the words were not found in
-        what they typed (`preference_words.typed_in`). The Orchestrator judges `standing` and
+        card with the model's `line` (`_heard`) and the note that it is the Orchestrator's wording
+        (`preference_words.WORDED`): a wish for this project goes into the project's rules on the
+        user's This project (`preference_words.by_click`). The Orchestrator judges `standing` and
         `scope`; what KOLONİ does with a sentence of theirs is `preference_words.decided`'s:
         - not standing: nothing kept - the record and KOLONİ's line in the chat say "not kept,
           for this task only", with Keep it anyway on the page;
@@ -447,7 +449,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             sentence, did, instead, worded = _heard(session, ctx, quote, standing, scope)
             line = args.get("line") if worded else sentence
             if not isinstance(line, str) or not line.strip():
-                raise ToolError("missing required argument: line")
+                raise ToolError(
+                    LINE_NEEDED if sentence is None else "missing required argument: line"
+                )
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
@@ -481,7 +485,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 )
                 # (the Orchestrator's, not the summariser's: the Memory page names who it was)
                 record.origin, record.agent_id = "agent", ctx.agent_id
-                _where_heard(session, ctx, record, quote, sentence, instead, worded)
+                _where_heard(record, sentence, instead, worded)
                 told = _preference_told(session, ctx, record, did, said)
             except kept.Refused as refused:
                 raise ToolError(str(refused)) from None
@@ -508,23 +512,16 @@ def _heard(
     the user watches the chat (not under Go away).
     Where the quote is in no one sentence of theirs (several, another language's wording, words
     not theirs): never added by itself - the model's `line` waits on the card, as at Ask me first,
-    or is not kept (not standing); no sentence. But a wish for this project whose quoted words are
-    in what they typed (`typed_in`: several sentences of theirs) waits as their words, quoted - the
-    card shows them, and This project writes them as a sentence of theirs is written. ToolError
-    where their sentence is too long to keep whole."""
-    typed = preference_words.users_own(session, ctx.run_id)
-    found = preference_words.sentence_of(typed, quote)
+    or is not kept (not standing); no sentence. ToolError where their sentence is too long to keep
+    whole."""
+    found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), quote)
     if found is None:
-        did = "asked" if standing else "not_kept"
-        if scope == "project" and preference_words.typed_in(typed, quote):
-            return quote.strip(), did, None, len(quote.strip()) > preference_words.LINE_MOST
-        return None, did, None, True
+        return None, "asked" if standing else "not_kept", None, True
     message, sentence = found
     setting = preference_words.mode(session)
     held = (
         preference_words.LONGER
-        if len(message.strip().splitlines()) > 1
-        or len(message.strip()) > preference_words.LINE_MOST
+        if "\n" in message.strip() or len(message.strip()) > preference_words.LINE_MOST
         else preference_words.AWAY
         if away.gone_from(session, ctx.cid) is not None
         else None
@@ -536,14 +533,13 @@ def _heard(
     return sentence, did, why, worded
 
 
-def _where_heard(session, ctx: Ctx, record: Memory, quote, sentence, instead, worded) -> None:
+def _where_heard(record: Memory, sentence, instead, worded) -> None:
     """On a suggestion's record, where KOLONİ heard it: their sentence, as the line is kept where it
     is the line (`own_sentence`) - words they showed, not said, kept apart: never a project's rule
     by a click (and a sentence over the cap: what a line could show of it is cut); with no sentence
-    of theirs, the card's note where the quote is not in what they typed (`typed_in`)."""
+    of theirs, the note that the line is the Orchestrator's wording (`WORDED`)."""
     if sentence is None:
-        if not preference_words.typed_in(preference_words.users_own(session, ctx.run_id), quote):
-            record.checked_how = preference_words.UNFOUND
+        record.checked_how = preference_words.WORDED
         return
     whole = len(sentence) <= preference_words.LINE_MOST
     own = "sentence" if whole and instead not in preference_words.NOT_OWN else "shown"

@@ -197,21 +197,21 @@ card; a preference never can - so a model may add to your preferences, never to 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
 now on - a wish for later turns, not a request for this one task ("from now on don't ask me for X",
 "write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
-Nothing it hears is kept without your yes, but for one case: a wish added by itself, which is only
-ever one sentence of your own. The Orchestrator quotes your words of that turn, and KOLONİ looks for
-the quote in a sentence of your own prose - never a fenced, `>`-quoted, indented or backticked line
-(what you pasted: an agent's report, a file), an agent's words or a tool's, nor the words KOLONİ's
-page wrote around your answer (**Fix it**: only what you typed counts). Where the quote is not one
-sentence of yours - several sentences, a wish you said in another language than the line, or words
-that are not yours - the Orchestrator's line waits on the card, and is never added by itself. A wish
-for this project whose quoted words KOLONİ finds in what you typed (two sentences of yours, say)
-waits as your words instead: the card shows them, and **This project** writes them as shown. Where
-KOLONİ did not find the quoted words in what you typed at all, the card says "KOLONİ did not find
-these words in what you typed" where it would say "From your words", and the Memory page and Ready
-for you say the same under the suggestion; such a line - the Orchestrator's - gets no **This
-project**. KOLONİ cannot tell a
-paragraph you pasted without marking it from one you typed, so it adds by itself only from your short
-messages.
+It is added by itself only from one sentence of your own, word for word. Anything else the
+Orchestrator understood waits on a card that shows its wording; nothing is kept without your yes.
+The Orchestrator quotes your words of that turn, and KOLONİ looks for the quote in one sentence of
+your own prose - never a fenced, `>`-quoted, indented or backticked line (what you pasted: an agent's
+report, a file), an agent's words or a tool's, nor the words KOLONİ's page wrote around your answer
+(**Fix it**: only what you typed counts), nor a message holding a line break the chat's box never
+sends. Where it is not one sentence of yours - several sentences, a wish you said in other words or
+another language, or words that are not yours - the card shows the Orchestrator's line in full, and
+says "The Orchestrator heard a wish for this project. Worded by the Orchestrator, not a sentence you
+typed:" where it would say "From your words"; the Memory page and Ready for you show "Worded by the
+Orchestrator, not a sentence you typed" under the line. What you keep is that line, as shown: a wish
+for this project into the project's rules with **This project**, or into Your preferences with
+**Every project**; the record names the Orchestrator as its writer and you as the one who said yes.
+KOLONİ cannot tell a paragraph you pasted without marking it from one you typed, so it adds by itself
+only from your short messages.
 
 The Orchestrator judges two things and says them with the quote: whether it is a **standing** wish
 (for later turns) or only for this task, and its **scope** - **this project** (it names something of
@@ -244,8 +244,9 @@ the call on record, shows it, and lets you change it:
     it as shown, **Not now** writes nothing.
 
 The card's buttons come in the order the Orchestrator heard it, its pick first. The Memory page and
-Ready for you show the same suggestion. **This project** takes only your own words as KOLONİ found
-them; a line the Orchestrator worded goes only into Your preferences.
+Ready for you show the same suggestion. **This project** takes your own sentence, or a line the
+Orchestrator worded for this project, on your click; a line it worded for every project goes only
+into Your preferences.
 
 **A wish added by itself does not count where KOLONİ decides.** "Added by itself" means the Orchestrator
 put the line in with no click of yours. It reaches every agent as a wish about how to work, but where a

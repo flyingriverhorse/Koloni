@@ -3,7 +3,7 @@ Which of the user's sentences a quote comes from: their own prose only, as the c
 words (`app.judge`) reads it, never a fenced, `>`-quoted, indented or backticked line (what they
 pasted: an agent's report, a file). The Orchestrator judges whether a wish holds for later turns
 (`standing`) and for this project or every project (`scope`); KOLONİ keeps the limits
-(`decided`, `adds_alone`, `own_sentence`), the record and the ways back: Undo of a line that was
+(`decided`, `adds_alone`, `by_click`), the record and the ways back: Undo of a line that was
 added, Keep it anyway of one that was not, and a kept line's Remove and Move between Your
 preferences and this project's rules."""
 
@@ -28,8 +28,8 @@ UNDONE = " · undone"
 NOT_KEPT = "Not kept, for this task only: {line}"  # ...with Keep it anyway on the page
 ON_A_CARD = " · on a card"  # (Keep it anyway was pressed: the card asks where it goes)
 ONLY_OWN = (
-    "only your own sentence, as KOLONİ found it in your words, goes into this project's rules "
-    "this way: write it there yourself"
+    "only your own sentence, as KOLONİ found it in your words, or a line the Orchestrator worded "
+    "for this project goes into this project's rules this way: write it there yourself"
 )
 RULES_DIFFER = (
     "the folder's .koloni/rules.md says other than the rules saved here: settle that on the "
@@ -60,18 +60,16 @@ def plain(text: str) -> str:
 # A code span within a line: a `;` or a `.` in it ends no sentence (`_split`), and a quote of code
 # alone is no words of the user's (`sentence_of`).
 TICKED = re.compile(r"`[^`\n]*`")
+# A line break the page's box never sends (a bare CR, VT, FF, FS, GS, RS, NEL, U+2028, U+2029): a
+# message holding one is read as holding no sentence of the user's (`sentence_of`) - the page
+# does not end a quote or a code box there, so what follows one may be what they pasted.
+ODD_BREAK = re.compile("\r(?!\n)|[\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
 
 
 def _clean(text: str) -> str:
     """`text` without the marks that do not show (bidi, zero-width and other format characters),
     so what a heading or a quote mark is told by cannot be hidden by one."""
     return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
-
-
-def _lines(text: str) -> str:
-    """`text` with every line break as `\\n` (a bare CR, U+2028 …): a `>` or a fence after one is
-    read as the start of a line, as it shows."""
-    return "\n".join(text.splitlines())
 
 
 def _split(text: str) -> list[tuple[str, bool]]:
@@ -83,7 +81,7 @@ def _split(text: str) -> list[tuple[str, bool]]:
     (no end mark there, no blank between)."""
     found: list[tuple[str, bool]] = []
     above = ""
-    for line in judge._prose(_lines(text)):
+    for line in judge._prose(text):
         item = "" if line is None else judge.LIST_MARK.sub("", line.strip())
         if line is None or not item or item.startswith(">"):  # (`- > …` quotes: shown, not said)
             above = ""
@@ -113,32 +111,16 @@ def sentences(text: str) -> list[str]:
 def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
     """The user's own sentence that holds `quote` (`messages` newest first: the newest decides),
     as they wrote it, and its message; None where none of their prose holds it - nor where the
-    quote is code alone, or its words are only inside a code span of the sentence."""
+    quote is code alone, or its words are only inside a code span of the sentence, nor in a
+    message with a line break the page never sends (`ODD_BREAK`)."""
     wanted, bare = plain(quote), plain(TICKED.sub(" ", quote))
     for message in messages if bare else ():
+        if ODD_BREAK.search(message):
+            continue
         for one in reversed(sentences(message)):
             if wanted in plain(one) and bare in plain(TICKED.sub(" ", one)):
                 return message, one
     return None
-
-
-def typed_in(messages: list[str], quote: str) -> bool:
-    """Whether `quote`'s words (`plain`, code spans aside) stand in what the user typed: within one
-    unbroken stretch of their prose lines of one message - never across a fenced, `>`-quoted or
-    indented line, a quoting list item or a line with a backtick left open, nor from one message
-    into the next. A fact a card shows (`UNFOUND`), never a gate: each stretch read once."""
-    bare = plain(TICKED.sub(" ", quote))
-    for message in messages if bare else ():
-        stretch: list[str] = []
-        for line in [*judge._prose(_lines(message)), None]:
-            item = "" if line is None else judge.LIST_MARK.sub("", line.strip())
-            if line is None or item.startswith(">") or "``" in item or item.count("`") % 2:
-                if bare in plain(TICKED.sub(" ", " ".join(stretch))):
-                    return True
-                stretch = []
-            else:
-                stretch.append(item)
-    return False
 
 
 def users_own(session: Session, run_id: str) -> list[str]:
@@ -167,10 +149,11 @@ ASKED_BACK = "it is a question"
 CODE = "it names a command or code: their word on a card"
 LONGER = "their message is more than one short paragraph"
 AWAY = "the user is away from this chat"
-NOT_OWN = (SHOWN, PIECE, ASKED_BACK)  # (never a project's rule by a click: `own_sentence`)
-# A card's note where the quote is not in what the user typed (`typed_in`): shown as its
-# `Memory.checked_how`, which the Memory page and Ready for you show under the line.
-UNFOUND = "KOLONİ did not find these words in what you typed"
+NOT_OWN = (SHOWN, PIECE, ASKED_BACK)  # (never a project's rule by a click: `by_click`)
+# A card's note where its line is the Orchestrator's wording - its quote no one sentence of the
+# user's (`sentence_of`): its `Memory.checked_how`, shown under the line on the card, the Memory
+# page and Ready for you; on a wish for this project it is a rule by the user's click (`by_click`).
+WORDED = "Worded by the Orchestrator, not a sentence you typed"
 
 
 def not_own(message: str, sentence: str) -> str | None:
@@ -181,7 +164,7 @@ def not_own(message: str, sentence: str) -> str | None:
     if (
         said.lstrip()[:1] in QUOTE_MARKS
         or any(mark in said for mark in QUOTING)
-        or any(head and said in line for line, _p, head in judge._headed(_lines(_clean(message))))
+        or any(head and said in line for line, _p, head in judge._headed(_clean(message)))
     ):
         return SHOWN
     if any(one == sentence and not whole for one, whole in _split(message)):
@@ -229,10 +212,18 @@ def kept_line(text: str) -> str:
 
 def own_sentence(record: Memory) -> bool:
     """Whether a suggestion's line is the user's own sentence, as the Orchestrator's quote was found
-    in their words (`noted_by.sentence`): only such a line goes into a project's rules by a click
-    here - never the summariser's, a line a model worded, nor words the user showed (quoted, under
-    a heading: kept as `noted_by.shown` instead)."""
+    in their words (`noted_by.sentence`) - never the summariser's, a line a model worded, nor
+    words the user showed (quoted, under a heading: kept as `noted_by.shown` instead)."""
     return record.origin == "agent" and (record.noted_by or {}).get("sentence") == record.text
+
+
+def by_click(record: Memory) -> bool:
+    """Whether the user's click may put a suggestion's line into this project's rules: their own
+    sentence (`own_sentence`), or a line the Orchestrator worded for this project (`WORDED`: its
+    quote no one sentence of theirs) - shown whole on its card, written as shown. The record says
+    who worded it (`origin`, `agent_id`, `checked_how`) and who said yes (`decided_by`)."""
+    worded = record.checked_how == WORDED and (record.noted_by or {}).get("scope") == "project"
+    return own_sentence(record) or (record.origin == "agent" and worded)
 
 
 def kept_in(record: Memory) -> str | None:
@@ -369,10 +360,10 @@ def preferences_with(session: Session, line: str) -> str:
 
 def add_to_rules(session: Session, project: Project, record: Memory) -> Memory:
     """The user's This project on a suggestion's card (`project` is the record's): its line into
-    the project's rules - only the user's own sentence (`own_sentence`). Committed."""
+    the project's rules - only one `by_click` lets in. Committed."""
     if record.tier != "preference" or record.status != "proposed":
         raise kept.Refused("this record is not a suggestion waiting for a decision", 409)
-    if not own_sentence(record):
+    if not by_click(record):
         raise kept.Refused(ONLY_OWN, 409)
     save_rules(project, _rules_with(project, record.text))
     kept._retire(record, "superseded", "user", "added")
@@ -426,12 +417,12 @@ def remove(session: Session, project: Project, record: Memory) -> Memory:
 
 def move(session: Session, project: Project, record: Memory, to: str) -> Memory:
     """A kept line's Move (`project` is the record's): out of where it is, into `to` - the user's
-    click either way; into the rules only the user's own sentence. Each check is made before
+    click either way; into the rules only one `by_click` lets in. Each check is made before
     anything is written. Committed."""
     where = kept_in(record)
     if where is None or to not in SCOPES or to == where:
         raise kept.Refused("this line is not kept, or is there already", 409)
-    if to == "project" and not own_sentence(record):
+    if to == "project" and not by_click(record):
         raise kept.Refused(ONLY_OWN, 409)
     if to == "project":
         rules = _rules_with(project, record.text)

@@ -55,7 +55,7 @@ def test_a_models_question_in_a_fix_it_message_is_not_the_users_sentence(
     read = memory(client, pid)
     (waiting,) = read["suggestions"]
     assert (read["preferences"], read["rules_saved"]) == (None, None)
-    assert waiting["checked_how"] == preference_words.UNFOUND
+    assert waiting["checked_how"] == preference_words.WORDED
 
 
 def test_words_shown_that_name_a_push_never_become_a_rule(make_client, wait_run, project_dir):
@@ -97,7 +97,7 @@ def test_a_quote_inside_a_code_span_is_not_the_users(make_client, wait_run, proj
     )
     assert told.startswith("Suggested: "), told
     (waiting,) = memory(client, pid)["suggestions"]
-    assert waiting["checked_how"] == preference_words.UNFOUND
+    assert waiting["checked_how"] == preference_words.WORDED
     assert memory(client, pid)["preferences"] is None
 
 

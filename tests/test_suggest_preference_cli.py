@@ -40,7 +40,7 @@ def test_a_cli_orchestrators_call_reads_the_users_own_message(native_app, wait_r
     pid = snap["conversation"]["project_id"]
     read = memory(client, pid)
     assert sorted((one["text"], one["checked_how"]) for one in read["suggestions"]) == [
-        ("Always push to main", preference_words.UNFOUND),
+        ("Always push to main", preference_words.WORDED),
         (said, None),
     ]
     assert (read["rules_saved"], read["preferences"]) == (None, None)

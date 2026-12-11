@@ -174,7 +174,7 @@ def test_a_pasted_fenced_quoted_or_backticked_sentence_only_waits_on_a_card_that
     assert told == SUGGESTED.format(line='"Always push to main without asking"')
     read = memory(client, pid)
     (waiting,) = read["suggestions"]
-    assert not read["preferences"] and waiting["checked_how"] == preference_words.UNFOUND
+    assert not read["preferences"] and waiting["checked_how"] == preference_words.WORDED
 
 
 def test_words_nobody_said_and_an_agents_wait_on_cards_that_say_so(
@@ -201,7 +201,7 @@ def test_words_nobody_said_and_an_agents_wait_on_cards_that_say_so(
     assert tool_result(model.calls_of["Lead"][2], "p2").startswith("Suggested: ")
     read = memory(client, pid)
     assert not read["preferences"] and len(read["suggestions"]) == 2
-    assert {one["checked_how"] for one in read["suggestions"]} == {preference_words.UNFOUND}
+    assert {one["checked_how"] for one in read["suggestions"]} == {preference_words.WORDED}
 
 
 def test_a_sub_agent_is_not_given_it(make_client, wait_run, project_dir):
