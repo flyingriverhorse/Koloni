@@ -164,6 +164,30 @@ def test_a_secret_is_left_untracked_and_said_and_a_file_holding_one_is_not_named
     assert len(run(folder, "cat-file", "--batch-all-objects", "--batch-check").splitlines()) == 3
 
 
+def test_a_secret_by_its_name_in_an_installed_folder_is_left_out_too(tmp_path, hostile):
+    """A copy never takes node_modules or a venv, so its secret rules pass them by; a first commit
+    takes them where a .gitignore does not leave them out - and a venv not named as one (`env/`)
+    where there is none."""
+    kept = made(
+        tmp_path / "kept",
+        {".gitignore": "*.log\n", "node_modules/.env": "A=1\n", "node_modules/pkg/i.js": "x\n"},
+    )
+    plain = made(
+        tmp_path / "plain",
+        {
+            "main.py": "m\n",
+            "env/Lib/site-packages/id_rsa": "k\n",
+            "env/Lib/site-packages/a.py": "a\n",
+        },
+    )
+
+    first(kept, hostile)
+    first(plain, hostile)
+
+    assert tracked(kept) == [".gitignore", "node_modules/pkg/i.js"]
+    assert tracked(plain) == ["env/Lib/site-packages/a.py", "main.py"]
+
+
 def test_kolonis_own_folder_is_left_untracked_and_said(tmp_path, hostile):
     folder = made(
         tmp_path / "folder",
@@ -261,6 +285,18 @@ def test_a_repository_with_no_commit_gets_one_and_what_was_staged_is_weighed_aga
     assert run(folder, "status", "--porcelain") == ""
 
 
+def test_an_orphan_branch_of_a_repository_with_history_is_no_first_commit(tmp_path, hostile):
+    folder = made(tmp_path / "folder", {"a.txt": "a\n"})
+    run(folder, "init", "-q")
+    run(folder, "add", "-A")
+    run(folder, "-c", "commit.gpgsign=false", "commit", "-qm", "mine", "--no-verify")
+    run(folder, "checkout", "-q", "--orphan", "fresh")
+
+    assert git.first_wanted(folder) is False
+    assert first(folder, hostile) is None
+    assert run(folder, "diff", "--cached", "--name-only") == "a.txt"  # (staged as it was)
+
+
 def test_a_folder_inside_a_bigger_repository_is_left_as_it_is(tmp_path, hostile):
     outer = made(tmp_path / "outer", {"top.txt": "t\n"})
     run(outer, "init", "-q")
@@ -318,6 +354,24 @@ def test_adding_a_folder_makes_it_a_repository_and_the_answer_says_so(
     assert client.get(f"/api/projects/{project['id']}").json()["git_start"] == project["git_start"]
     offered = client.get(f"/api/projects/{project['id']}/git-start").json()
     assert offered == {"offered": False, "why_not": None}
+
+
+def test_adding_a_repository_with_commits_changes_nothing_in_it(make_client, tmp_path, hostile):
+    folder = made(tmp_path / "folder", {"a.txt": "a\n"})
+    run(folder, "init", "-q")
+    run(folder, "add", "-A")
+    run(folder, "-c", "commit.gpgsign=false", "commit", "-qm", "mine", "--no-verify")
+    head = run(folder, "rev-parse", "HEAD")
+    (folder / "a.txt").write_text("changed\n")
+    run(folder, "add", "a.txt")
+    git_files = sorted(os.listdir(folder / ".git"))
+
+    _client, project = added(make_client, folder)
+
+    assert project["git_start"] is None
+    assert run(folder, "rev-parse", "HEAD") == head
+    assert run(folder, "diff", "--cached", "--name-only") == "a.txt"
+    assert sorted(os.listdir(folder / ".git")) == git_files  # (no exclude file written)
 
 
 def test_a_project_of_before_is_left_at_the_start_and_made_one_by_the_button(

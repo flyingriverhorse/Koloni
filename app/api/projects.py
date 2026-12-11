@@ -143,7 +143,7 @@ def _first_commit(project: Project, request: Request) -> None:
     no_hooks = request.app.state.settings.runtime_root / "no-hooks"
     try:
         said = git.first_commit(Path(project.root_path), no_hooks)
-    except (git.Refused, OSError) as exc:
+    except (git.Refused, OSError, ValueError) as exc:
         said = NOT_MADE.format(why=str(exc).rstrip("."))
     if said is not None:
         project.git_start = said

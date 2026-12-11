@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../../api/client'
 import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
+import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { Hint } from '../Hint'
 import { ProjectMap } from '../ProjectMap'
@@ -138,8 +139,11 @@ function GitStart({ project }: { project: Project }) {
     setBusy(true)
     setError(null)
     try {
-      setSaid((await api.post<Project>(at)).git_start ?? null)
+      const made = await api.post<Project>(at)
+      setSaid(made.git_start ?? null)
       setAsked(n => n + 1)
+      // (Opened again later, the page reads the project from the store: it says this too.)
+      useApp.setState(s => ({ projects: s.projects.map(p => (p.id === made.id ? made : p)) }))
     } catch (err) {
       setError(errorText(err))
     } finally {

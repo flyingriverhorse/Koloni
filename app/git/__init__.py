@@ -581,6 +581,7 @@ from app.git.first import (  # noqa: E402, F401
     NOT_OWN_GIT,
     _first_left,
     _first_said,
+    _first_scanned,
     _first_taker,
     first_commit,
     first_wanted,
