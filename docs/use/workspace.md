@@ -212,8 +212,10 @@ the tests the team wrote run on the branch as before a sub-agent's work is added
 **Ask before changes** and **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
-sends the same agent on while its card waits, a second card comes for that branch; deciding either - or
-a Stop - closes the other, and the agent's opener is told what became of the work.
+sends the same agent on while its card waits, a second card comes for the same work - on a branch or in a
+copy; a word on either closes the other. Where the agent then stops unfinished, or is stopped, its work in a
+copy is kept on one card for you to take in or discard; either way the agent's opener is told what became
+of the work.
 
 Opening a pull request needs **gh** (GitHub's CLI) installed and signed in (`gh auth login`), and the
 project's `origin` must be the GitHub repository gh sees. Until then the card says why it cannot open one.

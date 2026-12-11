@@ -2852,6 +2852,7 @@ class AgentRunner(
         with contextlib.suppress(Exception), self._factory() as session:
             line = self._line_of(owner)
             merge = kept_on_record(session, copy.root, line, why, always=True)
+            shown = card_closed.kept(self._merge_decisions, session, owner, merge)  # (ends waits)
             if merge is not None:
                 # Shown at once as after a restart: to be taken or discarded. Where it
                 # cannot be looked at it stays as on record - only to discard.
@@ -2865,8 +2866,8 @@ class AgentRunner(
                 if check is not None and merge.check is None:
                     merge.check = check
             session.commit()
-            if merge is not None:
-                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(merge))
+            for one in shown:
+                self.bus.emit(known.cid, known.run_id, "merge.updated", merge_out(one))
         self._release(owner)
 
     async def decide_kept(
@@ -3088,13 +3089,7 @@ class AgentRunner(
         chose of each file that clashes, and (`said`) of a branch whether it is kept after its
         merge and which way it goes, of Take in which files alone (`only`); False if nothing
         waits."""
-        future = self._merge_decisions.get(merge_id)
-        if future is None or future.done():
-            return False
-        self._merge_choices[merge_id] = dict(choices or {})
-        self._branch_said[merge_id] = dict(said or {})
-        future.set_result(decision)
-        return True
+        return card_closed.decide(self, merge_id, decision, choices, said)  # (closes the other)
 
     async def commit_taken(self, merge_id: str, message: str, hooks: str | None = None) -> None:
         """The user's own click on Commit: the files that were taken from an agent are
@@ -3412,7 +3407,7 @@ class AgentRunner(
                 left_out = await self._merge(owner, copy, status, once, asked)
                 if why := self._no_branch.pop(owner.agent_id, None):
                     left_out = NO_BRANCH.format(name=owner.name, why=why) + left_out
-        except card_closed.Closed as closed:  # (its card closed with its copy: `_drop_copy`)
+        except card_closed.Closed as closed:  # (closed as its copy ended: dropped or kept)
             return closed.told(owner.name, copy.branch)
         except asyncio.CancelledError:
             if owner.agent_id in self._given_back:  # (kept at the turn's end)
@@ -3730,7 +3725,7 @@ class AgentRunner(
                 self._merge_decisions[merge_id] = future
                 self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
                 try:
-                    decision = await self._users_word(ctx, future)
+                    decision = await card_closed.word(self, ctx, copy, merge_id, future)
                 finally:
                     self._merge_decisions.pop(merge_id, None)
                     self._merge_choices.pop(merge_id, None)
@@ -4245,7 +4240,7 @@ class AgentRunner(
             self._merge_decisions[merge_id] = future
             self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
             try:
-                decision = await self._users_word(ctx, future)
+                decision = await card_closed.word(self, ctx, copy, merge_id, future)
             finally:
                 self._merge_decisions.pop(merge_id, None)
                 choices = self._merge_choices.pop(merge_id, {})
