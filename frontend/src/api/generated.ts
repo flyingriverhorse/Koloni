@@ -5118,6 +5118,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/green/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Count
+         * @description "Keep N as the count": the user's word, from the app's own page, that the tests this
+         *     turn's work in the project took away were meant to go - its Checked rows that say the drop
+         *     make the counts of its run the project's last green state, the user on record with it
+         *     (`proof_before.green_kept`). The same again changes nothing; 404 for no such turn, 409 where
+         *     its Checked note says no drop (or its work waits in a copy: Take in anyway).
+         */
+        post: operations["keep_count_api_runs__run_id__green_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/held/fix": {
         parameters: {
             query?: never;
@@ -22257,6 +22281,37 @@ export interface operations {
                 "application/json": components["schemas"]["CiApproveIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_count_api_runs__run_id__green_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

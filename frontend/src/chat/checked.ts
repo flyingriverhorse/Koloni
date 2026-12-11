@@ -71,6 +71,19 @@ export function fixOf(rows: Row[]): string | null {
   return held && rows.some(row => row.kind === 'finding' && row.text.startsWith('Blocking: ')) ? FIX_REVIEW : null
 }
 
+/**
+ * "Keep N as the count": where the turn's work is in the project (no "not_taken" row) and a whole suite passed with fewer
+ * tests than the project's last green run (its row's code "removed"), the count that run made - N; null where there is none.
+ */
+export function keptCount(rows: Row[]): number | null {
+  if (rows.some(row => row.kind === 'not_taken')) return null
+  const drop = rows.find(
+    row => row.kind === 'tests' && row.state === 'failed' && row.reason === 'removed' && row.command,
+  )
+  const counts = drop && rows.find(row => row.command === drop.command && row.counts)?.counts
+  return counts ? counts.passed + counts.failed : null
+}
+
 /** What the chat lists of a conversation's messages: the Lead's - not a sub-agent's, a discussion's, a note's -, no frame of a report, not what KOLONİ checked (`CheckedSection`). */
 export function chatMessages(state: ConvState): Message[] {
   const subAgents = new Set(state.agents.filter(a => a.depth > 0).map(a => a.id))

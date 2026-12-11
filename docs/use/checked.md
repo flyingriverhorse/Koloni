@@ -517,8 +517,12 @@ taken in: fewer of its tests run, or more are skipped …" and asks "Should the 
 back, or is it right they went?": **Take in anyway** there - where you asked for the tests to go -
 makes the counts that run showed the green state from then on, your word kept with it (who, which
 card, from what); **Fix it** or a discard leave it. Settings' **Forget it** drops the count together
-with the test command KOLONİ kept. Work already in the project has no such word yet: its row stays
-failed, and so does each later turn's against the same count. Fewer tests are put down to something outside the
+with the test command KOLONİ kept. Work already in the project says the drop on its latest turn
+with **Keep 3 as the count** beside **Fix it** ("These tests were meant to go"): your click makes
+that run's count the green state, and the row then says "Tests went from 4 to 3 (1 removed) - you
+kept 3 as the count (it was 4)". Only a click on KOLONİ's own page does it - no agent, no answer
+for you, no night. Until one of these, each later turn is held to the old count. Fewer tests are
+put down to something outside the
 turn only where KOLONİ can show it, test by test: the green run listed each of its passes by name
 and this run does too (pytest with `-v`; jest and vitest list files, not tests, so theirs never
 add up), and every test missing now lives in a file the turn did not touch in any way - nor did

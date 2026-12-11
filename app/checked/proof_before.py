@@ -13,7 +13,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.checked import ledger
+from app.checked import ledger, proof
 from app.db.models import Conversation, Merge, Message, Run, now, project_of
 
 # A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
@@ -257,45 +257,95 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
     return said
 
 
-def green_taken_in(session: Session, merge: Merge) -> None:
-    """The user's Take in anyway on work held for fewer tests, or more skipped (its turn's
-    "not_taken" row of this merge, its code "removed"): each command whose drop held it is green
-    from now on at the counts of the run that row showed, the user's word on record with it
-    (`taken_in`: who, which card, from what). The only way a turn's own drop moves the project's
-    last green state - never an agent's or the Orchestrator's sentence. Not committed.
-    shortcut: a command kept under more than one folder is left as it was (its row names no
-    folder); keep the folder on the row if one is seen so."""
-    note = session.scalars(
-        select(Message.blocks)
-        .where(Message.run_id == merge.run_id, Message.role == "checked")
+# A drop row the user kept: its words after (`_keep`).
+KEPT = "{said} - you kept {now} as the count (it was {was})"
+
+
+def _note(session: Session, run_id: str) -> Message | None:
+    """The turn's Checked note: its newest."""
+    return session.scalars(
+        select(Message)
+        .where(Message.run_id == run_id, Message.role == "checked")
         .order_by(Message.created_at.desc())
     ).first()
-    rows = (note or {}).get("rows") or []
-    if not any(
+
+
+def _keep(session: Session, note: Message, word: dict) -> bool:
+    """Each command whose drop the note says (a "tests" row failed, its code "removed") green from
+    now on at the counts of its run the note shows, the user's `word` on record with it
+    (`taken_in`: who, where, from what) and said on the row (`KEPT`, a note now: no answer left
+    on it). Whether any moved. Not committed.
+    shortcut: a command kept under more than one folder is left as it was (its row names no
+    folder); keep the folder on the row if one is seen so."""
+    run = session.get_one(Run, note.run_id)
+    project = project_of(session, session.get_one(Conversation, run.conversation_id))
+    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
+    if project is None:
+        return False
+    green, moved = dict(project.tests_green or {}), False
+    for at, row in enumerate(rows):
+        command = row.get("command")
+        if row["kind"] != "tests" or row["state"] != "failed" or row.get("reason") != "removed":
+            continue
+        counts = next(
+            (one["counts"] for one in rows if one["command"] == command and one["counts"]), None
+        )
+        keys = [key for key in green if command and key.endswith(f" {command}")]
+        if counts is None or len(keys) != 1:
+            continue
+        was, now_ran = green[keys[0]], counts["passed"] + counts["failed"]
+        green[keys[0]] = {
+            "ran": now_ran,
+            "skipped": counts["skipped"],
+            "at": now().isoformat(),
+            "ids": None,
+            "taken_in": {**word, "from": [was["ran"], was["skipped"]]},
+        }
+        rows[at] = {
+            **row,
+            "state": "note",
+            "text": KEPT.format(said=row["text"], now=now_ran, was=was["ran"]),
+        }
+        moved = True
+    if moved:
+        project.tests_green = green
+        note.blocks = {**(note.blocks or {}), "rows": rows}
+        note.content = proof.checked_text(rows)
+    return moved
+
+
+def green_taken_in(session: Session, merge: Merge) -> Message | None:
+    """The user's Take in anyway on work held for fewer tests, or more skipped (its turn's
+    "not_taken" row of this merge, its code "removed"): `_keep`, the card on record. The note
+    where it moved; None else. Not committed."""
+    note = _note(session, merge.run_id)
+    rows = ((note.blocks or {}).get("rows") or []) if note else []
+    held = any(
         one["kind"] == "not_taken"
         and one.get("merge_id") == merge.id
         and one.get("reason") == "removed"
         for one in rows
-    ):
-        return
-    run = session.get_one(Run, merge.run_id)
-    project = project_of(session, session.get_one(Conversation, run.conversation_id))
-    if project is None:
-        return
-    green = dict(project.tests_green or {})
-    for command in {one["command"] for one in rows if one.get("reason") == "removed"} - {None}:
-        counts = next(
-            (one["counts"] for one in rows if one["command"] == command and one["counts"]), None
-        )
-        keys = [key for key in green if key.endswith(f" {command}")]
-        if counts is None or len(keys) != 1:
-            continue
-        was = green[keys[0]]
-        green[keys[0]] = {
-            "ran": counts["passed"] + counts["failed"],
-            "skipped": counts["skipped"],
-            "at": now().isoformat(),
-            "ids": None,
-            "taken_in": {"by": "user", "merge": merge.id, "from": [was["ran"], was["skipped"]]},
-        }
-    project.tests_green = green
+    )
+    return (
+        note if note and held and _keep(session, note, {"by": "user", "merge": merge.id}) else None
+    )
+
+
+def green_kept(session: Session, run_id: str) -> Message | None:
+    """The user's "Keep N as the count" on a turn whose work is in the project (no "not_taken"
+    row: work held in a copy goes by Take in anyway): `_keep`, the turn on record. The note -
+    also where it was kept before (the same click twice); None where its Checked note says no
+    drop. Not committed."""
+    note = _note(session, run_id)
+    rows = ((note.blocks or {}).get("rows") or []) if note else []
+    if not note or any(one["kind"] == "not_taken" for one in rows):
+        return None
+    word = {"by": "user", "run": run_id}
+    if _keep(session, note, word):
+        return note
+    project = project_of(
+        session, session.get_one(Conversation, session.get_one(Run, run_id).conversation_id)
+    )
+    kept = (project.tests_green or {}).values() if project else []
+    # (the same click again: its word on record, the row said so already)
+    return note if any((one.get("taken_in") or {}).get("run") == run_id for one in kept) else None

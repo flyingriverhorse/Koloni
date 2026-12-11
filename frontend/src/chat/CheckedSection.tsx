@@ -6,7 +6,7 @@ import type { Message } from '../api/types'
 import { isKept } from '../changes/copies'
 import { chatOfRun, postShown } from '../state/firstChat'
 import { useApp } from '../state/store'
-import { FIX_HELD, fixOf, originUndone, runClock } from './checked'
+import { FIX_HELD, fixOf, keptCount, originUndone, runClock } from './checked'
 import { type Folded, type Shown, SUMMARY_FROM, sortChecked, summaryParts } from './checkedGroups'
 
 type Row = NonNullable<Message['checked']>[number]
@@ -53,6 +53,7 @@ function LatestActions({ rows, runId }: { rows: Row[]; runId: string | null }) {
     <>
       {held && kept === 'taken' && <span role="status">Taken in anyway.</span>}
       {fix && (!held || kept === 'taken') && <FixIt asked={fix} />}
+      <KeepCount runId={undone ? null : runId} rows={rows} />
       {held && kept === 'waits' && <NotTaken row={held} runId={runId} />}
       {runId && offer && <RunThese runId={runId} offer={offer} />}
     </>
@@ -295,6 +296,31 @@ function Answer({
         Send
       </button>
     </form>
+  )
+}
+
+/** 0.1.14: the user's word that the tests this turn's work in the project took away were meant to go - its count is the project's from now on (said on its row); never an agent's. */
+function KeepCount({ runId, rows }: { runId: string | null; rows: Row[] }) {
+  const [said, setSaid] = useState<string | null>(null)
+  const count = keptCount(rows)
+  if (count === null || !runId) return null
+  return (
+    <span className="checked-fix">
+      <button
+        type="button"
+        className="btn btn-small"
+        title="These tests were meant to go: the next turns are held to this count"
+        onClick={() =>
+          api.post(`/runs/${runId}/green/keep`).then(
+            () => setSaid(null),
+            err => setSaid(errorText(err)),
+          )
+        }
+      >
+        Keep {count} as the count
+      </button>
+      {said && <span role="alert">{said}</span>}
+    </span>
   )
 }
 

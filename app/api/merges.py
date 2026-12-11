@@ -14,7 +14,7 @@ from app.api.deps import get_session, require_own_origin
 from app.checked import proof_before
 from app.db.models import Compare, Merge, Run
 from app.shapes.schemas import MergeChoices, MergeCommitIn, MergeOut
-from app.shapes.serialize import merge_out
+from app.shapes.serialize import merge_out, message_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own
 # page: a request that does not say where it is from is not taken for the user. And so
@@ -164,7 +164,7 @@ async def _decide(
     if merge.status == "interrupted":
         await _decide_kept(merge, decision, choices, request, session, only)
         as_seen(after=True)
-        return _taken_in(session, merge)
+        return _taken_in(request, session, merge)
     said = {"keep_branch": body.keep_branch, "way": body.way, "only": only} if body else None
     if not request.app.state.runner.decide_merge(merge_id, decision, choices, said):
         if merge.status == "pending" and (merge.check or {}).get("state") == "running":
@@ -173,15 +173,18 @@ async def _decide(
         raise HTTPException(409, "these changes are no longer waiting for a decision")
     await _acted(session, merge, decided)
     as_seen(after=True)
-    return _taken_in(session, merge)
+    return _taken_in(request, session, merge)
 
 
-def _taken_in(session: Session, merge: Merge) -> dict:
+def _taken_in(request: Request, session: Session, merge: Merge) -> dict:
     """The card as it stands; where it was taken in, the user's word on a drop in tests that
-    held it moves the project's last green state (`proof_before.green_taken_in`)."""
-    if merge.status == "applied":
-        proof_before.green_taken_in(session, merge)
+    held it moves the project's last green state (`proof_before.green_taken_in`), said on its
+    turn's Checked row."""
+    if merge.status == "applied" and (note := proof_before.green_taken_in(session, merge)):
         session.commit()
+        request.app.state.bus.emit(
+            note.conversation_id, note.run_id, "message.completed", message_out(note)
+        )
     return merge_out(merge)
 
 

@@ -14,7 +14,7 @@ from app.agent.stronger_mixin import FIX_HELD, HELD_WHY, HELD_WHY_TESTS, typed_o
 from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
-from app.checked import ci_commands
+from app.checked import ci_commands, proof_before
 from app.db.models import Conversation, Message, Run, now, project_of
 from app.nights import away
 from app.shapes.schemas import (
@@ -81,6 +81,24 @@ def approve_ci(run_id: str, body: CiApproveIn, session: Session = Depends(get_se
     project.ci_commands = {**known, "approved": offered}
     session.commit()
     return {"approved": len(offered.get("commands") or [])}
+
+
+@router.post("/{run_id}/green/keep", dependencies=[Depends(require_own_origin)])
+async def keep_count(run_id: str, request: Request, session: Session = Depends(get_session)):
+    """ "Keep N as the count": the user's word, from the app's own page, that the tests this
+    turn's work in the project took away were meant to go - its Checked rows that say the drop
+    make the counts of its run the project's last green state, the user on record with it
+    (`proof_before.green_kept`). The same again changes nothing; 404 for no such turn, 409 where
+    its Checked note says no drop (or its work waits in a copy: Take in anyway)."""
+    if session.get(Run, run_id) is None:
+        raise HTTPException(404, "run not found")
+    note = proof_before.green_kept(session, run_id)
+    if note is None:
+        raise HTTPException(409, "this turn's Checked says no drop in its tests to keep")
+    session.commit()
+    said = message_out(note)
+    request.app.state.bus.emit(note.conversation_id, run_id, "message.completed", said)
+    return said
 
 
 @router.post("/{run_id}/check/stop", dependencies=[Depends(require_own_origin)])

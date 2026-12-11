@@ -624,11 +624,24 @@ def test_a_carried_green_run_is_found_under_its_folder_in_another_case(
     assert (FROM_48, "failed") in rows, rows
 
 
-def removal_then(make_client, wait_run, project_dir, forget=False):
-    """A project green at 4 whose turn deletes a test in the project itself (3 run), then a turn
-    that only adds a file; `forget`: Settings' Forget it between them. (Its rows of each turn,
-    the green counts.)"""
+def forget_it(client, pid, _first):
     from tests.test_chat_teams_scenarios import OWN
+
+    patched = client.patch(f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN)
+    assert patched.status_code == 200, patched.text
+
+
+def keep_it(client, _pid, first):
+    from tests.test_chat_teams_scenarios import OWN
+
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 200, kept.text
+
+
+def removal_then(make_client, wait_run, project_dir, between=None):
+    """A project green at 4 whose turn deletes a test in the project itself (3 run), then a turn
+    that only adds a file; `between(client, pid, the first turn)`: the user's click between them.
+    (Its rows of each turn, the green counts.)"""
 
     (project_dir / "tests").mkdir()
     four = "".join(f"def test_{n}():\n    pass\n\n\n" for n in "abcd")
@@ -654,11 +667,8 @@ def removal_then(make_client, wait_run, project_dir, forget=False):
         session.commit()
     cid, first = begin(client, project_dir, fix_rounds=1, content="x")
     one = said(settled(client, cid, first))
-    if forget:
-        patched = client.patch(
-            f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN
-        )
-        assert patched.status_code == 200, patched.text
+    if between:
+        between(client, pid, first)
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "add e"}).json()
     wait_run(client, cid, second["run"]["id"])
     two = said(settled(client, cid, second["run"]["id"]))
@@ -681,7 +691,62 @@ def test_forget_it_drops_the_green_count_with_the_command_kolonis_kept(
 ):
     # (Settings' Forget it: the test command KOLONİ kept goes, and its last green run with it -
     # the next turn holds nothing to 4)
-    one, two, counts = removal_then(make_client, wait_run, project_dir, forget=True)
+    one, two, counts = removal_then(make_client, wait_run, project_dir, forget_it)
     assert ("Tests went from 4 to 3 (1 removed)", "failed") in one, one
     assert not any(text_.startswith("Tests went") for text_, _state in two), two
     assert counts == []  # (and the Orchestrator is asked for a test command again)
+
+
+def test_keep_n_as_the_count_on_work_in_the_project_is_the_users_word(
+    make_client, wait_run, project_dir
+):
+    # (0.1.14: work already in the project has no Take in anyway - its drop row's "Keep 3 as the
+    # count" is the user's word; the next turn at 3 is green against 3)
+    one, two, counts = removal_then(make_client, wait_run, project_dir, keep_it)
+    assert ("Tests went from 4 to 3 (1 removed)", "failed") in one, one
+    assert any(text_.startswith("Tests passed") for text_, _state in two), two
+    assert not any(text_.startswith("Tests went") for text_, _state in two), two
+    assert counts == [3]
+
+
+def test_keep_n_as_the_count_is_said_on_its_row_once_and_only_from_the_page(
+    make_client, wait_run, project_dir
+):
+    from tests.test_chat_teams_scenarios import OWN
+
+    seen = {}
+
+    def clicks(client, pid, first):
+        # (not from the app's own page - an agent's command against the app's address: refused)
+        assert (
+            client.post(f"/api/runs/{first}/green/keep", headers={"Origin": None}).status_code
+            == 403
+        )
+        assert client.post("/api/runs/nope/green/keep", headers=OWN).status_code == 404
+        once = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+        twice = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+        assert once.status_code == twice.status_code == 200, (once.text, twice.text)
+        seen["rows"] = [(r["text"], r["state"]) for r in twice.json()["checked"]]
+        with client.app.state.session_factory() as session:
+            (kept,) = session.scalars(select(Project.tests_green)).one().values()
+        seen["kept"] = kept
+
+    one, _two, _counts = removal_then(make_client, wait_run, project_dir, clicks)
+    assert ("Tests went from 4 to 3 (1 removed) - you kept 3 as the count (it was 4)", "note") in (
+        seen["rows"]
+    ), seen["rows"]
+    assert seen["kept"]["ran"] == 3 and seen["kept"]["taken_in"]["by"] == "user", seen["kept"]
+    assert seen["kept"]["taken_in"]["from"] == [4, 0], seen["kept"]
+
+
+def test_keep_n_as_the_count_needs_a_drop_on_the_turns_checked(make_client, wait_run, project_dir):
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([passing(4)])
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    settled(client, cid, run_id)
+    refused = client.post(f"/api/runs/{run_id}/green/keep", headers=OWN)
+    assert refused.status_code == 409, refused.text
+    assert green(client) == [4]
