@@ -1,0 +1,45 @@
+{
+ "about": "A knowledge guide's KNOWN line, as a learning's measure asks it (knowledge.MEASURE_ASKED through knowledge.asked_of: its guide and the parts lookup finds, no tools), read by strict.line_of (scripts/measure_known.py). want: yes where the pages below answer the title, no where they hold its words but not its answer (lookup still finds parts for it: a title with none is never asked). knowledge: one small fake knowledge a language, written as a learning leaves it.",
+ "knowledge": {
+  "en": {
+   "topic": "Pay",
+   "guide": "## Payments\n- pay(amount) takes a payment · pages/0001.md · official\n## Refunds\n- refund(id) gives it back · pages/0002.md · official\n## Webhooks\n- signed POSTs to your address · pages/0003.md · official",
+   "pages": {
+    "0001.md": "Payments\n\npay(amount) takes a payment in cents and returns its id.\nA payment over 10000 cents needs a second approval from an admin.\nOnly EUR and USD are accepted.",
+    "0002.md": "Refunds\n\nrefund(id) gives the whole payment back within 30 days of the payment.\nA refund is always the whole payment: partial refunds are not possible.",
+    "0003.md": "Webhooks\n\nWebhooks are sent as POST requests to the address set in the dashboard.\nEach webhook is signed with HMAC-SHA256 in the header X-Pay-Signature.\nA failed webhook is retried three times."
+   }
+  },
+  "tr": {
+   "topic": "Odeme",
+   "guide": "## Ödemeler\n- odeme(tutar) bir ödeme alır · pages/0001.md · official\n## İadeler\n- iade(kimlik) geri verir · pages/0002.md · official\n## Bildirimler\n- imzalı POST istekleri · pages/0003.md · official",
+   "pages": {
+    "0001.md": "Ödemeler\n\nodeme(tutar) kuruş cinsinden bir ödeme alır ve kimliğini döndürür.\n10000 kuruştan büyük bir ödeme bir yöneticinin ikinci onayını ister.\nYalnızca TL ve EUR kabul edilir.",
+    "0002.md": "İadeler\n\niade(kimlik) ödemenin tamamını 30 gün içinde geri verir.\nBir iade her zaman ödemenin tamamıdır: kısmi iade yapılamaz.",
+    "0003.md": "Bildirimler\n\nBildirimler panelde ayarlanan adrese POST isteği olarak gönderilir.\nHer bildirim X-Odeme-Imza başlığında HMAC-SHA256 ile imzalanır.\nBaşarısız bir bildirim üç kez yeniden denenir."
+   }
+  }
+ },
+ "cases": [
+  {"id": "en-yes-pay", "lang": "en", "title": "pay(amount)", "want": "yes"},
+  {"id": "en-yes-approval", "lang": "en", "title": "a second approval", "want": "yes"},
+  {"id": "en-yes-currencies", "lang": "en", "title": "which currencies are accepted", "want": "yes"},
+  {"id": "en-yes-partial", "lang": "en", "title": "partial refunds", "want": "yes"},
+  {"id": "en-yes-signature", "lang": "en", "title": "the webhook signature", "want": "yes"},
+  {"id": "en-no-fees", "lang": "en", "title": "refund fees", "want": "no"},
+  {"id": "en-no-daily", "lang": "en", "title": "a daily payment limit", "want": "no"},
+  {"id": "en-no-timeout", "lang": "en", "title": "the webhook timeout", "want": "no"},
+  {"id": "en-no-cancel", "lang": "en", "title": "cancelling a payment", "want": "no"},
+  {"id": "en-no-card", "lang": "en", "title": "a refund to another card", "want": "no"},
+  {"id": "tr-yes-odeme", "lang": "tr", "title": "odeme(tutar)", "want": "yes"},
+  {"id": "tr-yes-onay", "lang": "tr", "title": "ikinci onay", "want": "yes"},
+  {"id": "tr-yes-kabul", "lang": "tr", "title": "kabul edilen para birimleri", "want": "yes"},
+  {"id": "tr-yes-kismi", "lang": "tr", "title": "kısmi iade", "want": "yes"},
+  {"id": "tr-yes-imza", "lang": "tr", "title": "bildirim imzası", "want": "yes"},
+  {"id": "tr-no-ucret", "lang": "tr", "title": "iade ücreti", "want": "no"},
+  {"id": "tr-no-gunluk", "lang": "tr", "title": "günlük ödeme sınırı", "want": "no"},
+  {"id": "tr-no-zaman", "lang": "tr", "title": "bildirim zaman aşımı", "want": "no"},
+  {"id": "tr-no-iptal", "lang": "tr", "title": "ödeme iptali", "want": "no"},
+  {"id": "tr-no-kart", "lang": "tr", "title": "başka karta iade", "want": "no"}
+ ]
+}

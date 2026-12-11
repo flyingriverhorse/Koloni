@@ -2,7 +2,8 @@
 that is the whole answer. Full auto's judge (`risk_judge.verdict`), the Orchestrator's pick on a
 card (`cards.lead_pick`) and the candidates' judge (`candidates_judge.read`) read so - what they
 are shown holds agents' words, and an object an answer only quotes (a path, a file name, a diff
-can hold a whole answer) is never its own."""
+can hold a whole answer) is never its own. Or one exact line of it (`line_of`): a knowledge's
+guide says so whether its documents answered KOLONİ's question (`knowledge.answered`)."""
 
 import json
 import re
@@ -69,3 +70,18 @@ def whole_object(answer: object) -> dict | None:
     except (ValueError, RecursionError):
         return None
     return got if isinstance(got, dict) else None
+
+
+def line_of(answer: str, exact: re.Pattern, speaks: re.Pattern) -> str | None:
+    """The one word an answer's own line says, as a Reviewer's verdict line is read
+    (`review_mixin.verdict_of`): a line outside a fenced block, its stars and the spaces around it
+    taken off, that is `exact` whole - its first group, in lower case. None where there is none,
+    two that differ, or a line `speaks` begins that is not one (an unclear word is no word)."""
+    found, fenced = set(), False
+    for plain in (line.replace("*", "").strip() for line in answer.splitlines()):
+        fenced ^= plain.startswith(("```", "~~~"))
+        if not fenced and (got := exact.fullmatch(plain)):
+            found.add(got[1].casefold())
+        elif not fenced and speaks.match(plain):
+            return None
+    return found.pop() if len(found) == 1 else None

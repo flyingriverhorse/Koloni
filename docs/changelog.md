@@ -6,6 +6,11 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Memory**: a wish you say with a question tail - "Always ask me before deleting anything, ok?", "Bundan sonra commit mesajlarını Türkçe yaz, olur mu?" - is no longer sent to a card only because it ends in "?". Whether a sentence asks something or states a wish is the Orchestrator's call, as for any other sentence: a wish for every project typed alone is added with **Undo**, a real question is not kept ([docs](memory.md#who-writes-what)).
+- **Knowledge**: what a guide could not answer as its learning ended (**Not known yet**) is now the guide's own word: KOLONİ asks its model to end each answer with the line `KNOWN: yes` or `KNOWN: no`, and counts an answer as known only with `KNOWN: yes` and a page and line named. Before, KOLONİ read the answer's phrases ("not in my documents", "belgelerde yok"), so an answer worded another way could be counted wrong. An answer with no clear line is listed as not known yet ([docs](knowledge.md)).
+
 ### Fixed
 
 - **Chat**: when KOLONİ's check at the end takes a test run an agent already made after the last change, its Checked line keeps the count it read from that run, beside who ran it: "Tests passed: node --test - 56 passed, run by Coder after the last change". Before, the count was left out there, so the same run showed a count in one turn and none in another ([docs](use/checked.md#what-each-line-means)).

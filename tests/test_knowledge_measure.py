@@ -1,6 +1,7 @@
 """K-bilgi 7: as a learning the user clicked for ends, KOLONİ asks its guide a few questions made
 from the guide itself, as Try it asks (no tools), and what it cannot answer from its pages - an
-answer naming no page and line, or saying the documents lack it - is its "It does not know yet".
+answer naming no page and line, or whose own line is not exactly "KNOWN: yes" (0.1.14: the
+guide says it; no phrase table reads its words) - is its "It does not know yet".
 It spends from the learning's money limit; nothing is asked where that is spent, or where the price
 is unknown and the learning made all its requests."""
 
@@ -9,6 +10,7 @@ import json
 import shutil
 from types import SimpleNamespace
 
+from app.judge import strict
 from app.memory import knowledge
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
@@ -27,10 +29,10 @@ def test_a_clicked_learning_asks_its_guide_and_keeps_what_it_could_not_answer(
         {
             "Lead": [
                 text(GUIDE),
-                text("pay(amount) takes it (pages/0001.md:2)."),  # Payments: known
-                text("Refunds are not in my documents."),  # Refunds: says it lacks it
-                text("It takes a payment."),  # pay(amount): names no page and line
-                text("refund(id) (pages/0002.md:2)."),  # refund(id): known
+                text("pay(amount) takes it (pages/0001.md:2).\nKNOWN: yes"),  # Payments: known
+                text("Refunds are not in my documents.\nKNOWN: no"),  # Refunds: says it lacks it
+                text("It takes a payment.\nKNOWN: yes"),  # pay(amount): names no page and line
+                text("refund(id) (pages/0002.md:2).\n**KNOWN: Yes.**"),  # refund(id): known
             ]
         }
     )
@@ -65,9 +67,10 @@ def test_a_clicked_learning_asks_its_guide_and_keeps_what_it_could_not_answer(
     )
     asked = [call[-1]["content"] for call in model.calls[1:]]
     assert asked == [
-        f"What do your documents say about {one}?"
+        knowledge.MEASURE_ASKED.format(title=one)
         for one in ("Payments", "Refunds", "pay(amount)", "refund(id)")
     ]
+    assert asked[0].startswith("What do your documents say about Payments? End your answer")
     # Asked as Try it asks: the guide and the parts found, no tool.
     system = model.calls[1][0]["content"]
     assert "Here you have no tools" in system and "pages/0001.md:" in system
@@ -101,7 +104,7 @@ def _measure(
 
     async def ask(messages):
         asked.append(messages)
-        return "Versions (pages/0001.md:3).", SimpleNamespace(
+        return "Versions (pages/0001.md:3).\nKNOWN: yes", SimpleNamespace(
             input_tokens=tokens[0], output_tokens=tokens[1]
         )
 
@@ -180,12 +183,29 @@ def test_the_questions_come_from_the_guides_own_headings_spaced_through_it():
     ]
 
 
-def test_an_answer_is_known_only_with_a_page_and_line_and_no_saying_it_lacks_it():
-    assert knowledge.answered("Use it (pages/0003.md:12).")
-    assert knowledge.answered("See 0003.md:12.")
-    assert not knowledge.answered("Use pay(amount) (docs/api.md).")
-    assert not knowledge.answered("The documents don't say (pages/0003.md:12 is about refunds).")
-    assert not knowledge.answered("It is not in my documents.")
+def test_an_answer_is_known_only_with_a_page_and_line_and_its_known_line_saying_yes():
+    cited = "Use it (pages/0003.md:12)."
+    assert knowledge.answered(f"{cited}\nKNOWN: yes")
+    assert knowledge.answered("See 0003.md:12.\n\n**known: Yes.**  ")
+    assert not knowledge.answered("Use pay(amount) (docs/api.md).\nKNOWN: yes")  # (no line named)
+    assert not knowledge.answered("The documents don't say (pages/0003.md:12).\nKNOWN: no")
+    # No exact line - none, one that speaks of it and is not one, two that differ, one only in a
+    # fenced block: not known (the harmless side - a guide never reads as knowing what it lacks).
+    for said in (
+        "",
+        "\nKNOWN: yes, mostly",
+        "\nKnown - yes",
+        "\nKNOWN: yes\nKNOWN: no",
+        "\n```\nKNOWN: yes\n```",
+        "\n`KNOWN: yes`",
+    ):
+        assert not knowledge.answered(cited + said), said
+    # (a line that only begins with the word is none of it: "Known issues")
+    assert knowledge.answered(f"Known issues: none ({cited})\nKNOWN: yes")
+    read = [
+        strict.line_of(one, knowledge.KNOWN, knowledge.SAYS_KNOWN) for one in ("KNOWN: no", "x")
+    ]
+    assert read == ["no", None]
 
 
 def test_on_an_unknown_price_the_request_cap_is_counted_before_each_question(project_dir):

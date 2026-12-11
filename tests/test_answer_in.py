@@ -126,8 +126,10 @@ def test_a_lead_that_did_its_work_is_not_taken_for_one_that_could_not(said):
 
 
 def test_a_turkish_not_in_the_documents_is_not_known():
-    assert not knowledge.answered("0001.md:3 - bu konu belgelerde yok.")
-    assert knowledge.answered("0001.md:3 - parse() bir dize alır.")
+    # (0.1.14: by the guide's own KNOWN line, in a Turkish answer too - no phrase is read)
+    assert not knowledge.answered("0001.md:3 - bu konu belgelerde yok.\nKNOWN: no")
+    assert not knowledge.answered("0001.md:3 - parse() bir dize alır.")
+    assert knowledge.answered("0001.md:3 - parse() bir dize alır.\nKNOWN: yes")
 
 
 def test_auto_adds_nothing(make_client, wait_run, project_dir):

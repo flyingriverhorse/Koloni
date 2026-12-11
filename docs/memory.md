@@ -235,11 +235,13 @@ the call on record, shows it, and lets you change it:
     else waits on the card,
     your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
     wish said while you are away from the chat, a sentence that names a push, a pull request or a merge
-    (those are your word each time), one that names a command or code (`ruff format`), a question, a piece of a
+    (those are your word each time), one that names a command or code (`ruff format`), a piece of a
     sentence (after a `;`, or a line that goes on from the line above - "Please don't" over "always run
     the slow tests."), and words you showed rather than said (a sentence that quotes something, opens
-    with a quotation mark or stands under a heading such as "The bot said:"). Words you showed, a piece
-    of a sentence and a question never get **This project**.
+    with a quotation mark or stands under a heading such as "The bot said:"). Words you showed and a piece
+    of a sentence never get **This project**. Whether a sentence that ends in "?" asks something or
+    states a wish ("Always ask me before deleting anything, ok?") is the Orchestrator's call, as for any
+    other sentence: a question is not kept, a wish is.
   - **Ask me first**: the same card, with the Orchestrator's wording of the line; **Every project** adds
     it as shown, **Not now** writes nothing.
 
