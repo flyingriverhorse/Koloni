@@ -59,6 +59,17 @@ from app.checked.test_found import Counts
         # phpunit
         ("OK (12 tests, 30 assertions)\n", Counts(12, 0, 0)),
         ("Tests: 14, Assertions: 30, Failures: 1, Errors: 1, Skipped: 2.\n", Counts(10, 2, 2)),
+        # node --test: its TAP summary, and its spec reporter's
+        (
+            "not ok 1 - a\n1..3\n# tests 3\n# suites 0\n# pass 1\n# fail 2\n# cancelled 0\n"
+            "# skipped 0\n# todo 0\n# duration_ms 41\n",
+            Counts(1, 2, 0),
+        ),
+        (
+            "\u2716 note search ignores case (1ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 0\n"
+            "\u2139 fail 3\n\u2139 cancelled 0\n\u2139 skipped 1\n\u2139 todo 0\n",
+            Counts(0, 3, 1),
+        ),
     ],
 )
 def test_counts_of_each_known_runner(output, counts):
@@ -161,6 +172,7 @@ def test_counts_read_as_each_runner_prints_them(output, command, counted):
         "3 examples, 0 failures, 3 pending\n",
         "=== 2 xfailed in 0.1s ===\n",
         "> Task :test\n\nBUILD SUCCESSFUL in 3s\n",
+        "# tests 0\n# suites 0\n# pass 0\n# fail 0\n",
     ],
 )
 def test_a_run_that_ran_no_test_is_not_counted_as_one(output):

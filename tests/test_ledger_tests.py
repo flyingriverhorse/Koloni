@@ -55,6 +55,12 @@ from tests.conftest import migrated_copy
         "mix test",
         "swift test",
         "ctest --test-dir build",
+        # (Node's own runner and Deno's - 11 Dec 2026, seen live: a red `node --test` was no run)
+        'node --test --test-name-pattern="note search ignores case" tests/integration-check.cjs',
+        "node --test",
+        "node --experimental-strip-types --test tests/a.test.ts",
+        "deno test",
+        "deno test --allow-read tests/",
     ],
 )
 def test_a_test_tool_after_what_may_stand_before_it_is_a_test_run(command):
@@ -73,6 +79,12 @@ def test_a_test_tool_after_what_may_stand_before_it_is_a_test_run(command):
         "npm run test:lint",
         "yarn test-lint",
         "git log pytest",
+        "node script.js",
+        "node --version",
+        'node -e "console.log(1)"',
+        "node test.js",
+        "node tests/run.js --test",
+        "deno run main.ts",
     ],
 )
 def test_a_command_that_only_names_a_test_tool_or_lints_is_none(command):
@@ -94,6 +106,8 @@ def test_a_command_that_only_names_a_test_tool_or_lints_is_none(command):
         ("pytest -q | tail -1", ("pytest", True)),
         ('bash -c "pytest -q; true"', ("pytest", True)),
         ("cd web && pytest && echo ok", ("pytest", False)),
+        ("node --test tests/", ("node --test", False)),
+        ("deno test", ("deno test", False)),
     ],
 )
 def test_a_test_run_is_read_as_its_tool_and_whether_its_exit_is_masked(command, read):

@@ -315,6 +315,7 @@ _SUBCOMMANDS = frozenset(
         "gradlew",
         "make",
         "playwright",
+        "deno",
         "composer",
         "mix",
         "swift",
@@ -464,6 +465,13 @@ def _tool(words: list[str]) -> tuple[str, list[str]] | None:
     if name in _TOOLS:
         lint = name in ("tox", "nox") and any("lint" in word for word in rest)  # (`tox -e lint`)
         return None if lint else (_TOOLS[name], rest)
+    if name == "node":  # (its own runner: `--test` among node's options, before a script)
+        options = rest[: next((at for at, word in enumerate(rest) if word[:1] != "-"), len(rest))]
+        return (
+            ("node --test", [word for word in rest if word != "--test"])
+            if "--test" in options
+            else None
+        )
     first = next((word for word in rest if word != "run" and not word.startswith("-")), "")
     past = rest[rest.index(first) + (first in ("test", "tests")) :] if first else []
     if name in _PACKAGERS:
