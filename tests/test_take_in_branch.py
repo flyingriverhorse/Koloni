@@ -9,6 +9,8 @@ import asyncio
 import threading
 import time
 
+import pytest
+
 from app.agent import card_closed
 from app.agent.take_in_texts import CONFLICTED, MERGED, NOTHING_WAITS, ON_BRANCH, WAITS
 from tests.conftest import Gate
@@ -17,6 +19,7 @@ from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
 from tests.test_take_in_tool import LONG, again, branched, model_of, result_of, take
+from tests.test_team import team  # noqa: F401  (a fixture)
 
 pytestmark = needs_git
 
@@ -567,6 +570,168 @@ def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
     assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
     assert line(project_dir) == "TWO-both"
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
+
+
+# --- the fourth review of the plain copies' slice ----------------------------------------------
+
+
+def test_a_stop_before_its_tests_ran_is_not_run_never_none(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """d_q/q2: a Stop before the agent's own tests ran read as "no tests of its own"."""
+    from app.agent import AgentRunner
+    from app.agent.take_in_texts import STOPPED_BEFORE_TESTS, UNCHECKED
+    from tests.test_take_in_scenarios import own_test, root_runs, start
+    from tests.test_take_in_tool import SPAWN
+
+    real, armed = AgentRunner._own_check, [1]
+
+    async def hooked(self, ctx, *args, **more):
+        if armed and ctx.depth:
+            armed.clear()
+            self.cancel(ctx.run_id)
+            await asyncio.sleep(0.05)
+        return await real(self, ctx, *args, **more)
+
+    monkeypatch.setattr(AgentRunner, "_own_check", hooked)
+    coder = [step(edit("two", "TWO-agent")), own_test("NOT-THERE"), text("Done.")]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=[SPAWN, text("ready")], project=root_runs()
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["check"]["note"] == STOPPED_BEFORE_TESTS
+    model = model_of(client)
+    model.by_agent["Lead"] = [take(id="t9", said="take it in"), text("x")]  # (its rest unused)
+    again(client, cid, "take Coder's work in", wait_run)
+    assert result_of(model, "t9") == WAITS.format(why=UNCHECKED.format(tests=STOPPED_BEFORE_TESTS))
+    assert lines(project_dir)[1] == "two"
+
+
+def test_fix_it_is_the_users_turn_and_offers_take_in_a_turn_not_by_the_user_does_not(
+    make_client, wait_run, project_dir
+):
+    """d_q/q5: a Fix it the user clicked is the user's turn (`Run.by_user`); a held Fix it and an
+    approved plan's turn are not, and keep 0.1.13's way."""
+    from app.db.models import Run
+    from tests.test_take_in_tool import SPAWN, run
+
+    client, cid, _snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
+    model = model_of(client)
+    model.by_agent["Lead"] = [text("fixed")]
+    before = len(model.tool_args)
+    fix = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": "Fix what the check found: made-up", "typed": ""},
+    ).json()["run"]["id"]
+    wait_run(client, cid, fix, timeout=LONG)
+    offered = [{t["function"]["name"] for t in (tools or [])} for tools in model.tool_args[before:]]
+    assert any("take_in" in names for names in offered)
+    runner = client.app.state.runner
+    with runner._factory() as session:
+        session.get_one(Run, fix).by_user = False  # (as a held Fix it's or a plan's turn is)
+        session.commit()
+    runner._take_in_turns.pop(fix, None)
+    assert runner._takes_in(fix) is False
+
+
+@pytest.mark.no_po
+def test_the_stronger_fixers_work_goes_in_as_0113s_its_opener_cannot_take_it_in(
+    monkeypatch, team, wait_run, project_dir
+):
+    """d_s/s1: an agent KOLONİ opens by itself (its fix ladder) reports to the end check, not to
+    the Orchestrator: its work goes in as 0.1.13's - the project gets the fixed file."""
+    from app.agent import stronger_mixin
+    from tests.fakes import ScriptedExecutor
+    from tests.test_agent_writes import write
+    from tests.test_proof_end_scenarios import PASS, failing
+    from tests.test_proof_stronger_scenarios import said, started
+    from tests.test_tier_scenarios import WHY, spawn
+
+    first = [step(spawn("Coder", "fast", WHY)), take("Coder"), text("done"), text("done, as is")]
+    executor = ScriptedExecutor([failing(), failing(), PASS, PASS, PASS])
+    client, cid, run_id = started(
+        team,
+        project_dir,
+        {
+            "Lead": first,
+            "Coder 4": [said(stronger_mixin.FIX_INCOMPLETE)],
+            "Coder 5": [step(write("a.py", "x = 3\n").tool_calls[0]), text("fixed the zero case")],
+        },
+        {
+            "Coder": [step(write("a.py", "x = 1\n").tool_calls[0]), text("wrote it")],
+            "Coder 2": [said(stronger_mixin.FIX_INCOMPLETE)],
+            "Coder 3": [step(write("a.py", "x = 2\n").tool_calls[0]), text("tried")],
+        },
+        executor,
+    )
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 3\n"
+    assert [m["status"] for m in snap["merges"]] == ["applied"] * 3
+
+
+# --- told to go on where its branch cannot be opened again (`tests/test_dal_takim.py`'s three,
+# with take_in on): a copy, its work on a card, and why it is not on its branch said -----------
+
+
+def test_gone_on_where_its_branch_is_gone_its_copy_waits_and_why_is_said(
+    make_client, wait_run, repo
+):
+    from tests.test_dal_takim import GO_ON, STOP_ON_BRANCH, on_branch
+
+    client, cid, first = on_branch(
+        make_client,
+        repo,
+        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
+        then=[text("stopped"), GO_ON],
+    )
+    wait_run(client, cid, first, timeout=LONG)
+    git(repo, "branch", "-D", "koloni/fix")
+    snap = again(client, cid, "go on", wait_run)
+    assert snap["merges"][-1]["status"] == "kept" and lines(repo)[1] == "two"
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert "worked in a copy of the project, not on a branch: there is no branch koloni/fix" in said
+
+
+def test_told_to_go_on_after_its_branch_was_merged_its_copy_waits_and_why_is_said(
+    make_client, wait_run, repo
+):
+    from tests.test_dal_takim import GO_ON, on_branch
+
+    coder = [
+        step(edit("two", "TWO-agent")),
+        text("A done"),
+        step(edit("TWO-agent", "TWO-again", "e2")),
+        text("again"),
+    ]
+    client, cid, run_id = on_branch(make_client, repo, coder, then=[take(id="t"), GO_ON])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("MERGED ")
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert "its branch koloni/fix was merged, or sent as a pull request, already" in said
+    assert [m["status"] for m in snap["merges"]] == ["applied", "kept"]
+    assert lines(repo)[1].rstrip("\r") == "TWO-agent"
+
+
+def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_its_copy_waits(
+    make_client, wait_run, repo, tmp_path
+):
+    from tests.test_dal_takim import GO_ON, STOP_ON_BRANCH, on_branch
+
+    held = Gate()
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
+        then=[held.step(GO_ON), text("first")],
+    )
+    held.wait_partial()
+    git(repo, "worktree", "add", str(tmp_path / "elsewhere"), "koloni/fix")
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert "its branch koloni/fix could not be opened again" in said
+    assert snap["merges"][-1]["status"] == "kept" and lines(repo)[1] == "two"
 
 
 def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run, project_dir):

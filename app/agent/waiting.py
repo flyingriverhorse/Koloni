@@ -10,6 +10,7 @@ from app.agent.take_in_texts import (
     FILES_ONE,
     IN_COPY,
     ON_BRANCH,
+    STOPPED_BEFORE_TESTS,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
@@ -43,6 +44,8 @@ def tests_of(check: dict | None) -> str:
     """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", "none"
     (it wrote none, or none ran - pytest's exit 5), "stale: ..." (the files changed since they ran)
     or "not run: <KOLONİ's reason>" (declined on its card, held by a judge, cut short, unread)."""
+    if check is not None and check.get("note") == STOPPED_BEFORE_TESTS:
+        return STOPPED_BEFORE_TESTS  # (a Stop before they were known: never "none")
     if check is None or check.get("ran_none") or not check.get("command"):
         return "none"
     if check.get("stale"):

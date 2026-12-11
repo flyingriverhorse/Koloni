@@ -175,6 +175,8 @@ WAY_THEIRS = (
     "which way its work goes - merged here or sent as a pull request - is the user's to choose, "
     "on its card"
 )
+# The fourth review: work stopped before its own tests were known - not run, never "none".
+STOPPED_BEFORE_TESTS = "not run: stopped before its tests ran"
 ROOT_OF_PART = (
     "a copy of one part changes a file at the project's root, which that part's check does not "
     "vouch for"

@@ -40,6 +40,7 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     PR_THEIRS,
     ROOT_OF_PART,
+    STOPPED_BEFORE_TESTS,
     TAKE_IN_SCHEMA,
     TAKEN,
     TAKEN_EARLIER,
@@ -50,7 +51,7 @@ from app.agent.take_in_texts import (
 )
 from app.agent.words import AGENT_TERMINAL, OPEN, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.checked import proof_before
-from app.db.models import Agent, Conversation, Merge, Project, Run, now
+from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.shapes.serialize import merge_out, message_out
 from app.toolbox.tools import ToolError
 from app.workspace import copies
@@ -107,7 +108,8 @@ class TakeInMixin:
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
         work in (`_takes_in`), not a recipe's copy or one beside it, nor a candidate's, its copy of
-        the project itself."""
+        the project itself - of an agent whose facts go to the one who can call take_in
+        (`_opened_by_lead`)."""
         return (
             bool(owner.depth)
             and self._takes_in(owner.run_id)
@@ -115,7 +117,28 @@ class TakeInMixin:
             and owner.agent_id not in self._candidates
             and owner.root is not None
             and _project_key(copy.project) == _project_key(owner.root)
+            and self._opened_by_lead(owner)
         )
+
+    def _opened_by_lead(self: "AgentRunner", owner: Ctx) -> bool:
+        """Whether an agent was opened by its turn's Orchestrator's own call - spawn_agent, or
+        message_agent going on with an earlier turn's agent: its facts go to the Orchestrator,
+        which can take its work in. Not an agent KOLONİ opens by
+        itself (`PROOF_CALL`: its fix ladder, a reviewer's fixer - the Orchestrator's answer is
+        over by then), nor one a sub-agent opened (a team's lead hears its facts): their work
+        goes in as 0.1.13's does (the fourth review, 12 Dec 2026)."""
+        from app.checked.proof import PROOF_CALL
+
+        with self._factory() as session:
+            agent = session.get(Agent, owner.agent_id)
+            above = agent and agent.parent_agent_id and session.get(Agent, agent.parent_agent_id)
+            call = agent and agent.tool_call_id and session.get(ToolCall, agent.tool_call_id)
+            return bool(
+                above
+                and above.depth == 0
+                and call
+                and not call.provider_call_id.startswith(PROOF_CALL)
+            )
 
     async def _waits_aside(
         self: "AgentRunner",
@@ -136,7 +159,7 @@ class TakeInMixin:
             return None
         if copy.branch:
             return await self._branch_waits(owner, copy, ended)
-        check, root = None, False
+        check, root = _stopped_check(), False
         try:
             files: dict[str, dict] = {}
             if await self._copy_changes(owner, copy, files) or not [
@@ -159,7 +182,12 @@ class TakeInMixin:
             raise
         ended()
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
-        return self._kept_for_lead(owner, copy, check, ROOT_OF_PART if root else None)
+        said = self._kept_for_lead(owner, copy, check, ROOT_OF_PART if root else None)
+        if why := self._no_branch.pop(owner.agent_id, None):  # (as `_into_project` says it)
+            from app.agent import NO_BRANCH  # (it imports this)
+
+            said = NO_BRANCH.format(name=owner.name, why=why) + said
+        return said
 
     def _kept_for_lead(
         self: "AgentRunner",
@@ -221,7 +249,7 @@ class TakeInMixin:
                 ended()
             return ready
         files, state, why = ready
-        check = None
+        check = _stopped_check()
         try:
             owns, check = await self._own_check(owner, copy, None)
             if check and owns:
@@ -843,6 +871,19 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str]) -> str | None
         state["config_shown"] = pr["config"]
         return PR_CONFIG
     return None
+
+
+def _stopped_check() -> dict:
+    """A card's check where a Stop came before its agent's tests were known: not run, and why -
+    never "none", which is only for work with no tests of its own."""
+    return {
+        "command": "",
+        "state": "not_run",
+        "exit_code": None,
+        "output": None,
+        "note": STOPPED_BEFORE_TESTS,
+        "said": [STOPPED_BEFORE_TESTS],
+    }
 
 
 def _of_commit(check: dict | None) -> dict | None:
