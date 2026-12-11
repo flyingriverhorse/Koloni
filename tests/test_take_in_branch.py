@@ -754,3 +754,30 @@ def test_a_branch_still_holding_git_marks_is_never_merged(make_client, wait_run,
     (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
     assert untouched(project_dir) == before
+
+
+def test_a_waiting_branch_holds_nothing_the_projects_branch_can_be_switched_and_back(
+    make_client, wait_run, project_dir
+):
+    """It locks nothing (the owner): with a branch waiting on its card the user switches the
+    project's branch (the page's Switch to: 200); Merge and take_in refuse the other branch,
+    saying why; switched back, it merges."""
+    client, pid, cid, run_id = branched(make_client, project_dir, [text("it waits")])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    git(project_dir, "add", "-A")
+    git(project_dir, "commit", "-q", "-m", "the user's own")  # (nothing unsaved: a switch asks)
+    to = client.post(f"/api/projects/{pid}/git/switch", json={"name": "elsewhere", "new": True})
+    assert to.status_code == 200, to.text
+    before = untouched(project_dir)
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 409 and "elsewhere" in done.text
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(said="merge it", id="t2"), text("waits")]
+    again(client, cid, "merge it", wait_run)
+    assert "elsewhere" in result_of(model, "t2") and result_of(model, "t2").startswith("WAITS: ")
+    assert untouched(project_dir) == before
+    back = client.post(f"/api/projects/{pid}/git/switch", json={"name": "main", "new": False})
+    assert back.status_code == 200, back.text
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    assert line(project_dir) == "TWO-agent"
