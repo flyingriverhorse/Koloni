@@ -2,7 +2,12 @@
 the gate's quote-aware reading (`app.shell.commands`) - and what of it joins commands only as text
 in quotes (`hidden`, `shown`)."""
 
+import functools
 import re
+
+# The doors read here are for short plain lines (a quoted pipe, an exclusion, a job's identity): a
+# longer line is read as before - CI measured a 20,000-character line's gate three times dearer.
+MOST = 2000
 
 # What joins commands (`;` `&` `|` a line's end), and what stands in for it in `hidden`.
 _JOINS = ";&|\r\n"
@@ -27,6 +32,7 @@ PS_SPACES = re.compile("[\x0b\x0c\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u
 _ESCAPES = ("\\", "`", "${", "$'", '$"', "$(")
 
 
+@functools.lru_cache(maxsize=256)  # (one decision reads a line many times; bounded)
 def hidden(line: str) -> str:
     """`line` with what joins commands (`;` `&` `|` a line's end) made a stand-in where it is text
     in quotes - in sh's reading and in PowerShell's both (its literal here-strings `@'...'@` text
@@ -36,7 +42,7 @@ def hidden(line: str) -> str:
     `_UNFOLLOWED`, `_ESCAPES` - is given back as it is: split blind to quotes, as before.
     shortcut: a CLI that runs its lines in cmd.exe, where `'` is no quote, is not read so (none is
     measured to); read a third reading if one is."""
-    if _UNFOLLOWED.search(line):
+    if len(line) > MOST or _UNFOLLOWED.search(line):
         return line
     sh, ps = _quoted(line, False), _quoted(line, True)
     if sh is None or ps is None:

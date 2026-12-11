@@ -108,3 +108,30 @@ def test_agys_lines_are_split_blind_to_quotes():
     lines are cut at every `|`, as before."""
     for line in (LIVE_GIT, 'Select-String "a|b" x.txt', "echo 'a | calc'"):
         assert runs_another(line) == "" and runs_another(line, blind=True), line
+
+
+def test_one_decision_reads_a_line_once_and_a_long_one_not_at_all(monkeypatch):
+    """CI (T1): the new readings made a 20,000-character line's gate three times dearer. Counted,
+    not timed: a long line (over `quoting.MOST`) is read as before - no quote-aware reading -, and
+    a short one is read once a decision (both readings), however many checks ask."""
+    from app.judge import risk_judge
+    from app.shell import commands, quoting
+
+    calls = []
+    real = quoting._quoted
+    monkeypatch.setattr(
+        quoting, "_quoted", lambda line, here: calls.append((line, here)) or real(line, here)
+    )
+
+    def decide(line):
+        quoting.hidden.cache_clear()
+        commands.harms(line), commands.harm_class(line), commands.runs_another(line)
+        commands.names_koloni(line), commands.names_standing(line), commands.only_reads(line)
+        commands.reaches_shared_git(line, "koloni/x"), risk_judge.ordinary(line)
+
+    decide(f'git commit -m "{"B" * 3900}0"')
+    decide("python -c 1 " + "G" * 20000)
+    assert not [one for one in calls if len(one[0]) > 100], calls  # (only short code, `1`)
+    calls.clear()
+    decide('git log --format="%an | %cn" | Select-Object -First 3')
+    assert calls and len(calls) == len(set(calls)), calls  # (each string read once in each reading)

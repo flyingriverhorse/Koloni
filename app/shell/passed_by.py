@@ -6,7 +6,7 @@ backtick or a substitution is never one (it may name anything when it runs)."""
 
 import re
 
-from app.shell.quoting import PS_SPACES
+from app.shell.quoting import MOST, PS_SPACES
 
 # A value as written: single-quoted (text to sh and PowerShell alike) with no space, `;`, `&` or
 # redirection in it, double-quoted with nothing expanded in it, or one bare word with nothing that
@@ -71,6 +71,8 @@ def blanked(part: str, words: list[str], program: str, searches: bool) -> str:
     part as it is; none past a bare `--` (a file's names there), nor one that runs code another
     program reads its words in (`_runs_code`: `tree $(grep . -I .env)`), nor one holding a space
     only PowerShell splits at (`quoting.PS_SPACES`)."""
+    if len(part) > MOST:  # (a long part: a search's exclusions alone, as before)
+        return part if "--" in words or not searches else SEARCHES.sub(" ", part)
     if "--" in words and program != "git" or _runs_code(part) or PS_SPACES.search(part):
         return part
     if program in _WHERES:

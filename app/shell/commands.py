@@ -18,7 +18,7 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import copy_venv, passed_by, read_edges
+from app.shell import copy_venv, passed_by, quoting, read_edges
 from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
@@ -2101,7 +2101,7 @@ def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
     if any(PS_SPACES.search(word) for word in words):  # (PowerShell's words are not these)
         return False
     before = words[1 : len(words) - len(rest) - (1 if sub else 0)]
-    if sub == "commit":  # (`-c <identity>` pairs taken out: `_IDENTITY`)
+    if sub == "commit" and len(" ".join(words)) <= quoting.MOST:  # (`-c <identity>`: `_IDENTITY`)
         before = [w for at, w in enumerate(before) if not _identity(before, at + (w == "-c"))]
     if not set(before) <= _GLOBAL_OWN:
         return False
@@ -3472,6 +3472,8 @@ def _passed_by(part: str) -> str:
 def _unexcluded(command: str) -> str:
     """A line with what each of its commands is told to pass by blanked (`_passed_by`), the rest
     as written: its parts, cut blind to quotes, hold no piece of an exclusion (`_reasons`)."""
+    if len(command) > quoting.MOST:  # (a long line: as before)
+        return command
     pieces = re.split(f"({_PARTS.pattern})", hidden(command))
     return "".join(
         shown(one) if at % 2 else _passed_by(shown(one)) for at, one in enumerate(pieces)
