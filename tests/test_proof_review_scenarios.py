@@ -273,6 +273,47 @@ def test_no_verdict_line_holds_and_a_look_not_had_does_not():
     assert held.verdict is None, held.rows
 
 
+def test_a_work_key_a_look_left_not_passed_never_becomes_passed_in_the_turn():
+    from app.agent.proof_mixin import Proof
+    from app.agent.review_mixin import Look, ReviewMixin
+
+    held, one, two = Proof(), ("k1",), ("k2",)
+    merge = Look("Reviewer", SIGN, "MERGE", [], None)
+    none = Look("Reviewer", SIGN, None, [], None)
+    ReviewMixin._review_said(ReviewMixin, None, held, [merge], 0, [], "", one)
+    assert held.passed is not None and held.passed[0] == one
+    ReviewMixin._review_said(ReviewMixin, None, held, [none], 0, [], "", one)  # (a later hold)
+    assert held.passed is None and one in held.unpassed
+    ReviewMixin._review_said(ReviewMixin, None, held, [merge], 0, [], "", one)  # (asked again)
+    assert held.passed is None
+    gone = Look("Reviewer", "", None, None, "it failed")
+    ReviewMixin._review_said(ReviewMixin, None, held, [gone], 0, [], "", two)  # (not had)
+    ReviewMixin._review_said(ReviewMixin, None, held, [merge], 0, [], "", two)
+    assert held.passed is None and two in held.unpassed
+    ReviewMixin._review_said(ReviewMixin, None, held, [merge], 0, [], "", ("k3",))  # (new work)
+    assert held.passed is not None and held.passed[0] == ("k3",)
+
+
+def test_the_key_reads_at_most_so_many_bytes_and_none_where_review_is_off(
+    make_client, wait_run, project_dir, monkeypatch, tmp_path
+):
+    from app.checked.proof import Change
+
+    (tmp_path / "a.py").write_bytes(b"x" * 16)
+    changed = [Change("a.py", "code", 1, 0, False, "a", True)]
+    assert review_mixin._on_disk(tmp_path, changed) is not None
+    monkeypatch.setattr(review_mixin, "MOST_KEYED", 15)
+    assert review_mixin._on_disk(tmp_path, changed) is None  # (cannot be told the same: look)
+    read: list = []
+    monkeypatch.setattr(review_mixin, "_on_disk", lambda *args: read.append(args))
+    client, _model = make_client(
+        [write("a.py", BIG), text("done")], executor=ScriptedExecutor([PASS])
+    )
+    cid, run_id = begin(client, project_dir, check_command=CHECK, after_change="tests")
+    wait_run(client, cid, run_id)
+    assert read == []  # (review off: no file read for the key)
+
+
 def test_a_cut_diff_says_how_much_was_seen_and_is_no_pass(
     make_client, wait_run, project_dir, monkeypatch
 ):

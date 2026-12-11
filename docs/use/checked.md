@@ -1157,9 +1157,20 @@ work or tells you. It never assumes the condition holds.
   said, the turn's end runs its own checks - a test run KOLONİ made after the last change may
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
   written, such as a commit, they run again. What it found on asking stands for that answer only:
-  the end looks again for itself (a Reviewer's MERGE, the reviewers taken, the live try made on
-  asking are not the end's). Asking costs one more pass - its test runs and, where the change is
-  big, one more Reviewer. A call stopped half way counts toward the most below.
+  the end looks again for itself (the reviewers taken and the live try made on asking are not the
+  end's). One thing stands: where the Reviewer's look on asking said MERGE of the whole change -
+  every reviewer, nothing blocking, its findings said, all of the diff shown - and nothing changed
+  since (no change on record, no changed file's bytes on disk, nothing more a command may have
+  written), the end shows that look's lines - "… - the review asked for earlier in this turn stands:
+  the work has not changed since" - and opens no second Reviewer; so does a second call. A hold,
+  no verdict line, a look not had or one shown only part of the diff ("in the part it saw") keeps
+  that same work from standing so for the rest of the turn - asking again until a MERGE comes
+  does not replace it: the end looks itself. A change KOLONİ records, and the end looks again. A
+  file KOLONİ has no record of (one written with no tool call and no command it saw) is not part
+  of "the same work". A Reviewer the
+  Orchestrator opens itself is its own: it neither stands for KOLONİ's look nor starts one.
+  Asking costs one more pass - its test runs and, where the change is big and was not passed
+  whole, one more Reviewer. A call stopped half way counts toward the most below.
 - **The answer's first line** is KOLONİ's own: `CHECKS: green`, `CHECKS: red` or `CHECKS: not
   complete`, whatever the tests printed. The Checked lines and where the work stands in git ("At
   commit 3c4d5e6 on main; not committed: a.py.") follow fenced, as data - a test's summary or a

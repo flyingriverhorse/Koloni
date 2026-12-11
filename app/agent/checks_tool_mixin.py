@@ -4,7 +4,8 @@ types and style, the Reviewer, the live try. The answer's first line is green, r
 complete (`checks_now.verdict`): a step the user tied to a condition ("if the tests pass,
 commit") is taken on green alone. It is an extra pass, never the end's: a red answer is no fix
 round, and the turn's end always runs its own checks (a pass reused for "the same work" would
-skip what could not be read whole - a command, a hook, a process going on). It is offered to the
+skip what could not be read whole - a command, a hook, a process going on) - but for its
+Reviewer's look where it passed the very same work whole (`Proof.passed`). It is offered to the
 Orchestrator at its own work in a project only, and to a CLI Orchestrator over KOLONİ's bridge
 as any of its tools. `ChecksToolMixin` holds the offer, the schema and the call."""
 
@@ -61,7 +62,8 @@ READYING = (
 )
 # What an asked pass leaves as it found it: what the end's own pass does
 # once a turn, or pins at its first look - the Reviewer's verdict and look, the reviewers taken,
-# the documents read, the live try - and its rounds. The end looks afresh at its own work.
+# the documents read, the live try - and its rounds. The end looks afresh at its own work, but
+# for a look that passed that very work whole (`Proof.passed`, not kept here: it stands).
 KEPT = (
     "verdict",
     "looked",
