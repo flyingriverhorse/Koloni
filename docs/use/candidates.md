@@ -402,10 +402,13 @@ one: …").
   - a later reading of the work kept beside a new round never stops the step, so at worst the rounds
   go on to two in a row with nothing better or to the step's last; with no target, at 100; after **two rounds in a row** in which nothing
   beat the work kept (an Evolve on a measure runs its rounds, as before); in a recipe's step, once the
-  work kept's tests pass and the Reviewer said MERGE of it before the pick; and never after more
-  rounds than its own. Each stop says its own reason ("Two rounds in a row did not beat the work kept: no
-  more rounds - the work kept goes on.", "The Judge gave the work kept 100 and the step has no
-  target: no more rounds.").
+  work kept's tests pass and the Reviewer said MERGE of it before the pick; at Full auto, where
+  both of the Judge's readings of the work kept named nothing missing (its `"misses"` an empty
+  list in each - shown whole, no KOLONİ note in what it read; only for a Judge model measured for
+  it, none yet); and never after more rounds than its own. Each stop says its own reason ("Two
+  rounds in a row did not beat the work kept: no more rounds - the work kept goes on.", "The Judge
+  gave the work kept 100 and the step has no target: no more rounds.", "The Judge found nothing
+  missing in the work kept in two readings: no more rounds.").
 - **What the next round is told.** KOLONİ's round note says the scores are the Judge's and gives
   what the Judge found missing in the work kept, each item in quotes as its words - never as
   KOLONİ's. The Judge read the candidates' text and may echo it: where any item reads like orders,

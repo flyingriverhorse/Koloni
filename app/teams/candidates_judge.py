@@ -133,6 +133,8 @@ class Judged:
     why: dict[str, str]
     misses: dict[str, tuple[str, ...]]
     parts: dict[str, dict[str, int]] = field(default_factory=dict)  # each criterion's score
+    # Who it said misses nothing of, by an explicit [] (an absent letter or [""] is not that).
+    clear: set[str] = field(default_factory=set)
 
 
 class Agreed(NamedTuple):
@@ -386,7 +388,8 @@ def read(answer: str, letters: Mapping[str, str], criteria: tuple[str, ...] = ()
     space and one code fence (`WHOLE`: an object in prose may be one it quotes), whose "scores"
     has exactly the letters of `letters` (what `brief` gave), each a whole number 0-100 - with
     `criteria`, an object of exactly those, each so. "why" (cut to 200) and "misses" (3 items of
-    120 at most, empty ones out first) are optional for each letter; other keys are left aside.
+    120 at most, empty ones out first) are optional for each letter - "misses" given as [] alone
+    is "nothing missing" (`Judged.clear`); other keys are left aside.
     None - not counted - for anything else: not a string, no object or two, words around it, a
     key said twice, a letter missing or extra, a score out of range or not a whole number, an
     object where text is wanted, an answer over 16 KB or nested deeper than `MOST_DEPTH`. Never
@@ -419,6 +422,8 @@ def read(answer: str, letters: Mapping[str, str], criteria: tuple[str, ...] = ()
             score = (2 * sum(score.values()) + len(score)) // (2 * len(score))  # (half up)
         judged.scores[who], judged.why[who] = score, said
         judged.misses[who] = tuple(cut[:MOST_MISSES])
+        if letter in misses and lacks == []:
+            judged.clear.add(who)
     return judged
 
 

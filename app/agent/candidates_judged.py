@@ -58,7 +58,8 @@ from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.agent.stronger_mixin import typed_of
 from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
-from app.db.models import Agent, Conversation, Project
+from app.db.models import Agent, Conversation, Project, Provider
+from app.judge import measured
 from app.teams import candidates, candidates_judge, evolve, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
@@ -105,6 +106,18 @@ SAME_KIND = re.compile(r"(?:related )?tests passed(?:: \d+)?|tests not run \(.+\
 MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
 ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
+# The (provider kind, model) pairs whose "misses": [] passed `scripts/measure_judge_misses.py` (no
+# "nothing missing" of work with a planted gap), read with `judge.measured`: none yet. Only for
+# those does a Judge's Evolve stop where both readings name nothing missing (`nothing_missing`).
+MEASURED_NOTHING_MISSING: frozenset[tuple[str, str]] = frozenset()
+
+
+def nothing_missing(readings: list[Judged], partial: set[str], noted: bool, on: bool) -> list[str]:
+    """Who both of the Judge's readings said misses nothing (`Judged.clear`) - shown whole, nothing
+    noted like orders in what it read, its model measured for it (`on`); one reading names none."""
+    if not on or noted or len(readings) != 2:
+        return []
+    return sorted(who for who in readings[0].clear & readings[1].clear if who not in partial)
 
 
 def round_key(state: dict) -> str:
@@ -555,6 +568,10 @@ def score(state: dict, here: list[str], verdict: dict | None, scorable: bool) ->
         state["unscored"] = at
     else:
         state.pop("unscored", None)
+    if clear := (read or {}).get("clear"):  # (this request's "nothing missing": `goes_again`)
+        state["clear"] = clear
+    else:
+        state.pop("clear", None)
 
 
 async def _verdict(
@@ -586,6 +603,8 @@ async def _verdict(
         request = typed or getattr(session.get(Agent, agents[0]), "task", None) or ""
         guidance = judge.instructions
         window = runner._catalogued_window(session, asking, asking.model_name)
+        provider = session.get_one(Provider, picked[0].provider_id)
+        on = measured(provider, picked[1], MEASURED_NOTHING_MISSING)
     model = f"{asking.provider} · {asking.model_name}"
     work, base = scoring or (None, None)
     read = {
@@ -641,6 +660,7 @@ async def _verdict(
             "scores": {who: [got.scores[who] for got in readings] for who in readings[0].scores},
             "why": dict(readings[0].why),
             "misses": {who: list(lacks) for who, lacks in readings[0].misses.items()},
+            "clear": nothing_missing(readings, set(seen.partial) | unshown, seen.noted, on),
             "noted": seen.noted,  # (its "missing" items are then not handed on: `evolve.lessons`)
             "kept": work and work[0],
         }

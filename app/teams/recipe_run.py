@@ -89,6 +89,10 @@ FULL_MARKS = " The Judge gave the work kept 100 and the step has no target: no m
 CHECKS_PASS = (
     " The work kept's tests pass and the Reviewer said MERGE before the pick: no more rounds."
 )
+# Both of the Judge's readings said the work kept misses nothing (`candidates_judged.score`).
+NOTHING_MISSING = (
+    " The Judge found nothing missing in the work kept in two readings: no more rounds."
+)
 
 
 def one_round(kept: dict | None, state: dict | None = None, at: str = "") -> str:
@@ -306,7 +310,8 @@ def goes_again(state: dict, picked: dict) -> bool:
     (`standing`) - is below the step's target. With no target a measure's rounds all run, a
     Judge's stop at 100. A Judge's score is the lower of its readings: a target is reached only
     where every reading reaches it (`candidates_judged.score`). A Judge's - no measure command -
-    stops too where the work kept's checks pass (`CHECKS_PASS`)."""
+    stops too where the work kept's checks pass (`CHECKS_PASS`), or both readings said it misses
+    nothing (`clear`, `NOTHING_MISSING`)."""
     graph, at = graph_of(state), state["at"]
     loop = next((one for one in graph.loops if part_of(graph, one.from_) == at), None)
     who = next((s.who for s in steps_of(graph, at) if isinstance(s.who, WhoCandidates)), None)
@@ -322,6 +327,7 @@ def goes_again(state: dict, picked: dict) -> bool:
         and state.get("unscored") != at
         and (picked.get("by") != JUDGE or state.get("flat", {}).get(at, 0) < FLAT_ROUNDS)
         and (picked.get("by") != JUDGE or not picked.get("checks"))
+        and not picked.get("clear")
         and (target is None or won is None or won < target)
     )
 
@@ -335,6 +341,8 @@ def _stopped(state: dict, at: str, picked: dict, who, rounds: bool) -> str:
         return FLAT_STOP
     if picked.get("checks"):
         return CHECKS_PASS
+    if picked.get("clear"):
+        return NOTHING_MISSING
     return FULL_MARKS if who.target is None and picked.get("score") == 100 else ""
 
 
@@ -346,6 +354,7 @@ def standing(state: dict, agent: str) -> dict:
     (`state["looked"]`)."""
     row = state.get("scores", {}).get(agent) or {}
     row = row | ({"checks": True} if checks_pass(state, agent) else {})
+    row = row | ({"clear": True} if agent and agent in state.get("clear", ()) else {})
     top = state.get("kept_best", {}).get(state["at"]) or {}
     if not agent or top.get("agent") != agent:
         return row
@@ -1048,6 +1057,7 @@ def advance(state: dict) -> str:
     rounds = who is not None and loop is not None and part_of(graph, loop.to) == at
     again = goes_again(state, picked)
     state.pop("unscored", None)  # (the round's: read)
+    state.pop("clear", None)
     wrote = state.setdefault("wrote", {})
     # (An expert changes nothing: having learned keeps it from no check of the work.)
     experts = {s.id for s in graph.steps if isinstance(s.who, WhoExperts)}

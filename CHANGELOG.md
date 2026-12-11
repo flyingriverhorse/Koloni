@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Changed
+
+- **Recipes**: an Evolve the Judge scores at Full auto stops once both of the Judge's readings of the work kept name nothing missing - its list of what the work still lacks empty in each, the work shown whole and nothing like orders in what it read - and says so: "The Judge found nothing missing in the work kept in two readings: no more rounds." Before, it went on by numbers alone (its target, 100, two rounds with nothing better, its last round), spending rounds on work the Judge already called complete. The round limit and the other stops stand as they are. Only for a Judge model measured for it ([docs](docs/use/candidates.md#with-no-measure-command-the-judges-score)).
+
 ### Fixed
 
 - **Checked**: KOLONİ no longer opens its Reviewer twice on the same work. Where the Orchestrator asked for the checks in its turn (`run_checks`) and the Reviewer said MERGE of the whole change, the turn's end opened a second Reviewer anyway, though no file had changed since - also where the Orchestrator had opened a Reviewer of its own in between. Now a look that passed the whole change stands for the end (and for a second call) while nothing changed since: no file on record, no command that may have written. A hold, a look that saw only part of the diff, or any change since still gets a new look; the Orchestrator's own Reviewer neither counts nor starts one ([docs](docs/use/checked.md#checks-on-asking)).
