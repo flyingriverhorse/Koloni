@@ -7,6 +7,7 @@ import {
   OWN,
   appSettings,
   closeProjectPage,
+  dropKnowledge,
   e2eProject,
   level,
   openFreshConversation,
@@ -242,6 +243,46 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.getByRole('tab', { name: /^Sources to look things up in/ }).click()
   await expect(page.getByRole('article', { name: 'MLflow' })).toBeVisible()
   await picture(page, 'knowledge')
+})
+
+// 0.1.14: what a guide could not answer as its learning ended - the scripted model ends no answer with KNOWN: yes and a
+// SOURCE line, so each heading it was asked is listed (as k-uzman-experts makes and learns the Pay expert).
+test('Knowledge: a guide’s Not known yet tab after its learning', async ({ page, request }) => {
+  test.setTimeout(60_000)
+  const docs = path.join(PROJECT_DIR, 'docs-uzman')
+  mkdirSync(docs, { recursive: true })
+  writeFileSync(path.join(docs, 'pay.md'), '# Pay\n\npay(amount) takes a payment. Amounts are in cents.\n')
+  try {
+    await openFreshConversation(page)
+    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await page.getByRole('button', { name: 'New role' }).click()
+    await page.getByRole('button', { name: 'An expert', exact: true }).click()
+    await page.getByLabel('Knows').fill('Pay')
+    await page.getByLabel('Sources').fill('docs-uzman/pay.md')
+    await page.getByRole('button', { name: 'Create expert' }).click()
+    await page.getByRole('button', { name: /^Pay expert/ }).click()
+    await page.getByRole('tab', { name: 'Knowledge' }).click()
+    await page
+      .getByRole('complementary', { name: 'Role Pay expert' })
+      .getByRole('button', { name: 'on Knowledge →' })
+      .click()
+    const row = page.locator('.knowledge-card').filter({ hasText: 'Pay expert full' })
+    await row.getByRole('button', { name: /Pay/ }).click()
+    await row.getByRole('tab', { name: 'Settings' }).click()
+    await row.getByRole('button', { name: 'Learn', exact: true }).click()
+    await expect(row).toContainText('1 of 1 pages in the guide', { timeout: 15_000 })
+    await row.getByRole('tab', { name: 'Not known yet' }).click()
+    await expect(row).toContainText('KOLONİ found no page and line of its documents that answers these:', {
+      timeout: 15_000,
+    })
+    await picture(row, 'knowledge-not-known')
+  } finally {
+    for (const role of (await (await request.get('/api/roles')).json()) as { id: string; name: string }[])
+      if (role.name === 'Pay expert') await request.delete(`/api/roles/${role.id}`, { headers: OWN })
+    await dropKnowledge(request, 'Pay')
+    rmSync(docs, { recursive: true, force: true })
+    rmSync(path.join(PROJECT_DIR, '.koloni', 'knowledge', 'pay'), { recursive: true, force: true })
+  }
 })
 
 test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page }) => {
@@ -995,6 +1036,9 @@ const PASSING = 'python check.py'
 const SLOW = 'python slow.py'
 const WRITTEN = [
   'kanit.py',
+  'runby.py',
+  'sayi.py',
+  'count_tests.py',
   ...['a', 'b', 'c', 'd'].map(one => `rehber_${one}.py`),
   // (The Checks loop's turn: its three Coders' modules - fake-model.mjs `LOOPED_WORK`.)
   ...[
@@ -1095,6 +1139,51 @@ test.describe('proven finish (0.1.6)', () => {
     // (The node's lines: in checks-running with its ⋯ menu, in checks-loop with its rounds.)
     await page.getByRole('button', { name: 'Checks: more' }).click()
     await expect(page.getByRole('menu', { name: 'Checks: more' })).toBeVisible()
+  })
+
+  // 0.1.14: the Orchestrator ran the user's tests after its last change - the end takes that run, its count beside who ran it.
+  test('Checked: a test run the Orchestrator made after the last change, its count kept', async ({ page }) => {
+    await openFreshConversation(page)
+    await checksOn(page, PASSING)
+    await level(page, 'auto_edit')
+    await say(page, 'write and test it, k-runby', 'Wrote runby.py; its tests pass.')
+    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
+    await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed, run by`, { timeout: 20_000 })
+    await picture(checked, 'checked-run-by')
+  })
+
+  // 0.1.14: a whole suite that passes with fewer tests than the last green run fails, whatever the answer says;
+  // Keep N as the count beside Fix it is the user's word. (Not clicked: the green count stays 3 for the next run.)
+  test('Checked: fewer tests than the last green run, with Keep N as the count', async ({ page }) => {
+    test.setTimeout(120_000)
+    const had = (await (await page.request.get('/api/settings')).json()) as {
+      fix_rounds: number | null
+      stronger_model: boolean
+    }
+    try {
+      // (3 tests until kanit.py is written, then 2: the k-kanit turn's drop.)
+      writeFileSync(
+        path.join(PROJECT_DIR, 'count_tests.py'),
+        "import os\nprint(('2' if os.path.exists('kanit.py') else '3') + ' passed')\n",
+      )
+      await openFreshConversation(page)
+      // (after the fresh chat, which puts the app's settings back: one fix round, no stronger model)
+      await setProject(page, { fix_rounds: 1, stronger_model: false })
+      await checksOn(page, 'python count_tests.py')
+      await level(page, 'auto_edit')
+      await say(page, 'write the counted file, k-sayi', 'Wrote sayi.py.')
+      const chat = page.getByRole('region', { name: 'Chat' })
+      await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('3 passed', { timeout: 20_000 })
+      await settled(page)
+      await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
+      const checked = chat.getByRole('region', { name: 'Checked' }).last()
+      await expect(checked.getByRole('button', { name: 'Keep 2 as the count' })).toBeVisible({ timeout: 60_000 })
+      await expect(checked).toContainText('Tests went from 3 to 2 (1 removed)')
+      await expect(checked).toContainText('Still fewer tests, or more skipped, after 1 fix rounds')
+      await picture(checked, 'checked-keep-count')
+    } finally {
+      await setProject(page, { fix_rounds: had.fix_rounds, stronger_model: had.stronger_model })
+    }
   })
 
   test('a check at work: the node runs, its ⋯ menu stops it', async ({ page }) => {

@@ -572,7 +572,10 @@ you took in or discarded says which files ("taken in: hello.py", "discarded: hel
   it parked is under [Waiting for you](#waiting-for-you).
 - **Take in** brings its work into the project; **Take in all** takes in every done job's work. Where
   two jobs changed one file, the two are joined line by line where their lines do not clash. A
-  clashing line is not taken: the card of the job's kept copy, in its chat, decides it.
+  clashing line is not taken: the card of the job's kept copy, in its chat, decides it. A job held
+  because fewer of its tests ran than at the last green run says beside the button the count the
+  click keeps ("Takes its work in - and keeps 47 as the count of tests") - only where it keeps one
+  ([The last green state](../use/checked.md#the-last-green-state)).
 - **Try again**, for a job that could not be done or was stopped, once you are back. It runs in
   the job's chat as an ordinary turn, not in a copy: its changes go into the project as that chat's
   level says.

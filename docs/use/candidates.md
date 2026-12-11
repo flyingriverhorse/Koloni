@@ -341,8 +341,10 @@ too.
 ## Evolve
 
 `/evolve` does the same round after round: each new round starts from the best work so far, and it stops
-once one scores 80 (with the Judge's scores, also after two rounds in a row with nothing better, and
-in a recipe's step once the work kept's tests pass and the Reviewer said MERGE), or
+once one scores 80 (with the Judge's scores, also after two rounds in a row with nothing better,
+in a recipe's step once the work kept's tests pass and the Reviewer said MERGE, and - since 0.1.14,
+at Full auto with a Judge model measured for it - once both of the Judge's readings name nothing
+missing in the work kept), or
 after **Evolve rounds** rounds in all (Settings › Limits and money › **More limits**, 4 unless you change it). A later round's work
 replaces the kept one only where it scores higher. Scores come from the project's measure command;
 with none, from the Judge (below).

@@ -26,6 +26,18 @@ They take whatever any judged line takes: a card where there is no judge model, 
 token limit or the judge gives no verdict, a refusal without asking past the turn's refusal limit, and
 at night a risky one is parked ([Full auto's judge](../use/permissions.md#full-autos-judge)).
 
+**A drop in tests is no longer forgiven on the agent's word.** A whole suite that passes with fewer tests, or
+more skipped, than the last green run now fails whatever the agent's answer says ("I removed the obsolete
+test" was enough before). Where your agents used to remove tests with such a sentence, you will see a failed
+row, "Tests went from 214 to 210 (4 removed)", sent back to be fixed: where the tests were meant to go, press
+**Keep 210 as the count** beside Fix it - or, for work held in a copy, **Take in anyway**
+([The last green state](../use/checked.md#the-last-green-state)).
+
+**Not known yet may list other headings** after a guide's next learning: KOLONİ now reads the guide's own
+`SOURCE:` and `KNOWN:` lines, not its phrases ([Knowledge](../knowledge.md)).
+
+0.1.14 has no migration: the database is not changed.
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it

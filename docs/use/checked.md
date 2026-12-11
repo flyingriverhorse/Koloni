@@ -288,8 +288,8 @@ card is the ordinary one, **Always** on it (not on the judge's card, which offer
 own command on the project map, for a folder the map has as a part; in a folder the map has no part
 for, it stays the Orchestrator's, and the card's **Always run** rule lets it run without a card in
 that chat only. A count that drops when it names a narrower command than before is the turn's, as
-any drop is: "Tests went from 48 to 3 (45 removed)" goes back to be fixed unless its answer says
-why ([The last green state](#the-last-green-state)).
+any drop is: "Tests went from 48 to 3 (45 removed)" goes back to be fixed, whatever its answer says
+([The last green state](#the-last-green-state)).
 
 The [Project page](project-page.md#tests-and-git) lists what it named under **Named by the
 Orchestrator** (the command, its folder, when), its "no tests" too, and a line you turned down
@@ -317,6 +317,13 @@ complete" - not complete either. Coloured output -
 `--color=yes` in the project's pytest settings, or `FORCE_COLOR` where KOLONİ was started - is
 read as plain: its counts still show, a run that only skipped tests is no pass, a failure it prints
 is one even where its exit is hidden.
+
+Where the Orchestrator (or a recipe's Tester) already ran the same command after the turn's last
+change and it passed, KOLONİ
+takes that run and does not run it again; since 0.1.14 its line keeps the count it read from that
+run, beside who ran it ([What each line means](#what-each-line-means)).
+
+![The Checked section: Tests passed: python check.py - 2 passed, run by the Orchestrator after the last change, and under it the folded line Not checked · 2](../images/checked-run-by.png)
 
 A turn whose changes are all documents, slides, diagrams or data runs no tests and says so.
 A change to a configuration file (`requirements.txt`, `package.json`, a CI workflow, a
@@ -521,17 +528,23 @@ word kept with it (who, which card, the count before); taking some files in, **F
 discard leave the count. Work already in the project says the drop on its latest turn with **Keep
 3 as the count** beside **Fix it** ("These tests were meant to go"): your click makes that run's
 count the green state. Either way the row then says "Tests went from 4 to 3 (1 removed) - kept as
-the count at your word". Only a click on KOLONİ's own page does it - no agent, no answer for you,
+the count at your word".
+
+![The Checked section of a turn whose suite passed with fewer tests: Tests passed: python count_tests.py - 2 passed; Tests went from 3 to 2 (1 removed), failed; Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it); the folded Not checked · 2; Sent back to fix: 1 of 1 rounds (tests removed or skipped); and the buttons Fix it and Keep 2 as the count](../images/checked-keep-count.png)
+
+Only a click on KOLONİ's own page does it - no agent, no answer for you,
 no night - and only while the count is still the one the row was measured against: a count
 written anew since (a later turn put the test back, or ran with other numbers) is refused, "the
 count has changed since this row"; a later green run with the same numbers keeps its time, and the
 row stays true. A Take in anyway then takes the work in and keeps no count, and the turn's Checked
 says so ("Taken in - the count of tests was not kept: …"). ☾ Away's **Take in** and **Take in all**
 say beside the button, before the click, the count they keep - only where the click will keep it;
-the chat's Take in anyway says it with "unless the count changed since". **Undo turn** of the turn
-whose drop you kept puts the count back as it was before your click - only where it reverted every
+the chat's Take in anyway says it with "unless the count changed since". **Undo these changes** on
+the turn whose drop you kept (or a **Restore to before** that takes it back) puts the count back as it was before your click - only where it reverted every
 file that keep took in, a test file among them, and no later run or click wrote the count anew;
-its answer and the row say so ("The count of tests is back to 48, as before your keep."). Settings' **Forget it** drops the count together with the test command KOLONİ kept. Until one of these, each later turn is held to
+its answer says so ("The count of tests is back to 48, as before your keep.") and the row ends "… -
+then put back by Undo turn". The Project page's **Forget it** (Tests and git › Named by the
+Orchestrator) drops the count together with the test command KOLONİ kept. Until one of these, each later turn is held to
 the old count. The agent is told to put back what was taken away, or to say in its answer that you
 asked for them to go - that sentence moves nothing; you decide on the row. Fewer tests are
 put down to something outside the
@@ -1473,7 +1486,9 @@ the Orchestrator's window, whose record holds the runs.
 | – `model`'s rounds stopped: no progress in two rounds | Until it passes, a stronger model's round left the same tests failing. |
 | – Sent back to fix: 1 of 2 rounds | How many times the Orchestrator was sent back this turn, of **Fix rounds** in Settings; "(tests fail; 1 blocking finding)" after it where a review sent one back. |
 | ✗ Still failing after 1 fix rounds: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
-| ✗ Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. |
+| ✗ Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. Where the work is in the project, **Keep N as the count** stands beside Fix it: the tests were meant to go ([The last green state](#the-last-green-state)). |
+| – Tests went from 4 to 3 (1 removed) - kept as the count at your word | You kept that run's count with **Keep N as the count** or **Take in anyway**: the next turns are held to it. "… - then put back by Undo turn" after it: **Undo these changes** put the count back. |
+| – Taken in - the count of tests was not kept: `why` | **Take in anyway** took the work in but kept no count, and says why (such as "the count has changed since this row: it no longer says what the count is"): the count before stands. |
 | – Tests went from 48 to 45 (3 removed) - not this turn's change | Fewer tests, or more skipped, than at the last green run, where nothing of the turn's could take them away (deleted by hand, a pull, a branch): said, the new counts the green state. |
 | ✓ Review: Reviewer (`provider · model`) - MERGE, no findings | The Reviewer looked over the whole change and let it stand ("after 1 round" where it held it first). |
 | ✗ Review: Reviewer (`provider · model`) - HOLD, 2 findings, 1 blocking | It held the change; each finding follows as "Blocking: …" or "Suggestion: …". |

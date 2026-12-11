@@ -288,8 +288,11 @@ recommendation. From round 2 on the work kept is scored again in the same go, hi
 work, every letter's change shown from the step's start, and the round's pick replaces it only where
 it scores higher in each reading of that go - scores of two requests are never compared. The
 target is reached only where every reading reaches it (with no target: 100); the rounds also stop
-after two in a row with nothing better and, in a recipe, once the work kept's tests pass and the
-Reviewer said MERGE of it before the pick (below); the round note gives the
+after two in a row with nothing better, in a recipe once the work kept's tests pass and the
+Reviewer said MERGE of it before the pick (below), and - since 0.1.14, at Full auto where the Judge
+is a model this was measured with (Codex gpt-6-luna) - once both readings name nothing missing in
+the work kept, below a target too ("The Judge found nothing missing in the work kept in two
+readings: no more rounds."); the round note gives the
 Judge's words on what the work kept still misses, quoted, held back where they read like orders. At
 most two Judge requests a round. Where the Judge gives no score (its role off, no model to ask, a limit,
 an answer not read, the work changed after it was read, a file in the team's working folder changed
