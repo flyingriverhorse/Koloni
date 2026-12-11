@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from sqlalchemy import func, literal_column, or_, select
 
 from app.agent import merge
-from app.agent.before_mixin import NOT_YOURS
+from app.agent.before_mixin import FEWER_SENT, NOT_YOURS, SENT_BACK_FEWER, STILL_FEWER_WHY
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.proof_later_mixin import SLOT_BUSY, WORKERS_ENV, Check, Slots
 from app.agent.stronger_mixin import LEFT_ALONE
@@ -542,6 +542,8 @@ class ProofMixin:
         canvas's round lines) -; until it passes, "round 3 (until it passes, 3 failing → 1)"."""
         if not held.rounds:
             return []
+        if held.until_passes and set(held.sent) == {FEWER_SENT}:  # (no test failed: none counted)
+            return [proof.row("rounds", "note", SENT_BACK_FEWER.format(n=held.rounds))]
         if held.until_passes:
             failing = any(one["state"] == "failed" for one in held.rows)
             return [
@@ -573,11 +575,14 @@ class ProofMixin:
             or any(one["text"].startswith(STANDS) for one in held.rows)
         ):
             return []
+        fewer = held.halted == proof.NO_PROGRESS and proof.counts_only(held.rows)
         return [
             proof.row(
                 "rounds",
                 "failed",
-                proof.STOPPED_AFTER.format(n=held.rounds, why=held.halted),
+                proof.STOPPED_AFTER.format(
+                    n=held.rounds, why=STILL_FEWER_WHY if fewer else held.halted
+                ),
                 reason="kinds" if kinds else None,
             )
         ]

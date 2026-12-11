@@ -159,6 +159,8 @@ MOST_SAID = 500
 SMALL = "No review: a small change ({lines} lines, {files} files)"
 TESTS_ONLY = "No review: After a change is Tests only"
 TESTS_FAIL = "No review: the tests still fail"
+# ...where no test fails but fewer ran, or more were skipped (`proof.counts_only`).
+TESTS_FEWER = "No review: fewer tests, or more skipped, than at the last green run"
 RECIPE_DID = "No review: the recipe's own Review step looked it over"
 BEFORE_PICK_DID = "No review: the Reviewer looked at this work before the pick"
 REVIEW_OFF = "No review: off in this recipe's Checks step"
@@ -456,7 +458,7 @@ class ReviewMixin:
                 if "review" not in held.checks.on
                 else reviewed
                 if reviewed
-                else TESTS_FAIL
+                else (TESTS_FEWER if proof.counts_only(held.rows) else TESTS_FAIL)
                 if failing
                 else None
             )

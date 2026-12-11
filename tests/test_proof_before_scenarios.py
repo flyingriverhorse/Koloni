@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from app.agent import before_mixin
 from app.agent import stronger_mixin as s11
+from app.agent.review_mixin import ReviewMixin
 from app.checked import proof, proof_before
 from app.db.models import Memory
 from app.llm.model_client import StepResult, ToolCallRequest
@@ -30,6 +31,7 @@ pytestmark = pytest.mark.no_po
 
 PYTEST = "python -m pytest -q"
 ONE = "tests/test_a.py::test_x"
+LOOK = ReviewMixin._proof_review  # (off in this module by tests/conftest.py: on where tested)
 TWO = "tests/test_b.py::test_y"
 
 
@@ -337,6 +339,41 @@ def test_an_excuse_that_names_no_test_hides_nothing(make_client, wait_run, proje
     # (R: no test fails - fewer ran, more skipped: said so at the end, not "Still failing")
     assert proof.STILL_FEWER.format(most=1) in rows, rows
     assert green_ran(client) == 4
+
+
+@pytest.mark.parametrize("put_back", [False, True])
+def test_a_drop_sent_back_until_it_passes_is_said_as_fewer_tests_never_as_failing_ones(
+    make_client, wait_run, project_dir, monkeypatch, put_back
+):
+    # (live, 11 Dec: two buttons and their tests deleted at the user's word, 69 → 64, every test
+    # passing - Checked said "the tests still fail", "1 failing → 1" and "no progress in two rounds")
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    executor = ScriptedExecutor([passing(4), passing(3), passing(4 if put_back else 3)])
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            text("removed the test"),
+            write("a.py", "x = 3\n", "w3"),
+            text("left as it is"),
+        ],
+        executor=executor,
+    )
+    cid, run_id = begin(
+        client, project_dir, check_command=PYTEST, fix_rounds="until", stronger_model=False
+    )
+    wait_run(client, cid, run_id)
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
+    rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
+    assert "Sent back to fix: round 1 (until it passes: fewer tests, or more skipped)" in rows, rows
+    stop = "Stopped after round 1: still fewer tests, or more skipped - you decide (Fix it)"
+    if put_back:  # (the round put the test back: no drop, no stop - never "1 failing → 0")
+        assert not any(one.startswith(("Tests went", "Stopped")) for one in rows), rows
+    else:
+        assert "Tests went from 4 to 3 (1 removed)" in rows and stop in rows, rows
+        assert "No review: fewer tests, or more skipped, than at the last green run" in rows, rows
+    assert not any("fail" in one for one in rows if not one.startswith("Tests ")), rows
 
 
 def test_a_drop_and_a_rise_in_skipped_are_held_whatever_the_answer_says(
