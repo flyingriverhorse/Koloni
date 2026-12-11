@@ -40,19 +40,60 @@ def nothing_kept(client, pid, project_dir):
     assert (read["preferences"], read["rules_saved"], rules_file(project_dir)) == (None,) * 3
 
 
-def test_the_live_two_sentence_quote_waits_on_a_project_card_as_found(
+def live_card(make_client, wait_run, project_dir, quote=QUOTE):
+    client, pid, told = asked(
+        make_client, wait_run, project_dir, LIVE, quote, line=LINE, scope="project"
+    )
+    (waiting,) = memory(client, pid)["suggestions"]
+    nothing_kept(client, pid, project_dir)
+    return client, pid, told, waiting
+
+
+def test_the_live_two_sentence_quote_waits_on_a_project_card_with_their_words(
     make_client, wait_run, project_dir
 ):
-    client, pid, told = asked(
-        make_client, wait_run, project_dir, LIVE, QUOTE, line=LINE, scope="project"
+    client, pid, told, waiting = live_card(make_client, wait_run, project_dir)
+    # (found in what they typed: the card shows - and a yes writes - their words, not the line)
+    assert told == SUGGESTED.format(line=f'"{QUOTE}"')
+    assert (waiting["text"], waiting["checked_how"]) == (QUOTE, None)
+    assert waiting["noted_by"]["quote"] == QUOTE and waiting["noted_by"]["did"] == "asked"
+    assert waiting["noted_by"]["sentence"] == QUOTE  # (their words: This project is offered)
+    assert client.post(f"/api/memory/{waiting['id']}/add-to-rules").status_code == 200
+    read = memory(client, pid)
+    assert (read["rules_saved"], rules_file(project_dir), read["preferences"]) == (
+        QUOTE,
+        QUOTE,
+        None,
+    )
+
+
+def test_the_live_card_s_every_project(make_client, wait_run, project_dir):
+    client, pid, _told, waiting = live_card(make_client, wait_run, project_dir)
+    assert client.post(f"/api/memory/{waiting['id']}/add-to-preferences").status_code == 200
+    read = memory(client, pid)
+    assert (read["preferences"], read["unconfirmed"], read["rules_saved"]) == (QUOTE, [], None)
+
+
+def test_the_live_card_s_not_now(make_client, wait_run, project_dir):
+    client, pid, _told, waiting = live_card(make_client, wait_run, project_dir)
+    assert client.post(f"/api/memory/{waiting['id']}/reject").status_code == 200
+    assert memory(client, pid)["suggestions"] == []
+    nothing_kept(client, pid, project_dir)
+
+
+def test_a_project_wish_not_found_shows_the_line_and_the_note_and_is_no_rule_by_a_click(
+    make_client, wait_run, project_dir
+):
+    client, pid, told, waiting = live_card(
+        make_client, wait_run, project_dir, quote="amounts always end in TL"
     )
     assert told == SUGGESTED.format(line=f'"{LINE}"')
-    (waiting,) = memory(client, pid)["suggestions"]
-    # (the model's line, as at Ask me first; the words were found: the card reads as ever)
-    assert (waiting["text"], waiting["checked_how"]) == (LINE, None)
-    assert waiting["noted_by"]["quote"] == QUOTE and waiting["noted_by"]["did"] == "asked"
+    assert (waiting["text"], waiting["checked_how"]) == (LINE, preference_words.UNFOUND)
     assert waiting["noted_by"]["sentence"] is None  # (a model's line: never This project)
-    nothing_kept(client, pid, project_dir)
+    added = client.post(f"/api/memory/{waiting['id']}/add-to-rules")
+    assert (added.status_code, added.json()["detail"]) == (409, preference_words.ONLY_OWN)
+    assert client.post(f"/api/memory/{waiting['id']}/add-to-preferences").status_code == 200
+    assert memory(client, pid)["preferences"] == LINE
 
 
 def test_two_sentences_of_one_short_paragraph_wait_on_a_card_and_one_alone_is_added(

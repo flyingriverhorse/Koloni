@@ -203,9 +203,13 @@ the quote in a sentence of your own prose - never a fenced, `>`-quoted, indented
 (what you pasted: an agent's report, a file), an agent's words or a tool's, nor the words KOLONİ's
 page wrote around your answer (**Fix it**: only what you typed counts). Where the quote is not one
 sentence of yours - several sentences, a wish you said in another language than the line, or words
-that are not yours - the Orchestrator's line waits on the card, and is never added by itself. Where
-KOLONİ did not find the quoted words in what you typed at all, the suggestion says so on the Memory
-page and in Ready for you: "KOLONİ did not find these words in what you typed". KOLONİ cannot tell a
+that are not yours - the Orchestrator's line waits on the card, and is never added by itself. A wish
+for this project whose quoted words KOLONİ finds in what you typed (two sentences of yours, say)
+waits as your words instead: the card shows them, and **This project** writes them as shown. Where
+KOLONİ did not find the quoted words in what you typed at all, the card says "KOLONİ did not find
+these words in what you typed" where it would say "From your words", and the Memory page and Ready
+for you say the same under the suggestion; such a line - the Orchestrator's - gets no **This
+project**. KOLONİ cannot tell a
 paragraph you pasted without marking it from one you typed, so it adds by itself only from your short
 messages.
 
@@ -240,8 +244,8 @@ the call on record, shows it, and lets you change it:
     it as shown, **Not now** writes nothing.
 
 The card's buttons come in the order the Orchestrator heard it, its pick first. The Memory page and
-Ready for you show the same suggestion. **This project** takes only your own sentence; a line the
-Orchestrator worded goes only into Your preferences.
+Ready for you show the same suggestion. **This project** takes only your own words as KOLONİ found
+them; a line the Orchestrator worded goes only into Your preferences.
 
 **A wish added by itself does not count where KOLONİ decides.** "Added by itself" means the Orchestrator
 put the line in with no click of yours. It reaches every agent as a wish about how to work, but where a

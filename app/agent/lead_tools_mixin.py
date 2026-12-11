@@ -508,11 +508,17 @@ def _heard(
     the user watches the chat (not under Go away).
     Where the quote is in no one sentence of theirs (several, another language's wording, words
     not theirs): never added by itself - the model's `line` waits on the card, as at Ask me first,
-    or is not kept (not standing); no sentence. ToolError where their sentence is too long to keep
-    whole."""
-    found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), quote)
+    or is not kept (not standing); no sentence. But a wish for this project whose quoted words are
+    in what they typed (`typed_in`: several sentences of theirs) waits as their words, quoted - the
+    card shows them, and This project writes them as a sentence of theirs is written. ToolError
+    where their sentence is too long to keep whole."""
+    typed = preference_words.users_own(session, ctx.run_id)
+    found = preference_words.sentence_of(typed, quote)
     if found is None:
-        return None, "asked" if standing else "not_kept", None, True
+        did = "asked" if standing else "not_kept"
+        if scope == "project" and preference_words.typed_in(typed, quote):
+            return quote.strip(), did, None, len(quote.strip()) > preference_words.LINE_MOST
+        return None, did, None, True
     message, sentence = found
     setting = preference_words.mode(session)
     held = (

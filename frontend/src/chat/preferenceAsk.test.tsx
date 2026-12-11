@@ -85,3 +85,30 @@ test('an every-project card puts Every project first; a line the model worded ge
       .map(one => one.textContent),
   ).toEqual(['Every project', 'Not now'])
 })
+
+test('found in what you typed: "From your words"; not found: the card says so instead', () => {
+  const conv = convState()
+  const found = memoryRecord('p1', {
+    tier: 'preference',
+    status: 'proposed',
+    origin: 'agent',
+    conversation_id: conv.conversation.id,
+    text: 'Use TL',
+    checked_how: null,
+    noted_by: { provider_name: 'Local', model_id: 'q', quote: 'always TL', scope: 'all' },
+  })
+  const unfound = {
+    ...found,
+    id: 'p2',
+    text: 'Use TL always',
+    checked_how: 'KOLONİ did not find these words in what you typed',
+  }
+  useApp.setState({ memory: { suggestions: [found, unfound] } as unknown as ProjectMemory })
+  render(<PreferenceAsk conv={conv} open />)
+  const [first, second] = screen.getAllByRole('region', { name: 'Suggested by the Orchestrator' })
+  expect(first).toHaveTextContent('From your words always TL, the Orchestrator heard a wish for every project:')
+  expect(second).toHaveTextContent(
+    'KOLONİ did not find these words in what you typed: always TL - the Orchestrator heard a wish for every project:',
+  )
+  expect(second).not.toHaveTextContent('From your words')
+})
