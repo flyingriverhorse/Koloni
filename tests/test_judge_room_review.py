@@ -590,6 +590,63 @@ def test_a_cli_leads_own_sub_agent_never_spends_its_allowance(
     assert (spent, judged) == (["python gen.py"], ["python gen.py"])
 
 
+@pytest.mark.parametrize("case", ["late", "Skill", "Workflow", "unseen"])
+def test_a_cli_sub_agents_call_koloni_cannot_place_never_spends(
+    claude_app, wait_run, project_dir, monkeypatch, case
+):
+    # (A review's cases: the sub-agent's tool use announced on the stream 0.4 s after it asks -
+    # its `can_use_tool` announces it first, with no parent -; and a call whose parent is a tool
+    # use KOLONİ does not know as a sub-agent's start - a Skill, a Workflow, none seen. In each the
+    # hook's `agent_type` - Claude Code's word on a sub-agent's tool use - says whose it is.)
+    import asyncio
+
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.agent.observe_mixin import ObserveMixin
+    from app.agent.risk_judge_mixin import RiskJudgeMixin
+    from tests.test_claude_native import AGENT, NOTIFIED, SUB
+    from tests.test_claude_native import start as start_claude
+
+    spent, judged, later = [], [], []
+
+    def allowed_once(self, ctx, key):
+        spent.append(key[1])
+        return True
+
+    async def asked(self, ctx, command, cwd, seen, key, record, *_a, **_k):
+        judged.append(command)
+        return "", {**record, "verdict": "fine"}
+
+    real_use = ObserveMixin._observe_use
+
+    async def observe_use(self, ctx, transcript, watch, phase, item, kind):
+        if case == "late" and phase == "announced" and item.get("parent"):
+
+            async def behind():
+                await asyncio.sleep(0.4)
+                await real_use(self, ctx, transcript, watch, phase, item, kind)
+
+            later.append(asyncio.ensure_future(behind()))
+            return None
+        return await real_use(self, ctx, transcript, watch, phase, item, kind)
+
+    monkeypatch.setattr(NotDoneMixin, "_allowed_once", allowed_once)
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_asked", asked)
+    monkeypatch.setattr(ObserveMixin, "_observe_use", observe_use)
+    line = {"tool": "Bash", "input": {"command": "python gen.py"}, "result": "made"}
+    if case == "late":
+        inner = {**line, **SUB, "agent_type": "general-purpose"}
+        script = [line, {**AGENT}, inner, {"say": "Made.", **SUB}, NOTIFIED]
+    else:
+        started = {"tool": case, "id": "toolu_sub", "result": "ok", "input": {"skill": "x"}}
+        inner = {**line, "parent": "toolu_sub", "agent_type": "general-purpose"}
+        script = [line, *([] if case == "unseen" else [started]), inner]
+    client, provider, _ = claude_app([*script, {"say": "Done."}])
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (spent, judged) == (["python gen.py"], ["python gen.py"])
+
+
 def test_a_cli_leads_own_sub_agent_spends_none_through_kolonis_tools_either(
     claude_app, wait_run, project_dir, other, monkeypatch
 ):
