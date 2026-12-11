@@ -20,7 +20,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import git
 from app import memory as kept
-from app.agent import asks_open
+from app.agent import asks_open, reproduce_step
 from app.agent.candidates_mixin import CANDIDATE_MODEL_KEPT as CANDIDATE_MODEL_KEPT
 from app.agent.candidates_mixin import CANDIDATE_MODEL_OFF as CANDIDATE_MODEL_OFF
 from app.agent.candidates_mixin import CANDIDATE_TASK as CANDIDATE_TASK
@@ -2448,6 +2448,7 @@ class SpawnMixin:
                     status, error = await self._see_through_run(ctx, child)
                 report = self._last_text(child.agent_id, final_only=status == "completed")
                 # (Only those are told the format, `FINDINGS_PROMPT`.)
+                await reproduce_step.at_end(self, child)  # (its tests now, off the event loop)
                 found = self._found(child, report) if status == "completed" else None
                 # Its opener hears back when what it changed is in the project, or is
                 # known not to be: the user may be asked first.

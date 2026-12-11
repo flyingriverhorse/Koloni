@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import func, or_, select
 
 from app import memory as kept
-from app.agent import asks_open
+from app.agent import asks_open, reproduce_step
 from app.agent.cards import _at_a_step_limit, _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
@@ -1480,6 +1480,7 @@ class LoopMixin:
                 )
             if len(group) == 1:
                 await self._call_or_later(ctx, *group[0])
+                await reproduce_step.ran(self, group[0][0])  # (before its next call runs)
             else:
                 # None of them starts work before all are opened or refused - one done at
                 # once would end its recipe step with the others still to come. Nothing before

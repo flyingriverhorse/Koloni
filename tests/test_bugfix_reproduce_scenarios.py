@@ -32,7 +32,7 @@ from tests.test_recipe_proof_scenarios import (
     scripts,
 )
 from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
-from tests.test_spawn import step
+from tests.test_spawn import call, step
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
@@ -379,3 +379,45 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
         "ready",
         f"{NOT_SHOWN}; findings are left after Code review",
     ), state
+
+
+def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (Review of 45938d42: the scan held the whole app still - `Copy.changes` reads every file.
+    # A write as the very next call of the same answer lands after the set is taken.)
+    import asyncio
+    import sys
+
+    from app.workspace.copies import Copy
+
+    on_loop, scan = [], Copy.changes
+
+    def changes(self, *args, **kwargs):
+        if sys._getframe(1).f_code.co_name == "tests_of":  # (ours; others are no business here)
+            try:
+                asyncio.get_running_loop()
+                on_loop.append(True)
+            except RuntimeError:
+                on_loop.append(False)
+        return scan(self, *args, **kwargs)
+
+    monkeypatch.setattr(Copy, "changes", changes)
+    red_then_gut = step(
+        call("run_command", {"command": RUN}, "kr"),
+        call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
+    )
+    client, cid, run_id = bugfix(
+        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+    )
+    snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
+    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
+    from app.db.models import ConversationTeam
+
+    with client.app.state.session_factory() as session:
+        (state,) = [one.state for one in session.query(ConversationTeam).all() if one.state]
+    (kept,) = state["reds"].values()
+    assert set(kept) == {TEST}, kept  # (the red's own: the test as it failed, not the gutted one)
+    assert on_loop and not any(on_loop), on_loop
+    answer(client, asked(snap), "Stop")
+    wait_run(client, cid, run_id)

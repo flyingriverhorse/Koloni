@@ -2,6 +2,7 @@
 a measured fact, a failing run on record - and what the user and the step after it are told.
 shortcut: keyed by the ready recipes' step ids, as `AgentRunner._step_says` is."""
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -20,8 +21,7 @@ def tests_of(copy: "Copy") -> dict[str, str]:
     """The copy's test files (`proof.is_test`, by name) that differ from the project - changed, new
     or deleted (`Copy.changes`) - each with the sha256 of its bytes ("" where it is deleted).
     shortcut: `Copy.changes` reads every file of the copy, as Ready for you does - here at a
-    reproduce step's failing test run and at its end, on the event loop; hand it to a thread if a
-    big copy is felt there."""
+    reproduce step's failing test run and at its end, each in a thread (`ran`, `at_end`)."""
     return {
         path: "" if kind == "deleted" else copy.sides(path)[1] or ""
         for path, kind, _state in copy.changes()
@@ -29,11 +29,14 @@ def tests_of(copy: "Copy") -> dict[str, str]:
     }
 
 
-def ran(runner: "AgentRunner", call_id: str) -> None:
-    """A tool call ended (`RecordMixin._set_call`): where it ran a test run that failed
-    (`ledger.failed_runs`: one that ran tests) for an agent at a reproduce step, the copy's test
-    files then (`tests_of`) are kept on the row by the command's id (`state["reds"]`) - what
-    `held` holds that run to."""
+async def ran(runner: "AgentRunner", call_id: str) -> None:
+    """A tool call ended - before its agent's next call runs (`LoopMixin._run_tools`) or as a
+    CLI's command is recorded (`ObserveMixin._observe_command`): where it ran a test run that
+    failed (`ledger.failed_runs`: one that ran tests) for an agent at a reproduce step, the copy's
+    test files then (`tests_of`, in a thread) are kept on the row by the command's id
+    (`state["reds"]`) - what `held` holds that run to.
+    shortcut: a CLI's own next call is not held for it - one it makes in that moment is seen as the
+    red's; hold its next request (`_approve`) if that is met."""
     with runner._factory() as session:
         command, agent = session.execute(
             select(Command.id, Command.agent_id).where(Command.tool_call_id == call_id)
@@ -45,7 +48,7 @@ def ran(runner: "AgentRunner", call_id: str) -> None:
             one.id for one in ledger.failed_runs(session, ctx.agent_id)
         }:
             return
-    then = tests_of(copy)
+    then = await asyncio.to_thread(tests_of, copy)
 
     def keep(_row, _team, _lead, state: dict) -> bool:
         if not any(e["step"] == "reproduce" for e in state["here"]):
@@ -56,10 +59,27 @@ def ran(runner: "AgentRunner", call_id: str) -> None:
     runner._change_rows(ctx.cid, ctx.run_id, keep)
 
 
+async def at_end(runner: "AgentRunner", child: "Ctx") -> None:
+    """Before its findings are read (`_found`), the copy's test files as a reproduce step's agent
+    leaves them (`tests_of`, in a thread) - where a red of the turn's is kept to hold them to."""
+    with runner._factory() as session:
+        if not runner._in_step(session, child, "reproduce") or not any(
+            (state := runner._live_state(row, child.run_id)) and state.get("reds")
+            for row, _team, _lead in runner._rows(session, child.cid)
+        ):
+            return
+    copy = runner._copies.get(runner._works_in(child) or "")
+    if copy is not None:
+        runner.__dict__.setdefault("_tests_at_end", {})[child.agent_id] = await asyncio.to_thread(
+            tests_of, copy
+        )
+
+
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
     """The agent of a recipe's reproduce step must leave on record a test run of its own that
     failed (`ledger.failed_runs`: one that ran tests - where its runner said none ran, none) with
-    the copy's test files now exactly as they were when that run ended (`tests_of`, kept by `ran`).
+    the copy's test files at its end (`at_end`) exactly as they were when that run ended
+    (`tests_of`, kept by `ran`).
     Else it did not show the bug - a test changed, added or removed since, by whatever hand: held,
     its card naming them, and asking before the step after it (`card`). A failing run with no such
     record (one before 0.1.13) is none. Not where its CLI's work is not seen
@@ -74,8 +94,7 @@ def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
         for command, then in state.get("reds", {}).items()
     }
     then = next((kept[red.id] for red in reds if red.id in kept), None)  # (its latest)
-    copy = runner._copies.get(runner._works_in(child) or "")
-    now = tests_of(copy) if then is not None and copy is not None else None
+    now = runner.__dict__.get("_tests_at_end", {}).get(child.agent_id)  # (`at_end`)
     if now is not None and any(kept.get(red.id) == now for red in reds):
         return []
     what = (

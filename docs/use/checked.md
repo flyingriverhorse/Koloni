@@ -555,14 +555,15 @@ passes there too is said - "The new test passes on the old code too: it may not 
 
 In a recipe, a failing test run of the **Reproduce it** step shows the bug only if the copy's test
 files are, at the step's end, exactly as they were when that run ended. "The copy's test files" are
-the files the step's copy holds differently from the project - changed, new or deleted - that are
-tests by their name (`test_x.py`, `x_test.go`, `x.test.ts`); whoever changed one, with a tool or
+the files the step's copy holds differently from the project - changed, new or deleted - that a
+test runner would take for tests by name or place (`test_x.py`, `x_test.go`, `x.test.ts`, anything
+under a `tests/` folder - `tests/data/expected.json` too - but `conftest.py`); whoever changed one, with a tool or
 through the shell, it counts: a test rewritten after the failing run, one restored to an older
 text, or a new test file added shows no bug, with or without a passing run after it, while a fix
 in the code beside an untouched test does. No test name in the run's output is needed, so any
-runner counts; a run its runner said ran no test (`no tests ran`) is none. What a test reads
-besides - `conftest.py`, expected-output files, a test folder's data - is not watched: the ready
-Bugfix's Checks review is what sees those. A step without such a run is held, and a card asks
+runner counts; a run its runner said ran no test (`no tests ran`) is none. What a test reads from
+outside such files - any `conftest.py`, an expected-output file outside a test folder - is not
+watched: the ready Bugfix's Checks review is what sees those. A step without such a run is held, and a card asks
 before the next step: "Reproduce did not show a failing test: its test files changed after its
 failing run (…)", or "… no test run of its own on record failed" - **Go on**, **Ask for changes**
 or **Stop**. At Full auto, and while you are away (**When you're away**: the Orchestrator answers), the

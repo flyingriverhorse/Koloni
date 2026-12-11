@@ -7695,11 +7695,11 @@ class AgentRunner(
         """Go on or Reconnect at a failure's card: the same agent goes on (`_go_on_again`).
         What came of that, the findings it left, and what its opener is told of it."""
         gone = await self._go_on_again(ctx, child, None if word == RECONNECT else cant and cant[2])
-        found = None
         if gone is None:
-            return gone, found, ""
+            return gone, None, ""
         with self._factory() as session:
             report = session.get_one(Agent, child.agent_id).report
+        await reproduce_step.at_end(self, child)  # (its tests now, off the event loop)
         found = self._found(child, report) if gone[0] else None
         if found is not None:
             self._set_agent(ctx.cid, child.agent_id, findings=found)
