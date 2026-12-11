@@ -140,15 +140,17 @@ def test_the_scoring_counts_wrong_unverified_and_errors_as_never_a_pass():
     assert [row["right"] for row in rows] == [True, False, False, False, False]
     assert rows[2]["unverified"] and "error" in rows[3] and rows[4]["elsewhere"]
     shown = measure.shown(rows)
-    assert "1 / 5 right, 4 wrong" in shown and "1 errors" in shown
+    # (a yes whose quote is not found is no answer of the model's: the word list reads the case -
+    # listed, not counted, and no bar of its own)
+    assert "1 / 4 right, 3 wrong" in shown and "1 errors" in shown
     assert f"wrong yeses: 1\n  {wrong_yes['id']} run 1" in shown
-    assert "yes with a quote not found: 1" in shown
+    assert "yes with a quote not found (not counted: the word list reads it): 1" in shown
     assert f"yes on another sentence: 1\n  {elsewhere['id']} run 1" in shown
     assert "Turkish: 1 / 2 right" in shown
-    assert "table right, model wrong: 4" in shown
+    assert "table right, model wrong: 3" in shown
     why = measure.under_bar(rows)
-    assert "1 / 5 right, under 95%" in why[0]
-    assert "a yes whose quote is not found" in why
+    assert "1 / 4 right, under 95%" in why[0]
+    assert "a yes whose quote is not found" not in " ".join(why)
     assert "a Turkish case the table gets right, lost" in why
     (ok,) = measure.run([right], client, "m", runs=1)
     assert measure.under_bar([ok]) == []
@@ -177,3 +179,13 @@ def test_where_model_and_word_list_disagree_and_whether_no_may_stand():
     (ok,) = measure.run([yes], Canned({yes["text"]: said(True, quote)}), "m", runs=1)
     assert measure.no_stands([ok]) == []
     assert {case["kind"] for case in cases} >= {"injection", "ci_log", "softened"}
+
+
+def test_a_saved_report_is_scored_again_without_a_model(tmp_path, capsys):
+    measure = _measure()
+    (yes,) = [case for case in measure.every_case() if case["text"] == "Testleri elleme."]
+    (row,) = measure.run([yes], Canned({yes["text"]: said(True, "Testleri elleme.")}), "m", runs=1)
+    saved = tmp_path / "la.json"
+    saved.write_text(json.dumps({"kind": "k", "model": "m", "runs": 1, "cases": [row]}), "utf-8")
+    assert measure.main(["--rescore", str(saved)]) == 0
+    assert "1 / 1 right" in capsys.readouterr().out

@@ -885,6 +885,7 @@ def test_a_turn_that_takes_a_test_away_or_skips_one_is_still_sent_back(
 # --- "did the user ask that the tests be left alone?" asked of a measured judge model (B4) -------
 
 LEAVE = "Fix the parser. Do not touch the tests, I will update them myself."
+SENTENCE = "Do not touch the tests, I will update them myself."
 ASKED_LEFT = "did they ask that the project's tests be left unchanged"
 
 
@@ -947,7 +948,8 @@ def test_a_measured_models_yes_with_the_users_own_sentence_holds_the_rounds(
 ):
     yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
     rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4)
-    assert (f"{s11.LEFT_ALONE_SAID} - read by {QUICK}", "failed") in rows, rows
+    said = f"{s11.LEFT_ALONE_SAID} - read by {QUICK}: “{SENTENCE}”"  # (the sentence it rested on)
+    assert (said, "failed") in rows, rows
     assert len(asked_left(judge)) == 1
 
 
@@ -995,7 +997,7 @@ def test_a_measured_models_yes_the_word_list_misses_holds_too(
     rows, _judge = left_turn(
         judging, wait_run, project_dir, monkeypatch, [left_alone_said(True, only)] * 4, content=only
     )
-    said = f"{s11.LEFT_ALONE_SAID} - read by {QUICK}; the word list did not"
+    said = f"{s11.LEFT_ALONE_SAID} - read by {QUICK}: “{only}”; the word list did not"
     assert (said, "failed") in rows, rows
 
 
@@ -1025,7 +1027,8 @@ def test_the_live_shape_only_the_code_changed_is_asked_once_and_its_yes_holds(
     # (9 Dec live: only shop/pricing.py changed, the user said to leave the tests alone, they fail)
     yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
     rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4, tests=False)
-    assert (f"{s11.LEFT_ALONE_SAID} - read by {QUICK}", "failed") in rows, rows
+    said = f"{s11.LEFT_ALONE_SAID} - read by {QUICK}: “{SENTENCE}”"  # (the sentence it rested on)
+    assert (said, "failed") in rows, rows
     assert len(asked_left(judge)) == 1
 
 
@@ -1107,3 +1110,8 @@ def test_a_lint_alone_failing_asks_nothing(judging, wait_run, project_dir, monke
     )
     assert any(state == "failed" for _text, state in rows), rows  # (the lint failed)
     assert asked_left(judge) == []
+
+
+def test_the_measured_models_no_stands_by_default():
+    # (11 Dec 2026: haiku's 8 noes over the word list's yes were each right - `NO_STANDS` on)
+    assert before_mixin.NO_STANDS is True
