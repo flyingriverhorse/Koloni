@@ -8,8 +8,6 @@ import type { ProjectSettingsValues } from '../ProjectSettings'
  */
 export const USUAL = {
   lead_work: 'delegates',
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   teams_mode: 'none',
   also_in: [],
   read_in: [],
@@ -59,8 +57,6 @@ export const USUAL = {
 /** Each setting a section's Save sends, by the name it has on the page: the save bar says these. */
 const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string> = {
   lead_work: 'Who changes the files',
-  suggest_tasks: 'Suggest follow-up tasks after each turn',
-  suggest_tier: 'Follow-up tasks from',
   teams_mode: 'New chats’ teams',
   teams: 'New chats’ teams',
   also_in: 'Other folders',

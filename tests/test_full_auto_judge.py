@@ -460,7 +460,7 @@ def test_over_budget_the_judge_is_asked_all_the_same(judging, wait_run, project_
     # (0.1.13, the owner's word of 10 Dec 2026: no reading of the month's budget holds the judge
     # back - it spends as the agents do; test_full_auto_judge_no_room)
     monkeypatch.setattr(
-        "app.agent.po_mixin.over_month", lambda *_: "over this month's budget (1 of 1 USD)"
+        "app.agent.tiers_mixin.over_month", lambda *_: "over this month's budget (1 of 1 USD)"
     )
     client, _lead, judge, executor = judging(
         [cmd("python a.py", id="k1"), cmd("python b.py", id="k2"), text("left")],

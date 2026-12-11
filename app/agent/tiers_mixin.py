@@ -16,10 +16,11 @@ from app.agent.cards import outside_a_copy
 from app.agent.ctx import Ctx
 from app.agent.model_gate import reported_off
 from app.agent.words import MAX_WHY
-from app.api.usage import month_spend
-from app.db.models import Agent, Conversation, Provider, Run
+from app.api.usage import month_spend, over_month, past_its_limit
+from app.db.models import Agent, Conversation, Project, Provider, Run
 from app.db.settings_models import app_settings
 from app.llm.copilot_offers import LISTED_REFUSED, offered
+from app.llm.limits import has_room
 from app.llm.model_client import ModelClient, ModelUnavailable, OwnStop
 from app.llm.providers import (
     TIERS,
@@ -95,6 +96,17 @@ class TiersMixin:
             provider_id=provider.id,
             model_name=model,
         ), mode_of(provider)
+
+    def _has_room(self: "AgentRunner", session, provider: Provider, project: Project) -> bool:
+        """Whether KOLONİ may spend a request on `provider` for the project now: under the month's
+        budget (KOLONİ's) and the provider's own limit, and its plan not known to be used up."""
+        return (
+            not (over_month(session) or past_its_limit(session, provider))
+            and has_room(
+                session, provider, self.providers.limits.last(provider), never_ran_is_room=True
+            )
+            is not None
+        )
 
     def _own_request(self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, answer) -> None:
         """A request KOLONİ made of a model itself goes on record: on a record of its own, under the

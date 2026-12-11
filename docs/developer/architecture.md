@@ -37,7 +37,7 @@ package: `app/shell/commands.py` is imported as `from app.shell import commands`
 | `judge/` | Full auto's judges and what goes on record of your words. The package itself is the check of your words (Check what I said first). | `__init__.py`, `risk_judge.py` (Full auto's judge of a command), `push_judge.py`, `injection.py`, `masking.py` |
 | `checked/` | The checked finish: the changed files' kinds, the tests, code style, CI and coverage, and the agents' `run_checks` and `wait_for_ci`. | `proof.py`, `proof_kinds.py`, `ledger.py`, `ci_commands.py`, `ci_checks.py` |
 | `nights/` | ☾ Away: the To-do tasks worked through while you are away, a job's own branch, parked cards, and the app's clock, which looks at each night. | `away.py`, `away_branch.py`, `clock.py`, `parked.py`, `decisions.py` |
-| `todo/` | To-do: the tasks and a chat's queue of them (Do in chat), their fix rounds and the Scout's follow-up tasks; stories, a story's topic and its notebook. | `backlog.py`, `stories.py`, `topics.py` |
+| `todo/` | To-do: the tasks and a chat's queue of them (Do in chat), their fix rounds; stories, a story's topic and its notebook. | `backlog.py`, `stories.py`, `topics.py` |
 | `memory/` | Memory and knowledge: the project's notes, an expert's knowledge, the map of the project's code and what was said in earlier turns. | `__init__.py`, `knowledge.py`, `code_map.py`, `earlier.py` |
 | `teams/` | Roles, teams and recipes, and the work between agents: hand-offs, the shared board, discussions and each role's record. | `roles.py`, `team.py`, `recipes.py`, `recipe_run.py`, `handoff.py` |
 | `extensions/` | What you add to the agents: your MCP servers, with KOLONİ as their client, and skills. | `mcp_client.py`, `skills.py`, `package_look.py` |

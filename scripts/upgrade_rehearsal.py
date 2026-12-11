@@ -40,6 +40,9 @@ DONE = {"completed", "failed", "cancelled", "interrupted"}
 # Each survives 0200's and 0202's merges (one project: its own value) - suggest_tasks off also keeps
 # the PO from proposing tasks; spawn_max_agents (a project's until 0202) keeps spawn_agent offered.
 SETTINGS = {"suggest_tasks": False, "away_minutes": 15, "spawn_max_agents": 3}
+# ...of which a version since removed on purpose: set on the old one, not looked for after (0.1.14:
+# the Scout's request after a turn is gone, and its switch with it).
+GONE = frozenset({"suggest_tasks"})
 # fake-model.mjs's two branches the rehearsal leans on: one sentence and no tool; note_decision.
 ASK = "what can you do here, 86a"
 DECIDE = "k-karar-notu: where should the cart keep its items?"
@@ -514,6 +517,8 @@ def settings_kept(app: App, data: dict, app_settings: dict | None) -> tuple[str,
     project = app.call("GET", f"/api/projects/{data['pid']}")
     wrong = []
     for key, value in data["settings"].items():
+        if key in GONE:
+            continue
         found = setting_found(key, app_settings, project)
         if found is None:
             wrong.append(f"{key} lost in the upgrade")

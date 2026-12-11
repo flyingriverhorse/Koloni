@@ -65,53 +65,18 @@ change them, then press **Add to To-do**.
 
 ## Follow-up tasks
 
-After a turn in one of the project's chats, the **Scout** - the role that looks for what is left
-after each turn - suggests what to do next. It looks at
-the turn's record: work left undone or for later, a TODO, a step that failed. It proposes at most
-three tasks, each with the words they came from ("Proposed by the Scout, from: ..."). Those
-words must be an agent's in that turn, or the first line of a step that failed, not your message.
-Backticks, `*` and `_` are ignored, and curly quotes count as straight ones, so `` `CHANGELOG.md` ``
-still matches CHANGELOG.md. A suggestion without
-such words is dropped. So is one that looks like a task already on the list, or one you rejected
-before. Each one dropped is written, with why, to `runtime/logs/koloni.log`, and shows in the
-Inspector of its canvas box (below). The
-suggestions wait under **Waiting for your word** like any agent's. An added task runs once you give it to a
-chat ([Doing tasks in a chat](#doing-tasks-in-a-chat)). A suggestion whose words look like
-they try to give the agent orders says so on its row.
+When work is left over at the end of a turn, the Orchestrator proposes it with `add_task` (its tool's
+description tells it to). Each proposal waits under **Waiting for your word** like any agent's, for
+**Add to To-do**, **Edit** or **Not wanted**; an added task runs once you give it to a chat
+([Doing tasks in a chat](#doing-tasks-in-a-chat)). No separate request is made after a turn.
 
-It is one small model request, with no tools, after each turn that did something: changed a file, ran
-a command, handed work to a sub-agent or had a step fail. A turn that only answered asks nothing. It
-is made once the turn is over, so your next message does not wait for it. It goes to the first model
-of the fast tier, or of the tier you chose. It skips a provider that is down, at its limit, out of its
-plan, or whose pay-per-token use you refused in that turn. With no such model nothing is suggested.
-The model is sent what was said in the turn, the files it changed, the steps that failed and the open
-tasks' titles. The secrets KOLONİ knows, and the variables the project passes to its commands, are
-masked. Jobs while you're away and To-do tasks' turns get suggestions too; discussions get
-none. Nothing is asked while KOLONİ is over its monthly budget.
-
-After a turn of a story - one of its tasks' turns, or yours in its topic - a suggestion goes into that story,
-while the story is open; after any other turn it stands alone, in no story. One that comes from the first line
-of a step that failed is a **bug**, any other a **task**: KOLONİ tells them apart by the words a suggestion came
-from, not by what the Scout says.
-
-Each request shows on the canvas as a **Scout** box under the turn, on a dashed line down from
-the Orchestrator: the model, "2 proposed · 1 dropped" (at Full auto also "Orchestrator added 1"), its
-tokens ("–" where not reported), and **To-do →**. Click it to see why each suggestion was dropped; a
-double click, or **To-do →**, opens Work's To-do tab. A request that failed or timed out says "Sent, not heard
-out". A turn where it was not asked has no such box.
-
-At **Full auto**, in a turn you started, you are not asked. The Orchestrator's model decides each
-suggestion, add or reject, with one more request, and says why in one sentence. You see its word under
-**Decided for you** on Work's [Ready for you](../use/decisions.md) tab. **OK** keeps it; **Change** undoes
-it while the task is still todo. A
-task it added cannot be given to a chat until you press **OK** there. One it rejected stays on To-do,
-folded under **Rejected by the Orchestrator**, with **Add**. It is not
-asked when the provider has no room left on its plan. Nor is
-it asked when the Orchestrator runs on a CLI and the project does not let it answer while you're away.
-It never adds a suggestion whose words look like orders. Suggestions from jobs while you're away always
-wait for you.
-
-Turn it off, or choose the tier, in [Settings › How agents work](../settings.md#how-agents-work) (every project's since 0.1.11).
+Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each turn that did something,
+for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more
+request. That is gone, with its setting and its box on the canvas. Proposals it made before still show
+("Proposed by the Scout, from: ..."), and are still yours to add or turn down. One the Orchestrator added
+for you at Full auto still waits under **Decided for you** on Work's [Ready for you](../use/decisions.md)
+tab for your **OK** before it can be given to a chat; one it rejected stays folded under **Rejected by the
+Orchestrator**, with **Add**.
 
 ## Stories { #goals-and-stories }
 

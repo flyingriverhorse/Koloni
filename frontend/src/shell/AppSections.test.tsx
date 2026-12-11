@@ -48,20 +48,11 @@ test('secret files are hidden from commands unless turned off, said where that i
   expect(onSave).toHaveBeenCalledWith({ hide_secrets: false })
 })
 
-test('follow-up tasks after each turn are on by default, say what they cost, and come from the tier chosen', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  renderApp(onSave)
+test('How agents work has no follow-up tasks after each turn any more (0.1.14): the Orchestrator proposes them itself', async () => {
+  renderApp(vi.fn())
   await choose(/^How agents work/)
-  const box = screen.getByRole('checkbox', { name: /^Suggest follow-up tasks after each turn/ })
-  expect(box).toBeChecked()
-  expect(box.closest('label')).toHaveTextContent('The Scout looks for what is left after each turn that did something')
-  await userEvent.selectOptions(screen.getByLabelText('Follow-up tasks from'), 'balanced')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ suggest_tier: 'balanced' })
-  await userEvent.click(box)
+  expect(screen.queryByRole('checkbox', { name: /^Suggest follow-up tasks after each turn/ })).toBeNull()
   expect(screen.queryByLabelText('Follow-up tasks from')).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ suggest_tasks: false }))
 })
 
 test('who changes the files is every chat’s, three ways, each said behind ⓘ; sent only when changed (K-devret, tek-ev)', async () => {

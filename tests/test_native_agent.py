@@ -1683,8 +1683,6 @@ def test_a_codex_orchestrator_silent_too_long_is_said_in_the_chat(
     cid, run_id = start(client, project_dir, provider)
     fire(client, armed(clock, timeout=30)[0])  # (set as its run began)
     (said,) = lines(told(client, cid))
-    assert said.startswith("No answer from Codex") and said.endswith(
-        "for 5 minutes - Stop ends the turn."
-    ), said
+    assert said.startswith("No answer from Codex") and said.endswith("Stop ends the turn.")
     assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"

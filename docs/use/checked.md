@@ -1386,7 +1386,7 @@ whose work it checked: each agent of the turn that worked and whose change still
 that failed or was stopped, nor one whose change was turned down or undone; where there is none, each
 of the Orchestrator's own agents that worked, else the Orchestrator. Its lines go round the cards, never
 behind one: each leaves its card by the right side or from below - never by the side its own line
-comes in at -, and they come into the box on one last line. Under the Orchestrator, the Scout's dotted line goes on from it. Nothing comes after it in a
+comes in at -, and they come into the box on one last line. Nothing comes after it in a
 turn with no recipe, so it shows no dot on its right.
 
 The agents KOLONİ's checks opened - the Reviewer and the Security reviewer, a look again, the live

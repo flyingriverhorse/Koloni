@@ -82,8 +82,7 @@ const team = (
   why: null,
   state: { run_id: 'r', team: name, recipe: 'Recipe', status, why: null, steps, agents, ended_ready: false, passes },
 })
-const po = { provider_name: null, model_id: 'haiku', heard: true, proposed: 0, dropped: [], dropped_more: 0 }
-const over = (more: Partial<ConvState['runs'][number]> = {}) => [run('r', 'completed', { po, ...more } as never)]
+const over = (more: Partial<ConvState['runs'][number]> = {}) => [run('r', 'completed', more)]
 
 /**
  * A plain turn: the Orchestrator alone (picture 2), or with a Docs writer it opened that changed a file and noted something

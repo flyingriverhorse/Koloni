@@ -893,9 +893,9 @@ BACKLOG_SCHEMAS = {
     ),
     "add_task": _fn(
         "add_task",
-        "Propose a task for the project's To-do list. It waits on a card for the user's "
-        "approval; until then it is not on the list. Tasks that go on together - each building on "
-        "the one before - are one story: name it. Returns its id.",
+        "Propose a task for the project's To-do list. It waits on a card for the user's approval; "
+        "until then it is not on the list. Propose work left over at a turn's end. Tasks that go "
+        "on together - each building on the one before - are one story: name it. Returns its id.",
         {**_TASK_FIELDS, **_TASK_STORY},
         ["title"],
     ),

@@ -19,15 +19,12 @@ const LEAD: Record<AppSettings['lead_work'], string> = {
 }
 /** Settings › How agents work (0.1.11). (What a new chat starts with is said after it: `NewChatStart.newChatSaid`; its
  *  teams and folders are the Project page's.) `answer_in`: the language agents write in, '' Auto - left out until read. */
-export function agentsSaid(now: AppNow<'lead_work' | 'suggest_tasks' | 'suggest_tier'> & { answer_in?: string }) {
+export function agentsSaid(now: AppNow<'lead_work'> & { answer_in?: string }) {
   const language =
     now.answer_in === undefined
       ? ''
       : ` Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
-  const scout = now.suggest_tasks
-    ? `After each turn the Scout suggests follow-up tasks, from the ${now.suggest_tier} tier.`
-    : 'No follow-up tasks are suggested.'
-  return `${LEAD[now.lead_work] ?? ''}${language} ${scout}`
+  return `${LEAD[now.lead_work] ?? ''}${language}`
 }
 
 const SPAWN: Record<AppSettings['spawn_approval'], string> = {

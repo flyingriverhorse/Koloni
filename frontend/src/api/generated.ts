@@ -6195,13 +6195,6 @@ export interface components {
             spawn_max_parallel: number;
             /** Stronger Model */
             stronger_model: boolean;
-            /** Suggest Tasks */
-            suggest_tasks: boolean;
-            /**
-             * Suggest Tier
-             * @enum {string}
-             */
-            suggest_tier: "fast" | "balanced" | "strongest";
             /** Turn Token Limit */
             turn_token_limit: number | null;
             /**
@@ -6284,10 +6277,6 @@ export interface components {
             spawn_max_parallel?: number | null;
             /** Stronger Model */
             stronger_model?: boolean | null;
-            /** Suggest Tasks */
-            suggest_tasks?: boolean | null;
-            /** Suggest Tier */
-            suggest_tier?: ("fast" | "balanced" | "strongest") | null;
             /** Turn Token Limit */
             turn_token_limit?: number | null;
             /** When Away */
@@ -6729,7 +6718,11 @@ export interface components {
             /** Shown Level */
             shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
         };
-        /** BacklogPoOut */
+        /**
+         * BacklogPoOut
+         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 (nothing writes
+         *     one since): still shown, and still the user's to add, OK or change.
+         */
         BacklogPoOut: {
             /** Chat */
             chat: string;
@@ -11021,51 +11014,6 @@ export interface components {
             /** Text */
             text?: string | null;
         };
-        /** PoDropped */
-        PoDropped: {
-            /** Title */
-            title: string;
-            /** Why */
-            why: string;
-        };
-        /**
-         * PoOut
-         * @description The Scout's one request after a turn (`PoMixin`): the model asked, whether it
-         *     was heard out and what it spent (None: not said), how many of its proposals went on the
-         *     To-do list, and why each other was dropped - never its answer nor words the turn did not
-         *     say. `note`: why its answer proposed nothing it could read.
-         */
-        PoOut: {
-            /**
-             * Dropped
-             * @default []
-             */
-            dropped: components["schemas"]["PoDropped"][];
-            /**
-             * Dropped More
-             * @default 0
-             */
-            dropped_more: number;
-            /** Heard */
-            heard: boolean;
-            /** Input Tokens */
-            input_tokens?: number | null;
-            /** Lead Added */
-            lead_added?: number | null;
-            /** Model Id */
-            model_id: string | null;
-            /** Note */
-            note?: string | null;
-            /** Output Tokens */
-            output_tokens?: number | null;
-            /**
-             * Proposed
-             * @default 0
-             */
-            proposed: number;
-            /** Provider Name */
-            provider_name: string | null;
-        };
         /**
          * PostMessageOut
          * @description What posting a message gives back: the stored `message` and the `run` it started or joined,
@@ -12497,7 +12445,6 @@ export interface components {
             plan: components["schemas"]["PlanOut"] | null;
             /** Plan Turn */
             plan_turn: boolean;
-            po?: components["schemas"]["PoOut"] | null;
             /** Started At */
             started_at: string | null;
             /**

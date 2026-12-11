@@ -16,7 +16,6 @@ from app.shapes.schemas import (
     Out,
     PermissionMode,
     SpawnApproval,
-    Tier,
     WhenAway,
 )
 
@@ -44,10 +43,8 @@ class AppSettingsOut(Out):
     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
     starts with."""
 
-    # How agents work: who changes the files; the Scout's follow-up tasks after a turn, its tier.
+    # How agents work: who changes the files.
     lead_work: LeadWork
-    suggest_tasks: bool
-    suggest_tier: Tier
     # When you're asked: Full auto's judge, its box for your words, its "risky"; the old
     # choice "judge" lets the box work unmeasured (`judge.words_on`) - read only.
     full_auto_check: FullAutoCheck
@@ -137,8 +134,6 @@ class AppSettingsPatch(BaseModel):
         return data
 
     lead_work: LeadWork | None = None
-    suggest_tasks: bool | None = None
-    suggest_tier: Tier | None = None
     full_auto_judge: bool | None = None
     judge_words: bool | None = None
     judge_risky: JudgeRisky | None = None

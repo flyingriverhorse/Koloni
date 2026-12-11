@@ -13,8 +13,6 @@ from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
     "lead_work": "itself",
-    "suggest_tasks": False,
-    "suggest_tier": "balanced",
     "full_auto_judge": False,
     "judge_words": True,
     "judge_risky": "ask",
@@ -51,8 +49,6 @@ ONE_EACH = {
 # Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
 SLICE_2 = {
     "lead_work",
-    "suggest_tasks",
-    "suggest_tier",
     "full_auto_judge",
     "judge_words",
     "judge_risky",
@@ -80,12 +76,23 @@ def desktop(monkeypatch):
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
 
 
+def test_a_settings_row_with_the_scouts_follow_up_tasks_loads_and_says_nothing_of_them(client):
+    """A row of the old shape (before 0.1.14): the Scout's follow-up tasks on, from a tier - read
+    by nothing now, and refused if a script still sends them."""
+    with client.app.state.session_factory() as session:
+        own = app_settings(session)
+        own.suggest_tasks, own.suggest_tier = True, "strongest"
+        session.commit()
+    got = client.get("/api/settings").json()
+    assert "suggest_tasks" not in got and "suggest_tier" not in got
+    sent = client.patch("/api/settings", json={"suggest_tasks": False}, headers=OWN)
+    assert sent.status_code == 422
+
+
 def test_a_new_app_has_a_projects_defaults(client):
     got = client.get("/api/settings").json()
     assert got == {
         "lead_work": "delegates",
-        "suggest_tasks": True,
-        "suggest_tier": "fast",
         "full_auto_check": "ask",
         "full_auto_judge": True,
         "judge_words": False,
@@ -161,7 +168,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
     "body",
     [
         {"lead_work": "x"},
-        {"suggest_tier": "x"},
         {"judge_risky": "run"},
         {"when_away": "never"},
         {"spawn_approval": "sometimes"},

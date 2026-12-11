@@ -36,7 +36,6 @@ export const GUIDE = {
   memoryWho: 'memory/#who-writes-what',
   memorySearch: 'memory/#searching-memory',
   todoInChat: 'automation/todo/#doing-tasks-in-a-chat',
-  todoProposals: 'automation/todo/#follow-up-tasks',
   todoStories: 'automation/todo/#goals-and-stories',
   todoNotebook: 'automation/todo/#the-storys-notebook',
   knowledge: 'knowledge/#the-knowledge-page',

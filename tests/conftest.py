@@ -239,19 +239,6 @@ def lead_writes_before_slice_48(request):
         yield
 
 
-# The Scout asks the fast tier after a turn that did something, on by default (6 Nov). A
-# test marked `no_po` counts the model calls or the clients made for something else, where the
-# Scout's own request - made where it may be - is one more: there the app starts with it off.
-@pytest.fixture(autouse=True)
-def no_po_where_calls_are_counted(request):
-    if request.node.get_closest_marker("no_po") is None:
-        yield
-        return
-    # (the app's since slice 2: off in each new database the test's app makes)
-    with _settled_with("UPDATE app_settings SET suggest_tasks = 0"):
-        yield
-
-
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary
 # would ask the judge's model - in a test, a scripted one's steps, or its line that none is there. It
 # stands aside (gives back what was found before it) but where a test is marked `judge`.

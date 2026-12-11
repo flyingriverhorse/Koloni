@@ -49,7 +49,7 @@ packages = ["app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["live: needs a running local model; excluded from verify",
-           "no_po: counts model calls the Assistant PO's own request would add to",
+           "no_po: (no-op since 0.1.14, the Scout's request after a turn is gone) counted model calls it once added to",
            "judge: Full auto's judge is asked (off in every other test: tests/conftest.py)",
            "rehearsal: starts two app processes and a stand-in model; CI's upgrade job (-m rehearsal)"]
 addopts = "-m 'not live and not rehearsal' -p no:cacheprovider"

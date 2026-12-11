@@ -14,7 +14,6 @@ from app.db.models import Question
 from app.judge import risk_judge
 from app.judge.masking import masked
 from app.llm import raw
-from app.todo import backlog
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_lead_decides import CODER, ask, fire, held, lead_timers, says, until_answered
@@ -45,9 +44,6 @@ def test_masked_takes_out_what_nobody_sees_and_masks_by_shape_and_by_name():
 def test_each_kept_reason_comes_out_masked():
     kept = [
         lead_pick(json.dumps({"answer": "Yes", "why": SAID}), ["Yes", "No"])[1],
-        backlog.lead_decided(json.dumps({"decisions": [{"task": 1, "add": True, "why": SAID}]}), 1)[
-            1
-        ][1],
         risk_judge.verdict(json.dumps({"verdict": "risky", "why": SAID}))["why"],
         judge.verdict(json.dumps({"verdict": "ask", "quote": "", "why": SAID}), {})["why"],
     ]

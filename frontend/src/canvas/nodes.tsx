@@ -5,7 +5,6 @@ import {
   ChatsCircle,
   Clock,
   FileText,
-  Lightbulb,
   ListChecks,
   MagnifyingGlass,
   Moon,
@@ -35,10 +34,6 @@ import {
   type DiscussionData,
   type GroupData,
   type PlanData,
-  type PoData,
-  poSaid,
-  poTokens,
-  SCOUT_DOES,
   type ReadyData,
   type RequestData,
   type RoundData,
@@ -234,39 +229,6 @@ export function PlanNode({ data, selected }: NodeProps<Node<PlanData & Record<st
       unused="both"
     >
       <div className="node-said">{data.by ?? 'Only reads; nothing changes before you approve.'}</div>
-    </Card>
-  )
-}
-
-/** The Scout asked once the turn ended (the user's, 7 Nov): what came of it, what it spent, the way to the To-do list. A click opens why each one dropped was dropped. */
-export function PoNode({ data, selected }: NodeProps<Node<PoData & Record<string, unknown>>>) {
-  const { openTodo } = useContext(NodeActions)
-  return (
-    // (Its line comes straight down into its top.)
-    <Card
-      icon={<Lightbulb size={13} />}
-      title="Scout"
-      tip={SCOUT_DOES}
-      label={data.model_id ?? 'model not known'}
-      selected={selected}
-      unused="both"
-    >
-      <div className="node-line" style={data.heard ? undefined : { color: 'var(--warn)' }}>
-        {poSaid(data)}
-      </div>
-      <div className="node-meta mono">
-        {poTokens(data)}{' '}
-        <button
-          type="button"
-          className="link-btn nodrag"
-          onClick={event => {
-            event.stopPropagation() // (the To-do page, not the panel)
-            openTodo?.()
-          }}
-        >
-          To-do →
-        </button>
-      </div>
     </Card>
   )
 }

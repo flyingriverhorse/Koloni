@@ -49,7 +49,7 @@ test('no line runs behind a card - nor behind its own ends, past where it meets 
     ['a helper of the Docs writer changed the file', helper(), {}],
   ] as [string, ReturnType<typeof evolved>, Record<string, boolean>][]) {
     const drawn = await drawScene(state, folds)
-    expect(drawn.edges.length, name).toBeGreaterThan(1)
+    expect(drawn.edges.length, name).toBeGreaterThan(0)
     found.push(...underCards(drawn).map(one => `${name}: ${one}`))
     cleanup()
     vi.restoreAllMocks()
@@ -131,9 +131,8 @@ test('a turn with no recipe: Checks is joined to whose work it checked, and show
 const cornersOf = (d: string) => [...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])])
 
 /**
- * The lines into Checks: those that start at a dot where another line comes in - the Orchestrator's arrow, a round's line - or
- * where the Scout's starts (several leaving one dot is how React Flow fans them: 9 Dec), and whether they all come in on one
- * last leg.
+ * The lines into Checks: those that start at a dot where another line comes in - the Orchestrator's arrow, a round's line
+ * (several leaving one dot is how React Flow fans them: 9 Dec) -, and whether they all come in on one last leg.
  */
 function intoChecks({ edges }: Drawn) {
   const into = edges.filter(e => e.target === 'checks:r')

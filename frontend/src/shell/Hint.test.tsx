@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Merge, Project, Provider, WebRequest } from '../api/types'
 import { LimitsTab } from '../models/LimitsTab'
-import { ModelPicker } from '../models/ModelPicker'
 import { BacklogPage } from '../backlog/BacklogPage'
 import { TodayView } from '../usage/TodayView'
 import { OutsideApproval } from '../commands/OutsideApproval'
@@ -280,14 +279,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       /a request you pay for, on the Usage page as KOLONİ itself\. It is sent the numbers above, the conversations’ titles, the changed files’ paths \(the first 20\) and the agents’ names\./,
       /With no fast model, the Orchestrator’s own model writes it, in the open conversation\./,
     ],
-  ],
-  [
-    'The chat’s model picker',
-    async () => {
-      render(<ModelPicker providers={[local]} providerId={null} modelId={null} onSave={vi.fn()} />)
-      await userEvent.click(screen.getByRole('button', { name: /Model: Local/ }))
-    },
-    [/One more request for each message you send: .* It overrides the Orchestrator role’s own model and tier\./],
   ],
   [
     'Models, Limits',

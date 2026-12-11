@@ -16,11 +16,12 @@ class AppSettings(Base):
 
     __tablename__ = "app_settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # How agents work: who changes the files - "delegates", "decides",
-    # "itself" - and the Scout's follow-up tasks after a turn, from which tier.
+    # How agents work: who changes the files - "delegates", "decides", "itself".
     lead_work: Mapped[str] = mapped_column(
         String(9), default="delegates", server_default="delegates"
     )
+    # The Scout's follow-up tasks after a turn, and from which tier: no longer read or written
+    # since 0.1.14 (the Orchestrator proposes what is left with add_task; no migration).
     suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
     # When you're asked: Full auto's judge, its box for your words and its "risky"; the old

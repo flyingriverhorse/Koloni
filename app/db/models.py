@@ -87,8 +87,8 @@ class Project(Base):
     # "pull_request" (pushed, a pull request opened; never merged by KOLONİ). None: not chosen
     # yet - the first finished branch of a project with a GitHub remote asks.
     finish_way: Mapped[str | None] = mapped_column(String(20), default=None)
-    # The titles of the Scout's proposals the user turned down, the latest: not
-    # proposed again (`backlog.TURNED_DOWN`).
+    # The titles of the Scout's proposals the user turned down: no longer read or written since
+    # 0.1.14 (the Scout's request after a turn is gone; no migration).
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
     # How that went after the last such turn: {"run_id", "noted", "skipped", "note"} -
     # `note` is why nothing was noted, in KOLONİ's own words. None: no turn was asked about.
@@ -275,8 +275,8 @@ class Run(Base):
     # Each chat team's row as this turn left it (`ChatTeamOut`), so a later change of
     # the chat's teams, or the row run again, does not redraw the turn. None: no team ran.
     teams: Mapped[list | None] = mapped_column(JSON, default=None)
-    # The Scout's request after the turn (`PoMixin`), as it went (`PoOut`), for the
-    # canvas; None where it was not asked.
+    # The Scout's request after the turn, as it went: no longer read or written since 0.1.14
+    # (that request is gone; no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The To-do task this turn works on; None for any other turn. Not a key, as a
     # task's `conversation_id` is not.
@@ -1598,10 +1598,11 @@ class BacklogTask(Base):
     # it goes on in its topic, `stories.topic_for`}. Replaced whole (`backlog.set_flow`): a JSON
     # field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Proposed by the Scout at a turn's end (`AgentRunner._propose_tasks`): {"chat": the
-    # conversation, "why": the words of the turn's record it came from, "lead": "add" | "no" -
-    # the Lead's word at Full auto - or None, "lead_why", "seen": the user's OK of that word}.
-    # None: not the Scout's. Replaced whole, as `flow` is.
+    # Proposed by the Scout at a turn's end (before 0.1.14; nothing writes it now but the user's
+    # "seen"): {"chat": the conversation, "why": the words of the turn's record it came from,
+    # "lead": "add" | "no" - the Lead's word at Full auto - or None, "lead_why", "seen": the
+    # user's OK of that word}. Still read: shown, OK'd, decided. None: not the Scout's. Replaced
+    # whole, as `flow` is.
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The story it is of (`Story`), None for one of no story - not a key, as
     # `conversation_id` is not; and whether it is a task or a bug.

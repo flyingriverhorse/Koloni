@@ -22,19 +22,15 @@ const judge: JudgeOut = {
   choices: [],
 }
 
-test('How agents work: who changes the files, the language agents write in once it is read, and the Scout (what a new chat starts with is the Project page’s, 0.1.11)', () => {
-  const now = { lead_work: 'delegates', suggest_tasks: true, suggest_tier: 'fast' } as const
-  expect(agentsSaid(now)).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. After each turn the Scout suggests follow-up tasks, from the fast tier.',
-  )
-  expect(agentsSaid({ ...now, lead_work: 'itself', suggest_tasks: false })).toBe(
-    'The Orchestrator changes the files itself. No follow-up tasks are suggested.',
-  )
+test('How agents work: who changes the files and the language agents write in once it is read (what a new chat starts with is the Project page’s, 0.1.11)', () => {
+  const now = { lead_work: 'delegates' } as const
+  expect(agentsSaid(now)).toBe('The Orchestrator plans, asks and checks; sub-agents change the files.')
+  expect(agentsSaid({ ...now, lead_work: 'itself' })).toBe('The Orchestrator changes the files itself.')
   // (Answer in, The app's Agents' before 0.1.11: said once read - Auto is the language you write in)
   expect(agentsSaid({ ...now, answer_in: '' })).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in. After each turn the Scout suggests follow-up tasks, from the fast tier.',
+    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in.',
   )
-  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe. ')
+  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe.')
 })
 
 test('When you’re asked: the judge as it is set, who answers a card that waits, and when a sub-agent asks', () => {

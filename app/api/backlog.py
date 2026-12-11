@@ -338,12 +338,10 @@ async def change_task(
 
 @router.delete("/backlog/{task_id}", status_code=204, dependencies=OWN)
 async def delete_task(task_id: str, request: Request, session: Session = Depends(get_session)):
-    """Delete a task; a Scout's proposal that was never worked on counts as turned down."""
+    """Delete a task."""
     task = _task(session, task_id)
     earlier.unindex_task(session, task.id)
     proposal = task.status == "proposed"
-    if task.status in ("proposed", "todo"):  # (never worked on: a proposal turned down)
-        backlog.turned_down(session, task)
     session.delete(task)
     session.flush()
     backlog.renumber(session, task.project_id)

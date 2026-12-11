@@ -34,7 +34,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
   - the end gate: `proof_mixin`, `proof_later_mixin`, `found_mixin`, `before_mixin`,
     `coverage_mixin`, `review_mixin`, `try_mixin`, `test_ask_mixin`, `kinds_mixin`,
-    `stronger_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`; the Scout, `po_mixin`.
+    `stronger_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`.
   - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`, `together_mixin`),
     `checks_tool_mixin` (`status_tool_mixin`); `at_work_mixin`: while its agents are at work;
     `story_branch_mixin`: a To-do task's branch; `away_branch_mixin` (in `away_mixin`): a job's.
@@ -228,7 +228,6 @@ from app.agent.observe_mixin import LEAD_COMMAND as LEAD_COMMAND
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.po_mixin import PoMixin, PoTurn
 from app.agent.proof_later_mixin import Check, ProofLaterMixin, Slots
 from app.agent.proof_mixin import NOT_RAN, Proof, ProofMixin
 from app.agent.questions_mixin import DELEGABLE as DELEGABLE
@@ -978,7 +977,6 @@ class _LeadTurn:
     # the name and the id it is named by (`git.task_branch`).
     on_branch: tuple[str, str] | None = field(init=False)
     story_id: str | None = field(init=False)
-    po: PoTurn | None = None
     # The sub-agents CLI openers did not wait for, stopped before its copies go (`_saved`).
     later: list[tuple] = field(default_factory=list)
 
@@ -1075,7 +1073,6 @@ class AgentRunner(
     AwayMixin,
     ClaimsMixin,
     BrowserMixin,
-    PoMixin,
     JudgeMixin,
     RiskJudgeMixin,
     ProofMixin,
@@ -1812,8 +1809,6 @@ class AgentRunner(
             ended_later = [*t.later, *self._forget_turn(run_id, t.cid)]
             if t.idle is not None:
                 t.idle.set()
-            if t.po is not None:
-                self._po_later(t.po)
             if ended_later:
                 await self._stopped_later(ended_later)
 
@@ -2069,9 +2064,6 @@ class AgentRunner(
                 await self._assess(ctx, task_id)
             if run_id not in self._closes_story:
                 await self._note_what_it_found(ctx)
-                # The Scout, once the turn has let go of everything (`_po_later`) - a To-do task's
-                # too; a night's job's waits for the user, undecided.
-                t.po = self._po_turn(ctx, decides=not t.job)
         await self._tell_budget(cid)  # after the notes: what they cost counts too
 
     def _forget_turn(self, run_id: str, cid: str | None) -> list[tuple]:

@@ -552,31 +552,6 @@ class PlanOut(BaseModel):
     picked: str | None = None  # the candidate whose plan the user picked (`candidates_plans`)
 
 
-class PoDropped(BaseModel):
-    title: str
-    why: str
-
-
-class PoOut(BaseModel):
-    """The Scout's one request after a turn (`PoMixin`): the model asked, whether it
-    was heard out and what it spent (None: not said), how many of its proposals went on the
-    To-do list, and why each other was dropped - never its answer nor words the turn did not
-    say. `note`: why its answer proposed nothing it could read."""
-
-    provider_name: str | None
-    model_id: str | None
-    heard: bool
-    input_tokens: int | None = None
-    output_tokens: int | None = None
-    proposed: int = 0
-    dropped: list[PoDropped] = []
-    # Dropped past those listed (`backlog.PROPOSE_MOST` * 3), counted only.
-    dropped_more: int = 0
-    note: str | None = None
-    # At Full auto: how many of them the Lead added for the user; None where it did not decide.
-    lead_added: int | None = None
-
-
 class RunOut(Out):
     """One turn (run) as the API gives it."""
 
@@ -611,7 +586,6 @@ class RunOut(Out):
     # The chat's teams as this turn left them; None: no team ran, or from before this was kept.
     teams: list[ChatTeamOut] | None = None
     # The Scout's request after the turn; None where it was not asked.
-    po: PoOut | None = None
 
 
 class CompareChoice(BaseModel):
@@ -4260,6 +4234,9 @@ class BacklogTaskOut(Out):
 
 
 class BacklogPoOut(BaseModel):
+    """A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 (nothing writes
+    one since): still shown, and still the user's to add, OK or change."""
+
     chat: str
     # The words of the turn's record the proposal came from.
     why: str

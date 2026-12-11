@@ -19,8 +19,6 @@ APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_ha
 # the test here (`set_settings` sends those).
 APP_SETTINGS = {
     "lead_work",
-    "suggest_tasks",
-    "suggest_tier",
     "full_auto_judge",
     "judge_words",
     "judge_risky",

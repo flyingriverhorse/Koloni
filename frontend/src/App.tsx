@@ -1110,8 +1110,6 @@ export function App() {
             if (kind === 'agent') useApp.getState().openAgentWindow(refId)
             if (kind === 'discussion') useApp.getState().openDiscussion(refId)
             if (kind === 'memory') setView('memory')
-            // (The Scout's node, opened, or its To-do →.)
-            if (kind === 'po' || kind === 'backlog') openTodo()
           }}
           onOpenList={() => useApp.getState().showReady(true)}
           onStopTeam={useApp.getState().stopTeam}

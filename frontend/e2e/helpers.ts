@@ -33,8 +33,6 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
 /** The app's settings (0.1.11, every project's and chat's): `PATCH /api/settings` - a project's PATCH refuses them. */
 const APP = new Set([
   'lead_work',
-  'suggest_tasks',
-  'suggest_tier',
   'full_auto_judge',
   'judge_words',
   'judge_risky',
@@ -98,8 +96,6 @@ export async function setProject(page: Page, data: Record<string, unknown>) {
  *  `putAppBack`). Every one the app has (`AppSettings`; `lead_work` is given by the two that put them back), each as a
  *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
-  suggest_tasks: true,
-  suggest_tier: 'fast',
   judge_words: false,
   disposable_deletes: false,
   longest_command: 0,

@@ -128,10 +128,10 @@ What waits:
 
 - **Chat cards** from every chat, including chats in other folders.
 - **To-do** decisions: a new task (**Add to To-do** / **Edit** / **Not wanted**), a "done?" (**Done** / **Not yet**),
-  or a change (**Change** / **Reject**). New tasks include the
-  [Scout](../automation/todo.md#follow-up-tasks)'s suggestions after a turn. At Full auto, a task
-  the Orchestrator added for you is under **Decided for you** (**OK** / **Change → Reject**): it does
-  not start until you press **OK**.
+  or a change (**Change** / **Reject**). New tasks include what the Orchestrator proposes is left after
+  a turn ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at Full auto
+  before 0.1.14 is under **Decided for you** (**OK** / **Change → Reject**): it does not start until you
+  press **OK**.
 - **Memory** proposals (**Approve**, **Approve as edited**, **Reject**) and suggested preferences
   (**Every project** / **This project** / **Not now** - This project only for your own sentence, the
   Orchestrator's pick first). See [Memory](../memory.md#who-writes-what).

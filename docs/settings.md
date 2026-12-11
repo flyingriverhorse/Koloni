@@ -31,7 +31,7 @@ its sections, always in this order:
 
 | Section | What it holds |
 |---|---|
-| **How agents work** | Who changes the files, the language agents answer in, the follow-up tasks; under **More**, when a long context is summarised, the Advisor model, new preferences from your words, experimental features and your slash commands. |
+| **How agents work** | Who changes the files, the language agents answer in; under **More**, when a long context is summarised, the Advisor model, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
 | **When the work is done** | What KOLONİ checks after a change, how far failing work goes back, the git commit; under **More**, the checks by kind of work and how many test runs go at once. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, the unattended limits and the steps an agent may take. |
@@ -132,14 +132,13 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 ## How agents work
 
 "Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: who changes
-the files, the language agents answer in, the Scout's follow-up tasks, and what a new chat starts with. The teams and
+the files, the language agents answer in, and what a new chat starts with. The teams and
 folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
 |---|---|
 | **Who changes the files** | **Orchestrator delegates the work**: it plans, asks and checks; sub-agents change the files. **Orchestrator decides**: a small change (one or two files, a few lines) it makes itself, bigger work goes to a sub-agent. **Orchestrator does it itself**: it changes the files itself, and may still hand a part to a sub-agent. |
 | **Answer in** | The language the agents write in, in every project. **Auto** means the language you write in. Pick one from the list (English, Türkçe, Deutsch, Español, Français, Italiano, Português) or type another. KOLONİ's own screens stay in English. |
-| **Suggest follow-up tasks after each turn** | On by default. After a turn that did something, the Scout - the role that looks for what is left - proposes at most three [follow-up tasks](automation/todo.md#follow-up-tasks) for the To-do list; they wait for your **Add to To-do**, **Edit** or **Not wanted**. One small model request per such turn, made once the turn is over, and at Full auto in a turn you started one more for the Orchestrator's decision. **Follow-up tasks from** picks the tier: **Fast tier** (the default), **Balanced tier** or **Strongest tier**. |
 
 ### A new chat starts with
 

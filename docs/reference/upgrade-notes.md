@@ -65,6 +65,12 @@ more. A script that sends `new_chat_lead_auto` to `PATCH /api/settings` is refus
 with a chat is ignored
 ([the Orchestrator's model](../models/tiers.md#the-orchestrators-model)).
 
+**No follow-up request after each turn.** Settings › How agents work › **Suggest follow-up tasks after each
+turn** and **Follow-up tasks from** are gone (a value you set is kept in the database, read by nothing): the
+Orchestrator proposes what is left with `add_task`, which waits for your **Add to To-do**. Proposals the
+Scout made before still wait for you; the canvas no longer draws a Scout box under a turn
+([Follow-up tasks](../automation/todo.md#follow-up-tasks)).
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it
