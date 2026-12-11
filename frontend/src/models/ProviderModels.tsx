@@ -5,6 +5,7 @@ import type { Availability, CatalogueFill, Provider, Usage } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { type GuideRow, ModelRow } from './ModelRow'
+import { shortName } from './modelName'
 import type { ListedModel, Props as PageProps } from './ModelsPage'
 
 export const MAX_MODELS = 30
@@ -350,8 +351,8 @@ function MoreListed({
       <ul>
         {folded.map(m => (
           <li key={m.name}>
-            <button type="button" className="link-btn mono" title="Add it" onClick={() => onAdd(m.name)}>
-              {m.name}
+            <button type="button" className="link-btn mono" title={`Add ${m.name}`} onClick={() => onAdd(m.name)}>
+              {shortName(m.name)}
             </button>
             {m.note && <span className="muted"> {m.note}</span>}
           </li>

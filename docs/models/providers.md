@@ -112,9 +112,10 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
   **More in …** below the list: press one to add it. **Fill from the catalogue** proposes only what the
   CLI's own picker shows.
 - The list is read only while the CLI says it is signed in, and kept until you press **Check**, sign in
-  again or change its plan or command. A CLI that is not installed, not signed in, too old to answer, or
-  that answers something else shows what it showed before: "Not known if usable: the provider does not
-  list its models; it is checked when first used".
+  again, change its plan or command, or the CLI updates itself (its file changes). A CLI that is not
+  installed, not signed in, too old to answer, or that answers something else shows what it showed
+  before: "Not known if usable: the provider does not list its models; it is checked when first used";
+  it is asked again five minutes on. Claude Code gets 30 seconds to answer, Codex 40.
 
 **Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused where a provider's, a chat's, a role's (its **Try first** list too) or a knowledge's model is saved, and **Fill from the catalogue** and a server's list skip it; a name already saved that starts so is not changed, but nothing is started with it - agents are not offered it. A role run inside Claude Code is given its model only where that model may run: on the provider's list where **Never run a model that is not on this list** is ticked, and switched on). **Fill from the catalogue** proposes a list: your rows first, then
 what the provider lists with your key, then the bundled models.dev catalogue's models, with their

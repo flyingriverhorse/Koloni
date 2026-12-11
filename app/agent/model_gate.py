@@ -166,14 +166,17 @@ def reported_off(provider: Provider | None, asked: str | None, reported: str) ->
 def listed_as(entry: Entry, model: str | None, model_from: str | None) -> str | None:
     """The name on a provider's list (`entry`) that an earlier agent asks for again, from what its
     row says it ran on: the name as listed; Copilot's auto or fusion (what it asked for, not the
-    model that picked); a name its CLI reported in a longer form of a listed one ("brook-tiny-5-5"
-    for "tiny"), where it holds exactly one and only a version or a date follows it (`_dated`).
+    model that picked; auto is fusion where the list has fusion and no auto); a name its CLI
+    reported in a longer form of a listed one ("brook-tiny-5-5" for "tiny"), where it holds exactly
+    one and only a version or a date follows it (`_dated`).
     None: no name of the list - one read from a CLI's own settings, the words that stand for its
     own default, or one the list does not hold.
     shortcut: the longer form is matched by its parts, not by a table of each CLI's names; add one
     if a CLI is seen reporting a listed model by a name that is not it with digits after."""
     routed = model_from in ("auto", "fusion")
     asked = model_from if routed else model
+    if asked == "auto" and not entry.allows("auto") and entry.allows("fusion"):
+        asked = "fusion"  # (its row became fusion's: migration 0215)
     if not asked or asked in NOT_A_MODEL or not (routed or model_from is None):
         return None
     if entry.allows(asked):

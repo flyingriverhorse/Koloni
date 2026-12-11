@@ -25,14 +25,14 @@ export const ROUTINGS: Record<'auto' | 'fusion', [Routing, string][]> = {
 export const ROUTING_WHY: Record<'auto' | 'fusion', string> = {
   auto: 'How Copilot’s auto picks the model for each request. Default: Copilot’s own.',
   fusion:
-    'How Copilot picks the model for each turn. High and Max run each turn on several models and keep one: they cost more. Fast is Copilot’s hidden fast tier. Default: Standard where your plan has it on, else Copilot’s own. A tier your plan has off is never sent.',
+    'How Copilot picks the model for each turn. High and Max run each turn on several models and keep one: they cost more. Fast is Copilot’s hidden fast tier. Default: Standard where your plan has it on, else Fast where that is on, else Copilot’s own. A tier your plan has off is never sent.',
 }
 
-/** What fusion's routing says where its account has Fusion tiers on but not Standard, and the row names none: Default
- *  then sends no tier (`copilot_offers.fusion_routing`). Null otherwise. */
+/** What fusion's routing says where its account has Fusion tiers on but neither Standard nor Fast, and the row names
+ *  none: Default then sends no tier (`copilot_offers.fusion_routing`). Null otherwise. */
 export function fusionHint(provider: Provider | null | undefined, routing: Routing | null | undefined): string | null {
-  const on = (provider?.offers?.tiers ?? []).filter(t => t.enabled && t.fusion).map(t => t.fusion)
-  const lacks = on.some(tier => tier === 'high' || tier === 'max') && !on.includes('standard')
+  const on = (provider?.offers?.tiers ?? []).filter(t => t.enabled).map(fusionOf)
+  const lacks = on.some(tier => tier === 'high' || tier === 'max') && !on.includes('standard') && !on.includes('fast')
   return lacks && !routing ? 'Pick a tier: your plan has no Fusion Standard.' : null
 }
 

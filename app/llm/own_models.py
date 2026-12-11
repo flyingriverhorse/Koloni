@@ -11,9 +11,10 @@ Both answered signed out too, with another list: a list is read only for a CLI i
 is signed in, and kept by that sign-in.
 
 A list is kept per provider (`_kept`), under the key `(executable, sign-in folder, signed in,
-plan)`: read again when that key changes, or on the page's Check (`again`); dropped when the CLI is
-not signed in. One that could not be read is kept as none under its key, so it is not asked again
-each time the page opens. Of an answer only each model's row is kept (`_rows`): never its account.
+plan, the executable's file time and size)`: read again when that key changes (a CLI that updated
+itself too), or on the page's Check (`again`); dropped when the CLI is not signed in. One that could
+not be read is kept as none for `FAILED_HOLD`, so it is not asked again each time the page opens.
+Of an answer only each model's row is kept (`_rows`): never its account.
 A vendor's description is data from a CLI: one printable line, cut at `MAX_NOTE`, and said in the
 team guide as that CLI's list's (`app.teams.team.describe`).
 shortcut: kept in memory: after a restart the team guide has the catalogue's notes until the Models
@@ -24,6 +25,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import shutil
 import tempfile
 import time
@@ -44,6 +46,7 @@ KINDS = ("codex_cli", "claude_cli")
 # Where a row's note and levels came from, as the page and the team guide say it.
 LABELS = {"codex_cli": "Codex's own list", "claude_cli": "Claude Code's own list"}
 SECONDS = 40.0  # a list, from before it is started to its answer (the script's limit a request)
+FAILED_HOLD = 300.0  # seconds one that could not be read is kept as none before it is asked again
 PAGES = 5  # pages of Codex's list followed (`nextCursor`)
 MOST = 60  # rows kept of one list
 MAX_NAME = 200  # (`app.llm.providers.MAX_MODEL_NAME`)
@@ -80,7 +83,8 @@ def _name(value: object) -> str | None:
 
 
 def _levels(said: object) -> list[str] | None:
-    """The levels a model takes, as KOLONİ names them, in its order; None where none are said.
+    """The levels a model takes, as KOLONİ names them, in its order; None where none are said, or
+    none it says is a word KOLONİ knows (the catalogue's levels then apply).
     Neither CLI has words of its own for a level (`effort_words`), and neither catalogue sends Off.
     shortcut: Codex's level words past `medium` are not in the measurement (each row was cut at
     400 characters); a word KOLONİ does not know is left out: read them whole when next measured.
@@ -88,7 +92,7 @@ def _levels(said: object) -> list[str] | None:
     if not isinstance(said, list):
         return None
     named = {_dict(one).get("reasoningEffort") if isinstance(one, dict) else one for one in said}
-    return [level for level in EFFORTS if level in named]
+    return [level for level in EFFORTS if level in named] or None
 
 
 def _rows(kind: str, listed: object) -> list[dict]:
@@ -215,6 +219,20 @@ async def claude(executable: str | None, home: Path | None, **more) -> list:
 READERS = {"codex_cli": codex, "claude_cli": claude}
 
 
+def _on_disk(provider: Provider) -> tuple[int, int] | None:
+    """The CLI's executable as it is on disk now (its file time and size), found as its client
+    finds it: one that updated itself is asked its list again, with no version call. None where it
+    is not found.
+    shortcut: of a batch shim (npm's `claude.cmd`) only the shim is read, which an update of its
+    package may leave as it was: Check reads the list again; read the package's file if missed."""
+    found = shutil.which(provider.executable or cli_surface.KINDS[provider.kind])
+    try:
+        told = os.stat(found) if found else None
+    except OSError:
+        return None
+    return (told.st_mtime_ns, told.st_size) if told else None
+
+
 async def read(
     provider: Provider, home: Path | None, signed_in: bool | None, plan: str | None, again: bool
 ) -> Kept | None:
@@ -224,10 +242,11 @@ async def read(
     if provider.kind not in KINDS or provider.base_url or signed_in is not True:
         _kept.pop(provider.id, None)  # (signed out, or another account's next: not this list)
         return None
-    key = (provider.executable or "", str(home or ""), signed_in, plan)
+    key = (provider.executable or "", str(home or ""), signed_in, plan, _on_disk(provider))
     async with _locks.setdefault(provider.id, asyncio.Lock()):  # (two looks start one CLI)
         kept = _kept.get(provider.id)
-        if kept is None or kept.key != key or again:
+        failed_long_ago = kept and not kept.rows and time.monotonic() - kept.stamp > FAILED_HOLD
+        if kept is None or kept.key != key or again or failed_long_ago:
             try:
                 rows = _rows(provider.kind, await READERS[provider.kind](provider.executable, home))
             except Exception:  # (not found, too old, says something else: today's sentence)

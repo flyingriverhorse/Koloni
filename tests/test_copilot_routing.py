@@ -1,7 +1,8 @@
-"""Copilot's `auto` and `fusion` rows take a routing (1.0.114's package: Auto Efficiency /
-Balance / Intelligence / Fast, Fusion Standard / High / Max): set on the model's row, only on the
-user's GitHub account, sent as `--auto-tier` / `--fusion-tier` to a session and as
-session.create's `capi` natively - never both."""
+"""Copilot's `fusion` row takes a routing (1.0.114's package: Fusion Standard / High / Max, and
+Auto's Fast): set on the model's row, only on the user's GitHub account, sent as `--fusion-tier`
+(Fast as `--model auto --auto-tier fast`) to a session and as session.create's `capi` natively -
+never both. Since 0.1.13 an `auto` typed by hand is saved with no routing (the page shows none for
+it); a stored one, from before, is still sent as it was."""
 
 import json
 
@@ -30,69 +31,75 @@ def made(client, **more):
     )
 
 
-def test_a_routing_is_only_for_copilots_auto_and_fusion_on_a_github_account(client):
-    body = made(client, models=[AUTO, FUSION]).json()
-    assert [m["routing"] for m in body["models"]] == ["intelligence", "high"]
+def test_a_routing_is_only_for_copilots_fusion_on_a_github_account(client):
+    typed = {"name": "auto", "tier": "fast"}
+    body = made(client, models=[typed, FUSION]).json()
+    assert [m.get("routing") for m in body["models"]] == [None, "high"]
     for name, models in (
-        ("Copilot 2", [{"name": "gpt-x", "routing": "balance"}]),  # not auto or fusion
-        ("Copilot 3", [{**AUTO, "routing": "high"}]),  # fusion's, on auto
+        ("Copilot 2", [{"name": "gpt-x", "routing": "balance"}]),  # not fusion
+        ("Copilot 3", [AUTO]),  # auto typed by hand: the page shows no routing for it
+        ("Copilot 7", [{**AUTO, "routing": "fast"}]),
         ("Copilot 4", [{**FUSION, "routing": "balance"}]),  # auto's, on fusion
     ):
-        assert made(client, name=name, models=models).status_code == 422, name
-    # An account's own `fast` (on, though not in its picker: models.list, 24 Nov 2026) is kept:
-    # on auto typed by hand, and as fusion's Fast (M1: sent as auto's, `test_fusion_fast_...`).
-    for name, row in (("Copilot 7", AUTO), ("Copilot 5", FUSION)):
-        fast = made(client, name=name, models=[{**row, "routing": "fast"}])
-        assert fast.status_code == 201 and fast.json()["models"][0]["routing"] == "fast"
-    own_server = made(client, name="Copilot 6", base_url="http://localhost:8080/v1", models=[AUTO])
+        refused = made(client, name=name, models=models)
+        assert refused.status_code == 422, name
+        assert "only for Copilot's fusion" in refused.text, name
+    # An account's own `fast` (on, though not in its picker: models.list, 24 Nov 2026) is fusion's
+    # Fast (M1: sent as auto's, `test_fusions_fast_...`).
+    fast = made(client, name="Copilot 5", models=[{**FUSION, "routing": "fast"}])
+    assert fast.status_code == 201 and fast.json()["models"][0]["routing"] == "fast"
+    own_server = made(
+        client, name="Copilot 6", base_url="http://localhost:8080/v1", models=[FUSION]
+    )
     assert own_server.status_code == 422 and "GitHub account" in own_server.text
     claude = client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Claude", "kind": "claude_cli", "models": [AUTO]},
+        json={"name": "Claude", "kind": "claude_cli", "models": [FUSION]},
     )
     assert claude.status_code == 422
 
 
 def test_the_routing_survives_other_saves_and_goes_with_a_server_of_ones_own(client):
-    body = made(client, models=[AUTO]).json()
+    tiered = {**FUSION, "tier": "fast"}
+    body = made(client, models=[tiered]).json()
     url = f"/api/providers/{body['id']}"
     changed = client.patch(
-        url, headers=ORIGIN, json={"models": [{"name": "auto", "tier": "balanced", "agents": True}]}
+        url,
+        headers=ORIGIN,
+        json={"models": [{"name": "fusion", "tier": "balanced", "agents": True}]},
     ).json()
-    assert changed["models"][0]["routing"] == "intelligence"
+    assert changed["models"][0]["routing"] == "high"
     saved = client.post(
         "/api/providers/fill-all/save",
         headers=ORIGIN,
         json={
             "providers": [
-                {"id": body["id"], "for_agents": True, "models": [{**AUTO, "tier": "strongest"}]}
+                {"id": body["id"], "for_agents": True, "models": [{**tiered, "tier": "strongest"}]}
             ]
         },
     )
     assert saved.status_code == 200, saved.text
-    assert next(p for p in saved.json() if p["id"] == body["id"])["models"][0]["routing"] == (
-        "intelligence"
-    )
+    assert next(p for p in saved.json() if p["id"] == body["id"])["models"][0]["routing"] == "high"
     assert catalog.fill("copilot_cli", [AUTO], [])[0][0]["routing"] == "intelligence"
-    back = client.patch(url, headers=ORIGIN, json={"models": [{**AUTO, "routing": None}]}).json()
+    back = client.patch(url, headers=ORIGIN, json={"models": [{**tiered, "routing": None}]}).json()
     assert back["models"][0]["routing"] is None
-    client.patch(url, headers=ORIGIN, json={"models": [AUTO]})
+    client.patch(url, headers=ORIGIN, json={"models": [tiered]})
     moved = client.patch(url, headers=ORIGIN, json={"base_url": "http://localhost:8080/v1"})
     assert moved.status_code == 200 and moved.json()["models"][0]["routing"] is None
     assert (
         client.patch(
-            url, headers=ORIGIN, json={"models": [{"name": "auto", "tier": "fast"}]}
+            url, headers=ORIGIN, json={"models": [{"name": "fusion", "tier": "fast"}]}
         ).status_code
         == 200
     )
 
 
 def test_a_routing_is_set_only_from_the_apps_page(client):
-    body = made(client, models=[{"name": "auto"}]).json()
+    body = made(client, models=[{"name": "fusion"}]).json()
     url = f"/api/providers/{body['id']}"
-    assert client.patch(url, json={"models": [AUTO]}, headers=NO_ORIGIN).status_code == 403
-    assert client.patch(url, headers=ORIGIN, json={"models": [AUTO]}).status_code == 200
+    assert client.patch(url, json={"models": [FUSION]}, headers=NO_ORIGIN).status_code == 403
+    assert client.patch(url, headers=ORIGIN, json={"models": [FUSION]}).status_code == 200
 
 
 @pytest.mark.parametrize("mode", ["session", "native"])

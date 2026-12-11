@@ -162,8 +162,9 @@ export function ModelRow({
         </span>
         {/* An alias, and the model its CLI says it runs today (`resolved`): what is sent stays the name. */}
         {avail?.resolved && (
-          <span className="mono muted" title={`What ${name} runs today, as ${avail.source} says`}>
-            → {avail.resolved}
+          <span className="mono muted" title={`What ${name} runs today, as ${avail.source} says: ${avail.resolved}`}>
+            → <span className="visually-hidden">runs today </span>
+            {shortName(avail.resolved)}
           </span>
         )}
         <InputIcons facts={withMarks(facts, row.inputs)} />

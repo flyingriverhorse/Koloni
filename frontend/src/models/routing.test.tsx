@@ -7,7 +7,7 @@ import { agent, convState, run } from '../test-fixtures'
 import { namedOf } from './levels'
 import { ModelPicker } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
-import { routingChoices, withRouting } from './routing'
+import { fusionHint, routingChoices, withRouting } from './routing'
 
 const github = (over: Partial<Provider> = {}): Provider => ({
   id: 'gh',
@@ -368,4 +368,17 @@ test('the Models page says it beside fusion’s routing too, until a tier is pic
   expect(within(dialog).getByText('Pick a tier: your plan has no Fusion Standard.')).toBeInTheDocument()
   rerender(page('high'))
   expect(within(dialog).queryByText(/Pick a tier/)).not.toBeInTheDocument()
+})
+
+test('fusion on a plan with Fast on and no Standard starts at Fast: no tier to pick', () => {
+  const tiers = (fast: boolean): NonNullable<Provider['offers']> => ({
+    models: [],
+    tiers: [
+      { ...offers.tiers[0], enabled: false, why: NOT_ON_PLAN },
+      { ...offers.tiers[1], enabled: true, why: null },
+      { ...offers.tiers[3], enabled: fast },
+    ],
+  })
+  expect(fusionHint(github({ offers: tiers(true) }), null)).toBeNull()
+  expect(fusionHint(github({ offers: tiers(false) }), null)).toBe('Pick a tier: your plan has no Fusion Standard.')
 })

@@ -873,12 +873,13 @@ def window(
 
 def at_limit(reading: dict, model: str | None = None) -> bool:
     """Whether a reading (`Limits.last`) has its limit reached now, as far as anyone knows -
-    for `model` where it is named: Copilot's auto has room while either of its counters does.
+    for `model` where it is named: Copilot's auto has room while either of its counters does, and
+    fusion as auto (one thing at Standard, 10 Dec 2026; the owner: premium was at 0 while auto ran).
     shortcut: which counter auto spends is not measured; it ran with premium at 0 and chat
     requests left (24 Nov 2026). Measure a turn's getQuota before and after it to know."""
     windows = reading.get("windows") or []
     full = [w for w in windows if (w["used_percent"] or 0) >= 100]
-    if model == "auto" and full and any(w["name"] == CHAT for w in windows):
+    if model in ("auto", "fusion") and full and any(w["name"] == CHAT for w in windows):
         room = [w for w in windows if w["name"] in (CHAT, PREMIUM) and w not in full]
         full = [] if any(w["used_percent"] is not None for w in room) else full
     return bool(reading.get("reached")) or bool(full)

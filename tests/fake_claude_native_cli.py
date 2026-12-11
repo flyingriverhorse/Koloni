@@ -6,7 +6,8 @@ control request (with its PreToolUse hook), then the prompt as a user message, t
 answers. It starts the MCP servers of --mcp-config. Before each of its own tools it sends
 `hook_callback`; where the hook says "ask", `can_use_tool` - each with the fields measured
 on 2.1.310 (24 Oct 2026). The plan's top level may say "initialize": "error" | "silent" |
-"die" (it refuses, never answers, or exits with a complaint), "hooks_applied": false (it
+"die" | "flood" (it refuses, never answers, exits with a complaint, or says ~12 KB of other
+lines on each stream and never answers), "hooks_applied": false (it
 answers without taking the hook) and "account": {...} and "models": [...] (M1), given back in
 its answer. "version"
 is what its --version says (2.1.310 by default) and "commands" the user's own commands and
@@ -291,7 +292,12 @@ def next_line() -> dict:
 init = next_line()
 record["init"] = init
 save()
-if plan.get("initialize") == "silent":
+if plan.get("initialize") == "flood":  # (past a test's small cap - never megabytes)
+    for number in range(100):
+        emit({"type": "noise", "n": number, "pad": "x" * 100})
+    sys.stderr.write("y" * 12000 + "\n")
+    sys.stderr.flush()
+if plan.get("initialize") in ("silent", "flood"):
     while True:
         next_line()
 if plan.get("initialize") == "error":

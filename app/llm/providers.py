@@ -350,8 +350,8 @@ def check_guide(
 ) -> tuple[str | None, list[dict]]:
     """What the user tells agents about a provider, tidied and checked: (note, models).
     The models are those that can be chosen on the provider. `tiered` is for a Copilot provider on
-    the user's GitHub account, the only one whose models take a context tier, and whose auto and
-    fusion take a routing. `kept`: names already stored that start with "-" and are not sent again
+    the user's GitHub account, the only one whose models take a context tier, and whose fusion
+    takes a routing. `kept`: names already stored that start with "-" and are not sent again
     (a request that leaves the list alone is not refused for an old row). ValueError says what is
     wrong."""
     if len(models or []) > MAX_MODELS:
@@ -384,12 +384,11 @@ def check_guide(
         if context and not tiered:
             raise ValueError("a context tier is only for Copilot on your GitHub account")
         routing = model.get("routing")
-        if routing is not None and not (tiered and routing in ROUTINGS.get(name, ())):
+        # (Not on an `auto` typed by hand since 0.1.13: the page shows no routing for it.)
+        if routing is not None and not (tiered and name == FUSION and routing in ROUTINGS[FUSION]):
             raise ValueError(
-                "a routing is only for Copilot's auto ("
-                + ", ".join(ROUTINGS["auto"])
-                + ") and fusion ("
-                + ", ".join(ROUTINGS["fusion"])
+                "a routing is only for Copilot's fusion ("
+                + ", ".join(ROUTINGS[FUSION])
                 + ") on your GitHub account"
             )
         listed.append(

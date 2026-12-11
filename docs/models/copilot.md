@@ -56,9 +56,9 @@ request. Copilot's own picker shows no "auto" either, only Fusion: Standard, Hig
 
 - **Fill from the catalogue** proposes `fusion` at the **Fast** tier, the tier `auto` had.
 - `auto` is no longer offered: a row you type by hand is marked "not offered by the provider now", though
-  Copilot still takes it (with no routing of KOLONİ's). Pick `fusion`.
+  Copilot still takes it. It takes no routing: a list that gives it one is not saved. Pick `fusion`.
 - Upgrading carries your `auto` row over to `fusion`; see the
-  [upgrade notes](../reference/upgrade-notes.md#0113-copilots-auto-row-becomes-fusion).
+  [upgrade notes](../reference/upgrade-notes.md#0113).
 
 ## Routing
 
@@ -66,18 +66,19 @@ request. Copilot's own picker shows no "auto" either, only Fusion: Standard, Hig
 
 - Once your account was asked, it offers every tier that has a Fusion routing, by Copilot's own names: on
   24 Nov 2026 **Standard** (on: it is Copilot's Auto `balance`, which has one), and **High** and **Max**,
-  both off. Where none of them is on, `fusion` itself is switched off; once one is on again, a `fusion`
-  KOLONİ switched off comes back on by itself (one you switched off stays off).
+  both off. Where none of them is on, and Fast (below) is not either, `fusion` itself is switched off; once
+  one is on again, a `fusion` KOLONİ switched off comes back on by itself (one you switched off stays off).
 - It offers **Fast** too: Copilot's hidden Auto tier, on in the account though Copilot's own picker does
   not show it. KOLONİ sends it as it always did, `--model auto --auto-tier fast`: the one way a run with it
   was measured (a native run that went well).
 - A tier your account has off is dimmed, "not on your plan", with Copilot's own words in its tooltip.
   A routing a row already had that the account no longer lists stays on the row, dimmed, until you pick
   another.
-- `fusion` with **Default** starts at **Standard** where your account has it on; where it has Fusion tiers
-  but not Standard, Default sends no tier (Copilot picks its own) and its routing, on the Models tab and in
-  the chat's model panel, says "Pick a tier: your plan has no Fusion Standard." A tier on the row that your
-  account has off is never sent: Standard goes in its place where it is on, else no tier. Before your account
+- `fusion` with **Default** starts at **Standard** where your account has it on, else at **Fast** where that
+  is on (an account with no Fusion tier on, where `auto` ran before); where it has Fusion tiers but neither,
+  Default sends no tier (Copilot picks its own) and its routing, on the Models tab and in the chat's model
+  panel, says "Pick a tier: your plan has no Fusion Standard." A tier on the row that your account has off
+  is never sent: Standard goes in its place where it is on, else Fast, else no tier. Before your account
   was asked, the row's tier is sent as it is, and Default sends none.
 - Measured on 10 Dec 2026 (Copilot 1.0.122): `fusion` at Standard was not refused and ran on
   `mai-code-2-flash` for 1 premium request.
@@ -92,12 +93,11 @@ requests: none on your plan". A plan with no premium requests says "none", never
 
 Before a turn, KOLONİ checks whether the account has room:
 
-- A named model, `fusion` among them, is held back when either counter is used up: `fusion` at Standard
-  spent a premium request (10 Dec 2026).
-- An `auto` you type by hand runs while chat requests are left, even with premium requests used up: on
-  24 Nov 2026 `auto` ran with premium at 0 and chat requests left. It is held back when every counter is
-  used up, and on a plan with unlimited chat requests (no chat counter) once premium requests are used
-  up.
+- A named model is held back when either counter is used up.
+- `fusion`, and an `auto` you type by hand, run while chat requests are left, even with premium requests
+  used up: on 24 Nov 2026 `auto` ran with premium at 0 and chat requests left, and `fusion` at Standard is
+  `auto` at `balance` (10 Dec 2026). They are held back when every counter is used up, and on a plan with
+  unlimited chat requests (no chat counter) once premium requests are used up.
 - A plan with no premium requests at all (0 of 0) holds nothing back by itself: the models your account
   no longer lists are switched off instead (above).
 
@@ -106,5 +106,5 @@ Before a turn, KOLONİ checks whether the account has room:
 - Whether Copilot takes `fast` from KOLONİ as Fast, not as its own default. A run with it went well, but
   the tier it ran at was not read back.
 - `fusion` at High and Max: not run.
-- Which of the two counters `auto` spends on a plan with premium requests left.
+- Which of the two counters `auto` and `fusion` spend on a plan with premium requests left.
 - What a listed model carries: KOLONİ reads only its name.

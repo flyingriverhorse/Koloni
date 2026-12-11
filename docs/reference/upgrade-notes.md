@@ -42,26 +42,25 @@ in which the agent may make each such call once; **Leave** lets it be. A secret'
 another's data and any change outside stay cards
 ([A read outside the project](../use/permissions.md#a-read-outside-the-project)).
 
-| Migration | What it does to your data |
-|---|---|
-| 0214 | Reads outside the project keep why one was not read at Full auto, and your Leave or Allow on it, for **Not done this turn**. Going back drops both: those reads leave the list. |
-| 0213 | **When the judge finds a command risky** defaults to **Refuse and go on**: the column's default, and the app's row where the database has no chat yet (a new install - its row cannot otherwise be told from one you upgrade). A KOLONİ with a chat keeps its row as it is. Going back puts the column's default back to Ask me and leaves the row. |
-
-#### 0.1.13: Copilot's auto row becomes fusion
-
-A Copilot on your GitHub account offers one routed row, `fusion`: Fusion Standard is Auto's `balance`
-(measured on 10 Dec 2026), and Copilot's own picker shows no "auto"
-([One routed row](../models/copilot.md#one-routed-row-fusion)). At its first start KOLONİ carries your rows
-over:
-
-| Migration | What it does to your data |
-|---|---|
-| 0213 | On each Copilot provider on your GitHub account (none on a model server of your own), the `auto` row is renamed `fusion` and keeps its place, tier, **Agents may use**, on / off, note, context and tier order. Its routing is mapped: Balance, Efficiency and Intelligence to **Standard** (Fusion has no tier like the other two), Fast to **Fast**, Default stays Default. Where the provider has a `fusion` row already, that row wins and the `auto` row is dropped, with all it held (its tier, Agents may use, on / off, note and routing could differ). The provider's Default, and every chat, discussion member, role (its own model and its **Try first** list), the Judge model, the new chat's model, a knowledge's model and a recipe's candidates' models that named `auto` on it name `fusion`. Past agents, turns and usage keep `auto` as they were written. A recipe in a project's own folder (`.koloni/recipes/`) is a file: one that names `auto` there is refused as it runs, as any model not in the list is, until you pick `fusion` in it. Going back keeps the `fusion` rows, but takes **Fast** off them (the older version refuses it there): they run at Standard. |
+**Copilot's `auto` row becomes `fusion`.** A Copilot on your GitHub account offers one routed row, `fusion`:
+Fusion Standard is Auto's `balance` (measured on 10 Dec 2026), and Copilot's own picker shows no "auto"
+([One routed row](../models/copilot.md#one-routed-row-fusion)). Your `auto` row is carried over (0215, below).
+On an account with no Fusion tier on, `fusion` stays on where `auto` was offered: it runs at Copilot's hidden
+**Fast**, the tier `auto` reached there. Like `auto`, it runs while chat requests are left with premium
+requests used up.
 
 **Codex and Claude Code list their own models.** On the Models page their rows say whether each is usable now,
 an alias says the model it runs today (`opus → claude-opus-5-5`), and a row with no note of yours takes its CLI's
 own description as its note for agents. Nothing of yours changes; see
 [Your providers](../models/providers.md#codex-and-claude-codes-own-lists).
+
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+
+| Migration | What it does to your data |
+|---|---|
+| 0213 | **When the judge finds a command risky** defaults to **Refuse and go on**: the column's default, and the app's row where the database has no chat yet (a new install - its row cannot otherwise be told from one you upgrade). A KOLONİ with a chat keeps its row as it is. Going back puts the column's default back to Ask me and leaves the row. |
+| 0214 | Reads outside the project keep why one was not read at Full auto, and your Leave or Allow on it, for **Not done this turn**. Going back drops both: those reads leave the list. |
+| 0215 | On each Copilot provider on your GitHub account (none on a model server of your own), the `auto` row is renamed `fusion` and keeps its place, tier, **Agents may use**, on / off, note, context and tier order. Its routing is mapped: Balance, Efficiency and Intelligence to **Standard** (Fusion has no tier like the other two), Fast to **Fast**, Default stays Default. Where the provider has a `fusion` row already, that row wins and the `auto` row is dropped, with all it held (its tier, Agents may use, on / off, note and routing could differ). The provider's Default, and every chat, discussion member, role (its own model and its **Try first** list), the Judge model, the new chat's model, a knowledge's model and a recipe's candidates' models that named `auto` on it name `fusion`. Past agents, turns and usage keep `auto` as they were written; an agent that ran on `auto` and is continued runs on `fusion`. A recipe in a project's own folder (`.koloni/recipes/`) is a file: one that names `auto` there is refused as it runs, as any model not in the list is, until you pick `fusion` in it. Going back keeps the `fusion` rows, but takes **Fast** off them (the older version refuses it there): they run at Standard. |
 
 ### 0.1.12
 

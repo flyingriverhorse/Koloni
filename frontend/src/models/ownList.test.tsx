@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Availability, Provider } from '../api/types'
@@ -72,7 +72,10 @@ function open() {
 
 test('an alias shows the model it runs today, and its CLI’s description is its note where you wrote none', async () => {
   open()
-  expect(await screen.findByText('→ claude-opus-5-5')).toBeInTheDocument()
+  // (a screen reader hears what the arrow means)
+  const runs = await screen.findByTitle("What opus runs today, as Claude Code's own list says: claude-opus-5-5")
+  expect(runs).toHaveTextContent('→ runs today claude-opus-5-5')
+  expect(within(runs).getByText('runs today')).toHaveClass('visually-hidden')
   await userEvent.click(screen.getByRole('button', { name: 'What is known of opus' }))
   const note = screen.getByLabelText('Note of opus')
   expect(note).toHaveValue('')
@@ -97,7 +100,7 @@ test('what its CLI keeps out of its own picker is folded, and added by its name'
 
 test('Check reads the CLI’s own list again', async () => {
   const h = open()
-  await screen.findByText('→ claude-opus-5-5')
+  await screen.findByTitle(/What opus runs today/)
   expect(h.onAvailability).toHaveBeenCalledWith('c1')
   await userEvent.click(screen.getByRole('button', { name: 'Check' }))
   expect(h.onAvailability).toHaveBeenLastCalledWith('c1', false, true)

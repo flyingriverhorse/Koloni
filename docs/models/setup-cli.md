@@ -210,7 +210,8 @@ the whole chat.
   each turn on several models and keep one, and cost more - or **Fast**, Copilot's hidden Auto tier, sent
   as `--model auto --auto-tier fast` as before. Once your account was asked, only the tiers it offers can
   be chosen, by Copilot's own names ([Copilot on your GitHub account](copilot.md#routing)). **Default**
-  sends **Standard** where your account has it on, else none; a tier your account has off is never sent.
+  sends **Standard** where your account has it on, else **Fast** where that is on, else none; a tier your
+  account has off is never sent.
   It is saved on the model's row, so every chat and agent on that provider and model uses it; for two chats
   to differ, add a second Copilot provider. Run live on 1.0.114: Copilot keeps the tier and says the model
   it picked and why. On a plan without a tier Copilot refuses the turn, and KOLONİ says to pick another

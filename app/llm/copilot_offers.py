@@ -16,7 +16,7 @@ account listed ~14 models: the list follows the plan, and is read again
 autoTier=balance, named the model `auto`, ran on mai-code-2-flash, 1 premium request each. So
 since 0.1.13 the account offers one routed row, `fusion` (`offered_names`), whose routings are its
 Fusion tiers and Auto's hidden Fast tier (`fusion_routings`); an `auto` row was carried over to it
-(migration 0213). An `auto` typed by hand still counts by Auto's tiers.
+(migration 0215). An `auto` typed by hand still counts by Auto's tiers.
 
 A row of a Copilot provider that its account does not offer is switched off, with why, as a
 model Copilot refused is (`app.agent.AgentRunner._refused`). One KOLONİ switched off is
@@ -103,13 +103,14 @@ def _routing(tier: dict) -> str | None:
 
 
 def _of(name: str, tier: dict) -> bool:
-    """Whether a tier is one of `name`'s: auto's by its type; fusion's by the routing its Fusion
-    takes for it, one KOLONİ can send (`ROUTINGS`) - whatever its type: Standard is an auto tier,
-    `balance`, whose `fusionTier` is standard (the owner ran Fusion Standard on such an account,
-    10 Dec 2026). A fusion tier with no such routing counts for nothing, as the page offers none
-    (frontend/src/models/routing.ts `routingChoices`). Auto's Fast is a routing of fusion's row
-    (`fusion_routings`), not a tier that offers fusion by itself."""
-    return tier["type"] == AUTO if name == AUTO else tier["fusion"] in ROUTINGS[FUSION]
+    """Whether a tier is one of `name`'s: auto's by its type; fusion's by the routing fusion's row
+    takes for it (`_routing`), one KOLONİ can send (`ROUTINGS`) - whatever its type: Standard is an
+    auto tier, `balance`, whose `fusionTier` is standard (the owner ran Fusion Standard on such an
+    account, 10 Dec 2026), and Auto's Fast is fusion's Fast (`fusion_routings`), so an account with
+    Fast on and no Fusion tier on still offers fusion, as it offered auto. A fusion tier with no
+    such routing counts for nothing, as the page offers none (frontend/src/models/routing.ts
+    `routingChoices`)."""
+    return tier["type"] == AUTO if name == AUTO else _routing(tier) in ROUTINGS[FUSION]
 
 
 def offered(name: str, offers: dict) -> bool | None:
@@ -132,12 +133,12 @@ def fusion_routings(offers: dict) -> set[str]:
 def fusion_routing(stored: str | None, offers: dict | None) -> str | None:
     """The routing fusion is started at: its row's, where the account has it on; else Standard
     where it has that on (the owner, 10 Dec 2026: Standard is the default - never a dearer tier
-    started unasked); else none, Copilot's own. Where the account's tiers are not known, the
-    row's, as before."""
+    started unasked); else Fast where that is on (an account with no Fusion tier on); else none,
+    Copilot's own. Where the account's tiers are not known, the row's, as before."""
     if not (offers and offers["tiers"]):
         return stored
     on = fusion_routings(offers)
-    return stored if stored in on else "standard" if "standard" in on else None
+    return stored if stored in on else next((r for r in ("standard", FAST) if r in on), None)
 
 
 def offered_names(offers: dict) -> list[str]:

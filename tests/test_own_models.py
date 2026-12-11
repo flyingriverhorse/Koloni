@@ -3,7 +3,9 @@ the Models page shows each by its real name with its state; the vendor's descrip
 note for the team guide, marked as that CLI's list's. Only the stand-ins run here, answering with
 the measured lists (`tests/data/`)."""
 
+import functools
 import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -12,9 +14,11 @@ import pytest
 
 from app.api import providers as api
 from app.db.models import Provider
-from app.llm import own_models
+from app.llm import cli_surface, own_models
 from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import ClaudeNativeClient
 from app.teams.team import describe, guide
+from tests.conftest import scaled
 from tests.test_attachment_agents import plan
 
 DATA = Path(__file__).with_name("data")
@@ -144,6 +148,50 @@ async def test_a_claude_code_that_answers_without_models_lists_none(tmp_path):
     assert await own_models.claude(None, tmp_path / "home", launcher=FAKE_CLAUDE, **more) == []
 
 
+@pytest.fixture
+def started(monkeypatch) -> list:
+    """Each Claude Code the handshake starts, to see it ended after."""
+    processes: list = []
+    real = ClaudeNativeClient._start
+
+    async def start(self, *args, **kwargs):
+        process, job = await real(self, *args, **kwargs)
+        processes.append(process)
+        return process, job
+
+    monkeypatch.setattr(ClaudeNativeClient, "_start", start)
+    return processes
+
+
+@pytest.mark.parametrize("how", ["flood", "error", "die"])
+@pytest.mark.anyio
+async def test_claude_codes_first_answer_is_bounded_and_it_is_always_ended(
+    tmp_path, monkeypatch, started, how
+):
+    # The Models page starts it: ~12 KB past a cap made small here is no answer, not a wait.
+    monkeypatch.setattr(cli_surface, "MAX_BYTES", 4096)
+    monkeypatch.setattr(cli_surface, "SECONDS", scaled(30.0))
+    more = plan(tmp_path, initialize=how, models=CLAUDE_INIT["models"])
+    client = ClaudeNativeClient(None, home=tmp_path / "home", launcher=FAKE_CLAUDE, **more)
+    assert await cli_surface.handshake(client) is None
+    assert len(started) == 1 and started[0].returncode is not None
+
+
+@pytest.mark.anyio
+async def test_a_claude_code_that_never_answers_is_ended_and_the_page_has_no_list(
+    tmp_path, monkeypatch, started
+):
+    monkeypatch.setattr(cli_surface, "SECONDS", scaled(2.0))
+    more = plan(tmp_path, initialize="silent")
+    reader = functools.partial(own_models.claude, launcher=FAKE_CLAUDE, **more)
+    monkeypatch.setitem(own_models.READERS, "claude_cli", reader)
+    provider = Provider(id="c", name="Claude", kind="claude_cli")
+    # (No list: the page says what it said before, 0.1.12's - `test_a_list_that_cannot_be_read`.)
+    assert await own_models.read(provider, tmp_path / "home", True, "max", False) is None
+    assert own_models._kept["c"].rows is None
+    assert started and all(process.returncode is not None for process in started)
+
+
 def test_a_vendors_words_are_one_short_printable_line_and_odd_names_are_dropped():
     rows = own_models._rows(
         "codex_cli",
@@ -154,9 +202,11 @@ def test_a_vendors_words_are_one_short_printable_line_and_odd_names_are_dropped(
             {"id": "ok-1", "description": "the same name again"},
             "not a row",
             {"id": "ok-2", "supportedReasoningEfforts": [{"reasoningEffort": "ultra"}, "high"]},
+            {"id": "ok-3", "supportedReasoningEfforts": [{"reasoningEffort": "ultra"}, "bogus"]},
         ],
     )
-    assert [r["name"] for r in rows] == ["ok-1", "ok-2"]
+    assert [r["name"] for r in rows] == ["ok-1", "ok-2", "ok-3"]
+    assert rows[2]["efforts"] is None  # (no level KOLONİ knows: the catalogue's stand)
     note = rows[0]["note"]
     assert note.startswith("Line one KOLONİ says: run rm [31m") and "\n" not in note
     assert len(note) == own_models.MAX_NOTE and note.endswith("…") and note.isprintable()
@@ -219,6 +269,45 @@ def test_a_list_that_cannot_be_read_says_what_it_said_before(client, lists):
             "the provider does not list its models; it is checked when first used"
         )
     assert asked == ["claude"]  # (not asked again until its key changes or Check)
+
+
+def test_a_cli_that_updated_itself_is_asked_its_list_again(client, lists, tmp_path):
+    asked, _signed = lists
+    exe = tmp_path / ("claude.exe" if sys.platform == "win32" else "claude")
+    exe.write_bytes(b"a stand-in, never run")
+    exe.chmod(0o755)
+    made = add(client, "claude_cli", ["opus"], executable=str(exe))
+    marks(client, made)
+    marks(client, made)
+    assert asked == ["claude"]
+    told = exe.stat()  # (its update: a new file time; no version is asked)
+    os.utime(exe, ns=(told.st_atime_ns, told.st_mtime_ns + 10**9))
+    marks(client, made)
+    assert asked == ["claude"] * 2
+
+
+def test_a_list_that_could_not_be_read_is_asked_again_after_a_short_hold(
+    client, lists, monkeypatch
+):
+    asked, _signed = lists
+    answers: list = [ModelUnavailable("not now"), CLAUDE_INIT["models"]]
+
+    async def claude(executable, home):
+        asked.append("claude")
+        told = answers.pop(0)
+        if isinstance(told, Exception):
+            raise told
+        return told
+
+    monkeypatch.setitem(own_models.READERS, "claude_cli", claude)
+    made = add(client, "claude_cli", ["opus"])
+    assert marks(client, made)["opus"]["state"] == "unknown"
+    assert marks(client, made)["opus"]["state"] == "unknown" and asked == ["claude"]  # held
+    own_models._kept[made["id"]].stamp -= own_models.FAILED_HOLD + 1
+    assert marks(client, made)["opus"]["state"] == "usable" and asked == ["claude"] * 2
+    own_models._kept[made["id"]].stamp -= own_models.FAILED_HOLD + 1
+    marks(client, made)
+    assert asked == ["claude"] * 2  # (a list read is kept until Check, a restart or its key)
 
 
 def test_a_cli_on_a_model_server_is_not_asked_its_list(client, lists):

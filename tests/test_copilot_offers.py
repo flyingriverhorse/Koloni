@@ -219,6 +219,15 @@ def test_premium_used_up_holds_back_a_named_model_but_not_auto_while_chat_reques
     assert at_limit(of_copilot(told, READ_AT), "auto")
 
 
+def test_fusion_is_held_back_as_auto_is_not_as_a_named_model():
+    # (The owner, 11 Dec 2026: fusion at Standard is auto at balance; premium was at 0 while auto ran.)
+    told = json.loads(json.dumps(MEASURED_QUOTA))
+    told["quotaSnapshots"]["premium_interactions"] = counter(300, 300, 0)
+    assert not at_limit(of_copilot(told, READ_AT), "fusion")
+    told["quotaSnapshots"]["chat"] = counter(200, 200, 0)
+    assert at_limit(of_copilot(told, READ_AT), "fusion")
+
+
 # --- asked of Copilot itself: one start, both answers -------------------------------------------
 
 
@@ -298,7 +307,7 @@ def test_the_account_is_asked_at_most_once_in_ten_minutes_and_its_rows_follow_it
     )
     rows = [
         {"name": "gpt-6-luna", "tier": "balanced"},
-        {"name": "auto", "tier": "fast", "routing": "fast"},
+        {"name": "auto", "tier": "fast"},
         {"name": "fusion", "routing": "high"},
     ]
     made = client.post(
@@ -314,7 +323,7 @@ def test_the_account_is_asked_at_most_once_in_ten_minutes_and_its_rows_follow_it
         ("auto", None, None),
         ("fusion", None, None),
     ]
-    assert shown["models"][1]["routing"] == "fast"
+    assert shown["models"][2]["routing"] == "high"
     # Opened again at once: nothing is asked; the plan meter has both counters.
     assert offers_of_api(client, made["id"])["offers"] == OFFERS and len(asked) == 1
     limits = client.get(f"/api/providers/{made['id']}/limits").json()
@@ -410,14 +419,31 @@ PLAIN_BALANCE = {k: v for k, v in STANDARD.items() if k != "fusionTier"}  # (no 
 
 
 def test_fusion_goes_off_with_the_truth_only_where_no_tier_with_a_fusion_routing_is_on():
-    none_at_all = tiers(PLAIN_BALANCE, FAST)
+    fast_off = {**FAST, **OFF}
+    none_at_all = tiers(PLAIN_BALANCE, fast_off)
     assert (offered("fusion", none_at_all), fusion_routing(None, none_at_all)) == (False, None)
     assert switched([{"name": "fusion"}], none_at_all, False) == [
         {"name": "fusion", "enabled": False, "off_why": NOT_LISTED}
     ]
     # High and Max listed, both off, and Standard with no Fusion routing: Copilot's own words.
-    (row,) = switched([{"name": "fusion"}], tiers(PLAIN_BALANCE, HIGH, MAX, FAST), False)
+    (row,) = switched([{"name": "fusion"}], tiers(PLAIN_BALANCE, HIGH, MAX, fast_off), False)
     assert (row["enabled"], row["off_why"]) == (False, f"Copilot says: {NOT_ON_PLAN}")
+
+
+def test_an_account_with_fast_on_and_no_fusion_tier_offers_fusion_at_fast(settings_env):
+    # (The review's H1: auto was offered on such an account, so its migrated row stays on.)
+    told = tiers(PLAIN_BALANCE, HIGH, MAX, FAST)
+    assert offered("auto", told) is True
+    assert (offered("fusion", told), offered_names(told)) == (True, ["fusion"])
+    assert (fusion_routing(None, told), fusion_routing("high", told)) == ("fast", "fast")
+    migrated = {"name": "fusion", "routing": "standard"}  # (0215 maps auto's balance to Standard)
+    assert switched([migrated], told, False) == [migrated]
+    provider = Provider(id="g", name="Copilot", kind="copilot_cli", mode="session")
+    provider.models, provider.offers = [migrated], told
+    provider.updated_at = datetime(2026, 12, 11, tzinfo=UTC)
+    client = Providers(load_settings(settings_env)).client(provider, "fusion")
+    assert isinstance(client, CopilotSessionClient)
+    assert client._account_arguments()[-4:] == ["--model", "auto", "--auto-tier", "fast"]
 
 
 def test_a_fusion_tier_with_no_routing_koloni_can_send_counts_for_nothing():
@@ -646,7 +672,7 @@ def test_opening_the_model_panel_or_the_models_page_asks_no_account(client, monk
         return True
 
     monkeypatch.setattr(app.llm.limits, "copilot_signed_in", signed_in)
-    rows = [{"name": "gpt-6-luna"}, {"name": "auto", "routing": "fast"}]
+    rows = [{"name": "gpt-6-luna"}, {"name": "fusion", "routing": "fast"}]
     made = client.post(
         "/api/providers",
         headers=ORIGIN,
@@ -656,7 +682,7 @@ def test_opening_the_model_panel_or_the_models_page_asks_no_account(client, monk
     for path in (
         "/api/providers",
         f"/api/providers/{pid}/models",
-        f"/api/providers/{pid}/model-facts?model=auto",
+        f"/api/providers/{pid}/model-facts?model=fusion",
         f"/api/providers/{pid}/availability?free=true",
     ):
         assert client.get(path, headers=ORIGIN).status_code == 200, path
