@@ -499,6 +499,9 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
         copies.remove(runtime, "waits")
 
 
+TICK = 0.016  # (one tick of Windows' clock, ~15.6 ms)
+
+
 def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_took(tmp_path):
     # (review of k-onceki-017: a run that had the app-wide slot waited for its copy's window with
     # no bound - every other run of KOLONİ's stood behind a look's long command; and its window was
@@ -545,12 +548,13 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
         await held.acquire()
         with pytest.raises(ToolError, match=SLOT_BUSY):
             await runner._window_open(copy, busy, 0.2, [])
-        assert busy["other"] >= 0.2, busy
+        # (a lower bound one clock tick short: Windows' clock ticks ~15 ms - 0.188 seen on CI)
+        assert busy["other"] >= 0.2 - TICK, busy
         asyncio.get_running_loop().call_later(0.3, held.release)
         look = {"other": 1.0}  # (its wait for the machine before)
         await runner._window_open(copy, look, scaled(5), [])
-        # (0.3 s of it, as a timer measures it: Windows' clock ticks in ~15 ms)
-        assert 0.25 <= look["other"] - 1.0 < scaled(5), look
+        # (0.3 s of it, as a timer measures it: Windows' clock ticks in ~15 ms - one tick of room)
+        assert 0.25 - TICK <= look["other"] - 1.0 < scaled(5), look
         await runner._window_close(copy, look)
 
     try:
