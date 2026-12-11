@@ -8,7 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
-- **Models**: Codex and Claude Code list their own models, with no model turn: each of their rows says whether it is usable now, an alias says the model it runs today (`opus → claude-opus-5-5`), and the models the CLI keeps out of its own picker are under a collapsed **More in …** to add by name. **Check** reads the list again, as does an update of the CLI; a list that could not be read is asked for again after five minutes ([docs](models/providers.md#codex-and-claude-codes-own-lists)).
+- **Models**: Codex and Claude Code list their own models, with no model turn: each of their rows says whether it is usable now, an alias says the model it runs today (`opus → claude-opus-5-5`), and the models the CLI keeps out of its own picker are under a collapsed **More in …** to add by name. **Check** reads the list again, as does a change of the CLI's file (an update); a list that could not be read is asked for again after five minutes ([docs](models/providers.md#codex-and-claude-codes-own-lists)).
 - **Models**: a Codex or Claude Code row with no note of yours takes the CLI's own description as its note for agents, said in the team guide as that CLI's list's words (after your own note, before the catalogue's); its **Thinking** levels come from the CLI's own list where it gives them ([docs](models/providers.md#codex-and-claude-codes-own-lists)).
 
 ### Changed

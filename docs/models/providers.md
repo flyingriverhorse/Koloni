@@ -112,7 +112,8 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
   **More in …** below the list: press one to add it. **Fill from the catalogue** proposes only what the
   CLI's own picker shows.
 - The list is read only while the CLI says it is signed in, and kept until you press **Check**, sign in
-  again, change its plan or command, or the CLI updates itself (its file changes). A CLI that is not
+  again, change its plan or command, or the CLI's file changes (an update of one installed through a
+  `.cmd` file may leave that file as it was: press **Check**). A CLI that is not
   installed, not signed in, too old to answer, or that answers something else shows what it showed
   before: "Not known if usable: the provider does not list its models; it is checked when first used";
   it is asked again five minutes on. Claude Code gets 30 seconds to answer, Codex 40.
