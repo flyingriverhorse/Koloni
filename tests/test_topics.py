@@ -642,7 +642,7 @@ def size_of(request):
 def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     make_client, wait_run, project_dir, settings_env, monkeypatch
 ):
-    from app.agent import ASK_NOT_REPORT, THIN_TASK, TRUST_RECORD
+    from app.agent import ASK_NOT_REPORT, TRUST_RECORD
     from app.agent.context_mixin import NO_CHANGE_TOLD
     from app.agent.words import NEAR_TESTS
     from app.executors.host import SHELL_WRITES
@@ -650,28 +650,22 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
 
     # (tight on purpose: the newest link just fits; grown with the prompts, B-109 - B-182's line and B-192's,
     # and twice B-321's 77 characters on a refusal, B-324's shell line, K-devir-1's report
-    # headings, K-brief-kalitesi's line on a thin task and K-kanit's on the record line (a Coder
-    # opens agents too), and S2's line to an agent that writes and runs code, to run the tests
-    # near its change: half of what the budget grows goes to
+    # headings, K-kanit's line on the record line (a Coder opens agents too), and S2's line to an
+    # agent that writes and runs code, to run the tests near its change: half of what the budget
+    # grows goes to
     # the shortened links, whose share is a part of it, `topics.share_of`; counted with Windows
     # PowerShell's shell line, whichever shell this machine has; L1's line on a writer that changed
     # nothing grows the prompt only: counted once)
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     budget = (
-        9300
+        # (368 of it slack the shortened links' share needs: once labelled as twice a thin-task
+        # line, which never reached this request)
+        9668
         + len(ASK_NOT_REPORT)
         + len(NO_CHANGE_TOLD)
         + 440
         + 2
-        * (
-            77
-            + len(SHELL_WRITES)
-            + len(REPORT_PROMPT)
-            + len(THIN_TASK)
-            + len(TRUST_RECORD)
-            + len(NEAR_TESTS)
-            + 2
-        )
+        * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(NEAR_TESTS) + 2)
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     filler = " lorem ipsum dolor sit amet" * 14

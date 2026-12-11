@@ -159,12 +159,6 @@ NOT_CHECKED = (
 
 # Said to the opener with the result of a spawn_agent where its role's skills were not all given.
 SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
-# Said to the opener with the result of a spawn_agent whose task reads thin (`thin_task`).
-THIN_TASK = (
-    "\n\nKOLONİ: the task you gave {name} is {why}; its report may miss what you meant - "
-    "next time say the goal, what done looks like, the files, what to leave alone, and "
-    "the report you want."
-)
 
 # Why a step's agent could not run on its provider, in its card's words - the failures
 # another provider helps with.
@@ -316,30 +310,6 @@ def _said_from_here(text: str, folders: list[tuple[re.Pattern, str]]) -> str:
         text = _relative(text, found, word if named else "./")
         named = named or here
     return text
-
-
-# What a thin task is judged by - a path (a slash in it) or a file name with
-# an extension; a word that says what to report or how to check.
-# shortcut: thresholds by eye - 200 characters, these English words - until live tasks show
-# better ones; a count of thin tasks per role could go on `app.teams.record`'s rows when wanted.
-THIN_CHARS = 200
-_NAMES_A_FILE = re.compile(r"[\w.~-]*[\\/][\w.\\/-]*|\b[\w-]+\.[a-z]{1,5}\b", re.IGNORECASE)
-_SAYS_A_CHECK = re.compile(
-    r"\b(?:report|check|test|verif|confirm|answer|tell|return)", re.IGNORECASE
-)
-
-
-def thin_task(task: str, names_part: bool = False) -> str | None:
-    """Why a spawn_agent task reads thin, said to its opener with the result (`THIN_TASK`):
-    shorter than `THIN_CHARS`, or naming no file nor part (`names_part`: the map's) and saying
-    nothing of a report or a check. None: it does not."""
-    short = f"short ({len(task)} characters)" if len(task) < THIN_CHARS else ""
-    bare = (
-        ""
-        if names_part or _NAMES_A_FILE.search(task) or _SAYS_A_CHECK.search(task)
-        else ("names no file or check")
-    )
-    return " and ".join(one for one in (short, bare) if one) or None
 
 
 # Above the findings a new agent is handed (`findings_from`), under the task it was given.
@@ -1480,9 +1450,6 @@ class SpawnMixin:
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut = False, None, None
         with self._factory() as session:
-            # (KOLONİ's own call by its provider id - a model's never starts so: `_run_tools`)
-            own = session.get(ToolCall, call_id)
-            kolonis = own is not None and own.provider_call_id.startswith("koloni_")
             role = find_agent_role(session, " ".join(wanted.split())) or self._team_lead(
                 session, ctx, wanted
             )
@@ -1660,14 +1627,6 @@ class SpawnMixin:
         # Opened without folder for a task that names a part (once: a whole copy's root
         # install): said with its report - the opener chooses the part, not KOLONİ.
         skipped = project_map.named(self._map_now(ctx), task, part) if folder is None else None
-        # Judged on the opener's own words, before what KOLONİ adds under them
-        # - not a task of KOLONİ's (a lead or a group opened beside, `koloni_`), a recipe's or a
-        # team's; said with the result, never refused.
-        thin = (
-            None
-            if kolonis or in_recipe or way or members
-            else (thin_task(task, names_part=folder is not None or skipped is not None))
-        )
         if source is not None:
             handed, task = self._findings_handed(ctx, source, role, task)
         task = await self._recipe_task(ctx, role, task, way, members, order)
@@ -1749,7 +1708,6 @@ class SpawnMixin:
             takes=takes,
             effort=effort,
             skipped=skipped,
-            thin=thin,
         )
         return status, result if status == "denied" else result + unmoved
 
@@ -1919,7 +1877,6 @@ class SpawnMixin:
         takes: tuple[str, ...] | None,
         effort: str | None,
         skipped: str | None,
-        thin: str | None,
     ) -> str:
         """`_spawn_one`'s words under the sub-agent's result: `unmoved`, with what more is
         said there."""
@@ -1949,8 +1906,6 @@ class SpawnMixin:
                 given=", ".join(held.get("given") or []) or "none",
                 left=", ".join(f"{name} ({why})" for name, why in held["left_out"].items()),
             )
-        if thin and status == "succeeded":  # (a failure's why is the whole of its result)
-            unmoved = THIN_TASK.format(name=child.name, why=thin) + unmoved
         return unmoved
 
     def _offer_notes(self: "AgentRunner", ctx: Ctx) -> None:
