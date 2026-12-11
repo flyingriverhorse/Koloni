@@ -316,8 +316,13 @@ def start_app(label: str, tree: Path, root: Path, model: int, seconds: float, ru
             "KOLONI_MCP_HOME": str(root / "mcp-home"),
             "KOLONI_LOCAL_SERVER": str(root / "no-llama-server"),
             "KOLONI_NVIDIA_SMI": str(root / "no-nvidia-smi"),
+            # (0.1.14: the project it adds is made a git repository - by git reading no setting of
+            # this machine's.)
+            "GIT_CONFIG_GLOBAL": str(root / "gitconfig"),
+            "GIT_CONFIG_NOSYSTEM": "1",
         }
     )
+    (root / "gitconfig").touch()
     began = time.monotonic()
     log = root / f"{label}-app.log"
     proc = spawn([sys.executable, "-m", "app.main"], tree, env, log)
@@ -715,7 +720,10 @@ def remove(root: Path) -> str:
     moment late) - or where it stays."""
     for attempt in (1, 2):
         try:
-            shutil.rmtree(root)
+            # (git keeps its objects read-only: on Windows one is deleted once it is made writable.)
+            shutil.rmtree(
+                root, onexc=lambda delete, path, _error: (os.chmod(path, 0o700), delete(path))
+            )
             return ""
         except OSError as error:
             if attempt == 2:
