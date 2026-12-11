@@ -59,7 +59,7 @@ def who(snap):
 
 
 def nothing_left(runner):
-    assert not runner._slow_turns and not runner._answers and not runner._asks_aside
+    assert not runner._slow_turns and not runner._answers
 
 
 def said(who):

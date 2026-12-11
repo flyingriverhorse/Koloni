@@ -1904,24 +1904,30 @@ test('what KOLONİ told the lead the same, several times in a row, is one line w
   expect(screen.getAllByText('Same words.')).toHaveLength(2)
 })
 
-test('a card that the Orchestrator’s model is slow, stored before 0.1.14 and closed by the restart, is not shown', () => {
+test('a card that the Orchestrator’s model is slow, stored before 0.1.14, is not shown however it ended', () => {
   const said = 'Codex · gpt-6-astra has not answered for 5 min. Keep waiting, or stop this turn and pick another model?'
   const asked = question('q', 'r', {
     tool_call_id: null,
     leave: true,
     question: said,
     options: ['Keep waiting', 'Stop and pick another model'],
-    status: 'interrupted',
   })
   const state = convState({
     runs: [run('r', 'interrupted')],
     agents: [agent('r', 'interrupted')],
     messages: [userMessage('r', 'do it')],
-    questions: [asked],
   })
-  render(<MessageList {...handlers} state={state} />)
-  expect(screen.queryByText(said)).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Stop and pick another model' })).not.toBeInTheDocument()
+  // (Answered, closed as its model spoke or the turn ended, or cut short by the restart that brought 0.1.14.)
+  for (const over of [
+    { status: 'answered' as const, answer: 'Keep waiting' },
+    { status: 'cancelled' as const },
+    { status: 'interrupted' as const },
+  ]) {
+    const { unmount } = render(<MessageList {...handlers} state={{ ...state, questions: [{ ...asked, ...over }] }} />)
+    expect(screen.queryByText(said)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop and pick another model' })).not.toBeInTheDocument()
+    unmount()
+  }
 })
 
 test('a Lead turn is one card named after the Lead (the Orchestrator, as the screen calls it) and its time, holding its step, its call and its answer', () => {
