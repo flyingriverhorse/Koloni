@@ -49,9 +49,11 @@ should work in. To only talk, without files or commands, choose **No folder · a
 
 A folder that is not a git repository yet is made one as you open it: KOLONİ runs `git init` and
 commits its files as the first commit, by its own name and with no hook - so that each agent can work on
-a branch of its own. Secrets, links, KOLONİ's own `.koloni/`, files over 50 MB and, with no
-`.gitignore`, dependency and build folders are left untracked; the Project page's **Tests and git**
-says what was committed and what was left out ([Source Control](../use/source-control.md)).
+a branch of its own. Secrets (by name, by what KOLONİ knows, or shaped like a key or a token), links,
+KOLONİ's own `.koloni/`, files over 50 MB and, with no `.gitignore`, dependency and build folders are left
+untracked. A line at the top of the page says what was committed and what was left out - or why nothing
+was - and the Project page's **Tests and git** keeps saying it. The commit stays on this machine: nothing
+is pushed ([Source Control](../use/source-control.md)).
 
 ## 4. Write your first message
 

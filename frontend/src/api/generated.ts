@@ -3354,16 +3354,18 @@ export interface paths {
         /**
          * Git Start Offered
          * @description For the Project page: whether “Make this a git repository” is offered - the folder is in
-         *     no repository, or is one with no commit - or why it cannot be (null where it is not wanted:
-         *     a repository with a commit, a folder inside a bigger one).
+         *     no repository, or is one with no commit and nothing staged - or why it cannot be (null where it
+         *     is not wanted: a repository with a commit, a folder inside a bigger one).
          */
         get: operations["git_start_offered_api_projects__project_id__git_start_get"];
         put?: never;
         /**
          * Make Git Start
          * @description “Make this a git repository”: what adding a project does now, for one added before 0.1.14
-         *     or whose first commit failed - the user's click, from the app's own page. 409 while work of
-         *     the project's agents is under way (a turn, a Take in that waits, a kept copy).
+         *     or whose first commit failed - the user's click, from the app's own page. 409 while a turn of
+         *     the project runs - its agents may be writing in the folder -, or another click makes it. A
+         *     finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and
+         *     the first commit takes only the folder's own files into a new repository.
          */
         post: operations["make_git_start_api_projects__project_id__git_start_post"];
         delete?: never;

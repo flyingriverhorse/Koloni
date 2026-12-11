@@ -124,14 +124,19 @@ export function useTestsAndGit(project: Project) {
 function GitStart({ project }: { project: Project }) {
   const [said, setSaid] = useState(project.git_start ?? null)
   const [offered, setOffered] = useState(false)
+  // Why no first commit is made here, where one is not (something staged, a place KOLONİ does not open).
+  const [whyNot, setWhyNot] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // (Asked again after each click: a first commit that failed is offered once more.)
   const [asked, setAsked] = useState(0)
   const at = `/projects/${project.id}/git-start`
   useEffect(() => {
-    api.get<{ offered: boolean }>(at).then(
-      read => setOffered(read.offered === true),
+    api.get<{ offered: boolean; why_not: string | null }>(at).then(
+      read => {
+        setOffered(read.offered === true)
+        setWhyNot(read.why_not ?? null)
+      },
       () => setOffered(false),
     )
   }, [at, asked])
@@ -150,10 +155,11 @@ function GitStart({ project }: { project: Project }) {
       setBusy(false)
     }
   }
-  if (!said && !offered) return null
+  if (!said && !offered && !whyNot) return null
   return (
     <section aria-label="Git repository" className="field">
       {said && <p className="choice-note">{said}</p>}
+      {whyNot && !said && <p className="choice-note">No first commit is made here: {whyNot}.</p>}
       {offered && (
         <>
           <button type="button" className="btn btn-small" disabled={busy} onClick={make}>

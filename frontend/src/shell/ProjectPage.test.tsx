@@ -630,3 +630,12 @@ test('what KOLONİ said when the project was added stays on the page; a reposito
   expect(group).toHaveTextContent(said)
   expect(within(group).queryByRole('button')).toBeNull()
 })
+
+test('where no first commit is made, the page says why and offers no button', async () => {
+  const why = 'this repository has changes staged and no commit yet: make its first commit yourself'
+  server(path => (path.endsWith('/git-start') ? { offered: false, why_not: why } : undefined))
+  render(<ProjectPage {...base} onSave={vi.fn()} />)
+  const group = await screen.findByRole('region', { name: 'Git repository' })
+  expect(group).toHaveTextContent(`No first commit is made here: ${why}.`)
+  expect(within(group).queryByRole('button')).toBeNull()
+})

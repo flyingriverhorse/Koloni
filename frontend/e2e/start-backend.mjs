@@ -179,6 +179,9 @@ if (process.platform === 'win32') writeFileSync(FAKE_LLAMA, `@"${python}" "${fak
 else writeFileSync(FAKE_LLAMA, `#!/bin/sh\nexec "${python}" "${fakeLlama}" "$@"\n`, { mode: 0o755 })
 const llamaArgs = ['-m', path.join('models', 'e2e-model.gguf'), '--port', String(LLAMA_PORT), '-c', '8192', '--jinja']
 writeFileSync(path.join(E2E_ROOT, 'local-server.json'), JSON.stringify({ executable: FAKE_LLAMA, args: llamaArgs }))
+// 0.1.14: the backend's own git reads no setting of this machine's - a folder a spec opens is made a git repository
+// (its first commit by KOLONİ): an empty global config of the run's own, and no system one.
+writeFileSync(path.join(E2E_ROOT, 'gitconfig'), '')
 
 const PATH_KEY = Object.keys(process.env).find(name => name.toUpperCase() === 'PATH') ?? 'PATH'
 const server = spawn(python, ['-m', 'app.main'], {
@@ -190,6 +193,8 @@ const server = spawn(python, ['-m', 'app.main'], {
     // The venv's Python first on PATH: a spec's own `python check.py` runs it, not whatever the shell found first
     // (Windows' Store stand-in exits 9009).
     [PATH_KEY]: path.dirname(python) + path.delimiter + (process.env[PATH_KEY] ?? ''),
+    GIT_CONFIG_GLOBAL: path.join(E2E_ROOT, 'gitconfig'),
+    GIT_CONFIG_NOSYSTEM: '1',
     KOLONI_PORT: String(APP_PORT),
     KOLONI_RUNTIME_ROOT: E2E_ROOT,
     // Never this machine's llama-server or graphics card: the stand-in, and no nvidia-smi ("–").

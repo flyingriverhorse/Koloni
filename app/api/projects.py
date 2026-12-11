@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import announce, branch_held
+from app.agent.ctx import TERMINAL
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
 from app.checked import test_found
@@ -130,30 +131,46 @@ def create_project(
     return project
 
 
-# What the project's git_start says where its first commit was not made.
-NOT_MADE = (
-    "KOLONİ did not make this folder a git repository: {why}. Its agents work in copies of it "
-    "until it is one; “Make this a git repository” tries again."
-)
+# What the project's git_start says where its first commit was not made - and, where the button can
+# make it now, that it does (`first_wanted`, asked again after the failure).
+NOT_MADE = "KOLONİ made no first commit in this folder: {why}."
+TRY_AGAIN = " Its agents work in copies of it until then; “Make this a git repository” tries again."
 
 
 def _first_commit(project: Project, request: Request) -> None:
     """Make the project's folder a git repository with its first commit, where it is in none (or
-    is one with no commit), and keep on it what was done or why not. Never raises."""
+    is one with no commit and nothing staged), and keep on it what was done or why not. 409 where
+    another click is making it already: what that one says is kept."""
     no_hooks = request.app.state.settings.runtime_root / "no-hooks"
+    root = Path(project.root_path)
     try:
-        said = git.first_commit(Path(project.root_path), no_hooks)
-    except (git.Refused, OSError, ValueError) as exc:
-        said = NOT_MADE.format(why=str(exc).rstrip("."))
+        said = git.first_commit(root, no_hooks)
+    except git.Refused as exc:
+        if str(exc) == git.FIRST_BUSY:
+            raise HTTPException(409, f"{project.name}: {exc}") from None
+        said = _not_made(root, exc)
+    except (
+        OSError,
+        ValueError,
+    ) as exc:  # (a folder that cannot be written, a name git cannot take)
+        said = _not_made(root, exc)
     if said is not None:
         project.git_start = said
+
+
+def _not_made(root: Path, exc: Exception) -> str:
+    try:
+        again = git.first_wanted(root)
+    except (git.Refused, OSError):
+        again = False
+    return NOT_MADE.format(why=str(exc).rstrip(".")) + (TRY_AGAIN if again else "")
 
 
 @router.get("/{project_id}/git-start", dependencies=[Depends(require_origin)])
 def git_start_offered(project_id: str, session: Session = Depends(get_session)) -> dict:
     """For the Project page: whether “Make this a git repository” is offered - the folder is in
-    no repository, or is one with no commit - or why it cannot be (null where it is not wanted:
-    a repository with a commit, a folder inside a bigger one)."""
+    no repository, or is one with no commit and nothing staged - or why it cannot be (null where it
+    is not wanted: a repository with a commit, a folder inside a bigger one)."""
     try:
         return {"offered": git.first_wanted(Path(_root(session, project_id))), "why_not": None}
     except git.Refused as exc:
@@ -165,11 +182,18 @@ def git_start_offered(project_id: str, session: Session = Depends(get_session)) 
 )
 def make_git_start(project_id: str, request: Request, session: Session = Depends(get_session)):
     """“Make this a git repository”: what adding a project does now, for one added before 0.1.14
-    or whose first commit failed - the user's click, from the app's own page. 409 while work of
-    the project's agents is under way (a turn, a Take in that waits, a kept copy)."""
+    or whose first commit failed - the user's click, from the app's own page. 409 while a turn of
+    the project runs - its agents may be writing in the folder -, or another click makes it. A
+    finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and
+    the first commit takes only the folder's own files into a new repository."""
     project = _project(session, project_id)
-    if held := branch_held(session, project.id):
-        raise HTTPException(409, held[1])
+    if session.scalar(
+        select(Run.id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(Conversation.project_id == project.id, Run.status.not_in(TERMINAL))
+        .limit(1)
+    ):
+        raise HTTPException(409, "a turn of the project is running — wait for it to end")
     _first_commit(project, request)
     session.commit()
     return project
