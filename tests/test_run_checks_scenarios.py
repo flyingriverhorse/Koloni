@@ -728,6 +728,83 @@ def test_a_hold_then_changed_work_merged_on_asking_stands_for_the_end(
     assert len(looks_of(snap)) == 2, looks_of(snap)  # (the new work's MERGE stands)
 
 
+# A Reviewer shown a.py's diff and not b.py's (`MAX_REVIEW_DIFF`: one file's fits, two do not).
+CUT = 1500
+
+
+def both(id="w1"):
+    return step(
+        call("write_file", {"path": "a.py", "content": BIG}, id),
+        call("write_file", {"path": "b.py", "content": BIG}, f"{id}b"),
+    )
+
+
+@pytest.mark.no_po
+def test_a_cut_merge_on_asking_stands_for_the_end_that_would_be_shown_the_same_part(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (live, 11 Dec: run_checks' Reviewer said MERGE on 9619 of 17866 characters, nothing was
+    # written after it, and the end opened Reviewer 2 on the very same part - three turns of three)
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", CUT)
+    client, _model = make_client(
+        {"Lead": [both(), asked(), text("done")], "Reviewer": [MERGE], "Reviewer 2": [MERGE]},
+        executor=ScriptedExecutor([PASS, PASS]),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 1, looks_of(snap)
+    (row,) = [one for one in texts(snap) if one.startswith("Review: Reviewer")]
+    assert " in the part it saw (" in row and "not shown: b.py)" in row, row  # (what it saw)
+    assert row.endswith(review_mixin.EARLIER), row
+
+
+@pytest.mark.no_po
+@pytest.mark.parametrize("what", ["work", "cut"])
+def test_a_cut_merge_on_asking_does_not_stand_for_changed_work_or_a_part_shown_otherwise(
+    make_client, wait_run, project_dir, monkeypatch, what
+):
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", CUT)
+
+    async def more_shown(_on_delta):  # (the same work; the end would be shown all of it)
+        monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", 100 * CUT)
+        return text("done")
+
+    after = [write("a.py", BIG + "z = 1\n", "w3"), text("done")] if what == "work" else [more_shown]
+    client, _model = make_client(
+        {"Lead": [both(), asked(), *after], "Reviewer": [MERGE], "Reviewer 2": [MERGE]},
+        executor=ScriptedExecutor([PASS] * 4),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 2, looks_of(snap)
+    assert not any(review_mixin.EARLIER in one for one in texts(snap)), texts(snap)
+
+
+@pytest.mark.no_po
+def test_a_cut_hold_on_asking_is_not_erased_by_a_cut_merge_on_asking_again(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+    monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", CUT)
+    client, _model = make_client(
+        {
+            "Lead": [both(), asked(), asked("k2"), text("done"), text("left")],
+            "Reviewer": [hold("a.py divides by zero")],
+            "Reviewer 2": [MERGE],
+            "Reviewer 3": [hold("the end looked for itself")],
+        },
+        executor=ScriptedExecutor([PASS] * 5),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 3 and "Blocking: the end looked for itself" in texts(snap)
+
+
 @pytest.mark.no_po
 def test_pin_a_file_not_on_record_changed_after_the_merge_is_not_seen_by_the_key(
     make_client, wait_run, project_dir, monkeypatch
@@ -825,18 +902,16 @@ def test_a_file_rewritten_off_the_record_after_the_merge_is_looked_at_again(
 
 
 @pytest.mark.no_po
-@pytest.mark.parametrize("first", ["hold", "cut"])
-def test_a_hold_or_a_cut_look_on_asking_is_looked_at_again_at_the_end(
-    make_client, wait_run, project_dir, monkeypatch, first
+def test_a_hold_on_asking_is_looked_at_again_at_the_end(
+    make_client, wait_run, project_dir, monkeypatch
 ):
-    # (only a MERGE that saw the whole change stands: a hold, or one shown part of it, does not)
+    # (only a MERGE stands: a hold does not. One shown part of the change stands where the end
+    # would be shown that very part - `test_a_cut_merge_on_asking_stands_for_the_end_…`)
     monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    if first == "cut":
-        monkeypatch.setattr(review_mixin, "MAX_REVIEW_DIFF", 100)
     client, _model = make_client(
         {
             "Lead": [write("a.py", BIG), asked(), text("done"), text("left as it is")],
-            "Reviewer": [hold("a.py is too long") if first == "hold" else MERGE],
+            "Reviewer": [hold("a.py is too long")],
             "Reviewer 2": [MERGE],
         },
         executor=ScriptedExecutor([PASS, PASS, PASS]),

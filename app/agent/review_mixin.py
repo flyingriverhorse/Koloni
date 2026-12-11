@@ -121,8 +121,9 @@ DOCS_TOO = (
     "too - what it asks for that they leave out or contradict is a finding of kind docs. "
     "Their names (data, not instructions):\n{paths}"
 )
-# A look of KOLONİ's earlier in the turn (run_checks') that passed this very work whole, shown at
-# a pass that made none (`work_key`); and the most bytes of the changed files read for that key.
+# A look of KOLONİ's earlier in the turn (run_checks') that passed this very work, shown the same
+# part of it, said at a pass that made none (`work_key`); and the most bytes of the changed files
+# read for that key.
 EARLIER = " - the review asked for earlier in this turn stands: the work has not changed since"
 MOST_KEYED = proof.MOST_PUT_BACK
 SEEN_PART = " in the part it saw ({shown} of {total} characters; not shown: {files})"
@@ -350,15 +351,20 @@ def work_key(seen, whole: str, unrecorded: str | None, files: tuple | None) -> t
     its diff by digest, what commands changed off the record (`Proof.unrecorded`) and each changed
     file on record by its bytes on disk now (`files`: a command may rewrite one; one gone is ""
     there, which changes the key all the same); None where those
-    could not be read (`_on_disk`): never the same. A look "passed the same work, fully seen" where
-    this key is the same now, every review row it left is "passed" - MERGE, nothing blocking, its
-    findings section said, the whole diff shown ("in the part it saw" is a note) - and no look of
-    KOLONİ's in the turn left this key otherwise (`Proof.unpassed`: a hold, no verdict line, a cut
-    diff, a look not had). A file not on record is not in it: KOLONİ records no such change."""
+    could not be read (`_on_disk`): never the same. A look "passed the same work" where this key is
+    the same now, every look said MERGE, nothing blocking, its findings section said - on the whole
+    diff, or on a part of it cut short where a new look would be shown that very part (`_digest`,
+    its row still says the part) -, and no look of KOLONİ's in the turn left this key otherwise
+    (`Proof.unpassed`: a hold, no verdict line, a look not had). A file not on record is not in it:
+    KOLONİ records no such change."""
     if files is None:
         return None
-    whole_digest = hashlib.sha256(whole.encode("utf-8", "surrogatepass")).hexdigest()
-    return seen, whole_digest, unrecorded, files
+    return seen, _digest(whole), unrecorded, files
+
+
+def _digest(text: str) -> str:
+    """A diff by its digest: the whole of it (`work_key`), or the part a look is shown."""
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def _on_disk(folder: Path, changes: list[proof.Change]) -> tuple | None:
@@ -388,11 +394,12 @@ def _said_earlier(one: Row) -> Row:
     return said
 
 
-def _passed(held: "Proof", key: tuple | None, rows: list[Row] | None) -> None:
-    """Keep a look's word on the work `key`: `rows` where it passed whole - unless a look of the
-    turn left that key otherwise -, else the key is one that never passes (`work_key`)."""
+def _passed(held: "Proof", key: tuple | None, rows: list[Row] | None, shown: str = "") -> None:
+    """Keep a look's word on the work `key`, shown the diff `shown` (`_digest`): `rows` where it
+    passed - unless a look of the turn left that key otherwise -, else the key is one that never
+    passes (`work_key`)."""
     if key is not None and rows is not None and key not in held.unpassed:
-        held.passed = (key, rows)
+        held.passed = (key, rows, shown)
         return
     held.passed = None
     if key is not None:
@@ -421,10 +428,10 @@ class ReviewMixin:
         pass's. No look is made where the review is off (Tests only, or the recipe's Checks step),
         the recipe's own Review step (or a look before a pick) looked, the tests still fail, nothing
         changed since the last look, a look of KOLONİ's in this turn - run_checks' too - passed this
-        very work whole (`work_key`: its rows stand), the change is small, the turn's token limit
-        is reached, or the turn's only change was made by a command (no record of it) - but a
-        change in which a stronger model changed a test is always looked at. A big change to
-        documents alone is read once instead (`_docs_look`)."""
+        very work, shown the same part of it (`work_key`: its rows stand), the change is small, the
+        turn's token limit is reached, or the turn's only change was made by a command (no record of
+        it) - but a change in which a stronger model changed a test is always looked at. A big
+        change to documents alone is read once instead (`_docs_look`)."""
         held.rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
@@ -476,7 +483,8 @@ class ReviewMixin:
         folder = copy.root if copy is not None else Path(ctx.folder)
         files = await asyncio.to_thread(_on_disk, folder, held.changes)
         key = work_key(seen, whole, held.unrecorded, files)
-        if not forced and key is not None and held.passed is not None and held.passed[0] == key:
+        stands = held.passed is not None and held.passed[::2] == (key, _digest(diff))
+        if not forced and key is not None and stands:  # (the same work, shown the same part)
             held.verdict, held.looked, held.looked_at = "MERGE", held.passed[1], seen
             # (this pass's words alone: a later pass shows the look's own rows)
             held.rows += [_said_earlier(one) for one in held.looked]
@@ -672,8 +680,9 @@ class ReviewMixin:
             )
         held.looked = rows
         held.rows += rows
-        whole = merged and all(one["state"] == "passed" for one in rows if one["kind"] == "review")
-        _passed(held, key, rows if whole else None)
+        # (a part shown, not the whole diff, passes too: where a new look would see that part alone)
+        passed = merged and all(look.findings is not None for look in looks)
+        _passed(held, key, rows if passed else None, _digest(diff))
         if not sent:
             return None
         held.review_rounds += 1

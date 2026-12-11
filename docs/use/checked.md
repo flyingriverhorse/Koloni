@@ -1203,13 +1203,15 @@ work or tells you. It never assumes the condition holds.
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
   written, such as a commit, they run again. What it found on asking stands for that answer only:
   the end looks again for itself (the reviewers taken and the live try made on asking are not the
-  end's). One thing stands: where the Reviewer's look on asking said MERGE of the whole change -
-  every reviewer, nothing blocking, its findings said, all of the diff shown - and nothing changed
-  since (no change on record, no changed file's bytes on disk, nothing more a command may have
-  written), the end shows that look's lines - "… - the review asked for earlier in this turn stands:
-  the work has not changed since" - and opens no second Reviewer; so does a second call. A hold,
-  no verdict line, a look not had or one shown only part of the diff ("in the part it saw") keeps
-  that same work from standing so for the rest of the turn - asking again until a MERGE comes
+  end's). One thing stands: where the Reviewer's look on asking said MERGE - every reviewer,
+  nothing blocking, its findings said - and nothing changed since (no change on record, no changed
+  file's bytes on disk, nothing more a command may have written), the end shows that look's lines -
+  "… - the review asked for earlier in this turn stands: the work has not changed since" - and
+  opens no second Reviewer; so does a second call. A look shown only part of a long diff ("in the
+  part it saw (9619 of 17866 characters; not shown: …)") stands the same way where the end's look
+  would be shown that very part - its row still says which part; where more would be shown now, the
+  end looks again. A hold, no verdict line or a look not had keeps that same work from standing so
+  for the rest of the turn - asking again until a MERGE comes
   does not replace it: the end looks itself. A change KOLONİ records, and the end looks again. A
   file KOLONİ has no record of (one written with no tool call and no command it saw) is not part
   of "the same work". A Reviewer the
@@ -1493,7 +1495,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✓ Review: Reviewer (`provider · model`) - MERGE, no findings | The Reviewer looked over the whole change and let it stand ("after 1 round" where it held it first). |
 | ✗ Review: Reviewer (`provider · model`) - HOLD, 2 findings, 1 blocking | It held the change; each finding follows as "Blocking: …" or "Suggestion: …". |
 | ✗ Review: Security reviewer (`provider · model`) - 1 blocking finding, though its verdict said MERGE | A blocking finding holds the change, whatever its verdict word says. |
-| – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. |
+| – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. A look on asking shown that part stands for the end while the end would be shown the same part ([Checks on asking](#checks-on-asking)). |
 | – Review gave no findings section: not counted | Its report had no findings section: nothing was sent back. |
 | ✗ Review gave no verdict line (`role`, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | Its report had no exact `Verdict: MERGE` / `Verdict: HOLD` line (or an unclear one) and no blocking finding: the change is held for you, nothing was sent back. |
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |
