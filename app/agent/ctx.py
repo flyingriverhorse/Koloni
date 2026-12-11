@@ -368,23 +368,26 @@ class _Watch:
         """The call of the sub-agent this tool use was made in, if it was made in one."""
         return self.subs.get(self.inside.get(use_id, ""))
 
-    def koloni_under(self, name: str, arguments: str) -> str | None:
+    def koloni_under(self, name: str, arguments: str) -> tuple[str | None, bool]:
         """The call of the sub-agent a call of KOLONİ's own tool comes from, where its hook
-        said it does (`USED_INSIDE`); None for the agent's own. Failing closed: one the hook
+        said it does (`USED_INSIDE`; "" for the agent's own); None for the agent's own - and
+        whether a sub-agent's identical call was waiting: then which is whose is not told apart
+        and the call spends no allowance (the agent's own taken first). Failing closed: one the hook
         said is a sub-agent's is never the agent's own - its use's sub-agent, else one at work,
         else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer
         leaves it out).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
-        queued = self.koloni_inside.get(inside_key(name, arguments))
-        use_id = queued.pop(0) if queued else None
-        if use_id is None:
-            return None
+        queued = self.koloni_inside.get(inside_key(name, arguments)) or []
+        contested = any(queued)
+        use_id = queued.pop(queued.index("") if "" in queued else 0) if queued else ""
+        if not use_id:
+            return None, contested
         return (
             self.under(use_id)
             or next((self.subs[one] for one in self.at_work), None)
             or (next(iter(self.subs.values()), UNSEEN_SUB))
-        )
+        ), contested
 
     async def look(self, changes: Callable[[], list]) -> list:
         """A whole look at a folder it watches (`view.changes`, `project.changes`): no other

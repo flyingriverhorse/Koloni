@@ -833,12 +833,12 @@ class NativeMixin:
         # sub-agent, say) changes is that tool's doing and is already on record.
         await self._look(ctx, transcript, watch, "changed by the CLI")
         request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
-        parent = watch.koloni_under(name, arguments)
+        parent, contested = watch.koloni_under(name, arguments)
         ((call_id, _payload),) = self._record_calls(
             ctx, transcript.take(), [request], parent=parent
         )
-        # (a sub-agent of the CLI's own calls: never on its Lead's allowance - `_allowed_once`)
-        under = UNDER_A_CLIS_OWN.set(parent is not None)
+        # (a sub-agent of the CLI's own calls, or one may: never on its Lead's allowance)
+        under = UNDER_A_CLIS_OWN.set(parent is not None or contested)
         try:
             # While KOLONİ works for it the CLI does nothing of its own: another
             # agent with tools of its own - a sub-agent it opens, say - may work.

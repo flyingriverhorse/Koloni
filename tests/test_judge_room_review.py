@@ -647,8 +647,10 @@ def test_a_cli_sub_agents_call_koloni_cannot_place_never_spends(
     assert (spent, judged) == (["python gen.py"], ["python gen.py"])
 
 
-def test_two_identical_calls_of_kolonis_tool_from_a_sub_agent_are_both_its_own(tmp_path):
-    # (One slot per tool and input took the second for the Lead's: a queue, taken in order.)
+def _hooked(tmp_path, *uses):
+    """A watch whose CLI's hook said these calls of `read_file` (`USED_INSIDE`): a tool use's id
+    for its sub-agent's, "" for the Lead's own; and how each of three identical calls is taken -
+    (whose, whether a sub-agent's waits: then it spends no allowance)."""
     import json
 
     from app.agent.ctx import _Watch, inside_key
@@ -657,11 +659,28 @@ def test_two_identical_calls_of_kolonis_tool_from_a_sub_agent_are_both_its_own(t
     watch = _Watch(ProjectView(tmp_path))
     watch.subs, watch.at_work = {"toolu_sub": "call-of-sub"}, {"toolu_sub"}
     args = json.dumps({"path": "C:/other/notes.md"})
-    for use in ("toolu_a", "toolu_b"):  # (its hook, twice: `USED_INSIDE`)
-        watch.inside[use] = "toolu_sub"
+    for use in uses:
+        if use:
+            watch.inside[use] = "toolu_sub"
         watch.koloni_inside.setdefault(inside_key("read_file", json.loads(args)), []).append(use)
-    taken = [watch.koloni_under("read_file", args) for _ in range(3)]
-    assert taken == ["call-of-sub", "call-of-sub", None]  # (the third: the Lead's own)
+    return [watch.koloni_under("read_file", args) for _ in range(len(uses) or 1)]
+
+
+def test_two_identical_calls_of_kolonis_tool_from_a_sub_agent_are_both_its_own(tmp_path):
+    # (One slot per tool and input took the second for the Lead's: a queue, taken in order.)
+    sub = ("call-of-sub", True)
+    assert _hooked(tmp_path, "toolu_a", "toolu_b") == [sub, sub]
+    # (and the Lead's identical one beside them: taken first, spending none while they wait)
+    assert _hooked(tmp_path, "toolu_a", "toolu_b", "") == [(None, True), sub, sub]
+
+
+def test_while_a_sub_agents_call_waits_no_identical_call_spends(tmp_path):
+    # (Its hook, then the Lead's identical call - its hook too -, then its own call: which is
+    # whose is not told apart, so neither spends; both are judged. Fails closed.)
+    assert _hooked(tmp_path, "toolu_a", "") == [(None, True), ("call-of-sub", True)]
+    # (with no sub-agent's waiting, the Lead's own spends as before)
+    assert _hooked(tmp_path, "") == [(None, False)]
+    assert _hooked(tmp_path) == [(None, False)]  # (no hook said: Codex, Copilot)
 
 
 def test_a_cli_leads_own_sub_agent_spends_none_through_kolonis_tools_either(

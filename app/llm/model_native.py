@@ -3439,14 +3439,14 @@ class ClaudeNativeClient(CodexNativeClient):
             use_id = str(given.get("tool_use_id") or request.get("tool_use_id") or "")
             if kind:  # (any sub-agent's: a role's is held to its tools, none spends an Allow)
                 roles_of[use_id] = kind
-            if kind and not kind.startswith(INSIDE) and tool in ours:
+            if not kind.startswith(INSIDE) and tool in ours:  # (the Lead's own too: id "")
                 await call_tool(
                     USED_INSIDE,
                     json.dumps(
                         {
                             "tool": tool.removeprefix(PREFIX),
                             "input": given.get("tool_input"),
-                            "id": use_id,
+                            "id": use_id if kind else "",
                         }
                     ),
                 )
