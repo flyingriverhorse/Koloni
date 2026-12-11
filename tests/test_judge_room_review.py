@@ -517,6 +517,29 @@ def test_a_push_a_send_or_an_always_ask_never_runs_on_an_allowance(
     assert ((settled or ("", {}))[1] or {}).get("verdict") == ("allowed" if allowed else None)
 
 
+def test_agys_line_read_quote_blind_never_runs_on_an_allowance(
+    chained, wait_run, project_dir, monkeypatch
+):
+    # (agy's shell is not measured: its line is split blind to quotes, as the judge's checks split
+    # it - `judge_mixin` - so `'a | b'` is a pipe, and a delete with it is asked at every level)
+    from app.agent.ctx import Ctx
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.llm.model_agy import AgyClient
+
+    monkeypatch.setattr(NotDoneMixin, "_allowed_once", lambda *_a: True)  # (every key forced)
+    client, *_ = chained([text("hi")], {"Fast": []}, [])
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
+    line = "rm -rf 'a | b'"
+    for model, allowed in ((None, True), (AgyClient(launcher=["no-such-agy"]), False)):
+        ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
+                  tools=(), depth=0, model=model)  # fmt: skip
+        settled = client.app.state.runner._not_asked(ctx, line, ".", False, record)
+        verdict = ((settled or ("", {}))[1] or {}).get("verdict")
+        assert verdict == ("allowed" if allowed else None), model
+
+
 @pytest.mark.parametrize("refused_by", ["Lead", "Coder"])
 def test_only_the_going_on_turns_lead_spends_an_allowance(
     chained, wait_run, project_dir, refused_by

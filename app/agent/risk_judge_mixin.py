@@ -34,6 +34,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import no_room, push_judge, risk_judge
 from app.llm import raw
+from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.nights import away
 from app.shell import commands, secret_set
@@ -559,11 +560,13 @@ def _the_lists(found: tuple[str, dict | None], record: dict | None) -> tuple[str
     return (f"{found[0]} {NOT_MEASURED}" if unmeasured else found[0]), found[1]
 
 
-def _never_allowed(command: str, line: str) -> bool:
+def _never_allowed(command: str, line: str, blind: bool = False) -> bool:
     """Whether a line may never run on the user's Allow on "Not done this turn": a push (forced
     too), a send off this machine (`harms` but no delete or overwrite: `danger`), anything asked at
-    every level (`harm_class` "always")."""
-    if push_judge.shape(command) or push_judge.forced(command) or harm_class(line) == "always":
+    every level (`harm_class` "always"; `blind`: agy's line, split blind to quotes as its shell is
+    not measured - as `judge_mixin` reads it)."""
+    always = harm_class(line, blind=blind) == "always"
+    if push_judge.shape(command) or push_judge.forced(command) or always:
         return True
     return bool(harms(line, False)) and not danger(line, False)
 
@@ -1065,7 +1068,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
         # (first: a push, a send or what asks at every level never runs on an allowance - it goes
         # its own way, as with none, whatever the user allowed; the list never holds one anyway)
-        if not _never_allowed(command, with_cwd(command, cwd)) and self._allowed_once(ctx, key):
+        never = _never_allowed(command, with_cwd(command, cwd), isinstance(ctx.model, AgyClient))
+        if not never and self._allowed_once(ctx, key):
             # ("looked": the user's word stands for the judge's - the list's own card the judge
             # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
             return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}
