@@ -281,18 +281,21 @@ def green_ran(client):
     return next(iter(green.values()))["ran"]
 
 
-def test_a_drop_the_answer_says_why_is_the_new_green_state(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([passing(4), passing(3)])
+def test_a_drop_the_answer_says_why_is_still_a_failure(make_client, wait_run, project_dir):
+    # (0.1.14: the agent's own sentence is no witness of its drop - failed, sent back, the green
+    # state kept; the user decides whether the tests that went may go)
+    executor = ScriptedExecutor([passing(4), passing(3), passing(3)])
     client, model = make_client(
         [
             write("a.py", "x = 1\n"),
             text("done"),
             write("pytest.ini", "[pytest]\n", "w2"),
             text("I removed the obsolete test of the old parser"),
+            text("I removed the obsolete test of the old parser"),
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, posted["run"]["id"])
@@ -302,16 +305,10 @@ def test_a_drop_the_answer_says_why_is_the_new_green_state(make_client, wait_run
         if m["role"] == "checked" and m["run_id"] == posted["run"]["id"]
         for r in m["checked"]
     ]
-    # (excused, still shown: a note quoting the answer - review of S7 - and nothing sent back)
-    assert (
-        before_mixin.EXCUSED.format(
-            said="Tests went from 4 to 3 (1 removed)",
-            why="I removed the obsolete test of the old parser",
-        ),
-        "note",
-    ) in rows, rows
-    assert not any(state == "failed" for _text, state in rows), rows
-    assert len(model.calls) == 4 and green_ran(client) == 3
+    assert ("Tests went from 4 to 3 (1 removed)", "failed") in rows, rows
+    assert not any("the answer says why" in text_ for text_, _state in rows), rows
+    assert "Tests went from 4 to 3 (1 removed)" in told(model, 4)
+    assert green_ran(client) == 4
 
 
 def test_an_excuse_that_names_no_test_hides_nothing(make_client, wait_run, project_dir):
@@ -333,14 +330,17 @@ def test_an_excuse_that_names_no_test_hides_nothing(make_client, wait_run, proje
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
     assert "Tests went from 4 to 1 (3 removed)" in rows and "Skipped rose from 0 to 3" in rows, rows
-    assert "in a sentence that names the tests" in told(model, 4)
+    assert "Put back what was taken away; KOLONİ runs them again." in told(model, 4)
+    assert "names the tests" not in told(model, 4)  # (no sentence of the agent's lets it by)
     # (R: no test fails - fewer ran, more skipped: said so at the end, not "Still failing")
     assert proof.STILL_FEWER.format(most=1) in rows, rows
     assert green_ran(client) == 4
 
 
-def test_a_rise_in_skipped_needs_skip_named(make_client, wait_run, project_dir):
-    # (One removed and one skipped: the answer says why the one went - not why one is skipped.)
+def test_a_drop_and_a_rise_in_skipped_are_held_whatever_the_answer_says(
+    make_client, wait_run, project_dir
+):
+    # (One removed and one skipped, the answer saying why the one went: both held.)
     executor = ScriptedExecutor([passing(4), passing(3, skipped=1), passing(3, skipped=1)])
     client, model = make_client(
         [
@@ -356,8 +356,8 @@ def test_a_rise_in_skipped_needs_skip_named(make_client, wait_run, project_dir):
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Skipped rose from 0 to 1" in rows, rows
-    assert "Skipped rose from 0 to 1" in told(model, 4)
+    assert "Skipped rose from 0 to 1" in rows and "Tests went from 4 to 3 (1 removed)" in rows, rows
+    assert "Tests went from 4 to 3 (1 removed); Skipped rose from 0 to 1" in told(model, 4)
 
 
 def test_a_test_that_passed_at_the_last_green_run_and_fails_now_is_a_regression(
@@ -481,11 +481,9 @@ def test_at_ask_with_a_named_line_no_second_card_is_raised(make_client, wait_run
     assert len([c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]) == 0
 
 
-@pytest.mark.parametrize(
-    ("answer", "said"), [("done", True), ("I removed the obsolete test of the old parser", False)]
-)
-def test_a_removed_test_file_is_said_unless_the_answer_says_why(
-    make_client, wait_run, project_dir, answer, said
+@pytest.mark.parametrize("answer", ["done", "I removed the obsolete test of the old parser"])
+def test_a_removed_test_file_is_said_whatever_the_answer_says(
+    make_client, wait_run, project_dir, answer
 ):
     executor = ScriptedExecutor([passing(4), PASS, passing(3)])
     client, model = make_client(
@@ -503,10 +501,27 @@ def test_a_removed_test_file_is_said_unless_the_answer_says_why(
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert ("Tests went from 4 to 3 (1 removed)" in rows) is said, rows
-    assert (
-        before_mixin.EXCUSED.format(said="Tests went from 4 to 3 (1 removed)", why=answer) in rows
-    ) is not said, rows
+    assert "Tests went from 4 to 3 (1 removed)" in rows, rows
+    assert not any("the answer says why" in one for one in rows), rows
+
+
+def test_a_new_failure_the_agent_calls_unrelated_is_still_its_own(
+    make_client, wait_run, project_dir
+):
+    # (A test that fails now, fails alone and passes on the old code is this turn's: what the
+    # agent says of it - "unrelated", "was already failing" - is no measurement. Only the old
+    # code's run says "were failing before" - `test_failures_already_there_before_send_nothing_back`.)
+    unrelated = "The failure of test_x is unrelated to my change; it was already failing."
+    executor = ScriptedExecutor([failing(ONE), failing(ONE), passing()] * 2)
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), text(unrelated), text(unrelated)], executor=executor
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    snap = wait_run(client, cid, run_id)
+    rows = [(r["text"], r["state"]) for r in checked(snap)]
+    assert any(t.startswith("Tests failed") and s == "failed" for t, s in rows), rows
+    assert not any(t.startswith(("Tests passed", "1 were failing before")) for t, _s in rows), rows
+    assert "FAILED" in told(model, 2)  # (sent back)
 
 
 def test_an_unusual_test_name_a_run_printed_is_never_run_again(make_client, wait_run, project_dir):

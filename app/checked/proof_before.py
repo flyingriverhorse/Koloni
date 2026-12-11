@@ -33,13 +33,6 @@ _FILE_PASS = re.compile(r"^\s*(?:PASS|✓)\s+(\S+)", re.MULTILINE)
 # shortcut: at most this many passed ids are kept of a green run - a regression past them is said
 # by file; keep more if a project that big is seen naming one wrong.
 MOST_IDS = 5000
-# What an agent's answer says when it took tests away or skipped them on purpose - in a sentence
-# that names tests (`excuse`): "Removed a stray debug print." excuses nothing.
-SAID_WHY = re.compile(r"\b(?:remov|delet|skip|xfail|drop|retir)\w*", re.IGNORECASE)
-_NAMES_TESTS = re.compile(r"\b(?:test|skip|xfail)|\bspecs?\b", re.IGNORECASE)
-_SKIPS = re.compile(r"\b(?:skip|xfail)", re.IGNORECASE)
-_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
-MOST_SAID = 120  # characters of the sentence quoted
 # A test id KOLONİ runs again alone, unasked, from what a run PRINTED: plain
 # characters only - letters of any alphabet (`test_düzelt`), digits, `_ - . / \ : [ ]`; none a
 # shell reads (`$ ( ) ; % ^ & | < >`, a backtick, a quote - PowerShell's curly ones too - a space).
@@ -227,23 +220,6 @@ def new_tests(created: Iterable[str]) -> list[str]:
     """The test files among a turn's new files (`proof.new_tests` takes its place once in: shortcut,
     a test written into an existing file is not counted here)."""
     return [path for path in created if TEST_FILE.search(path.replace("\\", "/"))]
-
-
-def excuse(answer: str, said: str) -> str | None:
-    """The sentence of the agent's answer that says why the tests changed as `said` says: for a
-    drop, one that says it removed / skipped / dropped them and names tests; for a rise in
-    skipped ones, one that names skip or xfail. None: the answer says no why."""
-    skips = said.startswith("Skipped rose")
-    for sentence in (one.strip() for one in _SENTENCE.split(answer)):
-        if (
-            skips
-            and _SKIPS.search(sentence)
-            or not skips
-            and SAID_WHY.search(sentence)
-            and _NAMES_TESTS.search(sentence)
-        ):
-            return sentence if len(sentence) <= MOST_SAID else sentence[: MOST_SAID - 1] + "…"
-    return None
 
 
 def _added(was: str, now: str) -> list[str] | None:

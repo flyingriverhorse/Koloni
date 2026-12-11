@@ -509,12 +509,12 @@ Before a failure goes back, KOLONİ tells what is not this turn's:
 
 When a whole suite passes, KOLONİ keeps what it counted - the tests that ran and the skipped
 ones - as the project's last green state. A later pass with fewer tests, or more skipped ones, is a
-failure unless the Orchestrator's answer says why - in one sentence that says it removed, deleted,
-dropped or skipped them and names the tests (test, tests, skip, xfail; for more skipped ones, skip
-or xfail): "Tests went from 214 to 210 (4 removed)", "Skipped rose from 3 to 9" - sent back like a
-failing test. Said why, it is still shown, as a note quoting that sentence - "Tests went from 4 to
-3 (1 removed) - the answer says why: “I removed the obsolete test of the old parser”" - and the
-new counts are the green state from then on. Fewer tests are put down to something outside the
+failure, whatever the Orchestrator's answer says of it: "Tests went from 214 to 210 (4 removed)",
+"Skipped rose from 3 to 9" - sent back like a failing test. Since 0.1.14 no sentence of the agent's
+lets a drop by ("I removed the obsolete test" was enough before): an agent is never the witness of
+its own drop. Where you asked for the tests to go, the row stays failed and the decision is yours
+(work kept in a copy asks "Should the tests that went be put back, or is it right they went?").
+Fewer tests are put down to something outside the
 turn only where KOLONİ can show it, test by test: the green run listed each of its passes by name
 and this run does too (pytest with `-v`; jest and vitest list files, not tests, so theirs never
 add up), and every test missing now lives in a file the turn did not touch in any way - nor did

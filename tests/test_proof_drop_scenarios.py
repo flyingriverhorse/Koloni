@@ -471,8 +471,8 @@ def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is
 ):
     # (slice 3a: `python -m pytest -q` green at 48, then the Orchestrator names a narrower line
     # counting 3 - its last green run goes with the change, and the drop is the turn's, sent back,
-    # whatever ids say (listed, they read "not this turn's change" for an unchanged command); an
-    # answer that says why moves the green state; a line with no green run before compares nothing;
+    # whatever ids say (listed, they read "not this turn's change" for an unchanged command) and
+    # whatever its answer says why (0.1.14); a line with no green run before compares nothing;
     # and "no tests" named between them is no way round: the folder's last green run is carried)
     import json
 
@@ -514,9 +514,6 @@ def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is
         kept = session.get_one(Project, pid).tests_green
     if case == "no_green":
         assert not any(text_.startswith("Tests went") for text_, _state in rows), rows
-        assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
-    elif case == "excused":
-        assert (before_mixin.EXCUSED.format(said=FROM_48, why=WHY), "note") in rows, rows
         assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
     else:
         assert (FROM_48, "failed") in rows, rows

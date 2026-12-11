@@ -27,6 +27,10 @@ How to write an entry (every release looks the same):
 - **Canvas**: a team's frame that stopped, failed or waits now leaves room under its cards for the line it writes there, as a finished one did. In a stopped Evolve of one round the Judge's card covered "stopped: rule broken…" ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: in an Evolve's newest round the small card of the picked candidate keeps its name whole ("Coder 7 ✓ picked by KOLONİ, on th…"); whose word picked it is what gets cut short. Before, the name lost to it and read "Co…" ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 
+### Security
+
+- **Checked**: a whole suite that passes with fewer tests, or more skipped ones, than the project's last green run is a failure whatever the Orchestrator's answer says. Before, one sentence of the agent's - "I removed the obsolete test of the old parser" - turned the drop into a note and made the new counts the green state: the agent was the witness of its own drop. Now the row stays "Tests went from 214 to 210 (4 removed)", failed, the work is sent back, and the green state stays where it was; where you asked for the tests to go, the decision is yours. A drop KOLONİ measures as not the turn's (a test listed by name, missing now, in a file the turn did not touch) is still said as "… - not this turn's change", and a failing test that also fails on the old code is still "were failing before this turn" ([docs](docs/use/checked.md#the-last-green-state)).
+
 ## [0.1.13] - 2026-12-11
 
 ### Added
