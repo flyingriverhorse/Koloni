@@ -88,7 +88,10 @@ KOLONİ's own words, as they appear on screen.
 : Where you see the cards the Orchestrator decided for you: while you were away (☾ Away), or once a
   card waited the app's minutes (Settings › When you're asked › **When you're
   away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
-  **Change** takes your own words); the commands KOLONİ's judge refused (with **Refuse and go on**); the reads outside the project it let
+  **Change** takes your own words); a turn's [Not done this turn](../use/permissions.md#not-done-this-turn) - the
+  commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
+  with **Allow and go on** and **Leave**; a turn's commands that ran as with the judge off where every judge's
+  provider had no room ("Judge could not be asked …"); the reads outside the project it let
   through at Full auto; the candidates it picked with no card on the Judge's word; and the commands **Check what
   I said first** ran, or did not run, on a line of yours. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).

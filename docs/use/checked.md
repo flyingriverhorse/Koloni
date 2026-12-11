@@ -1271,6 +1271,10 @@ turn ends without it.
   running at 2:00"; one that never got to start says "Tests not run" and why. Until the run
   takes less than that again (for example, when an agent's run of the same command does), later
   such turns say "Tests not run" and why, instead of waiting again.
+- Of a turn's wait for its tests, a run loses only the time it waited for another of KOLONİ's test
+  runs or for work that holds its copy (a review's command, Code style's run) - never KOLONİ's own
+  steps, nor the time a card waited for your answer (since 0.1.13). So a run that had its whole wait
+  and ran past it is not run again in the next turn you watch: that turn says "Tests not run" and why.
 - **Stop** during the turn ends the turn as Stopped. The section says "Tests not finished:
   stopped".
 
