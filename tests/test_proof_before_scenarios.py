@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import before_mixin
+from app.agent import stronger_mixin as s11
 from app.checked import proof, proof_before
 from app.db.models import Memory
 from app.llm.model_client import StepResult, ToolCallRequest
@@ -20,6 +21,7 @@ from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_ci_commands import write as write_flow
 from tests.test_claim_scenarios import write as write_call
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_proof_end_scenarios import PASS, begin, checked, run, texts
 from tests.test_spawn import step
 from tests.test_try_together_scenarios import kept_two, stops, tried
@@ -878,3 +880,103 @@ def test_a_turn_that_takes_a_test_away_or_skips_one_is_still_sent_back(
     assert (said, "failed") in rows, rows
     assert any(text.startswith("Sent back to fix") for text, _st in rows), rows
     assert not taken, rows
+
+
+# --- "did the user ask that the tests be left alone?" asked of a measured judge model (B4) -------
+
+LEAVE = "Fix the parser. Do not touch the tests, I will update them myself."
+ASKED_LEFT = "did they ask that the project's tests be left unchanged"
+
+
+def left_alone_said(left, quote):
+    return text(json.dumps({"left_alone": left, "quote": quote}))
+
+
+def asked_left(judge):
+    return [one for one in judge.calls if ASKED_LEFT in json.dumps(one, ensure_ascii=False)]
+
+
+def left_turn(judging, wait_run, project_dir, monkeypatch, answers, measured=True, tests=True):
+    """A turn whose work fails its tests, on the user's LEAVE, a test file changed where `tests`;
+    its judge model ("quick" on Fast) measured for the question where `measured`, answering
+    `answers`: (its Checked rows, the judge)."""
+    from app import judge as judges
+    from app.checked import request_kept
+
+    if measured:
+        monkeypatch.setattr(
+            request_kept, "MEASURED_LEFT_ALONE", frozenset({("openai_compat", "quick")})
+        )
+    # (the stand-in model server is no provider's own service: measured as if it were)
+    monkeypatch.setattr(
+        judges,
+        "measured",
+        lambda provider, model, among=None: (provider.kind, model) in (among or ()),
+    )
+    wrote = [write("tests/test_a.py", "def test_x():\n    assert 1 == 2\n", "w2")] if tests else []
+    client, _lead, judge, _executor = judging(
+        [*wrote, write("a.py", "x = 1\n"), text("done"), text("fixed"), text("fixed again")],
+        answers,
+        [failing(ONE), failing(ONE), passing()] * 4,
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST, content=LEAVE, fix_rounds=1)
+    return [(r["text"], r["state"]) for r in checked(wait_run(client, cid, run_id))], judge
+
+
+QUICK = "Fast · quick"
+
+
+def test_a_measured_models_yes_with_the_users_own_sentence_holds_the_rounds(
+    judging, wait_run, project_dir, monkeypatch
+):
+    yes = left_alone_said(True, "Do not touch the tests, I will update them myself.")
+    rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [yes] * 4)
+    assert (f"{s11.LEFT_ALONE_SAID} - read by {QUICK}", "failed") in rows, rows
+    assert len(asked_left(judge)) == 1
+
+
+def test_a_yes_quoting_words_the_user_never_typed_falls_to_the_phrase_table(
+    judging, wait_run, project_dir, monkeypatch
+):
+    made_up = left_alone_said(True, "Never change a test.")
+    rows, judge = left_turn(judging, wait_run, project_dir, monkeypatch, [made_up] * 4)
+    assert (s11.LEFT_ALONE_SAID, "failed") in rows, rows  # (the table's yes: no "read by")
+    assert len(asked_left(judge)) == 1
+
+
+def test_a_measured_models_no_stands_over_the_phrase_tables_yes(
+    judging, wait_run, project_dir, monkeypatch
+):
+    # (the point of the change: the table reads LEAVE as yes; the measured model's no stands -
+    # fix rounds go on, and the row says who read it)
+    from app.checked import request_kept
+
+    assert request_kept.tests_left_alone(LEAVE)
+    rows, judge = left_turn(
+        judging, wait_run, project_dir, monkeypatch, [left_alone_said(False, "")] * 4
+    )
+    assert not any(text_.startswith(s11.LEFT_ALONE_SAID) for text_, _state in rows), rows
+    assert (before_mixin.NOT_LEFT_ALONE.format(model=QUICK), "note") in rows, rows
+    assert any(text_.startswith("Sent back to fix") for text_, _state in rows), rows
+    assert len(asked_left(judge)) == 1  # (once a turn, its fix round too)
+
+
+@pytest.mark.parametrize("how", ["unmeasured", "no_test_file", "error", "unread"])
+def test_with_no_word_of_a_measured_model_the_phrase_table_reads_it(
+    judging, wait_run, project_dir, monkeypatch, how
+):
+    answers = {"error": [RuntimeError("down")] * 4, "unread": [text("I think so.")] * 4}.get(
+        how, [left_alone_said(False, "")] * 4
+    )
+    rows, judge = left_turn(
+        judging,
+        wait_run,
+        project_dir,
+        monkeypatch,
+        answers,
+        measured=how != "unmeasured",
+        tests=how != "no_test_file",
+    )
+    assert (s11.LEFT_ALONE_SAID, "failed") in rows, rows
+    asked = 1 if how in ("error", "unread") else 0
+    assert len(asked_left(judge)) == asked, asked_left(judge)

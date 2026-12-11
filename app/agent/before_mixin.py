@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
-from app import memory
+from app import judge, memory
 from app.agent.ctx import Ctx
 from app.agent.stronger_mixin import LEFT_ALONE, steers_tests, typed_of
 from app.checked import ci_commands, ledger, proof, proof_before, request_kept, test_found
@@ -35,11 +35,16 @@ from app.db.models import (
     FileChange,
     Memory,
     Message,
+    Provider,
     Run,
     ToolCall,
     now,
+    project_of,
 )
+from app.db.settings_models import app_settings
 from app.shell.commands import only_reads
+from app.teams.roles import LEAD, find_role
+from app.teams.team import judge_chosen, judge_pick, would_run
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -65,6 +70,10 @@ UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 # Fewer tests, or more skipped, that no change of the turn's could make - a test file
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
+# A measured judge model read the user's words as no ask that the tests be left alone.
+NOT_LEFT_ALONE = (
+    "Your request does not ask that the tests be left alone - read by {model}: fix rounds go on"
+)
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
 # (the user's request to remove tests is said back to the user, never taken from the answer:
 # only the user's click on the row keeps the new count - `proof_before.green_kept`)
@@ -152,8 +161,69 @@ class BeforeMixin:
             new = await self.failing_before(ctx, held, run, still) if still else []
             if new or odd:
                 kept.append((run, output))
+        await self._left_alone_read(ctx, held, kept)
         self._failing_seen(ctx, held, kept)
         return kept
+
+    async def _left_alone_read(
+        self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
+    ) -> None:
+        """Whether the user asked that the tests be left alone, asked of the judge model once a
+        turn - only where its tests fail (not a lint's or a type check's alone), the turn changed
+        a test file in the project, the user typed words, and the model passed this question's
+        measurement (`_left_alone_judge`). Its word stands only where `left_alone_of` reads it:
+        a yes with a sentence of what the user typed, or a no; anything else - not measured, no
+        room, an error, no answer in time, an unread answer, a quote not theirs - leaves it to
+        the phrase table (`request_kept.tests_left_alone`), as before."""
+        if (
+            held.left_alone is not None
+            or all(ci_commands.checks_files(run.command) for run, _output in kept)
+            or not any(proof.is_test(one.path) for one in held.changes if one.in_project)
+        ):
+            return
+        held.left_alone = (None, "")  # (once a turn, whatever comes of it)
+        with self._factory() as session:
+            typed = typed_of(session, ctx.run_id)
+            asking = self._left_alone_judge(session, ctx) if typed.strip() else None
+        if asking is None:
+            return
+        who, mode, name = asking
+        asked = request_kept.left_alone_prompt(typed)
+        answer, _why = await self._judge_once(ctx, who, mode, asked)
+        said, _quote = (None, "") if answer is None else request_kept.left_alone_of(answer, typed)
+        if said is not None:
+            held.left_alone = (said, name)
+
+    def _left_alone_judge(self: "AgentRunner", session, ctx: Ctx):
+        """Whom `_left_alone_read` asks: the judge model (`judge_pick`: the user's Judge model,
+        else the Fast tier's first) - never one asked because the chosen one is down -, measured
+        for this question (`request_kept.MEASURED_LEFT_ALONE`), with room on its provider and the
+        turn under its token limit: (it as `ctx` asks it, its provider's mode, its name); None
+        else."""
+        conversation = session.get_one(Conversation, ctx.cid)
+        project = project_of(session, conversation)
+        chosen = judge_chosen(session)
+        fast = judge_pick(
+            session,
+            would_run(session, find_role(session, LEAD), conversation),
+            self.providers,
+            chosen,
+        )
+        if fast is None or project is None:
+            return None
+        provider = session.get_one(Provider, fast[0].provider_id)
+        fallback = chosen is not None and (fast[0].provider_id, fast[1]) != chosen
+        limit = app_settings(session).turn_token_limit
+        if (
+            fallback
+            or not judge.measured(provider, fast[1], request_kept.MEASURED_LEFT_ALONE)
+            or limit
+            and self._turn_spent(session, ctx.run_id)[0] > limit
+            or not self._has_room(session, provider, project)
+        ):
+            return None
+        who, mode = self._on(session, ctx, *fast)
+        return who, mode, f"{who.provider} · {who.model_name}"
 
     def _failing_seen(
         self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
@@ -169,8 +239,11 @@ class BeforeMixin:
         if any(not ci_commands.checks_files(run.command) for run, _output in kept):
             with self._factory() as session:
                 typed = typed_of(session, ctx.run_id)
-            if request_kept.tests_left_alone(typed):
+            said, by = held.left_alone or (None, "")  # (a measured model's word first)
+            if request_kept.tests_left_alone(typed) if said is None else said:
                 held.halted = LEFT_ALONE
+            elif said is False:
+                self._said_once(held, proof.row("rounds", "note", NOT_LEFT_ALONE.format(model=by)))
 
     async def _lint_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, output: str

@@ -121,6 +121,10 @@ class Proof:
     until_passes: bool = False
     last_failing: dict[str, set[frozenset[str]]] = field(default_factory=dict)  # (every one)
     halted: str | None = None
+    # Whether the user asked that the tests be left alone, as a measured judge model read it once
+    # this turn (`BeforeMixin._left_alone_read`): its word and who it is; (None, "") asked of
+    # none, or no word it gave - the phrase table reads it; None: not asked yet.
+    left_alone: tuple[bool | None, str] | None = None
     # When the end gate (not run_checks) first saw the turn's own failures: a later round is held
     # to the turn's change as it stood then (`StrongerMixin._request_undone`).
     failed_at: datetime | None = None

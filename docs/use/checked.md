@@ -685,6 +685,15 @@ sor" (ask before touching them) and other words about tests ("do not skip the te
 the test command"). A scoped one ("do not touch the tests in legacy/") holds for the whole turn: you
 are asked.
 
+Since 0.1.14, where the turn also changed a test file, KOLONİ first asks your judge model - only
+one measured for this question (Claude Code's haiku) - whether your message asks that the tests be
+left alone, once a turn: its yes counts only with a sentence of yours it quotes word for word, and
+its no counts too, also where the words above would have said yes ("… - read by Claude Code ·
+haiku" on the line; "Your request does not ask that the tests be left alone - read by …: fix rounds
+go on" where it said no). Any other model, no room, an error, no answer in time, an answer it cannot
+read or a quote not yours: the words above decide, as before. A turn that changed no test file asks
+nothing.
+
 Each of its rounds is judged on the whole test run's own verdict, run to its end there and then -
 never one that goes on after the answer. A new test it adds is fine; a test it changed or deleted,
 or a file that steers the tests (a `conftest.py` that leaves one out), without a test-wrong is no
