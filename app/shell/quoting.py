@@ -16,6 +16,8 @@ _HIDE = str.maketrans(_JOINS, _STAND_INS)
 _JOIN = re.compile("[;&|\r\n]")
 _ESCAPED_JOIN = re.compile("[\\\\`^][;&|\r\n]")
 _QUOTES = re.compile("['\"\u2018-\u201e]")
+# A run of backslashes before anything but a quote, a backtick, a join or a line's end: a path's.
+_PATH_SLASH = re.compile("\\\\+(?=[^\\\\'\"`;&|\r\n\u2018-\u201e])")
 _SHOW = str.maketrans(_STAND_INS, _JOINS)
 # What the two readings in `hidden` do not follow, anywhere on a line: PowerShell's smart quotes
 # (quotes to it), its stop-parsing `--%` (a `|` after it is a pipe even in quotes), a here-string
@@ -54,14 +56,24 @@ def hidden(line: str) -> str:
 
 
 def unseen_join(line: str) -> bool:
-    """Whether a line holds a join (`;` `&` `|` a line's end) that may be none to the shell: an
-    escaped one (`cp a\\;grep -v f` copies three words; ``a`;b``, `a^&b`, a line continued), or
+    r"""Whether a line holds a join (`;` `&` `|` a line's end) that may be none to the shell: an
+    escaped one (`cp a\;grep -v f` copies three words; ``a`;b``, `a^&b`, a line continued), or
     one where quotes stand that the readings here do not follow (`cp 'a;grep' -v f; echo ${X}`) -
     so a part cut there blind is none of its (a search's exclusions, a read: `commands._path_parts`,
-    `names_standing`)."""
+    `names_standing`). A Windows path's backslash, where it stands before neither a quote, a join
+    nor a line's end, escapes nothing that matters here: the line is read again with it neutral
+    (`rg "foo" .\.github; dir` reads), and is unseen only where a join then stands in quotes in
+    either reading. On purpose still unseen: a backslash right before a quote (`"C:\my src\" |
+    head`), which sh reads as an escape and PowerShell not."""
     if _ESCAPED_JOIN.search(line):
         return True
-    return bool(_JOIN.search(line)) and bool(_QUOTES.search(line)) and _readings(line) is None
+    if not (_JOIN.search(line) and _QUOTES.search(line)) or _readings(line) is not None:
+        return False
+    read = _readings(_PATH_SLASH.sub(lambda run: "/" * len(run[0]), line))
+    if read is None:
+        return True
+    sh, ps = read
+    return any(char in _JOINS and (sh[at] or ps[at]) for at, char in enumerate(line))
 
 
 @functools.lru_cache(maxsize=256)
