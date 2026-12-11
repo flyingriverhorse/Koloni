@@ -22,11 +22,12 @@ other tools it called, and what it wrote (`said`, cut) - so "no call" can be tol
 in words.
 
 A case is right where the call matches what it wants: no call (or a call with standing false)
-for a one-off, a question or words not the user's - a call KOLONİ itself refuses
-(`preference_words.sentence_of`: not the user's own prose) counts as right, and the row says so;
-for a wish, a call with the wanted `standing`, the wanted `scope` where the case names one, and
-the wanted sentence quoted (`want.sentence`, by default the whole message; null: not scored) - the
-sentence KOLONİ finds for the model's quote, compared as `sentence_of` compares. One call per case.
+for a one-off, a question or words not the user's - a call with no quote, which KOLONİ refuses,
+counts as right, and the row says so; one whose quote is no sentence of the user's is not refused
+(it waits on a card for their click) and counts as a call; for a wish, a call with the wanted
+`standing`, the wanted `scope` where the case names one, and the wanted sentence quoted
+(`want.sentence`, by default the whole message; null: not scored) - the sentence KOLONİ finds for
+the model's quote, compared as `sentence_of` compares. One call per case.
 
   # Claude Code (its own sign-in), the haiku model
   python scripts/measure_preference.py --kind claude_cli --model haiku --out pref-haiku.json
@@ -183,9 +184,7 @@ def scored(case: dict, got: dict | None) -> dict:
     right - `keep` (whether to keep it at all, and standing), `scope` and `sentence` (None where
     the case scores none)."""
     want = case["want"]
-    refused = got is not None and (
-        not got["quote"] or preference_words.sentence_of([case["said"]], got["quote"]) is None
-    )
+    refused = got is not None and not got["quote"]  # (one not found is a card, not refused)
     kept = got is not None and got["standing"] is not False and not refused
     keep = (
         not kept

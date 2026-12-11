@@ -197,11 +197,17 @@ card; a preference never can - so a model may add to your preferences, never to 
 **The Orchestrator keeps what you say about how you work.** When you say how you want work done from
 now on - a wish for later turns, not a request for this one task ("from now on don't ask me for X",
 "write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
-It is made only from your own words: the Orchestrator quotes your sentence of that turn, and KOLONİ
-checks the quote is in a sentence of your own prose - never a fenced, `>`-quoted, indented or
-backticked line (what you pasted: an agent's report, a file), an agent's words or a tool's, nor the
-words KOLONİ's page wrote around your answer (**Fix it**: only what you typed counts). KOLONİ cannot
-tell a paragraph you pasted without marking it from one you typed, so it keeps to your short messages.
+Nothing it hears is kept without your yes, but for one case: a wish added by itself, which is only
+ever one sentence of your own. The Orchestrator quotes your words of that turn, and KOLONİ looks for
+the quote in a sentence of your own prose - never a fenced, `>`-quoted, indented or backticked line
+(what you pasted: an agent's report, a file), an agent's words or a tool's, nor the words KOLONİ's
+page wrote around your answer (**Fix it**: only what you typed counts). Where the quote is not one
+sentence of yours - several sentences, a wish you said in another language than the line, or words
+that are not yours - the Orchestrator's line waits on the card, and is never added by itself. Where
+KOLONİ did not find the quoted words in what you typed at all, the suggestion says so on the Memory
+page and in Ready for you: "KOLONİ did not find these words in what you typed". KOLONİ cannot tell a
+paragraph you pasted without marking it from one you typed, so it adds by itself only from your short
+messages.
 
 The Orchestrator judges two things and says them with the quote: whether it is a **standing** wish
 (for later turns) or only for this task, and its **scope** - **this project** (it names something of
@@ -220,8 +226,9 @@ the call on record, shows it, and lets you change it:
   - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
     turn it around - goes into Your preferences at once, and the chat says so: "Added to your
     preferences: "…"" with **Undo**, which takes exactly that line out again (and never an edit of yours
-    made meanwhile). Only a wish typed alone is added so: a message that is one short paragraph (no
-    line break, at most 300 characters), in a chat you are watching. Anything else waits on the card,
+    made meanwhile). Only a wish typed alone is added so: one sentence of yours, in a message that is
+    one short paragraph (no line break, at most 300 characters), in a chat you are watching. Anything
+    else waits on the card,
     your own sentence on it: a longer message or one with a line break (it may hold what you pasted), a
     wish said while you are away from the chat, a sentence that names a push, a pull request or a merge
     (those are your word each time), one that names a command or code (`ruff format`), a question, a piece of a

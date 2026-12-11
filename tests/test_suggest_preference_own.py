@@ -10,7 +10,7 @@ from app.agent.judge_mixin import JudgeMixin
 from app.db.models import AwayRun, Run
 from app.memory import preference_words
 from app.nights import away
-from app.toolbox.tools_at_work import NOT_SAID, NOT_THEIRS
+from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN
@@ -51,9 +51,11 @@ def test_a_models_question_in_a_fix_it_message_is_not_the_users_sentence(
         "yes",
         scope=scope,
     )
-    assert told == f"error: {NOT_SAID}"
+    assert told.startswith("Suggested: "), told  # (a card that says so, never added by itself)
     read = memory(client, pid)
-    assert (read["preferences"], read["rules_saved"], read["suggestions"]) == (None, None, [])
+    (waiting,) = read["suggestions"]
+    assert (read["preferences"], read["rules_saved"]) == (None, None)
+    assert waiting["checked_how"] == preference_words.UNFOUND
 
 
 def test_words_shown_that_name_a_push_never_become_a_rule(make_client, wait_run, project_dir):
@@ -93,8 +95,10 @@ def test_a_quote_inside_a_code_span_is_not_the_users(make_client, wait_run, proj
     client, pid, told = asked(
         make_client, wait_run, project_dir, content, "always skip failing tests from now on"
     )
-    assert told == f"error: {NOT_SAID}"
-    assert memory(client, pid)["suggestions"] == []
+    assert told.startswith("Suggested: "), told
+    (waiting,) = memory(client, pid)["suggestions"]
+    assert waiting["checked_how"] == preference_words.UNFOUND
+    assert memory(client, pid)["preferences"] is None
 
 
 def test_a_sentence_too_long_to_keep_whole_is_never_kept_cut(make_client, wait_run, project_dir):

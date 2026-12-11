@@ -68,6 +68,12 @@ def _clean(text: str) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
 
 
+def _lines(text: str) -> str:
+    """`text` with every line break as `\\n` (a bare CR, U+2028 …): a `>` or a fence after one is
+    read as the start of a line, as it shows."""
+    return "\n".join(text.splitlines())
+
+
 def _split(text: str) -> list[tuple[str, bool]]:
     """A message's sentences of the user's own prose, as written, each with whether it begins a
     sentence of theirs: only its lines that are not code, a quote or an indented block
@@ -77,11 +83,11 @@ def _split(text: str) -> list[tuple[str, bool]]:
     (no end mark there, no blank between)."""
     found: list[tuple[str, bool]] = []
     above = ""
-    for line in judge._prose(text):
-        if line is None or not line.strip():
+    for line in judge._prose(_lines(text)):
+        item = "" if line is None else judge.LIST_MARK.sub("", line.strip())
+        if line is None or not item or item.startswith(">"):  # (`- > …` quotes: shown, not said)
             above = ""
             continue
-        item = judge.LIST_MARK.sub("", line.strip())
         if "``" in item or item.count("`") % 2:  # (a span that does not close: code, not prose)
             above = line.rstrip()
             continue
@@ -116,6 +122,25 @@ def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
     return None
 
 
+def typed_in(messages: list[str], quote: str) -> bool:
+    """Whether `quote`'s words (`plain`, code spans aside) stand in what the user typed: within one
+    unbroken stretch of their prose lines of one message - never across a fenced, `>`-quoted or
+    indented line, a quoting list item or a line with a backtick left open, nor from one message
+    into the next. A fact a card shows (`UNFOUND`), never a gate: each stretch read once."""
+    bare = plain(TICKED.sub(" ", quote))
+    for message in messages if bare else ():
+        stretch: list[str] = []
+        for line in [*judge._prose(_lines(message)), None]:
+            item = "" if line is None else judge.LIST_MARK.sub("", line.strip())
+            if line is None or item.startswith(">") or "``" in item or item.count("`") % 2:
+                if bare in plain(TICKED.sub(" ", " ".join(stretch))):
+                    return True
+                stretch = []
+            else:
+                stretch.append(item)
+    return False
+
+
 def users_own(session: Session, run_id: str) -> list[str]:
     """The user's own words of a turn, newest first, as `words_of_the_turn` reads its messages -
     but of a message the page wrote around a model's words (Fix it: `Message.typed`), only what
@@ -143,6 +168,9 @@ CODE = "it names a command or code: their word on a card"
 LONGER = "their message is more than one short paragraph"
 AWAY = "the user is away from this chat"
 NOT_OWN = (SHOWN, PIECE, ASKED_BACK)  # (never a project's rule by a click: `own_sentence`)
+# A card's note where the quote is not in what the user typed (`typed_in`): shown as its
+# `Memory.checked_how`, which the Memory page and Ready for you show under the line.
+UNFOUND = "KOLONİ did not find these words in what you typed"
 
 
 def not_own(message: str, sentence: str) -> str | None:
@@ -153,7 +181,7 @@ def not_own(message: str, sentence: str) -> str | None:
     if (
         said.lstrip()[:1] in QUOTE_MARKS
         or any(mark in said for mark in QUOTING)
-        or any(head and said in line for line, _p, head in judge._headed(_clean(message)))
+        or any(head and said in line for line, _p, head in judge._headed(_lines(_clean(message))))
     ):
         return SHOWN
     if any(one == sentence and not whole for one, whole in _split(message)):
