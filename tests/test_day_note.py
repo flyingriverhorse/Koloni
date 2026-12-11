@@ -4,7 +4,7 @@ each project that had a turn that day; and the numbers said in words by a model,
 click."""
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +12,7 @@ import pytest
 from app.api import day as day_api
 from app.api import settings as settings_api
 from app.api.board import waiting_in
-from app.db.models import Conversation, FileChange, Run
+from app.db.models import Conversation, FileChange, Project, Run
 from app.llm.model_client import ModelUnavailable
 from app.nights.clock import local_day
 from app.toolbox import web
@@ -21,7 +21,8 @@ from tests.test_chat_flow import text
 from tests.test_usage_scenarios import ORIGIN, began, turn
 
 # Once for the file: what is counted from it may only be of later (a run over midnight
-# counts more, never less); a test that needs the turn's own day takes that (`midnight_of`).
+# counts more, never less); a test that needs the turn's own day takes that (`midnight_of`), one
+# that needs the day the summary's time was switched on, that (`switched_on`).
 MIDNIGHT = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
@@ -47,6 +48,16 @@ def a_turn_at(client, pid, moment):
         session.flush()
         session.add(Run(conversation_id=chat.id, status="completed", created_at=moment))
         session.commit()
+
+
+def switched_on(client, pid):
+    """The first moment of the day the summary's time was switched on, by the app's clock (it marks
+    the day before as sent): a test that looks at that day passes in a run that crossed midnight UTC
+    after this file was imported."""
+    with client.app.state.session_factory() as session:
+        before = session.get_one(Project, pid).day_note_sent
+    assert before is not None, "the switch marks yesterday as sent"
+    return datetime.combine(before + timedelta(days=1), time(), UTC)
 
 
 def midnight_of(run):
@@ -135,8 +146,6 @@ def test_the_note_goes_once_a_day_after_its_time(make_client, wait_run, project_
 def test_a_day_the_app_was_closed_all_evening_is_sent_late_once_and_counts_only_that_day(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    from app.db.models import Project, Run
-
     client, _model, pid, cid = began(
         make_client,
         project_dir,
@@ -170,8 +179,6 @@ def test_a_day_the_app_was_closed_all_evening_is_sent_late_once_and_counts_only_
 def test_notes_switched_on_again_send_no_late_note_of_a_day_they_were_off(
     make_client, project_dir, monkeypatch
 ):
-    from app.db.models import Project
-
     client, _model, pid, _cid = began(make_client, project_dir, [], notify_desktop=True)
     look = looker(client)  # (by a UTC clock, as the switch counts its day)
     client.patch(f"/api/projects/{pid}", json={"day_note_at": "18:00"})
@@ -180,25 +187,27 @@ def test_notes_switched_on_again_send_no_late_note_of_a_day_they_were_off(
         session.commit()
     assert client.patch(f"/api/projects/{pid}", json={"day_note_at": None}).status_code == 200
     assert client.patch(f"/api/projects/{pid}", json={"day_note_at": "18:00"}).status_code == 200
+    midnight = switched_on(client, pid)
     # (turns yesterday and today: the day it was off is not sent late all the same)
-    a_turn_at(client, pid, (MIDNIGHT - timedelta(hours=6)).replace(tzinfo=None))
-    a_turn_at(client, pid, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
+    a_turn_at(client, pid, (midnight - timedelta(hours=6)).replace(tzinfo=None))
+    a_turn_at(client, pid, (midnight + timedelta(hours=1)).replace(tzinfo=None))
     sent: list[str] = []
 
     async def post(title, message):
         sent.append(message)
 
     monkeypatch.setattr(web, "show", post)
-    look(at(0, 8))
+    look(at(0, 8, midnight=midnight))
     assert sent == []
-    look(at(0, 18, 1))  # today's own goes, at its time
+    look(at(0, 18, 1, midnight))  # today's own goes, at its time
     assert len(sent) == 1 and "today:" in sent[0]
 
 
 def test_a_failed_send_is_not_tried_again_every_few_seconds(make_client, project_dir, monkeypatch):
     client, _model, pid, _cid = began(make_client, project_dir, [], notify_desktop=True)
     client.patch(f"/api/projects/{pid}", json={"day_note_at": "08:00"})
-    a_turn_at(client, pid, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
+    midnight = switched_on(client, pid)
+    a_turn_at(client, pid, (midnight + timedelta(hours=1)).replace(tzinfo=None))
     tries = []
 
     async def down(title, message):
@@ -207,15 +216,16 @@ def test_a_failed_send_is_not_tried_again_every_few_seconds(make_client, project
 
     monkeypatch.setattr(web, "show", down)
     look = looker(client)
-    look(at(0, 9))
-    look(at(0, 9, 1))
+    look(at(0, 9, midnight=midnight))
+    look(at(0, 9, 1, midnight))
     assert len(tries) == 1
 
 
 def test_a_slow_address_never_holds_the_clock(make_client, project_dir, monkeypatch):
     client, _model, pid, _cid = began(make_client, project_dir, [], notify_desktop=True)
     client.patch(f"/api/projects/{pid}", json={"day_note_at": "08:00"})
-    a_turn_at(client, pid, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
+    midnight = switched_on(client, pid)
+    a_turn_at(client, pid, (midnight + timedelta(hours=1)).replace(tzinfo=None))
     held = asyncio.Event()  # bound to the app's loop where it is first waited on
     reached = []
 
@@ -227,12 +237,12 @@ def test_a_slow_address_never_holds_the_clock(make_client, project_dir, monkeypa
     triggers = client.app.state.clock
     triggers.zone = UTC
     # back at once, while the address has not answered - and marked sent already
-    client.portal.call(triggers.day_notes, at(0, 9))
+    client.portal.call(triggers.day_notes, at(0, 9, midnight=midnight))
     assert len(triggers._sending) == 1
-    client.portal.call(triggers.day_notes, at(0, 9, 1))
+    client.portal.call(triggers.day_notes, at(0, 9, 1, midnight))
     assert len(triggers._sending) == 1
     client.portal.call(held.set)
-    looker(client)(at(0, 9, 2))
+    looker(client)(at(0, 9, 2, midnight))
     assert len(reached) == 1 and not triggers._sending
 
 
@@ -245,8 +255,9 @@ def test_one_project_that_cannot_be_counted_keeps_no_other_from_its_note(
     second = client.post("/api/projects", json={"root_path": str(other)}).json()["id"]
     on = {"notify_desktop": True, "day_note_at": "08:00"}
     assert client.patch("/api/settings", json=on).status_code == 200
+    midnight = switched_on(client, pid)
     for project in (pid, second):
-        a_turn_at(client, project, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
+        a_turn_at(client, project, (midnight + timedelta(hours=1)).replace(tzinfo=None))
     sent = []
 
     async def post(title, message):
@@ -260,9 +271,9 @@ def test_one_project_that_cannot_be_counted_keeps_no_other_from_its_note(
     monkeypatch.setattr(web, "show", post)
     monkeypatch.setattr(client.app.state.clock, "_day_note", note)
     look = looker(client)
-    look(at(0, 9))
+    look(at(0, 9, midnight=midnight))
     assert len(sent) == 1  # the other project's
-    look(at(0, 9, 1))  # the one that failed is not tried every few seconds
+    look(at(0, 9, 1, midnight))  # the one that failed is not tried every few seconds
     assert len(sent) == 1
 
 
@@ -472,14 +483,15 @@ def test_one_time_sends_a_summary_for_each_project_that_had_a_turn(
     busy, quiet = list(names)[1:]
     on = {"notify_desktop": True, "day_note_at": "08:00"}
     assert client.patch("/api/settings", json=on).status_code == 200
+    midnight = switched_on(client, pid)
     for project in (pid, busy):
-        a_turn_at(client, project, (MIDNIGHT + timedelta(hours=1)).replace(tzinfo=None))
+        a_turn_at(client, project, (midnight + timedelta(hours=1)).replace(tzinfo=None))
     sent: list[str] = []
 
     async def post(title, message):
         sent.append(title)
 
     monkeypatch.setattr(web, "show", post)
-    looker(client)(at(0, 9))
+    looker(client)(at(0, 9, midnight=midnight))
     assert sorted(sent) == sorted(f"KOLONİ — {names[one]}" for one in (pid, busy))
     assert names[quiet] not in " ".join(sent)
