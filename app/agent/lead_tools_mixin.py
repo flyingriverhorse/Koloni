@@ -267,9 +267,10 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         than the Orchestrator's unless the user chose it - and what it is sent is masked, as data
         (`advisor.prompt`); its request is KOLONİ's own in the turn (`_own_request`: under its
         model on Usage, in the turn's spend). Where none can be asked now - no model, no room, the
-        turn past its token limit, no answer in its time - the Orchestrator is told why and goes
-        on: never a failure, never a wait. Its answer is data: masked, cut, quoted, marked where
-        it reads like orders."""
+        turn past its token limit, no answer in its time - the Orchestrator is told so and goes
+        on: never a failure, never a wait; why, where it is the room or the turn's tokens, only
+        in the chat (KOLONİ's line, which no agent is given). Its answer is data: masked, cut,
+        quoted, marked where it reads like orders."""
         summary, question = args.get("summary"), args.get("question")
         if not isinstance(question, str) or not question.strip():
             raise ToolError("missing required argument: question")
@@ -280,8 +281,13 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             raise ToolError(advisor.TOO_MANY)
         self._advised[ctx.run_id] = asked + 1
         found = self._advisor_of(ctx)
-        if isinstance(found, str):
+        if found == advisor.NO_MODEL:
             return advisor.NOT_NOW.format(why=found)
+        if isinstance(found, str):
+            # (its provider's room, the turn's tokens: the user's to read, never the agent's -
+            # it would learn when Full auto's judge is off, and time its commands)
+            self._koloni_line(ctx.cid, ctx.run_id, advisor.NOT_ASKED_SAID.format(why=found))
+            return advisor.NOT_NOW_PLAIN
         asking, mode, steps = found
         mask = advisor.mask  # (`\\"` read as `"`: escaped JSON hid a secret's shape)
         at_work = self._still_at_work(ctx)

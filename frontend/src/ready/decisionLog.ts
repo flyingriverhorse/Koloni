@@ -1,6 +1,6 @@
 import { api } from '../api/client'
 import type { BacklogTask, Decision, DecisionLog } from '../api/types'
-import { decidedOf, judgedCommands } from '../chat/waiting'
+import { decidedOf, judgedCommands, unaskedCommands } from '../chat/waiting'
 import type { ConvState } from '../state/applyEvent'
 
 /** `heardOf`'s last text, by the arrays it was made of. */
@@ -19,7 +19,7 @@ export function heardOf(backlog: BacklogTask[] | null, conv: ConvState | null): 
   if (was === backlog && questions === conv?.questions && commands === conv?.commands) return text
   const made = [
     ...(backlog ?? []).map(task => `${task.id}:${task.status}:${task.po?.lead ?? ''}:${task.po?.seen ?? ''}`),
-    ...(conv ? [...decidedOf(conv), ...judgedCommands(conv)].map(one => one.id) : []),
+    ...(conv ? [...decidedOf(conv), ...judgedCommands(conv), ...unaskedCommands(conv)].map(one => one.id) : []),
   ].join(',')
   heard = [backlog, conv?.questions, conv?.commands, made]
   return made

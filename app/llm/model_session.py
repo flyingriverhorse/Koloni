@@ -777,6 +777,9 @@ class CliSessionClient(CliStepClient):
         if result.get("is_error"):
             reason = _brief(self._hide(str(result.get("result") or result.get("errors"))))
             failed = ModelUnavailable(f"{self.label} reported an error: {reason}")
+            # shortcut: refusal wording of Copilot's result not measured: a words-only refusal of
+            # Full auto's judge is its card (`no_room.refused_for_room`), never "no room"; class
+            # this site's first line as `model_cli._first_line_room` does once one is measured.
             failed.failure = classed(limited, own_word) or (
                 None if self.result_is_its_error else RESULT_TEXT
             )

@@ -1,6 +1,6 @@
 """Full auto's judge, 0.1.10 (as Claude Code's auto mode): where it asks you - each command it would
-look at with no model to ask (it fails closed), and the rest of a turn's risky ones after 3 refusals
-in a row or 20 in all - and where an "Always run" rule lets a line by unjudged: a narrow one, never a
+look at with no model to ask (it fails closed); after 3 refusals in a row or 20 in all, the agent is
+told once to stop (0.1.13: no card) - and where an "Always run" rule lets a line by unjudged: a narrow one, never a
 broad one, nor one that runs a program an agent wrote. 0.1.11 (nod a): what you write while it reads
 is read before its "fine" runs anything."""
 
@@ -20,7 +20,8 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
-    CAPPED,
+    REFUSED,
+    STOPPED,
     _no_python_path,
     card,
     go,
@@ -61,9 +62,15 @@ def test_with_no_model_to_ask_each_command_is_a_card_said_once(
 MAILS = said("risky", "It mails the logs.")
 
 
+def told(client, cid, *ids):
+    from tests.test_away_park import call_result
+
+    return [call_result(client, cid, one) for one in ids]
+
+
 def test_a_command_that_ran_ends_a_row_of_refusals(judging, wait_run, project_dir):
-    # (0.1.10: 3 in a row, as Claude Code's auto mode - the fourth risky one in a turn was a card,
-    # however far apart the refusals; a command that runs ends a row)
+    # (0.1.10: 3 in a row, as Claude Code's auto mode, however far apart the refusals; a command
+    # that runs ends a row. 0.1.13: at the limit the agent is told once to stop - no card)
     client, _lead, _judge, executor = judging(
         [
             cmd("python v1.py", id="k1"),
@@ -75,16 +82,15 @@ def test_a_command_that_ran_ends_a_row_of_refusals(judging, wait_run, project_di
         [Script([])],
     )
     _, cid, run_id = go(client, project_dir, risky="refuse")
-    asked = card(client, cid)
     snap = wait_run(client, cid, run_id)
     statuses = [one["status"] for one in snap["commands"]]
-    assert statuses == ["refused", "exited", "refused", "refused", "refused", "rejected"], statuses
-    assert asked["command"] == "python v5.py"
-    assert koloni_lines(client, cid) == [CAPPED]
+    assert statuses == ["refused", "exited", "refused", "refused", "refused", "refused"], statuses
+    assert told(client, cid, "k3", "k4", "k5", "k6") == [REFUSED, REFUSED, STOPPED, REFUSED]
+    assert koloni_lines(client, cid) == []
     assert [one[0] for one in executor.started] == ["python ok.py"]
 
 
-def test_twenty_refusals_in_a_turn_ask_however_far_apart(
+def test_twenty_refusals_in_a_turn_tell_the_agent_to_stop_however_far_apart(
     judging, wait_run, project_dir, monkeypatch
 ):
     # (review of K1: refuse, run something, refuse... never reaches 3 in a row - 20 in all do,
@@ -104,32 +110,26 @@ def test_twenty_refusals_in_a_turn_ask_however_far_apart(
         [Script([])] * 2,
     )
     _, cid, run_id = go(client, project_dir, risky="refuse")
-    asked = card(client, cid)
     snap = wait_run(client, cid, run_id)
-    assert asked["command"] == "python v4.py"
-    assert [one["status"] for one in snap["commands"]].count("refused") == 3
-    assert koloni_lines(client, cid) == [
-        "Full auto's judge refused 3 commands this turn; each risky one asks you now."
-    ]
-    assert len(executor.started) == 2
+    assert [one["status"] for one in snap["commands"]].count("refused") == 4
+    assert told(client, cid, "k1", "k3", "k5", "k6") == [REFUSED, REFUSED, STOPPED, REFUSED]
+    assert koloni_lines(client, cid) == [] and len(executor.started) == 2
 
 
-def test_at_its_default_each_risky_command_is_its_card_and_none_is_refused(
+def test_at_ask_me_each_risky_command_is_its_card_and_none_is_refused(
     judging, wait_run, project_dir
 ):
-    # (0.1.11, command gate slice 4: Ask me is the default - no setting touched. Only refusals
-    # count toward 3 in a row: four risky ones turned down on their cards are four cards, never
-    # "each risky one asks you now")
+    # (0.1.11, command gate slice 4 - its default until 0.1.13. Only refusals count toward 3 in a
+    # row: four risky ones turned down on their cards are four cards)
     lines = [f"python v{n}.py" for n in range(1, 5)]
     client, _lead, judge, executor = judging(
         [*(cmd(line, id=f"k{n}") for n, line in enumerate(lines)), text("left it")],
         [MAILS] * 4,
         [],
     )
-    _, cid, run_id = go(client, project_dir)
+    _, cid, run_id = go(client, project_dir, risky="ask")
     asked = [card(client, cid) for _ in lines]
     snap = wait_run(client, cid, run_id)
-    assert client.get("/api/settings").json()["judge_risky"] == "ask"
     assert [one["command"] for one in asked] == lines
     assert {one["danger"] for one in asked} == {"KOLONİ's judge: It mails the logs."}
     assert [one["status"] for one in snap["commands"]] == ["rejected"] * 4
@@ -138,23 +138,35 @@ def test_at_its_default_each_risky_command_is_its_card_and_none_is_refused(
         assert {session.get_one(Command, one["id"]).asked_reason for one in asked} == {"judge"}
 
 
+def test_its_default_refuses_a_risky_command(judging, wait_run, project_dir):
+    # (0.1.13: Refuse and go on is a new install's default - no setting touched)
+    client, _lead, _judge, executor = judging(
+        [cmd("python v1.py", id="k1"), text("left")], [MAILS], []
+    )
+    _, cid, run_id = go(client, project_dir)
+    (refused,) = wait_run(client, cid, run_id)["commands"]
+    assert client.get("/api/settings").json()["judge_risky"] == "refuse"
+    assert refused["status"] == "refused" and told(client, cid, "k1") == [REFUSED]
+    assert executor.started == []
+
+
 def test_a_card_turned_down_is_no_refusal_toward_three_in_a_row(judging, wait_run, project_dir):
     # (0.1.11, command gate slice 4: with Refuse and go on chosen only its refusals count - a card
     # the judge gave no verdict for, turned down, neither counts nor ends a row: the fourth command
-    # is the third refusal, the fifth the card of "asks you now")
+    # is the third refusal, the one told to stop)
     client, _lead, _judge, executor = judging(
         [*(cmd(f"python v{n}.py", id=f"k{n}") for n in range(1, 6)), text("left it")],
-        [MAILS, text("I think it is fine"), MAILS, MAILS, MAILS],
+        [MAILS, *[text("I think it is fine")] * 2, MAILS, MAILS, MAILS],  # (no verdict: twice)
         [],
     )
     _, cid, run_id = go(client, project_dir, risky="refuse")
     unread = card(client, cid)
-    capped = card(client, cid)
     snap = wait_run(client, cid, run_id)
-    assert (unread["command"], capped["command"]) == ("python v2.py", "python v5.py")
+    assert unread["command"] == "python v2.py"
     statuses = [one["status"] for one in snap["commands"]]
-    assert statuses == ["refused", "rejected", "refused", "refused", "rejected"], statuses
-    assert koloni_lines(client, cid) == [CAPPED] and executor.started == []
+    assert statuses == ["refused", "rejected", "refused", "refused", "refused"], statuses
+    assert told(client, cid, "k4", "k5") == [STOPPED, REFUSED]
+    assert koloni_lines(client, cid) == [] and executor.started == []
 
 
 def rule(client, pid, cid, prefix):

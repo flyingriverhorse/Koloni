@@ -380,7 +380,7 @@ def test_a_force_push_with_no_judge_to_decide_is_the_lists_card(
     wait_run(client, cid, run_id, 30)
     assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
     assert card_says(client, cid, asked) == harms(FORCE, False)
-    assert executor.started == [] and len(judge_asked(judged)) == (why == "no answer")
+    assert executor.started == [] and len(judge_asked(judged)) == 2 * (why == "no answer")
 
 
 def test_a_force_push_on_a_model_not_measured_is_the_lists_card(judging, wait_run, pushed):

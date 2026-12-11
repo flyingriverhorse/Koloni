@@ -18,6 +18,35 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.1.13
+
+**A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it
+does not run, its agent is told and goes on, and you see it under Decided for you. An install you upgrade keeps
+what it had (since 0.1.11 that is **Ask me**, a card, unless you chose otherwise): to have the new default,
+choose **Refuse and go on** in Settings › When you're asked › **More**. With Refuse and go on, after 3
+refusals in a row or 20 in a turn the agent is now told to stop trying - no card any more for the rest of
+the turn.
+
+**Full auto's judge is always asked**, also when its provider's window reads full or the month's budget is
+spent - it spends credits there as your agents do. Only where its provider refuses the judge's own request
+for want of room is another Fast-tier model on another provider asked; where every one refuses, the command
+runs as with the judge switched off, and Ready for you lists the turn's such commands in one row. Give the
+Fast tier a model on a second provider to keep the judge looking
+([Full auto's judge](../use/permissions.md#full-autos-judge)).
+
+**A read outside the project at Full auto no longer opens a card** in a chat you watch: a read the judge does
+not let through, and a file or folder that was always its card (a line that looks like a login, over 256 KB,
+too wide a folder), is not read, and the agent is told why. What the judge refused and the reads not read are
+the turn's **Not done this turn** under Ready for you's Decided for you: **Allow and go on** opens one new turn
+in which the agent may make each such call once; **Leave** lets it be. A secret's name, KOLONİ's own places, a share,
+another's data and any change outside stay cards
+([A read outside the project](../use/permissions.md#a-read-outside-the-project)).
+
+| Migration | What it does to your data |
+|---|---|
+| 0214 | Reads outside the project keep why one was not read at Full auto, and your Leave or Allow on it, for **Not done this turn**. Going back drops both: those reads leave the list. |
+| 0213 | **When the judge finds a command risky** defaults to **Refuse and go on**: the column's default, and the app's row where the database has no chat yet (a new install - its row cannot otherwise be told from one you upgrade). A KOLONİ with a chat keeps its row as it is. Going back puts the column's default back to Ask me and leaves the row. |
+
 ### 0.1.12
 
 **Compare is gone** from under More and from the `/` menu (`/compare`), and `POST

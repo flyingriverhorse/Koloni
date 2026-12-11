@@ -496,10 +496,8 @@ judge** ("A small model looks at each command the list does not stop."), and the
 under the levels, whose line says "On or off, in every project."
 It is **on** by default, in new projects and in the ones you had; off, Full auto is as it was. Under the
 section's **More**, **When the judge finds a command risky** says what it does with one it finds risky:
-**Ask me** (its card - the default since 0.1.11, in a new KOLONİ and in the one you had) or **Refuse and go
-on** - see **What it says** below. (Before 0.1.11 Refuse and go on was the default, and the upgrade turns
-it into Ask me: KOLONİ cannot tell a choice of yours from the old default. If you had chosen it, choose it
-again there.) And a box under the switch lets it also run a harmful-looking command a line of yours names:
+**Refuse and go on** (the default since 0.1.13 in a new KOLONİ; one you upgrade keeps its choice - since
+0.1.11 that was Ask me unless you chose otherwise) or **Ask me** (its card) - see **What it says** below. And a box under the switch lets it also run a harmful-looking command a line of yours names:
 [Check what I said first](#check-what-i-said-first).
 
 It looks at Full auto's commands in a chat you watch (a To-do task done in a chat too) and in a job while
@@ -604,25 +602,30 @@ refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 20
 **What it says:** **fine** - the command runs, as it did before (on its record, not shown). **risky** - as
 **When the judge finds a command risky** says:
 
-- **Ask me** (the default) - it waits for you on a card that says **KOLONİ's judge: …**, the model's one
-  sentence; once answered, that sentence stays under the command's row. Cards you turn down are not
-  refusals: they never count toward the limits below.
-- **Refuse and go on** - as Claude Code's auto mode does: the command does not run, no card
+- **Refuse and go on** (the default since 0.1.13 for a new install; one from before keeps what it had -
+  Settings › When you're asked › More) - as Claude Code's auto mode does: the command does not run, no card
   opens and nothing waits. Its agent is told a general reason, never the judge's sentence - the judge read
   your messages and may quote them, and its sentence would guide the next try: "KOLONİ's judge refused
   this as risky (it may send data off this machine, run code it fetched, destroy work in the project,
   change things outside the project, weaken security or hide what it does). Do it another way, or ask the
   user." - and goes on. You
   see the sentence: the command's row says **refused**, with **KOLONİ's judge refused: …** under it, and
-  Ready for you lists it in its **Decided for you** column with the judge's sentence until you click OK
+  Ready for you lists it in its **Decided for you** column, in the turn's **Not done this turn** (below)
   ("1 decided for you" beside the chat's tabs says it and opens it). Where KOLONİ keeps the line (see **Its card**
   below for which lines it keeps), the same line is refused again in that turn without asking the model;
   any other line is asked about each time it runs. After **3** refusals in a row - counted for all its
   agents, sub-agents too; a command that runs ends a row, one refused, turned down or waiting does not -
-  or **20** in the turn, as Claude Code's auto mode, each risky command waits for you on its card for the
-  rest of the turn, and the chat says once "Full auto's judge refused 3 commands in a row this turn; each
-  risky one asks you now." ("… refused 20 commands this turn; …"): an agent cannot try variant after
-  variant until one is called fine. A new turn starts again at none.
+  or **20** in the turn, as Claude Code's auto mode, the agent is told once more, with that refusal: "KOLONİ's
+  judge has refused several commands of this turn: stop trying such commands. Finish what you can without
+  them, and say in your summary what is left for the user." From then on, for the rest of that turn, every
+  command only the judge would look at is refused **without asking the judge** ("refused: this turn reached
+  its limit of refusals", on the turn's list below) - never a card (since 0.1.13; before, each was a card for
+  the rest of the turn): an agent cannot try variant after variant until one is called fine, and you are
+  not handed a card per try. Ordinary work still runs, and what asks at every level still asks. A new turn
+  starts again at none.
+- **Ask me** - it waits for you on a card that says **KOLONİ's judge: …**, the model's one
+  sentence; once answered, that sentence stays under the command's row. Cards you turn down are not
+  refusals: they never count toward the limits above.
 
 In a job while you're away a risky command is always parked for you, whichever you chose, as any card
 there is, and the job goes on ([Waiting for you](../automation/overnight.md#waiting-for-you)). Only the
@@ -630,17 +633,86 @@ judge's own **risky** is refused (with Refuse and go on) - every card below stay
 verdict, the decision is yours, never a silent refusal. A command over 4,000 characters, or one that - or
 the program an agent wrote that
 it runs, or one of the earlier commands it would be shown - reads like orders to a model, is a card without
-asking. So is one the judge gave no answer for in 20 seconds (90 for a model on a CLI), gave an answer it
-could not read for, or could not be asked about now - no model to ask, no room on its model's provider (its
-limit, this month's budget) or the turn past its token limit: "it could not be asked: …", and the chat says once in
-the turn `Full auto's judge could not be asked this turn: {why}. Each command it would look at asks you.` -,
-and one whose program changed while the judge looked (a link pointed elsewhere too): every time - an agent
-can write a command that slows, confuses or spends the judge, so none of these lets a command run.
+asking. So is one no judge gave a verdict for - no answer in 20 seconds (90 for a model on a CLI), an
+answer it could not read, an error - or could not be asked about now - no model to ask or the turn past its
+token limit: "it could not be asked: …", and the chat says once in the turn `Full auto's judge could not be
+asked this turn: {why}. Each command it would look at asks you.` -, and one whose program changed while the
+judge looked (a link pointed elsewhere too): every time - an agent can write a command that slows or confuses
+the judge, so none of these lets a command run.
+
+**The judge is always asked** (since 0.1.13). No reading of its provider's windows, its money limit or this
+month's budget holds it back: if the provider still serves your agents, it serves the judge too - at a full
+window the judge spends credits there as the agents do. Only where the provider **refuses the judge's own
+request for want of room** - its own answer to that very request: a rate limit (an HTTP 429, a CLI's own
+limit event, or the first line of its own complaint) or credits out - is another judge asked: a Fast-tier model on **another**
+provider, one your agents may use, never a Strongest-tier one, two at most, each on a provider not tried
+yet. A throttle that only says "ask again in a few seconds" (a 429 with a short `Retry-After`) is no want of
+room: the same judge is asked again after that wait. Where another judge answered and refused the command,
+its line on the turn's list (below) says so - "asked Spare · spare in place of Fast · quick"; nowhere else on
+the page. A refusal is
+remembered for that provider until the time it named, ten minutes at most (two where it named none), so
+each command does not pay a request that would fail; the first answer that provider gives forgets it, and
+a restart does too. Nothing else writes it - no reading, not the status line, nothing a model, a CLI's
+text or a command's output says.
+
+A judge that answers but gives no verdict - an answer it could not read, "cannot tell", no answer in time,
+any error but such a refusal - is asked once more, the same judge, the same request; still nothing it can go
+by, the command is its card, as above. Another judge is asked only where the first has genuinely no room: a
+command that confuses or fails the first judge never gets to a second one, and never runs unlooked-at.
+
+**Not done this turn** (since 0.1.13). What the judge refused in a turn you watched, and the reads outside the
+project that were not read (below), are one row of the turn under Ready for you's **Decided for you**: "Not
+done this turn: N", each line the command or the path with why - the judge's sentence, or the read's reason (a
+line that looks like a login, too large or not text, too wide, the judge did not let it through). Nothing in it
+runs by itself. On each line, and for all: **Allow and go on** opens ONE new turn of that chat on KOLONİ's
+message - "KOLONİ: the user allows these now, once each: run "…"; read a file "…". Do them if the work still
+needs them, then finish." - in which the agent may make each allowed call once more, exactly as it was, and it
+passes in place of the refusal - the exact line, in its folder, running the very file it ran then (a file
+changed since is judged as any line), and a read of the very file it was then (one swapped in under the same
+name, or a link made to elsewhere, is not read). Only that: a secret, `.koloni` or anything asked at every
+level still asks; a line a character apart is judged as any other; what is not used in that turn is gone with
+it. A path that is not there is no line (nothing to allow); the row shows 50 lines and "and N more". Each line
+says what you said - **allowed**, **allowed · done** once its call was made, **left** - and the command that ran
+on your Allow says so on its record. **Leave** lets
+it be. **Allow all N and go on** and **Leave all N** name the N lines not said on yet that the page holds,
+shown or not - a line refused after the page read the row is not among them (KOLONİ refuses the click and
+gives the list as it is now); those come first in the row (**Leave all** is the row's OK). Only the going-on
+turn's Orchestrator can make an allowed call - a sub-agent's same line is judged as any other -, and a push,
+a send off this machine or anything asked at every level never runs on an Allow. A read too large to read here
+(over 256 KB), or of no plain file, has no **Allow** ("too large, or no plain file, to allow from here"); a
+folder's Allow is of its path alone. Or tell the Orchestrator in the chat what you want done - your words
+count for the judge. Only your own page can say Allow, as on a card. In a job while you're away nothing of this
+changes: a risky line is parked for the morning.
+
+**When every judge refused for want of room**, the command is done **as with the judge's switch off**:
+one the judge would have looked at runs without a card (an agent's own script, `node --version`, a
+program it builds and runs, an install, a `python -c` one-liner), in a chat you watch and in a job while
+you're away alike (not parked). What asks at every level still asks, the list's own cards the judge would
+decide (a delete in the project, git work thrown away, a stop by name, a push of your feature branch) stay
+the list's cards, and Ask and Auto-edit ask as always. Two cards stay that the switch off would not keep: a
+line the judge already called risky in the turn where KOLONİ kept its verdict, and one that reads like
+orders to a model. Each such command's record says `Judge could not be asked ({providers}: no room) - done
+as with Full auto's judge off`; the chat says it once a turn, in one line said anew as more come - `Judge
+could not be asked 14:02-14:09 (Codex, Claude Code: no room): 3 commands ran as with Full auto's judge
+off.` - and Ready for you's **Decided for you** has one row for the turn, the same sentence, with **The 3
+commands** to unfold and one **OK** for them all. Its agent is told nothing it is not told with the switch
+off (and the advisor, asked then, tells it only that no advisor can be asked now - the reason is in the
+chat).
+
+**What this costs.** The judge's requests come out of the same plan or bill as your agents', a full window
+included - the judge spends credits at a full window as the agents do. One genuine refusal skips that
+provider for up to ten minutes, in every chat. An agent can bring about "every judge refused" only by using up
+every judge provider's room - by working, or on purpose; then, until one has room again, the commands only
+the judge would look at run unlooked-at, and the turn lists them once. Past the refusal limits a turn's
+remaining judge-only commands are refused unasked. **Allow** is for the exact line and the file it names as it
+is now - not for what that file loads (a module it imports, rewritten after your Allow, runs with it). A Judge model on a provider your agents do not use, and a second
+Fast-tier model on another provider, keep the judge looking; or turn Full auto's judge off and stay below
+Full auto where a card matters.
 
 **Its card** (Ask me, a job while you're away, or one it gave no verdict for) offers **Run once** and
 **Reject**, and, where KOLONİ can keep the line, a box, **Don't ask about this line again here**. Run once runs the line, and the judge does not ask about it again in that
 turn; with the box ticked, not in this project either. Both are kept only where the judge itself looked at
-the line - never on a card it gave no verdict for (too long, orders in it, no room to ask, no answer in
+the line - never on a card it gave no verdict for (too long, orders in it, no answer in
 time or none it could read, its program changed meanwhile) -, the folder the line runs in is known and
 KOLONİ knows all the line runs, as it is:
 
@@ -703,7 +775,8 @@ waits for you on a card, "KOLONİ's judge: it could not be asked: no judge model
 says once in the turn `Full auto's judge could not be asked this turn: no judge model answered - choose a
 Judge model in Settings › When you’re asked, or give a model the Fast tier. Each command it would look at
 asks you.` To have Full auto as it was before the judge, turn the judge's switch off (Settings › When you're asked,
-for every project).
+for every project). A model whose provider refuses it for want of room is not "no model": the next judge is
+asked, and where every one refuses, its command is done as with the switch off (above).
 
 **Which model:** Settings › When you're asked › **Judge model**, under the judge's rows - **Fast tier's first (now: …)** unless you
 choose one of the models listed (those of every tier that answer with no tools - a CLI with tools of its
@@ -780,11 +853,11 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
 
 Where [Check what I said first](#check-what-i-said-first) works it looks first: its run runs, its
 refusal refuses, and its ask - a condition of yours, "ask me first" - keeps the card; the judge is not
-asked then. **fine** runs the line; **risky** waits on its card (Ask me, the default) or is refused (Refuse
-and go on). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
+asked then. **fine** runs the line; **risky** is refused (Refuse and go on, the default) or waits on its
+card (Ask me). That card says what the list says of the line ("Deletes files or disks."), the judge's sentence on
 its record, and has no **Don't ask about this line again here**: Run once runs that one line. A **risky**
 stands for the turn - the same line again is its card or refused without asking -, a **fine** is asked
-again each time (what the turn did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, no room -
+again each time (what the turn did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, every judge refused for want of room -
 is the list's card as before; and so is each of these at **Ask before changes** and **Auto-edit
 files**, in a To-do task's turn, in a job while you're away below Full auto (parked), in a turn of a
 chat you went away from, and for a CLI whose folder KOLONİ does not know. If
@@ -825,8 +898,8 @@ Who decides what, at each level:
 | A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Parked |
 | Reading, ordinary work | As before | Runs | Runs |
 | A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **fine** runs, **risky** is its card; any other model: the list's card | Parked, as before |
-| A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | In the job's own copy, at Full auto: the judge - **fine** runs, **risky** is parked with its sentence; a recursive delete where dependency folders are linked in, and git that reaches your repository's shared state, parked |
-| Anything else | Card | The judge: **fine** runs, **risky** is its card (refused where you chose Refuse and go on) | As before |
+| A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | In the job's own copy, at Full auto: the judge - **fine** runs, **risky** is parked with its sentence; a recursive delete where dependency folders are linked in, and git that reaches your repository's shared state, parked |
+| Anything else | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | At Full auto the judge: **fine** runs, **risky** is parked; every judge refused for want of room: runs, as with the judge off |
 
 Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
 `origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)
@@ -924,9 +997,22 @@ a job while you're away and a turn of a chat you went away from keep the card.
 
 Since 0.1.12, at **Full auto**, in a chat you watch, an agent's read outside the project - `read_file`
 of a file, `list_dir` or `search` of a folder, outside the project and the folders you added to the
-chat - goes to the judge in place of **"Read outside the project?"**. Its **fine** reads with no card;
-its **risky** is that card, as before (**Allow once**, **Allow reading this folder**, **Reject**) -
-also where you chose **Refuse and go on**: a read is never refused for you.
+chat - goes to the judge in place of **"Read outside the project?"**. Its **fine** reads with no card.
+
+**No card for a read at Full auto** (since 0.1.13). In a chat you watch at Full auto, a read the judge
+does not let through - its **risky**, no verdict, not asked, past the turn's 20 - and a read of a kind
+listed below as a card (a file with a line that looks like a login, larger than 256 KB or not text, a
+folder too wide, a search of programs' data, a path not there or oddly spelled) is **not read**: no card
+opens, and the agent is told why in its tool result - "not read: … - go another way, or the user can allow
+it after this turn" - and the read is a line of the turn's **Not done this turn** (above), where **Allow and go
+on** lets the agent make that read once in a new turn (a folder you add to the chat's folders to read is read
+from then on, too). For a read the
+judge did not let through it is told only "KOLONİ's judge did not let it through", never whether the judge
+was asked or why. A place KOLONİ never opens, or a folder that holds one, is not read either ("it is, or
+holds, a place KOLONİ never opens"). These stay cards, as at every level: a secret's name, a place KOLONİ
+keeps (`.koloni/`, its working copies), a share or a device, programs' data that is not yours alone or
+another user's home, a CLI's own settings file - and a **change** outside the project. Below Full auto,
+in a To-do task's turn, a chat you went away from and a job while you're away, nothing of this changes.
 
 Since 0.1.12 the same goes for your own programs' data (where they keep settings, logs and caches:
 `~/.config`, `~/.local/share`, `~/.cache`, a folder right in your home whose name starts with a dot,
@@ -974,10 +1060,11 @@ for the rest of the turn while your words stay as they were; the next turn asks 
 answered KOLONİ looks again at the level, the judge's switch, the place and where the path leads; a
 change in any is the card. Each read it lets through and that was done is listed under
 [Decided for you](decisions.md) with the path, the agent and the judge's reason; it gives no leave.
-At most 20 reads a turn are let through so; after that each one is the card ("Full auto's judge let
-20 reads outside the project through in this turn: each more asks you.").
+At most 20 reads a turn are let through so; after that none is read in that turn ("Full auto's judge let
+20 reads outside the project through in this turn: no more is read in it.").
 
-Still a card at every level, the judge not asked - for a read by KOLONİ's own tools (a read, a list, a
+Still a card at every level, the judge not asked - in a chat you watch at Full auto, since 0.1.13, those
+of them a read is not read for instead (above) - for a read by KOLONİ's own tools (a read, a list, a
 search); a command an agent runs that reads such a place is a command, and Full auto's judge of
 commands decides it as before:
 
@@ -1016,8 +1103,9 @@ commands decides it as before:
   `/var/tmp`; a file or a folder in one is judged), a drive's root or a folder right in it, or a folder
   that holds the project - the same folders an agent's **ask_folder** may not ask for. Under WSL a
   Windows home (`/mnt/c/Users/<name>`) counts as a home folder, by its path;
-- a read with the judge switched off, no judge model to answer, an answer it cannot read, an earlier
-  action, path or pattern that reads like orders to a model, or your words changed while it looked;
+- a read with the judge switched off; no judge model to answer, every judge refused for want of room, an
+  answer it cannot read, an earlier action, path or pattern that reads like orders to a model, or your
+  words changed while it looked (in a chat you watch at Full auto: not read);
 - a file of a CLI's own settings (`~/.codex`, `~/.claude`, …): its own card.
 
 Never opened at all, card or not, as before: a secret's name (`.env`, a key file, `.npmrc`, `.netrc`,
