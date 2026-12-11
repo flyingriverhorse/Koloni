@@ -12,7 +12,6 @@ import hashlib
 import json
 import logging
 import math
-import os
 import shutil
 import time
 import uuid
@@ -26,7 +25,7 @@ from sqlalchemy import func, literal_column, or_, select
 from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.ctx import Ctx, _GateRefused
-from app.agent.proof_later_mixin import WORKERS_ENV, Check, Slots
+from app.agent.proof_later_mixin import SLOT_BUSY, WORKERS_ENV, Check, Slots
 from app.agent.stronger_mixin import LEFT_ALONE
 from app.agent.words import MAX_SENT_BACK, TESTS_TAIL_LINES
 from app.api.usage import over_month
@@ -73,7 +72,6 @@ PROOF_CALL = proof.PROOF_CALL
 END_WAIT_SECONDS = 120
 # How long Put back's kept folder of a run stays, unclicked (or its chat deleted).
 KEPT_DAYS = 3
-SLOT_BUSY = "another of KOLONİ's test runs held the machine past the wait"
 # A test run's record that never ran: its card turned down; Full auto's judge refused it, or its
 # card was parked for the morning (`_tests_judged`).
 NOT_RAN = ("rejected", "refused", "parked")
@@ -157,9 +155,11 @@ class Proof:
     changes: list[Change] = field(default_factory=list)
     # When the newest change its last pass saw was made: one made later was not tested.
     seen: datetime | None = None
-    # In a turn the user watches: when its pass stops waiting for tests (monotonic); None: no
-    # such limit but each command's own.
-    until: float | None = None
+    # In a turn the user watches: how long its pass waits for its tests (seconds), and what of it
+    # is spent - their runs, and their waits for another run's machine or for the copy; never
+    # KOLONİ's own steps, nor a card's time. None: no such limit but each command's own.
+    wait: float | None = None
+    spent: float = 0.0
     # The user stopped a check of the turn - no more of its runs start.
     stopped: bool = False
     asked_test: bool = False
@@ -240,6 +240,11 @@ class Proof:
     asked_call: str | None = None
     asked_runs: int = 0
     gated: bool = False
+
+    def left(self) -> int | None:
+        """What is left of the pass's wait for its tests, in whole seconds rounded up (the whole
+        wait where nothing spent it); None: it has none."""
+        return None if self.wait is None else math.ceil(self.wait - self.spent)
 
 
 class ProofMixin:
@@ -416,57 +421,6 @@ class ProofMixin:
                     one for one in self._lead_opened(run_id, lead_id) if one not in had
                 ]
         return out
-
-    def _copy_lock(self: "AgentRunner", copy: "copies.Copy") -> asyncio.Lock:
-        """One window of snapshot, run and put back at a time in a copy - the end gate's own run
-        and each command of KOLONİ's looks: two that overlapped would each put back, or keep as
-        work, what the other wrote. (A look's command waits for a run still going there.)
-        shortcut: a lock a copy, kept for the app's life (a few bytes); drop it with its copy if
-        that is ever felt."""
-        key = os.path.normcase(os.path.realpath(copy.root))  # (one copy, however it is named)
-        return self._copy_locks.setdefault(key, asyncio.Lock())
-
-    async def _window_open(
-        self: "AgentRunner",
-        copy: "copies.Copy | None",
-        look: dict,
-        wait: float | None,
-        taken: list[bool],
-    ) -> None:
-        """A run's window in its copy (`_copy_lock`): the copy as it is, for `_window_close`.
-        Taken once the run has the machine - a run waiting for it holds up no look's command -
-        waiting `wait` seconds at most (its caller's: the app's longest command, where the run
-        has no wait of its own; None: no limit - the run that holds it has none either), then
-        SLOT_BUSY (`taken` says so: the run's row
-        is not run). The lock it took is kept in `look`: the one `_window_close` lets go, whatever
-        the copy's path reads as by then."""
-        if copy is None:
-            return
-        lock = self._copy_lock(copy)
-        try:
-            await asyncio.wait_for(lock.acquire(), wait)
-        except TimeoutError:
-            taken.append(False)
-            raise ToolError(SLOT_BUSY) from None
-        look["lock"] = lock
-        try:
-            look["was"], look["kept"] = await asyncio.to_thread(
-                lambda: copy.snapshot([path for path, _kind, _state in copy.changes()])
-            )
-        except BaseException:
-            del look["lock"]
-            lock.release()
-            raise
-
-    async def _window_close(self: "AgentRunner", copy: "copies.Copy | None", look: dict) -> None:
-        """What the run wrote in the copy put back (`_tests_put_back`), then its window let go."""
-        lock = look.pop("lock", None)
-        if copy is None or lock is None:
-            return
-        try:
-            await self._tests_put_back(copy, look["was"], look["kept"])
-        finally:
-            lock.release()
 
     def _kept_work(self: "AgentRunner", ctx: Ctx) -> "copies.Copy | None":
         """Fix it on a "Not taken in" row: the kept copy this turn's Orchestrator goes on in - its
@@ -687,12 +641,12 @@ class ProofMixin:
             held.rows += self._no_runs_row(held)
             asked = held.named_asked == "asked" and not held.asked_call
             return self._named_question(ctx) if asked else None
-        # (From the runs on: finding them is KOLONİ's own step, no part of the tests' wait.)
-        held.until = (
-            time.monotonic() + END_WAIT_SECONDS
+        held.wait = (
+            END_WAIT_SECONDS
             if self._answer_waits(ctx) and not (held.judging or held.asked_call)
             else None
         )
+        held.spent = 0.0
         failing = await self._all_tests(ctx, held, runs)  # (related first, the rest later)
         failed = await self._proof_before(ctx, held, failing) if failing else failing
         excused = {run.command for run, _output in failing} - {run.command for run, _o in failed}
@@ -837,11 +791,10 @@ class ProofMixin:
             project = self._project(session, ctx.cid)
             slow = (
                 proof.too_slow(session, project.id, run, END_WAIT_SECONDS)
-                if (project is not None and held.until is not None)
+                if (project is not None and held.wait is not None)
                 else None
             )
-        # (None: the check's own limit.)
-        seconds = None if held.until is None else math.ceil(held.until - time.monotonic())
+        seconds = held.left()  # (None: the check's own limit)
         if slow or (seconds is not None and seconds < 1):
             return proof.row(
                 "tests",
@@ -984,12 +937,15 @@ class ProofMixin:
             load,
         )
 
+        def left() -> int | None:  # (of `seconds`, less what other work held it up: rounded up)
+            return None if seconds is None else math.ceil(seconds - look["other"])
+
         async def in_slot(args: dict) -> Workspace:
             # One of KOLONİ's runs at a time app-wide (or as Settings › When the work is done say) -
             # taken once it may start, never while its card waits; a turn the user watches waits
-            # for it within its pass's wait, given that wait less only its wait for the machine -
-            # never KOLONİ's own steps before or after (`proof.too_slow` reads the limit: the
-            # whole wait, where no other run held it). (After the answer: its own limit only.)
+            # for it within its pass's wait, given that wait less only its waits for another run's
+            # machine and for the copy - never KOLONİ's own steps (`proof.too_slow` reads the
+            # limit: the whole wait where nothing held it up). (After the answer: its own limit.)
             if not check.started.done():
                 check.started.set_result(None)
             asked = time.monotonic()
@@ -998,24 +954,27 @@ class ProofMixin:
             except TimeoutError:
                 taken.append(False)
                 raise ToolError(SLOT_BUSY) from None
+            finally:
+                look["other"] = time.monotonic() - asked
             taken.append(True)
             check.going.set_result(now())
-            # (Whole seconds, rounded up: a machine free at once leaves the whole wait.)
-            wait = None if seconds is None else math.ceil(seconds - (time.monotonic() - asked))
+            wait = left()
             await self._window_open(
                 copy, look, self.commands.longest(ctx.cid) if wait is None else wait, taken
             )
             look["at"] = await self._sources_now(ctx, held, copy)
-            if wait is not None:
+            if (wait := left()) is not None:
                 if wait < 1:
                     taken.append(False)
                     raise ToolError(SLOT_BUSY)
                 given["seconds"] = args["timeout_seconds"] = self._own_limit(ctx, wait)
                 self._timeout_on_record(call_id, given["seconds"])
+            look["began"] = time.monotonic()
             return ws
 
         copy = self._copies.get(self._works_in(ctx) or "")
-        look: dict = {}  # (the project as the run starts - taken once it has its slot)
+        # (the project as the run starts - taken once it has its slot; what other work held it up)
+        look: dict = {"other": 0.0}
         try:
             judged = await self._tests_judged(ctx, run, line, ws.root)  # (as an agent's)
             await self._may_use(ctx, run, line, call_id)  # (its card asks "Use it?")
@@ -1049,6 +1008,7 @@ class ProofMixin:
             raise
         finally:
             self.commands.use_it.pop(call_id, None)  # (one refused before its card: none left)
+            self._spent(held, seconds, look)
             await self._window_close(copy, look)
             if True in taken:
                 slot.release()
@@ -1227,6 +1187,13 @@ class ProofMixin:
         else:
             shutil.rmtree(place, ignore_errors=True)
         return {"put_back": done, "refused": refused}
+
+    @staticmethod
+    def _spent(held: Proof, seconds: int | None, look: dict) -> None:
+        """What of its pass's wait a run with one (`seconds`) spent: its waits for other work, then
+        its run from its start (`look`'s "other", "began")."""
+        if seconds is not None:
+            held.spent += look["other"] + time.monotonic() - look.get("began", time.monotonic())
 
     def _own_limit(self: "AgentRunner", ctx: Ctx, seconds: int) -> int:
         """A run of KOLONİ's own given `seconds` (a check's wait), held to the app's Longest command

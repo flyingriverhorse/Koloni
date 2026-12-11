@@ -285,12 +285,13 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(said).toContainText('0, and I am adding a test for it.')
     expect(await page.locator('.react-flow__edge.edge-faded').count()).toBeGreaterThan(0)
     // Its findings in, its work on to the second review, and its talk across to Backend's Coder.
-    // (Polled: the pick pans the canvas to keep Coder 2 in view, and on its way the talk line passes under the still
-    // pointer - hovered for a frame or two, it alone is lit.)
+    // (Once the canvas stands still: the pick pans it to keep Coder 2 in view, and on its way the talk line passes
+    // under the still pointer - hovered for a frame or two, it alone is lit.)
     const lit = () =>
       page
         .locator('.react-flow__edge.edge-lit')
         .evaluateAll(all => all.map(edge => edge.getAttribute('data-id')).sort())
+    await settled(page) // (the pan over: what follows is read where it stays)
     await expect.poll(lit).toEqual(['findings:f2', 'talk:agent:wc2>agent:bc', 'work:agent:wc2>agent:cr2'])
     await expect(page.locator('.react-flow__node-agent.canvas-faded').filter({ hasText: 'Security' })).toHaveCount(1)
     expect(await low('.canvas-said')).toEqual([])

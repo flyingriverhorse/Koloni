@@ -17,6 +17,7 @@ done says how many go at once and how many test processes each may start (`proof
 
 import asyncio
 import logging
+import os
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -32,10 +33,15 @@ from app.checked import ledger, proof, proof_related, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Conversation, FileChange, Merge, Message, Run, ToolCall, now
 from app.shapes.serialize import message_out
+from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.proof_mixin import Proof
+    from app.workspace import copies
+
+# A run that waited for the machine, or for its copy, past what its pass had left of the wait.
+SLOT_BUSY = "another of KOLONİ's test runs held the machine past the wait"
 
 log = logging.getLogger(__name__)
 
@@ -150,11 +156,8 @@ class Slots:
 @dataclass
 class Check:
     """One of KOLONİ's test runs at a turn's end, while it runs: whose (`run_id`, `cid`,
-    `project_id`), what it is called in its row (`what`), the command and folder it runs, `until`
-    (the deadline of its turn's pass, a `time.monotonic()` value: it waits for the machine no
-    longer than that, and its command is given only what is left of it, held to the app's Longest
-    command where that is shorter; None: no deadline of its own - it waits for the machine as
-    long as that takes, and its command has no limit unless the app's Longest command is set),
+    `project_id`), what it is called in its row (`what`), the command and folder it runs (what it
+    waits and is given of its pass's wait: `Proof.left`, `ProofMixin._run_tests_now`),
     `started` (set once it is past its card), `going` (set once it has the machine, with when),
     its call (`call_id`), whether it went on after the answer (`later`), why it was stopped
     (`why`), and `on_card` (set once its run ended and waits on the user's answer on a file it
@@ -166,7 +169,6 @@ class Check:
     what: str
     command: str
     cwd: str
-    until: float | None
     started: asyncio.Future = field(default_factory=lambda: _future())
     going: asyncio.Future = field(default_factory=lambda: _future())
     call_id: str | None = None
@@ -289,13 +291,15 @@ class ProofLaterMixin:
         """When the answer stops waiting for a whole suite after related tests that passed
         (`time.monotonic()`): where its last whole run on record here took at most
         SHORT_SUITE_SECONDS (`last_whole_took`), that and SHORT_MARGIN_SECONDS from now - never
-        past the pass's own wait (`held.until`); else now: it goes on after the answer at once."""
+        past what is left of the pass's own wait (`held.left`); else now: it goes on after the
+        answer at once."""
         project_id = self._project_id(ctx)
         with self._factory() as session:
             took = last_whole_took(session, project_id, run.command, run.cwd)
         wait = SHORT_SUITE_SECONDS + SHORT_MARGIN_SECONDS
         until = time.monotonic() + (wait if took is not None and took <= SHORT_SUITE_SECONDS else 0)
-        return until if held.until is None else min(until, held.until)
+        left = held.left()
+        return until if left is None else min(until, time.monotonic() + left)
 
     async def _related_first(
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
@@ -437,7 +441,6 @@ class ProofLaterMixin:
             "Tests" if later is None else "Full tests",
             run.command,
             run.cwd,
-            held.until if later is None else None,
         )
         task = asyncio.ensure_future(start(check))
         self._checks[task] = check
@@ -724,3 +727,57 @@ class ProofLaterMixin:
         """Stop the suites gone on after their turns: those of chat `cid`, or every one (None):
         Stop everything, a chat put away."""
         self._end_checks(lambda one: one.later and cid in (None, one.cid), proof.STOPPED)
+
+    def _copy_lock(self: "AgentRunner", copy: "copies.Copy") -> asyncio.Lock:
+        """One window of snapshot, run and put back at a time in a copy - the end gate's own run
+        and each command of KOLONİ's looks: two that overlapped would each put back, or keep as
+        work, what the other wrote. (A look's command waits for a run still going there.)
+        shortcut: a lock a copy, kept for the app's life (a few bytes); drop it with its copy if
+        that is ever felt."""
+        key = os.path.normcase(os.path.realpath(copy.root))  # (one copy, however it is named)
+        return self._copy_locks.setdefault(key, asyncio.Lock())
+
+    async def _window_open(
+        self: "AgentRunner",
+        copy: "copies.Copy | None",
+        look: dict,
+        wait: float | None,
+        taken: list[bool],
+    ) -> None:
+        """A run's window in its copy (`_copy_lock`): the copy as it is, for `_window_close`.
+        Taken once the run has the machine - a run waiting for it holds up no look's command -
+        waiting `wait` seconds at most (its caller's: the app's longest command, where the run
+        has no wait of its own; None: no limit - the run that holds it has none either), then
+        SLOT_BUSY (`taken` says so: the run's row
+        is not run). The lock it took is kept in `look`: the one `_window_close` lets go, whatever
+        the copy's path reads as by then."""
+        if copy is None:
+            return
+        lock = self._copy_lock(copy)
+        asked = time.monotonic()
+        try:
+            await asyncio.wait_for(lock.acquire(), wait)
+        except TimeoutError:
+            taken.append(False)
+            raise ToolError(SLOT_BUSY) from None
+        finally:  # (held by other work: off the run's wait)
+            look["other"] = look.get("other", 0.0) + time.monotonic() - asked
+        look["lock"] = lock
+        try:
+            look["was"], look["kept"] = await asyncio.to_thread(
+                lambda: copy.snapshot([path for path, _kind, _state in copy.changes()])
+            )
+        except BaseException:
+            del look["lock"]
+            lock.release()
+            raise
+
+    async def _window_close(self: "AgentRunner", copy: "copies.Copy | None", look: dict) -> None:
+        """What the run wrote in the copy put back (`_tests_put_back`), then its window let go."""
+        lock = look.pop("lock", None)
+        if copy is None or lock is None:
+            return
+        try:
+            await self._tests_put_back(copy, look["was"], look["kept"])
+        finally:
+            lock.release()

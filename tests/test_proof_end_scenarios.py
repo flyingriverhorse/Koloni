@@ -4,6 +4,7 @@ the answer what was checked and what was not ("checked" message). It took over 8
 Stop hook, for every provider."""
 
 import asyncio
+import inspect
 import json
 import re
 import time
@@ -341,36 +342,47 @@ def cannot_go_on(monkeypatch):
     monkeypatch.setattr(AgentRunner, "_may_go_on", lambda _self, _ctx: False)
 
 
-def slow_own_steps(monkeypatch):
-    """KOLONİ's own steps around a run take a while (a loaded runner, CI 11 Dec): its judgement
-    of the line before it asks for the machine, its look at the sources once it has it."""
+def slow_step(monkeypatch, name: str) -> list[str]:
+    """One of KOLONİ's own steps between its pass's start and its command's start takes a while
+    (a loaded runner, CI 11 Dec) - a blocking one blocks: as the real one would. What took it."""
     from app.agent import AgentRunner
 
-    judged, sources = AgentRunner._tests_judged, AgentRunner._sources_now
+    real = inspect.getattr_static(AgentRunner, name)
+    own = real.__func__ if isinstance(real, staticmethod) else real
+    took: list[str] = []
+    if inspect.iscoroutinefunction(own):
 
-    async def slow_judged(self, *args):
-        await asyncio.sleep(scaled(1.5))
-        return await judged(self, *args)
+        async def slow(*args):
+            took.append(name)
+            await asyncio.sleep(scaled(1.5))
+            return await own(*args)
 
-    async def slow_sources(*args):
-        await asyncio.sleep(scaled(1.5))
-        return await sources(*args)
+    else:
 
-    monkeypatch.setattr(AgentRunner, "_tests_judged", slow_judged)
-    monkeypatch.setattr(AgentRunner, "_sources_now", staticmethod(slow_sources))
+        def slow(*args):
+            took.append(name)
+            time.sleep(scaled(1.5))
+            return own(*args)
+
+    monkeypatch.setattr(AgentRunner, name, staticmethod(slow) if own is not real else slow)
+    return took
 
 
-@pytest.mark.parametrize("slow", [False, True])
+# (Before its slot, after its slot; `_end_checks` and the coverage folder's removal are not on
+# this path: a pass that cannot go on, no coverage tool.)
+OWN_STEPS = ["_may_go_on", "_fresh_of", "_tests_judged", "_sources_now"]
+
+
+@pytest.mark.parametrize("slow_at", [None, *OWN_STEPS])
 def test_a_test_that_never_ends_is_timed_out_and_the_turn_ends(
-    make_client, wait_run, project_dir, monkeypatch, gate, slow
+    make_client, wait_run, project_dir, monkeypatch, gate, slow_at
 ):
-    # (A turn the user watches waits END_WAIT_SECONDS for them - 120 s; a few here.) `slow`:
+    # (A turn the user watches waits END_WAIT_SECONDS for them - 120 s; a few here.) `slow_at`:
     # KOLONİ's own steps took from the run's limit, its record said it had less than the wait,
     # and the next turn ran it again.
     monkeypatch.setattr(proof_mixin, "END_WAIT_SECONDS", WAIT)
     cannot_go_on(monkeypatch)
-    if slow:
-        slow_own_steps(monkeypatch)
+    took = slow_step(monkeypatch, slow_at) if slow_at else [None]
     executor = ScriptedExecutor([Script(["running\n"], hold=gate)])
     client, model = make_client(
         [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("again")],
@@ -384,7 +396,7 @@ def test_a_test_that_never_ends_is_timed_out_and_the_turn_ends(
     ), row
     assert len(executor.killed) == 1 and len(model.calls) == 2  # (stopped; nothing sent back)
     # It had the whole wait: no other run held the machine.
-    assert [one["timeout_seconds"] for one in snap["commands"]] == [WAIT], snap["commands"]
+    assert took and [one["timeout_seconds"] for one in snap["commands"]] == [WAIT], snap["commands"]
     # The next turn it is not run again while you watch: it ran past the wait last time.
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, again["run"]["id"])
