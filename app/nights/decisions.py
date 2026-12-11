@@ -524,11 +524,13 @@ def _not_done_row(
                 seen=line.seen,
                 said=line.said if line.said in ("allowed", "left", "done") else None,
                 instead_of=said(line.instead_of),
+                why_not=line.why_not,
             )
             for line in lines[: not_done.MOST_LINES]
         ],
         more_lines=max(0, len(lines) - not_done.MOST_LINES) or None,
-        open_lines=sum(not line.seen for line in lines),
+        open_ids=[line.id for line in lines if not line.seen],
+        allow_ids=[line.id for line in lines if not line.seen and not line.why_not],
     )
 
 

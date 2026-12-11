@@ -33,6 +33,8 @@ class DecisionLine(BaseModel):
     # A refused command's judge where it answered in place of the one chosen (its provider had no
     # room): "<who answered> in place of <the one chosen>"; None else.
     instead_of: str | None = None
+    # Why Allow can do nothing for this line (a read too large, or no plain file); None: it can.
+    why_not: str | None = None
 
 
 class Decision(BaseModel):
@@ -80,8 +82,10 @@ class Decision(BaseModel):
     lines: list[DecisionLine] | None = None
     # How many lines more than `lines` holds (a "not_done" row shows `not_done.MOST_LINES`).
     more_lines: int | None = None
-    # How many of a "not_done" row's lines are not said on yet, shown or not (its "Leave all N").
-    open_lines: int | None = None
+    # A "not_done" row's lines not said on yet, shown or not: their ids (its "Leave all N"), and
+    # those Allow can do something for (its "Allow all N and go on").
+    open_ids: list[str] | None = None
+    allow_ids: list[str] | None = None
 
 
 class DecisionLog(BaseModel):

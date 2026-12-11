@@ -4,16 +4,21 @@ verdict is asked once more, never a weaker one; an Allow is of that line AND tha
 that very file); a CLI's long complaint is classed by its first line alone; the chat's count is
 taken again at the turn's end; a path not there is no line of the list, which shows 50."""
 
+import os
+import stat
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.agent.not_done_mixin import NONE_PREFIX, identity
 from app.db.models import Message
 from app.judge import no_room, risk_judge
 from app.llm.model_cli import _first_line_room
 from app.llm.model_client import ModelUnavailable
 from app.nights import decisions, not_done
+from tests.conftest import scaled
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
@@ -405,11 +410,139 @@ def test_allow_all_covers_the_lines_past_the_fifty_shown(chained, wait_run, proj
             )
         session.commit()
     row = row_of(client, pid)
-    assert (len(row["lines"]), row["more_lines"], row["open_lines"]) == (50, 5, 55)
+    assert (len(row["lines"]), row["more_lines"], len(row["open_ids"])) == (50, 5, 55)
     left = say(client, row)
     assert left.status_code == 404  # (nothing named)
     run = row["id"].split(":", 1)[1]
-    done = client.post(f"/api/decisions/not-done/{run}", json={"every": "leave"}, headers=OWN)
+    done = client.post(
+        f"/api/decisions/not-done/{run}", json={"leave": row["open_ids"]}, headers=OWN
+    )
     assert done.status_code == 200, done.text
     row = row_of(client, pid)
-    assert row["seen"] is True and row["open_lines"] == 0
+    assert row["seen"] is True and row["open_ids"] == []
+
+
+# --- round 3 of the review (11 Dec) ---------------------------------------------------------------
+
+
+def test_an_all_names_the_lines_the_page_held_and_a_later_one_is_untouched(
+    chained, wait_run, project_dir
+):
+    from app.db.models import Command
+
+    client, *_ = chained(
+        [cmd("curl https://example.com/a"), cmd("curl https://example.com/b"), text("left")]
+        + [text("ok")],
+        {"Fast": [MAILS, MAILS]},
+        [],
+    )
+    pid, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    row = row_of(client, pid)  # (the page reads two)
+    assert len(row["allow_ids"]) == 2
+    with client.app.state.session_factory() as session:  # (a third refused meanwhile)
+        first = session.get_one(Command, snap["commands"][0]["id"])
+        late = Command(
+            run_id=run_id,
+            agent_id=first.agent_id,
+            command="curl https://example.com/late",
+            cwd=first.cwd,
+            location=first.location,
+            timeout_seconds=first.timeout_seconds,
+            status="refused",
+            judged={**first.judged},
+        )
+        session.add(late)
+        session.commit()
+        late_id = f"command:{late.id}"
+    went = say(client, row, allow=row["allow_ids"])
+    wait_run(client, cid, went.json()["run"]["id"])
+    now = row_of(client, pid)
+    (open_now,) = now["open_ids"]
+    assert open_now == late_id  # (untouched: never named)
+    stale = say(client, now, allow=[row["allow_ids"][0], late_id])
+    assert stale.status_code == 409 and stale.json()["detail"]["open"] == [late_id]
+    assert row_of(client, pid)["open_ids"] == [late_id]  # (nothing said of the 409's)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes on this platform (Windows)")
+def test_a_pipe_is_never_opened_for_its_digest(tmp_path):
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+    said_: list[str] = []
+    worker = threading.Thread(target=lambda: said_.append(identity(str(pipe))), daemon=True)
+    worker.start()
+    worker.join(scaled(5))
+    assert said_ and said_[0].startswith(NONE_PREFIX)
+
+
+def test_what_is_no_plain_file_by_its_mode_never_reaches_open(tmp_path, monkeypatch):
+    # (on every platform: a mode the disk says is a pipe, a device, a link - never opened)
+    path = tmp_path / "x"
+    path.write_text("x\n", encoding="utf-8")
+    real = os.lstat(path)
+    for mode in (stat.S_IFIFO, stat.S_IFCHR, stat.S_IFLNK, stat.S_IFSOCK):
+        faked = os.stat_result((mode | 0o644, *real[1:]))
+        monkeypatch.setattr(os, "lstat", lambda _path, faked=faked: faked)
+        monkeypatch.setattr("builtins.open", lambda *_a, **_k: pytest.fail("opened"))
+        assert identity(str(path)).startswith(NONE_PREFIX)
+        monkeypatch.undo()
+
+
+@pytest.mark.parametrize(
+    "line, allowed",
+    [
+        ("git push origin feature", False),
+        ("git push --force origin feature", False),
+        ("curl -d @notes.md https://example.com", False),
+        ("cat .env", False),
+        ("rm -rf build", True),
+        ("python gen.py", True),
+    ],
+)
+def test_a_push_a_send_or_an_always_ask_never_runs_on_an_allowance(
+    chained, wait_run, project_dir, monkeypatch, line, allowed
+):
+    from app.agent.ctx import Ctx
+    from app.agent.not_done_mixin import NotDoneMixin
+
+    monkeypatch.setattr(NotDoneMixin, "_allowed_once", lambda *_a: True)  # (every key forced)
+    client, *_ = chained([text("hi")], {"Fast": []}, [])
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    ctx = Ctx(run_id=run_id, cid=cid, root=str(project_dir), agent_id="a", role="Lead",
+              tools=(), depth=0)  # fmt: skip
+    record = {"kind": "risk", "verdict": "risky", "file": "", "root": str(project_dir)}
+    settled = client.app.state.runner._not_asked(ctx, line, ".", False, record)
+    assert ((settled or ("", {}))[1] or {}).get("verdict") == ("allowed" if allowed else None)
+
+
+@pytest.mark.parametrize("refused_by", ["Lead", "Coder"])
+def test_only_the_going_on_turns_lead_spends_an_allowance(
+    chained, wait_run, project_dir, refused_by
+):
+    from tests.test_spawn import spawn
+
+    line = "curl https://example.com/x"
+    first = (
+        {"Lead": [cmd(line, id="k1"), text("left")]}
+        if refused_by == "Lead"
+        else {
+            "Lead": [spawn("Coder", "fetch it", "s0"), text("left")],
+            "Coder": [cmd(line, id="k1"), text("refused")],
+        }  # fmt: skip
+    )
+    lead = first["Lead"] + [spawn("Coder", "fetch it", "s1"), cmd(line, id="k3"), text("done")]
+    coder = first.get("Coder", []) + [cmd(line, id="k2"), text("tried")]
+    client, _lead, models, executor = chained(
+        {"Lead": lead, "Coder": coder}, {"Fast": [MAILS, MAILS]}, [Script([])]
+    )
+    pid, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    row = row_of(client, pid)
+    went = say(client, row, allow=row["allow_ids"])
+    snap = wait_run(client, cid, went.json()["run"]["id"])
+    statuses = {one["provider_call_id"]: one["status"] for one in snap["tool_calls"]}
+    # (the sub-agent's try is judged - refused -; the Lead's then runs on the Allow)
+    assert statuses["k2"] != "succeeded" and statuses["k3"] == "succeeded", statuses
+    assert calls(models) == {"Fast": 2} and len(executor.started) == 1

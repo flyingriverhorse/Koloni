@@ -6,6 +6,7 @@ a restart, or the turn's end, leaves none that can match (each is that turn's)."
 
 import hashlib
 import os
+import stat
 import uuid
 from typing import TYPE_CHECKING
 
@@ -27,16 +28,18 @@ def identity(path: str) -> str:
     read in pieces, where the read tool would take it (`MAX_READ_BYTES` at most) - else, or where
     it cannot be read, a word new at each call (`NONE_PREFIX`): no allowance can match it. A file
     rewritten in place, or another put under its name (a disk's own number for it may be reused),
-    is another; a link made to elsewhere leads elsewhere (the key holds the real path too)."""
+    is another; a link made to elsewhere leads elsewhere (the key holds the real path too). Not
+    a plain file (a pipe, a device, a link) is never opened - opening a pipe would wait for a
+    writer. Blocking: run it off the event loop."""
     try:
-        if os.path.isdir(path):
+        found = os.lstat(path)  # (never opened before it is known to be a plain file)
+        if stat.S_ISDIR(found.st_mode):
             return "folder"
-        if os.path.getsize(path) > MAX_READ_BYTES:
-            return NONE_PREFIX + uuid.uuid4().hex
+        if not stat.S_ISREG(found.st_mode) or found.st_size > MAX_READ_BYTES:
+            return NONE_PREFIX + uuid.uuid4().hex  # (a pipe, a device, a link, too large)
         digest = hashlib.sha256()
         with open(path, "rb") as file:
-            for piece in iter(lambda: file.read(65536), b""):
-                digest.update(piece)
+            digest.update(file.read(MAX_READ_BYTES + 1))  # (bounded: one grown meanwhile too)
     except OSError:
         return NONE_PREFIX + uuid.uuid4().hex
     return digest.hexdigest()
@@ -58,7 +61,10 @@ class NotDoneMixin:
     def _allowed_once(self: "AgentRunner", ctx: Ctx, key: tuple) -> bool:
         """Whether `key` (("command", the line, its folder, its file's digest) or ("read", the
         tool, the path it really leads to, `identity`)) was allowed in this very turn and not spent
-        yet - spent here, if so, and its line of the list said done."""
+        yet - spent here, if so, and its line of the list said done. Only by the going-on turn's
+        Lead (the agent given KOLONİ's "the user allows these now"): never by a sub-agent."""
+        if ctx.depth:
+            return False
         line = self._allowances.get(ctx.run_id, {}).pop(key, None)
         if line is None:
             return False

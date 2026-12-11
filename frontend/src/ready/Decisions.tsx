@@ -284,13 +284,13 @@ function Lines({ lines }: { lines: NonNullable<Decision['lines']> }) {
  *  be. Your own words in the chat work too. */
 function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
   const { busy, error, ask } = useAsk()
-  // (every line not said on yet, shown or not: the row shows 50)
-  const open = row.open_lines ?? 0
-  const post = (body: { allow?: string[]; leave?: string[]; every?: 'allow' | 'leave' }, allows: boolean) =>
-    void ask(() => api.post(`/decisions/not-done/${recordOf(row)}`, { allow: [], leave: [], ...body })).then(fine =>
-      onDone(fine && allows ? 'A new turn of its chat started' : undefined),
+  // (the ids the server gave, shown or not - an "all" names exactly these)
+  const open = row.open_ids ?? []
+  const allowable = row.allow_ids ?? []
+  const say = (allow: string[], leave: string[]) =>
+    void ask(() => api.post(`/decisions/not-done/${recordOf(row)}`, { allow, leave })).then(fine =>
+      onDone(fine && allow.length ? 'A new turn of its chat started' : undefined),
     )
-  const say = (allow: string[], leave: string[]) => post({ allow, leave }, allow.length > 0)
   return (
     <div className="decision-lines">
       <ul aria-label="Not done this turn">
@@ -299,27 +299,19 @@ function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
         ))}
       </ul>
       {!!row.more_lines && <p className="muted">and {row.more_lines} more</p>}
-      {open > 1 && (
+      {open.length > 1 && (
         <p className="decision-actions">
-          <button
-            type="button"
-            className="btn btn-small"
-            disabled={busy}
-            onClick={() => post({ every: 'allow' }, true)}
-          >
-            Allow all {open} and go on
-          </button>
-          <button
-            type="button"
-            className="btn btn-small"
-            disabled={busy}
-            onClick={() => post({ every: 'leave' }, false)}
-          >
-            Leave all {open}
+          {allowable.length > 0 && (
+            <button type="button" className="btn btn-small" disabled={busy} onClick={() => say(allowable, [])}>
+              Allow all {allowable.length} and go on
+            </button>
+          )}
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([], open)}>
+            Leave all {open.length}
           </button>
         </p>
       )}
-      {open > 0 && <p className="muted memory-hint">or tell the Orchestrator what you want done</p>}
+      {open.length > 0 && <p className="muted memory-hint">or tell the Orchestrator what you want done</p>}
       {error && (
         <div role="alert" className="alert">
           {error}
@@ -346,9 +338,13 @@ function NotDoneLine({ line, busy, say }: { line: Line; busy: boolean; say: (a: 
       ) : (
         <>
           {' '}
-          <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([line.id], [])}>
-            Allow and go on
-          </button>
+          {line.why_not ? (
+            <span className="muted decided-note">{line.why_not}</span>
+          ) : (
+            <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([line.id], [])}>
+              Allow and go on
+            </button>
+          )}
           <button type="button" className="btn btn-small" disabled={busy} onClick={() => say([], [line.id])}>
             Leave
           </button>

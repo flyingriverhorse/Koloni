@@ -7887,6 +7887,8 @@ export interface components {
          *     orders.
          */
         Decision: {
+            /** Allow Ids */
+            allow_ids?: string[] | null;
             /** Answer */
             answer?: string | null;
             /**
@@ -7910,8 +7912,8 @@ export interface components {
             link: components["schemas"]["DecisionLink"];
             /** More Lines */
             more_lines?: number | null;
-            /** Open Lines */
-            open_lines?: number | null;
+            /** Open Ids */
+            open_ids?: string[] | null;
             /** Options */
             options?: string[] | null;
             /** Quote */
@@ -7965,6 +7967,8 @@ export interface components {
             seen?: boolean | null;
             /** Why */
             why?: string | null;
+            /** Why Not */
+            why_not?: string | null;
         };
         /**
          * DecisionLink
@@ -10465,8 +10469,6 @@ export interface components {
         NotDoneIn: {
             /** Allow */
             allow?: string[];
-            /** Every */
-            every?: ("allow" | "leave") | null;
             /** Leave */
             leave?: string[];
         };

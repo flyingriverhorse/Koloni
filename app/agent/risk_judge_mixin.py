@@ -48,6 +48,9 @@ from app.shell.commands import (
     _parts,
     _program,
     _words,
+    danger,
+    harm_class,
+    harms,
     is_exactly,
     is_plain,
     is_wrapped,
@@ -556,6 +559,15 @@ def _the_lists(found: tuple[str, dict | None], record: dict | None) -> tuple[str
     return (f"{found[0]} {NOT_MEASURED}" if unmeasured else found[0]), found[1]
 
 
+def _never_allowed(command: str, line: str) -> bool:
+    """Whether a line may never run on the user's Allow on "Not done this turn": a push (forced
+    too), a send off this machine (`harms` but no delete or overwrite: `danger`), anything asked at
+    every level (`harm_class` "always")."""
+    if push_judge.shape(command) or push_judge.forced(command) or harm_class(line) == "always":
+        return True
+    return bool(harms(line, False)) and not danger(line, False)
+
+
 def _refused(judged: object) -> bool:
     """Whether a command's record of the judge is its refusal (Refuse and go on)."""
     return (
@@ -1051,7 +1063,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
         None: ask the judge."""
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
-        if self._allowed_once(ctx, key):
+        # (first: a push, a send or what asks at every level never runs on an allowance - it goes
+        # its own way, as with none, whatever the user allowed; the list never holds one anyway)
+        if not _never_allowed(command, with_cwd(command, cwd)) and self._allowed_once(ctx, key):
             # ("looked": the user's word stands for the judge's - the list's own card the judge
             # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
             return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}

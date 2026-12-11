@@ -4,7 +4,6 @@ of its own). The user's OK and Change on a decision it noted are theirs alone, f
 app's own page."""
 
 from datetime import datetime
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -148,10 +147,9 @@ class NotDoneIn(BaseModel):
     """The user's word on lines of a turn's "Not done this turn" (`not_done.Line.id`s): Allow (a
     going-on turn in which each may be done once) or Leave (nothing runs)."""
 
-    allow: list[str] = Field(default_factory=list, max_length=200)
-    leave: list[str] = Field(default_factory=list, max_length=200)
-    # Every line not said on yet, shown or not (the row shows 50): "Allow all" / "Leave all".
-    every: Literal["allow", "leave"] | None = None
+    # (the ids the page holds: "Allow all N" names each of its N, shown or not - `open_ids`)
+    allow: list[str] = Field(default_factory=list, max_length=2000)
+    leave: list[str] = Field(default_factory=list, max_length=2000)
 
 
 # (async: the runner starts a turn on the event loop)
@@ -169,15 +167,16 @@ async def not_done_said(
         turn = not_done.chat_of(session, run_id)
         cid = turn.conversation_id
         project = project_of(session, session.get_one(Conversation, cid))
-        allows = bool(body.allow) or body.every == "allow"
+        allows = bool(body.allow)
         if allows and project is not None and away.running(session, project.id) is not None:
             raise not_done.Refused(409, away.AWAY_NOW)
         if allows and (over := over_budget(session, session.get_one(Conversation, cid))):
             raise not_done.Refused(409, f"KOLONİ is {over}.")
-        allowed = not_done.decide(session, run_id, body.allow, body.leave, body.every)
+        allowed = not_done.decide(session, run_id, body.allow, body.leave)
     except not_done.Refused as exc:
         session.rollback()
-        raise HTTPException(exc.status, str(exc)) from None
+        detail = {"why": str(exc), "open": exc.open} if exc.open is not None else str(exc)
+        raise HTTPException(exc.status, detail) from None
     if not allowed:
         session.commit()
         return {"run": None}

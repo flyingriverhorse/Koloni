@@ -14,6 +14,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.agent.not_done_mixin import NONE_PREFIX
 from app.agent.words import KOLONIS
 from app.db.judge_models import JudgedRead
 from app.db.models import Command, Run, now
@@ -25,6 +26,8 @@ TOLD = (
     KOLONIS + ": the user allows these now, once each: {lines}. Do them if the work still needs "
     "them, then finish."
 )
+# Why a read's line has no Allow (`Line.why_not`).
+TOO_LARGE = "too large, or no plain file, to allow from here"
 # The most lines a turn's list shows; the rest are counted (`Decision.more_lines`).
 MOST_LINES = 50
 # Why a read was not read, as the user is shown it (`OutsideMixin.NOT_READ_WHY`'s keys).
@@ -39,11 +42,12 @@ READ_WHY = {
 
 
 class Refused(ValueError):
-    """A word on the list not taken, with its HTTP status: 404 no such line, 409 decided."""
+    """A word on the list not taken, with its HTTP status: 404 no such line, 409 decided - and,
+    where the page's list was not the list now, the lines open now (`open`)."""
 
-    def __init__(self, status: int, why: str):
+    def __init__(self, status: int, why: str, open_ids: list[str] | None = None):
         super().__init__(why)
-        self.status = status
+        self.status, self.open = status, open_ids
 
 
 @dataclass(frozen=True)
@@ -63,6 +67,9 @@ class Line:
     # in the going-on turn. None: none yet.
     said: str | None = None
     instead_of: str | None = None  # (a refused command's judge, answering in another's place)
+    # Why its Allow can do nothing - a read whose file was too large or no plain file (its key
+    # can never match: `not_done_mixin.identity`); None: Allow can.
+    why_not: str | None = None
 
 
 def _commands(session: Session, run_id: str) -> list[Line]:
@@ -128,6 +135,8 @@ def _reads(session: Session, run_id: str) -> list[Line]:
             ("read", row.action, row.path, row.target or ""),
             row.created_at,
             row.said,
+            None,
+            TOO_LARGE if (row.target or "").startswith(NONE_PREFIX) else None,
         )
         for row in session.scalars(
             select(JudgedRead)
@@ -143,22 +152,19 @@ def lines(session: Session, run_id: str) -> list[Line]:
     return sorted(found, key=lambda line: line.seen)  # (stable: the order within kept)
 
 
-def decide(
-    session: Session, run_id: str, allow: list[str], leave: list[str], every: str | None = None
-) -> list[Line]:
-    """The user's Allow (`allow`) and Leave (`leave`) on lines of turn `run_id`'s list - or, with
-    `every` ("allow" / "leave"), on every line not said on yet, shown or not -, each marked seen;
-    the lines allowed. `Refused`: 404 a line not of this list, 409 one decided already. Not
-    committed."""
+def decide(session: Session, run_id: str, allow: list[str], leave: list[str]) -> list[Line]:
+    """The user's Allow (`allow`) and Leave (`leave`) on lines of turn `run_id`'s list - exactly
+    the lines the page named ("Allow all N": the N it held, shown or not), each marked seen; the
+    lines allowed. `Refused`: 404 none named, or a line not of this list; 409 one said on already,
+    or one allowed that Allow can do nothing for (`Line.why_not`) - with the lines open now, nothing
+    said. Not committed."""
     found = {line.id: line for line in lines(session, run_id)}
-    if every is not None:
-        unsaid = [one for one, line in found.items() if not line.seen]
-        allow, leave = (unsaid, []) if every == "allow" else ([], unsaid)
     asked = [*allow, *leave]
     if not asked or any(one not in found for one in asked):
         raise Refused(404, "no such line of this turn's list")
-    if any(found[one].seen for one in asked):
-        raise Refused(409, "said already")
+    if any(found[one].seen for one in asked) or any(found[one].why_not for one in allow):
+        open_now = [one for one, line in found.items() if not line.seen]
+        raise Refused(409, "the list changed: said already, or no Allow", open_now)
     for one in asked:
         kind, record = one.split(":", 1)
         if kind == "command":

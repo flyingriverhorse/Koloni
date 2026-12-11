@@ -674,8 +674,13 @@ level still asks; a line a character apart is judged as any other; what is not u
 it. A path that is not there is no line (nothing to allow); the row shows 50 lines and "and N more". Each line
 says what you said - **allowed**, **allowed · done** once its call was made, **left** - and the command that ran
 on your Allow says so on its record. **Leave** lets
-it be. **Allow all N and go on** and **Leave all N** cover every line not said on yet, shown or not; those
-come first in the row (**Leave all** is the row's OK). Or tell the Orchestrator in the chat what you want done - your words
+it be. **Allow all N and go on** and **Leave all N** name the N lines not said on yet that the page holds,
+shown or not - a line refused after the page read the row is not among them (KOLONİ refuses the click and
+gives the list as it is now); those come first in the row (**Leave all** is the row's OK). Only the going-on
+turn's Orchestrator can make an allowed call - a sub-agent's same line is judged as any other -, and a push,
+a send off this machine or anything asked at every level never runs on an Allow. A read too large to read here
+(over 256 KB), or of no plain file, has no **Allow** ("too large, or no plain file, to allow from here"); a
+folder's Allow is of its path alone. Or tell the Orchestrator in the chat what you want done - your words
 count for the judge. Only your own page can say Allow, as on a card. In a job while you're away nothing of this
 changes: a risky line is parked for the morning.
 
