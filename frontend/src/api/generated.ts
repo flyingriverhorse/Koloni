@@ -7910,6 +7910,8 @@ export interface components {
             link: components["schemas"]["DecisionLink"];
             /** More Lines */
             more_lines?: number | null;
+            /** Open Lines */
+            open_lines?: number | null;
             /** Options */
             options?: string[] | null;
             /** Quote */
@@ -10463,6 +10465,8 @@ export interface components {
         NotDoneIn: {
             /** Allow */
             allow?: string[];
+            /** Every */
+            every?: ("allow" | "leave") | null;
             /** Leave */
             leave?: string[];
         };

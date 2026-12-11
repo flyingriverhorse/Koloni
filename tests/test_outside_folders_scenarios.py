@@ -296,6 +296,7 @@ def test_a_path_named_by_anybody_but_the_user_opens_nothing(
     assert conversation(client, cid)["also_in"] == conversation(client, cid)["read_in"] == []
     assert snap["tool_calls"][-1]["status"] == "failed"
     assert "not read: " in snap["tool_calls"][-1]["result"]
+    assert "other notes" not in json.dumps(_model.calls)  # (nothing of it reached the model)
 
 
 # (~/.codex is a CLI's own folder since K-ev-klasoru: a file there is a card - tests/test_cli_home.py)

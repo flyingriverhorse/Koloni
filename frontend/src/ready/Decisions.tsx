@@ -284,11 +284,13 @@ function Lines({ lines }: { lines: NonNullable<Decision['lines']> }) {
  *  be. Your own words in the chat work too. */
 function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
   const { busy, error, ask } = useAsk()
-  const open = (row.lines ?? []).filter(line => !line.seen)
-  const say = (allow: string[], leave: string[]) =>
-    void ask(() => api.post(`/decisions/not-done/${recordOf(row)}`, { allow, leave })).then(fine =>
-      onDone(fine ? (allow.length ? 'A new turn of its chat started' : undefined) : undefined),
+  // (every line not said on yet, shown or not: the row shows 50)
+  const open = row.open_lines ?? 0
+  const post = (body: { allow?: string[]; leave?: string[]; every?: 'allow' | 'leave' }, allows: boolean) =>
+    void ask(() => api.post(`/decisions/not-done/${recordOf(row)}`, { allow: [], leave: [], ...body })).then(fine =>
+      onDone(fine && allows ? 'A new turn of its chat started' : undefined),
     )
+  const say = (allow: string[], leave: string[]) => post({ allow, leave }, allow.length > 0)
   return (
     <div className="decision-lines">
       <ul aria-label="Not done this turn">
@@ -297,37 +299,27 @@ function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
         ))}
       </ul>
       {!!row.more_lines && <p className="muted">and {row.more_lines} more</p>}
-      {open.length > 1 && (
+      {open > 1 && (
         <p className="decision-actions">
           <button
             type="button"
             className="btn btn-small"
             disabled={busy}
-            onClick={() =>
-              say(
-                open.map(l => l.id),
-                [],
-              )
-            }
+            onClick={() => post({ every: 'allow' }, true)}
           >
-            Allow all and go on
+            Allow all {open} and go on
           </button>
           <button
             type="button"
             className="btn btn-small"
             disabled={busy}
-            onClick={() =>
-              say(
-                [],
-                open.map(l => l.id),
-              )
-            }
+            onClick={() => post({ every: 'leave' }, false)}
           >
-            Leave all
+            Leave all {open}
           </button>
         </p>
       )}
-      {open.length > 0 && <p className="muted memory-hint">or tell the Orchestrator what you want done</p>}
+      {open > 0 && <p className="muted memory-hint">or tell the Orchestrator what you want done</p>}
       {error && (
         <div role="alert" className="alert">
           {error}

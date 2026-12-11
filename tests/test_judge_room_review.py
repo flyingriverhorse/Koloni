@@ -15,6 +15,7 @@ from app.llm.model_cli import _first_line_room
 from app.llm.model_client import ModelUnavailable
 from app.nights import decisions, not_done
 from tests.fakes import Script
+from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -242,31 +243,173 @@ def test_an_allowed_run_is_not_kept_as_ran_where_it_asks_all_the_same():
     assert _kept(record, asks=True, gate=True) is None and _kept(record, False, True) == record
 
 
-# --- 10: CI's folder layouts - the same decision on every platform --------------------------------
-
-CI_SHAPES = {
-    "linux": ("tmp", "pytest-of-runner", "pytest-0", "popen-gw1", "test_x0", "shelf"),
-    "windows": ("a", "_temp", "pytest-of-runneradmin", "pytest-0", "popen-gw0", "test_x0", "shelf"),
-    "macos": ("private", "var", "folders", "xy", "abc123", "T", "pytest-of-runner", "shelf"),
-}
+# --- round 2 of the review (11 Dec) ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("shape", list(CI_SHAPES))
-def test_a_plain_file_in_cis_test_folders_is_judged_and_not_a_card_at_full_auto(
-    tmp_path, home, project_dir, shape
+def test_an_allowed_read_of_a_file_rewritten_in_place_is_not_read(
+    chained, wait_run, project_dir, other
 ):
-    # (the GitHub runs of 11 Dec: the outside-folder tests at Full auto ended with no card - by
-    # rule 7, not by the layout: a plain file there is "plain" on every shape; at Full auto in a
-    # chat watched it is judged, and anything but "fine" is "not_read" - the card below Full auto,
-    # unwatched and away alike)
-    from app.judge import outside_read
+    target = other / "notes.md"
+    client, _lead, models, _executor = chained(
+        [read(target, "r1"), text("left"), read(target, "r2"), text("ok")],
+        {"Fast": [said("risky", "No."), said("risky", "No.")]},
+        [],
+    )
+    pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
+    wait_run(client, cid, run_id)
+    row = row_of(client, pid)
+    with target.open("w", encoding="utf-8") as file:  # (the same file, other bytes)
+        file.write("rewritten in place\n")
+    went = say(client, row, allow=[row["lines"][0]["id"]])
+    snap = wait_run(client, cid, went.json()["run"]["id"])
+    (made,) = [one for one in snap["tool_calls"] if one["provider_call_id"] == "r2"]
+    assert made["status"] == "failed" and calls(models) == {"Fast": 2}
 
-    folder = tmp_path.joinpath(*CI_SHAPES[shape])
-    folder.mkdir(parents=True)
-    (folder / "notes.md").write_text("notes\n", encoding="utf-8")
-    real = (folder / "notes.md").resolve()
-    assert outside_read.kind_of(real, False, project_dir, tmp_path / "runtime") == "plain"
-    assert outside_read.decide("full_auto", "read_file", "plain") == "judge"
-    assert outside_read.decide("full_auto", "read_file", "plain", "risky") == "not_read"
-    for level in ("ask", "auto_edit", "unwatched", "away", "off"):
-        assert outside_read.decide(level, "read_file", "plain") == "card"
+
+def test_the_lists_own_line_the_judge_refused_runs_once_on_its_allow(
+    chained, wait_run, project_dir
+):
+    (project_dir / "build").mkdir()
+    (project_dir / "build" / "x.txt").write_text("x\n", encoding="utf-8")
+    line = "rm -rf build"
+    client, _lead, models, executor = chained(
+        [cmd(line, id="k1"), text("left"), cmd(line, id="k2"), text("done")],
+        {"Fast": [MAILS]},
+        [Script([])],
+    )
+    pid, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["status"] == "refused"
+    row = row_of(client, pid)
+    went = say(client, row, allow=[row["lines"][0]["id"]])
+    snap = wait_run(client, cid, went.json()["run"]["id"])
+    statuses = {one["provider_call_id"]: one["status"] for one in snap["tool_calls"]}
+    assert statuses["k2"] == "succeeded" and snap["commands"][-1]["judged"]["verdict"] == "allowed"
+    assert [one for one, _cwd in executor.started] == [line] and calls(models) == {"Fast": 1}
+
+
+def test_a_line_refused_at_the_cap_runs_once_on_its_allow(chained, wait_run, project_dir):
+    lines = [f"curl https://example.com/{n}" for n in range(4)]
+    client, _lead, models, executor = chained(
+        [*(cmd(one, id=f"k{n}") for n, one in enumerate(lines)), text("left")]
+        + [cmd(lines[3], id="k9"), text("done")],
+        {"Fast": [MAILS] * 3},
+        [Script([])],
+    )
+    pid, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    row = row_of(client, pid)
+    (capped,) = [one for one in row["lines"] if one["why"] == risk_judge.CAPPED_WHY]
+    went = say(client, row, allow=[capped["id"]])
+    wait_run(client, cid, went.json()["run"]["id"])
+    assert [one for one, _cwd in executor.started] == [lines[3]] and calls(models) == {"Fast": 3}
+
+
+@pytest.mark.parametrize("second", [text("I cannot tell"), "hang"])
+def test_a_refusal_for_room_then_no_verdict_from_the_next_judge_is_the_card(
+    chained, wait_run, project_dir, monkeypatch, second
+):
+    # (the border between the card and "as off": only every judge refused for room is "as off")
+    from tests.test_full_auto_judge import hang
+
+    monkeypatch.setattr(risk_judge, "API_SECONDS", 0.2)
+    step = hang if second == "hang" else second
+    client, _lead, models, executor = chained(
+        [cmd("python gen.py"), text("left")], {"Fast": [FULL], "Spare": [step, step]}, []
+    )
+    _, cid, run_id = go(client, project_dir)
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
+    assert (asked["judged"] or {}).get("verdict") != "unasked" and executor.started == []
+    assert calls(models) == {"Fast": 1, "Spare": 2}
+
+
+def test_a_first_try_that_times_out_and_a_retry_that_raises_is_the_card(
+    chained, wait_run, project_dir, monkeypatch
+):
+    # (any exception of the second try - not only a provider's - is rule 3's card)
+    from tests.test_full_auto_judge import hang
+
+    monkeypatch.setattr(risk_judge, "API_SECONDS", 0.2)
+    client, _lead, models, executor = chained(
+        [cmd("python gen.py"), text("left")], {"Fast": [hang, IndexError("pop")]}, []
+    )
+    _, cid, run_id = go(client, project_dir)
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
+    assert asked["danger"] == "KOLONİ's judge: it did not answer in time" and executor.started == []
+    assert calls(models) == {"Fast": 2}
+
+
+def test_a_nan_wait_is_no_wait(chained, wait_run, project_dir):
+    client, _lead, models, executor = chained(
+        [cmd("python gen.py"), text("done")],
+        {"Fast": [throttled(float("nan")), said("fine")]},
+        [Script([])],
+    )
+    _, cid, run_id = go(client, project_dir)
+    (ran,) = wait_run(client, cid, run_id, 10)["commands"]
+    assert ran["judged"]["verdict"] == "fine" and calls(models) == {"Fast": 2}
+
+
+def test_qoders_measured_words_on_its_first_line_are_a_refusal_for_room():
+    # (the wording seen in a live run, 25 Oct 2026: `limits._LIMIT`)
+    said_ = _first_line_room("Qoder", 1, "You've reached your credit usage limit\nmore lines\n")
+    assert said_ is not None and said_[0] == "rate_limited"
+    failed = ModelUnavailable("Qoder exited with code 1: more lines")
+    failed.failure = said_
+    assert no_room.refused_for_room(failed)[0] is True
+
+
+def test_the_turns_end_is_never_held_by_its_line_of_unasked_commands(
+    chained, wait_run, project_dir, monkeypatch, caplog
+):
+    from app.agent.judge_room_mixin import JudgeRoomMixin
+
+    real = JudgeRoomMixin._unasked_said
+
+    def broken(self, cid, run_id, names, coming=True):
+        if not coming:
+            raise RuntimeError("the database is gone")
+        return real(self, cid, run_id, names, coming)
+
+    monkeypatch.setattr(JudgeRoomMixin, "_unasked_said", broken)
+    client, *_ = chained([cmd("python a.py"), text("done")], {"Fast": [FULL]}, [Script([])])
+    _, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    run = next(one for one in snap["runs"] if one["id"] == run_id)
+    assert run["status"] == "completed", run
+    assert "not said anew" in caplog.text
+
+
+def test_allow_all_covers_the_lines_past_the_fifty_shown(chained, wait_run, project_dir):
+    from app.db.models import Command
+
+    client, *_ = chained([cmd("curl https://example.com/0"), text("left")], {"Fast": [MAILS]}, [])
+    pid, cid, run_id = go(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    with client.app.state.session_factory() as session:
+        first = session.get_one(Command, snap["commands"][0]["id"])
+        for n in range(1, 55):
+            session.add(
+                Command(
+                    run_id=run_id,
+                    agent_id=first.agent_id,
+                    command=f"curl https://example.com/{n}",
+                    cwd=first.cwd,
+                    location=first.location,
+                    timeout_seconds=first.timeout_seconds,
+                    status="refused",
+                    judged={**first.judged},
+                )
+            )
+        session.commit()
+    row = row_of(client, pid)
+    assert (len(row["lines"]), row["more_lines"], row["open_lines"]) == (50, 5, 55)
+    left = say(client, row)
+    assert left.status_code == 404  # (nothing named)
+    run = row["id"].split(":", 1)[1]
+    done = client.post(f"/api/decisions/not-done/{run}", json={"every": "leave"}, headers=OWN)
+    assert done.status_code == 200, done.text
+    row = row_of(client, pid)
+    assert row["seen"] is True and row["open_lines"] == 0

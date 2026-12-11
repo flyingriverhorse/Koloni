@@ -80,6 +80,8 @@ class Decision(BaseModel):
     lines: list[DecisionLine] | None = None
     # How many lines more than `lines` holds (a "not_done" row shows `not_done.MOST_LINES`).
     more_lines: int | None = None
+    # How many of a "not_done" row's lines are not said on yet, shown or not (its "Leave all N").
+    open_lines: int | None = None
 
 
 class DecisionLog(BaseModel):

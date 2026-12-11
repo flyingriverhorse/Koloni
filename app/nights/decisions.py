@@ -528,6 +528,7 @@ def _not_done_row(
             for line in lines[: not_done.MOST_LINES]
         ],
         more_lines=max(0, len(lines) - not_done.MOST_LINES) or None,
+        open_lines=sum(not line.seen for line in lines),
     )
 
 

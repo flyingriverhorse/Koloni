@@ -6,6 +6,7 @@ the chat (`_as_off`). Never anything an agent can write: the refusal is the mode
 class of the provider's answer to that request (`no_room.refused_for_room`)."""
 
 import asyncio
+import math
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -74,7 +75,9 @@ class JudgeRoomMixin(NotDoneMixin):
         if got is not None or "refused" in room:
             return got, why, room
         if (wait := room.pop("retry_in", None)) is not None:
-            await asyncio.sleep(min(wait, no_room.MOST_WAIT))
+            # (no NaN, no less than none, no more than the most: what a provider said is data)
+            wait = min(max(wait, 0.0), no_room.MOST_WAIT) if math.isfinite(wait) else 0.0
+            await asyncio.sleep(wait)
         got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
         return got, why, room
 

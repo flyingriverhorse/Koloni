@@ -4,25 +4,42 @@ same line in the same folder running the same file, the same read of the same fi
 alone, once, and only in place of that refusal (what asks at every level still asks). In memory:
 a restart, or the turn's end, leaves none that can match (each is that turn's)."""
 
+import hashlib
 import os
+import uuid
 from typing import TYPE_CHECKING
 
 from app.agent.ctx import Ctx
 from app.db.judge_models import JudgedRead
 from app.db.models import Command
+from app.workspace import MAX_READ_BYTES
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 
+# What `identity` gives where no allowance may match: new at each call, never a digest.
+NONE_PREFIX = "none:"
+
+
 def identity(path: str) -> str:
-    """Which file a path holds now, by the disk's own number for it ("" where it is not there): a
-    file swapped in under the same name - or a link made to elsewhere - is another."""
+    """What a path holds now, by its content: a folder "folder"; a file the digest of its bytes,
+    read in pieces, where the read tool would take it (`MAX_READ_BYTES` at most) - else, or where
+    it cannot be read, a word new at each call (`NONE_PREFIX`): no allowance can match it. A file
+    rewritten in place, or another put under its name (a disk's own number for it may be reused),
+    is another; a link made to elsewhere leads elsewhere (the key holds the real path too)."""
     try:
-        found = os.stat(path)
+        if os.path.isdir(path):
+            return "folder"
+        if os.path.getsize(path) > MAX_READ_BYTES:
+            return NONE_PREFIX + uuid.uuid4().hex
+        digest = hashlib.sha256()
+        with open(path, "rb") as file:
+            for piece in iter(lambda: file.read(65536), b""):
+                digest.update(piece)
     except OSError:
-        return ""
-    return f"{found.st_dev}:{found.st_ino}"
+        return NONE_PREFIX + uuid.uuid4().hex
+    return digest.hexdigest()
 
 
 class NotDoneMixin:

@@ -138,15 +138,22 @@ def _reads(session: Session, run_id: str) -> list[Line]:
 
 
 def lines(session: Session, run_id: str) -> list[Line]:
-    """The turn's list, commands first, each in the order it came."""
-    return [*_commands(session, run_id), *_reads(session, run_id)]
+    """The turn's list: those not said on yet first, commands before reads, each as it came."""
+    found = [*_commands(session, run_id), *_reads(session, run_id)]
+    return sorted(found, key=lambda line: line.seen)  # (stable: the order within kept)
 
 
-def decide(session: Session, run_id: str, allow: list[str], leave: list[str]) -> list[Line]:
-    """The user's Allow (`allow`) and Leave (`leave`) on lines of turn `run_id`'s list, each
-    marked seen; the lines allowed. `Refused`: 404 a line not of this list, 409 one decided
-    already. Not committed."""
+def decide(
+    session: Session, run_id: str, allow: list[str], leave: list[str], every: str | None = None
+) -> list[Line]:
+    """The user's Allow (`allow`) and Leave (`leave`) on lines of turn `run_id`'s list - or, with
+    `every` ("allow" / "leave"), on every line not said on yet, shown or not -, each marked seen;
+    the lines allowed. `Refused`: 404 a line not of this list, 409 one decided already. Not
+    committed."""
     found = {line.id: line for line in lines(session, run_id)}
+    if every is not None:
+        unsaid = [one for one, line in found.items() if not line.seen]
+        allow, leave = (unsaid, []) if every == "allow" else ([], unsaid)
     asked = [*allow, *leave]
     if not asked or any(one not in found for one in asked):
         raise Refused(404, "no such line of this turn's list")

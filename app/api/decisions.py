@@ -4,6 +4,7 @@ of its own). The user's OK and Change on a decision it noted are theirs alone, f
 app's own page."""
 
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -149,6 +150,8 @@ class NotDoneIn(BaseModel):
 
     allow: list[str] = Field(default_factory=list, max_length=200)
     leave: list[str] = Field(default_factory=list, max_length=200)
+    # Every line not said on yet, shown or not (the row shows 50): "Allow all" / "Leave all".
+    every: Literal["allow", "leave"] | None = None
 
 
 # (async: the runner starts a turn on the event loop)
@@ -166,11 +169,12 @@ async def not_done_said(
         turn = not_done.chat_of(session, run_id)
         cid = turn.conversation_id
         project = project_of(session, session.get_one(Conversation, cid))
-        if body.allow and project is not None and away.running(session, project.id) is not None:
+        allows = bool(body.allow) or body.every == "allow"
+        if allows and project is not None and away.running(session, project.id) is not None:
             raise not_done.Refused(409, away.AWAY_NOW)
-        if body.allow and (over := over_budget(session, session.get_one(Conversation, cid))):
+        if allows and (over := over_budget(session, session.get_one(Conversation, cid))):
             raise not_done.Refused(409, f"KOLONİ is {over}.")
-        allowed = not_done.decide(session, run_id, body.allow, body.leave)
+        allowed = not_done.decide(session, run_id, body.allow, body.leave, body.every)
     except not_done.Refused as exc:
         session.rollback()
         raise HTTPException(exc.status, str(exc)) from None

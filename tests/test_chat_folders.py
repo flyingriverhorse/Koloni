@@ -177,6 +177,33 @@ def test_this_time_lets_that_agent_read_there_and_puts_nothing_on_the_chat(
     assert "shelf notes" not in second["result"]
 
 
+def test_this_time_does_not_reach_the_next_turns_agent_where_a_card_exists(
+    make_client,
+    wait_run,
+    project_dir,
+    shelf,  # noqa: F811
+):
+    # (at Auto-edit the card exists: the next turn's Lead, another agent, is asked again)
+    client, _model = make_client(
+        [
+            ask_folder(shelf, "read"),
+            read(shelf / "notes.md"),
+            text("ok"),
+            read(shelf / "notes.md", "r2"),
+            text("ok"),
+        ]
+    )
+    pid = project(client, project_dir)
+    cid, run_id = start(client, pid, mode="auto_edit")
+    (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
+    approve(client, asked["id"], "once")
+    snap = wait_run(client, cid, run_id)
+    assert snap["tool_calls"][1]["status"] == "succeeded"
+    client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=ORIGIN)
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [t["name"] for t in snap["tool_calls"] if t["status"] == "pending"] == ["read_file"]
+
+
 def test_the_project_itself_is_never_asked_for_and_take_in_is_said_instead(
     make_client, wait_run, project_dir
 ):

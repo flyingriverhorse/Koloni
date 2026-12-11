@@ -1051,8 +1051,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
         None: ask the judge."""
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
-        if not takes and self._allowed_once(ctx, key):
-            return "", {**record, "verdict": "allowed", "by": "you", "why": ""}
+        if self._allowed_once(ctx, key):
+            # ("looked": the user's word stands for the judge's - the list's own card the judge
+            # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
+            return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}
         if (self._turn_refusals(ctx) or (0, 0, False))[2]:
             return "", record if takes else {
                 **record,

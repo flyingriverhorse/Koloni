@@ -45,6 +45,10 @@ def refused_for_room(exc: BaseException) -> tuple[bool, datetime | None]:
         return False, None  # (one to ask again in a moment: a throttle, `brief` - no want of room)
     failure, resets = classify(exc)
     status = _HTTP.match(str(exc).lower())
+    # shortcut: only a CLI's measured wording is classed where it raises (Qoder's "You've reached
+    # your credit usage limit", a live run of 25 Oct: `model_cli._first_line_room`); refusal wording
+    # of Codex's error event, Copilot's result and agy's exit line not measured: a words-only
+    # refusal there is the card. Class each site's first line once its wording is measured.
     if not exc.failure and not status:
         return False, None  # (a CLI's own words count only as its client classed them as it raised)
     if failure == "rate_limited" and not exc.failure and status and status[1] != "429":

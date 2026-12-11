@@ -879,10 +879,11 @@ class OutsideMixin:
         """Whether a read the judge would be asked of, or that would not be read, was allowed by
         the user's Allow on "Not done this turn" in this very turn - once (`_allowed_once`); never
         a place KOLONİ never opens, nor what is the card at every level - and only of the very file
-        it was (`identity`: one swapped in, or a link made to elsewhere, is another)."""
+        it held (`identity`: its content - rewritten, or swapped, it is another)."""
         return (
             said in ("judge", "not_read")
             and kind != "never"
+            and ctx.run_id in self._allowances  # (no file read where nothing was allowed)
             and self._allowed_once(ctx, ("read", *read, identity(read[1])))
         )
 

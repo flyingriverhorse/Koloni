@@ -377,7 +377,12 @@ class RecordMixin:
         where it said none. (At its end, too, its line of commands run as with Full auto's judge
         off is said anew from its records: `_unasked_said`.)"""
         if not again:
-            self._unasked_said(cid, run_id, [], coming=False)
+            try:  # (its line of commands run as with the judge off: never in the turn's way)
+                self._unasked_said(cid, run_id, [], coming=False)
+            except Exception as exc:
+                log.warning(
+                    "run %s: its line of commands run unasked not said anew: %r", run_id, exc
+                )
         if not due:
             return
         try:
