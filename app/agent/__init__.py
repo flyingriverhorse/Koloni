@@ -66,7 +66,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app import memory as kept
-from app.agent import candidates_pick, candidates_plans, candidates_review
+from app.agent import candidates_pick, candidates_plans, candidates_review, reproduce_step
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
@@ -310,9 +310,7 @@ from app.agent.words import (
     NO_TRIGGER_ALLOWS,
     NOT_IN_A_COPY,
     NOT_IN_THE_PART,
-    NOT_ITS_TEST,
     NOT_ON_BRANCH_AGAIN,
-    NOT_REPRODUCED,
     NOT_WORK,
     OPEN,
     OUTRUN,
@@ -337,7 +335,7 @@ from app.agent.words import READY_FOR_YOU as READY_FOR_YOU
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
 from app.agent.words import WEB_REJECTED as WEB_REJECTED
-from app.checked import ledger, proof, proof_before, proof_related
+from app.checked import ledger, proof, proof_related
 from app.config import is_local
 from app.db.models import (
     Agent,
@@ -6877,7 +6875,8 @@ class AgentRunner(
 
     def _step_says(self, ctx: Ctx, role: Role) -> str:
         """What the step an agent of `role` is opened for tells it under its task:
-        `REPRODUCE_FIRST` at a step with the id "reproduce" (the ready Bugfix recipe's first);
+        `REPRODUCE_FIRST` at a step with the id "reproduce" (the ready Bugfix recipe's first), and
+        `FIX_IN` at the step after it where it changed more than tests (`reproduce_step`);
         `RUN_TO_PASS` at a review step it is held to run a check in (`_held_to_run`); ""
         anywhere else, and for a helper a step's agent opens.
         shortcut: keyed by the ready recipes' step ids; give recipe steps a note field in the
@@ -6890,6 +6889,8 @@ class AgentRunner(
                 step = recipe_run.fills(state, role.name) if state else None
                 if step == "reproduce":
                     return "\n\n" + REPRODUCE_FIRST
+                if state and step and (fixed := reproduce_step.fixed_before(session, state, step)):
+                    return "\n\n" + fixed
                 if (
                     state
                     and step
@@ -6920,7 +6921,7 @@ class AgentRunner(
             return None
         with self._factory() as session:
             kind_of = find_role(session, child.role)
-            # (a reproduce step's agent too, `_reproduce_held`)
+            # (a reproduce step's agent too, `reproduce_step.held`)
             if (
                 kind_of is not None
                 and kind_of.kind == "check"
@@ -6982,13 +6983,13 @@ class AgentRunner(
 
     def _on_record(self, session, child: Ctx, found: list | None, before: list[str]) -> list[dict]:
         """For `_found`: what KOLONİ's record holds against a check whose report gave no
-        blocking finding (`_failing_held`, `_ran_held`, `_reproduce_held`)."""
+        blocking finding (`_failing_held`, `_ran_held`, `reproduce_step.held`)."""
         if _blocking(found):
             return []
         return [
             *self._failing_held(session, child, before),
             *self._ran_held(session, child, found),
-            *self._reproduce_held(session, child),
+            *reproduce_step.held(self, session, child),
         ]
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:
@@ -7015,41 +7016,6 @@ class AgentRunner(
                 }
             ]
         return [{"what": ledger.failed_line(ran), "kind": "test", "role": None, "blocking": True}]
-
-    def _reproduce_held(self, session, child: Ctx) -> list[dict]:
-        """The agent of a recipe's reproduce step must leave on record a test run that failed
-        (`ledger.failed_tests`: one that really ran tests) of a test file it wrote - any failing
-        run of its own only where it wrote none. Else it did not show the bug: held, its run
-        stopped at Ready for you as a check whose command the user declined is (`_not_checked`).
-        Not where its CLI's work is not seen (`handoff.counted_on`)."""
-        if not self._in_step(session, child, "reproduce") or not handoff.counted_on(child.model):
-            return []
-        ran = ledger.failed_tests(session, child.agent_id)
-        texts = dict(
-            session.execute(
-                select(FileChange.path, FileChange.after_content)
-                .where(FileChange.agent_id == child.agent_id)
-                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-            )
-            .tuples()
-            .all()
-        )
-        wrote = proof_before.new_tests(texts)
-        # (A failing TEST of a file it wrote - not a failing command that names it.)
-        if ran is not None and (
-            not wrote
-            or proof_before.reproduces(
-                ran.output or "", {path: texts[path] or "" for path in wrote}
-            )
-        ):
-            return []  # (its own test failed - or, writing none, a run of its own did)
-        held = (
-            {**NOT_REPRODUCED, "what": NOT_ITS_TEST.format(files=", ".join(wrote))}
-            if (wrote)
-            else NOT_REPRODUCED
-        )
-        self._not_checked[child.agent_id] = f"Not checked: {held['what']}"  # (its run stops)
-        return [held]
 
     def _ran_held(self, session, child: Ctx, found: list | None) -> list[dict]:
         """A recipe's check whose job is running checks (`_held_to_run`) that ran no command on
@@ -7472,12 +7438,15 @@ class AgentRunner(
                 if recipe_run.lost(state)
                 else "The step goes on once its other agents are done."
             )
-        elif state.get("approved") != state["at"] and any(
-            s.ask_me for s in recipe_run.steps_of(graph, state["at"])
+        elif state.get("approved") != state["at"] and (
+            (unshown := reproduce_step.unshown(state))
+            or any(s.ask_me for s in recipe_run.steps_of(graph, state["at"]))
         ):
             # (With the part's agents: their files are what the card's yes is bound to.)
             ask = (
-                f"{team.name}: {recipe_run.name_of(graph, state['at'])} is done. Go on "
+                reproduce_step.card(team.name, state, unshown)
+                if unshown
+                else f"{team.name}: {recipe_run.name_of(graph, state['at'])} is done. Go on "
                 f"with the {state['recipe']} recipe?",
                 ASK_ME,
                 [e["agent"] for e in state["here"]],
@@ -7711,6 +7680,8 @@ class AgentRunner(
             entry["ok"], entry["found"], entry["unchecked"] = True, False, True
         elif entry["ok"] is not False and word == "Go on":
             state["approved"] = state["at"]
+            if unshown := reproduce_step.unshown(state):  # (no bug shown: not taken in unasked)
+                state["unchecked"], state["why"] = True, unshown
         elif entry["ok"] is not False and options == ASK_ME:
             # (A reasoned "no" is no question asked again: it is Ask for changes.)
             state["here"] = []
@@ -8571,14 +8542,14 @@ class AgentRunner(
             if child.agent_id in self._candidates
             else None
         )
-        declined = self._not_checked.pop(child.agent_id, None)  # (`_ran_held`, `_reproduce_held`)
+        declined = self._not_checked.pop(child.agent_id, None)  # (`_ran_held`, `reproduce_step`)
 
         def ended(state: dict, entry: dict) -> None:
             # (A suggestion sends no work back - it is the user's, on the card.)
             entry["ok"], entry["found"] = ok, found is None or bool(_blocking(found))
             entry["findings"] = bool(_blocking(found))  # (some to hand on with findings_from)
             entry["changed"] = changed
-            recipe_run.not_checked(state, declined)
+            recipe_run.not_checked(state, declined, entry)
             if score is not None:  # (with its end, so no pick is made without it)
                 # (Its name, model and round, for the card and the strip.)
                 state.setdefault("scores", {})[child.agent_id] = {

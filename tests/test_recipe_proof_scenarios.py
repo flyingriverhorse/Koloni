@@ -532,7 +532,8 @@ def test_the_reproduce_step_is_told_to_write_a_failing_test_only(
 
 def test_a_reproduce_step_that_shows_no_failing_test_is_held(make_client, wait_run, project_dir):
     # R4 (S7): Reproduce it must leave a failing test run on record - words alone are no bug
-    # shown: held, and the recipe stops at Ready for you, as R3's declined check does.
+    # shown: held, and its card asks before Fix it (10 Dec 2026: no longer Ready for you, with
+    # Fix it skipped - `test_bugfix_reproduce_scenarios`).
     from app.agent.words import NOT_REPRODUCED
     from tests.test_recipe_cost_scenarios import THIN, fixed
 
@@ -543,14 +544,12 @@ def test_a_reproduce_step_that_shows_no_failing_test_is_held(make_client, wait_r
     }
     client, _model = make_client(shown, executor=ScriptedExecutor([PASSED]))
     cid, _run_id = bugfix_run(client, project_dir, ready=True)  # (the ready Bugfix's R4)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
     held = agent(snap, "Debugger")["findings"] or []
     assert (NOT_REPRODUCED["what"], True) in [(f["what"], f["blocking"]) for f in held], held
-    assert opened(snap) == ["Debugger"], by_call(snap)  # (no Fix it on a bug not shown)
-    assert (row(snap)["status"], row(snap)["why"]) == (
-        "ready",
-        f"Not checked: {NOT_REPRODUCED['what']}",
-    ), row(snap)
+    assert opened(snap) == ["Debugger"], by_call(snap)  # (no Fix it on a bug not shown, unasked)
+    assert NOT_REPRODUCED["what"] in asked(snap)["question"]
+    assert row(snap)["status"] == "running", row(snap)
 
 
 def test_a_reproduce_step_must_fail_the_test_it_wrote(make_client, wait_run, project_dir):
@@ -596,7 +595,7 @@ def test_a_reproduce_step_whose_test_does_not_even_load_is_held(make_client, wai
     ]
     client, _model = make_client(shown, executor=ScriptedExecutor([broken, PASSED]))
     cid, _run_id = bugfix_run(client, project_dir)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
     held = agent(snap, "Debugger")["findings"] or []
     assert NOT_ITS_TEST.format(files="tests/test_repro.py") in [f["what"] for f in held], held
 
