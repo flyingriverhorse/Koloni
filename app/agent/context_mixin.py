@@ -408,10 +408,7 @@ ANSWERING_PROMPT = (
 )
 
 # Seen live: "Uyumaya gidiyorum. Bu gece şunları bitir: …" - the Orchestrator did the work at once.
-# A message with a phrase that may say the user goes away is followed, for an Orchestrator that
-# has offer_away, by a note of KOLONİ's (a cue, not a reading: whether they go is its to see).
-# Phrases, not words: "config dosyası yokken", "time.sleep", "deploy tonight's build" are work.
-# (`re.IGNORECASE` folds i, ı, I and İ together.)
+# A cue, not a reading - phrases, not words ("time.sleep" is work); IGNORECASE folds i, ı, I, İ.
 AWAY_CUES = re.compile(
     r"\b(?:ben yokken|uyuyorum|(?:uyumaya|yatmaya) gidiyorum|yatıyorum|sabaha kadar"
     r"|bu gece (?:şunları|bunları|şunu|bunu)|bu gece\b[^.\n]{0,40}\bbitir"
@@ -425,6 +422,13 @@ AWAY_NOTE = (
     "each piece on the To-do list with add_task, then call offer_away - only their Go "
     "away starts it."
 )
+
+
+def away_noted(content: str, said: str, cues: re.Pattern | None = AWAY_CUES) -> str:
+    """`content` with AWAY_NOTE where `cues` find going away in `said`; None: never (measured)."""
+    return f"{content}\n\n{AWAY_NOTE}" if cues and cues.search(said) else content
+
+
 # The Orchestrator's standing rule, for words in any language that AWAY_CUES cannot list.
 AWAY_PROMPT = (
     "If the user says, in any language or words, that they are going away (to sleep, "
@@ -2053,14 +2057,10 @@ class ContextMixin:
                     **({"blocks": row.blocks} if h.replays and row.blocks else {}),
                 }
             )
-        if (
-            row.role == "user"
-            and row.run_id == ctx.run_id
-            and "offer_away" in h.has
-            and AWAY_CUES.search(row.content)
-        ):
+        if row.role == "user" and row.run_id == ctx.run_id and "offer_away" in h.has:
             # (Under its words, as what KOLONİ says of its files is: it stays the last.)
-            messages[-1] = {**messages[-1], "content": f"{messages[-1]['content']}\n\n{AWAY_NOTE}"}
+            noted = away_noted(messages[-1]["content"], row.content)
+            messages[-1] = {**messages[-1], "content": noted}
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})
 
