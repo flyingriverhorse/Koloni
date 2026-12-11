@@ -246,11 +246,12 @@ has a row for its dashed line. See [Follow-up tasks](../automation/todo.md#follo
 
 A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds each earlier round into
 one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to
-open that round's agents in place. With its rounds open, an Evolve reads top down: each round's line,
-its two candidates side by side, its Judge under them, then the next round. The line on from the work
-that went on runs down the left of the frame into the next round's candidates (and into its Judge, which
-reads that work too); where the frame has room, each card's lines keep a lane of their own beside
-another card's, not on top of it.
+open that round's agents in place. An **Evolve** reads top down, each round with its line - its newest
+too, over its cards -: one line from the Orchestrator into the frame; in each round its candidates side by
+side and a line from each into the Judge under them; one line straight down from each round's Judge (or,
+folded, its line) to the next round's line; and one line from the work that went on into the Checks node.
+The work kept from an earlier round that a later Judge read has no line of its own: the Judge's card names
+it with its scores, and its card says it was picked. A round still at work has no line out of it yet.
 
 In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
 under the candidates it read - centred under them where they stand side by side -, a line from each

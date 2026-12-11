@@ -5,9 +5,10 @@ import { OWN, openFreshConversation, putAppBack, setProject } from './helpers'
 import { judgeOnFast } from './judge-turn'
 import { PROJECT_DIR } from './paths.mjs'
 
-// The owner's pictures of 11 Dec: an Evolve of four passes of two Coders on the canvas, every round opened - lines ran
-// down one channel at the frame's left, on top of each other, into cards' sides, and the line to Checks along the frame's
-// done line. Played by the fake model: no measure command, so the Judge (the Fast tier's fake model) reads each round, the
+// The owner's pictures of 11 Dec: an Evolve of four rounds of two Coders on the canvas - lines ran down the frame's left from
+// every pick to every later Coder and from the work kept to every later Judge, too many to read ("oklar hâlâ çok karışık").
+// Now one spine: one line into the frame, each round's bracket into its Judge, one line straight down from each Judge to the
+// next round's line, one line into Checks. Played by the fake model: no measure command, so the Judge (the Fast tier's fake model) reads each round, the
 // work kept of the round before too; KOLONİ picks on its word at Full auto.
 const RECIPE = 'Evolve 4 passes, canvas'
 // (Pictures for a person to look at: KOLONI_SHOTS, else runtime/shots like `shot`.)
@@ -34,12 +35,12 @@ async function still(page: Page) {
 }
 
 /**
- * What is wrong with the lines of the frame, in the canvas's own units (a path's points as it is drawn, every card and
- * text box mapped into them): a line through a card not its own; two lines closer than 8 px for more than 24 px (not two
- * out of one card - a fork's trunk - nor two into one - a join); a line over the frame's header or done line, or along the
- * strip over its done line; an arrow that does not end at a dot of the card it goes to.
+ * An Evolve frame's lines as drawn (the owner's, 11 Dec: one spine, no side channel), in the canvas's own units - a path's
+ * points as drawn, every card and text box mapped into them: how many of each kind, and what is wrong - a point left of its
+ * cards (the gutter its door's fork and the rounds' lines ran down), inside a card not its own, over the frame's header or
+ * done line; a line round to round not straight down the middle of the round it goes into; an arrow off its card's dots.
  */
-const faults = (page: Page) =>
+const spine = (page: Page) =>
   page.locator('.react-flow__edges').evaluate(() => {
     const frame = document.querySelector<HTMLElement>('.react-flow__node-team')!
     const paths = [...document.querySelectorAll<SVGPathElement>('.react-flow__edge path.react-flow__edge-path')]
@@ -63,63 +64,66 @@ const faults = (page: Page) =>
         }),
       }))
       .filter(card => within(card.box))
+    const left = Math.min(...cards.map(c => c.box.x))
     // (Its words as drawn: cut where the element cuts them.)
     const text = (el: Element | null) => {
       if (!el?.textContent?.trim()) return []
       const range = document.createRange()
       range.selectNodeContents(el)
       const [r, own] = [range.getBoundingClientRect(), el.getBoundingClientRect()]
-      const left = Math.max(r.left, own.left)
-      const top = Math.max(r.top, own.top)
-      const cut = new DOMRect(left, top, Math.min(r.right, own.right) - left, Math.min(r.bottom, own.bottom) - top)
-      return [{ id: el.className, box: box(cut) }]
+      const [x, y] = [Math.max(r.left, own.left), Math.max(r.top, own.top)]
+      return [
+        {
+          id: el.className,
+          box: box(new DOMRect(x, y, Math.min(r.right, own.right) - x, Math.min(r.bottom, own.bottom) - y)),
+        },
+      ]
     }
     const words = ['.team-title', '.team-steps', '.team-foot'].flatMap(one => text(frame.querySelector(one)))
     const inside = (p: { x: number; y: number }, b: Box, pad: number) =>
       p.x > b.x + pad && p.x < b.x + b.w - pad && p.y > b.y + pad && p.y < b.y + b.h - pad
+    // (Its ends by its id - one to a folded round's line after its `@`; a door's from the agent named.)
     const ends = (id: string) => {
-      const [s, t] = id.replace(/^(work|door):/, '').split('>')
+      const [s, t] = (id.split('@')[1] ?? id).replace(/^(work|door|spine):/, '').split('>')
       return [id.startsWith('door:') ? `agent:${s}` : s, t]
     }
     const lines = paths
       .map(path => {
         const id = path.closest('.react-flow__edge')!.getAttribute('data-id')!
         const length = path.getTotalLength()
-        const points = Array.from({ length: Math.ceil(length / 6) + 1 }, (_, k) =>
-          path.getPointAtLength(Math.min(length, k * 6)),
+        const points = Array.from({ length: Math.ceil(length / 4) + 1 }, (_, k) =>
+          path.getPointAtLength(Math.min(length, k * 4)),
         )
         const [source, target] = ends(id)
-        const arrows = [
-          ...(path.getAttribute('marker-end') ? [{ at: points[points.length - 1] }] : []),
-          ...(path.getAttribute('marker-start') ? [{ at: points[0] }] : []),
-        ]
-        return { id, source, target, points, arrows }
+        const at = path.getAttribute('marker-start') ? points[0] : points[points.length - 1]
+        return { id, source, target, points, at }
       })
       .filter(line => cards.some(c => c.id === line.source || c.id === line.target) || line.target === frame.dataset.id)
-    // (A finished frame's foot: the strip under its last row, and its done line.)
-    const foot = frame.querySelector('.team-foot') ? Math.max(...cards.map(c => c.box.y + c.box.h)) : Infinity
+      .filter(line => !line.source.startsWith('checks:'))
     const found: string[] = []
     for (const line of lines) {
-      if (line.points.some(p => p.y > foot + 2 && p.y < f.y + f.h && p.x > f.x && p.x < f.x + f.w))
-        found.push(`${line.id} along the foot`)
+      if (line.points.some(p => p.x > f.x + 1 && p.x < left - 1 && p.y > f.y && p.y < f.y + f.h))
+        found.push(`${line.id} left of the cards`)
       for (const card of cards.filter(c => c.id !== line.source && c.id !== line.target))
         if (line.points.some(p => inside(p, card.box, 2))) found.push(`${line.id} through ${card.id}`)
       for (const one of words) if (line.points.some(p => inside(p, one.box, 0))) found.push(`${line.id} over ${one.id}`)
-      for (const { at } of line.arrows) {
-        // (At the card it goes to - drawn from that end, `turned`, too -; React Flow ends it at its dot's outer edge, 4 px off.)
-        const card = cards.find(c => c.id === line.target)
-        if (card && !card.dots.some(d => Math.hypot(d.x - at.x, d.y - at.y) <= 5))
-          found.push(`${line.id} arrow at ${Math.round(at.x)},${Math.round(at.y)} off a dot`)
-      }
+      // (React Flow ends a line at its dot's outer edge, 4 px off its middle.)
+      const card = cards.find(c => c.id === line.target)
+      if (card && !card.dots.some(d => Math.hypot(d.x - line.at.x, d.y - line.at.y) <= 5))
+        found.push(`${line.id} arrow at ${Math.round(line.at.x)},${Math.round(line.at.y)} off a dot`)
+      const middle = card ? card.box.x + card.box.w / 2 : NaN
+      if (line.id.startsWith('spine:') && line.points.some(p => !(Math.abs(p.x - middle) <= 2)))
+        found.push(`${line.id} not straight down the middle`)
     }
-    for (const [i, a] of lines.entries())
-      for (const b of lines.slice(i + 1)) {
-        // (One card's lines share a trunk - a fork -, and lines into one card their last leg - a join.)
-        if (a.source === b.source || a.target === b.target) continue
-        const shared = a.points.filter(p => b.points.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 8)).length * 6
-        if (shared > 24) found.push(`${a.id} on ${b.id} for ${shared}px`)
-      }
-    return found
+    const count = (test: (line: (typeof lines)[number]) => boolean) => lines.filter(test).length
+    const kinds = {
+      door: count(line => line.target === frame.dataset.id),
+      brackets: count(line => line.target.startsWith('judge:')),
+      spine: count(line => line.id.startsWith('spine:')),
+      checks: count(line => line.target.startsWith('checks:')),
+      all: lines.length,
+    }
+    return { found, kinds }
   })
 
 async function evolve(page: Page, request: Parameters<typeof judgeOnFast>[0], word: string) {
@@ -156,43 +160,81 @@ async function evolve(page: Page, request: Parameters<typeof judgeOnFast>[0], wo
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
+/** What the spec changed, put back: the models, the project's commands, ev2.py, the recipe. */
+async function putBack(page: Page, request: Parameters<typeof judgeOnFast>[0], models: () => Promise<void>) {
+  await models()
+  await setProject(page, { check_command: '', after_change: 'nothing' })
+  rmSync(path.join(PROJECT_DIR, 'ev2.py'), { force: true })
+  const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: { id: string; name: string }[] }
+  for (const one of recipes.filter(r => r.name === RECIPE))
+    expect((await request.delete(`/api/recipes/${one.id}`, { headers: OWN })).ok()).toBe(true)
+}
+
+const evolved = (page: Page) =>
+  expect(page.getByRole('region', { name: 'Chat' }).getByText('Evolved.').last()).toBeVisible({ timeout: 90_000 })
+
 for (const theme of ['dark', 'light'] as const)
-  test(`an Evolve of four passes, every round open (${theme}): no line through a card, over the frame's words or on another`, async ({
+  test(`an Evolve of four rounds (${theme}): one line in, a bracket into each Judge, one straight down to each next round, one into Checks - nothing in its gutter`, async ({
     page,
     request,
   }) => {
     test.setTimeout(180_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1600, height: 1900 })
-    const putBack = await judgeOnFast(request)
+    const models = await judgeOnFast(request)
     try {
       await evolve(page, request, theme)
       // While it runs: a picture of the rounds so far (as the owner's second), best-effort - the fake model is quick.
       const rounds = page.locator('.react-flow__node-round')
       const frame = page.locator('.react-flow__node-team')
-      await expect(rounds).toHaveCount(2, { timeout: 60_000 })
-      if (await frame.getByRole('button', { name: /^Stop / }).count()) {
+      await expect.poll(() => rounds.count(), { timeout: 60_000 }).toBeGreaterThanOrEqual(3)
+      if (theme === 'dark' && (await frame.getByRole('button', { name: /^Stop / }).count())) {
         await page.getByRole('button', { name: 'Expand all' }).click()
-        await frame.screenshot({ path: path.join(SHOTS, `k-evolve-canvas-running-${theme}.png`) }).catch(() => {})
+        await frame.screenshot({ path: path.join(SHOTS, 'k-evolve-canvas-running-dark.png') }).catch(() => {})
       }
-      await expect(page.getByRole('region', { name: 'Chat' }).getByText('Evolved.').last()).toBeVisible({
-        timeout: 90_000,
-      })
+      await evolved(page)
       await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
-      await expect(rounds).toHaveCount(3)
+      await expect(rounds).toHaveCount(4)
+      // Its rounds folded (as a finished turn is drawn): one line down from each round's line to the next.
+      const unfolded = rounds.locator('button[aria-expanded="true"]')
+      while (await unfolded.count()) await unfolded.first().click()
+      await expect(page.locator('.react-flow__node-judge')).toHaveCount(1)
+      await still(page)
+      if (theme === 'dark') await frame.screenshot({ path: path.join(SHOTS, 'k-evolve-canvas-folded-dark.png') })
+      const folded = await spine(page)
+      expect(folded.found).toEqual([])
+      expect(folded.kinds).toMatchObject({ door: 1, spine: 3, checks: 1 })
       await page.getByRole('button', { name: 'Expand all' }).click()
       await expect(page.locator('.react-flow__node-judge')).toHaveCount(4)
       await still(page)
       await frame.screenshot({ path: path.join(SHOTS, `k-evolve-canvas-${theme}.png`) })
-      expect(await faults(page)).toEqual([])
+      const open = await spine(page)
+      expect(open.found).toEqual([])
+      expect(open.kinds).toEqual({ door: 1, brackets: 8, spine: 3, checks: 1, all: 13 })
     } finally {
-      await putBack()
-      await setProject(page, { check_command: '', after_change: 'nothing' })
-      rmSync(path.join(PROJECT_DIR, 'ev2.py'), { force: true })
-      const { recipes } = (await (await request.get('/api/recipes')).json()) as {
-        recipes: { id: string; name: string }[]
-      }
-      for (const one of recipes.filter(r => r.name === RECIPE))
-        expect((await request.delete(`/api/recipes/${one.id}`, { headers: OWN })).ok()).toBe(true)
+      await putBack(page, request, models)
     }
   })
+
+test('an Evolve stopped after its first round: one line in, its bracket, one line into Checks', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1600, height: 1900 })
+  const models = await judgeOnFast(request)
+  try {
+    await evolve(page, request, 'one')
+    await evolved(page)
+    // (Its turn ends at its first round: KOLONİ's checks say the tests were not run, and its pick.)
+    await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
+    await expect(page.locator('.react-flow__node-round')).toHaveCount(1)
+    await still(page)
+    await page.locator('.react-flow__node-team').screenshot({ path: path.join(SHOTS, 'k-evolve-canvas-one-round.png') })
+    const one = await spine(page)
+    expect(one.found).toEqual([])
+    expect(one.kinds).toEqual({ door: 1, brackets: 2, spine: 0, checks: 1, all: 4 })
+  } finally {
+    await putBack(page, request, models)
+  }
+})

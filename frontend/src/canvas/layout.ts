@@ -1,6 +1,6 @@
 import { checksSize } from './checksLoop'
 import type { ChecksData } from './checksNode'
-import type { AgentData, GraphEdge, GraphNode, GroupData, TeamData } from './deriveGraph'
+import type { AgentData, GraphEdge, GraphNode, GroupData, RoundData, TeamData } from './deriveGraph'
 import type { SharedData } from './sharedColumn'
 
 /** How the lines that are not plain are dashed: on the canvas, and in its legend. */
@@ -246,7 +246,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
             height = Math.max(height, size.height)
           }
           end = top + height
-          top = end + (row[0].kind === 'round' ? IN_GAP : row[0].kind === 'judge' ? JUDGE_GAP : ROW_GAP)
+          top = end + gapUnder(row[0])
           width = Math.max(width, x - ROW_GAP - left)
           pair = row.length > 1 ? x - ROW_GAP - left : 0
         }
@@ -704,6 +704,20 @@ function checksInFrame(own: GraphNode[], positions: Record<string, Point>, sizes
   return Math.max(0, y + size.height - low)
 }
 
+/**
+ * The gap under a row of a frame's column, by its first node: a round's line close over its cards, an Evolve's a row's gap
+ * over them - room for the line into Checks out of the top of a pick hemmed in by the card beside it (the owner's, 11 Dec) -;
+ * under a Judge, JUDGE_GAP.
+ */
+const gapUnder = (node: GraphNode) =>
+  node.kind === 'round'
+    ? (node.data as RoundData).evolve
+      ? ROW_GAP
+      : IN_GAP
+    : node.kind === 'judge'
+      ? JUDGE_GAP
+      : ROW_GAP
+
 /** A column's nodes in rows: an agent of a round or of steps at once beside the one before it of its round, so many to a row. */
 function rowsOf(nodes: GraphNode[], ids: string[], inRounds: Set<string>, atOnce: boolean): GraphNode[][] {
   const rows: GraphNode[][] = []
@@ -1023,23 +1037,7 @@ export function laneLegs(s: Rect, t: Rect, door: boolean): Line[] {
  * Flow draws it (`laneLegs`) - null - or, where that would cross one of `boxes`, its way round them (`route`). One that
  * stands beside another in its row (steps at once) is gone into from above and left from below.
  */
-export function laneLine(s: Rect, t: Rect, door: boolean, boxes: Rect[], taken: Line[] = []): Point[] | null {
-  const way = laneWay(s, t, door, boxes, [])
-  const legs = way
-    ? way.slice(1).map((q, k) => ({ x1: way[k].x, y1: way[k].y, x2: q.x, y2: q.y }))
-    : laneLegs(s, t, door)
-  if (!taken.length || (!way && !legs.some(leg => alongAny(leg, taken)))) return way
-  // Beside the lines drawn before it (`taken`) - its way round again with lanes beside them, so off them - where that way comes
-  // into the same dot: not round to another side of its card (the review, 11 Dec: a door's line went round to its card's far
-  // side); else as it was. (One React Flow draws clear of them stays so.)
-  const kept = laneWay(s, t, door, boxes, taken)
-  const end = legs[legs.length - 1]
-  const last = kept?.[kept.length - 1]
-  return last && Math.abs(last.x - end.x2) < 0.5 && Math.abs(last.y - end.y2) < 0.5 ? kept : way
-}
-
-/** `laneLine`'s way, off `taken`: null where React Flow's is clear; none found off `taken`, null too. */
-function laneWay(s: Rect, t: Rect, door: boolean, boxes: Rect[], taken: Line[]): Point[] | null {
+export function laneLine(s: Rect, t: Rect, door: boolean, boxes: Rect[]): Point[] | null {
   const others = boxes.filter(b => !same(b, s) && !same(b, t))
   // (In its row, ROW_GAP from it: of its step, not of the next column - COL_GAP away.)
   const beside = (b: Rect) =>
@@ -1048,30 +1046,14 @@ function laneWay(s: Rect, t: Rect, door: boolean, boxes: Rect[], taken: Line[]):
     )
   const [out, into] = [!door && beside(s), beside(t)]
   // (One right over the other goes into its top as drawn - a round's line into the cards of its row: f470d2d3.)
-  const plain = (leg: Line) => !crosses(leg, others) && !alongAny(leg, taken)
-  if ((stacked(s, t) || (!out && !into)) && laneLegs(s, t, door).every(plain)) return null
+  if ((stacked(s, t) || (!out && !into)) && !laneLegs(s, t, door).some(leg => crosses(leg, others))) return null
   // (From a door: out of a point on the frame's left edge, inward. Where no way goes so - a round's line right over the
   // card - by any side.)
   const from = door ? { x: s.x, y: s.y + 38, width: 0, height: 0 } : s
   const sides: Side[] | undefined = door ? ['right'] : undefined
   return (
-    route(from, t, others, PORT, out ? ['foot'] : sides, wayIn(s, t, others, into), taken) ??
-    route(from, t, others, PORT, sides, SIDES, taken)
-  )
-}
-
-/**
- * Whether a leg runs along one of `legs` - in line with it, closer than LINE_STEP, for more than a pixel (the owner's, 11 Dec:
- * an Evolve's lines down one channel on top of each other, which went where unreadable). Crossing one is not running along it.
- */
-export function alongAny(leg: Line, legs: Line[]): boolean {
-  const upright = leg.x1 === leg.x2
-  const span = (a: number, b: number, c: number, d: number) =>
-    Math.min(Math.max(a, b), Math.max(c, d)) - Math.max(Math.min(a, b), Math.min(c, d))
-  return legs.some(l =>
-    upright
-      ? l.x1 === l.x2 && Math.abs(l.x1 - leg.x1) < LINE_STEP && span(leg.y1, leg.y2, l.y1, l.y2) > 1
-      : l.y1 === l.y2 && Math.abs(l.y1 - leg.y1) < LINE_STEP && span(leg.x1, leg.x2, l.x1, l.x2) > 1,
+    route(from, t, others, PORT, out ? ['foot'] : sides, wayIn(s, t, others, into)) ??
+    route(from, t, others, PORT, sides)
   )
 }
 
@@ -1166,38 +1148,16 @@ export function route(
   gap = PORT,
   sides: Side[] = SIDES,
   into: Side[] = SIDES,
-  taken: Line[] = [],
 ): Point[] | null {
-  const way = search({ from, to, boxes, gap, sides, into, middles: false, taken })
+  const way = search({ from, to, boxes, gap, sides, into, middles: false })
   if (!way || !way.slice(1).some((q, k) => hugs(way[k], q, [...boxes, from, to], gap))) return way
-  return search({ from, to, boxes, gap, sides, into, middles: true, taken }) ?? way
+  return search({ from, to, boxes, gap, sides, into, middles: true }) ?? way
 }
 
-/** `taken`: the legs of lines already drawn that this one may cross but not run along - beside each, LINE_STEP off, a lane. */
-type Search = {
-  from: Rect
-  to: Rect
-  boxes: Box[]
-  gap: number
-  sides: Side[]
-  into: Side[]
-  middles: boolean
-  taken: Line[]
-}
-
-/** The lanes beside lines already drawn (`Search`'s `taken`), along `axis` - none closer than half a gap to a box's side. */
-function besideTaken(taken: Line[], axis: 'x' | 'y', boxes: Rect[], gap: number): number[] {
-  const [at, size] = axis === 'x' ? (['x', 'width'] as const) : (['y', 'height'] as const)
-  const upright = (l: Line) => (axis === 'x' ? l.x1 === l.x2 : l.y1 === l.y2)
-  const clear = (v: number) => !boxes.some(b => Math.min(Math.abs(b[at] - v), Math.abs(b[at] + b[size] - v)) < gap / 2)
-  return taken
-    .filter(upright)
-    .flatMap(l => [l[`${axis}1`] - LINE_STEP, l[`${axis}1`] + LINE_STEP])
-    .filter(clear)
-}
+type Search = { from: Rect; to: Rect; boxes: Box[]; gap: number; sides: Side[]; into: Side[]; middles: boolean }
 
 /** `route`'s search: the lanes by `laneBy` with `middles` (and a leg along a box then costs a turn more), else `gap` out. */
-function search({ from, to, boxes, gap, sides, into, middles, taken }: Search): Point[] | null {
+function search({ from, to, boxes, gap, sides, into, middles }: Search): Point[] | null {
   const all = [...boxes, from, to]
   // (With `middles`, out of a side into a narrow strip only to its middle: 9 Dec, a candidate's foot 4 px over the frame's foot.)
   const stub = (b: Rect, side: Side) => {
@@ -1207,10 +1167,7 @@ function search({ from, to, boxes, gap, sides, into, middles, taken }: Search): 
     const at = OUT[side].x + OUT[side].y > 0 ? after : before
     return OUT[side].x ? { x: at, y: p.y } : { x: p.x, y: at }
   }
-  const free = (p: Point, q: Point) => {
-    const leg = { x1: p.x, y1: p.y, x2: q.x, y2: q.y }
-    return !crosses(leg, all) && !alongAny(leg, taken)
-  }
+  const free = (p: Point, q: Point) => !crosses({ x1: p.x, y1: p.y, x2: q.x, y2: q.y }, all)
   const starts = sides.filter(side => free(port(from, side), stub(from, side)))
   const ends = into.filter(side => free(stub(to, side), port(to, side)))
   const tips = [...starts.map(s => stub(from, s)), ...ends.map(s => stub(to, s))]
@@ -1219,7 +1176,6 @@ function search({ from, to, boxes, gap, sides, into, middles, taken }: Search): 
       ...new Set([
         ...tips.map(p => p[axis]),
         ...boxes.filter(b => !b.quiet).flatMap(b => (middles ? laneBy(b, all, gap, axis) : laneOut(b, gap, axis))),
-        ...besideTaken(taken, axis, all, gap),
       ]),
     ].sort((p, q) => p - q)
   const grid = new Grid(lanes('x'), lanes('y'))
@@ -1403,10 +1359,9 @@ export function frameLine(
   rect: (id: string) => Point & Size,
   door: boolean,
   boxes: (Point & Size)[],
-  taken: Line[] = [],
 ): { source: string; target: string; points: Point[] | null; turned: boolean } {
   const [s, t] = [rect(e.source), rect(e.target)]
   const turned = !door && !stacked(s, t) && t.x < s.x
   const [source, target] = turned ? [e.target, e.source] : [e.source, e.target]
-  return { source, target, points: laneLine(rect(source), rect(target), door, boxes, taken), turned }
+  return { source, target, points: laneLine(rect(source), rect(target), door, boxes), turned }
 }

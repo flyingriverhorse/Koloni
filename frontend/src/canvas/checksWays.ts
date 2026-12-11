@@ -1,24 +1,21 @@
-import type { GraphEdge, GraphNode, GroupData } from './deriveGraph'
-import { type Box, PORT, ROW_GAP, type Side, SIDES, TEAM_FOOT, TEAM_PAD, route, same, stacked, wallsOf } from './layout'
+import type { GraphEdge, GraphNode, GroupData, RoundData } from './deriveGraph'
+import { type Box, PORT, ROW_GAP, type Side, SIDES, TEAM_FOOT, route, same, stacked, wallsOf } from './layout'
 
 type Rect = { x: number; y: number; width: number; height: number }
 type Point = { x: number; y: number }
 type Way = { source: string; target: string; points: Point[] }
-/** A line drawn in a frame (`frameRoutes`): its ends, and its legs. */
-export type Drawn = { source: string; target: string; legs: { x1: number; y1: number; x2: number; y2: number }[] }
 
 /** The foot a frame writes its done line in, once its recipe is finished (`wallsOf`). */
 export const footOf = (frame: GraphNode | undefined) =>
   (frame?.data as GroupData | undefined)?.finished ? TEAM_FOOT : 0
 
-/** The strip over a finished frame's foot, under its last row: a box with no lanes of its own. */
-const stripOver = (f: Rect): Box => ({
-  x: f.x,
-  y: f.y + f.height - TEAM_FOOT - TEAM_PAD,
-  width: f.width,
-  height: TEAM_PAD,
-  quiet: true,
-})
+/**
+ * The side a card hemmed in by the one beside it leaves by: its foot - or, in an Evolve's frame, its top: under it its line
+ * into the Judge runs, and under the last row the frame's done line; over it its round's line, with a row's gap and no line
+ * in it (the owner's, 11 Dec: along the bracket under the pair, or along the done line).
+ */
+const overRow = (cards: GraphNode[], box: GraphNode): Side[] =>
+  cards.some(n => n.team === box.team && (n.data as RoundData).evolve) ? ['top'] : ['foot']
 
 /** The side of `r` a point of a line is on; null: none. */
 function sideAt(r: Rect, p: Point): Side | null {
@@ -72,7 +69,6 @@ export function checksInWays(
   rect: (id: string) => Rect,
   placed: (id: string) => boolean,
   routed: Record<string, Way> = {},
-  drawn: Map<string, Drawn[]> = new Map(),
 ) {
   const byId = new Map(nodes.map(n => [n.id, n]))
   const cards = nodes.filter(n => !n.parent && n.kind !== 'team' && placed(n.id))
@@ -106,7 +102,7 @@ export function checksInWays(
       const points = wayIn(
         e.source,
         box,
-        { cards, frame: byId.get(box.team ?? ''), rect, edges, routed, drawn },
+        { cards, frame: byId.get(box.team ?? ''), rect, edges, routed },
         side ? [side] : free,
         free,
       )
@@ -121,12 +117,11 @@ type Turn = {
   rect: (id: string) => Rect
   edges: GraphEdge[]
   routed: Record<string, Way>
-  drawn: Map<string, Drawn[]>
 }
 
 /** One card's line into the box (`checksInWays`): into `into`, else any of `free`. */
 function wayIn(source: string, box: GraphNode, turn: Turn, into: Side[], free: Side[]): Point[] | null {
-  const { cards, frame, rect, edges, routed, drawn } = turn
+  const { cards, frame, rect, edges, routed } = turn
   const [s, t] = [rect(source), rect(box.id)]
   const f = box.team ? rect(box.team) : null
   const inside = (r: Rect) =>
@@ -148,41 +143,10 @@ function wayIn(source: string, box: GraphNode, turn: Turn, into: Side[], free: S
   // (Its right or foot; where other lines use both - the Orchestrator's spawn line and the Scout's -, a side they leave free.)
   const open = (['right', 'foot', 'top', 'left'] as const).filter(side => !taken.has(side))
   const ahead = open.filter(side => side === 'right' || side === 'foot')
-  // (Hemmed, where its foot is shut - a finished frame's last row, `stripOver` - or taken by a line: over the row.)
-  const sides: Side[] = hemmed ? ['foot', 'top'] : ahead.length ? ahead : open.length ? open : ['right', 'foot']
-  // (Beside the frame's own lines of other ends, not on them - `frameRoutes` -, and round the strip over a finished frame's
-  // foot - the owner's, 11 Dec: the line into Checks ran along its done line.)
-  const near = framed
-    ? { legs: legsBut(drawn.get(box.team!) ?? [], source, box.id), strip: footOf(frame) ? [stripOver(f!)] : [] }
-    : { legs: [], strip: [] }
-  return firstWay(s, t, others, sides, [into, free], near)
+  const sides: Side[] = hemmed ? overRow(cards, box) : ahead.length ? ahead : open.length ? open : ['right', 'foot']
+  return (
+    route(s, t, others, PORT, sides, into) ??
+    route(s, t, others, PORT, sides, free) ??
+    route(s, t, others, PORT / 3, sides, free)
+  )
 }
-
-/** `wayIn`'s way: off the lines and round the strip `near` it, into `into` else any of `free`; then through the strip, then on them. */
-function firstWay(
-  s: Rect,
-  t: Rect,
-  others: Box[],
-  sides: Side[],
-  [into, free]: [Side[], Side[]],
-  { legs, strip }: { legs: Drawn['legs']; strip: Box[] },
-): Point[] | null {
-  const tries: [number, Side[], Drawn['legs'], Box[]][] = [
-    [PORT, into, legs, strip],
-    [PORT, free, legs, strip],
-    [PORT, into, legs, []],
-    [PORT, free, legs, []],
-    [PORT, into, [], []],
-    [PORT, free, [], []],
-    [PORT / 3, free, [], []],
-  ]
-  for (const [gap, ways, beside, shut] of tries) {
-    const way = route(s, t, [...others, ...shut], gap, sides, ways, beside)
-    if (way) return way
-  }
-  return null
-}
-
-/** The legs of the lines drawn in a frame, but those of a line out of `source` or into `target`: a fork, a join. */
-export const legsBut = (drawn: Drawn[], source: string, target: string) =>
-  drawn.filter(one => one.source !== source && one.target !== target).flatMap(one => one.legs)

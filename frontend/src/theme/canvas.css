@@ -1781,6 +1781,12 @@ button.shared-row:hover,
   border-color: var(--team, var(--accent));
 }
 
+/* (An Evolve's newest round: a line over its cards, nothing to open or fold.) */
+.node-round-newest,
+.node-round-newest:hover {
+  border-color: var(--border-strong);
+}
+
 .node-chip-name {
   min-width: 0;
   overflow: hidden;

@@ -591,7 +591,9 @@ function nextStep(all, tools = [], model = '') {
       [33, 31],
       [45, 40],
     ][Math.min(rounds, 3)]
-    if (owner && rounds > 3) return say('Evolved.')
+    // (`ev2 owner one`: stopped after its first round.)
+    const one = messages.some(m => m.role === 'user' && /ev2 owner one/.test(String(m.content)))
+    if (owner && (rounds > 3 || (one && rounds > 0))) return say('Evolved.')
     if (owner)
       return toolCalls(
         longs.map((long, i) => [

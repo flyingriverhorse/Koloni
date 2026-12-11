@@ -93,8 +93,9 @@ function judgeNode(run: Run, frame: string, judged: JudgeRound, nodes: GraphNode
   )
   for (const ids of [column?.ids, column?.rounds?.find(one => one.includes(anchor.id))])
     if (ids) ids.splice(Math.max(...own.map(one => ids.indexOf(at(one)))) + 1, 0, id)
-  for (const one of judged.read.filter(one => nodes.some(n => n.id === at(one))))
-    edges.push({ id: `${at(one)}>${id}`, source: at(one), target: id, active: false })
+  // (Not from the work kept of a round before, which it read too: its card names it - the owner's, 11 Dec: those lines ran
+  // from round to round down the frame.)
+  for (const one of own) edges.push({ id: `${at(one)}>${id}`, source: at(one), target: id, active: false })
 }
 
 /** A pick: its candidate's card says so, and the work line out of its pass leaves only the work that went on. */

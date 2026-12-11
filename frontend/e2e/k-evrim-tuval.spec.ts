@@ -65,14 +65,17 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Chat' }).getByText('Evolved.').last()).toBeVisible({ timeout: 60_000 })
 
-  const line = page.locator('.react-flow__node-round')
+  // (An Evolve's every round has its line - its newest's too, over its cards, folding nothing: the owner's, 11 Dec.)
+  const rounds = page.locator('.react-flow__node-round')
+  const [line, newest] = [rounds.first(), rounds.last()]
   const frame = page.locator('.react-flow__node-team')
   const card = (name: string) =>
     page
       .locator('.react-flow__node-agent')
       .filter({ has: page.locator('.node-title, .node-chip-name', { hasText: new RegExp(`^${name}$`) }) })
-  await expect(line).toHaveCount(1)
+  await expect(rounds).toHaveCount(2)
   await expect(line).toContainText('Round 1 · Coder, Coder 2')
+  await expect(newest).toContainText('Round 2 · Coder 3, Coder 4')
   await expect(card('Coder')).toHaveCount(0)
   const checks = page.locator('.react-flow__node-checks')
   await expect(checks).toContainText('✓ check.py', { timeout: 30_000 })
@@ -99,10 +102,10 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
       b.x >= f.x - 1 && b.y >= f.y - 1 && b.x + b.width <= f.x + f.width + 1 && b.y + b.height <= f.y + f.height + 1
     )
   }
-  // Right under the line, in the frame.
+  // Right under their round's line, in the frame.
   for (const name of ['Coder 3', 'Coder 4']) {
     expect(await inFrame(card(name)), name).toBe(true)
-    expect((await rect(card(name))).y - ((await rect(line)).y + (await rect(line)).height)).toBeLessThan(30)
+    expect((await rect(card(name))).y - ((await rect(newest)).y + (await rect(newest)).height)).toBeLessThan(30)
   }
   // Checks dragged out of its frame, under it (the review, 9 Dec: a straight line ran from Coder 3 through Coder 4): the
   // pick still joined to it, round the cards.
@@ -117,7 +120,7 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   expect(await underCards(page)).toEqual([])
 
   // Everything open: round 1's cards over round 2's. Coder 3 (its chip: a finished agent of the newest round) clicked with
-  // the mouse moving 3 pixels, round 1 folded again: Coder 3 goes back up under the line, in its frame.
+  // the mouse moving 3 pixels, round 1 folded again: Coder 3 goes back up under its round's line, in its frame.
   await page.getByRole('button', { name: 'Expand all' }).click()
   await expect(card('Coder')).toHaveCount(1)
   await settled(page)
@@ -130,6 +133,6 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await line.getByRole('button', { expanded: true }).click()
   await expect(card('Coder')).toHaveCount(0)
   await expect.poll(() => inFrame(card('Coder 3'))).toBe(true)
-  expect((await rect(card('Coder 3'))).y - ((await rect(line)).y + (await rect(line)).height)).toBeLessThan(30)
+  expect((await rect(card('Coder 3'))).y - ((await rect(newest)).y + (await rect(newest)).height)).toBeLessThan(30)
   await shot(page, 'k-evrim-tuval-folded-again')
 })
