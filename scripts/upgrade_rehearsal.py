@@ -37,8 +37,9 @@ import httpx
 REPO = Path(__file__).resolve().parent.parent
 STAND_IN = REPO / "frontend" / "e2e" / "fake-model.mjs"
 DONE = {"completed", "failed", "cancelled", "interrupted"}
-# Each survives 0200's and 0202's merges (one project: its own value) - suggest_tasks off also keeps
-# the PO from proposing tasks; spawn_max_agents (a project's until 0202) keeps spawn_agent offered.
+# Each survives 0200's and 0202's merges (one project: its own value); spawn_max_agents (a
+# project's until 0202) keeps spawn_agent offered. suggest_tasks (off kept the PO from proposing
+# tasks) is GONE.
 SETTINGS = {"suggest_tasks": False, "away_minutes": 15, "spawn_max_agents": 3}
 # ...of which a version since removed on purpose: set on the old one, not looked for after (0.1.14:
 # the Scout's request after a turn is gone, and its switch with it).
@@ -379,15 +380,20 @@ def put_settings(app: App, pid: str, notes: list[str]) -> dict:
     for key, value in SETTINGS.items():
         try:
             try:
-                kept[key] = app.call("PATCH", f"/api/projects/{pid}", {key: value}, (200,))[key]
+                answer = app.call("PATCH", f"/api/projects/{pid}", {key: value}, (200,))
             except Refused as refused:
                 if refused.status != 422:
                     raise
-                kept[key] = app.call("PATCH", "/api/settings", {key: value}, (200,))[key]
+                answer = app.call("PATCH", "/api/settings", {key: value}, (200,))
         except Refused as refused:
             if refused.status not in (404, 405, 422):
                 raise Stop("SEED", f"{refused} (setting {key})") from None
             notes.append(f"SKIP the old version takes {key} nowhere: {refused}")
+            continue
+        if key in answer:
+            kept[key] = answer[key]
+        else:  # (a version without the setting ignores it: this checkout seeded as the old one)
+            notes.append(f"SKIP the old version's answer has no {key}")
     return kept
 
 
@@ -517,9 +523,11 @@ def settings_kept(app: App, data: dict, app_settings: dict | None) -> tuple[str,
     project = app.call("GET", f"/api/projects/{data['pid']}")
     wrong = []
     for key, value in data["settings"].items():
-        if key in GONE:
-            continue
         found = setting_found(key, app_settings, project)
+        if key in GONE:
+            if found is not None:
+                wrong.append(f"{key} {found[1]!r} ({found[0]}) is back, removed on purpose")
+            continue
         if found is None:
             wrong.append(f"{key} lost in the upgrade")
         elif found[1] != value:
