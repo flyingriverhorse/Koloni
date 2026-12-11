@@ -19,8 +19,8 @@ titles are answered by its pages - some in a page's last line, some at a line pa
 - the other half have their words in the pages but not their answer. A case is right where its
 KNOWN line is there and says what it wants (`line_right`); its SOURCE line, where it is a page and
 line (of the page the case names, if it names one) for a yes, `none` for a no (`source_right`);
-`counted_right` is what the page would show (`answered`). It spends `--runs` calls a case (26
-cases), and one more for a run stopped once.
+(a range, :12-14, counts as a page and line); `counted_right` is what the page would show
+(`answered`). It spends `--runs` calls a case (28 cases), and one more for a run stopped once.
 
   # Claude Code (its own sign-in), the haiku model
   python scripts/measure_known.py --kind claude_cli --model haiku --out known-haiku.json

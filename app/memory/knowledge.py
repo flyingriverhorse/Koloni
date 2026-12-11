@@ -2765,8 +2765,8 @@ def asked_of(root: str, knowledge: dict, question: str, about: str | None = None
 MEASURED = 5  # questions asked of a guide as a click's learning ends
 MEASURE_ASKED = (
     "What do your documents say about {title}? End your answer with two lines: SOURCE: the page "
-    "and line that answer it (pages/0001.md:12), or SOURCE: none; then KNOWN: yes where your "
-    "documents answer it, KNOWN: no where they do not."
+    "and line that answer it (pages/0001.md:12, or :12-14 for a few lines), or SOURCE: none; then "
+    "KNOWN: yes where your documents answer it, KNOWN: no where they do not."
 )
 # The parts GUIDE_ASKED has every guide write: no topic of its own to ask about.
 FIXED_PARTS = frozenset(
@@ -2779,7 +2779,8 @@ HEADING = re.compile(r"^#{1,3}[ \t]+(.+?)[ \t#]*$", re.MULTILINE)
 # "KNOWN: yes" / "no", "SOURCE: none" / a page and line; one that begins so and is not one, unclear.
 KNOWN = re.compile(r"known:[ \t]*(yes|no)\.?", re.IGNORECASE)
 SAYS_KNOWN = re.compile(r"known[ \t]*[:—–-]", re.IGNORECASE)
-SOURCE = re.compile(r"source:[ \t]*(none|(?:pages/)?\d{4}\.md:\d{1,7})\.?", re.IGNORECASE)
+SOURCE = re.compile(r"source:[ \t]*(none|(?:pages/)?\d{4}\.md:\d{1,7}(?:[-–]\d{1,7})?)\.?", re.I)
+MOST_LINES = 20  # of a SOURCE's range ("pages/0001.md:12-14"); a longer one names no source
 SAYS_SOURCE = re.compile(r"source[ \t]*[:—–-][ \t]*(?:none|pages/|\d{4}\.md)", re.IGNORECASE)
 
 
@@ -2818,7 +2819,9 @@ def answered(said: str, root: str, knowledge: dict) -> bool:
     if not known or name not in _parts(learned(root, knowledge)):
         return False
     page = koloni._text(root, f"{koloni.FOLDER}/{folder_of(knowledge)}/{PAGES}/{name}")[0] or ""
-    return 1 < int(line) < len(page.splitlines())  # (not its frame's first or last line)
+    first, _dash, last = line.replace("–", "-").partition("-")
+    first, last = int(first), int(last or first)  # (each, not its frame's first or last line)
+    return 1 < first <= last < len(page.splitlines()) and last - first < MOST_LINES
 
 
 async def measure(

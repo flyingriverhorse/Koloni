@@ -11,7 +11,7 @@ from app.llm.model_client import OwnStop, StepResult, ToolCallRequest
 from app.memory import knowledge
 
 CASES = Path(__file__).parent / "data" / "knowledge_known_cases.json"
-RUNS = 26
+RUNS = 28
 ARGV = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
 
 
@@ -51,8 +51,8 @@ def test_the_case_file_is_half_english_about_half_answerable_and_every_title_is_
     assert len(cases) == RUNS and len({one["id"] for one in cases}) == len(cases)
     langs, wants = [one["lang"] for one in cases], [one["want"] for one in cases]
     assert langs.count("en") == langs.count("tr") and abs(wants.count("yes") - len(cases) / 2) <= 2
-    # (four answered in a page's last line or past line 150, each naming the page it must)
-    assert sum("page" in one for one in cases) == 4
+    # (six naming the page they must: a last line, past line 150, two lines)
+    assert sum("page" in one for one in cases) == 6
 
 
 def test_a_right_model_passes_and_the_report_is_written(measure, tmp_path, capsys):

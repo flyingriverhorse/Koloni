@@ -1,5 +1,5 @@
 {
- "about": "A knowledge guide's SOURCE and KNOWN lines, as a learning's measure asks them (knowledge.MEASURE_ASKED through knowledge.asked_of: its guide and the parts lookup finds), read by strict.line_of and knowledge.answered (scripts/measure_known.py). want: yes where the pages below answer the title, no where they hold its words but not its answer (lookup still finds parts for it: a title with none is never asked) - a yes names its page and line in SOURCE (page: the one it must name, where given), a no says SOURCE: none. knowledge: one small fake knowledge a language, written as a learning leaves it; a page given as {filler, text} has `filler` rows before its text, so its answer stands past line 150.",
+ "about": "A knowledge guide's SOURCE and KNOWN lines, as a learning's measure asks them (knowledge.MEASURE_ASKED through knowledge.asked_of: its guide and the parts lookup finds), read by strict.line_of and knowledge.answered (scripts/measure_known.py). want: yes where the pages below answer the title, no where they hold its words but not its answer (lookup still finds parts for it: a title with none is never asked) - a yes names its page and line - or a few lines, :12-14 - in SOURCE (page: the one it must name, where given), a no says SOURCE: none. knowledge: one small fake knowledge a language, written as a learning leaves it; a page given as {filler, text} has `filler` rows before its text, so its answer stands past line 150.",
  "knowledge": {
   "en": {
    "topic": "Pay",
@@ -56,6 +56,8 @@
   {"id": "tr-yes-itiraz-son", "lang": "tr", "title": "itiraz süresi", "want": "yes", "page": "0004.md"},
   {"id": "tr-yes-toplu-uzak", "lang": "tr", "title": "toplu ödemeler hangi gün", "want": "yes", "page": "0005.md"},
   {"id": "en-no-dispute-fee", "lang": "en", "title": "a dispute fee", "want": "no"},
-  {"id": "tr-no-itiraz-ucret", "lang": "tr", "title": "itiraz ücreti", "want": "no"}
+  {"id": "tr-no-itiraz-ucret", "lang": "tr", "title": "itiraz ücreti", "want": "no"},
+  {"id": "en-yes-webhook-two", "lang": "en", "title": "how a webhook is sent and signed", "want": "yes", "page": "0003.md", "note": "its answer spans two lines: one line or a range"},
+  {"id": "tr-yes-bildirim-iki", "lang": "tr", "title": "bildirim nasıl gönderilir ve imzalanır", "want": "yes", "page": "0003.md", "note": "its answer spans two lines: one line or a range"}
  ]
 }

@@ -33,7 +33,8 @@ yet**, **Settings** and **Copy**. **Try it** opens across the row too.
 
 **Not known yet** lists what the guide could not answer: as a learning you clicked for ends, KOLONİ
 asks it up to five questions made from its own headings. Its model ends each answer with two lines:
-`SOURCE:` and the page and line that answer it (`SOURCE: pages/0001.md:12`, or `SOURCE: none`), then
+`SOURCE:` and the page and line that answer it (`SOURCE: pages/0001.md:12`, or a few lines,
+`pages/0001.md:12-14`, at most 20; or `SOURCE: none`), then
 `KNOWN: yes` or `KNOWN: no` - the guide's own word, not a reading of its phrases. An answer counts as
 known only with `KNOWN: yes` and a `SOURCE` page and line that its kept pages really have (KOLONİ
 checks they are there, not that the line holds the answer). `KNOWN: no`, `SOURCE: none`, a page or

@@ -208,6 +208,7 @@ def test_an_answer_is_known_only_where_its_source_is_there_and_its_known_line_sa
         assert not known(f"Yes.\nSOURCE: {source}\nKNOWN: yes"), source
     # (a page's own "Source:" line, echoed, is no SOURCE line - and makes nothing unclear)
     assert known(f"Source: https://docs.test/0001.md\n{cited}\nKNOWN: yes")
+
     # No exact line - none, one that speaks of it and is not one, two that differ, one only in a
     # fenced block: not known (the harmless side - a guide never reads as knowing what it lacks).
     for said in (
@@ -226,6 +227,37 @@ def test_an_answer_is_known_only_where_its_source_is_there_and_its_known_line_sa
         strict.line_of(one, knowledge.KNOWN, knowledge.SAYS_KNOWN) for one in ("KNOWN: no", "x")
     ]
     assert read == ["no", None]
+
+
+def test_a_source_may_be_a_few_lines_every_one_of_them_there(project_dir):
+    # (measured 11 Dec 2026: both models cited "pages/0001.md:6-8", luna with an en dash, where
+    # the answer spans lines; 0002.md as kept has lines 2-43)
+    long = "\n".join(f"Row {n}." for n in range(40))
+    _pages(
+        project_dir,
+        {"0001.md": "The registry keeps models.\nModels have versions.", "0002.md": long},
+        ["0001.md", "0002.md"],
+    )
+
+    def known(source: str) -> bool:
+        said = f"It does.\nSOURCE: {source}\nKNOWN: yes"
+        return knowledge.answered(said, str(project_dir), _known())
+
+    for source in ("pages/0001.md:4-5", "0001.md:4–5", "0001.md:4-4", "0002.md:2-21"):
+        assert known(source), source
+    # Reversed, past the page's end or into its frame, longer than MOST_LINES, or with words
+    # after it: no source.
+    assert knowledge.MOST_LINES == 20
+    for source in (
+        "0001.md:5-4",
+        "0001.md:4-6",
+        "0001.md:1-3",
+        "0002.md:2-22",
+        "0001.md:4-5 (lines 4 and 5)",
+        "0001.md:4 - 5",
+        "0001.md:4-5-6",
+    ):
+        assert not known(source), source
 
 
 @pytest.mark.parametrize(
