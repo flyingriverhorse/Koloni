@@ -31,6 +31,12 @@ The cell's word is its name for a screen reader, and **Fresh:** says it too: nev
 Click the topic to open the card: it goes across the row. Its tabs are **Guide**, **Pages**, **Not known
 yet**, **Settings** and **Copy**. **Try it** opens across the row too.
 
+**Not known yet** lists what the guide could not answer: as a learning you clicked for ends, KOLONİ
+asks it up to five questions made from its own headings. An answer counts as known only where it
+names a page and line of its documents and its model ends it with the line `KNOWN: yes` - the
+guide's own word, not a reading of its phrases. An answer with `KNOWN: no`, with no such line, or
+with an unclear one ("KNOWN: yes, mostly") is listed as not known yet; **Learn more** may cover it.
+
 ## Adding knowledge
 
 Press **+ Add knowledge**. Pick what it is:

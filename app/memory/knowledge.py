@@ -53,6 +53,7 @@ from sqlalchemy.orm import Session
 from app import git, workspace
 from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
+from app.judge import strict
 from app.llm import models_dev
 from app.llm.providers import mode_of
 from app.teams.recipes import file_name
@@ -2762,7 +2763,10 @@ def asked_of(root: str, knowledge: dict, question: str, about: str | None = None
 # --- what it does not know yet ---------------------------------------------------------
 
 MEASURED = 5  # questions asked of a guide as a click's learning ends
-MEASURE_ASKED = "What do your documents say about {title}?"
+MEASURE_ASKED = (
+    "What do your documents say about {title}? End your answer with one line: KNOWN: yes where "
+    "your documents answer it, KNOWN: no where they do not."
+)
 # The parts GUIDE_ASKED has every guide write: no topic of its own to ask about.
 FIXED_PARTS = frozenset(
     {
@@ -2782,13 +2786,10 @@ FIXED_PARTS = frozenset(
 )
 HEADING = re.compile(r"^#{1,3}[ \t]+(.+?)[ \t#]*$", re.MULTILINE)
 CITED = re.compile(r"\b\d{4}\.md:\d+")
-NOT_KNOWN = re.compile(
-    r"not in (?:my|the|your|these) (?:documents|guide|pages|parts)|no information"
-    r"|(?:do not|don't|does not|doesn't|cannot|can't) (?:know|find|say|mention)"
-    # A guide written in Turkish is answered in it too.
-    r"|(?:belgelerde|belgelerimde|rehberde) (?:yok|geçmiyor|bulunmuyor)|bilgi (?:yok|bulunmuyor)",
-    re.IGNORECASE,
-)
+# Its answer's own line (`MEASURE_ASKED`), read strictly (`strict.line_of`): exactly "KNOWN: yes" or
+# "KNOWN: no", any letter case; one that begins "KNOWN:" (or -, –, —) and is not one is unclear.
+KNOWN = re.compile(r"known:[ \t]*(yes|no)\.?", re.IGNORECASE)
+SAYS_KNOWN = re.compile(r"known[ \t]*[:—–-]", re.IGNORECASE)
 
 
 def _plain_title(text: str) -> str:
@@ -2817,11 +2818,10 @@ def questions(text: str) -> list[str]:
 
 
 def answered(said: str) -> bool:
-    """Whether an answer counts as known: only where it names a page and line and does not say
-    the documents lack it - no second model judges it.
-    shortcut: English and a few Turkish phrases; widen `NOT_KNOWN` if a model's other wording
-    is seen to pass."""
-    return bool(CITED.search(said)) and not NOT_KNOWN.search(said)
+    """Whether an answer counts as known: it names a page and line (`CITED`) and its own line says
+    KNOWN: yes - the guide's word, no phrase read; no clear line is not known (the harmless side:
+    a topic shown as not known yet is one Learn more may cover, one shown known misleads)."""
+    return bool(CITED.search(said)) and strict.line_of(said, KNOWN, SAYS_KNOWN) == "yes"
 
 
 async def measure(
