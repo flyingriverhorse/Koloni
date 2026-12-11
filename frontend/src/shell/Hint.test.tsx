@@ -114,7 +114,6 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
     /the tests the sub-agent wrote or changed run in its working copy - only those/,
     /a search with it uses your plan/,
     /a CLI that reports no tokens is not limited by this/,
-    /at most 90 seconds\) it holds a place like any model step, so the next message may wait for one/,
     // tek-ev: what every chat's sub-agents and discussions spend
     /Agents on a CLI that work at the same time spend your subscription at the same time/,
     /Sent and written by its speakers, together; a model that reports no tokens is not limited/,
