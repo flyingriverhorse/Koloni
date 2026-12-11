@@ -369,7 +369,14 @@ def test_the_night_stops_at_its_money_at_the_next_step(
     gate.release()  # its edit is made; before its next step the money is looked at
     done = ended(client, pid)
     assert done["why"] == "Stopped at 6.00 of 5.00 USD, the spend limit."
-    one, two = until(lambda: (n := night(client, pid))["jobs"][0]["kept"] and n["jobs"])
+    # (kept at the turn's end, its state set after, as the turn goes on record: both waited for)
+    one, two = until(
+        lambda: (
+            (n := night(client, pid))["jobs"][0]["kept"]
+            and n["jobs"][0]["state"] != "working"
+            and n["jobs"]
+        )
+    )
     assert (one["state"], one["why"], one["files"]) == ("stopped", done["why"], ["hello.py"])
     assert two["state"] == "next"
 

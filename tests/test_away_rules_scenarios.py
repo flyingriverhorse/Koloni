@@ -776,7 +776,11 @@ def test_a_job_is_cut_by_the_loop_s_clock_while_no_step_of_it_comes(
     (timer,) = [t for t in clock.set if t.delay > away.STUCK_MINUTES * 60]
     assert timer.delay <= away.CEILING_HOURS * 3600
     client.portal.call(timer.fire)
-    one = until(lambda: (n := night(client, pid))["jobs"][0]["kept"] and n["jobs"][0])
+    # (its copy is kept at the turn's end, before its state is set as the turn goes on record:
+    # both waited for, "working" between the two)
+    one = until(
+        lambda: (j := night(client, pid)["jobs"][0])["kept"] and j["state"] != "working" and j
+    )
     assert (one["state"], one["why"], one["files"]) == (
         "failed",
         away.too_long(away.CEILING_HOURS),

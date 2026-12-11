@@ -37,6 +37,11 @@ export const TALL: ReadonlySet<string> = new Set(['discussion'])
 export const TEAM_HEAD = 76
 export const TEAM_PAD = 16
 export const TEAM_FOOT = 30
+/** Whether a team frame writes its foot line (`TeamNode`): folded, at its end, not at work, or saying why it stopped. */
+export const showsFoot = (data: TeamData) => !data.open || data.finished || data.stands !== 'running' || !!data.why
+/** The room a frame's foot line takes, where it writes one (`showsFoot`; `wallsOf`). */
+export const footOf = (frame: GraphNode | undefined) =>
+  frame?.kind === 'team' && showsFoot(frame.data as TeamData) ? TEAM_FOOT : 0
 export const TEAM_W = 2 * NODE_W + COL_GAP
 export const TEAM_SHUT_H = 96
 // K-canvas-dili (W): in a frame, room left of its first column for the fork from its door; above and under its rows
@@ -328,7 +333,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
         Math.min(...members.map(n => positions[n.id].y)) - head(frame.id),
       ]
       positions[frame.id] = { x, y }
-      const done = (frame.data as GroupData).finished ? TEAM_FOOT : 0
+      const done = footOf(frame)
       sizes[frame.id] = {
         width: Math.max(TEAM_W, Math.max(...members.map(right)) + TEAM_PAD + arcOf(frame.id) - x),
         height: Math.max(Math.max(...members.map(bottom)) + TEAM_PAD + done + arcOf(frame.id) - y, cardRoom(frame)),
@@ -924,10 +929,7 @@ export function arcWay(
     .filter(f => !column(f, true) === over)
     .sort((a, b) => (rect(b.source).y - rect(a.source).y) * (over ? -1 : 1))
     .findIndex(f => f.id === e.id)
-  const [room, foot] = [
-    ARC_ROOM + (arcs.length - 1) * ARC_STEP,
-    (nodes.find(n => n.id === frame)?.data as GroupData | undefined)?.finished ? TEAM_FOOT : 0,
-  ]
+  const [room, foot] = [ARC_ROOM + (arcs.length - 1) * ARC_STEP, footOf(nodes.find(n => n.id === frame))]
   const band = over
     ? box.y + TEAM_HEAD + room - (ARC_ROOM * 3) / 4 - ring * ARC_STEP
     : box.y + box.height - TEAM_PAD - foot - room + ARC_ROOM / 2 + ring * ARC_STEP

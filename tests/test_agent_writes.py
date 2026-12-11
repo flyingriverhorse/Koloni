@@ -20,8 +20,9 @@ def write(path, content, id="w1"):
 
 
 def wait_status(client, cid, status):
-    # (A ceiling, not a pace: 5 s here, more on a CI runner - `scaled`.)
-    snap, deadline = {}, time.monotonic() + scaled(5)
+    # (A ceiling, not a pace: 20 s here, more on a CI runner - `scaled`. As `wait_run`'s: a CLI's
+    # own process reached its card in 0.45 s alone and went past 5 s on a busy machine, 11 Dec.)
+    snap, deadline = {}, time.monotonic() + scaled(20)
     while time.monotonic() < deadline:
         snap = client.get(f"/api/conversations/{cid}").json()
         if snap["runs"] and snap["runs"][-1]["status"] == status:

@@ -271,7 +271,7 @@ def test_a_bugfix_with_its_own_test_and_review_steps_gets_no_review_of_kolonis(
     assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
     assert len(model.calls_of["Lead"]) == 5
     rows = texts(snap)
-    assert f"Tests passed: {PYTEST} - run by Tester after the last change" in rows, rows
+    assert f"Tests passed: {PYTEST} - 4 passed, run by Tester after the last change" in rows, rows
     assert review_mixin.RECIPE_DID in rows, rows
 
 

@@ -47,8 +47,9 @@ jobs:
     name: Backend ${{ matrix.part }} (Python ${{ inputs.python-version || '3.12' }}, ${{ inputs.os || 'ubuntu-latest' }})
     runs-on: ${{ inputs.os || 'ubuntu-latest' }}
     # Windows runs the same tests more slowly: 45 since 0.1.12's third part (part 0 reached 30 at
-    # 88 % twice, no test failing: run 48453346089).
-    timeout-minutes: ${{ (startsWith(inputs.os, 'windows') || inputs.coverage) && 45 || 20 }}  # (coverage slows part 0's fuzz cases past 20)
+    # 88 % twice, no test failing: run 48453346089). macOS 30: five of its six parts took 15-20+
+    # minutes on 11 Dec 2026 and two were cut at 20 with no test failing.
+    timeout-minutes: ${{ (startsWith(inputs.os, 'windows') || inputs.coverage) && 45 || startsWith(inputs.os, 'macos') && 30 || 20 }}  # (coverage slows part 0's fuzz cases past 20)
     strategy:
       fail-fast: false
       matrix:

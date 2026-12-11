@@ -285,7 +285,7 @@ def test_a_fresh_pass_by_the_lead_is_not_run_again(make_client, wait_run, projec
     snap = wait_run(client, cid, run_id)
     assert len(executor.started) == 1 and proof_calls(snap) == []
     assert texts(snap) == [
-        "Tests passed: python check.py - run by the Orchestrator after the last change"
+        "Tests passed: python check.py - 4 passed in 0.1s, run by the Orchestrator after the last change"
     ]
 
 
@@ -1046,7 +1046,9 @@ def test_a_bugfix_that_passes_is_not_run_again_at_the_end(make_client, wait_run,
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert row(snap)["status"] == "in" and len(executor.started) == 3, executor.started
     assert proof_calls(snap) == []
-    assert texts(snap) == [f"Tests passed: {PYTEST} - run by Tester after the last change"]
+    assert texts(snap) == [
+        f"Tests passed: {PYTEST} - 4 passed, run by Tester after the last change"
+    ]
 
 
 # --- fix round 2 ----------------------------------------------------------------------------

@@ -1749,6 +1749,11 @@ button.shared-row:hover,
   margin: 0 8px 0 -4px;
 }
 
+/* (Its button may shrink below its words' width: its picked text is cut short, its window icon kept in place.) */
+.node-chip .node-chip-button {
+  min-width: 0;
+}
+
 .node-round {
   width: 100%;
 }
@@ -1788,6 +1793,16 @@ button.shared-row:hover,
 }
 
 .node-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Whose word picked it ("picked by KOLONİ, on the Judge's word"): what is left after its name, cut short first - the
+   name ("Coder 7") keeps its width. Whole in its aria-label. */
+.node-chip-button > .muted {
+  flex-shrink: 1000;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

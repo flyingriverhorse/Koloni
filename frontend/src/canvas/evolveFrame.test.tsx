@@ -4,7 +4,7 @@ import type { ChatTeamState } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph } from './foldGraph'
-import { JUDGE_GAP, layoutGraph, NODE_W, ROW_GAP } from './layout'
+import { JUDGE_GAP, layoutGraph, NODE_H, NODE_W, ROW_GAP, TEAM_FOOT } from './layout'
 import { along, type Drawn, drawScene, evolved } from './scenes.fixtures'
 
 afterEach(() => {
@@ -169,4 +169,19 @@ test('a pair of candidates that is no Evolve is laid out as on the release tip: 
   expect(judge.y).toBe(c3.y + sizes['agent:c3'].height + ROW_GAP)
   // (Its round's line close over its cards, as before.)
   expect(c3.y - positions['round:team:r:web:build:0'].y).toBeLessThanOrEqual(32 + 14)
+})
+
+test('a stopped Evolve of one round leaves room for its foot: its lowest card, the Judge, ends above "stopped: …"', () => {
+  const state = rounds(1)
+  Object.assign(state.conversation.teams[0].state, {
+    status: 'stopped',
+    why: 'stopped: rule broken - a test was removed',
+  })
+  const g = foldGraph(deriveGraph(state), {})
+  const { positions, sizes } = layoutGraph(g.nodes, g.edges)
+  const frame = g.nodes.find(n => n.kind === 'team')!
+  const members = g.nodes.filter(n => n.team === frame.id && positions[n.id])
+  const lowest = Math.max(...members.map(n => positions[n.id].y + (sizes[n.id]?.height ?? NODE_H)))
+  expect(members.some(n => n.kind === 'judge')).toBe(true)
+  expect(lowest).toBeLessThanOrEqual(positions[frame.id].y + sizes[frame.id].height - TEAM_FOOT)
 })
