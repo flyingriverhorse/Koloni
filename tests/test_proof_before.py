@@ -79,38 +79,6 @@ def test_only_a_plain_test_name_is_run_again(one, plain):
     assert proof_before.plain_id(one) is plain
 
 
-@pytest.mark.parametrize(
-    ("answer", "drop", "skip"),
-    [
-        ("Removed a stray debug print.", None, None),  # (the probe: excuses nothing)
-        (
-            "I removed the obsolete test of the old parser",
-            "I removed the obsolete test of the old parser",
-            None,
-        ),
-        (
-            "Done. Removed test_old.py: it tested the old parser.\nAll green.",
-            "Removed test_old.py: it tested the old parser.",
-            None,
-        ),
-        (
-            "I marked two tests skip on Windows.",
-            "I marked two tests skip on Windows.",
-            "I marked two tests skip on Windows.",
-        ),
-        ("I removed the old parser. The tests pass.", None, None),  # (not in one sentence)
-        ("Removed a specific print.", None, None),
-    ],
-)
-def test_an_excuse_names_tests_in_the_sentence_that_says_why(answer, drop, skip):
-    assert proof_before.excuse(answer, "Tests went from 4 to 3 (1 removed)") == drop
-    assert proof_before.excuse(answer, "Skipped rose from 0 to 2") == skip
-    long = "Removed the tests of " + "x" * 300
-    assert len(proof_before.excuse(long, "Tests went from 4 to 3 (1 removed)")) == (
-        proof_before.MOST_SAID
-    )
-
-
 def test_a_reproduction_is_a_failing_test_of_a_file_it_wrote():
     wrote = {"tests/test_bug.py": "def test_calc():\n    assert calc() == 2\n"}
     failed = "FAILED tests/test_bug.py::test_calc - assert 1 == 2\n=== 1 failed in 0.1s ===\n"

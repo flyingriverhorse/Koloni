@@ -1076,16 +1076,21 @@ def counts(session: Session, away: AwayRun) -> dict[str, int]:
 
 
 def decided(session: Session, away: AwayRun) -> list[str]:
-    """What the Orchestrator decided for the user while they were away, in its chats - the
-    cards it answered, and the commands their own words let run - oldest first."""
+    """What was decided for the user while they were away, in its chats - the cards the
+    Orchestrator answered, the commands their own words let run, and each turn's commands that ran
+    with no judge asked, every judge out of room (one line a turn, as Decided for you's row:
+    `decisions._unasked`) - oldest first."""
+    from app.nights import decisions  # (here: `decisions` reaches `away` through `app.agent`)
+
     chats = [
         away.conversation_id,
         *(task.conversation_id for task in tasks_of(session, away) if task.conversation_id),
     ]
     began = (away.started_at or now()).replace(tzinfo=None)
+    ended = away.ended_at.replace(tzinfo=None) if away.ended_at else None
     window = [
         Run.conversation_id.in_(chats),
-        *([] if away.ended_at is None else [Run.created_at <= away.ended_at.replace(tzinfo=None)]),
+        *([] if ended is None else [Run.created_at <= ended]),
     ]
     answered = session.execute(
         select(Question.question, Question.answer, Question.created_at)
@@ -1093,14 +1098,41 @@ def decided(session: Session, away: AwayRun) -> list[str]:
         .where(*window, Question.lead_why.is_not(None), Question.created_at >= began)
     ).all()
     ran = session.execute(
-        select(Command.command, Command.judged, Command.created_at)
+        select(
+            Command.id,
+            Command.command,
+            Command.judged,
+            Command.created_at,
+            Command.status,
+            Command.run_id,
+        )
         .join(Run, Run.id == Command.run_id)
         .where(*window, Command.judged.is_not(None), Command.created_at >= began)
+        # (one after the night ended is no night's, as Decided for you's window has it)
+        .where(*([] if away.ended_at is None else [Command.created_at < ended]))
     ).all()
     said = [(at, f"{quoted(asked[:120])}: {answer}") for asked, answer, at in answered] + [
         (at, f"ran {quoted(command[:120])} (your words)")
-        for command, judged, at in ran
+        for _id, command, judged, at, _status, _run in ran
         if (judged or {}).get("verdict") == "run"
+    ]
+    unasked: dict[str, list] = {}  # (as Decided for you reads them: `decisions._commands`)
+    for id_, command, judged, at, status, run_id in ran:
+        judged = judged or {}
+        if (
+            judged.get("kind") == "risk"
+            and judged.get("verdict") == "unasked"
+            and status != "refused"
+        ):
+            unasked.setdefault(run_id, []).append((id_, command, judged, at))
+    said += [
+        (
+            max(one[3] for one in turn),
+            decisions._unasked(
+                [(*one[:3], decisions.utc(one[3]), None, None) for one in turn]
+            ).what,
+        )
+        for turn in unasked.values()
     ]
     return [text for _at, text in sorted(said, key=lambda one: one[0])]
 

@@ -557,3 +557,45 @@ test('two runs of green link checks apart are two Links lines, each opened on it
   expect(screen.getByRole('region', { name: 'Checked' })).toHaveTextContent('b.md: 2 links, all found')
   expect(screen.getByRole('region', { name: 'Checked' })).not.toHaveTextContent('d.md')
 })
+
+test('0.1.14: Keep N as the count - on the drop of work in the project alone, the user’s word, gone once kept', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
+  try {
+    const passed = row('passed', 'Tests passed: pytest -q - 3 passed', {
+      command: 'pytest -q',
+      counts: { passed: 3, failed: 0, skipped: 0, unit: null },
+    })
+    const drop = row('failed', 'Tests went from 4 to 3 (1 removed)', { command: 'pytest -q', reason: 'removed' })
+    const { rerender } = render(<CheckedSection message={checked([passed, drop])} over latest />)
+    await userEvent.click(screen.getByRole('button', { name: 'Keep 3 as the count' }))
+    expect(post).toHaveBeenCalledWith('/runs/r/green/keep')
+    // (work kept in a copy: Take in anyway is the word there - no second button)
+    const held = row('failed', 'Not taken in: fewer of its tests run', {
+      kind: 'not_taken',
+      merge_id: 'm1',
+      reason: 'removed',
+    })
+    rerender(<CheckedSection message={checked([passed, drop, held])} over latest />)
+    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
+    // (...whose Take in anyway says beforehand that it keeps the count too)
+    expect(screen.getByRole('button', { name: 'Take in anyway' })).toHaveAttribute(
+      'title',
+      'Takes the kept work in as it is, at your word - no Reviewer looks at it first - and keeps 3 as the count of tests',
+    )
+    // (kept: the row says so, a note - no button left)
+    const kept = {
+      ...drop,
+      state: 'note' as const,
+      text: 'Tests went from 4 to 3 (1 removed) - kept as the count at your word',
+    }
+    rerender(<CheckedSection message={checked([passed, kept])} over latest />)
+    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
+    // (a failing test is no drop; and not on a turn before the latest)
+    rerender(<CheckedSection message={checked([passed, FAILED])} over latest />)
+    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
+    rerender(<CheckedSection message={checked([passed, drop])} over latest={false} />)
+    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
+  } finally {
+    vi.restoreAllMocks()
+  }
+})

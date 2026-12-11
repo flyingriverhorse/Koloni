@@ -4,11 +4,11 @@ Where the end check decides a test run failed, KOLONİ first tells what is not t
 that fails in the full run and passes alone once is flaky (noted in the project's memory, not
 sent back); one that fails on the code as it was before the turn too was failing before (said,
 not sent back). After a whole suite passes it holds the project's last green state (a drop in
-tests, a rise in skipped ones, not said why: sent back), and in a bug fix runs the new test on
-the old code, where it must fail. "Before" is a throwaway copy of the work with each changed file
-written back as it was, dropped through the copies' own removal path. Only `_proof_before` calls
-`flaky` and `failing_before`; the stronger model (`StrongerMixin`) works on the failures left
-after them."""
+tests, a rise in skipped ones: sent back, whatever the answer says), and in a bug fix runs the
+new test on the old code, where it must fail. "Before" is a throwaway copy of the work with each
+changed file written back as it was, dropped through the copies' own removal path. Only
+`_proof_before` calls `flaky` and `failing_before`; the stronger model (`StrongerMixin`) works on
+the failures left after them."""
 
 import asyncio
 import logging
@@ -62,16 +62,16 @@ CHANGED_BY_COMMAND = "a command changed the project this turn, and what it chang
 ASKS_AGAIN = "not re-run alone or on the old code: it would ask again"
 REGRESSION = "Regression: {id} passed at the last green run and fails now{by}"
 UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
-EXCUSED = "{said} - the answer says why: “{why}”"
 # Fewer tests, or more skipped, that no change of the turn's could make - a test file
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
+# (the user's request to remove tests is said back to the user, never taken from the answer:
+# only the user's click on the row keeps the new count - `proof_before.green_kept`)
 GREEN_LEAD = (
-    "Not the end yet: {said}, against this project's last green run - and your answer "
-    "does not say why. Put back what was taken away, or say in your answer, in a "
-    "sentence that names the tests, why they were removed or skipped; KOLONİ runs them "
-    "again."
+    "Not the end yet: {said}, against this project's last green run. Put back what was "
+    "taken away; KOLONİ runs them again. If the user asked for these tests to go, say so in "
+    "your answer and leave them out: the user decides on the row."
 )
 _SEEN = re.compile(r"seen (\d+) times")
 
@@ -311,10 +311,10 @@ class BeforeMixin:
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, counts: dict
     ) -> list[str]:
         """Hold a whole suite that passed to the project's last green run of it
-        (`Project.tests_green`): fewer tests, or more skipped, and the Orchestrator's answer says
-        no why: failed rows are added and what goes back is returned. A drop that no change of
-        the turn's could make (`_could_drop`) is said as not this turn's, and one the answer
-        explains is said with its reason. Else this run is the green state from now on. Its key,
+        (`Project.tests_green`): fewer tests, or more skipped: failed rows are added and what goes
+        back is returned, whatever the Orchestrator's answer says (no agent is the witness of its
+        own drop). A drop that no change of the turn's could make (`_could_drop`, measured) is
+        said as not this turn's. Else this run is the green state from now on. Its key,
         "<folder> <command>", as it is written there - its folder in any case where the disk has
         one (a run carried there may have been named in another)."""
         ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
@@ -337,20 +337,12 @@ class BeforeMixin:
                 self._said_once(
                     held, proof.row("tests", "note", NOT_OURS.format(said=one), run.command)
                 )
-            said = ours
-            answer = self._last_answer(session, ctx)
-            why = {one: proof_before.excuse(answer, one) for one in said}
-            for one in (one for one in said if why[one]):  # (excused, still shown: a note)
-                self._said_once(
-                    held,
-                    proof.row("tests", "note", EXCUSED.format(said=one, why=why[one]), run.command),
-                )
-            if left := [one for one in said if not why[one]]:
+            if ours:
                 # (its code "removed": Fix it says fewer tests ran, not that they failed)
                 held.rows += [
-                    proof.row("tests", "failed", one, run.command, reason="removed") for one in left
+                    proof.row("tests", "failed", one, run.command, reason="removed") for one in ours
                 ]
-                return left
+                return ours
             project.tests_green = {
                 **(project.tests_green or {}),
                 key: {
@@ -742,22 +734,6 @@ class BeforeMixin:
         from app.db.models import Conversation
 
         return select(Conversation.id).where(Conversation.project_id == project.id)
-
-    def _last_answer(self: "AgentRunner", session, ctx: Ctx) -> str:
-        """The agent's last answer of the turn; "" for none."""
-        return (
-            session.scalar(
-                select(Message.content)
-                .where(
-                    Message.agent_id == ctx.agent_id,
-                    Message.run_id == ctx.run_id,
-                    Message.role == "assistant",
-                )
-                .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-                .limit(1)
-            )
-            or ""
-        )
 
     def _note_flaky(self: "AgentRunner", ctx: Ctx, test: str) -> None:
         """A flaky test in the project's memory, KOLONİ's note: how often it was seen so."""

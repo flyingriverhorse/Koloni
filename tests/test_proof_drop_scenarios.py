@@ -74,10 +74,9 @@ def committed(root):
     git(root, "commit", "-qm", "init")
 
 
-@pytest.mark.parametrize("in_git", [False, True], ids=["plain", "git"])
-def test_a_command_in_a_recipes_copy_that_rewrites_a_test_file_is_the_turns(
-    make_client, wait_run, project_dir, in_git
-):
+def held_drop(make_client, wait_run, project_dir, in_git=False):
+    """A recipe's copy whose work drops a test (48 to 47) and is held for it, its turn over:
+    (client, model, chat, turn, its Checked rows)."""
     # (Probe A: the recipe's Coder, in its copy, runs a script that rewrites tests/test_calc.py
     # with one test of two, and fixes calc.py by a tool. Before: "not this turn's change", taken
     # in, the green state 47. Now sent back, and held after its round: why, said.)
@@ -91,7 +90,7 @@ def test_a_command_in_a_recipes_copy_that_rewrites_a_test_file_is_the_turns(
     (project_dir / "tests" / "test_calc.py").write_text(CALC_TESTS, encoding="utf-8")
     if in_git:
         committed(project_dir)
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [
                 write("a.py", "x = 1\n"),
@@ -137,13 +136,54 @@ def test_a_command_in_a_recipes_copy_that_rewrites_a_test_file_is_the_turns(
     second = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "fix"}, headers=OWN
     ).json()["run"]["id"]
-    rows = rows_of(wait_run(client, cid, second), second)
+    return client, model, cid, second, rows_of(wait_run(client, cid, second), second)
+
+
+@pytest.mark.parametrize("in_git", [False, True], ids=["plain", "git"])
+def test_a_command_in_a_recipes_copy_that_rewrites_a_test_file_is_the_turns(
+    make_client, wait_run, project_dir, in_git
+):
+    client, _model, _cid, _second, rows = held_drop(make_client, wait_run, project_dir, in_git)
     assert (DROP, "failed") in said(rows) and (NOT_OURS, "note") not in said(rows), said(rows)
     # (the counts alone failing after its round: not taken in, and why - "removed", Fix it's words)
     (held,) = [r for r in rows if r["kind"] == "not_taken"]
     assert held["reason"] == "removed", held
     assert held["text"] == f"Not taken in: {stronger_mixin.TESTS_REMOVED}", held
     assert (project_dir / "calc.py").exists() is False and green(client) == [48]
+
+
+def kept_green(client):
+    with client.app.state.session_factory() as session:
+        (tests_green,) = session.scalars(select(Project.tests_green)).all()
+    return next(iter(tests_green.values()))
+
+
+@pytest.mark.parametrize("word", ["approve", "reject"])
+def test_only_the_users_take_in_of_the_held_drop_moves_the_green_count(
+    make_client, wait_run, project_dir, word
+):
+    # (0.1.14: the count of the last green run moves on the user's own word alone - Take in
+    # anyway on the row that held the work for its drop; Discard leaves it, as an agent's
+    # sentence always does now)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, model, cid, _second, rows = held_drop(make_client, wait_run, project_dir)
+    (held,) = [r for r in rows if r["kind"] == "not_taken"]
+    assert held["reason"] == "removed" and held["merge_id"], held
+    done = client.post(f"/api/merges/{held['merge_id']}/{word}", headers=OWN)
+    assert done.status_code == 200, done.text
+    kept = kept_green(client)
+    if word == "reject":
+        assert kept["ran"] == 48 and "taken_in" not in kept, kept
+        return
+    assert (kept["ran"], kept["skipped"]) == (47, 0), kept
+    assert kept["taken_in"] == {"by": "user", "merge": held["merge_id"], "from": [48, 0]}, kept
+    # (a later turn of the project at 47 is green against 47)
+    model.by_agent["Lead"] = [write("b.py", "y = 1\n", "w9"), text("added b")]
+    third = client.post(f"/api/conversations/{cid}/messages", json={"content": "add b"}).json()
+    later = said(rows_of(wait_run(client, cid, third["run"]["id"]), third["run"]["id"]))
+    assert any(text_.startswith("Tests passed") for text_, _state in later), later
+    assert not any(text_.startswith("Tests went") for text_, _state in later), later
 
 
 class GitExecutor(ScriptedExecutor):
@@ -471,8 +511,8 @@ def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is
 ):
     # (slice 3a: `python -m pytest -q` green at 48, then the Orchestrator names a narrower line
     # counting 3 - its last green run goes with the change, and the drop is the turn's, sent back,
-    # whatever ids say (listed, they read "not this turn's change" for an unchanged command); an
-    # answer that says why moves the green state; a line with no green run before compares nothing;
+    # whatever ids say (listed, they read "not this turn's change" for an unchanged command) and
+    # whatever its answer says why (0.1.14); a line with no green run before compares nothing;
     # and "no tests" named between them is no way round: the folder's last green run is carried)
     import json
 
@@ -514,9 +554,6 @@ def test_a_renamed_commands_green_run_is_carried_and_a_drop_under_the_new_one_is
         kept = session.get_one(Project, pid).tests_green
     if case == "no_green":
         assert not any(text_.startswith("Tests went") for text_, _state in rows), rows
-        assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
-    elif case == "excused":
-        assert (before_mixin.EXCUSED.format(said=FROM_48, why=WHY), "note") in rows, rows
         assert kept[new]["ran"] == 3 and "carried" not in kept[new], kept
     else:
         assert (FROM_48, "failed") in rows, rows
@@ -585,3 +622,225 @@ def test_a_carried_green_run_is_found_under_its_folder_in_another_case(
     cid, run_id = begin(client, project_dir)
     rows = said(rows_of(wait_run(client, cid, run_id), run_id))
     assert (FROM_48, "failed") in rows, rows
+
+
+def forget_it(client, pid, _first):
+    from tests.test_chat_teams_scenarios import OWN
+
+    patched = client.patch(f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN)
+    assert patched.status_code == 200, patched.text
+
+
+def keep_it(client, _pid, first):
+    from tests.test_chat_teams_scenarios import OWN
+
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 200, kept.text
+
+
+def removal_then(make_client, wait_run, project_dir, between=None):
+    """A project green at 4 whose turn deletes a test in the project itself (3 run), then a turn
+    that only adds a file; `between(client, pid, the first turn)`: the user's click between them.
+    (Its rows of each turn, the green counts.)"""
+
+    (project_dir / "tests").mkdir()
+    four = "".join(f"def test_{n}():\n    pass\n\n\n" for n in "abcd")
+    (project_dir / "tests" / "test_k.py").write_text(four, encoding="utf-8")
+    client, _model = make_client(
+        [
+            write("tests/test_k.py", four.replace("def test_d():\n    pass\n", ""), "w2"),
+            text("removed test_d as you asked"),
+            write("e.py", "y = 1\n", "w3"),
+            text("added e"),
+            text("not mine"),
+        ],
+        executor=ScriptedExecutor([passing(3)] * 12),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        # (the command KOLONİ kept, the Orchestrator's - never the user's own, which Forget it keeps)
+        project.tests_found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+        project.tests_green = {
+            f". {PYTEST}": {"ran": 4, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+        }
+        session.commit()
+    cid, first = begin(client, project_dir, fix_rounds=1, content="x")
+    one = said(settled(client, cid, first))
+    if between:
+        between(client, pid, first)
+    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "add e"}).json()
+    wait_run(client, cid, second["run"]["id"])
+    two = said(settled(client, cid, second["run"]["id"]))
+    return one, two, green(client)
+
+
+def test_a_later_green_run_with_fewer_tests_never_becomes_the_count_by_itself(
+    make_client, wait_run, project_dir
+):
+    # (No word of the user's: the turn after the removal, which touched no test, is still held
+    # to 4 - the removal on record since that green run is the turns' own; never 3 by itself)
+    one, two, counts = removal_then(make_client, wait_run, project_dir)
+    assert ("Tests went from 4 to 3 (1 removed)", "failed") in one, one
+    assert ("Tests went from 4 to 3 (1 removed)", "failed") in two, two
+    assert counts == [4]
+
+
+def test_forget_it_drops_the_green_count_with_the_command_kolonis_kept(
+    make_client, wait_run, project_dir
+):
+    # (Settings' Forget it: the test command KOLONİ kept goes, and its last green run with it -
+    # the next turn holds nothing to 4)
+    one, two, counts = removal_then(make_client, wait_run, project_dir, forget_it)
+    assert ("Tests went from 4 to 3 (1 removed)", "failed") in one, one
+    assert not any(text_.startswith("Tests went") for text_, _state in two), two
+    assert counts == []  # (and the Orchestrator is asked for a test command again)
+
+
+def test_keep_n_as_the_count_on_work_in_the_project_is_the_users_word(
+    make_client, wait_run, project_dir
+):
+    # (0.1.14: work already in the project has no Take in anyway - its drop row's "Keep 3 as the
+    # count" is the user's word; the next turn at 3 is green against 3)
+    one, two, counts = removal_then(make_client, wait_run, project_dir, keep_it)
+    assert ("Tests went from 4 to 3 (1 removed)", "failed") in one, one
+    assert any(text_.startswith("Tests passed") for text_, _state in two), two
+    assert not any(text_.startswith("Tests went") for text_, _state in two), two
+    assert counts == [3]
+
+
+def test_keep_n_as_the_count_is_said_on_its_row_once_and_only_from_the_page(
+    make_client, wait_run, project_dir
+):
+    from tests.test_chat_teams_scenarios import OWN
+
+    seen = {}
+
+    def clicks(client, pid, first):
+        # (not from the app's own page - an agent's command against the app's address: refused)
+        assert (
+            client.post(f"/api/runs/{first}/green/keep", headers={"Origin": None}).status_code
+            == 403
+        )
+        assert client.post("/api/runs/nope/green/keep", headers=OWN).status_code == 404
+        once = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+        twice = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+        assert once.status_code == twice.status_code == 200, (once.text, twice.text)
+        seen["rows"] = [(r["text"], r["state"]) for r in twice.json()["checked"]]
+        with client.app.state.session_factory() as session:
+            (kept,) = session.scalars(select(Project.tests_green)).one().values()
+        seen["kept"] = kept
+
+    one, _two, _counts = removal_then(make_client, wait_run, project_dir, clicks)
+    assert ("Tests went from 4 to 3 (1 removed) - kept as the count at your word", "note") in (
+        seen["rows"]
+    ), seen["rows"]
+    assert seen["kept"]["ran"] == 3 and seen["kept"]["taken_in"]["by"] == "user", seen["kept"]
+    assert seen["kept"]["taken_in"]["from"] == [4, 0], seen["kept"]
+
+
+def test_keep_n_as_the_count_needs_a_drop_on_the_turns_checked(make_client, wait_run, project_dir):
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([passing(4)])
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    settled(client, cid, run_id)
+    refused = client.post(f"/api/runs/{run_id}/green/keep", headers=OWN)
+    assert refused.status_code == 409, refused.text
+    assert green(client) == [4]
+
+
+FOUR = "".join(f"def test_{n}():\n    pass\n\n\n" for n in "abcd")
+THREE = FOUR.replace("def test_d():\n    pass\n", "")
+
+
+def dropped(make_client, project_dir, scripts, more=None):
+    """A project green at 4 (and `more` green runs) whose turn deletes a test in the project
+    itself, its suite run by `scripts`: (client, model, executor, chat, the turn)."""
+    (project_dir / "tests").mkdir()
+    (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")
+    executor = ScriptedExecutor(scripts)
+    client, model = make_client(
+        [write("tests/test_k.py", THREE, "w2"), text("removed test_d"), text("it stays removed")],
+        executor=executor,
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+        green_at = {"skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+        project.tests_green = {f". {PYTEST}": {"ran": 4, **green_at}, **(more or {})}
+        session.commit()
+    cid, first = begin(client, project_dir, fix_rounds=1, content="x")
+    settled(client, cid, first)
+    return client, model, executor, cid, first
+
+
+def test_taking_some_files_in_then_discarding_the_rest_never_moves_the_count(
+    make_client, wait_run, project_dir
+):
+    # (review probe I: calc.py taken in, the rest discarded - the card ends "applied", but the
+    # test file the drop speaks of never came in: the count stays 48, nothing said on the row)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, _model, cid, second, rows = held_drop(make_client, wait_run, project_dir)
+    (held,) = [r for r in rows if r["kind"] == "not_taken"]
+    mid = held["merge_id"]
+    some = client.post(f"/api/merges/{mid}/approve", json={"files": ["calc.py"]}, headers=OWN)
+    rest = client.post(f"/api/merges/{mid}/reject", headers=OWN)
+    assert some.status_code == rest.status_code == 200, (some.text, rest.text)
+    kept = kept_green(client)
+    assert kept["ran"] == 48 and "taken_in" not in kept, kept
+    after = said(rows_of(client.get(f"/api/conversations/{cid}").json(), second))
+    assert not any("as the count" in text_ for text_, _state in after), after
+
+
+def test_a_row_the_count_has_moved_past_is_never_kept(make_client, wait_run, project_dir):
+    # (review probe B: the drop's row said 4 -> 3; a later turn made the count 6. Its click
+    # refuses, plainly - never 3 over 6)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, model, executor, cid, first = dropped(make_client, project_dir, [passing(3)] * 12)
+    with client.app.state.session_factory() as session:
+        project = session.scalars(select(Project)).one()
+        project.tests_green = {
+            key: {**one, "ran": 6, "at": "2026-12-01T00:00:00+00:00"}
+            for key, one in project.tests_green.items()
+        }
+        session.commit()
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 409 and "the count has changed since this row" in kept.text, (
+        kept.text
+    )
+    assert green(client) == [6]
+
+
+def test_one_click_keeps_every_drop_row_of_a_command_from_the_count_before_it(
+    make_client, wait_run, project_dir
+):
+    # (review probe K: fewer tests AND more skipped - both rows said from 4, 0; `from` is
+    # the count before the click, never the click's own)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, *_rest, first = dropped(make_client, project_dir, [passing(3, skipped=1)] * 12)
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 200, kept.text
+    rows = [(r["text"], r["state"]) for r in kept.json()["checked"]]
+    assert ("Tests went from 4 to 3 (1 removed) - kept as the count at your word", "note") in rows
+    assert ("Skipped rose from 0 to 1 - kept as the count at your word", "note") in rows, rows
+    assert kept_green(client)["taken_in"]["from"] == [4, 0]
+    assert (kept_green(client)["ran"], kept_green(client)["skipped"]) == (3, 1)
+
+
+def test_a_command_kept_under_two_folders_is_said_so(make_client, wait_run, project_dir):
+    # (review probe D: no "no drop" - its row names no folder, so which count is not known)
+    from tests.test_chat_teams_scenarios import OWN
+
+    other = {"ran": 9, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+    client, *_rest, first = dropped(
+        make_client, project_dir, [passing(3)] * 12, {f"sub {PYTEST}": other}
+    )
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 409 and "more than one folder" in kept.text, kept.text

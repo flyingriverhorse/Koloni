@@ -10,7 +10,11 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from pathlib import Path
 
-from app.checked import ledger
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.checked import ledger, proof
+from app.db.models import Conversation, Merge, Message, Run, now, project_of
 
 # A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
 BUGFIX = re.compile(
@@ -33,13 +37,6 @@ _FILE_PASS = re.compile(r"^\s*(?:PASS|✓)\s+(\S+)", re.MULTILINE)
 # shortcut: at most this many passed ids are kept of a green run - a regression past them is said
 # by file; keep more if a project that big is seen naming one wrong.
 MOST_IDS = 5000
-# What an agent's answer says when it took tests away or skipped them on purpose - in a sentence
-# that names tests (`excuse`): "Removed a stray debug print." excuses nothing.
-SAID_WHY = re.compile(r"\b(?:remov|delet|skip|xfail|drop|retir)\w*", re.IGNORECASE)
-_NAMES_TESTS = re.compile(r"\b(?:test|skip|xfail)|\bspecs?\b", re.IGNORECASE)
-_SKIPS = re.compile(r"\b(?:skip|xfail)", re.IGNORECASE)
-_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
-MOST_SAID = 120  # characters of the sentence quoted
 # A test id KOLONİ runs again alone, unasked, from what a run PRINTED: plain
 # characters only - letters of any alphabet (`test_düzelt`), digits, `_ - . / \ : [ ]`; none a
 # shell reads (`$ ( ) ; % ^ & | < >`, a backtick, a quote - PowerShell's curly ones too - a space).
@@ -229,23 +226,6 @@ def new_tests(created: Iterable[str]) -> list[str]:
     return [path for path in created if TEST_FILE.search(path.replace("\\", "/"))]
 
 
-def excuse(answer: str, said: str) -> str | None:
-    """The sentence of the agent's answer that says why the tests changed as `said` says: for a
-    drop, one that says it removed / skipped / dropped them and names tests; for a rise in
-    skipped ones, one that names skip or xfail. None: the answer says no why."""
-    skips = said.startswith("Skipped rose")
-    for sentence in (one.strip() for one in _SENTENCE.split(answer)):
-        if (
-            skips
-            and _SKIPS.search(sentence)
-            or not skips
-            and SAID_WHY.search(sentence)
-            and _NAMES_TESTS.search(sentence)
-        ):
-            return sentence if len(sentence) <= MOST_SAID else sentence[: MOST_SAID - 1] + "…"
-    return None
-
-
 def _added(was: str, now: str) -> list[str] | None:
     """The lines of `now` that are not `was`'s, where all of `was` is in it, in order (one walk:
     linear); None where a line of `was` was taken out or changed."""
@@ -275,3 +255,108 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
     if skipped > was["skipped"]:
         said.append(f"Skipped rose from {was['skipped']} to {skipped}")
     return said
+
+
+# A drop row the user kept: its words after (`_keep`) - and why a click keeps nothing.
+KEPT = "{said} - kept as the count at your word"
+NO_DROP = "this turn's Checked says no drop in its tests to keep"
+CHANGED = "the count has changed since this row: it no longer says what the count is"
+FOLDERS = (
+    "this test command is kept under more than one folder: which count the row means is not known"
+)
+
+
+def _note(session: Session, run_id: str) -> Message | None:
+    """The turn's Checked note: its newest."""
+    return session.scalars(
+        select(Message)
+        .where(Message.run_id == run_id, Message.role == "checked")
+        .order_by(Message.created_at.desc())
+    ).first()
+
+
+def _project(session: Session, run_id: str):
+    """The project of a turn's chat; None: none."""
+    run = session.get_one(Run, run_id)
+    return project_of(session, session.get_one(Conversation, run.conversation_id))
+
+
+def _keep(session: Session, note: Message, word: dict) -> str | None:
+    """Each command whose drop the note says (a "tests" row failed, its code "removed") green from
+    now on at the counts of its run the note shows, the user's `word` on record with it
+    (`taken_in`: who, where, and the count before the click) and said on the row (`KEPT`, a note
+    now: no answer left on it). All or nothing: None where it was kept; else why not - no drop, a
+    row the count has moved past since (its words are no longer `green_said`'s against the count
+    now: never an older count over a newer one), a command kept under more than one folder (its
+    row names none). Not committed."""
+    project = _project(session, note.run_id)
+    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
+    drops = [
+        at
+        for at, one in enumerate(rows)
+        if one["kind"] == "tests" and one["state"] == "failed" and one.get("reason") == "removed"
+    ]
+    if project is None or not drops:
+        return NO_DROP
+    was_of = dict(project.tests_green or {})  # (the count before the click, read once)
+    green = dict(was_of)
+    for at in drops:
+        row, command = rows[at], rows[at]["command"]
+        counts = next(
+            (one["counts"] for one in rows if one["command"] == command and one["counts"]), None
+        )
+        keys = [key for key in was_of if command and key.endswith(f" {command}")]
+        if counts is None or len(keys) != 1:
+            return FOLDERS if len(keys) > 1 else NO_DROP
+        was, ran = was_of[keys[0]], counts["passed"] + counts["failed"]
+        if row["text"] not in green_said(was, ran, counts["skipped"]):
+            return CHANGED
+        green[keys[0]] = {
+            "ran": ran,
+            "skipped": counts["skipped"],
+            "at": now().isoformat(),
+            "ids": None,
+            "taken_in": {**word, "from": [was["ran"], was["skipped"]]},
+        }
+        rows[at] = {**row, "state": "note", "text": KEPT.format(said=row["text"])}
+    project.tests_green = green
+    note.blocks = {**(note.blocks or {}), "rows": rows}
+    note.content = proof.checked_text(rows)
+    return None
+
+
+def green_taken_in(session: Session, merge: Merge) -> Message | None:
+    """The user's Take in anyway, the whole card taken in, on work held for fewer tests or more
+    skipped (its turn's "not_taken" row of this merge, its code "removed" - no test of it fails:
+    `proof.counts_only`): `_keep`, the card on record. The note where it was kept; None else (a
+    row the count has moved past keeps nothing). Not committed."""
+    note = _note(session, merge.run_id)
+    rows = ((note.blocks or {}).get("rows") or []) if note else []
+    held = any(
+        one["kind"] == "not_taken"
+        and one.get("merge_id") == merge.id
+        and one.get("reason") == "removed"
+        for one in rows
+    )
+    return (
+        note
+        if note and held and _keep(session, note, {"by": "user", "merge": merge.id}) is None
+        else None
+    )
+
+
+def green_kept(session: Session, run_id: str) -> tuple[Message | None, str]:
+    """The user's "Keep N as the count" on a turn whose work is in the project (no "not_taken"
+    row: work held in a copy goes by Take in anyway): `_keep`, the turn on record. The note - also
+    where it was kept before (the same click twice) - or None and why not. Not committed."""
+    note = _note(session, run_id)
+    rows = ((note.blocks or {}).get("rows") or []) if note else []
+    if not note or any(one["kind"] == "not_taken" for one in rows):
+        return None, NO_DROP
+    project = _project(session, run_id)
+    # (the same click again: its word on record, the row said so already)
+    kept = (project.tests_green or {}).values() if project else []
+    if any((one.get("taken_in") or {}).get("run") == run_id for one in kept):
+        return note, ""
+    why = _keep(session, note, {"by": "user", "run": run_id})
+    return (note, "") if why is None else (None, why)

@@ -11,9 +11,10 @@ from app import git
 from app.agent import as_shown, not_as_seen, unchosen, writes_nothing
 from app.agent.words import OPEN, SOME_NOT_HERE
 from app.api.deps import get_session, require_own_origin
+from app.checked import proof_before
 from app.db.models import Compare, Merge, Run
 from app.shapes.schemas import MergeChoices, MergeCommitIn, MergeOut
-from app.shapes.serialize import merge_out
+from app.shapes.serialize import merge_out, message_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own
 # page: a request that does not say where it is from is not taken for the user. And so
@@ -163,7 +164,7 @@ async def _decide(
     if merge.status == "interrupted":
         await _decide_kept(merge, decision, choices, request, session, only)
         as_seen(after=True)
-        return merge_out(merge)
+        return _taken_in(request, session, merge, decision)
     said = {"keep_branch": body.keep_branch, "way": body.way, "only": only} if body else None
     if not request.app.state.runner.decide_merge(merge_id, decision, choices, said):
         if merge.status == "pending" and (merge.check or {}).get("state") == "running":
@@ -172,6 +173,20 @@ async def _decide(
         raise HTTPException(409, "these changes are no longer waiting for a decision")
     await _acted(session, merge, decided)
     as_seen(after=True)
+    return _taken_in(request, session, merge, decision)
+
+
+def _taken_in(request: Request, session: Session, merge: Merge, decision: str) -> dict:
+    """The card as it stands; where this click took the whole card in (every file applied - a
+    file left out, or a discard, keeps nothing: the drop's row speaks of all of it), the user's
+    word on a drop in tests that held it moves the project's last green state
+    (`proof_before.green_taken_in`), said on its turn's Checked row."""
+    whole = merge.status == "applied" and all(one["state"] == "applied" for one in merge.files)
+    if decision == "approve" and whole and (note := proof_before.green_taken_in(session, merge)):
+        session.commit()
+        request.app.state.bus.emit(
+            note.conversation_id, note.run_id, "message.completed", message_out(note)
+        )
     return merge_out(merge)
 
 

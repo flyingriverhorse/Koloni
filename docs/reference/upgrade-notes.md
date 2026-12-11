@@ -18,6 +18,14 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.1.14
+
+**A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
+Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.
+They take whatever any judged line takes: a card where there is no judge model, the turn is past its
+token limit or the judge gives no verdict, a refusal without asking past the turn's refusal limit, and
+at night a risky one is parked ([Full auto's judge](../use/permissions.md#full-autos-judge)).
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it
