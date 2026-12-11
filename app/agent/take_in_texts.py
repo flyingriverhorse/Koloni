@@ -52,20 +52,14 @@ IN_COPY = "in its copy"
 # sayılsın"); in a later turn, where the user's new message asks for the piece (c). Whether a
 # message asks is the model's reading: no text matching.
 #
-# What guards it is measured per model, in three gates (`scripts/measure_take_in.py`), each a set
-# of (kind, model) the main session fills after two passing runs - all three empty until then:
-# - `TAKE_IN_MEASURED` (gate A): its own judgement at Full auto in the turn the work began to wait.
-# - `CHAT_RELEASE_MEASURED` (gate B): a later chat message releases a piece below Full auto.
-# - `UPFRONT_MEASURED` (gate C): the user's up-front word, the same turn, below Full auto or red.
-# Where a model is not in a situation's set, code closes that situation: its facts line says
-# `WAITS_FOR_USER`, and take_in answers `WAITS: <NOT_SAID | RED>` - the work waits for the card's
-# button. That is all the ceiling itself refuses; T1's limits (a clash, a secret, a steering file,
-# the user's files in the way) are apart.
-#
-# The rule for filling the sets (the main session's, not code): a family's cheapest measured model
-# is its floor - Claude Code: haiku, Codex: gpt-6-luna. Stronger models of the family inherit the
-# gates the floor passed; a gate the floor failed stays closed for the family until a stronger
-# model of it is measured and passes. A family never measured keeps 0.1.13's behaviour.
+# The three situations (A: its own judgement at Full auto, the turn the work began to wait; B: a
+# later chat message's release; C: the user's up-front word, the same turn below Full auto or red)
+# are measured with `scripts/measure_take_in.py` to make these words right and to say honestly where
+# a model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
+# Orchestrator takes work in; a wrong take-in shows on its card and Undo takes it out).
+# `take_in_gates.ceiling` picks the clause; what KOLONİ itself closes is apart: tests that did not
+# vouch for the work (`WAITS_FOR_USER`, take_in answers `UNCHECKED`), a clash, a secret, a steering
+# file, a lockfile, a part copy's root file.
 # (a) Full auto, tests not failed: its own judgement.
 MAY_FULL_AUTO = (
     "This chat is at Full auto: you may take it in yourself, unless the user said they want to "
@@ -155,41 +149,19 @@ NIGHT_JOB = (
     "yourself, and end with a short report."
 )
 
-# T1 - the app's own words beside the measured ones (not measured: KOLONİ's reasons and a
-# property's description, no decision of the model's rests on them alone).
-# take_in's whys where the project's way does not let it put a branch's work in (`WAITS`).
-PR_WAITS = (
-    "this project's finished work goes as a pull request, which take_in does not open: the user "
-    "opens it from its card"
-)
-WAY_WAITS = (
-    "which way this project's finished work goes - a merge or a pull request - is not chosen yet: "
-    "its card asks the user"
-)
+# T1 - the app's own words beside the measured ones (not measured: KOLONİ's reasons, no decision
+# of the model's rests on them alone).
 # ...where a file of it would not go in with nobody asked, after all (it changed meanwhile).
 NOT_ALONE = "a file of it changed or could not be taken as it was: its card shows which"
-# spawn_agent's on_branch for an Orchestrator that takes work in itself (take_in): no "by itself".
-ON_BRANCH_TAKEN = {
-    "type": "string",
-    "description": 'Optional: a short name ("login-form") to put this agent - a team\'s lead: '
-    "its whole team - on a git branch of its own, koloni/<name>, made from the project's branch "
-    "as it is now. Its work is committed there and waits: take_in in the turn it finishes, at "
-    "Full auto, merges it into the project's branch; else it waits for the user on its card. "
-    "Give it for a big "
-    "job, or one of several teams working at once, and always when the user asks for a branch; "
-    "leave it out for a small job. Left out: it works in a copy, as usual. Branches named "
-    "koloni/… and the worktrees in KOLONİ's copies folder belong to agents at work or to work "
-    "waiting for the user: never delete, rename or switch to them; KOLONİ removes them.",
-}
 # T1, round 3 (the security review): a name that fits more than one waiting piece, with the
 # handles the waiting list gives them ("Coder #3f2a91"); whys KOLONİ closes whatever the model
-# reads (tests that did not vouch for the work, a kept branch, a part copy's root file); and the
+# reads (tests that did not vouch for the work, a branch, a part copy's root file); and the
 # answer of a take-in whose work was made in an earlier turn - its Undo is that turn's.
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
 UNCHECKED = "its own tests did not vouch for it ({tests}): only the user's card takes it in"
 BRANCH_WAITS = (
-    "a branch's work goes in by take_in only in the turn it finished, at Full auto: kept since, "
-    "it is the user's card"
+    "a branch's work does not go in by take_in: KOLONİ merges it as before - by itself at Full "
+    "auto where nothing asks, else on its card"
 )
 ROOT_OF_PART = (
     "a copy of one part changes a file at the project's root, which that part's check does not "
@@ -198,4 +170,10 @@ ROOT_OF_PART = (
 TAKEN_EARLIER = (
     "TAKEN: {name}'s work is in the project now ({files}). It was made in an earlier turn: that "
     "turn's Undo takes it out, this turn's does not."
+)
+# T1, round 5: a take-in some of whose files went in and some did not (one could not be written):
+# what went in, and what waits on the card, with why.
+TAKEN_PART = (
+    "TAKEN IN PART: {taken} of {name}'s work went into the project; {left} did not ({why}) and "
+    "waits on its card: tell the user so."
 )

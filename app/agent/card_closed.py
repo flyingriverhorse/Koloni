@@ -207,10 +207,7 @@ async def word(
     """The user's word on a card of `copy`'s (`_users_word`) - `Closed`, nothing taken, where the
     copy is not its agent's live one before the wait or once it wakes: kept or dropped another way
     meanwhile (a word on the other card, a Stop, the agent told to go on stopped). The card, unless
-    it is the kept one now, is "discarded". A branch's card the Orchestrator's take_in may
-    answer says it is up (`TakeInMixin._carding`), and waits as any."""
-    if (up := runner._carding.get(ctx.agent_id)) is not None:
-        up.set()
+    it is the kept one now, is "discarded"."""
     if runner._copies.get(ctx.agent_id) is copy:
         decision = await runner._users_word(ctx, future)
         if runner._copies.get(ctx.agent_id) is copy:

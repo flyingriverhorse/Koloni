@@ -18,7 +18,6 @@ from app.agent import candidates_plans, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
-from app.agent.take_in_texts import ON_BRANCH_TAKEN
 from app.agent.words import CANT_UNDO, FROM, HANDED, LEADS_LATER, NOT_HEARD
 from app.api.recipes import agents_of
 from app.db.models import (
@@ -388,9 +387,7 @@ class TalkMixin:
         if self._no_branch_here(ctx) is None:
             # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-                spawn["parameters"]["properties"]["on_branch"] = (
-                    ON_BRANCH_TAKEN if self._takes_in(ctx.run_id) else ON_BRANCH_PROPERTY
-                )
+                spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
         self._at_work_offered(ctx, schemas)  # (background, stop_agent)
         if (
             getattr(ctx.model, "collaborates", True)

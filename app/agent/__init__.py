@@ -3515,7 +3515,7 @@ class AgentRunner(
         # (Close the story below Full auto: unasked only where its check ran and passed - else
         # the card asks, as a chat's branch at that level does.)
         passed = closing and bool(check) and (check or {}).get("state") == "passed"
-        lets = mode == "full_auto" and _check_lets(check) and ctx.agent_id not in self._carding
+        lets = mode == "full_auto" and _check_lets(check)
         decision = "approve" if lets or passed else ""
         merge_id, said, tried, failed = None, {}, False, None
         # (A pull request's branch pushed already, for a `gh pr create` that failed after it; and

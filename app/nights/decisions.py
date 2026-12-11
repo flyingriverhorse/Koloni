@@ -784,9 +784,13 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     """A row of a take-in: "Took Coder 2's work into the project (3 files, tests passed) - quoting
     words it gave as yours" (the quote the row's: the model's, never checked as the user's) or
     "- on its own judgement"."""
-    files = sum(one.get("state") == "applied" for one in merge.files)
+    taken = merge.taken or {}
+    # (what that take_in brought in; a record from before it said so: the card's files in)
+    brought = taken.get("files")
+    applied = [one for one in merge.files if one.get("state") == "applied"]
+    files = len(brought) if isinstance(brought, list) else len(applied)
     tests = TESTS_SAID.get(said_of := waiting.tests_of(merge.check), f"tests {said_of}")
-    words = (merge.taken or {}).get("said")
+    words = taken.get("said")
     how = "quoting words it gave as yours" if words else "on its own judgement"
     return Decision(
         id=f"take_in:{merge.id}",

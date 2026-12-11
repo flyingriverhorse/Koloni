@@ -494,7 +494,9 @@ get a card, at any level. You decide once, when their work comes back:
   in two runs of 80 cases; Codex gpt-6-luna sometimes did (a wish KOLONİ had only noted, a "merge
   it" inside a quoted block). A take-in shows on its card - **Taken in by the Orchestrator** and
   the words it quoted as yours, which KOLONİ does not check - and in
-  [Decided for you](../automation/answering-for-you.md#decided-for-you). **Undo turn** of the
+  [Decided for you](../automation/answering-for-you.md#decided-for-you), each with the files it
+  brought in (where one cannot be written, the Orchestrator is told which went in and which
+  waits). A team's branch is not taken in this way: it goes as above. **Undo turn** of the
   turn the work was made in takes it out - and discards the work still waiting from that turn.
   A recipe's, a To-do task's, a story's and a ☾ Away job's turns, and an approved plan's and Fix
   it's work turns, keep the way above.

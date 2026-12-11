@@ -9,17 +9,22 @@ import asyncio
 import pathlib
 import re
 
+import pytest
+
 from app.agent import take_in_gates, waiting
 from app.agent.take_in_texts import (
     ALREADY_IN,
     MAY_IF_ASKED,
     MAY_RED_IF_SAID,
     NOTHING_WAITS,
+    ROOT_OF_PART,
     TAKE_IN_SCHEMA,
+    TAKEN_PART,
+    UNCHECKED,
     WAITS,
     WAITS_FOR_USER,
 )
-from tests.conftest import TERMINAL, Gate
+from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (fixtures)
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401
@@ -259,25 +264,60 @@ def test_a_stop_as_the_agents_tests_run_keeps_its_work_on_its_card(
     assert lines(project_dir)[1] == "two"
     (merge,) = snap["merges"]
     assert merge["status"] == "kept" and merge["taken"]["waits"] is True
-    assert waiting.tests_of(merge["check"]).startswith("not run")
-    assert pathlib.Path(merge["kept_in"]).exists()
+    tests = waiting.tests_of(merge["check"])
+    assert tests.startswith("not run") and pathlib.Path(merge["kept_in"]).exists()
+    model = model_of(client)
+    model.by_agent["Lead"] = [take(id="t2"), text("it waits")]  # (the stopped turn's steps gone)
+    again(client, cid, "take it in", wait_run)
+    assert result_of(model, "t2") == WAITS.format(why=UNCHECKED.format(tests=tests))
+    assert lines(project_dir)[1] == "two"
 
 
-def test_a_stop_while_a_branchs_card_waits_at_the_turns_end_keeps_its_branch(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("where", ["_copy_changes", "_own_check"])
+def test_a_stop_before_its_tests_run_keeps_the_work_on_its_card(
+    where, monkeypatch, make_client, wait_run, project_dir
 ):
-    """The turn's end waits for a branch's own card (0.1.13's, at Ask); a Stop there stops that
-    wait as 0.1.13's Stop does: nothing merged, the branch kept with its commit."""
-    from tests.test_take_in_scenarios import git
-    from tests.test_take_in_tool import branch_card, branched
+    """The third review's probe: a Stop inside the facts' first looks left no card and the
+    changes "discarded" - where 0.1.13's own way in keeps the copy. Now it is on its card."""
+    from app.agent import AgentRunner
 
-    client, _pid, cid, run_id = branched(make_client, project_dir, [text("it waits")])
-    branch_card(client, cid)
-    until(client, cid, lambda s: s["runs"][0]["status"] == "waiting_approval", timeout=LONG)
-    client.post(f"/api/runs/{run_id}/cancel")
+    real, armed = getattr(AgentRunner, where), [1]
+
+    async def hooked(self, ctx, *args, **more):
+        if armed and ctx.depth:
+            armed.clear()
+            self.cancel(ctx.run_id)  # (what the Stop button's route calls)
+            await asyncio.sleep(0.05)
+        return await real(self, ctx, *args, **more)
+
+    monkeypatch.setattr(AgentRunner, where, hooked)
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=[SPAWN, text("ready")])
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["runs"][0]["status"] in TERMINAL and lines(project_dir)[1] == "two"
-    assert git(project_dir, "branch", "--list", "koloni/two").endswith("koloni/two")
+    assert lines(project_dir)[1] == "two"
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and pathlib.Path(merge["kept_in"]).exists(), merge
+    assert {c["status"] for c in snap["file_changes"]} == {"in_copy"}
+
+
+def test_an_error_as_its_tests_run_keeps_the_work_on_its_card(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """The third review's probe: an error from `_check` (the copy unread, a disk error) - the work
+    ends on a card, as `_into_project` keeps one on an error."""
+    from app.agent import AgentRunner
+
+    async def broken(self, ctx, copy, files, check, *rest, **more):
+        raise OSError(5, "made-up: the copy could not be read")
+
+    monkeypatch.setattr(AgentRunner, "_check", broken)
+    coder = [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("Done.")]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=[SPAWN, text("ready"), text("x")], project=root_runs()
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert lines(project_dir)[1] == "two"
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and pathlib.Path(merge["kept_in"]).exists(), merge
 
 
 def test_undo_of_the_turn_the_work_was_made_in_discards_it_and_the_turns_end_never_does(
@@ -432,3 +472,97 @@ def test_a_sub_agent_is_never_offered_take_in(session_app, wait_run, project_dir
     own_turn(client, project_dir, local, wait_run)
     assert "take_in" not in session_app.record()["tools"]
     assert any(one["function"]["name"] == "take_in" for one in default.tool_args[0] or [])
+
+
+# --- round 5: what went in, file by file; a part copy's root file -------------------------
+
+
+def test_one_file_that_cannot_be_written_is_said_and_only_the_other_is_on_record(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """The third review's probe: one file failed to write, the answer said "Nothing was taken in"
+    with the other file in the project, and no row of Decided for you."""
+    from app.agent import AgentRunner
+
+    real = AgentRunner._apply_file
+
+    def one_fails(self, ctx, copy, ws, path, together):
+        if path == "other.txt":
+            raise PermissionError(13, "made-up: the file is open elsewhere")
+        return real(self, ctx, copy, ws, path, together)
+
+    monkeypatch.setattr(AgentRunner, "_apply_file", one_fails)
+    (project_dir / "other.txt").write_bytes(b"a\nb\n")
+    coder = [
+        step(edit("two", "TWO-agent")),
+        step(edit("a", "A-agent", id="e2", path="other.txt")),
+        text("done"),
+    ]
+    client, _cid, snap = run(
+        make_client,
+        project_dir,
+        wait_run,
+        [SPAWN, take(id="t", said="ok"), text("in")],
+        coder=coder,
+    )
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith(TAKEN_PART.split("{")[0]) and "lines.txt" in answer, answer
+    assert "other.txt" in answer and "made-up: the file is open elsewhere" in answer
+    assert (
+        lines(project_dir)[1] == "TWO-agent"
+        and (project_dir / "other.txt").read_bytes() == b"a\nb\n"
+    )
+    (merge,) = snap["merges"]
+    assert merge["taken"]["by"] == "orchestrator" and merge["status"] == "kept"
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    assert [one["what"][:52] for one in rows if one["kind"] == "take_in"] == [
+        "Took Coder's work into the project (1 file, no tests"
+    ]
+
+
+def test_a_card_partly_taken_by_the_user_is_stamped_only_with_what_take_in_brought(
+    make_client, wait_run, project_dir
+):
+    (project_dir / "other.txt").write_bytes(b"a\nb\n")
+    coder = [
+        step(edit("two", "TWO-agent")),
+        step(edit("a", "A-agent", id="e2", path="other.txt")),
+        text("done"),
+    ]
+    client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")], coder=coder)
+    (merge,) = snap["merges"]
+    done = client.post(f"/api/merges/{merge['id']}/approve", json={"files": ["other.txt"]})
+    assert done.status_code == 200, done.text
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(id="t2"), text("in")]
+    snap = again(client, cid, "the rest too", wait_run)
+    assert result_of(model, "t2").startswith("TAKEN: ")
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied"
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (row,) = [one for one in rows if one["kind"] == "take_in"]
+    assert row["what"].startswith("Took Coder's work into the project (1 file,"), row["what"]
+
+
+def test_a_part_copys_root_file_waits_for_the_users_card(make_client, wait_run, tmp_path):
+    from tests.test_claim_scenarios import write
+    from tests.test_part_root import two_parts
+
+    root = two_parts(tmp_path / "repo")
+    lead = [
+        step(call("spawn_agent", {"role": "Coder", "task": "a note", "folder": "core/"}, "s")),
+        take(id="t"),
+        text("it waits"),
+    ]
+    coder = [step(write("notes.txt", "a root note\n", "w")), text("done")]
+    client, _model = make_client({"Lead": lead, "Coder": coder})
+    client.headers["Origin"] = "http://127.0.0.1:8790"
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    client.patch(f"/api/conversations/{cid}", json=settings)
+    snap = again(client, cid, "go", wait_run)
+    assert result_of(model_of(client), "t") == WAITS.format(why=ROOT_OF_PART)
+    assert not (root / "notes.txt").exists() and merges(snap) == ["kept"]
