@@ -40,11 +40,12 @@ WENT = {
 # work not merged; one holding a secret given this turn is deleted, said in the chat: `_said_gone`.)
 LEFT = "nothing of it was taken in"
 ON_BRANCH = "; its branch {branch} stays with its commits, unless it held a secret given this turn"
-# A yes on a branch's card whose branch is no longer at the tip the card showed (`moved`).
+# A yes or a no on a branch's card whose branch is no longer at the tip the card showed (`moved`).
 MOVED = (
-    "{branch} moved since this card was shown ({old} → {new}): nothing was merged - "
+    "{branch} moved since this card was shown ({old} → {new}): nothing was merged or discarded - "
     "look again at what it holds now"
 )
+WORDS = ("approve", "reject")  # (a resolve always shows the card again)
 
 
 class Closed(Exception):
@@ -163,15 +164,24 @@ def decide(
 def moved(
     branch: str, decision: str, merge_id: str | None, shown: str | None, look: dict
 ) -> tuple[str | None, str]:
-    """What is merged is what the card showed: a yes on a branch's card (`merge_id`) whose branch
-    is no longer at the tip that card showed (`shown`) - its agent went on, another agent committed
-    there, a rebase or an amend moved it - merges nothing and opens no pull request; the card is
-    shown again as the branch is now, saying why (`MOVED`), and the next word decides
-    (`_merge_branch`). Why, and the word that stands ("" where it was such a yes)."""
+    """What is merged or discarded is what the card showed: a yes or a no on a branch's card
+    (`merge_id`) whose branch is no longer at the tip that card showed (`shown`) - its agent went
+    on, another agent committed there, a rebase or an amend moved it - merges, pushes and deletes
+    nothing, nor saves the way it chose; the card is shown again as the branch is now, saying why
+    (`MOVED`), and the next word decides (`_merge_branch`). Why, and the word that stands ("" where
+    it was such a word)."""
     tip = look["tip"]  # (`_branch_look`'s)
-    if decision != "approve" or merge_id is None or tip == shown:
+    if decision not in WORDS or merge_id is None or tip == shown:
         return None, decision
     return MOVED.format(branch=branch, old=(shown or "none")[:7], new=(tip or "none")[:7]), ""
+
+
+async def went_on(
+    runner: "AgentRunner", copy: copies.Copy, decision: str, shown: str | None
+) -> bool:
+    """`moved`'s look as the user's word comes, before it acts (a Discard, or the way it chose
+    saved): whether the branch is no longer at the tip its card showed."""
+    return decision in WORDS and (await runner._branch_look(copy))["tip"] != shown
 
 
 async def checked_again(

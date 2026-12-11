@@ -8,7 +8,7 @@ import pytest
 
 from tests.conftest import Gate
 from tests.test_chat_flow import text
-from tests.test_dal_takim import repo, runtime  # noqa: F401  (fixtures)
+from tests.test_dal_takim import github, repo, runtime  # noqa: F401  (fixtures)
 from tests.test_git_view import run
 from tests.test_parallel import until
 from tests.test_session_agent import OWN, role_id, session_app  # noqa: F401  (a fixture)
@@ -33,7 +33,8 @@ PLAIN = {key: value for key, value in SPAWN.items() if key != "on_branch"}
 KEPT_SAID = "card was closed without a word on it: its work is kept on a card"
 TOLD = {"to": "Coder", "message": "and more"}
 MOVED = (
-    "koloni/fix moved since this card was shown ({old} → {new}): nothing was merged - "
+    "koloni/fix moved since this card was shown ({old} → {new}): nothing was merged or "
+    "discarded - "
     "look again at what it holds now"
 )
 
@@ -286,11 +287,9 @@ def reshown(client, cid, merge_id, ready=lambda merge: True):
     return next(m for m in snap["merges"] if m["id"] == merge_id)
 
 
-def test_the_older_card_merges_only_what_it_showed_after_its_agent_went_on(
-    make_client, wait_run, repo
-):
-    # Card 1 waits, the Coder told to go on commits more (card 2): Merge on card 1 merged the
-    # branch as it was then - card 2's work too, never shown on card 1 (review, 11 Dec 2026).
+def went_on(make_client, repo):
+    """Card 1 waits; the Coder told to go on commits more on its branch (card 2). The client, the
+    conversation's and the run's ids, card 1's, and the branch's tip card 1 showed and its tip now."""
     committed(repo)
     held = Gate()
     lead = [
@@ -302,11 +301,20 @@ def test_the_older_card_merges_only_what_it_showed_after_its_agent_went_on(
     steps = [*coder()[:2], step(edit("five", "FIVE-agent", "f")), text("B done")]
     client, _pid, cid, run_id = start(make_client, repo, steps, lead=lead, permission_mode="ask")
     first, shown = card(client, cid)["id"], run(repo, "rev-parse", "koloni/fix")
-    main = run(repo, "rev-parse", "main")
     held.release()
     until(client, cid, lambda s: statuses(s) == ["pending", "pending"], timeout=LONG)
     tip = run(repo, "rev-parse", "koloni/fix")
     assert tip != shown
+    return client, cid, run_id, first, shown, tip
+
+
+def test_the_older_card_merges_only_what_it_showed_after_its_agent_went_on(
+    make_client, wait_run, repo
+):
+    # Card 1 waits, the Coder told to go on commits more (card 2): Merge on card 1 merged the
+    # branch as it was then - card 2's work too, never shown on card 1 (review, 11 Dec 2026).
+    client, cid, run_id, first, shown, tip = went_on(make_client, repo)
+    main = run(repo, "rev-parse", "main")
     assert client.post(f"/api/merges/{first}/approve").status_code == 200
     again = reshown(client, cid, first)
     assert again["branch"]["note"] == MOVED.format(old=shown[:7], new=tip[:7])
@@ -358,3 +366,43 @@ def test_a_branch_moved_with_no_second_card_is_asked_again_and_checked_again(
     assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
     assert statuses(snap) == ["applied"]
     assert run(repo, "rev-parse", "main^{tree}") == tree
+
+
+def test_a_no_on_the_older_card_discards_nothing_it_did_not_show(make_client, wait_run, repo):
+    # Discard on card 1 force-deleted the branch with card 2's commits, never shown on it - and
+    # card 2 went with the word on card 1 (review, 11 Dec 2026).
+    client, cid, run_id, first, shown, tip = went_on(make_client, repo)
+    assert client.post(f"/api/merges/{first}/reject").status_code == 200
+    again = reshown(client, cid, first)
+    assert again["branch"]["note"] == MOVED.format(old=shown[:7], new=tip[:7])
+    assert run(repo, "rev-parse", "koloni/fix") == tip
+    run(repo, "merge-base", "--is-ancestor", shown, tip)  # (both commits still there)
+    assert client.post(f"/api/merges/{first}/reject").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["discarded", "rejected"]
+    assert run(repo, "branch", "--list", "koloni/fix") == ""
+
+
+def test_the_way_chosen_on_a_word_that_only_shows_the_card_again_is_not_saved(
+    make_client, wait_run, repo, github
+):
+    # The first finished branch on GitHub asks which way (at Full auto too): a yes on a moved
+    # branch merges nothing, and the way it chose is not the project's yet.
+    committed(repo)
+    lead = [step(call("spawn_agent", SPAWN, "s")), text("done")]
+    client, pid, cid, run_id = start(make_client, repo, coder()[:2], lead=lead)
+    merge = card(client, cid)
+    assert merge["branch"]["ask_way"]
+    there = worktree_of(repo)
+    (there / "lines.txt").write_bytes((there / "lines.txt").read_bytes() + b"behind\n")
+    run(there, "commit", "-qam", "behind")
+    yes = {"way": "merge", "shown": {}}
+    assert client.post(f"/api/merges/{merge['id']}/approve", json=yes).status_code == 200
+    reshown(client, cid, merge["id"])
+    assert client.get(f"/api/projects/{pid}").json()["finish_way"] is None
+    assert client.post(f"/api/merges/{merge['id']}/approve", json=yes).status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert statuses(snap) == ["applied"], snap["merges"]
+    assert client.get(f"/api/projects/{pid}").json()["finish_way"] == "merge"
+    assert "behind" in (repo / "lines.txt").read_text()

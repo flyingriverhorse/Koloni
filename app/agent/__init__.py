@@ -3596,11 +3596,7 @@ class AgentRunner(
                     or look["half"]
                     or (BRANCH_SECRET.format(files=_few(secret)) if secret else None)
                 )
-                special = (
-                    BRANCH_SPECIAL.format(files=_few(look["special"]))
-                    if (look.get("special"))
-                    else None
-                )
+                special = look.get("special") and BRANCH_SPECIAL.format(files=_few(look["special"]))
                 yours, said_too = self._branch_notes(copy, look, project_id)
                 # (What the share changes of what the user had not committed when it began.)
                 over = look.get("over") and BRANCH_OVER_YOURS.format(files=_few(look["over"]))
@@ -3736,6 +3732,9 @@ class AgentRunner(
                     self._merge_choices.pop(merge_id, None)
                     said = self._branch_said.pop(merge_id, {})
                     self._update_run(ctx.run_id, ctx.cid, status="running")
+                if await card_closed.went_on(self, copy, decision, tip_shown):
+                    said = {}  # (nothing of this word stands: the card is shown again, `moved`)
+                    continue
                 if not state["ask_way"]:
                     said.pop("way", None)  # (a way only from a card that asked it: never a push)
                 if decision == "reject":
