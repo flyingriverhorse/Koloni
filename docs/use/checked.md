@@ -572,7 +572,10 @@ no record of its test files when its test run failed" - **Go on**, **Ask for cha
 or **Stop**. At Full auto, and while you are away (**When you're away**: the Orchestrator answers), the
 Orchestrator answers it for you (Go on or Ask for changes, on record); Stop stays yours. After Go
 on, Ready for you says it again ("Not checked: …"), and its Take in stays yours: Full auto does not
-take the work in by itself.
+take the work in by itself. The rule holds for a step's agent on an API model, on a CLI run as a
+session (KOLONİ's tools its only tools - the default for Claude Code, Codex and Copilot) and on
+Claude Code working natively; one on Codex, Copilot or agy working natively with tools of its own
+is not held to it - its step goes on to the next.
 
 ## A stronger model
 

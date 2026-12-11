@@ -4,16 +4,24 @@ step (red, then green) goes on to Fix it, which checks that fix; one that showed
 asks the user - Go on to Fix it, Ask for changes, Stop - before the work is ever called ready. No
 row says "ready" with a step still to come."""
 
+import json
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import reproduce_step
 from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED
+from app.config import load_settings
+from app.llm.model_native import ClaudeNativeClient
+from app.llm.model_session import ClaudeSessionClient
+from app.main import create_app
 from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
-from tests.fakes import Script, ScriptedExecutor
+from tests.fakes import Script, ScriptedExecutor, ScriptedModel
+from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
@@ -32,7 +40,7 @@ from tests.test_recipe_proof_scenarios import (
     scripts,
 )
 from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
-from tests.test_spawn import call, step
+from tests.test_spawn import call, role_id, step
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
@@ -439,3 +447,178 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     assert on_loop and not any(on_loop), on_loop
     answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
+
+
+# --- a CLI agent as the Debugger (live, 11 Dec: Codex's red run through KOLONİ's run_command was
+# kept as none - "KOLONİ kept no record of its test files" five times out of five) ---------------
+
+
+class Session(ScriptedModel):
+    """A CLI session (Codex's default way): KOLONİ's tools are its only tools - each of `made`
+    called with them in turn (`_session_loop`), then its answer."""
+
+    session = True
+
+    def __init__(self, made):
+        super().__init__([])
+        self.made = made
+
+    async def run_session(
+        self, model_id, messages, tools, call_tool, on_text, on_message=None, effort=None, **_more
+    ):
+        for name, args in self.made:
+            await call_tool(name, json.dumps(args))
+        await on_text("done")
+        return SimpleNamespace(input_tokens=5, output_tokens=1, model=None)
+
+
+@pytest.fixture
+def cli_debugger(settings_env):
+    """The ready Bugfix's app whose Debugger is `cli` (the provider "Cli", of `kind` and `mode`);
+    the other agents are scripted, and its commands play `runs`."""
+    opened = []
+
+    def make(cli, runs, kind="codex_cli", mode="session", lead=None):
+        scripted = ScriptedModel({"Lead": lead or [*THIN, text("done again")], "Coder": fixed()})
+        app = create_app(
+            load_settings(settings_env),
+            model=scripted,
+            clients={"Cli": cli},
+            executors=ScriptedExecutor(runs).factory,
+        )
+        client = TestClient(app, base_url="http://127.0.0.1:8790")
+        client.__enter__()
+        opened.append(client)
+        made = client.post(
+            "/api/providers", json={"name": "Cli", "kind": kind, "mode": mode, "for_agents": True}
+        )
+        assert made.status_code == 201, made.text
+        debugger = f"/api/roles/{role_id(client, 'Debugger')}"
+        assert client.patch(debugger, json={"provider_id": made.json()["id"]}).status_code == 200
+        return client
+
+    yield make
+    for client in opened:
+        client.__exit__(None, None, None)
+
+
+def kept_reds(client) -> dict:
+    """The reds kept on the recipe's row (`reproduce_step.ran`), by command id."""
+    from app.db.models import ConversationTeam
+
+    with client.app.state.session_factory() as session:
+        (state,) = [one.state for one in session.query(ConversationTeam).all() if one.state]
+    return state.get("reds", {})
+
+
+RED_CALL = ("write_file", {"path": TEST, "content": "def test_calc(): 1 / 0\n"})
+RUN_CALL = ("run_command", {"command": RUN})
+SESSION_CASES = {
+    "its test untouched": ([RED_CALL, RUN_CALL], [REPRO], "in"),
+    "gutted with KOLONİ's write tool": (
+        [RED_CALL, RUN_CALL, ("write_file", {"path": TEST, "content": "def test_calc(): pass\n"})],
+        [REPRO],
+        "held",
+    ),
+    "gutted with KOLONİ's run_command": (
+        [RED_CALL, RUN_CALL, ("run_command", {"command": f"sed -i s/1/0/ {TEST}"})],
+        [REPRO, SHELL_GUT],
+        "held",
+    ),
+    "a node --test red that ran no test": (
+        [
+            ("write_file", {"path": NODE_TEST, "content": "test('x', () => { throw 1 })\n"}),
+            ("run_command", {"command": f"node --test {NODE_TEST}"}),
+        ],
+        [
+            Script(["TAP version 13\n# tests 0\n# suites 0\n# pass 0\n# fail 0\n"], exit_code=1)
+        ],  # (TAP, as live)
+        "none ran",
+    ),
+}
+
+
+SESSION_CLI = [sys.executable, str(Path(__file__).with_name("fake_session_cli.py"))]
+
+
+@pytest.mark.parametrize(
+    ("case", "served"),
+    [
+        *((case, False) for case in SESSION_CASES),
+        # (as a CLI makes them: over KOLONİ's tool server, from a process of its own)
+        ("its test untouched", True),
+        ("gutted with KOLONİ's run_command", True),
+    ],
+)
+def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
+    case, served, cli_debugger, wait_run, project_dir, tmp_path
+):
+    # (`_session_loop` -> `_run_from_cli` -> `_run_call`: where the red's test files are taken.)
+    made, runs, want = SESSION_CASES[case]
+    if served:
+        plan = tmp_path / "plan.json"
+        script = [*({"call": name, "args": args} for name, args in made), {"say": "done"}]
+        plan.write_text(json.dumps({"record": str(tmp_path / "record.json"), "script": script}))
+        cli = ClaudeSessionClient(
+            launcher=SESSION_CLI, timeout=30, env={"FAKE_CLI_PLAN": str(plan)}
+        )
+        client = cli_debugger(cli, runs, kind="claude_cli")
+    else:
+        client = cli_debugger(Session(made), runs)
+    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
+    snap = approving(
+        client,
+        cid,
+        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+    )
+    question = asked(snap)["question"]
+    if want == "in":
+        assert opened(snap) == ["Debugger", "Coder"], (by_call(snap), question)
+        (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
+        assert list(kept_reds(client)) == [red] and set(kept_reds(client)[red]) == {TEST}
+        answer(client, asked(snap), "Take in")
+    else:
+        said = TESTS_CHANGED.format(files=TEST) if want == "held" else NOT_REPRODUCED["what"]
+        assert said in question, question
+        assert opened(snap) == ["Debugger"], by_call(snap)
+        answer(client, asked(snap), "Stop")
+    wait_run(client, cid, run_id)
+
+
+NATIVE = [sys.executable, str(Path(__file__).with_name("fake_claude_native_cli.py"))]
+GO_ON = [THIN[0], text('{"answer": "Go on", "why": "the fix is asked for"}'), *THIN[1:]]
+
+
+def bash(command, **did):
+    return {"tool": "Bash", "input": {"command": command}, "result": "", **did}
+
+
+@pytest.mark.parametrize("gut", [False, True])
+def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
+    gut, cli_debugger, wait_run, project_dir, tmp_path
+):
+    # Claude Code natively (its work is seen; it is offered no run_command of KOLONİ's): its red
+    # by its own Bash (`_observe_command`); `gut`: the test then gutted by its Bash too.
+    script = [
+        bash(f"cat > {TEST}", write=[TEST, "def test_calc(): 1 / 0\n"]),
+        bash(RUN, error="FAILED tests/test_repro.py::test_calc - ZeroDivisionError\n1 failed"),
+        *([bash(f"sed -i s/1/0/ {TEST}", write=[TEST, "def test_calc(): pass\n"])] if gut else []),
+        {"say": "done"},
+    ]
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"record": str(tmp_path / "record.json"), "script": script}))
+    cli = ClaudeNativeClient(launcher=NATIVE, timeout=30, env={"FAKE_CLI_PLAN": str(plan)})
+    client = cli_debugger(cli, [], kind="claude_cli", mode="native", lead=GO_ON if gut else None)
+    cid, run_id = bugfix_run(client, project_dir, ready=True)
+    if gut:
+        snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+        assert row(snap)["why"] == f"Not checked: {TESTS_CHANGED.format(files=TEST)}", row(snap)
+    else:  # (at Full auto, shown: taken in unasked)
+        snap = wait_run(client, cid, run_id)
+        assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
+    (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
+    assert list(kept_reds(client)) == [red], kept_reds(client)
+    if gut:
+        answer(client, asked(snap), "Take in")
+        wait_run(client, cid, run_id)
