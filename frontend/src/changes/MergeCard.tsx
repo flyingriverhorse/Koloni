@@ -306,9 +306,10 @@ function saidOf(clashes: MergeFile[], choices: Picks): Choices {
   return said
 }
 
-/** K-dal-takim: a line's work on a git branch of its own, merged whole - not while anything clashes or is in the way. */
+/** K-dal-takim: a line's work on a git branch of its own, merged whole - not while anything clashes or is in the way.
+ * k-al-dal: a finished branch waits on a kept card too, and is merged from there. */
 function branchOf(merge: Merge, kept: boolean, way: 'merge' | 'pull_request') {
-  const branch = kept ? null : (merge.branch ?? null)
+  const branch = kept && !merge.taken?.waits ? null : (merge.branch ?? null)
   const inTheWay = branch ? branch.conflicts.length + branch.dirty.length + (branch.note ? 1 : 0) : 0
   const pr = !!branch && (branch.way === 'pull_request' || (!!branch.ask_way && way === 'pull_request'))
   return { branch, inTheWay, pr }

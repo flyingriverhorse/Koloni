@@ -742,6 +742,28 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Me
   expect(screen.queryByRole('note', { name: 'Not merged yet' })).not.toBeInTheDocument()
 })
 
+test('k-al-dal: a finished branch waiting on a kept card is merged from there - Merge, Keep this branch and Discard', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null }
+  const waiting = merge({
+    status: 'interrupted',
+    kept_in: 'C:\\runtime\\copies\\coder\\tree',
+    files: [file('lines.txt')],
+    branch,
+    taken: { waits: true, by: null, said: null },
+  })
+  render(<MergeCard merge={waiting} name="Coder" onDecide={onDecide} />)
+  expect(screen.getByText('Merge koloni/fix into main? · 1 file')).toBeInTheDocument()
+  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
+  await userEvent.click(screen.getByRole('checkbox', { name: /Keep this branch/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+  expect(onDecide).toHaveBeenCalledWith('approve', {}, {}, { keep_branch: true })
+  cleanup()
+  // A branch kept over a crash, not waiting: its files are taken in one by one, as before.
+  render(<MergeCard merge={{ ...waiting, taken: null }} name="Coder" onDecide={onDecide} />)
+  expect(screen.queryByText(/Merge koloni\/fix/)).toBeNull()
+})
+
 test("W-1: whose Take in is in a branch's way is said under what is in the way; a branch from your last commit says so, in nobody's way", async () => {
   const taken = "lines.txt: Coder's Take in is in your folder, not committed - commit it on its card first, then Merge"
   const started =
