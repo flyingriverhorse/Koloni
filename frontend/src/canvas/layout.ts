@@ -23,6 +23,13 @@ export const NODE_W = 220
 export const NODE_H = 80
 export const COL_GAP = 70
 export const ROW_GAP = 28
+/** How far a line keeps beside another of other ends it would run along (`route`'s `taken`): apart, not on top. */
+export const LINE_STEP = 10
+/**
+ * Under a Judge, before the next round of its Evolve: room for two lines across, LINE_STEP apart (the owner's, 11 Dec: the
+ * work kept's line into the next round and the picked one's into Checks ran 4 px apart, one line to the eye).
+ */
+export const JUDGE_GAP = ROW_GAP + 2 * LINE_STEP
 /** Between two boxes one under the other that a findings line joins: room for the line to be seen. */
 export const FOUND_GAP = 64
 
@@ -222,9 +229,11 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
           new Set(rounds?.flat()),
           atOnce,
         )
-        let [top, width, end] = [y, NODE_W, y]
+        let [top, width, end, pair] = [y, NODE_W, y, 0]
         for (const row of rows) {
-          let [x, height] = [left, 0]
+          // (A Judge under the candidates it read side by side - an Evolve's round -: centred under the pair, so that both
+          // lines come straight down into its top - the owner's, 11 Dec: under the first alone, the second's bent round it.)
+          let [x, height] = [left + (row[0].kind === 'judge' && pair ? (pair - NODE_W) / 2 : 0), 0]
           for (const node of row) {
             positions[node.id] = { x, y: top }
             const size =
@@ -237,8 +246,9 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
             height = Math.max(height, size.height)
           }
           end = top + height
-          top = end + (row[0].kind === 'round' ? IN_GAP : ROW_GAP)
+          top = end + (row[0].kind === 'round' ? IN_GAP : row[0].kind === 'judge' ? JUDGE_GAP : ROW_GAP)
           width = Math.max(width, x - ROW_GAP - left)
+          pair = row.length > 1 ? x - ROW_GAP - left : 0
         }
         if (rows.length === 0) continue // (none of it drawn)
         bottom = Math.max(bottom, end)
