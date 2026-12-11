@@ -2,6 +2,8 @@
 2026: a CLI Lead's turn stayed `waiting_approval` for 25 minutes with nothing to answer, both
 merge rows "discarded" by nobody's click) - the wait is let go and its opener is told."""
 
+from pathlib import Path
+
 import pytest
 
 from tests.conftest import Gate
@@ -11,7 +13,18 @@ from tests.test_git_view import run
 from tests.test_parallel import until
 from tests.test_session_agent import OWN, role_id, session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import CHECK, LINES, LONG, card, edit, needs_git, start
+from tests.test_take_in_scenarios import (
+    CHECK,
+    LINES,
+    LONG,
+    card,
+    edit,
+    needs_git,
+    of,
+    own_test,
+    root_runs,
+    start,
+)
 
 pytestmark = needs_git
 
@@ -19,6 +32,10 @@ SPAWN = {"role": "Coder", "task": "fix two", "on_branch": "fix"}
 PLAIN = {key: value for key, value in SPAWN.items() if key != "on_branch"}
 KEPT_SAID = "card was closed without a word on it: its work is kept on a card"
 TOLD = {"to": "Coder", "message": "and more"}
+MOVED = (
+    "koloni/fix moved since this card was shown ({old} → {new}): nothing was merged - "
+    "look again at what it holds now"
+)
 
 
 def coder():
@@ -255,3 +272,89 @@ def test_both_cards_decided_at_once_take_the_work_in_once(make_client, wait_run,
         merged = run(repo, "log", "--format=%s", "main").splitlines()
         assert len([one for one in merged if one.startswith("Merge koloni/fix")]) == 1, merged
     assert heard == [True, False]
+
+
+def reshown(client, cid, merge_id, ready=lambda merge: True):
+    """The card `merge_id` shown again as its branch is now, saying it moved (`MOVED`)."""
+
+    def moved(snap):
+        (merge,) = [m for m in snap["merges"] if m["id"] == merge_id]
+        said = (merge["branch"] or {}).get("note") or ""
+        return merge["status"] == "pending" and "moved since this card" in said and ready(merge)
+
+    snap = until(client, cid, moved, timeout=LONG)
+    return next(m for m in snap["merges"] if m["id"] == merge_id)
+
+
+def test_the_older_card_merges_only_what_it_showed_after_its_agent_went_on(
+    make_client, wait_run, repo
+):
+    # Card 1 waits, the Coder told to go on commits more (card 2): Merge on card 1 merged the
+    # branch as it was then - card 2's work too, never shown on card 1 (review, 11 Dec 2026).
+    committed(repo)
+    held = Gate()
+    lead = [
+        step(call("spawn_agent", {**SPAWN, "background": True}, "s")),
+        held.step(step(call("message_agent", TOLD, "m"))),
+        text("done"),
+        text("read its report"),
+    ]
+    steps = [*coder()[:2], step(edit("five", "FIVE-agent", "f")), text("B done")]
+    client, _pid, cid, run_id = start(make_client, repo, steps, lead=lead, permission_mode="ask")
+    first, shown = card(client, cid)["id"], run(repo, "rev-parse", "koloni/fix")
+    main = run(repo, "rev-parse", "main")
+    held.release()
+    until(client, cid, lambda s: statuses(s) == ["pending", "pending"], timeout=LONG)
+    tip = run(repo, "rev-parse", "koloni/fix")
+    assert tip != shown
+    assert client.post(f"/api/merges/{first}/approve").status_code == 200
+    again = reshown(client, cid, first)
+    assert again["branch"]["note"] == MOVED.format(old=shown[:7], new=tip[:7])
+    assert "+FIVE-agent" in of(again)["diff"]  # (as the branch is now)
+    assert run(repo, "rev-parse", "main") == main
+    assert "TWO-agent" not in (repo / "lines.txt").read_text()
+    tree = run(repo, "rev-parse", "koloni/fix^{tree}")
+    assert client.post(f"/api/merges/{first}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["applied", "discarded"]
+    assert run(repo, "rev-parse", "main^{tree}") == tree  # (exactly what the card showed)
+
+
+def worktree_of(repo, branch="koloni/fix"):
+    blocks = run(repo, "worktree", "list", "--porcelain").split("\n\n")
+    (found,) = [one for one in blocks if f"branch refs/heads/{branch}" in one]
+    return Path(found.splitlines()[0].removeprefix("worktree "))
+
+
+@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+def test_a_branch_moved_with_no_second_card_is_asked_again_and_checked_again(
+    make_client, wait_run, repo, mode
+):
+    # A commit on the branch behind KOLONİ's back: any tip that is not the shown one asks again.
+    # At Full auto the card asks as its check failed: Merge is the user's word there too (no
+    # Orchestrator answers a Merge card: `questions_mixin.DELEGABLE`, `FULL_AUTO_CARDS`).
+    committed(repo)
+    lead = [step(call("spawn_agent", SPAWN, "s")), text("done")]
+    steps = [step(edit("two", "TWO-agent")), own_test("TWO-agent", "behind"), text("A done")]
+    client, _pid, cid, run_id = start(
+        make_client, repo, steps, project=root_runs(), lead=lead, permission_mode=mode
+    )
+    merge = card(client, cid)
+    assert merge["check"]["state"] == "failed", merge["check"]
+    shown, main = run(repo, "rev-parse", "koloni/fix"), run(repo, "rev-parse", "main")
+    there = worktree_of(repo)
+    (there / "lines.txt").write_bytes((there / "lines.txt").read_bytes() + b"behind\n")
+    run(there, "commit", "-qam", "behind")
+    tip = run(repo, "rev-parse", "koloni/fix")
+    said = client.post(f"/api/merges/{merge['id']}/approve")
+    assert said.status_code == 200, said.json()
+    again = reshown(client, cid, merge["id"], lambda m: m["check"]["state"] == "passed")
+    assert again["branch"]["note"] == MOVED.format(old=shown[:7], new=tip[:7])
+    assert run(repo, "rev-parse", "main") == main
+    tree = run(repo, "rev-parse", "koloni/fix^{tree}")
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", (snap["runs"][0], snap["merges"])
+    assert statuses(snap) == ["applied"]
+    assert run(repo, "rev-parse", "main^{tree}") == tree

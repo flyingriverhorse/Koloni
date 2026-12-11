@@ -6,7 +6,9 @@ stands: one copy can have two cards at once (its agent went on after its first c
 card for the user (`_keep_copy`: the agent told to go on stopped unfinished, a Stop or a call given
 up on in a plain copy, a file a take-in could not take). A word on one card closes the other at
 once (`decide`): one card of a copy is taken at a time. Live 10 Dec 2026: a CLI Lead's spawn_agent
-waited 25 minutes on a card no longer there, its turn `waiting_approval` with nothing to answer."""
+waited 25 minutes on a card no longer there, its turn `waiting_approval` with nothing to answer.
+A branch's card merges only the tip it showed (`moved`): an older card's yes once merged the newer
+card's commits too, unseen (review, 11 Dec 2026)."""
 
 import asyncio
 from collections.abc import Sequence
@@ -38,6 +40,11 @@ WENT = {
 # work not merged; one holding a secret given this turn is deleted, said in the chat: `_said_gone`.)
 LEFT = "nothing of it was taken in"
 ON_BRANCH = "; its branch {branch} stays with its commits, unless it held a secret given this turn"
+# A yes on a branch's card whose branch is no longer at the tip the card showed (`moved`).
+MOVED = (
+    "{branch} moved since this card was shown ({old} → {new}): nothing was merged - "
+    "look again at what it holds now"
+)
 
 
 class Closed(Exception):
@@ -151,6 +158,33 @@ def decide(
     runner._branch_said[merge_id] = dict(said or {})
     future.set_result(decision)
     return True
+
+
+def moved(
+    branch: str, decision: str, merge_id: str | None, shown: str | None, look: dict
+) -> tuple[str | None, str]:
+    """What is merged is what the card showed: a yes on a branch's card (`merge_id`) whose branch
+    is no longer at the tip that card showed (`shown`) - its agent went on, another agent committed
+    there, a rebase or an amend moved it - merges nothing and opens no pull request; the card is
+    shown again as the branch is now, saying why (`MOVED`), and the next word decides
+    (`_merge_branch`). Why, and the word that stands ("" where it was such a yes)."""
+    tip = look["tip"]  # (`_branch_look`'s)
+    if decision != "approve" or merge_id is None or tip == shown:
+        return None, decision
+    return MOVED.format(branch=branch, old=(shown or "none")[:7], new=(tip or "none")[:7]), ""
+
+
+async def checked_again(
+    runner: "AgentRunner", ctx: Ctx, copy: copies.Copy, merge_id: str | None, files: dict
+) -> tuple[list, dict | None]:
+    """What a branch's card merges moved (a resolve, a tip not the one shown: `moved`): its own
+    tests run again on it, each line by its rule, before the card shows it (`_merge_branch`) -
+    meanwhile with `files` (those it is about to show; none after a resolve)."""
+    owns, check = await runner._own_check(ctx, copy)
+    if check and owns:
+        await runner._check(ctx, copy, files, check, {}, merge_id, owns)
+        check["checked"] = None  # (of the branch's commit, which does not move)
+    return owns, check
 
 
 async def word(

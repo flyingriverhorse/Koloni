@@ -3531,9 +3531,9 @@ class AgentRunner(
         decision = "approve" if lets or passed else ""
         merge_id, said, tried, failed = None, {}, False, None
         # (A pull request's branch pushed already, for a `gh pr create` that failed after it; and
-        # git's config as the card last showed it.)
+        # git's config and the branch's tip as the card last showed them.)
         sent: dict[str, str] = {}
-        config_shown = asks_shown = None
+        config_shown = asks_shown = tip_shown = None
         # (One way in, `_way_in`: no Take in writes between git's look and its merge.)
         lock = self._way_in(copy.project)
         while True:
@@ -3566,6 +3566,7 @@ class AgentRunner(
             pr_asks = await self._pr_asks(copy) if way == "pull_request" else None
             async with lock:  # (looked at again right before: two teams finish at once)
                 look = await self._branch_look(copy)
+                went, decision = card_closed.moved(branch, decision, merge_id, tip_shown, look)
                 # What is scanned and merged - of a branch that began from the user's folder,
                 # its agents' work alone (`git.agents_share`; None where it clashes), never its
                 # tip, which holds the user's uncommitted work too.
@@ -3602,14 +3603,11 @@ class AgentRunner(
                 )
                 yours, said_too = self._branch_notes(copy, look, project_id)
                 # (What the share changes of what the user had not committed when it began.)
-                over = (
-                    BRANCH_OVER_YOURS.format(files=_few(look["over"]))
-                    if (look.get("over"))
-                    else None
-                )
+                over = look.get("over") and BRANCH_OVER_YOURS.format(files=_few(look["over"]))
                 state = {
                     **{key: look[key] for key in ("name", "into", "conflicts", "dirty")},
-                    "note": failed
+                    "note": went
+                    or failed
                     or blocked
                     or yours
                     or look["drift"]
@@ -3721,8 +3719,11 @@ class AgentRunner(
                 ended()
                 decision = "resolve"
             else:
+                if went:  # (its check is of what the card shows now)
+                    owns, check = await card_closed.checked_again(self, ctx, copy, merge_id, files)
                 merge_id = self._card_said(ctx, merge_id, files, check, state)
                 config_shown = config if state["note"] == PR_CONFIG else None
+                tip_shown = look["tip"]
                 asks_shown = pr_asks if state["note"] == pr_asks else asks_shown
                 ended()
                 future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
@@ -3770,10 +3771,7 @@ class AgentRunner(
                     if why == SECRET_IN_COPY or path in held
                 }
                 # What is merged moved: the check runs again on it (by itself at Full auto).
-                owns, check = await self._own_check(ctx, copy)
-                if check and owns:
-                    await self._check(ctx, copy, {}, check, {}, merge_id, owns)
-                    check["checked"] = None
+                owns, check = await card_closed.checked_again(self, ctx, copy, merge_id, {})
                 # An agent's resolution is always the user's to look at first, at Full auto too:
                 # it may drop lines of their own commit.
                 decision = ""
