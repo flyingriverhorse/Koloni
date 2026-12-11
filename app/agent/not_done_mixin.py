@@ -4,6 +4,7 @@ same line in the same folder running the same file, the same read of the same fi
 alone, once, and only in place of that refusal (what asks at every level still asks). In memory:
 a restart, or the turn's end, leaves none that can match (each is that turn's)."""
 
+import contextvars
 import hashlib
 import os
 import stat
@@ -21,6 +22,11 @@ if TYPE_CHECKING:
 
 # What `identity` gives where no allowance may match: new at each call, never a digest.
 NONE_PREFIX = "none:"
+# A call of KOLONİ's own tools made inside one of a CLI's own sub-agents (`Watch.koloni_under`),
+# run under its Lead's ctx (depth 0): it never spends the Lead's allowance (`_allowed_once`).
+UNDER_A_CLIS_OWN: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "under_a_clis_own", default=False
+)
 
 
 def identity(path: str) -> str:
@@ -62,8 +68,9 @@ class NotDoneMixin:
         """Whether `key` (("command", the line, its folder, its file's digest) or ("read", the
         tool, the path it really leads to, `identity`)) was allowed in this very turn and not spent
         yet - spent here, if so, and its line of the list said done. Only by the going-on turn's
-        Lead (the agent given KOLONİ's "the user allows these now"): never by a sub-agent."""
-        if ctx.depth:
+        Lead (the agent given KOLONİ's "the user allows these now"): never by a sub-agent - one of
+        KOLONİ's (`depth`) or a CLI's own calling KOLONİ's tools (`UNDER_A_CLIS_OWN`)."""
+        if ctx.depth or UNDER_A_CLIS_OWN.get():
             return False
         line = self._allowances.get(ctx.run_id, {}).pop(key, None)
         if line is None:

@@ -590,6 +590,51 @@ def test_a_cli_leads_own_sub_agent_never_spends_its_allowance(
     assert (spent, judged) == (["python gen.py"], ["python gen.py"])
 
 
+def test_a_cli_leads_own_sub_agent_spends_none_through_kolonis_tools_either(
+    claude_app, wait_run, project_dir, other, monkeypatch
+):
+    # (KOLONİ's own read_file - bridged to a CLI started read-only -, called from inside Claude
+    # Code's own sub-agent, runs under the Lead's ctx too: `Watch.koloni_under` says whose. The
+    # Lead's outside read goes through on its Allow; the sub-agent's identical one is judged.)
+    from app.agent import native_mixin
+    from app.agent.not_done_mixin import NotDoneMixin
+    from app.agent.outside_mixin import OutsideMixin
+    from tests.test_claude_native import AGENT, NOTIFIED
+    from tests.test_claude_native import start as start_claude
+
+    spent, judged = [], []
+
+    class Every(dict):  # (every read allowed, each spend seen; its record none)
+        def __contains__(self, _run_id):
+            return True
+
+        def get(self, *_a):
+            return self
+
+        def pop(self, key, *_a):
+            spent.append(key[:2])
+            return f"{key[0]}:none"
+
+    async def read_asked(self, ctx, asked, real, kind):
+        judged.append(("read", asked[0]))
+        return {"verdict": "fine", "why": "", "model": "m"}
+
+    monkeypatch.setattr(native_mixin, "reads_only", lambda *_a: True)
+    monkeypatch.setattr(NotDoneMixin, "_allowances", property(lambda _self: Every()))
+    monkeypatch.setattr(OutsideMixin, "_read_asked", read_asked)
+    read = {"koloni": "read_file", "args": {"path": str(other / "notes.md")}}
+    inside = {"parent": "toolu_sub", "agent_type": "general-purpose"}
+    client, provider, _ = claude_app(
+        [read, {**AGENT}, {**read, **inside}, NOTIFIED, {"say": "Done."}]
+    )
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    calls = [(c["name"], c["status"], c["parent_call_id"] is not None) for c in snap["tool_calls"]]
+    assert ("read_file", "succeeded", True) in calls, calls  # (the sub-agent's, under it)
+    assert (spent, judged) == ([("read", "read_file")], [("read", "read_file")]), calls
+
+
 @pytest.mark.parametrize("refused_by", ["Lead", "Coder"])
 def test_only_the_going_on_turns_lead_spends_an_allowance(
     chained, wait_run, project_dir, refused_by

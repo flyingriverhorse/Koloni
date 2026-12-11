@@ -27,6 +27,7 @@ from app.agent.cards import (
 )
 from app.agent.ctx import TERMINAL, Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
 from app.agent.merge import _git_parts, _put_back
+from app.agent.not_done_mixin import UNDER_A_CLIS_OWN
 from app.agent.summary import compact_at
 from app.agent.words import (
     FINDING_KINDS,
@@ -830,15 +831,19 @@ class NativeMixin:
         # sub-agent, say) changes is that tool's doing and is already on record.
         await self._look(ctx, transcript, watch, "changed by the CLI")
         request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
+        parent = watch.koloni_under(name, arguments)
         ((call_id, _payload),) = self._record_calls(
-            ctx, transcript.take(), [request], parent=watch.koloni_under(name, arguments)
+            ctx, transcript.take(), [request], parent=parent
         )
+        # (a sub-agent of the CLI's own calls: never on its Lead's allowance - `_allowed_once`)
+        under = UNDER_A_CLIS_OWN.set(parent is not None)
         try:
             # While KOLONİ works for it the CLI does nothing of its own: another
             # agent with tools of its own - a sub-agent it opens, say - may work.
             async with hold.away():
                 status, output = await self._run_from_cli(ctx, call_id, request)
         finally:
+            UNDER_A_CLIS_OWN.reset(under)
             async with watch.looking:
                 await asyncio.to_thread(view.changes)  # taken in, not reported
         if ctx.agent_id in self._stuck and (end := await self._circled(ctx)) is not None:
