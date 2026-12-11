@@ -11,6 +11,7 @@ before. And: the status line's hardening (`limits.of_session`), a plan key's "us
 good answer, the advisor telling the agent no reason."""
 
 import json
+import re
 import time
 from datetime import UTC, datetime, timedelta
 
@@ -120,6 +121,11 @@ def chained(settings_env):
     yield make
     for client in opened:
         client.__exit__(None, None, None)
+
+
+def untimed(result):
+    """A command's told result with its measured duration taken out: "exit code 0 (0.1s)"."""
+    return re.sub(r"\(\d+(?:\.\d+)?s\)", "(…s)", result)
 
 
 def unasked(record):
@@ -311,7 +317,8 @@ def test_its_agent_is_told_what_it_is_told_with_the_switch_off(chained, wait_run
     )
     wait_run(client, cid, later.json()["run"]["id"])
     told = [call_result(client, cid, one) for one in ("k1", "k2")]
-    assert told[0] == told[1] and "judge" not in told[1].lower() and "room" not in told[1]
+    assert untimed(told[0]) == untimed(told[1])
+    assert "judge" not in told[1].lower() and "room" not in told[1]
 
 
 @pytest.mark.parametrize("line", MOVED)
