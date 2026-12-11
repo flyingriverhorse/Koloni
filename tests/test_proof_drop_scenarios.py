@@ -844,3 +844,101 @@ def test_a_command_kept_under_two_folders_is_said_so(make_client, wait_run, proj
     )
     kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
     assert kept.status_code == 409 and "more than one folder" in kept.text, kept.text
+
+
+def test_a_row_older_than_the_count_is_never_kept(make_client, wait_run, project_dir):
+    # (re-check: the row said 4 -> 3, a later turn put the test back and wrote 4 anew - the
+    # numbers match again, but the count is newer than the row: refused)
+    from datetime import UTC, datetime
+
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, _model, _executor, _cid, first = dropped(make_client, project_dir, [passing(3)] * 12)
+    with client.app.state.session_factory() as session:
+        project = session.scalars(select(Project)).one()
+        later = datetime.now(UTC).isoformat()
+        project.tests_green = {k: {**v, "at": later} for k, v in project.tests_green.items()}
+        session.commit()
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 409 and "the count has changed since this row" in kept.text, (
+        kept.text
+    )
+    assert green(client) == [4]
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["as_kept", "moved_since"])
+def test_undo_turn_of_a_kept_drop_puts_the_count_back(make_client, wait_run, project_dir, moved):
+    # (re-check: Take in anyway, then Undo turn brings the test file back - the count goes back
+    # to 48 with it; where a later run wrote the count anew, it is left as it is)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, _model, _cid, second, rows = held_drop(make_client, wait_run, project_dir)
+    (held,) = [r for r in rows if r["kind"] == "not_taken"]
+    assert client.post(f"/api/merges/{held['merge_id']}/approve", headers=OWN).status_code == 200
+    assert kept_green(client)["ran"] == 47
+    if moved:
+        with client.app.state.session_factory() as session:
+            project = session.scalars(select(Project)).one()
+            project.tests_green = {
+                k: {"ran": 50, "skipped": 0, "at": "2026-12-12T00:00:00+00:00", "ids": None}
+                for k in project.tests_green
+            }
+            session.commit()
+    undone = client.post(f"/api/runs/{second}/undo", headers=OWN)
+    assert undone.status_code == 200, undone.text
+    assert "tests/test_calc.py" in undone.json()["revert"], undone.json()
+    kept = kept_green(client)
+    assert (kept["ran"], "taken_in" in kept) == ((50, False) if moved else (48, False)), kept
+
+
+def test_undo_turn_brings_no_count_back_where_a_command_took_the_test_away(
+    make_client, wait_run, project_dir
+):
+    # (review of 1c: a test a command took away, on no record, comes back with nothing - the
+    # count the user kept stays, with their word)
+    from tests.test_chat_teams_scenarios import OWN
+
+    (project_dir / "tests").mkdir()
+    (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")
+    client, _model = make_client(
+        [
+            run("python tidy.py"),
+            write("a.py", "x = 1\n", "w2"),
+            text("removed test_d"),
+            text("it stays removed"),
+        ],
+        executor=ScriptedExecutor(
+            [Script(["ok\n"], writes={"tests/test_k.py": THREE}), *[passing(3)] * 12]
+        ),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+        project.tests_green = {
+            f". {PYTEST}": {"ran": 4, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+        }
+        session.commit()
+    cid, first = begin(client, project_dir, fix_rounds=1, content="x")
+    settled(client, cid, first)
+    assert client.post(f"/api/runs/{first}/green/keep", headers=OWN).status_code == 200
+    undone = client.post(f"/api/runs/{first}/undo", headers=OWN)
+    assert undone.status_code == 200, undone.text
+    assert (project_dir / "tests" / "test_k.py").read_text(encoding="utf-8") == THREE
+    assert kept_green(client)["ran"] == 3 and kept_green(client)["taken_in"]["by"] == "user"
+
+
+def test_the_count_a_take_in_keeps_is_said_before_the_click(make_client, wait_run, project_dir):
+    # (re-check: Away's Take in buttons take the same kept copies in - the report says which
+    # count each also keeps, `held_count`; a copy held for no drop keeps none)
+    from app.checked import proof_before
+    from app.db.models import Merge
+
+    client, _model, _cid, _second, rows = held_drop(make_client, wait_run, project_dir)
+    (held,) = [r for r in rows if r["kind"] == "not_taken"]
+    with client.app.state.session_factory() as session:
+        merge = session.get_one(Merge, held["merge_id"])
+        assert proof_before.held_count(session, merge) == 47
+        merge.id = "another"  # (no row of this card says a drop)
+        assert proof_before.held_count(session, merge) is None
+        session.rollback()

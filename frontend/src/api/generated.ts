@@ -6541,6 +6541,8 @@ export interface components {
              * @default []
              */
             files: string[];
+            /** Keeps Count */
+            keeps_count?: number | null;
             /**
              * Kept
              * @default []

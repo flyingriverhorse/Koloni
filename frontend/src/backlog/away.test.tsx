@@ -729,3 +729,25 @@ test('0.1.9: a job on its branch says its commits, files and checks; with no rem
   expect(row(/^five/)).not.toHaveTextContent('nothing changed')
   expect(row(/^five/)).toHaveTextContent('Its branch koloni/x-ab12 was deleted: its work was discarded.')
 })
+
+test('0.1.14: a kept copy held for a drop in its tests - its Take in, and Take in all, say the count they keep', async () => {
+  stub()
+  const night = card({
+    status: 'ended',
+    started_at: '2026-10-26T21:42:00Z',
+    ended_at: '2026-10-27T01:05:00Z',
+    counts: { done: 2, waits: 0, failed: 0, not_started: 0 },
+    jobs: [
+      job({ title: 'one', task_id: 't1', state: 'done', kept: ['m1'], keeps_count: 47 }),
+      job({ title: 'two', task_id: 't2', state: 'done', kept: ['m2'] }),
+    ],
+  })
+  render(<AwayReport away={night} onOpen={() => {}} />)
+  expect(screen.getByRole('button', { name: 'Take in all (2)' })).toHaveAttribute(
+    'title',
+    'Takes every done job in - and keeps 47 as the count of tests for “one”',
+  )
+  const [one, two] = screen.getAllByRole('button', { name: 'Take in' })
+  expect(one).toHaveAttribute('title', 'Takes its work in - and keeps 47 as the count of tests')
+  expect(two).not.toHaveAttribute('title')
+})

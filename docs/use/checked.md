@@ -523,8 +523,11 @@ discard leave the count. Work already in the project says the drop on its latest
 count the green state. Either way the row then says "Tests went from 4 to 3 (1 removed) - kept as
 the count at your word". Only a click on KOLONİ's own page does it - no agent, no answer for you,
 no night - and only while the row still says what the count is: a row a later turn's count has
-moved past is refused, "the count has changed since this row". Settings' **Forget it** drops the
-count together with the test command KOLONİ kept. Until one of these, each later turn is held to
+moved past, or one older than the count (a later turn put the test back), is refused, "the count
+has changed since this row". ☾ Away's **Take in** and **Take in all** say it too before the click
+("… - and keeps 47 as the count of tests"). **Undo turn** of the turn whose drop you kept puts the
+count back as it was before your click, with the test files - where no later run or click wrote it
+anew. Settings' **Forget it** drops the count together with the test command KOLONİ kept. Until one of these, each later turn is held to
 the old count. The agent is told to put back what was taken away, or to say in its answer that you
 asked for them to go - that sentence moves nothing; you decide on the row. Fewer tests are
 put down to something outside the

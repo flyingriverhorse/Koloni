@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.agent import IN_THE_PROJECT, TERMINAL
 from app.api.deps import get_session, require_own_origin
 from app.api.file_changes import held_by_another, revert_one
+from app.checked import proof_before
 from app.db.models import (
     Command,
     Compare,
@@ -240,6 +241,8 @@ async def _undo(
                 revert.append(change.path)
             except HTTPException as exc:
                 skip.append({"path": change.path, "why": exc.detail})
+        proof_before.green_undone(session, ids, revert, [one["path"] for one in skip])
+        session.commit()
     note = None
     if do and _latest(session, cid) != latest:
         note = "A turn started while this was done: what it does is not taken back."

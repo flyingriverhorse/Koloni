@@ -8,6 +8,7 @@ or a rise in skipped ones is said. The runner's part: `BeforeMixin`."""
 import re
 from collections import Counter
 from collections.abc import Collection, Iterable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -309,7 +310,9 @@ def _keep(session: Session, note: Message, word: dict) -> str | None:
         if counts is None or len(keys) != 1:
             return FOLDERS if len(keys) > 1 else NO_DROP
         was, ran = was_of[keys[0]], counts["passed"] + counts["failed"]
-        if row["text"] not in green_said(was, ran, counts["skipped"]):
+        # (a count written after this row - a later run put the test back, say - is never
+        # matched by its numbers alone)
+        if row["text"] not in green_said(was, ran, counts["skipped"]) or _since(was, note):
             return CHANGED
         green[keys[0]] = {
             "ran": ran,
@@ -323,6 +326,21 @@ def _keep(session: Session, note: Message, word: dict) -> str | None:
     note.blocks = {**(note.blocks or {}), "rows": rows}
     note.content = proof.checked_text(rows)
     return None
+
+
+def _since(was: dict, note: Message) -> bool:
+    """Whether the count `was` was written after the note was (its `at`; none read: after)."""
+    try:
+        at = datetime.fromisoformat(str(was.get("at")))
+    except ValueError:
+        return True
+    made = note.created_at
+    return _utc(at) > _utc(made)
+
+
+def _utc(at: datetime) -> datetime:
+    """`at` with UTC's zone where it has none (the database keeps UTC with no zone)."""
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
 def green_taken_in(session: Session, merge: Merge) -> Message | None:
@@ -360,3 +378,53 @@ def green_kept(session: Session, run_id: str) -> tuple[Message | None, str]:
         return note, ""
     why = _keep(session, note, {"by": "user", "run": run_id})
     return (note, "") if why is None else (None, why)
+
+
+def green_undone(
+    session: Session, run_ids: list[str], reverted: list[str], skipped: list[str]
+) -> None:
+    """Undo turn of turns whose drop the user kept (`taken_in` of one of `run_ids`, or of a card
+    of theirs): the count goes back to what it was before that click (`taken_in.from`) - only
+    where it is still that click's (a later run, or click, wrote it anew: left as it is), and
+    only where the undo `reverted` a test file and `skipped` none (the tests that went are back;
+    a test a command took away, on no record, comes back with nothing). Not committed."""
+    project = _project(session, run_ids[0]) if run_ids else None
+    if project is None or not any(map(proof.is_test, reverted)) or any(map(proof.is_test, skipped)):
+        return
+    merges = set(session.scalars(select(Merge.id).where(Merge.run_id.in_(run_ids))))
+    green = dict(project.tests_green or {})
+    for key, one in green.items():
+        word = one.get("taken_in") or {}
+        if word.get("run") in run_ids or word.get("merge") in merges:
+            ran, skipped = word["from"]
+            green[key] = {"ran": ran, "skipped": skipped, "at": now().isoformat(), "ids": None}
+    project.tests_green = green
+
+
+def held_count(session: Session, merge: Merge) -> int | None:
+    """The count of tests a Take in of `merge` also keeps: where its turn's "not_taken" row of it
+    is the drop's (its code "removed"), the count of the run whose drop that note says; None
+    else (taken in, it keeps nothing: `green_taken_in`)."""
+    note = _note(session, merge.run_id)
+    rows = ((note.blocks or {}).get("rows") or []) if note else []
+    if not any(
+        one["kind"] == "not_taken"
+        and one.get("merge_id") == merge.id
+        and one.get("reason") == "removed"
+        for one in rows
+    ):
+        return None
+    drop = next(
+        (
+            one
+            for one in rows
+            if one["kind"] == "tests"
+            and one["state"] == "failed"
+            and one.get("reason") == "removed"
+        ),
+        None,
+    )
+    counts = drop and next(
+        (one["counts"] for one in rows if one["command"] == drop["command"] and one["counts"]), None
+    )
+    return counts["passed"] + counts["failed"] if counts else None
