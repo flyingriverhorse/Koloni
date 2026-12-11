@@ -2,9 +2,10 @@
 KOLONİ hands the fix to the next stronger tier on the Models page (fast, balanced, strongest):
 the same role on that tier's model, for the same Fix rounds, each tier once a turn, always said.
 What is not this turn's was told apart already (flaky, failing before). The stronger model
-first says what is wrong, read-only, in a line of its own (fix-incomplete, test-wrong,
-approach-wrong), then fixes as that allows - a test-wrong only with the request's own words, else
-nothing more is changed. Failing work is never taken in (`_held_back`, said in `_not_taken_row`).
+first says what is wrong, read-only, in a line of its own (fix-incomplete or test-wrong), then
+fixes as that allows - a test-wrong only with the request's own words, else nothing more is
+changed. No model's word drops its work: it goes on from the work as it is. Failing work is
+never taken in (`_held_back`, said in `_not_taken_row`).
 The change the user asked for is kept at every level: a request that the tests be left alone
 starts no round (`LEFT_ALONE`), and a round that undoes the request is no pass (`_request_undone`).
 `StrongerMixin` does this; the module's functions read the diagnosis and which files steer the
@@ -42,8 +43,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-FIX_INCOMPLETE, TEST_WRONG, APPROACH_WRONG = "fix-incomplete", "test-wrong", "approach-wrong"
+FIX_INCOMPLETE, TEST_WRONG = "fix-incomplete", "test-wrong"
 # (possessive spaces and stars: one run of spaces was tried split between each `\s*`)
+# approach-wrong is offered no more (0.1.14) but still counted: beside another kind it is two
+# verdicts, as ever; alone it is no diagnosis - nothing acts on it.
+NOT_OFFERED = "approach-wrong"
 DIAGNOSIS = re.compile(
     r"^\s*+(?:#+\s*+|[-*]\s++)?\**+\s*+Diagnosis\W*(fix-incomplete|test-wrong|"
     r"approach-wrong)\b\W*(.*)$",
@@ -93,10 +97,6 @@ NOT_LOOKED = "Not checked for an undo of your request: {why}"
 AFTER_ANSWER = (
     "After the answer above, KOLONİ's fix ladder handed the tests to {models}: it changed {what}"
 )
-IN_PROJECT = (
-    "approach-wrong, but the work is in the project, not a copy of its own: it goes on "
-    "from the work as it is"
-)
 TEST_CHANGED = "Test changed: {why}"
 SKIPPED = "{tier} skipped: {why}"
 NONE_HANDED = "No stronger model tried: {why}"
@@ -127,10 +127,6 @@ FIX_KEPT_OUT = (
     "Not taken in: {model}'s round - the project's check failed on it before Take in; "
     "it waits in its copy, on its card"
 )
-STARTED_OVER = "Started over in a fresh copy: {why}"
-NOT_STARTED_OVER = "approach-wrong, but {why}: it goes on from the work as it is"
-BRANCH_COPY = "the work is on a branch of its own, which KOLONİ does not start over"
-NOT_COPIED = "the project could not be copied again"
 NOT_HANDED = "Not handed to {model}: {why}"
 # Until it passes, a stronger model's rounds stopped short of a pass.
 STRONGER_HALTED = "{model}'s rounds stopped: {why}"
@@ -143,8 +139,6 @@ DIAGNOSE_TASK = (
     "Diagnosis: fix-incomplete - the fix is not finished; say what is missing.\n"
     "Diagnosis: test-wrong - the test asks for what the request does not; quote the request's "
     "own words that show it, in quotation marks.\n"
-    "Diagnosis: approach-wrong - this way of doing it cannot pass; say what was tried and why "
-    "it fails, in two sentences.\n"
     "Then a line `Question: ...` - the one question you would ask the user if nothing passes.\n\n"
     "The user's request:\n{request}\n\nThe failing tests' output:\n{output}\n\n"
     "Each earlier round's failure:\n{attempts}\n\nThe work so far:\n{diff}"
@@ -160,9 +154,6 @@ HOW = {
     TEST_WRONG: "The test asks for what the request does not: change that test only as the "
     "diagnosis says, keeping what it guards - never delete it or loosen it beyond "
     "that, and say why in the request's words.",
-    APPROACH_WRONG: "The way the work went cannot pass: do it again from the start as the "
-    "request asks, another way. What was tried and why it failed is in the "
-    "diagnosis.",
 }
 TIER_NAMES = {"fast": "Fast", "balanced": "Balanced", "strongest": "Strongest"}
 # Failing work is not taken in, at any level - its copy kept, said in Checked.
@@ -255,9 +246,9 @@ def _cancelled_outside() -> bool:
 def diagnosis_of(report: str) -> tuple[str | None, str, str]:
     """The stronger model's verdict: a line `Diagnosis: <kind> - why` of its own (a heading's or
     a list item's too), never one in a fenced block, a quote (`>`) or a diff line - its kind
-    (None: none said, or two kinds said: the least power is taken), why (the rest of its line, else
-    the first line of the report's own words after it that is no question - a `>` line's words
-    too) and its question."""
+    (None: none said, approach-wrong alone, or two kinds said: the least power is taken), why (the
+    rest of its line, else the first line of the report's own words after it that is no question
+    - a `>` line's words too) and its question."""
     kinds: dict[str, str] = {}
     asked, fenced, after = "", False, ""
     for line in report.splitlines():
@@ -275,7 +266,7 @@ def diagnosis_of(report: str) -> tuple[str | None, str, str]:
             asked = asked or one.group(1).strip()
         elif kinds and not after:
             after = bare.strip()
-    if len(kinds) != 1:
+    if len(kinds) != 1 or NOT_OFFERED in kinds:
         return None, "", asked[:MOST_SAID]
     ((kind, why),) = kinds.items()
     return kind, (why or after)[:MOST_SAID], asked[:MOST_SAID]
@@ -667,8 +658,6 @@ class StrongerMixin:
             held.handed.pop()  # (it said what is wrong; it had no round)
             held.no_more = True
             return
-        if kind == APPROACH_WRONG:  # (started over: only the short note of what was tried)
-            held.attempts = [f"Tried before, and why it failed: {why}"]
         for at in range(held.most):
             if at:
                 proof.new_pass(held.passes, "stronger", why="tests fail", sent="fix", tier=tier)
@@ -685,9 +674,7 @@ class StrongerMixin:
                         how=HOW[kind],
                         request=told,
                         why=injection.noted(why, "agent"),
-                        output=self._failing_tail(held)
-                        if kind != (APPROACH_WRONG)
-                        else injection.noted("(the work starts over: none yet)", "agent"),
+                        output=self._failing_tail(held),
                         attempts=self._attempts(held),
                     ),
                 },
@@ -763,9 +750,8 @@ class StrongerMixin:
         """The stronger model's first answer: a verdict, read-only - read by its own line, never
         from what it quotes. No verdict, or two: the least power, fix-incomplete. A test-wrong
         with no quote of the request anywhere in the report (`quotes_request`): None - it holds
-        the code right, so it is never told to fix the code; the user decides. approach-wrong
-        where the work is in the project: fix-incomplete from the work as it is - it holds the
-        tests right, and a round that undoes the request is no pass (`_request_undone`)."""
+        the code right, so it is never told to fix the code; the user decides. Whatever it says,
+        its work stays where it is: no copy is dropped or made again on a model's word."""
         with self._factory() as session:
             diff, _whole, _left = proof.turn_diff(
                 session, ctx.run_id, ctx.agent_id, 12000, self._sharing(ctx)
@@ -818,35 +804,7 @@ class StrongerMixin:
             return None, why
         if kind == TEST_WRONG:
             held.rows.append(proof.row("stronger", "note", TEST_CHANGED.format(why=why)))
-        if kind == APPROACH_WRONG and not await self._redo_in_copy(ctx, held, why):
-            return FIX_INCOMPLETE, why
         return kind, why
-
-    async def _redo_in_copy(self: "AgentRunner", ctx: Ctx, held: "Proof", why: str) -> bool:
-        """Start over for an approach-wrong verdict: the copy's changes dropped - on record as
-        discarded, its folder gone (`_drop_copy`) - and a fresh copy made from the start state, the
-        project (nothing of the work went in). Said. False where it cannot be: the work in the
-        project (KOLONİ never reverts it), on a branch of its own, or not copied again."""
-        owner = self._works_in(ctx)
-        blocked = (
-            IN_PROJECT
-            if owner is None or self._copies.get(owner) is None
-            else (
-                NOT_STARTED_OVER.format(why=BRANCH_COPY)
-                if ctx.run_id in self._branch_runs
-                else None
-            )
-        )
-        if blocked is None and owner is not None:
-            self._drop_copy(owner)
-            known = self._ctxs.get(owner)
-            if known is None or await self._working_copy(known, owner) is None:
-                blocked = NOT_STARTED_OVER.format(why=NOT_COPIED)
-        if blocked is not None:
-            held.rows.append(proof.row("stronger", "note", blocked))
-            return False
-        held.rows.append(proof.row("stronger", "note", STARTED_OVER.format(why=why)))
-        return True
 
     async def _recheck(self: "AgentRunner", ctx: Ctx, held: "Proof") -> None:
         """After a stronger model's round: the tests again on the work as it now stands."""

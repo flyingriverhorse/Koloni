@@ -410,15 +410,7 @@ def test_the_money_limit_holds_on_the_providers_own_model_too(make_client, proje
 def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(
     make_client, project_dir
 ):
-    # (Then K-bilgi 7's one question of its guide, answered from a page.)
-    client, _model = make_client(
-        {
-            "Lead": [
-                text("## What it offers\n- pay(amount)"),
-                text("It takes a payment.\nSOURCE: pages/0001.md:2\nKNOWN: yes"),
-            ]
-        }
-    )
+    client, _model = make_client({"Lead": [text("## What it offers\n- pay(amount)")]})
     (project_dir / "docs").mkdir()
     (project_dir / "docs" / "api.md").write_text("pay(amount) takes a payment", encoding="utf-8")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -437,60 +429,14 @@ def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(
         {"source": "docs/api.md", "read": True, "why": None, "found": False, "code": False}
     ]
     assert state["learned"]["model"].endswith("fake-model") and state["learned"]["cost"] is None
-    assert state["learned"]["unknown"] == []
-    # K-56: what the guide's request spent is the project's, on Usage as "KOLONİ itself" - the
-    # measure's question too
+    # K-56: what the guide's request spent is the project's, on Usage as "KOLONİ itself"
     (itself,) = [
         row
         for row in client.get("/api/usage", params={"project_id": pid}).json()["by_start"]
         if row["started_by"] == "koloni"
     ]
-    assert (itself["runs"], itself["agents"], itself["input_tokens"]) == (
-        0,
-        2,
-        10,
-    )  # (a request each)
+    assert (itself["runs"], itself["agents"], itself["input_tokens"]) == (0, 1, 5), itself
     # From the app's own page only: a request the user pays for.
     assert (
         client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}).status_code == 403
     )
-
-
-def test_a_measure_another_program_kept_from_being_written_fails_the_learning_with_why(
-    make_client, project_dir, monkeypatch
-):
-    """learned.json held open by another program (an editor, a virus scan) past the write's tries:
-    the learning says so - not "Not measured yet" with no word of why. Its guide stands."""
-    from app.workspace import koloni
-
-    client, _model = make_client(
-        {"Lead": [text("## What it offers\n- pay(amount)"), text("It takes a payment.")]}
-    )
-    (project_dir / "docs").mkdir()
-    (project_dir / "docs" / "api.md").write_text("pay(amount) takes a payment", encoding="utf-8")
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    role = expert(client, project_dir, EXPERT)
-    replace = koloni._replace
-
-    def held_elsewhere(temp, target):  # (the measure's record: the one with `unknown`)
-        if target.name == knowledge.LEARNED and '"unknown"' in temp.read_text("utf-8"):
-            # (As Windows says it: the user's folders twice - never shown on the page.)
-            raise PermissionError(
-                13,
-                "Access is denied",
-                r"C:\Users\someone\proj\.koloni\x.tmp",
-                5,
-                r"C:\Users\someone\proj\.koloni\x",
-            )
-        replace(temp, target)
-
-    monkeypatch.setattr(koloni, "_replace", held_elsewhere)
-    started = client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN)
-    assert started.status_code == 202, started.text
-    state = wait_learned(client, role["id"], pid)
-    assert state["failed"] == (
-        "what it does not know was not kept: .koloni/knowledge/pay/learned.json could not be "
-        "written: Access is denied"
-    ), state
-    assert "C:" not in state["failed"] and "Users" not in state["failed"]
-    assert state["guide"] is not None and state["learned"]["unknown"] is None

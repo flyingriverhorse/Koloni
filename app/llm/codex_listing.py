@@ -2,7 +2,7 @@
 server alone (`Listed.let_through`, from `CodexSessionClient.run_session`) - at most `AT_MOST` in a
 session; every other tool of its own, and anything here not understood, still ends the session.
 
-Seen 11 Dec 2026 (gpt-6-luna, asked with no tools, scripts/probe_codex_own_tool.py: 4 of 20 asks
+Seen 11 Dec 2026 (gpt-6-luna, asked with no tools, a probe since removed: 4 of 20 asks
 stopped): each an mcpToolCall item of server "codex", arguments {}, asking every MCP server Codex
 has on - in a session KOLONİ's alone - `resources/list` / `resources/templates/list`, which KOLONİ's
 server answers empty (`model_session.LISTED_EMPTY`). Over KOLONİ's server alone such a listing reads

@@ -177,7 +177,7 @@ def test_test_wrong_without_the_requests_words_changes_nothing(
     assert "Coder 3" not in [a["name"] for a in snap["agents"]]
 
 
-def test_approach_wrong_in_the_project_goes_on_from_the_work(
+def test_an_approach_wrong_said_anyway_goes_on_from_the_work_as_fix_incomplete(
     team,
     wait_run,  # noqa: F811
     project_dir,
@@ -187,12 +187,13 @@ def test_approach_wrong_in_the_project_goes_on_from_the_work(
         wait_run,
         project_dir,
         {
-            "Coder 2": [said(s11.APPROACH_WRONG, "a cache cannot pass this")],
+            "Coder 2": [said("approach-wrong", "a cache cannot pass this")],
             "Coder 3": [step(write("a.py", "x = 2\n").tool_calls[0]), text("did it another way")],
         },
         [failing(), failing()],
     )
-    assert s11.IN_PROJECT in texts, texts
+    # (0.1.14: no longer offered, so no diagnosis line - the nearest, fix-incomplete, as said)
+    assert s11.NO_DIAGNOSIS.format(model="big-model") in texts, texts
     # (nothing passed: the failing line names every model that had rounds)
     assert s11.STILL_HANDED.format(by="fast-model and big-model") in texts, texts
 
@@ -276,9 +277,10 @@ def test_with_the_default_spawn_approval_the_hand_off_asks_nothing(
     assert "Tests passed: python check.py - 4 passed in 0.1s" in texts, (texts, snap["agents"])
 
 
-def test_approach_wrong_in_a_copy_starts_over_in_a_fresh_one(make_client, project_dir, monkeypatch):
-    # (decision 19: the copy's changes dropped, a fresh copy from the start state, only the short
-    # note of what was tried - here an Away job's copy; the tier given, as `make_client` has none)
+def test_approach_wrong_in_a_copy_never_drops_the_copy(make_client, project_dir, monkeypatch):
+    # (0.1.14: a model's word drops no copy - decision 19's start-over is gone. Said anyway, its
+    # approach-wrong is no diagnosis line: the round goes on in the same copy, on the work as it is
+    # - here an Away job's copy; the tier given, as `make_client` has none)
     from tests.test_agent_writes import edit
     from tests.test_away_scenarios import evening, go_away, looked_at, night
     from tests.test_backlog_auto import until
@@ -301,7 +303,7 @@ def test_approach_wrong_in_a_copy_starts_over_in_a_fresh_one(make_client, projec
             edit(),
             text("one done"),
             text("good morning"),
-            said(s11.APPROACH_WRONG, "printing hello was never the way"),
+            said("approach-wrong", "printing hello was never the way"),
             step(write("hello.py", "print('bye')\n", "wb").tool_calls[0]),
             text("did it another way"),
         ],
@@ -318,17 +320,19 @@ def test_approach_wrong_in_a_copy_starts_over_in_a_fresh_one(make_client, projec
     job = until(lambda: (n := night(client, pid)) and looked_at(n) and n, seconds=30)["jobs"][0]
     snap, rows = job_rows(client, job)
     texts = [r["text"] for one in rows for r in one]
-    assert s11.STARTED_OVER.format(why="printing hello was never the way") in texts, texts
+    assert s11.NO_DIAGNOSIS.format(model="big") in texts, texts
+    assert not any(one.startswith("Started over") for one in texts), texts
     assert any(one.startswith("Tests passed") for one in texts), (
         texts,
         [(c["name"], c["status"], (c.get("result") or "")[:160]) for c in snap["tool_calls"]],
     )
-    # (the first approach's edit is no change of the work any more: dropped with its copy)
-    assert [
+    # (the first approach's edit stays a change of the work: its copy was never dropped)
+    first = [
         c["status"]
         for c in snap["file_changes"]
         if c["agent_id"] == snap["agents"][0]["id"] and c["path"] == "hello.py"
-    ][:1] == ["discarded"], snap["file_changes"]
+    ]
+    assert first and "discarded" not in first, snap["file_changes"]
 
 
 def test_a_tier_over_its_limit_is_skipped_and_said(

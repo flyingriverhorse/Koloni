@@ -57,11 +57,10 @@ SECOND_BRIDGE = (
 INIT_WAIT_SECONDS = 10.0
 # MCP's two listings of resources, each answered empty: KOLONİ gives a session no MCP resources.
 # Codex's own listing tools ask them (`codex_listing.LISTINGS`); the keys are those Codex
-# hands its model (measured 11 Dec 2026, scripts/probe_codex_own_tool.py: `{"resources":[]}`,
+# hands its model (measured 11 Dec 2026 with a probe, since removed: `{"resources":[]}`,
 # `{"resourceTemplates":[]}` - with this server refusing both, -32601). `initialize` still names
 # tools alone: Codex asked without a resources capability (measured), and naming one is a change
-# its model may see. shortcut: what Codex does with this answer (not with a refusal) is not
-# measured - the probe's second arm (`--runs 20`) shows it.
+# its model may see. With this answer the probe's 20 asks were all answered (11 Dec 2026).
 LISTED_EMPTY = {"resources/list": "resources", "resources/templates/list": "resourceTemplates"}
 # How long a CLI is asked to wait for one tool: an approval can take a while.
 TOOL_WAIT_MS = str(24 * 60 * 60 * 1000)

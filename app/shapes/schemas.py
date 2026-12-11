@@ -2422,9 +2422,8 @@ class Learned(BaseModel):
     # How many of its pages or files changed since the learning before (read again,
     # gone); None: not known (its first learning, or one before this was counted).
     changed: int | None = None
-    # What its guide was asked as a click's learning ended and could not answer from
-    # its pages (`knowledge.measure`); None: not measured.
-    unknown: list[str] | None = None
+    # (A learned.json of 0.1.13 may still hold `unknown`, what its guide could not answer as a
+    # click's learning ended: neither written nor read since 0.1.14 - left out here.)
     # A repository's code (`LearnedCode`); None: not a repository.
     code: LearnedCode | None = None
 

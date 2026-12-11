@@ -260,7 +260,7 @@ export function KnowledgePage(props: Props) {
 const day = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-type Tab = 'guide' | 'pages' | 'unknown' | 'settings' | 'copy'
+type Tab = 'guide' | 'pages' | 'settings' | 'copy'
 
 /** How fresh its guide is, in a word or two: learning, not learned, old, when it was checked and what changed, or how long ago. */
 function freshOf(state: KnowledgeState, code: boolean) {
@@ -302,15 +302,13 @@ const labelsOf = (learned: KnowledgeState['learned']) =>
     .map(([label, count]) => `${count} ${label}`)
     .join(', ')
 
-/** The open card's tabs: its guide, its pages, what is not known yet (a site's), Settings, and Copy where there is a project to copy to. */
+/** The open card's tabs: its guide, its pages, Settings, and Copy where there is a project to copy to. */
 function tabsOf(state: KnowledgeState, web: boolean, otherProjects: number): [Tab, string][] {
   const learned = state.learned
   const pages = (learned?.pages.length ?? 0) + (learned?.added.length ?? 0)
-  const unknown = learned?.unknown
   return [
     ...(state.guide ? [['guide', 'Guide'] as [Tab, string]] : []),
     ...(pages > 0 ? [['pages', `Pages · ${learned?.pages.length ?? 0}`] as [Tab, string]] : []),
-    ...(web ? [['unknown', unknown ? `Not known yet · ${unknown.length}` : 'Not known yet'] as [Tab, string]] : []),
     ['settings', 'Settings'],
     ...(state.guide && web && otherProjects > 0 ? [['copy', 'Copy'] as [Tab, string]] : []),
   ]
@@ -383,7 +381,6 @@ function Card({
         Save and learn
       </button>
     )
-  const unknown = learned?.unknown
   const tabs = tabsOf(state, web, page.otherProjects.length)
   const [chosen, setTab] = useState<Tab>(state.guide ? 'guide' : 'settings')
   // A first learning done: its guide is what there is to see.
@@ -620,8 +617,6 @@ function Card({
               }
             />
           )}
-          {/* K-bilgi 7: what a clicked learning's questions of its guide answered with no page and line of its pages (a scan is not asked). */}
-          {key === 'unknown' && <NotKnown unknown={unknown ?? null} more={more} />}
           {key === 'settings' && settingsTab()}
           {key === 'copy' && (
             <CopyGuide
@@ -668,22 +663,6 @@ function CodeLines({ topic, code }: { topic: string; code: LearnedCode }) {
         </span>
       </div>
       <p className="muted knowledge-why">Code map: {code.scanned} files scanned · free</p>
-    </>
-  )
-}
-
-function NotKnown({ unknown, more }: { unknown: string[] | null; more: boolean }) {
-  if (unknown === null) return <p className="muted">Not measured yet.</p>
-  if (unknown.length === 0) return <p className="muted">It answered every question KOLONİ asked it, from its pages.</p>
-  return (
-    <>
-      <p className="muted">As its learning ended, KOLONİ found no page and line of its documents that answers these:</p>
-      <ul>
-        {unknown.map(one => (
-          <li key={one}>{one}</li>
-        ))}
-      </ul>
-      {more && <p className="muted">Learn more may cover them.</p>}
     </>
   )
 }

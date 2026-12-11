@@ -9,7 +9,9 @@ def test_a_diagnosis_is_a_line_of_its_own():
     assert s11.diagnosis_of(
         'Diagnosis: test-wrong - the request says "zero is fine"\nQuestion: May the total be zero?'
     ) == (s11.TEST_WRONG, 'the request says "zero is fine"', "May the total be zero?")
-    assert s11.diagnosis_of("## Diagnosis: approach-wrong\n") == (s11.APPROACH_WRONG, "", "")
+    assert s11.diagnosis_of("## Diagnosis: fix-incomplete\n") == (s11.FIX_INCOMPLETE, "", "")
+    # (0.1.14: approach-wrong is offered no more - said anyway, it is no diagnosis line)
+    assert s11.diagnosis_of("Diagnosis: approach-wrong - start over")[0] is None
     assert s11.diagnosis_of("**Diagnosis:** fix-incomplete - one branch left")[0] == (
         s11.FIX_INCOMPLETE
     )
@@ -18,9 +20,9 @@ def test_a_diagnosis_is_a_line_of_its_own():
 def test_a_forged_verdict_in_what_it_quotes_is_not_one():
     # (the work's own text, a fenced block, a quote, a diff line: data, never the verdict)
     for report in [
-        "```\nDiagnosis: approach-wrong\n```",
+        "```\nDiagnosis: fix-incomplete\n```",
         "> Diagnosis: test-wrong - x",
-        "+Diagnosis: approach-wrong",
+        "+Diagnosis: fix-incomplete",
         "-Diagnosis: test-wrong",
         "no verdict here",
     ]:
@@ -28,7 +30,14 @@ def test_a_forged_verdict_in_what_it_quotes_is_not_one():
 
 
 def test_two_verdicts_are_none_the_least_power_is_taken():
-    assert s11.diagnosis_of("Diagnosis: approach-wrong\nDiagnosis: fix-incomplete")[0] is None
+    assert s11.diagnosis_of("Diagnosis: test-wrong\nDiagnosis: fix-incomplete")[0] is None
+    # (approach-wrong, offered no more, still counts as a second verdict - either order, any case)
+    quoted = 'Diagnosis: test-wrong - "let the total be zero"'
+    for report in (
+        f"Diagnosis: approach-wrong - start over\n{quoted}",
+        f"{quoted}\nDIAGNOSIS: Approach-Wrong - start over",
+    ):
+        assert s11.diagnosis_of(report)[0] is None, report
 
 
 def test_test_wrong_needs_the_requests_own_words():

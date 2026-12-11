@@ -5,8 +5,6 @@ user's, from the app's own page (`require_own_origin`): what KOLONİ fetches for
 what a learning or an answer spends, is the user's to start."""
 
 import asyncio
-import logging
-from collections.abc import Awaitable
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -54,7 +52,6 @@ from app.teams.team import would_run
 from app.workspace import koloni
 from app.workspace.views import Refused
 
-log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["knowledge"])
 OWN = [Depends(require_own_origin)]
 
@@ -433,8 +430,6 @@ def start_learning(
         raise HTTPException(409, str(exc)) from None
 
     async def ask(messages: list[dict]):
-        nonlocal made
-        made += 1
         return await ask_own(
             factory, asked, client, model_id, messages, project_id, **knowledge.most_written(client)
         )
@@ -446,7 +441,7 @@ def start_learning(
             # (Priced by the model that answers: a provider's default is known only now.)
             with factory() as priced:
                 price = knowledge.price_of(priced, priced.get_one(Provider, pid), model_id)
-            record = await knowledge.learn(
+            await knowledge.learn(
                 root,
                 known,
                 ask,
@@ -456,7 +451,6 @@ def start_learning(
                 write_in=write_in,
                 tree=tree,
             )
-            await _measured(root, known, knowledge.measure(root, known, record, ask, price, made))
         except knowledge.LearnError:
             pass  # (said by `knowledge.failed`)
         except ModelUnavailable as exc:
@@ -467,24 +461,11 @@ def start_learning(
         finally:
             knowledge.end(root, known)
 
-    model_id, made = model or "", 0
+    model_id = model or ""
     task = asyncio.get_running_loop().create_task(run())
     _learnings.add(task)
     task.add_done_callback(_learnings.discard)
     return state(root, known)
-
-
-async def _measured(root: str, known: dict, measure: Awaitable) -> None:
-    """A click's learning asks its guide what it does not know yet (`measure`). Its guide stands
-    whatever comes of that, and `unknown` is written only by a measure that ran to its end. Only
-    a measure that could not be written fails the learning: else the page says "Not measured
-    yet" with no word of why."""
-    try:
-        await measure
-    except Refused as exc:
-        knowledge.fail(root, known, f"what it does not know was not kept: {exc}")
-    except Exception as exc:  # (its kind only, as a learning's)
-        log.warning("knowledge %s: not measured: %s", known["topic"], type(exc).__name__)
 
 
 def scanning(root: str, known: dict) -> KnowledgeStateOut:

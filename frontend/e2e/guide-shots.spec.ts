@@ -7,7 +7,6 @@ import {
   OWN,
   appSettings,
   closeProjectPage,
-  dropKnowledge,
   e2eProject,
   level,
   openFreshConversation,
@@ -243,46 +242,6 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.getByRole('tab', { name: /^Sources to look things up in/ }).click()
   await expect(page.getByRole('article', { name: 'MLflow' })).toBeVisible()
   await picture(page, 'knowledge')
-})
-
-// 0.1.14: what a guide could not answer as its learning ended - the scripted model ends no answer with KNOWN: yes and a
-// SOURCE line, so each heading it was asked is listed (as k-uzman-experts makes and learns the Pay expert).
-test('Knowledge: a guide’s Not known yet tab after its learning', async ({ page, request }) => {
-  test.setTimeout(60_000)
-  const docs = path.join(PROJECT_DIR, 'docs-uzman')
-  mkdirSync(docs, { recursive: true })
-  writeFileSync(path.join(docs, 'pay.md'), '# Pay\n\npay(amount) takes a payment. Amounts are in cents.\n')
-  try {
-    await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await page.getByRole('button', { name: 'New role' }).click()
-    await page.getByRole('button', { name: 'An expert', exact: true }).click()
-    await page.getByLabel('Knows').fill('Pay')
-    await page.getByLabel('Sources').fill('docs-uzman/pay.md')
-    await page.getByRole('button', { name: 'Create expert' }).click()
-    await page.getByRole('button', { name: /^Pay expert/ }).click()
-    await page.getByRole('tab', { name: 'Knowledge' }).click()
-    await page
-      .getByRole('complementary', { name: 'Role Pay expert' })
-      .getByRole('button', { name: 'on Knowledge →' })
-      .click()
-    const row = page.locator('.knowledge-card').filter({ hasText: 'Pay expert full' })
-    await row.getByRole('button', { name: /Pay/ }).click()
-    await row.getByRole('tab', { name: 'Settings' }).click()
-    await row.getByRole('button', { name: 'Learn', exact: true }).click()
-    await expect(row).toContainText('1 of 1 pages in the guide', { timeout: 15_000 })
-    await row.getByRole('tab', { name: 'Not known yet' }).click()
-    await expect(row).toContainText('KOLONİ found no page and line of its documents that answers these:', {
-      timeout: 15_000,
-    })
-    await picture(row, 'knowledge-not-known')
-  } finally {
-    for (const role of (await (await request.get('/api/roles')).json()) as { id: string; name: string }[])
-      if (role.name === 'Pay expert') await request.delete(`/api/roles/${role.id}`, { headers: OWN })
-    await dropKnowledge(request, 'Pay')
-    rmSync(docs, { recursive: true, force: true })
-    rmSync(path.join(PROJECT_DIR, '.koloni', 'knowledge', 'pay'), { recursive: true, force: true })
-  }
 })
 
 test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page }) => {
