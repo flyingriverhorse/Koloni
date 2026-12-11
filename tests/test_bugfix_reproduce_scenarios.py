@@ -6,7 +6,9 @@ row says "ready" with a step still to come."""
 
 from types import SimpleNamespace
 
+from app.agent import reproduce_step
 from app.agent.words import FIX_IN, NOT_ITS_TEST
+from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
 from tests.fakes import Script, ScriptedExecutor
@@ -41,15 +43,26 @@ def passing(id="kr"):
     return [step(write(TEST, "def test_calc(): pass\n", "wr")), cmd(RUN, id), text("It passes.")]
 
 
+def approving(client, cid, there):
+    """Each command asked approved (not Full auto), till `there` holds of the run."""
+    while True:
+        snap = until(
+            client,
+            cid,
+            lambda s: there(s) or [c for c in s["commands"] if c["status"] == "proposed"],
+        )
+        if there(snap):
+            return snap
+        for ran in [c for c in snap["commands"] if c["status"] == "proposed"]:
+            approved = client.post(
+                f"/api/commands/{ran['id']}/approve", json={"remember": False}, headers=OWN
+            )
+            assert approved.status_code == 200, approved.text
+
+
 def card_at_reproduce(client, cid):
-    """Its own command approved (not Full auto), the reproduce step's card."""
-    snap = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
-    (ran,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    approved = client.post(
-        f"/api/commands/{ran['id']}/approve", json={"remember": False}, headers=OWN
-    )
-    assert approved.status_code == 200, approved.text
-    return until(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
+    """Its own commands approved, the reproduce step's card."""
+    return approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
 
 
 def test_a_failing_test_on_record_opens_fix_it(make_client, wait_run, project_dir):
@@ -146,3 +159,75 @@ def test_a_row_with_no_step_open_tells_no_role_to_open():
     )
     said = closed(debugger, Door([], step=(frozenset({"coder"}), where)), frozenset())
     assert said is not None and "open the step's role named there now" in said
+
+
+def test_a_test_rewritten_to_pass_shows_no_bug(make_client, wait_run, project_dir):
+    # (Review of 10 Dec: red, then its own test made to pass, then green - no code changed between:
+    # no bug shown, and no fix either; its mirror, red - code - green, is the test above.)
+    debugger = [
+        step(write(TEST, "def test_calc(): 1 / 0\n", "wr")),
+        cmd(RUN, "kr"),
+        step(write(TEST, "def test_calc(): pass\n", "wr2")),
+        cmd(RUN, "kr2"),
+        text("Reproduced."),
+    ]
+    client, cid, _run_id = bugfix(make_client, project_dir, debugger, [REPRO, GREEN], "auto_edit")
+    snap = card_at_reproduce(client, cid)
+    assert NOT_ITS_TEST.format(files=TEST) in asked(snap)["question"], asked(snap)
+    assert opened(snap) == ["Debugger"], by_call(snap)
+    answer(client, asked(snap), "Stop")
+
+
+def test_fix_it_hears_the_fix_may_be_in_only_at_its_first_round(make_client, wait_run, project_dir):
+    debugger = [
+        step(write(TEST, "def test_calc(): 1 / 0\n", "wr")),
+        cmd(RUN, "kr"),
+        step(write("calc.py", "def calc(x):\n    return 0\n", "wf")),
+        cmd(RUN, "kr2"),
+        text("Reproduced and fixed."),
+    ]
+    lead = [*THIN[:2], THIN[1], text("done")]  # (Fix it again, after Ask for changes)
+    client, _model = make_client(
+        {"Lead": lead, "Debugger": debugger, "Coder": fixed(), "Coder 2": fixed()},
+        executor=ScriptedExecutor([REPRO, GREEN]),
+    )
+    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
+    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    answer(client, asked(snap), "Ask for changes: zero too")
+    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    assert opened(snap) == ["Debugger", "Coder", "Coder"], by_call(snap)
+    assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
+    assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
+    answer(client, asked(snap), "Take in")
+    wait_run(client, cid, run_id)
+
+
+def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
+    # (Two agents at the step, the one that showed no bug back first: the card still asks.)
+    from tests.test_recipe_checks_scenarios import run_of
+    from tests.test_recipe_conditions import done
+    from tests.test_recipes_scenarios import graph
+    from tests.test_recipes_scenarios import step as part
+
+    state = run_of(
+        graph(
+            [
+                part("fix", "Fix it", {"role": "Coder"}),
+                part("code", "Code review", {"role": "Reviewer"}, done_when="no_findings"),
+            ],
+            [("start", "fix"), ("fix", "code"), ("code", "end")],
+        )
+    )
+    state["here"] = [{"unshown": NOT_SHOWN}, {"unshown": None}, {}]
+    assert reproduce_step.unshown(state) == NOT_SHOWN
+    state["here"] = []
+    # (After Go on: `unchecked` and the why kept - a last review's findings add to it.)
+    state["unchecked"], state["why"] = True, NOT_SHOWN
+    done(state, "Coder")
+    recipe_run.advance(state)
+    done(state, "Reviewer", found=True)
+    recipe_run.advance(state)
+    assert (state["status"], state["why"]) == (
+        "ready",
+        f"{NOT_SHOWN}; findings are left after Code review",
+    ), state

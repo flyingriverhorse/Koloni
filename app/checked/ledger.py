@@ -850,10 +850,17 @@ def failed_tests(session: Session, agent_id: str) -> Command | None:
     return None
 
 
-def failed_runs(session: Session, agent_id: str) -> list[Command]:
-    """Every test run of an agent and the agents it opened that failed, latest first - a later
-    pass clears none: a bug shown failing stays shown once fixed (`failed_tests`: what stands)."""
-    return [one for one, _test, failed in _test_runs(session, agent_id) if failed]
+def cleared_runs(session: Session, agent_id: str) -> list[tuple[Command, Command]]:
+    """Each test run of an agent and the agents it opened that failed and that a later pass clears
+    (`_clears`, as `failed_tests` reads it), with the first such pass - red, then green."""
+    passes: list[tuple[Command, _Test]] = []  # (latest first: the last one that clears is first)
+    pairs = []
+    for one, test, failed in _test_runs(session, agent_id):
+        if not failed:
+            passes.append((one, test))
+        elif clears := [passed for passed, how in passes if _clears((passed, how), (one, test))]:
+            pairs.append((one, clears[-1]))
+    return pairs
 
 
 def _test_runs(session: Session, agent_id: str) -> Iterator[tuple[Command, _Test, bool]]:

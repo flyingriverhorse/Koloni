@@ -16,54 +16,79 @@ if TYPE_CHECKING:
 
 
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
-    """The agent of a recipe's reproduce step must leave on record a test run that failed
-    (`ledger.failed_runs`: one that really ran tests - a later pass, the fix it made too, clears
-    none) of a test file it wrote - any failing run of its own only where it wrote none. Else it
-    did not show the bug: held, and its step's card asks the user before the step after it
-    (`card`). Not where its CLI's work is not seen (`handoff.counted_on`)."""
+    """The agent of a recipe's reproduce step must leave on record a test run that failed (one that
+    really ran tests) of a test file it wrote - any failing run of its own only where it wrote none:
+    one that still stands (`ledger.failed_tests`), or one a later pass cleared
+    (`ledger.cleared_runs`) where, between the two, the step changed a file that is no test
+    (`proof.is_test`): the bug shown, then fixed. A test rewritten to pass shows none. Else it did
+    not show the bug: held, and its step's card asks before the step after it (`card`). Not where
+    its CLI's work is not seen (`handoff.counted_on`).
+    shortcut: "between" by the records' times, a tie counted in; order them by the tool calls if a
+    change at the very moment of a run is ever met."""
     if not runner._in_step(session, child, "reproduce") or not handoff.counted_on(child.model):
         return []
-    ran = ledger.failed_runs(session, child.agent_id)
-    texts = dict(
+    changes = (
         session.execute(
-            select(FileChange.path, FileChange.after_content)
+            select(FileChange.path, FileChange.after_content, FileChange.created_at)
             .where(FileChange.agent_id == child.agent_id)
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         )
         .tuples()
         .all()
     )
+    texts = {path: after for path, after, _at in changes}
     wrote = proof_before.new_tests(texts)
     tests = {path: texts[path] or "" for path in wrote}
-    # (A failing TEST of a file it wrote - not a failing command that names it.)
-    if ran and (not wrote or any(proof_before.reproduces(one.output or "", tests) for one in ran)):
+    fixed = [at for path, _after, at in changes if not proof.is_test(path)]
+
+    def shows(one) -> bool:  # (a failing TEST of a file it wrote - not a command that names it)
+        return not wrote or proof_before.reproduces(one.output or "", tests)
+
+    standing = ledger.failed_tests(session, child.agent_id)
+    if (standing is not None and shows(standing)) or any(
+        shows(red) and any(red.created_at <= at <= green.created_at for at in fixed)
+        for red, green in ledger.cleared_runs(session, child.agent_id)
+    ):
         return []
     what = NOT_ITS_TEST.format(files=", ".join(wrote)) if wrote else NOT_REPRODUCED["what"]
     runner._not_checked[child.agent_id] = f"Not checked: {what}"  # (`recipe_run.not_checked`)
     return [{**NOT_REPRODUCED, "what": what}]
 
 
-def card(team: str, state: dict, entry: dict) -> str:
-    """The question of the card its step's agent that showed no failing test leaves
-    (`entry["unshown"]`), before the step after it - Go on opens that, Ask for changes has the step
+def unshown(state: dict) -> str | None:
+    """Why an agent of its part now showed no bug (`held`, kept on its entry by
+    `recipe_run.not_checked`) - any of them, not only the last back; None: none."""
+    return next((e["unshown"] for e in state["here"] if e.get("unshown")), None)
+
+
+def card(team: str, state: dict, why: str) -> str:
+    """The question of the card a step whose agent showed no failing test leaves (`why`,
+    `unshown`), before the step after it - Go on opens that, Ask for changes has the step
     again, Stop ends the run (`AgentRunner._row_on`)."""
     graph = recipe_run.graph_of(state)
     return NOT_SHOWN_CARD.format(
         team=team,
         step=recipe_run.name_of(graph, state["at"]),
-        why=entry["unshown"].removeprefix("Not checked: "),
+        why=why.removeprefix("Not checked: "),
         next=recipe_run.name_of(graph, recipe_run.ahead(state)["at"]),
         recipe=state["recipe"],
     )
 
 
-def fixed_before(session, state: dict) -> str:
-    """What the agent of the step a reproduce step hands on to (Fix it) is told where that step's
-    agents changed more than tests: the fix may be in already (`FIX_IN`); "" elsewhere.
+def fixed_before(session, state: dict, step: str) -> str:
+    """What the agent of the Fix it step (`step`: its id "fix", which a reproduce step hands on to)
+    is told at its first round where that step's agents changed more than tests: the fix may be in
+    already (`FIX_IN`); "" elsewhere - and once the run came back to it (a loop's round, Ask for
+    changes or KOLONİ's fix round: `recipe_run.back_to`), where the fix is its own.
     shortcut: by the change records of the step's agents themselves - a helper's, or a CLI's change
     found in its copy with no maker known, is on none; widen it if a fix there is missed."""
     graph = recipe_run.graph_of(state)
-    if not any(step.id == "reproduce" for step in graph.steps):
+    if (
+        step != "fix"
+        or state.get("asked")
+        or state["rounds"].get(state["at"])
+        or not any(one.id == "reproduce" for one in graph.steps)
+    ):
         return ""
     part = recipe_run.part_of(graph, "reproduce")
     agents = [

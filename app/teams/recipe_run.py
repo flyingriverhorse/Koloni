@@ -1128,12 +1128,14 @@ def advance(state: dict) -> str:
         if stop
         else f"findings are left after {name_of(graph, at)}"
     )
+    # (A why the user said Go on past - no bug shown, `not_checked` - is not lost to it.)
+    kept_why = "; ".join(filter(None, [state.get("unchecked") and state.get("why"), left_why]))
     if found and end is None and not fixes:
         # No round left (or no loop) with findings left - the work does not go on.
         state["status"] = READY
-        state["why"] = left_why
+        state["why"] = kept_why
         return (
-            f"The recipe stops here: {state['why']}. The user is asked what to do with "
+            f"The recipe stops here: {left_why}. The user is asked what to do with "
             "the work (Ready for you)."
         )
     state["done"] += [at, *passed]
@@ -1198,7 +1200,7 @@ def advance(state: dict) -> str:
     if ready and found:
         # (a last review's findings with no round left are said as above - its card names
         # them and offers Fix the findings.)
-        state["why"] = left_why
+        state["why"] = kept_why
     return (
         "The recipe is at its end: the user is asked to take the work in."
         if ready

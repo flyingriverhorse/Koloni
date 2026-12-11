@@ -6889,7 +6889,7 @@ class AgentRunner(
                 step = recipe_run.fills(state, role.name) if state else None
                 if step == "reproduce":
                     return "\n\n" + REPRODUCE_FIRST
-                if state and step and (fixed := reproduce_step.fixed_before(session, state)):
+                if state and step and (fixed := reproduce_step.fixed_before(session, state, step)):
                     return "\n\n" + fixed
                 if (
                     state
@@ -7439,12 +7439,13 @@ class AgentRunner(
                 else "The step goes on once its other agents are done."
             )
         elif state.get("approved") != state["at"] and (
-            entry.get("unshown") or any(s.ask_me for s in recipe_run.steps_of(graph, state["at"]))
+            (unshown := reproduce_step.unshown(state))
+            or any(s.ask_me for s in recipe_run.steps_of(graph, state["at"]))
         ):
             # (With the part's agents: their files are what the card's yes is bound to.)
             ask = (
-                reproduce_step.card(team.name, state, entry)
-                if entry.get("unshown")
+                reproduce_step.card(team.name, state, unshown)
+                if unshown
                 else f"{team.name}: {recipe_run.name_of(graph, state['at'])} is done. Go on "
                 f"with the {state['recipe']} recipe?",
                 ASK_ME,
@@ -7679,8 +7680,8 @@ class AgentRunner(
             entry["ok"], entry["found"], entry["unchecked"] = True, False, True
         elif entry["ok"] is not False and word == "Go on":
             state["approved"] = state["at"]
-            if entry.get("unshown"):  # (no bug shown: its work is not taken in unasked)
-                state["unchecked"], state["why"] = True, entry["unshown"]
+            if unshown := reproduce_step.unshown(state):  # (no bug shown: not taken in unasked)
+                state["unchecked"], state["why"] = True, unshown
         elif entry["ok"] is not False and options == ASK_ME:
             # (A reasoned "no" is no question asked again: it is Ask for changes.)
             state["here"] = []
