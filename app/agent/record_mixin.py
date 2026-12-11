@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, func, literal_column, or_, select, true
 
 from app import git
-from app.agent import asks_open
+from app.agent import asks_open, reproduce_step
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
 from app.agent.words import UNFINISHED
@@ -86,6 +86,8 @@ class RecordMixin:
                 setattr(call, key, value)
             session.commit()
             run_id, payload = call.run_id, tool_call_out(call)
+        if fields.get("status") in ("succeeded", "failed"):  # (a reproduce step's red: its tests)
+            reproduce_step.ran(self, call_id)
         self.bus.emit(cid, run_id, "tool_call.updated", payload)
 
     def _interrupt_open_calls(

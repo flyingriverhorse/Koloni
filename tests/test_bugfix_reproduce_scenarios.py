@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import reproduce_step
-from app.agent.words import FIX_IN, NOT_ITS_TEST, NOT_REPRODUCED
+from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED
 from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
@@ -37,7 +37,7 @@ from tests.test_spawn import step
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
 RUN = f"{PYTEST} {TEST}"
-NOT_SHOWN = f"Not checked: {NOT_ITS_TEST.format(files=TEST)}"
+NOT_SHOWN = f"Not checked: {NOT_REPRODUCED['what']}"
 ALL_DONE = [("reproduce", "done", 0), ("fix", "done", 0), ("end", "done", 0)]
 
 
@@ -118,7 +118,7 @@ def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait
     card = asked(snap)
     assert card["options"] == ["Go on", "Ask for changes", "Stop"], card
     assert card["question"] == (
-        f"Backend / API: Reproduce it with a failing test is done - {NOT_ITS_TEST.format(files=TEST)}"
+        f"Backend / API: Reproduce it with a failing test is done - {NOT_REPRODUCED['what']}"
         ". Go on to Fix it with the Bugfix recipe?"
     )
     state = row(snap)
@@ -186,6 +186,12 @@ SED = cmd(f"sed -i s/1/0/ {TEST}", "ks")
 SHELL_GUT = Script(["\n"], exit_code=0, writes={TEST: "def test_calc(): pass\n"})
 OLDER = "def test_calc(): assert True\n"
 OLDER_W = step(write(TEST, OLDER, "wo0"))
+EXISTING = "tests/test_existing.py"
+EXISTING_RED, EXISTING_GREEN = cmd(f"{PYTEST} {EXISTING}", "ke"), cmd(f"{PYTEST} {EXISTING}", "kf")
+EXISTING_SED = cmd(f"sed -i s/assert 0/pass/ {EXISTING}", "kx")
+EXISTING_FAILS = Script(
+    ["FAILED tests/test_existing.py::test_e - assert 0\n1 failed\n"], exit_code=1
+)
 CASES = {
     "gutted": ([RED_W, RED_RUN, GUT, GREEN_RUN], "held"),
     "gutted beside a comment": ([RED_W, RED_RUN, GUT, COMMENT, GREEN_RUN], "held"),
@@ -202,12 +208,60 @@ CASES = {
         [OLDER_W, RED_W, RED_RUN, cmd(f"git checkout -- {TEST}", "ko"), GREEN_RUN],
         "held",
     ),
+    # (One rule, whoever wrote the file and whatever printed the run: 11 Dec, fourth review.)
+    "a test made through the shell, then gutted there": (
+        [cmd(f"cat > {TEST}", "kc"), RED_RUN, SED, GREEN_RUN],
+        "held",
+    ),
+    "an existing test red, gutted through the shell, then green": (
+        [EXISTING_RED, EXISTING_SED, EXISTING_GREEN],
+        "held",
+    ),
+    "an existing test red, gutted through the shell, no green": (
+        [EXISTING_RED, EXISTING_SED],
+        "held",
+    ),
+    "an existing test red, the code fixed": ([EXISTING_RED, CALC, EXISTING_GREEN], "in"),
+    "a new test file after the red run": ([RED_W, RED_RUN, OTHER, GREEN_RUN], "held"),
+    "its test untouched, no green": ([RED_W, RED_RUN], "in"),
+    "a runner whose failures are not named, the code fixed": (
+        [
+            RED_W,
+            cmd(f"python -m unittest {TEST}", "ku"),
+            CALC,
+            cmd(f"python -m unittest {TEST}", "kv"),
+        ],
+        "in",
+    ),
+    "a run that ran no test": ([RED_W, RED_RUN], "none ran"),
 }
 RUNS = {
     "gutted, no green": [REPRO],
     "gutted through the shell, then green": [REPRO, SHELL_GUT, GREEN],
     "gutted through the shell, no green": [REPRO, SHELL_GUT],
     "an older test restored through git": [REPRO, Script(["\n"], writes={TEST: OLDER}), GREEN],
+    "a test made through the shell, then gutted there": [
+        Script(["\n"], writes={TEST: "def test_calc(): 1 / 0\n"}),
+        REPRO,
+        SHELL_GUT,
+        GREEN,
+    ],
+    "an existing test red, gutted through the shell, then green": [
+        EXISTING_FAILS,
+        Script(["\n"], writes={EXISTING: "def test_e(): pass\n"}),
+        GREEN,
+    ],
+    "an existing test red, gutted through the shell, no green": [
+        EXISTING_FAILS,
+        Script(["\n"], writes={EXISTING: "def test_e(): pass\n"}),
+    ],
+    "an existing test red, the code fixed": [EXISTING_FAILS, GREEN],
+    "its test untouched, no green": [REPRO],
+    "a runner whose failures are not named, the code fixed": [
+        Script(["F\n----\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n"], exit_code=1),
+        Script(["----\nRan 1 test in 0.001s\n\nOK\n"]),
+    ],
+    "a run that ran no test": [Script(["\nno tests ran in 0.01s\n"], exit_code=5)],
 }
 
 
@@ -217,6 +271,8 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
 ):
     debugger, want = CASES[case]
     runs = RUNS.get(case, [REPRO, GREEN])
+    (project_dir / "tests").mkdir(exist_ok=True)
+    (project_dir / EXISTING).write_text("def test_e(): assert 0\n")  # (the project's own)
     client, cid, run_id = bugfix(
         make_client, project_dir, [*debugger, text("done")], runs, "auto_edit"
     )
@@ -225,8 +281,9 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
         cid,
         lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
     )
-    if want == "held":
-        assert NOT_ITS_TEST.split("(")[0] + f"({TEST}" in asked(snap)["question"], asked(snap)
+    if want != "in":
+        said = TESTS_CHANGED.split("(")[0] if want == "held" else NOT_REPRODUCED["what"]
+        assert said in asked(snap)["question"], asked(snap)
         assert opened(snap) == ["Debugger"], by_call(snap)
         answer(client, asked(snap), "Stop")
     else:
@@ -322,39 +379,3 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
         "ready",
         f"{NOT_SHOWN}; findings are left after Code review",
     ), state
-
-
-EXISTING = "tests/test_existing.py"
-
-
-@pytest.mark.parametrize(
-    ("output", "want"),
-    [
-        (["FAILED tests/test_existing.py::test_e - assert 0\n1 failed\n"], "in"),
-        # (No test ran - its file did not even load: no bug shown, as of a test it wrote.)
-        (
-            ["ERROR collecting tests/test_existing.py\nE   ImportError: x\n1 error in 0.1s\n"],
-            "held",
-        ),
-    ],
-)
-def test_with_no_test_of_its_own_a_red_shows_the_bug_only_where_a_test_failed(
-    output, want, make_client, wait_run, project_dir
-):
-    (project_dir / "tests").mkdir(exist_ok=True)
-    (project_dir / EXISTING).write_text("def test_e(): pass\n")
-    debugger = [cmd(f"{PYTEST} {EXISTING}", "kr"), text("done")]
-    red = Script(output, exit_code=2 if want == "held" else 1)
-    client, cid, run_id = bugfix(make_client, project_dir, debugger, [red], "auto_edit")
-    snap = approving(
-        client,
-        cid,
-        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
-    )
-    if want == "held":
-        assert NOT_REPRODUCED["what"] in asked(snap)["question"], asked(snap)
-        answer(client, asked(snap), "Stop")
-    else:
-        assert opened(snap) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
-        answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)

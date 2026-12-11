@@ -4,85 +4,91 @@ shortcut: keyed by the ready recipes' step ids, as `AgentRunner._step_says` is."
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import select
 
-from app.agent.words import FIX_IN, NOT_ITS_TEST, NOT_REPRODUCED, NOT_SHOWN_CARD
-from app.checked import ledger, proof, proof_before
-from app.db.models import FileChange, ToolCall
+from app.agent.words import FIX_IN, NONE_KEPT, NOT_REPRODUCED, NOT_SHOWN_CARD, TESTS_CHANGED
+from app.checked import ledger, proof
+from app.db.models import Command, FileChange
 from app.teams import handoff, recipe_run
-from app.workspace import WorkspaceError
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, Ctx
+    from app.workspace.copies import Copy
+
+
+def tests_of(copy: "Copy") -> dict[str, str]:
+    """The copy's test files (`proof.is_test`, by name) that differ from the project - changed, new
+    or deleted (`Copy.changes`) - each with the sha256 of its bytes ("" where it is deleted).
+    shortcut: `Copy.changes` reads every file of the copy, as Ready for you does - here at a
+    reproduce step's failing test run and at its end, on the event loop; hand it to a thread if a
+    big copy is felt there."""
+    return {
+        path: "" if kind == "deleted" else copy.sides(path)[1] or ""
+        for path, kind, _state in copy.changes()
+        if proof.is_test(path)
+    }
+
+
+def ran(runner: "AgentRunner", call_id: str) -> None:
+    """A tool call ended (`RecordMixin._set_call`): where it ran a test run that failed
+    (`ledger.failed_runs`: one that ran tests) for an agent at a reproduce step, the copy's test
+    files then (`tests_of`) are kept on the row by the command's id (`state["reds"]`) - what
+    `held` holds that run to."""
+    with runner._factory() as session:
+        command, agent = session.execute(
+            select(Command.id, Command.agent_id).where(Command.tool_call_id == call_id)
+        ).first() or (None, None)
+        ctx = runner._ctxs.get(agent or "")
+        if ctx is None or (copy := runner._copies.get(runner._works_in(ctx) or "")) is None:
+            return
+        if not runner._in_step(session, ctx, "reproduce") or command not in {
+            one.id for one in ledger.failed_runs(session, ctx.agent_id)
+        }:
+            return
+    then = tests_of(copy)
+
+    def keep(_row, _team, _lead, state: dict) -> bool:
+        if not any(e["step"] == "reproduce" for e in state["here"]):
+            return False
+        state.setdefault("reds", {})[command] = then
+        return True
+
+    runner._change_rows(ctx.cid, ctx.run_id, keep)
 
 
 def held(runner: "AgentRunner", session, child: "Ctx") -> list[dict]:
-    """The agent of a recipe's reproduce step must leave on record a test run that failed (one that
-    really ran tests: `ledger.failed_runs`, a later pass of the fix clearing none) naming a failing
-    test of a test file it wrote, where that file in its copy now is the text its write recorded
-    before the run - any failing run of its own that names a failing test (`ledger.failing_named`)
-    only where it wrote none. A test changed after its red run - by a write or through the shell,
-    to pass or to an older text, or gone - shows no bug; nor does a run in which no test failed by
-    name (a file that did not load). Else it did not show the bug: held, and its step's card asks
-    before the step after it (`card`). Not where its CLI's work is not seen (`handoff.counted_on`).
-    shortcut: a runner whose failing tests `ledger.failing_named` does not read (unittest, mocha)
-    never shows one, as in `proof_before.reproduces`."""
+    """The agent of a recipe's reproduce step must leave on record a test run of its own that
+    failed (`ledger.failed_runs`: one that ran tests - where its runner said none ran, none) with
+    the copy's test files now exactly as they were when that run ended (`tests_of`, kept by `ran`).
+    Else it did not show the bug - a test changed, added or removed since, by whatever hand: held,
+    its card naming them, and asking before the step after it (`card`). A failing run with no such
+    record (one before 0.1.13) is none. Not where its CLI's work is not seen
+    (`handoff.counted_on`)."""
     if not runner._in_step(session, child, "reproduce") or not handoff.counted_on(child.model):
         return []
-    changes = (
-        session.execute(
-            select(
-                FileChange.path,
-                FileChange.after_content,
-                FileChange.created_at,
-                literal_column("tool_calls.rowid"),
-            )
-            .outerjoin(ToolCall, ToolCall.id == FileChange.tool_call_id)
-            .where(FileChange.agent_id == child.agent_id)
-            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-        )
-        .tuples()
-        .all()
-    )
-    wrote = proof_before.new_tests({path: None for path, _after, _at, _call in changes})
     reds = ledger.failed_runs(session, child.agent_id)
-    calls = dict(
-        session.execute(
-            select(ToolCall.id, literal_column("tool_calls.rowid")).where(
-                ToolCall.id.in_([red.tool_call_id for red in reds if red.tool_call_id])
+    kept = {
+        command: then
+        for row, _team, _lead in runner._rows(session, child.cid)
+        if (state := runner._live_state(row, child.run_id))
+        for command, then in state.get("reds", {}).items()
+    }
+    then = next((kept[red.id] for red in reds if red.id in kept), None)  # (its latest)
+    copy = runner._copies.get(runner._works_in(child) or "")
+    now = tests_of(copy) if then is not None and copy is not None else None
+    if now is not None and any(kept.get(red.id) == now for red in reds):
+        return []
+    what = (
+        NOT_REPRODUCED["what"]
+        if not reds
+        else NONE_KEPT
+        if then is None or now is None
+        else TESTS_CHANGED.format(
+            files=", ".join(
+                sorted(p for p in then.keys() | now.keys() if then.get(p) != now.get(p))
             )
         )
-        .tuples()
-        .all()
     )
-    ws = runner._ws(child)
-
-    def now(path: str) -> str | None:  # (gone, or unreadable: not what was recorded)
-        try:
-            return ws.read_text_or_none(path)
-        except WorkspaceError:
-            return None
-
-    def then(red) -> dict[str, str]:
-        """Each test file it wrote as its write recorded it before `red` ran - by the order of
-        the tool calls; with none to order by, by the time, a tie counted as after."""
-        at = calls.get(red.tool_call_id or "")
-        return {
-            path: after or ""
-            for path, after, when, call in changes
-            if path in wrote and (call < at if call and at else when < red.created_at)
-        }
-
-    def shows(red) -> bool:
-        if not wrote:
-            return bool(ledger.failing_named(ledger.tail(red.output or "")))
-        texts = then(red)
-        named = [p for p in texts if proof_before.reproduces(red.output or "", {p: texts[p]})]
-        return bool(named) and all(now(path) == texts[path] for path in named)
-
-    if any(shows(red) for red in reds):
-        return []
-    what = NOT_ITS_TEST.format(files=", ".join(wrote)) if wrote else NOT_REPRODUCED["what"]
     runner._not_checked[child.agent_id] = f"Not checked: {what}"  # (`recipe_run.not_checked`)
     return [{**NOT_REPRODUCED, "what": what}]
 

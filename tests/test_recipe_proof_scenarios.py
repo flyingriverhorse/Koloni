@@ -552,9 +552,13 @@ def test_a_reproduce_step_that_shows_no_failing_test_is_held(make_client, wait_r
     assert row(snap)["status"] == "running", row(snap)
 
 
-def test_a_reproduce_step_must_fail_the_test_it_wrote(make_client, wait_run, project_dir):
-    # (It wrote tests/test_repro.py, and only another test failed in its run: not its bug shown.)
-    from app.agent.words import NOT_ITS_TEST
+def test_a_reproduce_steps_red_counts_by_its_test_files_not_by_the_test_named(
+    make_client, wait_run, project_dir
+):
+    # (It wrote tests/test_repro.py, and another test failed in its run - before 11 Dec held as
+    # "none of the tests it wrote failed"; one rule since: its test files as they were then count,
+    # whatever the run named - the ready Bugfix's Checks review reads the diff.)
+    from app.agent.words import NOT_REPRODUCED
 
     other = Script(["FAILED tests/test_other.py::test_q - x\n1 failed\n"], exit_code=1)
     shown = scripts(ran_tests())
@@ -565,25 +569,23 @@ def test_a_reproduce_step_must_fail_the_test_it_wrote(make_client, wait_run, pro
     ]
     client, _model = make_client(shown, executor=ScriptedExecutor([other, PASSED]))
     cid, _run_id = bugfix_run(client, project_dir)
-    # (k-sira-016: its failing run stands for the project's tests - KOLONİ's checks send the work
-    # back before any Ready for you; the step's finding is on record as it ends)
-    snap = until(
-        client, cid, lambda s: any(a["name"] == "Debugger" and a["findings"] for a in s["agents"])
-    )
+    snap = until(client, cid, lambda s: "Coder" in opened(s))
     held = agent(snap, "Debugger")["findings"] or []
-    assert NOT_ITS_TEST.format(files="tests/test_repro.py") in [f["what"] for f in held], held
+    shown_not = NOT_REPRODUCED["what"].split(":")[0]
+    assert not any(f["what"].startswith(shown_not) for f in held), held
 
 
 def test_a_reproduce_step_whose_test_does_not_even_load_is_held(make_client, wait_run, project_dir):
-    # (Review of S7: its run named its file and failed - on a syntax error, collecting: no test
-    # of it failed, no bug shown.)
-    from app.agent.words import NOT_ITS_TEST
+    # (Review of S7: its run failed on a syntax error, collecting - where its runner says no test
+    # ran (`ledger._ran_none`), no bug shown. shortcut: pytest's bare "1 error in 0.1s" is read as
+    # a failure, and counts.)
+    from app.agent.words import NOT_REPRODUCED
 
     broken = Script(
         [
             "ERROR collecting tests/test_repro.py\nE   SyntaxError: invalid syntax\n"
             "ERROR tests/test_repro.py\n!!! Interrupted: 1 error during collection !!!\n"
-            "=== 1 error in 0.1s ===\n"
+            "=== no tests ran, 1 error in 0.1s ===\n"
         ],
         exit_code=2,
     )
@@ -597,11 +599,11 @@ def test_a_reproduce_step_whose_test_does_not_even_load_is_held(make_client, wai
     cid, _run_id = bugfix_run(client, project_dir)
     snap = until(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
     held = agent(snap, "Debugger")["findings"] or []
-    assert NOT_ITS_TEST.format(files="tests/test_repro.py") in [f["what"] for f in held], held
+    assert NOT_REPRODUCED["what"] in [f["what"] for f in held], held
 
 
 def test_a_reproduce_step_whose_own_test_failed_is_not_held(make_client, wait_run, project_dir):
-    from app.agent.words import NOT_ITS_TEST, NOT_REPRODUCED
+    from app.agent.words import NOT_REPRODUCED
 
     mine = Script(
         ["FAILED tests/test_repro.py::test_calc - ZeroDivisionError\n1 failed\n"], exit_code=1
@@ -616,9 +618,7 @@ def test_a_reproduce_step_whose_own_test_failed_is_not_held(make_client, wait_ru
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
     held = [f["what"] for f in agent(snap, "Debugger")["findings"] or []]
-    assert NOT_REPRODUCED["what"] not in held and not any(
-        one.startswith(NOT_ITS_TEST.split("(")[0]) for one in held
-    ), held
+    assert not any(one.startswith(NOT_REPRODUCED["what"].split(":")[0]) for one in held), held
 
 
 def test_fix_it_on_work_not_taken_in_goes_on_in_its_kept_copy(make_client, wait_run, project_dir):
