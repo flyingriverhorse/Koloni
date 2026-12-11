@@ -173,10 +173,12 @@ async def read_preferences(session: Session = Depends(get_session)):
 async def set_preferences(body: PreferencesIn, session: Session = Depends(get_session)):
     """Set them; an empty text clears them. shortcut: no project's page is told (they are
     nobody's project's), the page reads the memory again itself after the save."""
+    before = kept.preferences(session)
     try:
         text = kept.change_preferences(session, body.text)
     except kept.Refused as exc:
         raise HTTPException(exc.status, str(exc)) from None
+    preference_words.typed(session, before, text)  # (a marked line typed back: theirs)
     session.commit()
     return {"text": text}
 
@@ -196,6 +198,7 @@ async def add_to_preferences(
     def add():
         kept.add_preference(session, record)
         record.noted_by = {**(record.noted_by or {}), "kept_in": "all"}
+        preference_words.unmark(session, record.text)  # (the user's click confirms it)
         session.commit()
         return record
 

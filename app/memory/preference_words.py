@@ -82,6 +82,9 @@ def _split(text: str) -> list[tuple[str, bool]]:
             above = ""
             continue
         item = judge.LIST_MARK.sub("", line.strip())
+        if "``" in item or item.count("`") % 2:  # (a span that does not close: code, not prose)
+            above = line.rstrip()
+            continue
         goes_on = bool(above) and item == line.strip() and _clean(above)[-1:] not in ".!?:"
         masked = TICKED.sub(lambda span: "`" + "x" * (len(span[0]) - 2) + "`", item)
         ends = [0, *(at for gap in judge.SENTENCE.finditer(masked) for at in gap.span())]
@@ -164,7 +167,9 @@ def adds_alone(message: str, sentence: str) -> str | None:
     (`judge.MENTIONS`: those are the user's word each time), and no command or code (`CODE`)."""
     if why := not_own(message, sentence):
         return why
-    said = judge._plain(sentence)
+    # (shown as it reads: no hidden mark, full-width letters as their own. shortcut: a true
+    # homoglyph - a Cyrillic "р" - is not read as a push word; accepted, a card at Ask me first)
+    said = judge._plain(unicodedata.normalize("NFKC", _clean(sentence)))
     if any(one.search(said) for one in judge.MENTIONS.values()):
         return NAMES_GIT
     return CODE if "`" in sentence else None
@@ -244,7 +249,11 @@ def _marks(session: Session) -> set[str]:
 
 
 def mark(session: Session, line: str) -> None:
-    """Mark `line` of Your preferences as added by itself (not committed)."""
+    """Mark `line` of Your preferences as added by itself - before it is written, in the same
+    commit: never a moment where it stands unmarked (not committed)."""
+    if session.get(UserPreferences, 1) is None:
+        kept.change_preferences(session, "")  # (the one row, made as a first save makes it)
+        session.flush()
     row = session.get_one(UserPreferences, 1)
     row.unconfirmed = sorted({*(row.unconfirmed or []), kept.text_key(line)})
 
@@ -258,6 +267,15 @@ def unmark(session: Session, line: str) -> bool:
         return False
     row.unconfirmed = [one for one in row.unconfirmed or [] if one != key] or None
     return True
+
+
+def typed(session: Session, before: str | None, after: str | None) -> None:
+    """The user's own save of the box: a marked line their edit put in (not there before) is
+    theirs now - typed back by hand after a delete. One left as it was stays marked."""
+    held = {kept.text_key(one) for one in (before or "").splitlines()}
+    for line in (after or "").splitlines():
+        if kept.text_key(line) not in held:
+            unmark(session, line)
 
 
 def unconfirmed(session: Session) -> list[str]:

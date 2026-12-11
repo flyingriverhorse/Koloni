@@ -540,9 +540,10 @@ def _preference_told(session, ctx: Ctx, record: Memory, did: str, said: str) -> 
     if did == "asked":
         return None
     if did == "added":
+        # (added by itself, until Keep as mine: marked first, so one commit writes both)
+        preference_words.mark(session, record.text)
         kept.add_preference(session, record)
         record.noted_by = {**(record.noted_by or {}), "kept_in": "all"}
-        preference_words.mark(session, record.text)  # (added by itself: until Keep as mine)
     else:
         kept._retire(record, "rejected", "agent", "rejected")
     said_as = preference_words.ADDED if did == "added" else preference_words.NOT_KEPT
