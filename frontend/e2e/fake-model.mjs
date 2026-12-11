@@ -869,6 +869,9 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   if (last.role === 'user') {
+    // suggest_preference's scope (11 Dec 2026): a wish heard for this project - its card, This project / Every project.
+    const wish = /from now on, (tests live under tests\/unit|answers stay short)/i.exec(last.content)
+    if (wish) return toolCall('c1211', 'suggest_preference', { quote: wish[1], standing: true, scope: 'project' })
     // Slice 49: a plan turn (told so in its instructions) answers with a plan; the work turn
     // of an approved one says it went by it.
     if (String(messages[0].content).includes('This turn is for a plan only'))
@@ -1235,6 +1238,12 @@ function nextStep(all, tools = [], model = '') {
     return say('Wrote three files.')
   if (/write the reviewed change, k-rehber/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote the change.')
+  if (
+    /from now on, (tests live under|answers stay short)/i.test(
+      String(messages.findLast(m => m.role === 'user')?.content),
+    )
+  )
+    return say(result.startsWith('Suggested') ? 'It waits for you on a card.' : `Not kept: ${result}`)
   if (/write the checked file, k-kanit/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.startsWith('applied') ? 'Wrote kanit.py.' : `kanit.py was not written: ${result}`)
   }
