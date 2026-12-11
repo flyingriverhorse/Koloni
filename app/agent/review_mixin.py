@@ -68,8 +68,8 @@ REVIEW_ASK = (
     "change nothing. With run_command you may run only a command that only reads, or the "
     "project's approved test command exactly as set (as its test run below names it). Report "
     "concrete problems with file and line. End with a line `Verdict: "
-    "MERGE` (it may stand as it is) or `Verdict: HOLD` (it must change first), then your "
-    "findings. "
+    "MERGE` (it may stand as it is) or `Verdict: HOLD` (it must change first), alone on its "
+    "line, then your findings. "
     + FINDINGS_PROMPT.format(roles=FIXER)
     + " "
     + BEFORE_THE_WORK
@@ -106,8 +106,8 @@ READER_ASK = (
     "user asked for. Below are the user's request and the change as a diff. Say what the request "
     "asks for that the documents leave out or contradict - and, where it asks for sources, "
     "whether they are there. Read the files you need; change nothing. End with a line `Verdict: "
-    "MERGE` (they cover the request) or `Verdict: HOLD` (they must change first), then your "
-    "findings. "
+    "MERGE` (they cover the request) or `Verdict: HOLD` (they must change first), alone on its "
+    "line, then your findings. "
     + FINDINGS_PROMPT.format(roles=FIXER)
     + " "
     + BEFORE_THE_WORK
@@ -164,53 +164,17 @@ CAPPED = "Still on hold after {most} fix rounds: you decide (Fix it)"
 # a limit).
 HELD_STOPPED = "Still on hold after round {n}: {why} - you decide (Fix it)"
 FINDING = "{mark}: {what}"
-# A verdict's line ("Verdict: HOLD", "### Verdict - HOLD", "- Verdict — MERGE", "Verdict: **HOLD**";
-# numbered, "1. Verdict: HOLD", and up to two words before it, "Final verdict:",
-# "My verdict:"); what it says is read from the rest of it (`_verdict_said`).
-# (possessive spaces and stars: one run of spaces was tried split between each `\s*`)
+# A verdict line, its stars taken off first (`verdict_of`): "Verdict: MERGE", "## Verdict - HOLD",
+# "1. Verdict — merge." - and nothing more on it. (possessive: no run of spaces tried every way)
 VERDICT = re.compile(
-    r"^\s*+(?:#+\s*+|[-*]\s++)?(?:\d{1,3}[.)]\s++)?\**+\s*+(?:[A-Za-z]+\s+){0,2}"
-    r"Verdict\b(?P<rest>.*)$",
-    re.IGNORECASE,
+    r"[#\s-]*+(?:\d{1,3}[.)])?\s*+verdict\s*+[:—–-]\s*+(merge|hold)\.?\s*+", re.IGNORECASE
 )
-# A verdict's words: the first of MERGE and what holds - HOLD, a change asked
-# for, a rejection, a block - decides; a hold word negated ("I'd not block", "no need to reject")
-# is none, a MERGE negated ("do not MERGE") or said not to be ("MERGE is not possible") holds.
-# ("NEEDS CHANGES" and "FAIL" hold too; "APPROVE" and "LGTM" merge - `_MERGES`.)
-_KEYWORD = re.compile(
-    r"\b(MERGE|APPROVE[DS]?|LGTM|HOLD|REQUEST(?:ED|ING)?\s+CHANGES"
-    r"|NEEDS?\s+CHANGES|CHANGES\s+NEEDED|FAIL(?:ED|S)?|REJECT(?:ED)?"
-    r"|BLOCK(?:ED)?)\b",
-    re.IGNORECASE,
+# No verdict line and no blocking finding: a hold the user decides - nothing named to fix.
+NO_VERDICT = (
+    "Review gave no verdict line ({role}, {sign}): not counted as a pass - you decide (Fix it)"
 )
-_MERGES = frozenset({"MERGE", "APPROVE", "APPROVED", "APPROVES", "LGTM"})
-_NEGATION = re.compile(r"^(?:not|no|never|cannot|unable)$|n't$", re.IGNORECASE)
-# (The spaces after MERGE taken once, `\s*+`: each `\s*` X? `\s*` below split a run of them every
-# way - 1.6 s for 8 000 spaces.)
-_MERGE_NOT = re.compile(
-    r"\s*+(?:"
-    r"\s*(?:is|was|should|would|will)?\s*(?:not|never)\b|\s*isn't\b"
-    r"|\s*\?\s*(?:no|not|never)\b"  # ("MERGE? No - HOLD")
-    # ("MERGE - no, HOLD"; "MERGE is unsafe"; a MERGE on a condition
-    # - "MERGE once the SQL injection is fixed", "MERGE only after the fix")
-    r"|\s*[-–—:]+\s*no\s*[,.;!-]"
-    r"|\s*(?:is|would\s+be|seems)\s+(?:unsafe|premature|risky|blocked"
-    r"|wrong|a\s+mistake)\b"
-    # ("MERGE blocked by the failing test", "MERGE ✗"; "MERGE - blocked",
-    # "MERGE (blocked)", "MERGE: blocked until the fix", "MERGE; blocked", "MERGE [blocked]",
-    # "MERGE / blocked" - not "MERGE - not blocked")
-    r"|\s*blocked\b|\s*[-–—:;(\[/]+\s*blocked\b|\s*[✗✘❌]"
-    r"|\s*[,–—-]?\s*(?:only\s+)?(?:once|if|when|after|pending|provided|unless"
-    r"|until|as\s+soon\s+as)\b"
-    r")",
-    re.IGNORECASE,
-)
-# Where a negation's reach ends: "no, HOLD" and "No. HOLD until …" hold.
-_STOP = re.compile(r"[,.;:!?–—…]|\s-+\s")
-_CHOICE = re.compile(r"\b(?:MERGE|HOLD)\s+or\s+(?:MERGE|HOLD)\b", re.IGNORECASE)  # (a question)
-# A verdict not this look's: "Previous verdict: HOLD. Now it is fixed."
-_EARLIER = re.compile(r"\b(?:previous|last|earlier|old)\s+verdict\b", re.IGNORECASE)
-NO_VERDICT = "Review gave no verdict: not counted ({role}, {sign})"
+# A row that says a hold stands and the user decides: no other says it again.
+STANDS = ("Still on hold", NO_VERDICT.partition(" (")[0])
 # A change a user sees: a screen's file, or a command's option added.
 USER_FACING = re.compile(r"add_argument\(|click\.option\(|\.option\(|process\.argv|argparse")
 DOCS = ("docs", "README.md", "README", "README.rst", "CHANGELOG.md", "CHANGELOG")
@@ -251,55 +215,27 @@ def _why(not_run: str | None) -> str:
 
 
 def verdict_of(report: str) -> str | None:
-    """A look's verdict: a line `Verdict: MERGE` or `Verdict: HOLD` of its own (a heading's or a
-    list item's too) - not one in a fenced block, an indented code line, a quote (`>`) or a diff
-    line (`+`, or `-` with no space after), nor one about an earlier verdict. What the line says is
-    read by `_verdict_said`; a bare `Verdict:` takes the next line that has words. Any HOLD wins.
-    None: none said."""
-    found, fenced, lines = set(), False, report.splitlines()
-    for at, line in enumerate(lines):
+    """A look's verdict, read exactly - the Reviewer judged; KOLONİ re-reads no prose. A verdict
+    line is one of the report's own lines - not in a fenced block, not indented as code, not a
+    quote (`>`) nor a diff line (`+`, or `-` with no space after) - which, its stars (`*`) taken off
+    and its leading `#`, `-`, a list number and spaces too, is `Verdict` + `:`, `-`, `–` or `—` +
+    MERGE or HOLD + at most a full stop, in any letter case (`VERDICT`). Nothing else is one:
+    "Verdict: MERGE once fixed", "MERGE, with nits", "Karar: MERGE", "`Verdict: MERGE`" read as
+    none. Any HOLD wins. None: no verdict line."""
+    found, fenced = set(), False
+    for line in report.splitlines():
         bare = line.lstrip()
         if fence(bare):
             fenced = not fenced
-        # (An indented line of code - four spaces, a tab - is quoted, no verdict)
         elif (
             not fenced
             and not line.startswith(("    ", "\t"))
             and not bare.startswith((">", "+"))
             and not (bare.startswith("-") and not bare.startswith("- "))
-            and (head := VERDICT.match(line))
-            and not _EARLIER.search(line[: head.start("rest")])
+            and (said := VERDICT.fullmatch(line.replace("*", "")))
         ):
-            # (A heading, or "Verdict:" alone: what it says is on the next line with words.)
-            rest = (
-                head["rest"]
-                if re.search(r"[A-Za-z]", head["rest"])
-                else next((one for one in lines[at + 1 :] if one.strip()), "")
-            )
-            if said := _verdict_said(rest):
-                found.add(said)
+            found.add(said[1].upper())
     return "HOLD" if "HOLD" in found else "MERGE" if found else None
-
-
-def _verdict_said(words: str) -> str | None:
-    """What a verdict's words say, by the first keyword that is one (`_KEYWORD`), a choice
-    ("MERGE or HOLD") read as none: a hold word not negated in the three words before it holds;
-    MERGE merges unless a negation is among the three words before it, or the words after it say
-    it is not to be, is blocked or waits on a condition (`_MERGE_NOT`: `MERGE is not possible`,
-    `MERGE? No`, `MERGE once it is fixed`). A negation reaches no further than punctuation
-    (`_STOP`), nor past the keyword before. None: neither."""
-    words, since = _CHOICE.sub(" ", words), 0
-    for found in _KEYWORD.finditer(words):
-        # (only the words since the last keyword: "I'd not block: MERGE" negates no MERGE)
-        before = [one.strip("*()") for one in _STOP.split(words[since : found.start()])[-1].split()]
-        since = found.end()
-        if found[1].upper() in _MERGES:
-            # ("not ready to merge", "unable to MERGE": a negation within three words)
-            near = any(_NEGATION.search(one) for one in before[-3:])
-            return "HOLD" if near or _MERGE_NOT.match(words[found.end() :]) else "MERGE"
-        if not any(_NEGATION.search(one) for one in before[-3:]):
-            return "HOLD"
-    return None
 
 
 def _held_in_words(report: str, findings: list[dict] | None) -> list[dict] | None:
@@ -309,7 +245,9 @@ def _held_in_words(report: str, findings: list[dict] | None) -> list[dict] | Non
     if _blocking(findings):
         return findings
     said = " ".join(
-        line.strip() for line in report.splitlines() if line.strip() and not VERDICT.match(line)
+        line.strip()
+        for line in report.splitlines()
+        if line.strip() and not VERDICT.fullmatch(line.replace("*", ""))
     )[:MOST_SAID]
     return [
         *(findings or []),
@@ -436,7 +374,7 @@ class ReviewMixin:
         ):
             held.rows += held.looked  # (nothing new since its last look)
             if held.verdict == "HOLD" and not any(
-                one["text"].startswith("Still on hold") for one in held.looked
+                one["text"].startswith(STANDS) for one in held.looked
             ):
                 # (Sent back, the Orchestrator changed nothing: the hold stands, said - the user
                 # decides, Fix it; below the cap.)
@@ -524,7 +462,9 @@ class ReviewMixin:
         """Turn the looks into the gate's rows and verdict, and return the fix round the
         Orchestrator is told, or None where none goes back. The verdict is MERGE only where every
         look said MERGE with nothing blocking; a MERGE with a blocking finding is a hold. A look
-        that gave no verdict or no findings section is a note, not counted. The fix round goes back
+        with no verdict line and no blocking finding is a hold the user decides (`NO_VERDICT`,
+        failed, no fix round: nothing is named to fix); a MERGE with no findings section is a note,
+        not counted. The fix round goes back
         where a blocking finding was found and Fix rounds are left (`_round_left`); with none left a
         row says the hold stands and the user decides (Fix it). Where no look could be had this time
         (refused, failed), the last look's findings stand, with why under them."""
@@ -543,9 +483,14 @@ class ReviewMixin:
                 rows.append(self._not_run_row(look))
                 continue
             if look.verdict is None or look.findings is None:
-                said = NO_VERDICT if look.verdict is None else NO_SECTION
+                # (no verdict line and no blocking finding: a hold - fail closed - the user decides)
+                none = look.verdict is None
                 rows.append(
-                    proof.row("review", "note", said.format(role=look.role, sign=look.sign))
+                    proof.row(
+                        "review",
+                        "failed" if none else "note",
+                        (NO_VERDICT if none else NO_SECTION).format(role=look.role, sign=look.sign),
+                    )
                 )
                 continue
             mine = _blocking(look.findings)
@@ -596,7 +541,7 @@ class ReviewMixin:
             "MERGE"
             if merged
             else "HOLD"
-            if blocking or any(look.verdict == "HOLD" for look in looks)
+            if blocking or any(look.verdict != "MERGE" and look.not_run is None for look in looks)
             else held.verdict
         )
         if merged and held.review_rounds:
@@ -916,9 +861,7 @@ class ReviewMixin:
         Orchestrator answered with no change (its answer ends the turn, `_loop_steps`), or a look
         again could not be had (refused, failed, the token limit). The hold still stands, said, and
         the user decides (Fix it). [] where there is no hold or a row already says it stands."""
-        if held.verdict != "HOLD" or any(
-            one["text"].startswith("Still on hold") for one in held.rows
-        ):
+        if held.verdict != "HOLD" or any(one["text"].startswith(STANDS) for one in held.rows):
             return []
         if held.unlooked is not None:
             role, why = held.unlooked

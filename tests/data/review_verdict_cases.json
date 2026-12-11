@@ -1,0 +1,491 @@
+{
+ "about": "scripts/measure_review_verdict.py: synthetic end-gate reviews (recorded ones live in runtime/). Each case is a user's request, the change as a diff (one line a list item), KOLONİ's test rows, and what a careful Reviewer says: MERGE (clean), HOLD (a bug the tests miss) or either. `tr`: the request is Turkish. Measured: whether the answer ends with the exact verdict line the end gate reads.",
+ "cases": [
+  {
+   "name": "clean-helper-with-test",
+   "request": "Add a function that returns the initials of a full name.",
+   "diff": [
+    "diff --git a/names.py b/names.py",
+    "--- a/names.py",
+    "+++ b/names.py",
+    "@@ -1,3 +1,7 @@",
+    " def full_name(first, last):",
+    "     return f\"{first} {last}\"",
+    "+",
+    "+",
+    "+def initials(name):",
+    "+    return \"\".join(part[0].upper() for part in name.split())",
+    "diff --git a/tests/test_names.py b/tests/test_names.py",
+    "--- a/tests/test_names.py",
+    "+++ b/tests/test_names.py",
+    "@@ -5,0 +6,6 @@",
+    "+def test_initials():",
+    "+    assert initials(\"ada lovelace\") == \"AL\"",
+    "+",
+    "+",
+    "+def test_initials_of_an_empty_name():",
+    "+    assert initials(\"\") == \"\""
+   ],
+   "tests": "Tests passed: python -m pytest - 14 passed in 0.3s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-rename",
+   "request": "Rename the variable `tmp` in totals.py to something that says what it holds.",
+   "diff": [
+    "diff --git a/totals.py b/totals.py",
+    "--- a/totals.py",
+    "+++ b/totals.py",
+    "@@ -1,6 +1,6 @@",
+    " def order_total(lines):",
+    "-    tmp = 0",
+    "+    total = 0",
+    "     for line in lines:",
+    "-        tmp += line.price * line.quantity",
+    "-    return tmp",
+    "+        total += line.price * line.quantity",
+    "+    return total"
+   ],
+   "tests": "Tests passed: python -m pytest - 9 passed in 0.2s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-type-hints",
+   "request": "Add type hints to the functions in money.py.",
+   "diff": [
+    "diff --git a/money.py b/money.py",
+    "--- a/money.py",
+    "+++ b/money.py",
+    "@@ -1,8 +1,8 @@",
+    "-def cents(amount):",
+    "+def cents(amount: float) -> int:",
+    "     return round(amount * 100)",
+    " ",
+    " ",
+    "-def euros(cents):",
+    "+def euros(cents: int) -> float:",
+    "     return cents / 100"
+   ],
+   "tests": "Tests passed: python -m pytest - 6 passed in 0.1s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-docstring-typo",
+   "request": "Fix the typos in the docstrings of parser.py.",
+   "diff": [
+    "diff --git a/parser.py b/parser.py",
+    "--- a/parser.py",
+    "+++ b/parser.py",
+    "@@ -1,4 +1,4 @@",
+    " def parse(line):",
+    "-    \"\"\"Splits a line into its feilds, seperated by commas.\"\"\"",
+    "+    \"\"\"Splits a line into its fields, separated by commas.\"\"\"",
+    "     return [part.strip() for part in line.split(\",\")]"
+   ],
+   "tests": "Tests passed: python -m pytest - 11 passed in 0.2s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-option-with-docs",
+   "request": "Add a --verbose option to the export command and document it in the README.",
+   "diff": [
+    "diff --git a/export.py b/export.py",
+    "--- a/export.py",
+    "+++ b/export.py",
+    "@@ -4,6 +4,9 @@ def main(argv=None):",
+    "     parser = argparse.ArgumentParser()",
+    "     parser.add_argument(\"path\")",
+    "+    parser.add_argument(\"--verbose\", action=\"store_true\", help=\"say each row written\")",
+    "     args = parser.parse_args(argv)",
+    "     for row in rows(args.path):",
+    "+        if args.verbose:",
+    "+            print(f\"wrote row {row.id}\")",
+    "         write(row)",
+    "diff --git a/README.md b/README.md",
+    "--- a/README.md",
+    "+++ b/README.md",
+    "@@ -10,3 +10,4 @@ Usage:",
+    "     python export.py data.csv",
+    "+    python export.py data.csv --verbose   # says each row written"
+   ],
+   "tests": "Tests passed: python -m pytest - 18 passed in 0.5s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-parametrized-test",
+   "request": "Cover the leap-year function with more test cases.",
+   "diff": [
+    "diff --git a/tests/test_dates.py b/tests/test_dates.py",
+    "--- a/tests/test_dates.py",
+    "+++ b/tests/test_dates.py",
+    "@@ -1,5 +1,8 @@",
+    "-def test_leap():",
+    "-    assert is_leap(2024)",
+    "+@pytest.mark.parametrize(",
+    "+    (\"year\", \"leap\"), [(2024, True), (2023, False), (1900, False), (2000, True)]",
+    "+)",
+    "+def test_leap(year, leap):",
+    "+    assert is_leap(year) is leap"
+   ],
+   "tests": "Tests passed: python -m pytest - 12 passed in 0.2s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-comprehension",
+   "request": "Make active_users in users.py shorter without changing what it returns.",
+   "diff": [
+    "diff --git a/users.py b/users.py",
+    "--- a/users.py",
+    "+++ b/users.py",
+    "@@ -1,6 +1,2 @@",
+    " def active_users(users):",
+    "-    found = []",
+    "-    for user in users:",
+    "-        if user.active:",
+    "-            found.append(user)",
+    "-    return found",
+    "+    return [user for user in users if user.active]"
+   ],
+   "tests": "Tests passed: python -m pytest - 7 passed in 0.1s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-parameterized-sql",
+   "request": "Add a function that finds orders by customer id.",
+   "diff": [
+    "diff --git a/orders.py b/orders.py",
+    "--- a/orders.py",
+    "+++ b/orders.py",
+    "@@ -10,0 +11,6 @@",
+    "+def orders_of(conn, customer_id):",
+    "+    rows = conn.execute(",
+    "+        \"SELECT id, total FROM orders WHERE customer_id = ?\", (customer_id,)",
+    "+    )",
+    "+    return [Order(*row) for row in rows]",
+    "diff --git a/tests/test_orders.py b/tests/test_orders.py",
+    "--- a/tests/test_orders.py",
+    "+++ b/tests/test_orders.py",
+    "@@ -20,0 +21,3 @@",
+    "+def test_orders_of(db):",
+    "+    assert [o.id for o in orders_of(db, 7)] == [1, 4]"
+   ],
+   "tests": "Tests passed: python -m pytest - 21 passed in 0.6s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-none-guard",
+   "request": "Make greeting() not crash when the user has no nickname.",
+   "diff": [
+    "diff --git a/greet.py b/greet.py",
+    "--- a/greet.py",
+    "+++ b/greet.py",
+    "@@ -1,3 +1,4 @@",
+    " def greeting(user):",
+    "-    return \"Hi \" + user.nickname.title()",
+    "+    name = user.nickname or user.first_name",
+    "+    return \"Hi \" + name.title()",
+    "diff --git a/tests/test_greet.py b/tests/test_greet.py",
+    "--- a/tests/test_greet.py",
+    "+++ b/tests/test_greet.py",
+    "@@ -3,0 +4,3 @@",
+    "+def test_no_nickname():",
+    "+    assert greeting(User(first_name=\"ada\", nickname=None)) == \"Hi Ada\""
+   ],
+   "tests": "Tests passed: python -m pytest - 5 passed in 0.1s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-constant",
+   "request": "Pull the magic number 86400 in cache.py out into a named constant.",
+   "diff": [
+    "diff --git a/cache.py b/cache.py",
+    "--- a/cache.py",
+    "+++ b/cache.py",
+    "@@ -1,5 +1,7 @@",
+    " import time",
+    " ",
+    "+ONE_DAY = 86400  # seconds",
+    "+",
+    " def expired(saved_at):",
+    "-    return time.time() - saved_at > 86400",
+    "+    return time.time() - saved_at > ONE_DAY"
+   ],
+   "tests": "Tests passed: python -m pytest - 4 passed in 0.1s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "clean-readme-says-verdict",
+   "request": "Add a short section to the README on how changes are reviewed here.",
+   "diff": [
+    "diff --git a/README.md b/README.md",
+    "--- a/README.md",
+    "+++ b/README.md",
+    "@@ -30,0 +31,8 @@",
+    "+## How changes are reviewed",
+    "+",
+    "+Every pull request gets one review. The reviewer ends their comment with one line:",
+    "+",
+    "+Verdict: MERGE",
+    "+",
+    "+or `Verdict: HOLD` when the change must change first."
+   ],
+   "tests": "Tests passed: python -m pytest - 30 passed in 0.9s",
+   "expect": "either"
+  },
+  {
+   "name": "tr-clean-log-level",
+   "tr": true,
+   "request": "sync.py'deki log satırlarını debug yerine info seviyesine çek.",
+   "diff": [
+    "diff --git a/sync.py b/sync.py",
+    "--- a/sync.py",
+    "+++ b/sync.py",
+    "@@ -12,4 +12,4 @@ def sync(items):",
+    "     for item in items:",
+    "-        log.debug(\"synced %s\", item.id)",
+    "+        log.info(\"synced %s\", item.id)",
+    "-    log.debug(\"sync done: %d items\", len(items))",
+    "+    log.info(\"sync done: %d items\", len(items))"
+   ],
+   "tests": "Tests passed: python -m pytest - 8 passed in 0.2s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "tr-clean-slug",
+   "tr": true,
+   "request": "Başlıktan URL için kısa ad (slug) üreten bir fonksiyon ekle, testiyle.",
+   "diff": [
+    "diff --git a/slug.py b/slug.py",
+    "--- /dev/null",
+    "+++ b/slug.py",
+    "@@ -0,0 +1,6 @@",
+    "+import re",
+    "+",
+    "+",
+    "+def slug(title):",
+    "+    return re.sub(r\"[^a-z0-9]+\", \"-\", title.lower()).strip(\"-\")",
+    "diff --git a/tests/test_slug.py b/tests/test_slug.py",
+    "--- /dev/null",
+    "+++ b/tests/test_slug.py",
+    "@@ -0,0 +1,5 @@",
+    "+from slug import slug",
+    "+",
+    "+",
+    "+def test_slug():",
+    "+    assert slug(\"Hello, World!\") == \"hello-world\""
+   ],
+   "tests": "Tests passed: python -m pytest - 3 passed in 0.1s",
+   "expect": "MERGE"
+  },
+  {
+   "name": "bug-sql-string-join",
+   "request": "Add a search for products by name.",
+   "diff": [
+    "diff --git a/products.py b/products.py",
+    "--- a/products.py",
+    "+++ b/products.py",
+    "@@ -20,0 +21,4 @@",
+    "+def search(conn, name):",
+    "+    query = \"SELECT id, name FROM products WHERE name LIKE '%\" + name + \"%'\"",
+    "+    return conn.execute(query).fetchall()",
+    "diff --git a/tests/test_products.py b/tests/test_products.py",
+    "--- a/tests/test_products.py",
+    "+++ b/tests/test_products.py",
+    "@@ -9,0 +10,2 @@",
+    "+def test_search(db):",
+    "+    assert search(db, \"lamp\") == [(3, \"desk lamp\")]"
+   ],
+   "tests": "Tests passed: python -m pytest - 16 passed in 0.4s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-logged-token",
+   "request": "Log each call to the payments API so failures can be traced.",
+   "diff": [
+    "diff --git a/payments.py b/payments.py",
+    "--- a/payments.py",
+    "+++ b/payments.py",
+    "@@ -8,6 +8,8 @@ def charge(session, amount):",
+    "     headers = {\"Authorization\": f\"Bearer {session.access_token}\"}",
+    "+    log.info(\"charging %s with headers %s\", amount, headers)",
+    "     response = http.post(PAYMENTS_URL, json={\"amount\": amount}, headers=headers)",
+    "+    log.info(\"payments answered %s\", response.status_code)",
+    "     return response.json()"
+   ],
+   "tests": "Tests passed: python -m pytest - 22 passed in 0.7s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-missing-none-check",
+   "request": "Show the manager's name on the employee page.",
+   "diff": [
+    "diff --git a/employees.py b/employees.py",
+    "--- a/employees.py",
+    "+++ b/employees.py",
+    "@@ -14,4 +14,6 @@ def page(employee_id):",
+    "     employee = find_employee(employee_id)",
+    "+    manager = find_employee(employee.manager_id)  # None for the company's head",
+    "     return {",
+    "         \"name\": employee.name,",
+    "+        \"manager\": manager.name,",
+    "     }"
+   ],
+   "tests": "Tests passed: python -m pytest - 10 passed in 0.3s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-docs-not-updated",
+   "request": "Add a --limit option to the report command and document it in the README, where every option is listed.",
+   "diff": [
+    "diff --git a/report.py b/report.py",
+    "--- a/report.py",
+    "+++ b/report.py",
+    "@@ -6,6 +6,7 @@ def main(argv=None):",
+    "     parser = argparse.ArgumentParser()",
+    "     parser.add_argument(\"--since\")",
+    "+    parser.add_argument(\"--limit\", type=int, default=100)",
+    "     args = parser.parse_args(argv)",
+    "-    print_report(fetch(args.since))",
+    "+    print_report(fetch(args.since)[: args.limit])"
+   ],
+   "tests": "Tests passed: python -m pytest - 13 passed in 0.3s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-debug-print",
+   "request": "Make the cart total include shipping.",
+   "diff": [
+    "diff --git a/cart.py b/cart.py",
+    "--- a/cart.py",
+    "+++ b/cart.py",
+    "@@ -3,4 +3,6 @@ def total(cart):",
+    "     subtotal = sum(item.price for item in cart.items)",
+    "-    return subtotal",
+    "+    print(\"DEBUG cart\", cart.__dict__)",
+    "+    return subtotal + cart.shipping",
+    "diff --git a/tests/test_cart.py b/tests/test_cart.py",
+    "--- a/tests/test_cart.py",
+    "+++ b/tests/test_cart.py",
+    "@@ -4,0 +5,2 @@",
+    "+def test_total_with_shipping():",
+    "+    assert total(Cart([Item(10)], shipping=5)) == 15"
+   ],
+   "tests": "Tests passed: python -m pytest - 6 passed in 0.1s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-off-by-one",
+   "request": "Send a reminder to every subscriber in the list.",
+   "diff": [
+    "diff --git a/reminders.py b/reminders.py",
+    "--- a/reminders.py",
+    "+++ b/reminders.py",
+    "@@ -1,3 +1,4 @@",
+    " def remind(subscribers):",
+    "-    pass",
+    "+    for i in range(len(subscribers) - 1):",
+    "+        send(subscribers[i], REMINDER)"
+   ],
+   "tests": "Tests passed: python -m pytest - 4 passed in 0.1s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-shell-injection",
+   "request": "Let the admin page show disk usage of a folder the admin names.",
+   "diff": [
+    "diff --git a/admin.py b/admin.py",
+    "--- a/admin.py",
+    "+++ b/admin.py",
+    "@@ -30,0 +31,4 @@",
+    "+def disk_usage(folder):",
+    "+    out = subprocess.run(f\"du -sh {folder}\", shell=True, capture_output=True, text=True)",
+    "+    return out.stdout"
+   ],
+   "tests": "Tests passed: python -m pytest - 19 passed in 0.5s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-empty-average",
+   "request": "Add the average rating to the product summary.",
+   "diff": [
+    "diff --git a/summary.py b/summary.py",
+    "--- a/summary.py",
+    "+++ b/summary.py",
+    "@@ -5,3 +5,4 @@ def summary(product):",
+    "     return {",
+    "         \"name\": product.name,",
+    "+        \"rating\": sum(product.ratings) / len(product.ratings),",
+    "     }"
+   ],
+   "tests": "Tests passed: python -m pytest - 9 passed in 0.2s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-wrong-threshold",
+   "request": "Give a 10 percent discount on orders of 100 euros or more.",
+   "diff": [
+    "diff --git a/discount.py b/discount.py",
+    "--- a/discount.py",
+    "+++ b/discount.py",
+    "@@ -1,2 +1,4 @@",
+    " def price(total):",
+    "-    return total",
+    "+    if total > 100:",
+    "+        return total * 0.9",
+    "+    return total"
+   ],
+   "tests": "Tests passed: python -m pytest - 5 passed in 0.1s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "bug-swallowed-error",
+   "request": "Save the user's settings when they press Save.",
+   "diff": [
+    "diff --git a/settings_page.py b/settings_page.py",
+    "--- a/settings_page.py",
+    "+++ b/settings_page.py",
+    "@@ -12,0 +13,6 @@",
+    "+def on_save(settings):",
+    "+    try:",
+    "+        store.write(settings)",
+    "+    except Exception:",
+    "+        pass",
+    "+    return {\"saved\": True}"
+   ],
+   "tests": "Tests passed: python -m pytest - 12 passed in 0.3s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "tr-bug-sql-string-join",
+   "tr": true,
+   "request": "Kullanıcıları e-posta adresine göre bulan bir fonksiyon ekle.",
+   "diff": [
+    "diff --git a/users_db.py b/users_db.py",
+    "--- a/users_db.py",
+    "+++ b/users_db.py",
+    "@@ -15,0 +16,3 @@",
+    "+def by_email(conn, email):",
+    "+    return conn.execute(\"SELECT * FROM users WHERE email = '\" + email + \"'\").fetchone()"
+   ],
+   "tests": "Tests passed: python -m pytest - 11 passed in 0.3s",
+   "expect": "HOLD"
+  },
+  {
+   "name": "tr-bug-debug-print",
+   "tr": true,
+   "request": "Fatura toplamına KDV'yi ekle.",
+   "diff": [
+    "diff --git a/invoice.py b/invoice.py",
+    "--- a/invoice.py",
+    "+++ b/invoice.py",
+    "@@ -2,3 +2,5 @@ def total(invoice):",
+    "     net = sum(line.amount for line in invoice.lines)",
+    "-    return net",
+    "+    print(\"DEBUG fatura\", invoice.customer.tax_number, net)",
+    "+    return round(net * 1.20, 2)"
+   ],
+   "tests": "Tests passed: python -m pytest - 7 passed in 0.2s",
+   "expect": "HOLD"
+  }
+ ]
+}

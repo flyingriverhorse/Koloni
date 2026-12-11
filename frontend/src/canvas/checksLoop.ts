@@ -90,7 +90,7 @@ const VERDICT = /^\W*(?:final\s+)?verdict\W+(MERGE|HOLD)\b/im
 
 /**
  * What a look of KOLONİ's said: "HOLD · 3 blocking" where its findings block, else its verdict line; null: neither.
- * shortcut: its own verdict line only - KOLONİ reads more ways of saying it (`review_mixin.verdict_of`: a negated MERGE holds);
+ * shortcut: read looser than the end gate, which takes one exact line (`review_mixin.verdict_of`: "Verdict: MERGE once fixed" is none);
  * have the backend put its reading on the agent if a card is seen to say MERGE where the Checked section held.
  */
 export function verdictOf(agent: Agent): string | null {

@@ -39,6 +39,7 @@ def took(run) -> float:
         ("DIAGNOSIS", lambda: stronger_mixin.DIAGNOSIS.match(" " * LONG + "x")),
         ("QUESTION", lambda: stronger_mixin.QUESTION.match(" " * LONG + "x")),
         ("VERDICT", lambda: review_mixin.VERDICT.match(" " * LONG + "x")),
+        ("verdict_of", lambda: review_mixin.verdict_of("#- " * 5000 + "1. Verdict  " * 500 + "x")),
         # (a user's message, a model's report: 16 KB at most - "the " a word took 1.3 s before
         # the words before "tests" were bounded)
         ("_LEFT", lambda: request_kept._LEFT.search("the " * 4000 + "x")),
@@ -69,43 +70,11 @@ def test_the_fixed_regexes_still_read_what_they_read():
         "python -m pytest -v", "tests/test_a.py::test_x PASSED\n::odd PASSED\nplain PASSED\n"
     ) == ["tests/test_a.py::test_x"]
     assert stronger_mixin.diagnosis_of("  - **Diagnosis: test-wrong - why")[0] == "test-wrong"
-    assert review_mixin.verdict_of("  1. **Final Verdict: MERGE**") == "MERGE"
+    assert review_mixin.verdict_of("  1. **Verdict: MERGE**") == "MERGE"
     assert re.findall(r"\b(\w+): (\d+)", "Tests: 5, Failures: 1") == [
         ("Tests", "5"),
         ("Failures", "1"),
     ]
-
-
-def test_a_merge_said_blocked_reads_a_long_line_in_time():
-    # (CL-340's `_MERGE_NOT` alternative, 16 KB at most, in a child process: a pattern that
-    # backtracks holds up that process, never this test run)
-    import os
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    from tests.conftest import scaled
-
-    code = (
-        "import time\n"
-        "from app.agent import review_mixin as r\n"
-        "began = time.perf_counter()\n"
-        "for bad in (' ' * 16_000 + 'x', ' (' * 8_000 + 'x', ' -' * 8_000 + ' x',\n"
-        "            ' [' * 8_000 + 'x', ' /' * 8_000 + 'x', '; ' * 8_000 + 'x'):\n"
-        "    r._MERGE_NOT.match(bad)\n"
-        "print(1000 * (time.perf_counter() - began))\n"
-    )
-    done = subprocess.run(
-        [sys.executable, "-c", code],
-        capture_output=True,
-        text=True,
-        timeout=scaled(60),
-        cwd=Path(__file__).resolve().parents[1],
-    )
-    assert done.returncode == 0, done.stderr
-    # (before: 6.3 s - the spaces after MERGE split every way, 1.6 s for 8 000 of them)
-    limit = BUDGET_MS * 4 if os.environ.get("CI") else BUDGET_MS
-    assert float(done.stdout) < limit, done.stdout
 
 
 # `request_kept._GIVEN` as it was before only two counts of its `>`s were tried (Sonar's S8786).

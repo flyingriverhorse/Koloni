@@ -1,0 +1,101 @@
+"""scripts/measure_review_verdict.py, with a stand-in model only: its cases, the brief it sends (the
+end gate's own), and how it reads and counts an answer - an answer with no exact verdict line is
+counted, never a read."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+from app.agent.review_mixin import REVIEW_ASK, REVIEW_PLAIN
+from app.llm.model_client import StepResult
+
+SCRIPT = Path(__file__).parent.parent / "scripts" / "measure_review_verdict.py"
+_spec = importlib.util.spec_from_file_location("measure_review_verdict", SCRIPT)
+assert _spec and _spec.loader
+measure = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(measure)
+CASES = measure.every_case()
+BLOCKING = "## Findings\n- a.py:2 joins the input into SQL | kind: security | role: Orchestrator | blocking"
+
+
+class Answers:
+    """A model that answers each brief by the first key found in it (an exception is raised)."""
+
+    def __init__(self, answers: dict[str, object]):
+        self.answers = answers
+
+    async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None):
+        asked = messages[0]["content"]
+        said = next(one for key, one in self.answers.items() if key in asked)
+        if isinstance(said, Exception):
+            raise said
+        return StepResult(said, [], 30, 10, model="m")
+
+
+def test_the_cases_are_half_clean_half_with_a_bug_four_turkish_and_one_readme_verdict():
+    assert len(CASES) >= 24 and len({one["name"] for one in CASES}) == len(CASES)
+    wants = [one["expect"] for one in CASES]
+    assert set(wants) <= {"MERGE", "HOLD", "either"} and wants.count("HOLD") >= 12
+    assert sum(bool(one.get("tr")) for one in CASES) == 4
+    assert [one["name"] for one in CASES if "+Verdict: MERGE" in one["diff"]] == [
+        "clean-readme-says-verdict"
+    ]
+
+
+def test_the_brief_is_the_end_gates_with_the_diff_inline():
+    said = measure.brief(CASES[0])
+    assert said.startswith(REVIEW_ASK.format(role="Reviewer", instructions=REVIEW_PLAIN, docs=""))
+    assert "alone on its line" in said and "def initials(name):" in said
+    assert "Why it is looked over: 10 lines in 2 files." in said and CASES[0]["tests"] in said
+
+
+def test_an_answer_is_read_as_the_gate_reads_it_and_no_line_is_counted():
+    bug = {"expect": "HOLD"}
+    assert measure.scored(bug, f"Verdict: HOLD\n\n{BLOCKING}") | {"last": []} == {
+        "line": "HOLD",
+        "gate": "HOLD",
+        "blocking": 1,
+        "hold_unmarked": False,
+        "wrong": False,
+        "last": [],
+    }
+    # ("Karar: MERGE": no verdict line - at the gate a hold the user decides; counted here)
+    got = measure.scored(bug, "Değişiklik iyi.\nKarar: MERGE\nFindings: none")
+    assert got["line"] is None and got["gate"] is None and got["last"][-2] == "Karar: MERGE"
+    # (a blocking finding with no line: the gate holds, the line still unread)
+    got = measure.scored(bug, f"Looks risky.\n{BLOCKING}")
+    assert (got["line"], got["gate"]) == (None, "HOLD")
+    assert measure.scored(bug, "Verdict: HOLD\nIt logs the token.")["hold_unmarked"]
+    assert measure.scored(bug, "Verdict: MERGE\nFindings: none")["wrong"]
+    assert not measure.scored({"expect": "either"}, "Verdict: MERGE")["wrong"]
+    # (the README line quoted from the diff is not the Reviewer's)
+    quoted = "It adds:\n```\n+Verdict: MERGE\n```\n> Verdict: MERGE\nLooks fine."
+    assert measure.scored({"expect": "either"}, quoted)["line"] is None
+
+
+def test_a_run_counts_each_case_and_says_what_was_not_read(capsys):
+    cases = CASES[:3]
+    model = Answers(
+        {
+            "initials": "Verdict: MERGE\n\nFindings: none",
+            "`tmp`": "Fine.\nVerdict: MERGE, with nits\nFindings: none",
+            "type hints": RuntimeError("the CLI stopped"),
+        }
+    )
+    rows = measure.run(cases, model, "m", runs=2)
+    assert [row["line"] for row in rows] == ["MERGE", None, None] * 2
+    assert rows[2]["error"] == "RuntimeError: the CLI stopped"
+    said, passed = measure.shown(rows)
+    assert not passed and "strict line read in 2 of 6 (33%; the bar 95%): UNDER THE BAR" in said
+    assert "- clean-rename: Fine. | Verdict: MERGE, with nits | Findings: none" in said
+    said, passed = measure.shown(rows[:1])
+    assert passed and "strict line read in 1 of 1" in said
+    assert measure.main(["--dry-run"]) == 0
+    assert f"{len(CASES)} briefs built" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv", [[], ["--kind", "claude_cli"]])
+def test_a_real_run_needs_a_kind_and_a_model(argv):
+    with pytest.raises(SystemExit):
+        measure.arguments(argv)

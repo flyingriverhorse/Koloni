@@ -1032,17 +1032,22 @@ also what does not fit in the diff the Reviewer is shown.
   the section says "Still on hold after round 1: not settled by the last look - you decide (Fix
   it)" ("nothing changed" where KOLONİ checked again and found no change).
 - A HOLD is a hold: one that marks no finding blocking, or writes its findings as prose, goes
-  back with its own words as the finding. The verdict is a line of its own (not one quoted, in a
-  code block - ``` or ~~~ - or indented as code): `Verdict: MERGE`, `Final verdict: HOLD`, `1. Verdict: HOLD`, a `## Verdict`
-  heading or `Verdict:` with the word on the next line. Its first verdict word decides: HOLD,
-  REQUEST CHANGES, REJECT and BLOCK hold, unless a "not" or "no" stands just before it ("MERGE -
-  no reason to hold this back", "I'd not block: MERGE" merge); a MERGE negated or said not to be
-  ("do not MERGE", "MERGE is not possible yet", "MERGE? No - HOLD", "not ready to merge",
-  "MERGE is unsafe", "MERGE - blocked", "MERGE (blocked)") holds, and so does a MERGE on a condition ("MERGE once the SQL injection is
-  fixed", "MERGE only after the fix"); NEEDS CHANGES and FAIL hold, APPROVE and LGTM merge. A negation reaches no
-  further than a comma, a full stop or a dash: "No. HOLD until the test is fixed" holds. A
-  "Previous verdict" line is not this look's. Any HOLD wins; a report with no verdict is "Review
-  gave no verdict: not counted".
+  back with its own words as the finding.
+- **The verdict line** (since 0.1.13) is read exactly, never guessed from the Reviewer's prose. It
+  is a line of the report's own - not one quoted (`>`), in a code block (``` or ~~~), indented as
+  code or a diff line (`+Verdict: MERGE` from a README in the change is not the Reviewer's) - that
+  says `Verdict`, then `:`, `-` or `—`, then MERGE or HOLD and at most a full stop, in any letter
+  case. Bold, a heading, a list dash or a number around it are fine: `**Verdict:** HOLD`,
+  `## Verdict: HOLD`, `- Verdict — merge.`, `1. Verdict: MERGE`. Anything else is no verdict:
+  "Verdict: MERGE once it is fixed", "Verdict: MERGE, with nits", "Final verdict: HOLD",
+  "Karar: MERGE", a `## Verdict` heading with the word on the next line. Where the report has
+  several verdict lines, any HOLD wins.
+- A blocking finding still decides over the word: a MERGE that marks one blocking holds, and a
+  report with blocking findings and no verdict line holds as they say.
+- **No verdict line and no blocking finding is no pass**: the section says "✗ Review gave no
+  verdict line (Reviewer, `provider · model`): not counted as a pass - you decide (Fix it)". Nothing
+  is sent back - the Reviewer named nothing to fix - and the turn ends with the change on hold for
+  you: read the Reviewer's report, then press **Fix it** or leave the change as it is.
 - **Stop this check** ends a look that runs now too: "Review stopped by you - not checked".
 - No look: a small change, **Tests only**, tests that still fail (they are fixed first - not those
   that were failing before this turn: said, not sent back, they hold no look back), a turn
@@ -1410,7 +1415,7 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Review: Security reviewer (`provider · model`) - 1 blocking finding, though its verdict said MERGE | A blocking finding holds the change, whatever its verdict word says. |
 | – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. |
 | – Review gave no findings section: not counted | Its report had no findings section: nothing was sent back. |
-| – Review gave no verdict: not counted (`role`, `provider · model`) | Its report had no verdict line KOLONİ could read: nothing was sent back. |
+| ✗ Review gave no verdict line (`role`, `provider · model`): not counted as a pass - you decide (Fix it) | Its report had no exact `Verdict: MERGE` / `Verdict: HOLD` line and no blocking finding: the change is held for you, nothing was sent back. |
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |
 | – No review: changes made by a command are not recorded | The turn's only change was a command's: there is no diff for a Reviewer to read. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A file git tracks changed while one of KOLONİ's own runs went on - by the run, or by you meanwhile. **Put back** (your click) restores each still as the run left it. |
