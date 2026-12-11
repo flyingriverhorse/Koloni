@@ -283,8 +283,8 @@ KOLONİ's own words, as they appear on screen.
 
 **To-do**
 : A project's tasks, in your order, on the Work page's To-do tab: stories hold tasks and bugs. Ticked tasks run
-  in a chat you give them to (**Do in chat**), one by one, at that chat's level and on its model. Agents,
-  and the Scout after a turn, propose tasks; you decide. See [To-do](../automation/todo.md).
+  in a chat you give them to (**Do in chat**), one by one, at that chat's level and on its model. The
+  Orchestrator adds and changes tasks itself, on the record; you delete or reopen what you do not want. See [To-do](../automation/todo.md).
 
 **Topic**
 : The turns of a chat that go on with one piece of work. The Orchestrator is sent its own topic's

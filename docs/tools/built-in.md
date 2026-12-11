@@ -59,11 +59,20 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 | **Web** | Search the web (asks) · Web requests (asks) |
 | **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
 | **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask you · Message agents · Discussions · Leave notes · Read notes |
-| **To-do** | Read the To-do list · Add tasks (asks) · Change tasks (asks) |
+| **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.
+
+The To-do tools act at once, with no card (0.1.14): **Add tasks** (`add_task`) puts a task on the list -
+at most 10 in a turn -, **Change tasks** (`change_task`) changes its title, detail, what makes it done,
+priority, kind or status (to do, blocked or done; done needs its evidence), and **Read the To-do list**
+(`read_backlog`) can list only the open tasks, one status or one story. Each add and change is a row of
+[Decided for you](../use/decisions.md). A task or a change whose words read like orders to an agent is
+not made as asked: the task waits for you as a proposal, the change is refused, and the chat warns you
+([Follow-up tasks](../automation/todo.md#follow-up-tasks)). They never start, queue or give a task to a
+night.
 
 **Recall** is an agent's one tool to look things up: the project's memory and earlier messages, and,
 for a role that uses knowledge, that knowledge's pages too

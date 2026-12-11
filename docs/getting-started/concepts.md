@@ -105,7 +105,7 @@ how they hang together.
 : A project's tasks, in your order, on the **Work** page's **To-do** tab, beside **Ready for you**: a story holds tasks
   and bugs. Tick tasks and
   give them to a chat (**Do in chat**): they wait in its queue and run there one by one, each story in a
-  topic of its own, with a short notebook. Agents can propose tasks, and you decide when a task is done.
+  topic of its own, with a short notebook. The Orchestrator adds and changes tasks itself, each on the record, and marks one done only with its evidence; you delete or reopen what you do not want.
   See [To-do](../automation/todo.md).
 
 **☾ Away**
