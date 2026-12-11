@@ -180,7 +180,7 @@ def test_the_cap_leaves_the_findings_and_fix_it_to_the_user(make_client, wait_ru
     assert said[1:] == [
         ("review", "failed", f"Review: Reviewer ({SIGN}) - HOLD, 1 findings, 1 blocking"),
         ("finding", "note", "Blocking: a.py:3 still divides by zero"),
-        ("review", "failed", review_mixin.CAPPED.format(most=1)),
+        ("review", "failed", review_mixin.CAPPED.format(rounds="1 fix round")),
         ("rounds", "note", "Sent back to fix: 1 of 1 rounds (1 blocking finding)"),
     ], said
 
@@ -389,7 +389,9 @@ def test_fix_rounds_one_sends_failing_tests_back_once(make_client, wait_run, pro
     )
     cid, run_id = begin(client, project_dir, check_command=CHECK, fix_rounds=1)
     rows = texts(wait_run(client, cid, run_id))
-    assert proof.STILL_FAILING.format(most=1) in rows and len(executor.started) == 2, rows
+    assert (
+        proof.STILL_FAILING.format(rounds="1 fix round") in rows and len(executor.started) == 2
+    ), rows
 
 
 @pytest.mark.parametrize(("rounds", "status"), [(1, 200), (10, 200), (0, 422), (11, 422)])
@@ -554,7 +556,7 @@ def test_a_hold_at_the_cap_reaches_the_orchestrators_next_turn_noted(
         executor=ScriptedExecutor([PASS, PASS]),
     )
     cid, run_id = begin(client, project_dir, check_command=CHECK, fix_rounds=1)
-    assert review_mixin.CAPPED.format(most=1) in texts(wait_run(client, cid, run_id))
+    assert review_mixin.CAPPED.format(rounds="1 fix round") in texts(wait_run(client, cid, run_id))
     posted = client.post(
         f"/api/conversations/{cid}/messages",
         json={

@@ -1179,7 +1179,7 @@ test.describe('proven finish (0.1.6)', () => {
       const checked = chat.getByRole('region', { name: 'Checked' }).last()
       await expect(checked.getByRole('button', { name: 'Keep 2 as the count' })).toBeVisible({ timeout: 60_000 })
       await expect(checked).toContainText('Tests went from 3 to 2 (1 removed)')
-      await expect(checked).toContainText('Still fewer tests, or more skipped, after 1 fix rounds')
+      await expect(checked).toContainText('Still fewer tests, or more skipped, after 1 fix round')
       await picture(checked, 'checked-keep-count')
     } finally {
       await setProject(page, { fix_rounds: had.fix_rounds, stronger_model: had.stronger_model })

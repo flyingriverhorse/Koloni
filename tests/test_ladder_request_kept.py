@@ -210,7 +210,7 @@ def test_an_unquoted_test_wrong_changes_nothing_and_asks(
     assert "Coder 3" not in [a["name"] for a in snap["agents"]]
     assert s11.NOT_QUOTED.format(model="big-model", question="Update it?") in texts, texts
     # (it said what is wrong and changed nothing: no round of its own is named)
-    assert "Still failing after 1 fix rounds: you decide (Fix it)" in texts, texts
+    assert "Still failing after 1 fix round: you decide (Fix it)" in texts, texts
     assert not any("rounds by" in one for one in texts), texts
 
 

@@ -178,7 +178,7 @@ def test_an_answer_to_a_round_that_changes_nothing_ends_as_a_spent_round(
     assert texts(snap) == [
         "Tests failed: python check.py - 1 failed, 3 passed",
         "Sent back to fix: 1 of 2 rounds",
-        "Still failing after 1 fix rounds: you decide (Fix it)",
+        "Still failing after 1 fix round: you decide (Fix it)",
     ], texts(snap)
 
 
@@ -881,7 +881,7 @@ def test_a_capped_review_loop_leaves_the_end_checks_own_rounds(make_client, wait
     # (CL-342: the Lead left it there - ended as a spent round is, the user decides)
     assert [one["text"] for one in rows[1:]] == [
         "Sent back to fix: 1 of 2 rounds",
-        "Still failing after 1 fix rounds: you decide (Fix it)",
+        "Still failing after 1 fix round: you decide (Fix it)",
     ], rows
     assert row(snap)["status"] == "stopped", row(snap)
 

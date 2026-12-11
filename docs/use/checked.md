@@ -484,7 +484,7 @@ Before a failure goes back, KOLONİ tells what is not this turn's:
   test (it only collected them, say) tells nothing: no test is called flaky by it.
 - **Failing before.** What still fails runs on the code as it was before the turn: a throwaway
   copy of the work with each file the turn changed written back byte for byte as it was. Tests that fail there
-  too were failing before: "1 were failing before this turn, 1 new". Only the new ones go back,
+  too were failing before: "1 was failing before this turn, 1 new". Only the new ones go back,
   and the Orchestrator is told the others are not its to fix. The copy is deleted after, its
   linked folders (`.venv`, `node_modules`) let go of first, never emptied. A run there is KOLONİ's
   run aside: the turn's end never takes it for a run of the work, nor
@@ -509,7 +509,7 @@ Before a failure goes back, KOLONİ tells what is not this turn's:
   leading `-`, `/` or drive, no `..`). Any other is not run again, and it counts as new: "Not
   re-run alone or on the old code: an unusual test name (…)". The same holds for a bug fix's new
   test file.
-- A command whose last run by KOLONİ, in an earlier turn, failed and passes now: "1 were failing
+- A command whose last run by KOLONİ, in an earlier turn, failed and passes now: "1 was failing
   at the last run (date), 0 now".
 
 ### The last green state
@@ -543,7 +543,7 @@ the chat's Take in anyway says it with "unless the count changed since". **Undo 
 the turn whose drop you kept (or a **Restore to before** that takes it back) puts the count back as it was before your click - only where it reverted every
 file that keep took in, a test file among them, and no later run or click wrote the count anew;
 its answer says so ("The count of tests is back to 48, as before your keep.") and the row ends "… -
-then put back by Undo turn". The Project page's **Forget it** (Tests and git › Named by the
+then put back when the turn was undone". The Project page's **Forget it** (Tests and git › Named by the
 Orchestrator) drops the count together with the test command KOLONİ kept. Until one of these, each later turn is held to
 the old count. The agent is told to put back what was taken away, or to say in its answer that you
 asked for them to go - that sentence moves nothing; you decide on the row. Fewer tests are
@@ -831,7 +831,7 @@ round, with the lines that failed (at most 20 named): one
 count with failing tests and the Reviewer's findings (**Fix rounds**), "(1 problem in what it
 wrote)" beside the round. Where the rounds are spent with it still there - or the Orchestrator
 answered one without changing anything - the section ends as for failing tests, "Still failing
-after 1 fix rounds: you decide (Fix it)", and work in a copy is not taken in (see
+after 1 fix round: you decide (Fix it)", and work in a copy is not taken in (see
 [A stronger model](#a-stronger-model)). A problem the file had before the turn is said, not sent back: the turn
 did not make it. A file KOLONİ cannot read (over 8 MB - or over 8 MB once its zip members or
 draw.io pages are inflated, all together, whatever size the file says they are; a deck of over
@@ -1487,9 +1487,9 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Stopped after round 4: `why` - you decide (Fix it) | Until it passes, the rounds stopped short of a pass: no progress in two rounds, at most 20 rounds, the turn's token limit or KOLONİ's monthly budget; "still fewer tests, or more skipped" where a round left the same drop in the count and no test fails. ("Still on hold after round 4: …" where a review's hold stood.) |
 | – `model`'s rounds stopped: no progress in two rounds | Until it passes, a stronger model's round left the same tests failing. |
 | – Sent back to fix: 1 of 2 rounds | How many times the Orchestrator was sent back this turn, of **Fix rounds** in Settings; "(tests fail; 1 blocking finding)" after it where a review sent one back. |
-| ✗ Still failing after 1 fix rounds: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
-| ✗ Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. Where the work is in the project, **Keep N as the count** stands beside Fix it: the tests were meant to go ([The last green state](#the-last-green-state)). |
-| – Tests went from 4 to 3 (1 removed) - kept as the count at your word | You kept that run's count with **Keep N as the count** or **Take in anyway**: the next turns are held to it. "… - then put back by Undo turn" after it: **Undo these changes** put the count back. |
+| ✗ Still failing after 1 fix round: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
+| ✗ Still fewer tests, or more skipped, after 1 fix round: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. Where the work is in the project, **Keep N as the count** stands beside Fix it: the tests were meant to go ([The last green state](#the-last-green-state)). |
+| – Tests went from 4 to 3 (1 removed) - kept as the count at your word | You kept that run's count with **Keep N as the count** or **Take in anyway**: the next turns are held to it. "… - then put back when the turn was undone" after it: **Undo these changes** (or a **Restore to before** that takes the turn back) put the count back. |
 | – Taken in - the count of tests was not kept: `why` | **Take in anyway** took the work in but kept no count, and says why (such as "the count has changed since this row: it no longer says what the count is"): the count before stands. |
 | – Tests went from 48 to 45 (3 removed) - not this turn's change | Fewer tests, or more skipped, than at the last green run, where nothing of the turn's could take them away (deleted by hand, a pull, a branch): said, the new counts the green state. |
 | ✓ Review: Reviewer (`provider · model`) - MERGE, no findings | The Reviewer looked over the whole change and let it stand ("after 1 round" where it held it first). |

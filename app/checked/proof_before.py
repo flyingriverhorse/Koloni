@@ -262,7 +262,7 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
 # A drop row the user kept: its words after (`_keep`), and after Undo turn put the count back
 # (`green_undone`) - and why a click keeps nothing.
 KEPT = "{said} - kept as the count at your word"
-PUT_BACK = " - then put back by Undo turn"
+PUT_BACK = " - then put back when the turn was undone"  # (Undo these changes, Restore)
 NO_DROP = "this turn's Checked says no drop in its tests to keep"
 CHANGED = "the count has changed since this row: it no longer says what the count is"
 FOLDERS = (

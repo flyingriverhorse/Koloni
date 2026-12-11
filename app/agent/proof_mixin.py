@@ -1370,7 +1370,11 @@ class ProofMixin:
                     if held.recipe_spent and held.rounds < held.most
                     else proof.CHECK_ONLY
                     if (not held.most)
-                    else still.format(most=min(held.rounds, held.most) or held.most),
+                    else still.format(
+                        rounds=proof.rounds_said(
+                            min(held.rounds, held.most) or held.most, "fix round"
+                        )
+                    ),
                     reason="kinds" if kinds else None,
                 )
             )

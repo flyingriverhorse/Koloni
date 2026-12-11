@@ -55,11 +55,11 @@ log = logging.getLogger(__name__)
 
 FLAKY = "Flaky: {id} failed in the full run and passed alone (noted in this project's memory)"
 FLAKY_NOTE = "Failed in a full run and passed alone ({date}); seen {n} times"
-BEFORE = "{n} were failing before this turn, {m} new"
+BEFORE = "{n} {were} failing before this turn, {m} new"  # ("1 was")
 # A lint, format or type check failing only on files the turn did not change, each of
 # its findings there on the old code too.
 LINT_BEFORE = "Were failing before this turn: {files} ({command})"
-AT_LAST = "{n} were failing at the last run ({when}), {m} now"
+AT_LAST = "{n} {were} failing at the last run ({when}), {m} now"
 CAUGHT = "The new test fails on the old code ✓"
 NOT_CAUGHT = "The new test passes on the old code too: it may not catch the bug"
 NO_BEFORE = "Not checked against the old code: {why}"
@@ -383,7 +383,14 @@ class BeforeMixin:
         if before:
             self._said_once(
                 held,
-                proof.row("before", "note", BEFORE.format(n=len(before), m=len(new)), run.command),
+                proof.row(
+                    "before",
+                    "note",
+                    BEFORE.format(
+                        n=len(before), were="was" if len(before) == 1 else "were", m=len(new)
+                    ),
+                    run.command,
+                ),
             )
             held.before_ids += before
         return new
@@ -666,7 +673,13 @@ class BeforeMixin:
             n = len(proof_before.failed_ids(last.command, last.output)) or 1
             when = last.started_at.strftime("%d %b %H:%M") if last.started_at else "earlier"
             self._said_once(
-                held, proof.row("before", "note", AT_LAST.format(n=n, when=when, m=0), run.command)
+                held,
+                proof.row(
+                    "before",
+                    "note",
+                    AT_LAST.format(n=n, were="was" if n == 1 else "were", when=when, m=0),
+                    run.command,
+                ),
             )
 
     async def _bugfix_check(

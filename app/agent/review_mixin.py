@@ -167,7 +167,7 @@ REVIEW_OFF = "No review: off in this recipe's Checks step"
 # A turn whose only change a command made - its diff is on no record.
 UNRECORDED = "No review: changes made by a command are not recorded"
 OVER_LIMIT = "the turn's token limit is reached"
-CAPPED = "Still on hold after {most} fix rounds: you decide (Fix it)"
+CAPPED = "Still on hold after {rounds}: you decide (Fix it)"  # ("1 fix round": `rounds_said`)
 # Until it passes, stopped short with a hold standing (no progress, the ceiling,
 # a limit).
 HELD_STOPPED = "Still on hold after round {n}: {why} - you decide (Fix it)"
@@ -677,7 +677,7 @@ class ReviewMixin:
                     "failed",
                     HELD_STOPPED.format(n=held.rounds, why=held.halted)
                     if held.until_passes and held.halted
-                    else (CAPPED.format(most=held.most)),
+                    else CAPPED.format(rounds=proof.rounds_said(held.most, "fix round")),
                 )
             )
         held.looked = rows

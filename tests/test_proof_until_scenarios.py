@@ -129,7 +129,10 @@ def test_a_number_of_rounds_still_holds(make_client, wait_run, project_dir):
         client, project_dir, check_command=CHECK, fix_rounds=2, stronger_model=False
     )
     rows = said(wait_run(client, cid, run_id))
-    assert rows[1:] == ["Sent back to fix: 2 of 2 rounds", proof.STILL_FAILING.format(most=2)], rows
+    assert rows[1:] == [
+        "Sent back to fix: 2 of 2 rounds",
+        proof.STILL_FAILING.format(rounds="2 fix rounds"),
+    ], rows
 
 
 def test_a_hold_put_another_way_on_the_same_file_is_no_progress(make_client, wait_run, project_dir):

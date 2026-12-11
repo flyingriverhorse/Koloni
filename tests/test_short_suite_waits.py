@@ -137,7 +137,7 @@ def test_a_short_suite_still_failing_at_the_last_round_says_so_and_is_no_pass(
     rows = rows_of(client, cid, second)
     texts = [one["text"] for one in rows]
     assert f"Tests failed: {PYTEST} - 17 failed, 65 passed in 6s" in texts, rows
-    assert proof.STILL_FAILING.format(most=1) in texts, rows
+    assert proof.STILL_FAILING.format(rounds="1 fix round") in texts, rows
     assert told(model) == 1
     assert proof.tests_state(rows) == "failed"
     assert all(one["state"] != "running" for one in rows), rows

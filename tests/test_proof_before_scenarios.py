@@ -126,7 +126,7 @@ def test_failures_already_there_before_send_nothing_back(make_client, wait_run, 
     client, model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
-    assert before_mixin.BEFORE.format(n=1, m=0) in rows, rows
+    assert before_mixin.BEFORE.format(n=1, were="was", m=0) in rows, rows
     assert len(model.calls) == 2  # (nothing sent back: not this turn's)
     # (The old code's run was in a throwaway copy - gone after; the project and its linked
     # .venv untouched.)
@@ -172,7 +172,7 @@ def test_a_new_failure_beside_an_old_one_names_only_the_new(make_client, wait_ru
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
-    assert before_mixin.BEFORE.format(n=1, m=1) in rows, rows
+    assert before_mixin.BEFORE.format(n=1, were="was", m=1) in rows, rows
     nudge = told(model, 2)
     assert before_mixin.NOT_YOURS.format(ids=ONE).strip() in nudge
 
@@ -187,7 +187,7 @@ def test_last_turns_failures_fixed_now_are_said(make_client, wait_run, project_d
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "fix it"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert any(one.startswith("1 were failing at the last run (") for one in rows), rows
+    assert any(one.startswith("1 was failing at the last run (") for one in rows), rows
 
 
 def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir):
@@ -209,7 +209,7 @@ def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_di
     assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
     rows = rows_of(snap, posted["run"]["id"])
     assert any(one.startswith(f"Tests passed: {PYTEST}") for one in rows), rows
-    assert not any("were failing at the last run" in one for one in rows), rows
+    assert not any("failing at the last run" in one for one in rows), rows
 
 
 @pytest.mark.parametrize(
@@ -337,7 +337,7 @@ def test_an_excuse_that_names_no_test_hides_nothing(make_client, wait_run, proje
     assert "Put back what was taken away; KOLONİ runs them again." in told(model, 4)
     assert "names the tests" not in told(model, 4)  # (no sentence of the agent's lets it by)
     # (R: no test fails - fewer ran, more skipped: said so at the end, not "Still failing")
-    assert proof.STILL_FEWER.format(most=1) in rows, rows
+    assert proof.STILL_FEWER.format(rounds="1 fix round") in rows, rows
     assert green_ran(client) == 4
 
 
@@ -559,7 +559,9 @@ def test_a_new_failure_the_agent_calls_unrelated_is_still_its_own(
     snap = wait_run(client, cid, run_id)
     rows = [(r["text"], r["state"]) for r in checked(snap)]
     assert any(t.startswith("Tests failed") and s == "failed" for t, s in rows), rows
-    assert not any(t.startswith(("Tests passed", "1 were failing before")) for t, _s in rows), rows
+    assert not any(
+        t.startswith("Tests passed") or "failing before this turn" in t for t, _s in rows
+    ), rows
     assert "FAILED" in told(model, 2)  # (sent back)
 
 

@@ -85,7 +85,7 @@ def held_docs(make_client, wait_run, project_dir):
     assert "gone.md" in str(model.calls[-1])  # (the fix round told the Orchestrator)
     # (k-a11y-2: the link the round left broken - ended as failing tests are, and the work kept
     # out, Take in anyway or Fix it: it was taken in by a plain Take in)
-    assert "Still failing after 1 fix rounds: you decide (Fix it)" in rows, rows
+    assert "Still failing after 1 fix round: you decide (Fix it)" in rows, rows
     (kept,) = [one for one in checked(snap) if one["kind"] == "not_taken"]
     assert kept["text"] == f"Not taken in: {stronger_mixin.KINDS_FAILING}", kept
     assert kept["reason"] == "kinds" and kept["question"] == stronger_mixin.ASK_KINDS, kept
