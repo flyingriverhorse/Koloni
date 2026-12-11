@@ -284,11 +284,14 @@ for (const theme of ['light', 'dark'] as const) {
     const said = page.getByRole('region', { name: 'What was said' })
     await expect(said).toContainText('0, and I am adding a test for it.')
     expect(await page.locator('.react-flow__edge.edge-faded').count()).toBeGreaterThan(0)
-    const lit = await page
-      .locator('.react-flow__edge.edge-lit')
-      .evaluateAll(all => all.map(edge => edge.getAttribute('data-id')))
     // Its findings in, its work on to the second review, and its talk across to Backend's Coder.
-    expect(lit.sort()).toEqual(['findings:f2', 'talk:agent:wc2>agent:bc', 'work:agent:wc2>agent:cr2'])
+    // (Polled: the pick pans the canvas to keep Coder 2 in view, and on its way the talk line passes under the still
+    // pointer - hovered for a frame or two, it alone is lit.)
+    const lit = () =>
+      page
+        .locator('.react-flow__edge.edge-lit')
+        .evaluateAll(all => all.map(edge => edge.getAttribute('data-id')).sort())
+    await expect.poll(lit).toEqual(['findings:f2', 'talk:agent:wc2>agent:bc', 'work:agent:wc2>agent:cr2'])
     await expect(page.locator('.react-flow__node-agent.canvas-faded').filter({ hasText: 'Security' })).toHaveCount(1)
     expect(await low('.canvas-said')).toEqual([])
     expect(await clearOfChat(page)).toBe(true)
