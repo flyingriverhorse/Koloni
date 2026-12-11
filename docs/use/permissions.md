@@ -496,10 +496,16 @@ get a card, at any level. You decide once, when their work comes back:
   the words it quoted as yours, which KOLONİ does not check - and in
   [Decided for you](../automation/answering-for-you.md#decided-for-you), each with the files it
   brought in (where one cannot be written, the Orchestrator is told which went in and which
-  waits). A team's branch is not taken in this way: it goes as above. **Undo turn** of the
-  turn the work was made in takes it out - and discards the work still waiting from that turn.
-  A recipe's, a To-do task's, a story's and a ☾ Away job's turns, and an approved plan's and Fix
-  it's work turns, keep the way above.
+  waits). A team's branch waits the same way, on its card, and holds nothing open: `take_in`
+  merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card-0114));
+  a pull request is only ever your click. **Undo turn** of the turn the work was made in takes it
+  out - and discards the work still waiting from that turn. Work stopped before its own tests ran
+  says "not run: stopped before its tests ran" - never "no tests of its own" - and waits for your
+  card. Only the agents the Orchestrator itself opened wait for it: an agent KOLONİ opens by
+  itself (its fix ladder, a reviewer's fixer) or one a sub-agent opened reports to whoever opened
+  it, who has no `take_in` - its work goes in as above. A **Fix it** you press is your own turn:
+  `take_in` is there too. A recipe's, a To-do task's, a story's and a ☾ Away job's turns, and an
+  approved plan's and a held Fix it's work turns (not started by your message), keep the way above.
 
 Files that steer agents are held for your card at every level.
 
