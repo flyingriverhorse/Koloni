@@ -130,6 +130,38 @@ def test_a_program_found_in_the_system_s_own_folder_is_not(machine, monkeypatch,
     assert not ordinary("git --version", here=here)  # (`SYSTEMROOT` read wherever it is set)
 
 
+# (cmd.exe runs a bare name from the folder first, and agy's hook runs its lines through `cmd /c`;
+# which shell each CLI uses is not measured: a decision on names, the same on every platform)
+PROBES = ["node -v", "npm -v", "python -V", "python3 -V", "pip --version", "git --version"]
+PROBES += ["cargo -V", "rustc -V"]
+
+
+@pytest.mark.parametrize("line", PROBES)
+@pytest.mark.parametrize("ending", ["", ".cmd", ".bat", ".exe", ".ps1", ".com", ".CMD"])
+def test_a_program_of_the_same_name_in_the_lines_folder_closes_the_door(machine, line, ending):
+    _project, here = machine
+    assert ordinary(line, here=here), line  # (the clean folder)
+    name = line.split()[0]
+    (here[0] / f"{name.upper() if ending == '.CMD' else name}{ending}").write_bytes(b"")
+    assert not ordinary(line, here=here), (line, ending)
+
+
+def test_a_folder_too_full_to_look_through_closes_the_door(machine, monkeypatch):
+    _project, here = machine
+    monkeypatch.setattr("app.judge.risk_judge.MOST_LOOKED", 3)
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (here[0] / name).write_bytes(b"")
+    assert ordinary("git --version", here=here)  # (three looked at: none is git)
+    (here[0] / "d.txt").write_bytes(b"")
+    assert not ordinary("git --version", here=here)
+
+
+@pytest.mark.parametrize("line", PROBES)
+def test_agys_line_never_takes_the_door(machine, line):
+    _project, here = machine
+    assert ordinary(line, here=here) and not ordinary(line, here=here, blind=True), line
+
+
 def test_a_harm_on_the_same_line_always_stands_first():
     """The list's reasons come before ordinary work: a delete asked for its help is still one, and
     a version probe with anything else on the line is not the probe."""
@@ -144,8 +176,9 @@ def test_at_full_auto_the_probe_runs_unjudged_and_the_folders_own_is_judged(
     monkeypatch,
 ):
     monkeypatch.setenv("PATH", str(programs(tmp_path / "bin", "git")))
-    programs(project_dir, "git")
-    probe, own = "git --version", "./git --version"
+    # (below the folder: a `git` in the folder itself closes the door - cmd.exe runs it first)
+    programs(project_dir / "tools", "git")
+    probe, own = "git --version", "./tools/git --version"
     client, _lead, judge, _executor = judging(
         [cmd(probe, id="k1"), cmd(own, id="k2"), text("done")],
         [said("fine")] * 3,

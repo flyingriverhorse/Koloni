@@ -539,8 +539,10 @@ It is not asked about:
   asdf's `python`, volta's `node` - what runs is the program the launcher picks, from the project's
   own files too (`rust-toolchain.toml`, `.python-version`), with no judge. Any other program is
   judged (`rails --version` runs the project's `bin/rails`), as is a line with a space only
-  PowerShell splits at (U+00A0 and the like), and a line whose folder is not
-  known;
+  PowerShell splits at (U+00A0 and the like), a line whose folder is not
+  known, one whose folder holds a file of the program's name with any ending (`node.cmd`,
+  `node.bat`: cmd.exe runs a bare name from the folder first) or more files than KOLONİ looks
+  through, and any line of agy's (which shell it runs a line in is not measured);
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above
   and nothing after it - where the interpreter's folder, links and junctions followed, is the `Scripts`

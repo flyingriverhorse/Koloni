@@ -897,7 +897,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
         # for the project's own venv's Python; not where `cwd` is no fact)
         here = (root / cwd, Path(ctx.root)) if known and ctx.root else None
-        ordinary = risk_judge.ordinary(command, npm_run=True, here=here) and not below
+        agy = isinstance(ctx.model, AgyClient)  # (its shell not measured: no version probe)
+        ordinary = risk_judge.ordinary(command, npm_run=True, here=here, blind=agy) and not below
         plain = (
             (ordinary or ruled)
             and _planted(self._factory, ctx.cid, root, command, cwd) is None
