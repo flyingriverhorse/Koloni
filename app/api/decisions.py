@@ -187,7 +187,7 @@ async def not_done_said(
     session.add(message)
     session.commit()
     runner = request.app.state.runner
-    runner.allow_once(run.id, [line.key for line in allowed])
+    runner.allow_once(run.id, {line.key: line.id for line in allowed})
     runner.bus.emit(cid, run.id, "run.started", run_out(run))
     runner.bus.emit(cid, run.id, "message.created", message_out(message))
     if run.status == "running":

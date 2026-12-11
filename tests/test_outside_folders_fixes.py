@@ -80,7 +80,7 @@ def test_a_hard_link_outside_the_project_is_not_read_nor_searched(tmp_path, proj
 
 def test_the_outside_card_is_decided_only_from_the_apps_own_page(make_client, project_dir, other):
     client, _model = make_client([read(other / "notes.md"), text("ok")])
-    cid, _run_id = converse(client, project(client, project_dir), mode="full_auto")
+    cid, _run_id = converse(client, project(client, project_dir), mode="auto_edit")
     asked = pending(client, cid)
     refused = client.post(
         f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=NO_ORIGIN
@@ -122,7 +122,7 @@ def test_the_card_names_the_folder_and_a_new_folder_is_allowed_once_only(
     client, _model = make_client(
         [read(other / "notes.md", "r1"), write(str(other / "new" / "x.md"), "x\n", "w"), text("ok")]
     )
-    cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
+    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
     first = pending(client, cid)
     assert first["outside_folder"] == str(other)
     client.post(
@@ -269,7 +269,7 @@ def test_the_card_names_where_a_link_really_leads(make_client, project_dir, othe
     if made.returncode != 0:
         pytest.skip(made.stderr)
     client, _model = make_client([read(other / "door" / "b.md"), text("ok")])
-    cid, _run_id = converse(client, project(client, project_dir), mode="full_auto")
+    cid, _run_id = converse(client, project(client, project_dir), mode="auto_edit")
     assert pending(client, cid)["outside_folder"] == str(beyond)
 
 

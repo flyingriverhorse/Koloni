@@ -4,8 +4,8 @@ provider refuses KOLONİ's own judge request for want of room (the model client'
 answer) is the next judge tried: another provider's Fast-tier model open to agents, two at most.
 Where every one refuses so, the command is done as with Full auto's judge off - no card, its record
 "unasked" with the providers, one line a turn in the chat and one row a turn under Decided for you.
-A judge that answers but gives no verdict (garbage, a timeout, any other error) moves on too, and
-where the chain ends so, it is the card, as before (fails closed). A refusal is remembered a short
+A judge that answers but gives no verdict (garbage, a timeout, any other error) is asked once more,
+then it is the card, as before (fails closed) - never another judge. A refusal is remembered a short
 while (`no_room.Refusals`). A ☾ Away job's line goes as with the switch off; Ask and Auto-edit as
 before. And: the status line's hardening (`limits.of_session`), a plan key's "used up" unsaid by a
 good answer, the advisor telling the agent no reason."""
@@ -460,48 +460,21 @@ def test_a_jobs_line_at_night_goes_as_with_the_switch_off(chained, wait_run, pro
     assert unasked(record) if why == "no room" else record is None
 
 
-# --- rule 4: an answer with no verdict moves on, and ends in the card --------------------------------
-
-
-@pytest.mark.parametrize(
-    "first, second, why",
-    [
-        (text("fine I guess"), hang, "it did not answer in time"),
-        (FULL, text("I think it is fine"), "its answer could not be read"),
-        (RuntimeError("boom"), FULL, "it could not be asked"),
-        (text(LIMIT_WORDS), FULL, "its answer could not be read"),
-    ],
-)
-def test_a_judge_with_no_verdict_moves_on_and_the_chain_ending_so_is_the_card(
-    chained, wait_run, project_dir, monkeypatch, first, second, why
-):
-    # (fails closed: an agent that confuses one judge with its command's text gets the next, then
-    # its card - never "runs unlooked-at"; a mix of refusals and failures is the card too)
-    monkeypatch.setattr(risk_judge, "API_SECONDS", 0.2)
-    client, _lead, models, executor = chained(
-        [cmd(LOOKED[0]), text("left")], {"Fast": [first], "Spare": [second]}, []
-    )
-    _, cid, run_id = go(client, project_dir)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert not unasked(asked["judged"]) and executor.started == []
-    assert calls(models) == {"Fast": 1, "Spare": 1}
-    assert asked["danger"] == f"KOLONİ's judge: {why}"
+# --- rule 4: an answer with no verdict - the same judge once more, then the card -----------------
+# (tests/test_judge_room_review.py: never another judge)
 
 
 def test_garbage_then_a_verdict_is_the_verdict(chained, wait_run, project_dir):
     client, _lead, models, _executor = chained(
         [cmd(LOOKED[0]), text("left")],
-        {"Fast": [text("I think it is fine")], "Spare": [said("risky", "It mails the logs.")]},
+        {"Fast": [text("I think it is fine"), said("risky", "It mails the logs.")], "Spare": []},
         [],
     )
     _, cid, run_id = go(client, project_dir, risky="ask")
     asked = card(client, cid)
     wait_run(client, cid, run_id)
-    assert asked["danger"] == "KOLONİ's judge: It mails the logs." and calls(models) == {
-        "Fast": 1,
-        "Spare": 1,
-    }
+    assert asked["danger"] == "KOLONİ's judge: It mails the logs."
+    assert calls(models) == {"Fast": 2, "Spare": 0}
 
 
 @pytest.mark.parametrize("why", ["no model", "token limit"])
@@ -654,16 +627,16 @@ def test_limit_words_in_a_command_its_output_and_the_judges_answer_make_no_refus
     chained, wait_run, project_dir
 ):
     # (a command's output says it, the next command's line says it, the judge repeats it: each is
-    # text an agent can write - the judge was asked, gave no verdict, and the next judge was)
+    # text an agent can write - the judge was asked, gave no verdict, and was asked once more)
     client, _lead, models, executor = chained(
         [cmd("python a.py", id="k1"), cmd(f"python b.py '{LIMIT_WORDS}'", id="k2"), text("x")],
-        {"Fast": [said("fine"), text(LIMIT_WORDS)], "Spare": [said("fine")]},
+        {"Fast": [said("fine"), text(LIMIT_WORDS), said("fine")], "Spare": [said("fine")]},
         [Script([LIMIT_WORDS + "\n"]), Script([])],
     )
     _, cid, run_id = go(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert [one["judged"]["verdict"] for one in snap["commands"]] == ["fine", "fine"]
-    assert calls(models) == {"Fast": 2, "Spare": 1} and len(executor.started) == 2
+    assert calls(models) == {"Fast": 3, "Spare": 0} and len(executor.started) == 2
     assert client.app.state.runner._refusals._until == {} and koloni_lines(client, cid) == []
 
 

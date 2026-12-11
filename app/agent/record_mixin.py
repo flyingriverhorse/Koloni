@@ -374,7 +374,10 @@ class RecordMixin:
         KOLONİ's own, from the records (`merge.landed`), which no agent is given. Nothing said
         where not `due`, nor for a turn that changed no file. `again`: its kept copy was taken in
         or discarded after the turn (`_decide_kept`) - the line it said is written anew; none
-        where it said none."""
+        where it said none. (At its end, too, its line of commands run as with Full auto's judge
+        off is said anew from its records: `_unasked_said`.)"""
+        if not again:
+            self._unasked_said(cid, run_id, [], coming=False)
         if not due:
             return
         try:

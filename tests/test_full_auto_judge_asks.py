@@ -156,7 +156,7 @@ def test_a_card_turned_down_is_no_refusal_toward_three_in_a_row(judging, wait_ru
     # is the third refusal, the one told to stop)
     client, _lead, _judge, executor = judging(
         [*(cmd(f"python v{n}.py", id=f"k{n}") for n in range(1, 6)), text("left it")],
-        [MAILS, text("I think it is fine"), MAILS, MAILS, MAILS],
+        [MAILS, *[text("I think it is fine")] * 2, MAILS, MAILS, MAILS],  # (no verdict: twice)
         [],
     )
     _, cid, run_id = go(client, project_dir, risky="refuse")

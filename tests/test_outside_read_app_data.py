@@ -602,7 +602,8 @@ def test_a_judge_that_does_not_say_fine_reads_nothing(
     else:  # (0.1.13: not read, no card)
         unread(wait_run(client, cid, run_id))
     assert kept(client) == []
-    assert len(asked_of(judge)) == (1 if how in ("risky", "unread") else 0)
+    # (0.1.13: no verdict - asked once more)
+    assert len(asked_of(judge)) == {"risky": 1, "unread": 2}.get(how, 0)
 
 
 @pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])

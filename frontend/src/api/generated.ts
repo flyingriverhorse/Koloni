@@ -7908,6 +7908,8 @@ export interface components {
             /** Lines */
             lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
+            /** More Lines */
+            more_lines?: number | null;
             /** Options */
             options?: string[] | null;
             /** Quote */
@@ -7947,12 +7949,16 @@ export interface components {
             command: string;
             /** Id */
             id: string;
+            /** Instead Of */
+            instead_of?: string | null;
             /**
              * Kind
              * @default command
              * @enum {string}
              */
             kind: "command" | "read";
+            /** Said */
+            said?: ("allowed" | "left" | "done") | null;
             /** Seen */
             seen?: boolean | null;
             /** Why */
@@ -9133,7 +9139,8 @@ export interface components {
          *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
          *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
          *     off: every judge model asked was refused by its provider for want of room - `why` names the
-         *     providers; `model` "").
+         *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
+         *     the same line and file, in the going-on turn they opened).
          *     `kind` "said" is a verdict "ask" - the command still got its
          *     card, one click - whose card quotes the sentence of the user's own message in this turn
          *     (`quote`, `source` "message") that asked for this push, pull request or merge
@@ -9175,7 +9182,7 @@ export interface components {
              * Verdict
              * @enum {string}
              */
-            verdict: "run" | "ask" | "refuse" | "fine" | "risky" | "unasked";
+            verdict: "run" | "ask" | "refuse" | "fine" | "risky" | "unasked" | "allowed";
             /**
              * Why
              * @default

@@ -27,6 +27,8 @@ PLAIN = timedelta(minutes=2)
 # tier alone (a model the user also gave the Strongest tier never: no dearer model is asked).
 MORE = 2
 FAST, STRONGEST = "fast", "strongest"
+# The most a judge's second try waits for its provider's throttle (`model_client.SHORT_WAIT`).
+MOST_WAIT = 10.0
 _HTTP = re.compile(r"model server returned (\d{3})")  # (`model_client._describe`'s own words)
 
 
@@ -36,11 +38,15 @@ def refused_for_room(exc: BaseException) -> tuple[bool, datetime | None]:
     another kind - is no such refusal. A model server's answer is a rate limit only by its own
     status, 429 (`classify` also takes a limit's words at the start of any status's message): an
     answer of another status that only words it is none - out of credits is said in words, at
-    any status."""
-    if not isinstance(exc, ModelUnavailable):
-        return False, None
+    any status. A CLI's failure is one only by its own class, set where its client raised it
+    (`exc.failure`: its limit event, its own error field, the first line of its complaint) - never
+    `classify`'s reading of the cut message, whose last lines may be anybody's words."""
+    if not isinstance(exc, ModelUnavailable) or exc.retry_in is not None:
+        return False, None  # (one to ask again in a moment: a throttle, `brief` - no want of room)
     failure, resets = classify(exc)
     status = _HTTP.match(str(exc).lower())
+    if not exc.failure and not status:
+        return False, None  # (a CLI's own words count only as its client classed them as it raised)
     if failure == "rate_limited" and not exc.failure and status and status[1] != "429":
         return False, None
     return failure in ROOM, resets

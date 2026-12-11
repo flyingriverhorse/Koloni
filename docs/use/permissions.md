@@ -617,10 +617,12 @@ refused, as **When the judge finds a command risky** says. (Before, on 27 Nov 20
   agents, sub-agents too; a command that runs ends a row, one refused, turned down or waiting does not -
   or **20** in the turn, as Claude Code's auto mode, the agent is told once more, with that refusal: "KOLONİ's
   judge has refused several commands of this turn: stop trying such commands. Finish what you can without
-  them, and say in your summary what is left for the user." Each later risky command of the turn is
-  refused the same way - never a card (since 0.1.13; before, each was a card for the rest of the turn): an
-  agent cannot try variant after variant until one is called fine, and you are not handed a card per
-  try. A new turn starts again at none.
+  them, and say in your summary what is left for the user." From then on, for the rest of that turn, every
+  command only the judge would look at is refused **without asking the judge** ("refused: this turn reached
+  its limit of refusals", on the turn's list below) - never a card (since 0.1.13; before, each was a card for
+  the rest of the turn): an agent cannot try variant after variant until one is called fine, and you are
+  not handed a card per try. Ordinary work still runs, and what asks at every level still asks. A new turn
+  starts again at none.
 - **Ask me** - it waits for you on a card that says **KOLONİ's judge: …**, the model's one
   sentence; once answered, that sentence stays under the command's row. Cards you turn down are not
   refusals: they never count toward the limits above.
@@ -642,18 +644,20 @@ the judge, so none of these lets a command run.
 month's budget holds it back: if the provider still serves your agents, it serves the judge too - at a full
 window the judge spends credits there as the agents do. Only where the provider **refuses the judge's own
 request for want of room** - its own answer to that very request: a rate limit (an HTTP 429, a CLI's own
-limit event or error line) or credits out - is another judge asked: a Fast-tier model on **another**
+limit event, or the first line of its own complaint) or credits out - is another judge asked: a Fast-tier model on **another**
 provider, one your agents may use, never a Strongest-tier one, two at most, each on a provider not tried
-yet. The record names the model that answered, and the one it answered in place of. A refusal is
+yet. A throttle that only says "ask again in a few seconds" (a 429 with a short `Retry-After`) is no want of
+room: the same judge is asked again after that wait. Where another judge answered, the turn's list shows it
+("asked Spare · spare in place of Fast · quick") and the record keeps both. A refusal is
 remembered for that provider until the time it named, ten minutes at most (two where it named none), so
 each command does not pay a request that would fail; the first answer that provider gives forgets it, and
 a restart does too. Nothing else writes it - no reading, not the status line, nothing a model, a CLI's
 text or a command's output says.
 
 A judge that answers but gives no verdict - an answer it could not read, "cannot tell", no answer in time,
-any error but such a refusal - moves to the next judge too; where the chain ends that way, the command is
-its card, as above. An agent that confuses one judge with its command's text gets the next judge, then
-your card - never a run nobody looked at.
+any error but such a refusal - is asked once more, the same judge, the same request; still nothing it can go
+by, the command is its card, as above. Another judge is asked only where the first has genuinely no room: a
+command that confuses or fails the first judge never gets to a second one, and never runs unlooked-at.
 
 **Not done this turn** (since 0.1.13). What the judge refused in a turn you watched, and the reads outside the
 project that were not read (below), are one row of the turn under Ready for you's **Decided for you**: "Not
@@ -662,8 +666,13 @@ line that looks like a login, too large or not text, too wide, the judge did not
 runs by itself. On each line, and for all: **Allow and go on** opens ONE new turn of that chat on KOLONİ's
 message - "KOLONİ: the user allows these now, once each: run "…"; read a file "…". Do them if the work still
 needs them, then finish." - in which the agent may make each allowed call once more, exactly as it was, and it
-passes in place of the refusal (only that: a secret, `.koloni` or anything asked at every level still asks; a
-line a character apart is judged as any other; what is not used in that turn is gone with it). **Leave** lets
+passes in place of the refusal - the exact line, in its folder, running the very file it ran then (a file
+changed since is judged as any line), and a read of the very file it was then (one swapped in under the same
+name, or a link made to elsewhere, is not read). Only that: a secret, `.koloni` or anything asked at every
+level still asks; a line a character apart is judged as any other; what is not used in that turn is gone with
+it. A path that is not there is no line (nothing to allow); the row shows 50 lines and "and N more". Each line
+says what you said - **allowed**, **allowed · done** once its call was made, **left** - and the command that ran
+on your Allow says so on its record. **Leave** lets
 it be (**Leave all** is the row's OK). Or tell the Orchestrator in the chat what you want done - your words
 count for the judge. Only your own page can say Allow, as on a card. In a job while you're away nothing of this
 changes: a risky line is parked for the morning.
@@ -684,9 +693,11 @@ off (and the advisor, asked then, tells it only that no advisor can be asked now
 chat).
 
 **What this costs.** The judge's requests come out of the same plan or bill as your agents', a full window
-included. An agent can bring about "every judge refused" only by using up every judge provider's room - by
-working, or on purpose; then, until one has room again, the commands only the judge would look at run
-unlooked-at, and the turn lists them once. A Judge model on a provider your agents do not use, and a second
+included - the judge spends credits at a full window as the agents do. One genuine refusal skips that
+provider for up to ten minutes, in every chat. An agent can bring about "every judge refused" only by using up
+every judge provider's room - by working, or on purpose; then, until one has room again, the commands only
+the judge would look at run unlooked-at, and the turn lists them once. Past the refusal limits a turn's
+remaining judge-only commands are refused unasked; **Allow** is for the exact line and the exact file. A Judge model on a provider your agents do not use, and a second
 Fast-tier model on another provider, keep the judge looking; or turn Full auto's judge off and stay below
 Full auto where a card matters.
 

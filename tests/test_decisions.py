@@ -304,6 +304,8 @@ def test_each_kind_says_who_decided_what_and_whether_change_works(client, tmp_pa
             "kind": "command",
             "why": "It sends .env away.",
             "seen": False,
+            "said": None,
+            "instead_of": None,
         }
     ]
     turned = rows[f"task:{ids['turned']}"]

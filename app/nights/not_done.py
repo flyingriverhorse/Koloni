@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.agent.words import KOLONIS
 from app.db.judge_models import JudgedRead
 from app.db.models import Command, Run, now
-from app.judge import masking, outside_read
+from app.judge import masking, outside_read, risk_judge
 from app.teams.team import quoted
 
 # The going-on turn's message: KOLONİ's, never the user's.
@@ -25,6 +25,8 @@ TOLD = (
     KOLONIS + ": the user allows these now, once each: {lines}. Do them if the work still needs "
     "them, then finish."
 )
+# The most lines a turn's list shows; the rest are counted (`Decision.more_lines`).
+MOST_LINES = 50
 # Why a read was not read, as the user is shown it (`OutsideMixin.NOT_READ_WHY`'s keys).
 READ_WHY = {
     "key": "a line in it looks like a key or a login",
@@ -57,6 +59,10 @@ class Line:
     seen: bool
     key: tuple
     at: datetime  # (when it was refused, or not read: the row's time is its newest)
+    # The user's word on it, told apart: "allowed", "left", and "done" - allowed, and its call made
+    # in the going-on turn. None: none yet.
+    said: str | None = None
+    instead_of: str | None = None  # (a refused command's judge, answering in another's place)
 
 
 def _commands(session: Session, run_id: str) -> list[Line]:
@@ -68,9 +74,16 @@ def _commands(session: Session, run_id: str) -> list[Line]:
         judged = row.judged or {}
         if judged.get("kind") != "risk" or judged.get("verdict") != "refuse":
             continue
-        if not judged.get("looked"):
+        if not judged.get("looked") and judged.get("why") != risk_judge.CAPPED_WHY:
             continue
-        key = ("command", row.command.strip(), row.cwd or "")
+        # (the line, its folder and the file it ran: an Allow is of that file, not of new code)
+        key = (
+            "command",
+            row.command.strip(),
+            row.cwd or "",
+            judged.get("file") or "",
+            judged.get("root") or "",
+        )
         found.append(
             Line(
                 f"command:{row.id}",
@@ -80,9 +93,27 @@ def _commands(session: Session, run_id: str) -> list[Line]:
                 bool(judged.get("seen")),
                 key,
                 row.created_at,
+                _said(judged),
+                _instead(judged),
             )
         )
     return found
+
+
+def _instead(judged: dict) -> str | None:
+    """Who answered in place of the judge chosen, said (`Line.instead_of`); None: the chosen."""
+    if not judged.get("instead_of"):
+        return None
+    return f"{judged.get('model')} in place of {judged['instead_of']}"
+
+
+def _said(judged: dict) -> str | None:
+    """A refused command's word from the user, told apart (`Line.said`)."""
+    if not judged.get("seen"):
+        return None
+    if not judged.get("allowed"):
+        return "left"
+    return "done" if judged.get("done") else "allowed"
 
 
 def _reads(session: Session, run_id: str) -> list[Line]:
@@ -94,8 +125,9 @@ def _reads(session: Session, run_id: str) -> list[Line]:
             masking.masked(row.path),
             READ_WHY.get(row.unread or "", READ_WHY["judged"]),
             row.seen_at is not None,
-            ("read", row.action, row.path),
+            ("read", row.action, row.path, row.target or ""),
             row.created_at,
+            row.said,
         )
         for row in session.scalars(
             select(JudgedRead)
@@ -126,7 +158,8 @@ def decide(session: Session, run_id: str, allow: list[str], leave: list[str]) ->
             row = session.get_one(Command, record)
             row.judged = {**(row.judged or {}), "seen": True, "allowed": one in allow}
         else:
-            session.get_one(JudgedRead, record).seen_at = now()
+            read = session.get_one(JudgedRead, record)
+            read.seen_at, read.said = now(), ("allowed" if one in allow else "left")
     return [found[one] for one in allow]
 
 

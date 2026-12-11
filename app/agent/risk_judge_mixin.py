@@ -918,8 +918,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         no Run on its card nor "don't ask again" is kept for its line, nor its "fine" (what the
         turn did before it changes); its "risky" is, as any line's: not asked again and again.
         `lock`: the judge models measured for it (`_lock`, `_risk_asked`)."""
-        if self._allowed_once(ctx, ("command", command.strip(), cwd or "")):
-            return "", None  # (the user's Allow on "Not done this turn": this turn's, once)
         line = with_cwd(command, cwd)
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
@@ -999,9 +997,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # ("program", "root": the line's key, for `_risk_approved` - "program" None: none;
         # "looked": False until the model's verdict is had - no fields of `schemas.Judged`)
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
+        # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
         record |= {"program": digest if key and not takes else None, "root": str(root)}
+        record["file"] = digest
         if why := risk_judge.risky_unasked(command, program[1] if program else None, earlier):
             return CARD.format(why=why), {**record, "why": why}
+        if (settled := self._not_asked(ctx, command, cwd, takes, record)) is not None:
+            return settled
         seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier)
         return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
 
@@ -1039,6 +1041,43 @@ class RiskJudgeMixin(JudgeRoomMixin):
             )
         return found is not None
 
+    def _not_asked(
+        self: "AgentRunner", ctx: Ctx, command: str, cwd: str | None, takes: bool, record: dict
+    ) -> tuple[str, dict | None] | None:
+        """A line settled before the judge is asked: the user's Allow on "Not done this turn" for
+        this very turn, once, of this line in this folder running this very file (`_allowed_once`:
+        a file changed since is judged as any line) - it runs, its record says by whom; a watched
+        turn past the judge's refusal limits (`_turn_refusals`) - each judge-only line refused
+        unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
+        None: ask the judge."""
+        key = ("command", command.strip(), cwd or "", record["file"], record["root"])
+        if not takes and self._allowed_once(ctx, key):
+            return "", {**record, "verdict": "allowed", "by": "you", "why": ""}
+        if (self._turn_refusals(ctx) or (0, 0, False))[2]:
+            return "", record if takes else {
+                **record,
+                "verdict": "refuse",
+                "why": risk_judge.CAPPED_WHY,
+            }
+        return None
+
+    def _turn_refusals(self: "AgentRunner", ctx: Ctx) -> tuple[int, int, bool] | None:
+        """`risk_judge.refusals` of this turn's records, by all its agents - in a turn the user
+        watches at Full auto where they chose Refuse and go on (read at each command); None else."""
+        if not self._full_auto(ctx):
+            return None
+        with self._factory() as session:
+            if app_settings(session).judge_risky != "refuse":
+                return None
+            turn = session.execute(
+                select(Command.judged, Command.started_at)
+                .where(Command.run_id == ctx.run_id)
+                .order_by(Command.created_at, literal_column("commands.rowid"))
+            ).all()
+        return risk_judge.refusals(
+            (_refused(judged), started is not None) for judged, started in turn
+        )
+
     def _risk_refuses(
         self: "AgentRunner", ctx: Ctx, why: str, record: dict | None
     ) -> tuple[str, dict | None]:
@@ -1056,17 +1095,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         kept - the word to stop may be said twice; hold a count in memory if that is seen."""
         if not (record and record["looked"] and record["verdict"] == "risky"):
             return why, record
-        with self._factory() as session:
-            if app_settings(session).judge_risky != "refuse":
-                return why, record
-            turn = session.execute(
-                select(Command.judged, Command.started_at)
-                .where(Command.run_id == ctx.run_id)
-                .order_by(Command.created_at, literal_column("commands.rowid"))
-            ).all()
-        row, total, capped = risk_judge.refusals(
-            (_refused(judged), started is not None) for judged, started in turn
-        )
+        if (counted := self._turn_refusals(ctx)) is None:
+            return why, record
+        row, total, capped = counted
         reached = (
             row + 1 >= risk_judge.MOST_REFUSED_IN_A_ROW
             or total + 1 >= risk_judge.MOST_REFUSED_IN_A_TURN
@@ -1214,7 +1245,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asking: Ctx,
         mode: str | None,
         asked: str,
-        room: list | None = None,
+        room: dict | None = None,
     ) -> tuple[dict | None, str]:
         """The judge's one request (`_judge_once`, `room` with it): its word
         (`risk_judge.verdict`), or None and why - it timed out, failed or said nothing that can be
@@ -1229,14 +1260,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asking: Ctx,
         mode: str | None,
         asked: str,
-        room: list | None = None,
+        room: dict | None = None,
     ) -> tuple[str | None, str]:
         """One request of a judge of KOLONİ's - Full auto's, the Judge at a pick
         (`candidates_judged`) -, with no tools, in the turn's usage (`_own_request`), bounded
         (`API_SECONDS`, a CLI's `CLI_SECONDS`): what it said, its thinking taken off, or None and
-        why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as Stop. Where it failed as
+        why - it timed out (`LATE`) or failed (`FAILED`). Stop goes on as Stop. Into `room`: where
         its provider refused this very request for want of room (`no_room.refused_for_room`: the
-        client's own class of that answer), the reset it named goes into `room` (None: none)."""
+        client's own class of that answer), "refused" - the reset it named (None: none); where it
+        said to ask again in a moment (`ModelUnavailable.retry_in`), "retry_in" - its seconds."""
         try:
             try:
                 limit = risk_judge.API_SECONDS if mode is None else risk_judge.CLI_SECONDS
@@ -1254,8 +1286,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return None, LATE
         except Exception as exc:
             refused, resets = no_room.refused_for_room(exc)
-            if refused and room is not None:
-                room.append(resets)
+            if room is not None and refused:
+                room["refused"] = resets
+            elif room is not None and (wait := getattr(exc, "retry_in", None)) is not None:
+                room["retry_in"] = wait
             log.warning("run %s: a judge of KOLONİ's was not answered", ctx.run_id, exc_info=True)
             return None, FAILED
         return _answer(said), ""

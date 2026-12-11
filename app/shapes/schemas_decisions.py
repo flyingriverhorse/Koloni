@@ -27,6 +27,12 @@ class DecisionLine(BaseModel):
     kind: Literal["command", "read"] = "command"
     why: str | None = None
     seen: bool | None = None
+    # The user's word on a "not_done" line, told apart: "allowed", "left", or "done" (allowed, and
+    # its call made in the going-on turn); None: none yet.
+    said: Literal["allowed", "left", "done"] | None = None
+    # A refused command's judge where it answered in place of the one chosen (its provider had no
+    # room): "<who answered> in place of <the one chosen>"; None else.
+    instead_of: str | None = None
 
 
 class Decision(BaseModel):
@@ -72,6 +78,8 @@ class Decision(BaseModel):
     # (`kind` "unasked": one row a turn, `what` says when, which providers and how many): each
     # line. None on the others.
     lines: list[DecisionLine] | None = None
+    # How many lines more than `lines` holds (a "not_done" row shows `not_done.MOST_LINES`).
+    more_lines: int | None = None
 
 
 class DecisionLog(BaseModel):

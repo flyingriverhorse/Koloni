@@ -506,7 +506,7 @@ def _not_done_row(
         at=at,
         kind="not_done",
         who="judge",
-        what=f"Not done this turn: {len(lines)}",
+        what=f"Not done this turn: {len(lines)}",  # (all of them; `more_lines` past the shown)
         quote=None,
         why=None,
         conversation_id=cid,
@@ -522,9 +522,12 @@ def _not_done_row(
                 kind=line.kind,
                 why=said(line.why),
                 seen=line.seen,
+                said=line.said if line.said in ("allowed", "left", "done") else None,
+                instead_of=said(line.instead_of),
             )
-            for line in lines
+            for line in lines[: not_done.MOST_LINES]
         ],
+        more_lines=max(0, len(lines) - not_done.MOST_LINES) or None,
     )
 
 

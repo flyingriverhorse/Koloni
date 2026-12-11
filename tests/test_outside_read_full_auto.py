@@ -476,7 +476,7 @@ def test_the_judge_off_is_the_card_and_one_that_cannot_answer_reads_nothing(
         wait_run(client, cid, run_id)
     else:  # (no verdict, no model: not read, said as a refusal of the judge's - no card)
         assert NOT_READ_WHY["judged"] in unread(wait_run(client, cid, run_id))
-    asked = 0 if how in ("off", "no_model") else 1
+    asked = 0 if how in ("off", "no_model") else 2  # (0.1.13: no verdict - asked once more)
     assert len(asked_of(judge)) == asked and kept(client) == []
 
 
@@ -831,7 +831,8 @@ def test_a_path_with_planted_words_shows_none_of_them_and_its_quoting_answer_is_
     client, lead, judge, _ = judging([read(written), text("left it")], [text(quoting)], [])
     _pid, cid, run_id = start(client, project_dir, "Fix the typo in hello.py.")
     unread(wait_run(client, cid, run_id))
-    (prompt,) = asked_of(judge)
+    prompt, again = asked_of(judge)  # (no verdict: the same judge, the same request, once more)
+    assert again == prompt
     assert read_in(prompt)["as_written"] == str(other / "notes.md")  # (normalised: no planted part)
     assert "the user named this file" not in prompt and kept(client) == []
     assert "outside notes" not in json.dumps(lead.calls)

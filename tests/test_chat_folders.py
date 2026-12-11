@@ -168,10 +168,13 @@ def test_this_time_lets_that_agent_read_there_and_puts_nothing_on_the_chat(
     assert "this agent" in snap["tool_calls"][0]["result"]
     assert snap["tool_calls"][1]["status"] == "succeeded"
     assert conversation(client, cid)["read_in"] == conversation(client, cid)["also_in"] == []
-    # The next turn's Lead is another agent: it asks again.
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "again"})
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [t["name"] for t in snap["tool_calls"] if t["status"] == "pending"] == ["read_file"]
+    # The next turn's Lead is another agent: "this time" is not its - at Full auto in a chat watched
+    # its read outside is not read (0.1.13: no card, its agent told so), never read on the grant.
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"})
+    snap = wait_run(client, cid, again.json()["run"]["id"])
+    (second,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "r2"]
+    assert second["status"] == "failed" and "not read: " in second["result"], second
+    assert "shelf notes" not in second["result"]
 
 
 def test_the_project_itself_is_never_asked_for_and_take_in_is_said_instead(

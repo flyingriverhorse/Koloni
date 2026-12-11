@@ -238,6 +238,18 @@ def _brief(text: str) -> str:
     return " ".join(lines[-3:])[-ERROR_CHARS:]
 
 
+def _first_line_room(label: str, code: int, stderr: str) -> tuple | None:
+    """A failed run's want of room as the FIRST line of its own complaint says it - a limit or
+    credits out (`limits.classify` of that line alone, uncut) - where it is that; None else. Never
+    `_brief`'s end of it: a long complaint's last lines may start with a model's or a command's
+    words ("usage limit reached")."""
+    from app.llm.limits import classify  # (here: `limits` imports this module)
+
+    first = next((line.strip() for line in stderr.splitlines() if line.strip()), "")
+    said = classify(ModelUnavailable(f"{label} exited with code {code}: {first}"))
+    return said if code != 0 and said[0] in ("rate_limited", "credits_exhausted") else None
+
+
 def _dict(value: object) -> dict:
     """The value if it is a JSON object, else an empty one."""
     return value if isinstance(value, dict) else {}
@@ -709,7 +721,7 @@ class CliStepClient:
                 failed = ModelUnavailable(f"{self.label} exited with code {code}: {_brief(stderr)}")
             elif code != 0 and not stdout.strip():
                 failed = ModelUnavailable(f"{self.label} exited with code {code}")
-            failed.failure = limited or failed.failure
+            failed.failure = limited or _first_line_room(self.label, code, stderr) or failed.failure
             raise failed from None
         text, calls = parse_step(answer, self.label)
         if text:

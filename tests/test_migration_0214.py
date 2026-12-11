@@ -17,8 +17,8 @@ def test_not_read_columns_come_and_go(tmp_path):
     db = tmp_path / "old.db"
     cfg = _config(db)
     command.upgrade(cfg, "0213")
-    assert not {"unread", "seen_at"} & _columns(db)
+    assert not {"unread", "seen_at", "said", "target"} & _columns(db)
     command.upgrade(cfg, "0214")
-    assert {"unread", "seen_at"} <= _columns(db)
+    assert {"unread", "seen_at", "said", "target"} <= _columns(db)
     command.downgrade(cfg, "0213")
-    assert not {"unread", "seen_at"} & _columns(db)
+    assert not {"unread", "seen_at", "said", "target"} & _columns(db)

@@ -49,3 +49,5 @@ class JudgedRead(Base):
     # None, None: a read the judge let through.
     unread: Mapped[str | None] = mapped_column(String(16), default=None)
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
+    said: Mapped[str | None] = mapped_column(String(8), default=None)  # allowed / left / done
+    target: Mapped[str | None] = mapped_column(String(64), default=None)  # (`identity`)

@@ -296,6 +296,7 @@ function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
           <NotDoneLine key={line.id} line={line} busy={busy} say={say} />
         ))}
       </ul>
+      {!!row.more_lines && <p className="muted">and {row.more_lines} more</p>}
       {open.length > 1 && (
         <p className="decision-actions">
           <button
@@ -337,6 +338,8 @@ function NotDone({ row, onDone }: { row: Decision; onDone: Done }) {
 }
 
 type Line = NonNullable<Decision['lines']>[number]
+/** Your word on a line, told apart: allowed - and done once its call was made in the turn it opened - or left. */
+const SAID: Record<NonNullable<Line['said']>, string> = { allowed: 'allowed', done: 'allowed · done', left: 'left' }
 
 /** A line of "Not done this turn": the command or the read, why it was not done, and what you can say on it. */
 function NotDoneLine({ line, busy, say }: { line: Line; busy: boolean; say: (a: string[], l: string[]) => void }) {
@@ -345,8 +348,9 @@ function NotDoneLine({ line, busy, say }: { line: Line; busy: boolean; say: (a: 
       {line.kind === 'read' ? 'Read ' : 'Run '}
       <code>{line.command}</code>
       {line.why && <q className="muted decision-why">{line.why}</q>}
+      {line.instead_of && <span className="muted decided-note"> (asked {line.instead_of})</span>}
       {line.seen ? (
-        <span className="muted decided-note"> said</span>
+        <span className="muted decided-note"> {SAID[line.said ?? 'left']}</span>
       ) : (
         <>
           {' '}

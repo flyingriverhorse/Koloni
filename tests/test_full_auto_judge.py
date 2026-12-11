@@ -226,7 +226,8 @@ def test_after_three_refusals_in_a_turn_the_agent_is_told_once_to_stop_and_none_
         f"/api/conversations/{cid}/messages", json={"content": "go on"}, headers=OWN
     ).json()["run"]["id"]
     snap = wait_run(client, cid, run_id)
-    assert snap["commands"][-1]["status"] == "refused" and len(judge.calls) == 5
+    # (v4 refused unasked, past the limit; the new turn's v5 asked: 0.1.13)
+    assert snap["commands"][-1]["status"] == "refused" and len(judge.calls) == 4
     assert call_result(client, cid, "k5") == REFUSED
 
 
@@ -417,7 +418,9 @@ def test_no_answer_to_go_by_is_a_card(judging, wait_run, project_dir, monkeypatc
     asked = card(client, cid)
     wait_run(client, cid, run_id)
     assert asked["danger"] == f"KOLONİ's judge: {why}"
-    assert executor.started == [] and len(judge.calls) == 1 and not koloni_lines(client, cid)
+    # (0.1.13: no verdict to go by - the same judge asked once more, then its card)
+    tries = 1 if why == "it gave no reason" else 2
+    assert executor.started == [] and len(judge.calls) == tries and not koloni_lines(client, cid)
 
 
 def test_unreadable_answers_are_a_card_every_time_and_never_stand_it_aside(
@@ -430,14 +433,14 @@ def test_unreadable_answers_are_a_card_every_time_and_never_stand_it_aside(
             cmd("python c.py", id="k3"),
             text("left"),
         ],
-        [text("fine I guess")] * 3,
+        [text("fine I guess")] * 6,  # (0.1.13: each asked twice)
         [],
     )
     _, cid, run_id = go(client, project_dir)
     whys = [card(client, cid)["danger"] for _ in range(3)]
     wait_run(client, cid, run_id)
     assert whys == ["KOLONİ's judge: its answer could not be read"] * 3
-    assert executor.started == [] and len(judge.calls) == 3 and not koloni_lines(client, cid)
+    assert executor.started == [] and len(judge.calls) == 6 and not koloni_lines(client, cid)
 
 
 def test_a_failure_in_the_gate_itself_is_a_card(judging, wait_run, project_dir, monkeypatch):

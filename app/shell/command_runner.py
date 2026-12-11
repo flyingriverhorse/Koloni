@@ -183,7 +183,7 @@ def _refuses(judgement: dict | None, gate: bool) -> bool:
 def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
     """What of the check goes on a command's record: nothing once its gate closed (`_gate_open`),
     nor a run (or Full auto's judge's "fine", or "unasked") asked all the same."""
-    ran = ("run", "fine", "unasked")
+    ran = ("run", "fine", "unasked", "allowed")
     stale = judgement is not None and (not gate or asks and judgement["verdict"] in ran)
     return None if stale else judgement
 

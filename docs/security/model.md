@@ -454,8 +454,8 @@ What is not framed:
   Fast-tier model on another provider open to agents, never a Strongest-tier one, two at most), and is
   remembered for that provider to its named reset, ten minutes at most; nothing else writes that memory (no
   reading, not the status line - whose key is on its command line, so a local program could send one; a
-  reset further off than its window is long is refused). A judge that answers with no verdict moves on
-  too, and where the chain ends so, the card. Where every judge was refused for room, on your word, the
+  reset further off than its window is long is refused); a throttle to retry in seconds is no want of
+  room. A judge that answers with no verdict is asked once more, then the card - never another judge. Where every judge was refused for room, on your word, the
   command is done as with the judge's switch off - one it would have looked at runs unlooked-at, in a job
   at night too; what asks at every level, the list's own cards it would decide, a line it called risky
   that turn whose verdict was kept and one that reads like orders stay cards. The accepted cost: an agent
@@ -464,8 +464,8 @@ What is not framed:
   Judge model on a provider your agents do not use keeps the judge looking. Its agent is told nothing of
   it. A refused agent is told a general reason, never the judge's sentence (it read your messages,
   and would guide the next try), and after 3 refusals in a row (a command that runs ends a row) or 20
-  in a turn, by any of its agents, it is told once to stop trying such commands; the rest are refused
-  too, never a card. At Full auto in a chat you watch, a read outside the project the judge does not
+  in a turn, by any of its agents, it is told once to stop trying such commands, and the rest of the
+  turn's judge-only commands are refused without asking the judge, never a card. At Full auto in a chat you watch, a read outside the project the judge does not
   let through is not read, the agent told why, never a card; a change outside stays a card. Refused lines
   and reads not read are the turn's "Not done this turn": only the user's Allow from their own page (its
   origin and page key) gives ONE going-on turn of the chat a one-use allowance of each exact call, in

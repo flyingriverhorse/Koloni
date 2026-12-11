@@ -5,6 +5,7 @@ was refused so, the line is done as with the judge's switch off and said in the 
 the chat (`_as_off`). Never anything an agent can write: the refusal is the model client's own
 class of the provider's answer to that request (`no_room.refused_for_room`)."""
 
+import asyncio
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -36,31 +37,46 @@ class JudgeRoomMixin(NotDoneMixin):
     async def _judge_chain(
         self: "AgentRunner", ctx: Ctx, judges: list[tuple[Ctx, str | None, str]], asked: str
     ) -> tuple[dict | None, str, dict, list[str]]:
-        """`asked` put to `judges` (`_judges_now`) one by one until one gives a verdict: it, why
-        the last gave none ("" where one did), who answered as the record says it ({"model"},
-        and "instead_of" the first where another answered) and the providers that refused it for
-        want of room - each in this turn, or remembered from a refusal of the last minutes
-        (`_refusals`: not asked again till then). A provider that answers is forgotten there."""
+        """`asked` put to `judges` (`_judges_now`) in turn - the next only where one's provider
+        refused it for want of room (each in this turn, or remembered from a refusal of the last
+        minutes: `_refusals`, not asked again till then). The first that does not so refuse decides:
+        its verdict, or - none in two tries (`_judge_twice`) - why ("" where it gave one), the card.
+        Also who answered as the record says it ({"model"}, and "instead_of" the first where
+        another answered) and the providers that refused. A provider that answers is forgotten in
+        `_refusals`. A command that only confuses or fails the first judge never reaches another."""
         refused: list[str] = []
-        failed, answered = "", {}
         for at, (asking, mode, provider_id) in enumerate(judges):
             if self._refusals.holds(provider_id, datetime.now(UTC)):
                 refused.append(asking.provider or "")
                 continue
-            room: list = []
-            got, why = await self._risk_asks(ctx, asking, mode, asked, room)
-            if room:
-                self._refusals.noted(provider_id, room[0], datetime.now(UTC))
+            got, why, room = await self._judge_twice(ctx, asking, mode, asked)
+            if "refused" in room:
+                self._refusals.noted(provider_id, room["refused"], datetime.now(UTC))
                 refused.append(asking.provider or "")
                 continue
             self._refusals.answered(provider_id)
-            failed, answered = why, {"model": f"{asking.provider} · {asking.model_name}"}
+            answered = {"model": f"{asking.provider} · {asking.model_name}"}
             if at:
                 first = judges[0][0]
                 answered["instead_of"] = f"{first.provider} · {first.model_name}"
-            if got is not None:
-                return got, "", answered, refused
-        return None, failed, answered, refused
+            return got, ("" if got is not None else why), answered, refused
+        return None, "", {}, refused
+
+    async def _judge_twice(
+        self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, asked: str
+    ) -> tuple[dict | None, str, dict]:
+        """One judge asked (`_risk_asks`) - and, where it gave no verdict for any reason but its
+        provider's refusal for want of room, asked once more, the same request (after the wait
+        its provider named, `retry_in`: a moment's throttle is no want of room): its verdict, why
+        the first try gave none, and what its provider said of its room (`_judge_once`)."""
+        room: dict = {}
+        got, why = await self._risk_asks(ctx, asking, mode, asked, room)
+        if got is not None or "refused" in room:
+            return got, why, room
+        if (wait := room.pop("retry_in", None)) is not None:
+            await asyncio.sleep(min(wait, no_room.MOST_WAIT))
+        got, _again = await self._risk_asks(ctx, asking, mode, asked, room)
+        return got, why, room
 
     def _as_off(
         self: "AgentRunner", ctx: Ctx, refused: list[str], record: dict, takes: bool
@@ -74,40 +90,45 @@ class JudgeRoomMixin(NotDoneMixin):
         if takes:
             return "", None
         names = list(dict.fromkeys(refused))
-        self._unasked_said(ctx, names)
+        self._unasked_said(ctx.cid, ctx.run_id, names)
         why = UNASKED.format(names=", ".join(names))
         return "", {**record, "verdict": "unasked", "why": why, "names": names}
 
-    def _unasked_said(self: "AgentRunner", ctx: Ctx, names: list[str]) -> None:
+    def _unasked_said(
+        self: "AgentRunner", cid: str, run_id: str, names: list[str], coming: bool = True
+    ) -> None:
         """The turn's one line in the chat of its commands done as with the judge off - made at
-        the first, said anew at each later one: one record a turn (a "koloni" message, which no
-        agent is given; its fields in `blocks["unasked"]`), from the turn's own records of such
-        commands that were not refused, and this one (its record is made as it starts).
-        shortcut: this one is counted before its record is made - where it then asks all the
-        same (a level changed meanwhile), the line says one more till the next such command."""
+        the first, said anew at each later one, and once more as the turn ends (`coming` False:
+        `_say_landed`, from the records alone - none made where none was said): one record a turn
+        (a "koloni" message, which no agent is given; its fields in `blocks["unasked"]`), from the
+        turn's own records of such commands that were not refused, and this one (`coming`: its
+        record is made as it starts - counted before, so it may say one more till the next or the
+        turn's end, never fewer)."""
         now = datetime.now(UTC)
         with self._factory() as session:
             found = session.execute(
                 select(Command.judged, Command.created_at).where(
-                    Command.run_id == ctx.run_id, Command.status != "refused"
+                    Command.run_id == run_id, Command.status != "refused"
                 )
             ).all()
             ran = [(one, at) for one, at in found if (one or {}).get("verdict") == "unasked"]
-            times = [at.replace(tzinfo=UTC) for _one, at in ran] + [now]
+            times = [at.replace(tzinfo=UTC) for _one, at in ran] + ([now] if coming else [])
             said = [name for one, _at in ran for name in one.get("names") or []]
             names = list(dict.fromkeys(said + names))
             lines = session.scalars(
-                select(Message).where(Message.run_id == ctx.run_id, Message.role == "koloni")
+                select(Message).where(Message.run_id == run_id, Message.role == "koloni")
             )
             note = next((one for one in lines if (one.blocks or {}).get("unasked")), None)
-            note = note or Message(conversation_id=ctx.cid, run_id=ctx.run_id, role="koloni")
-            count, span = (
-                len(ran) + 1,
-                {"from": min(times).isoformat(), "to": max(times).isoformat()},
-            )
+            if not times or note is None and not coming:
+                return
+            note = note or Message(conversation_id=cid, run_id=run_id, role="koloni")
+            count = len(times)
+            span = {"from": min(times).isoformat(), "to": max(times).isoformat()}
+            if (note.blocks or {}).get("unasked") == {"count": count, "names": names, **span}:
+                return
             note.blocks = {"unasked": {"count": count, "names": names, **span}}
             note.content = no_room.unasked_said(times, names, count)
             session.add(note)
             session.commit()
             payload = message_out(note)
-        self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
+        self.bus.emit(cid, run_id, "message.completed", payload)
