@@ -7,15 +7,15 @@ nothing. Run with take_in on (`tests/conftest.py`'s `TAKE_IN_ON`)."""
 
 import asyncio
 import threading
-import time
 
 import pytest
 
 from app.agent import card_closed
 from app.agent.take_in_texts import CONFLICTED, MERGED, NOTHING_WAITS, ON_BRANCH, WAITS
-from tests.conftest import Gate
+from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
+from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import ORIGIN, edit, git, lines, needs_git
 from tests.test_take_in_tool import LONG, again, branched, model_of, result_of, take
@@ -170,13 +170,11 @@ def test_go_on_then_take_in_nothing_waits_while_it_works_and_the_next_card_merge
     leave = step(call("message_agent", {"to": "Coder", "message": "three, four", "how": "leave"}))
     lead = [leave, after(held, take(id="t")), text("it works on")]
     client, _pid, cid, run_id = branched(make_client, project_dir, lead, coder=coder)
-    assert held._partial_seen.wait(60)
-    for _ in range(400):
-        try:
-            answer = result_of(model_of(client), "t")
-            break
-        except AssertionError:
-            time.sleep(0.05)
+    assert held._partial_seen.wait(scaled(60))
+    until(
+        client, cid, lambda s: any(t["name"] == "take_in" and t["result"] for t in s["tool_calls"])
+    )
+    answer = result_of(model_of(client), "t")
     assert answer == WAITS.format(why=NOTHING_WAITS.format(name="Coder"))
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -245,34 +243,36 @@ def test_a_card_made_for_main_does_not_merge_into_the_branch_the_project_moved_t
 # --- Stop, shutdown, restart -------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("where", ["_commit_line", "_branch_look", "_own_check", "_check"])
 def test_a_stop_at_each_await_of_its_finish_keeps_a_card_with_its_commit(
-    monkeypatch, make_client, wait_run, project_dir
+    where, monkeypatch, make_client, wait_run, project_dir
 ):
     from app.agent import AgentRunner
+    from tests.test_take_in_scenarios import own_test, root_runs
 
-    for where in ("_commit_line", "_branch_look", "_own_check"):
-        real, armed = getattr(AgentRunner, where), [1]
+    real, armed = getattr(AgentRunner, where), [1]
 
-        async def hooked(self, *args, real=real, armed=armed, **more):
-            if armed:
-                armed.clear()
-                for run_id in list(self._tasks):
-                    self.cancel(run_id)  # (what the Stop button's route calls)
-                await asyncio.sleep(0.05)
-            return await real(self, *args, **more)
+    async def hooked(self, *args, **more):
+        if armed:
+            armed.clear()
+            for run_id in list(self._tasks):
+                self.cancel(run_id)  # (what the Stop button's route calls)
+            await asyncio.sleep(0.05)
+        return await real(self, *args, **more)
 
-        monkeypatch.setattr(AgentRunner, where, hooked)
-        folder = project_dir / where
-        folder.mkdir()
-        client, _pid, cid, run_id = branched(make_client, folder, [text("x")])
-        snap = wait_run(client, cid, run_id, timeout=LONG)
-        monkeypatch.undo()
-        assert snap["runs"][0]["status"] == "cancelled", where
-        (merge,) = snap["merges"]
-        assert merge["status"] == "kept" and merge["branch"]["name"] == "koloni/two", where
-        assert git(folder, "show", "koloni/two:lines.txt").splitlines()[1] == "TWO-agent"
-        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200, where
-        assert line(folder) == "TWO-agent", where
+    monkeypatch.setattr(AgentRunner, where, hooked)
+    coder = [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("Done.")]
+    client, _pid, cid, run_id = branched(
+        make_client, project_dir, [text("x")], coder=coder, project=root_runs(finish_way="merge")
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "cancelled"
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["branch"]["name"] == "koloni/two"
+    assert merge["check"] is not None  # (its tests: not run, or cut short - never "none")
+    assert git(project_dir, "show", "koloni/two:lines.txt").splitlines()[1] == "TWO-agent"
+    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    assert line(project_dir) == "TWO-agent"
 
 
 def test_a_stop_with_its_card_up_ends_the_turn_at_once_and_the_card_still_merges(
@@ -308,13 +308,13 @@ def test_shutdown_with_its_card_up_returns_at_once_and_the_card_waits_after(
     done = threading.Event()
 
     def closing():
-        asyncio.run_coroutine_threadsafe(runner.shutdown(), loop).result(timeout=15)
+        asyncio.run_coroutine_threadsafe(runner.shutdown(), loop).result(timeout=scaled(15))
         done.set()
 
     thread = threading.Thread(target=closing)
     thread.start()
     held.release()
-    thread.join(20)
+    thread.join(scaled(20))
     assert done.is_set(), "shutdown waited on the card"
     client.__exit__(None, None, None)
     client, _model = make_client({})
@@ -781,3 +781,112 @@ def test_a_waiting_branch_holds_nothing_the_projects_branch_can_be_switched_and_
     assert back.status_code == 200, back.text
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     assert line(project_dir) == "TWO-agent"
+
+
+# --- below Full auto (0.1.13 held the turn open on its card there) -----------------------------
+
+
+@pytest.mark.parametrize("level", ["ask", "auto_edit"])
+def test_below_full_auto_the_turn_ends_its_tests_ran_and_the_click_merges_later(
+    level, make_client, wait_run, project_dir
+):
+    from tests.test_take_in_scenarios import own_test, root_runs
+
+    coder = [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("Done.")]
+    client, cid, snap = finished(
+        make_client,
+        wait_run,
+        project_dir,
+        [text("it waits")],
+        coder=coder,
+        project=root_runs(finish_way="merge"),
+        permission_mode=level,
+    )
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["check"]["state"] == "passed"
+    assert line(project_dir) == "two"
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    assert line(project_dir) == "TWO-agent" and branches(project_dir) == ""
+
+
+def test_at_ask_take_in_merges_on_the_users_up_front_word(make_client, wait_run, project_dir):
+    client, _cid, snap = finished(
+        make_client,
+        wait_run,
+        project_dir,
+        [take(said="and merge it", id="t"), text("merged")],
+        permission_mode="ask",
+    )
+    assert result_of(model_of(client), "t").startswith("MERGED ")
+    assert line(project_dir) == "TWO-agent"
+
+
+def test_at_ask_a_shutdown_with_its_card_up_returns_at_once(make_client, wait_run, project_dir):
+    """d_q/q6 below Full auto: 0.1.13's card held the turn and the app's close waited on it."""
+    held = Gate()
+    client, _pid, cid, run_id = branched(
+        make_client,
+        project_dir,
+        [held.step(text("still thinking")), text("x")],
+        permission_mode="ask",
+    )
+    held.wait_partial()
+    runner = client.app.state.runner
+    loop = runner._tasks[run_id].get_loop()
+    done = threading.Event()
+
+    def closing():
+        asyncio.run_coroutine_threadsafe(runner.shutdown(), loop).result(timeout=scaled(15))
+        done.set()
+
+    thread = threading.Thread(target=closing)
+    thread.start()
+    held.release()
+    thread.join(scaled(20))
+    assert done.is_set(), "shutdown waited on the card"
+
+
+def test_a_pull_requests_ask_is_said_on_the_card_and_nothing_goes_up_before_a_click_may(
+    make_client, wait_run, repo, github
+):
+    """0.1.13's ask before a push (your commits origin does not have), at the click's moment: said
+    on the card, nothing pushed; the push still waits for theirs, then a click opens it."""
+    from tests.test_dal_takim import gh_calls, pushed_main
+
+    bare, log = github
+    client, cid, run_id = pull_request_project(make_client, repo, [], finish_way="pull_request")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    first = client.post(f"/api/merges/{merge['id']}/approve")
+    assert first.status_code == 409 and "not on" in first.text, first.text
+    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    assert git(bare, "branch", "--list") == ""
+    (shown,) = snap_of(client, cid)["merges"]
+    assert shown["status"] == "kept" and "not on" in shown["branch"]["note"]
+    # (Said once; the push itself still never carries the user's own commits: 0.1.13's gate.)
+    second = client.post(f"/api/merges/{merge['id']}/approve")
+    assert second.status_code == 409 and "push main first" in second.text, second.text
+    assert git(bare, "branch", "--list") == ""
+    pushed_main(repo)
+    third = client.post(f"/api/merges/{merge['id']}/approve")
+    assert third.status_code == 200, third.text
+    assert third.json()["commit"]["state"] == "pull_request"
+
+
+def test_a_way_chosen_on_a_card_whose_branch_moved_is_not_saved(
+    make_client, wait_run, repo, github
+):
+    from pathlib import Path
+
+    client, cid, run_id = pull_request_project(make_client, repo, [])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    tree = Path(merge["kept_in"])
+    (tree / "lines.txt").write_bytes((tree / "lines.txt").read_bytes().replace(b"three", b"3"))
+    git(tree, "commit", "-q", "-am", "later")
+    done = client.post(
+        f"/api/merges/{merge['id']}/approve", json={"way": "pull_request", "shown": {}}
+    )
+    assert done.status_code == 409 and "moved since this card was shown" in done.text
+    assert client.get("/api/projects").json()[0]["finish_way"] is None

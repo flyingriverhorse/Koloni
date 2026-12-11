@@ -34,6 +34,7 @@ from app.agent.take_in_texts import (
     AT_WORK,
     CONFLICTED,
     IN_THE_WAY,
+    MARKED,
     MERGED,
     NAMES_MORE,
     NOT_ALONE,
@@ -79,9 +80,6 @@ class TakeInMixin:
         # One take_in at a time in a turn (a CLI may call twice at once); each turn's list.
         self._take_in_locks: dict[str, asyncio.Lock] = {}
         self._waiting_lists: dict[str, str] = {}
-        # A go-on's branch brought up to date with files left marked (`_bring_up`), by its copy's
-        # owner: what the merge was, until its end looks whether they were put together.
-        self._brought_up: dict[str, tuple[str, str, list[str]]] = {}
 
     def _take_in_forget(self: "AgentRunner", run_id: str) -> None:
         """`_lead_tools_forget`'s part: the turn is over."""
@@ -291,9 +289,6 @@ class TakeInMixin:
         )
         first = self._first_line(owner, copy)
         held = await self._commit_line(owner, copy, first)
-        marks = None  # (a merge `_bring_up` began: committed now - its marks all taken out?)
-        if up := self._brought_up.pop(owner.agent_id, None):
-            marks = await asyncio.to_thread(git.resolved, copy.root, copy.branch or "", *up)
         look = await self._branch_look(copy)
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
@@ -303,6 +298,7 @@ class TakeInMixin:
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
         )
+        marks = await self._marked(copy, look)
         state = {
             **{key: look[key] for key in ("name", "conflicts", "dirty", "tip")},
             "into": copy.start[0],
@@ -314,7 +310,6 @@ class TakeInMixin:
             "ask_way": ask_way,
             "pr_off": pr_off,
             "config": (self._git_at_start.get(owner.run_id) or {}).get("all"),
-            "marks": marks,
             **said_too,
         }
         why = PR_THEIRS if way == "pull_request" else WAY_THEIRS if ask_way else None
@@ -334,6 +329,19 @@ class TakeInMixin:
             else []
         )
         return merged, secret, *self._merge_asks(copy, look, files, secret, project_id)
+
+    async def _marked(self: "AgentRunner", copy: copies.Copy, look: dict) -> str | None:
+        """Why a branch is not merged at any word: a file it changes holds a line of git's
+        conflict marks at what would be merged (a clash brought in, `_bring_up`, and left as it
+        was - over a Stop, a restart or a later go-on too: read from git, never from memory).
+        shortcut: a file whose own text has such a line is held the same; merge it with git."""
+        merged = look.get("share") if copy.snapshot_sha else look["tip"]
+        changed = [path for path, letter in look["files"].items() if letter != "D"]
+        if not merged or not changed:
+            return None
+        marks = [b"\n" + mark for mark in git.MARKS]
+        found = await asyncio.to_thread(git.holding, copy.project, merged, changed, marks)
+        return MARKED.format(files=_few(found)) if found else None
 
     async def _merge_waiting(
         self: "AgentRunner", ctx: Ctx, merge_id: str, copy: copies.Copy, said: dict
@@ -356,7 +364,7 @@ class TakeInMixin:
             conversation = session.get_one(Conversation, ctx.cid)
             mode, project_id = conversation.permission_mode, conversation.project_id
             busy = session.get_one(Agent, ctx.agent_id).status not in AGENT_TERMINAL
-        way = self._way_now(state, said, project_id)
+        way = self._way_now(state, said)
         copy.secrets = lambda run_id=ctx.run_id: self.given_spellings(run_id)
         unasked = not said.get("click")
         pr = await self._pr_now(copy) if way == "pull_request" else None  # (outside the lock)
@@ -378,7 +386,7 @@ class TakeInMixin:
                 if moved
                 else AT_WORK.format(name=ctx.name)
                 if busy or ctx.agent_id in self._copies
-                else state.get("marks")  # (never merged with git's marks in it)
+                else await self._marked(copy, look)  # (never merged with git's marks in it)
             )
             if pr is not None:
                 why = why or _pr_held(state, pr, look, secret)
@@ -407,6 +415,8 @@ class TakeInMixin:
                     why = str(exc)
                 else:
                     self._into_copies(copy.project, look["files"], copy)
+        if not moved and not busy and ctx.agent_id not in self._copies:
+            self._way_saved(state, said, way, project_id)
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
             note=why or noted,
@@ -425,23 +435,28 @@ class TakeInMixin:
             why or noted or clash or dirty or waiting.held_why(list(files.values())) or NOT_ALONE
         )
 
-    def _way_now(self: "AgentRunner", state: dict, said: dict, project_id: str) -> str:
+    @staticmethod
+    def _way_now(state: dict, said: dict) -> str:
         """Which way a waiting branch goes on this word: a merge, or a pull request - the card's
-        (`_branch_ready`), or the user's choice on a card that asks, saved as the project's from
-        now on, as 0.1.13's card saves it (a pull request: only where one can be opened).
-        `git.Refused` for take_in where it is not a merge: a push, and the way, are the user's."""
+        (`_branch_ready`), or the user's choice on a card that asks (`_way_saved`). `git.Refused`
+        for take_in where it is not a merge: a push, and the way, are the user's."""
         if not said.get("click"):
             if state.get("way") == "pull_request" or state.get("ask_way"):
                 raise git.Refused(PR_THEIRS if state.get("way") else WAY_THEIRS)
             return "merge"
         if not state.get("ask_way"):
             return "pull_request" if state.get("way") == "pull_request" else "merge"
-        way = "pull_request" if said.get("way") == "pull_request" else "merge"
-        if way == "merge" or not state.get("pr_off"):
+        return "pull_request" if said.get("way") == "pull_request" else "merge"
+
+    def _way_saved(self: "AgentRunner", state: dict, said: dict, way: str, project_id: str) -> None:
+        """The way the user chose on a card that asks, the project's from now on, as 0.1.13's card
+        saves it (a pull request: only where one can be opened) - only on a word that stands: not
+        where the branch moved, nor while its agent is at work (`_merge_waiting`)."""
+        chosen = way == "merge" or not state.get("pr_off")
+        if said.get("click") and state.get("ask_way") and chosen:
             with self._factory() as session:
                 session.get_one(Project, project_id).finish_way = way
                 session.commit()
-        return way
 
     async def _pr_now(self: "AgentRunner", copy: copies.Copy) -> dict:
         """What a pull request's click asks of git and gh now, as 0.1.13's card does before its
@@ -556,13 +571,12 @@ class TakeInMixin:
         if not into or not copy.branch:
             return
         try:
-            before, sha, marked = git.merge_in(
+            _before, _sha, marked = git.merge_in(
                 copy.root, copy.branch, into, self.settings.runtime_root / "no-hooks"
             )
         except git.Refused:
             return
         if marked:
-            self._brought_up[owner] = (before, sha, marked)
             words = RESOLVE_WORDS.format(into=into, branch=copy.branch, files=_few(marked))
             if at is None and owner in self._ctxs:
                 self._nudge(self._ctxs[owner], words)
