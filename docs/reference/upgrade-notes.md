@@ -55,6 +55,23 @@ an alias says the model it runs today (`opus → claude-opus-5-5`), and a row wi
 own description as its note for agents. Nothing of yours changes; see
 [Your providers](../models/providers.md#codex-and-claude-codes-own-lists).
 
+**The ready Bugfix no longer skips Fix it.** A Debugger that showed the bug and fixed it too in **Reproduce
+it** goes on to **Fix it**, which is told the fix may be in and checks it. Where no test of its failed on
+record - a test it changed after its failing run shows no bug - a card now asks before Fix it: **Go on**,
+**Ask for changes** or **Stop** (at Full auto and while you are away the Orchestrator may answer Go on or Ask
+for changes; Stop is yours). Before, the recipe stopped at Ready for you there. After Go on, Ready for you
+still says no bug was shown, and Full auto does not take the work in by itself
+([Recipe cookbook](../agents/recipe-cookbook.md)).
+
+**A test run that timed out is not run again while you watch.** Of a turn's wait for its tests, a run now
+loses only the time it waited for another of KOLONİ's test runs or for work that holds its copy, so one that
+had its whole wait and ran past it is not waited for again in the next turn you watch
+([How long it waits](../use/checked.md#how-long-it-waits)).
+
+**A question Codex left open as its turn ended** while a card of its waited is no longer lost: it is asked
+once the card is done, and Codex starts again with your answer. A second question behind it is refused on
+the record - one question at a time.
+
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
 | Migration | What it does to your data |

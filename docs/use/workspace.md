@@ -249,7 +249,7 @@ first"). The rest of the work goes on; an ordinary value (`production`, a path) 
 file named as a secret (`.env.local`, `token.json`, a data file in a `secrets` folder -
 [which names](../reference/known-limits.md#git)) goes up with a pull request only on your click, at
 Full auto too: its card says "token.json: named as a secret - it goes to GitHub only on your click". A
-task's name goes up as the commit's subject and the pull request's title mentioning nobody and closing
+task's name goes up in KOLONİ's commit on the branch (above) and as the pull request's title, mentioning nobody and closing
 no issue, a token by its shape (`ghp_…`, a password in an address) masked: a zero-width joiner follows each `@` and comes before the number a closing keyword names
 (`Fixes #12`, `Fixes GH-9`, an issue's link), and no control character is kept; the pull request's
 body puts what an agent wrote - the task, the files' names, the check, its notes - in code.

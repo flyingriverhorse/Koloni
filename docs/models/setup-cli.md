@@ -240,6 +240,12 @@ the whole chat.
 For Claude Code, Codex, agy and Copilot, the provider's card shows what is left of the plan, and
 **Read now** reads it again (for Claude Code, one short request). For Claude Code, the **Limits** tab also
 offers **Keep it fresh from your Claude Code sessions**: a status line you add to your own Claude Code
-settings, so that your sessions report what is left of your plan.
+settings, so that your sessions report what is left of your plan. Its command carries a key of its own,
+and KOLONİ takes a reading only with that key and only from a program on this machine - but the key sits on
+that command line, where another program on this machine can read it and send a reading too. A reading is
+refused where a share is past 100 % or a window resets further off than it is long (more than 5 hours for
+the 5-hour window, 7 days for the weekly one), and a reading of KOLONİ's own Claude Code run replaces the
+status line's for the same window. No reading holds Full auto's judge back
+([Security model](../security/model.md)).
 
 See [CLIs](../reference/cli.md) for what has been measured.

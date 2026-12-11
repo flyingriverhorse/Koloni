@@ -1085,14 +1085,14 @@ change in any keeps the read from going through. Each read it lets through and t
 At most 20 reads a turn are let through so; after that none is read in that turn ("Full auto's judge let
 20 reads outside the project through in this turn: no more is read in it.").
 
-Still a card at every level, the judge not asked - in a chat you watch at Full auto, since 0.1.13, those
-of them a read is not read for instead (above) - for a read by KOLONİ's own tools (a read, a list, a
-search); a command an agent runs that reads such a place is a command, and Full auto's judge of
+Still a card at every level, the judge not asked - but in a chat you watch at Full auto, since 0.1.13,
+what is marked **not read at Full auto** is not read instead (above) - for a read by KOLONİ's own tools (a
+read, a list, a search); a command an agent runs that reads such a place is a command, and Full auto's judge of
 commands decides it as before:
 
 - a change outside the project - writing, editing, a command run there;
 - in your own programs' data: a search; a list of such a folder as a whole or of a folder right in one
-  (`%APPDATA%\Code`, `~/.config/<app>`, `~/snap/<app>`, `~/.m2`); and a path any part of which, below
+  (`%APPDATA%\Code`, `~/.config/<app>`, `~/snap/<app>`, `~/.m2`) - both **not read at Full auto**; and a path any part of which, below
   that folder, is named as a store of logins, sessions, cookies, histories, mail or chats (`Cookies`,
   `Local Storage`, `IndexedDB`, `logins.json`, `fish_history`), an app's database (`*.sqlite`, `*.db`)
   or a tool's folder known to keep logins in plain files (`~/.kube`, `~/.m2`, `~/.gradle`, `~/.boto`,
@@ -1105,18 +1105,19 @@ commands decides it as before:
   files tools keep logins or keys in (`pgpass.conf`, `pip.conf`, `NuGet.Config`, FileZilla's
   `sitemanager.xml` and `recentservers.xml`, a wallet's `keystore`, `id.json`, `WinSCP.ini`,
   `MobaXterm.ini`, `confCons.xml`, `*.remmina`, `*.keys`, `wg0.conf`, `tailscaled.state`); a file read
-  there with a login in a line, or that is not text (above);
+  there with a login in a line, or that is not text (above) - **not read at Full auto**;
 - programs' data that is not yours alone: Windows' ProgramData (the whole machine's), and under WSL the
   programs' data of a Windows home (`/mnt/c/Users/<name>/.config`, `…/.m2`; its `AppData` is never
   opened there) - whose it is, KOLONİ cannot tell;
 - anything in another user's home folder (one beside yours: `C:\Users\bob`, `/home/bob`);
 - a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules),
   and the working copies KOLONİ makes in your user-data folder (a candidate's sibling's, say);
-- a file `read_file` would show a key in, whatever its name, and these names outside the project: a
+- a file `read_file` would show a key in, whatever its name (**not read at Full auto**), and these names outside the project: a
   host's SSH key (`ssh_host_*_key`), `token`, `*.ovpn`, `*.psafe3`, `keys.txt`, `hosts.yml`, Outlook's
   `*.pst` / `*.ost`, `pip.ini` - a search passes such a file by; a list of its folder names it (a name
   is no content);
-- a path whose spelling holds `{`, `}`, `"` or a line break, a hard link, a file not there;
+- a path whose spelling holds `{`, `}`, `"` or a line break, a hard link, a file not there - **not read at
+  Full auto** (a path not there is told so, and is no line of the list);
 - a folder too wide to judge, to list or search: a home folder or a folder right in one (Documents,
   Desktop, another user's home), a cloud sync root or a folder right in one in any language (`OneDrive`,
   `OneDrive - <org>`, `Dropbox`, `Google Drive` and its `My Drive`, `iCloudDrive`,
@@ -1124,10 +1125,10 @@ commands decides it as before:
   `Dropbox/Private`), a temporary folder as a whole (`%TEMP%`, LOCALAPPDATA's `Temp`, `/tmp`,
   `/var/tmp`; a file or a folder in one is judged), a drive's root or a folder right in it, or a folder
   that holds the project - the same folders an agent's **ask_folder** may not ask for. Under WSL a
-  Windows home (`/mnt/c/Users/<name>`) counts as a home folder, by its path;
+  Windows home (`/mnt/c/Users/<name>`) counts as a home folder, by its path - **not read at Full auto**;
 - a read with the judge switched off; no judge model to answer, every judge refused for want of room, an
   answer it cannot read, an earlier action, path or pattern that reads like orders to a model, or your
-  words changed while it looked (in a chat you watch at Full auto: not read);
+  words changed while it looked - these but the switch off **not read at Full auto**;
 - a file of a CLI's own settings (`~/.codex`, `~/.claude`, …): its own card.
 
 Never opened at all, card or not, as before: a secret's name (`.env`, a key file, `.npmrc`, `.netrc`,
@@ -1409,8 +1410,9 @@ can only read, search and ask you. It cannot write or run anything, at any level
 ## A job's own branch while you're away
 
 In a git repository a job of [☾ Away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)
-works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff`, `log`, `add`,
-`commit` on that branch - runs at every level without a card. Its `git push` in a shell never runs:
+works on its own `koloni/<task>` branch in a worktree. Its git there - `status`, `diff` (`git diff --check`
+too), `log`, `add`, `commit` on that branch, a commit with its name and e-mail on the line (`git -c
+user.name=… -c user.email=… commit`) too - runs at every level without a card. Its `git push` in a shell never runs:
 it is refused with no card. The push waits for your **Run** in the morning - unless the job's
 Orchestrator asked for it with its git tool, [Full auto's judge](#full-autos-judge) - its model one
 that passed the night's question's measurement ([which](#check-what-i-said-first)) - finds your own
@@ -1441,6 +1443,8 @@ install folder, while the file still holds it - is never run.
   still ask.
 - **Full auto** is for work you are ready to let run. What reaches out of the project, sends, or touches
   secrets and risky files still asks; [Full auto's judge](#full-autos-judge) decides the rest - a delete
-  in the project too - and everything it calls fine runs. A script that opens `.env` without naming it can still read it, unless
+  in the project too - and everything it calls fine runs. Where every judge's provider refuses it for want
+  of room, the commands only the judge would look at run unlooked-at until one has room again
+  ([which](#full-autos-judge)); a Judge model on a provider your agents do not use keeps it looking. A script that opens `.env` without naming it can still read it, unless
   KOLONİ's own commands run in Docker (the [Project page](project-page.md#commands)) or Copilot's
   sandbox is on; a CLI run **Native** runs its commands on this machine, outside Docker.
