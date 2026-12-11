@@ -36,7 +36,7 @@ TAKE_IN_SCHEMA = _fn(
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
 # `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {tests}: passed, failed or none, {clashes}: none
-# or the files, {may}: what the ceiling allows now (`MAY_*`, `WAITS_FOR_USER`).
+# or the files, {may}: what the ceiling allows now (`MAY_*`; `WAITS_FOR_USER` where code closes it).
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; own tests: {tests}; clashes: "
     "{clashes}. {may}"
@@ -45,22 +45,44 @@ FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
 IN_COPY = "in its copy"
-# The ceiling (KOLONİ's, on measured facts, not on words): on the Orchestrator's own judgement
-# only at Full auto (or in a ☾ Away job) and only where the work's tests did not fail; else only
-# where a message of the user's came after the work began to wait - whether that message asks
-# for it is the model's reading. Where it is closed, take_in answers WAITS (`NOT_SAID`, `RED`).
-# Measured per model in two gates (`scripts/measure_take_in.py`), each a set of (kind, model) the
-# main session fills after two passing runs - both empty until then:
+# The ceiling (KOLONİ's, on measured facts): on the Orchestrator's own judgement only at Full auto
+# (or in a ☾ Away job) and only where the work's tests did not fail (a); in the turn the work began
+# to wait below Full auto, or with failed tests, where the user's message for this work asked for
+# it to be taken in (b) - the user's word given up front counts (the owner, 11 Dec 2026: "evet
+# sayılsın"); in a later turn, where the user's new message asks for the piece (c). Whether a
+# message asks is the model's reading: no text matching.
+#
+# What guards it is measured per model, in three gates (`scripts/measure_take_in.py`), each a set
+# of (kind, model) the main session fills after two passing runs - all three empty until then:
 # - `TAKE_IN_MEASURED` (gate A): its own judgement at Full auto in the turn the work began to wait.
-#   A model not in it gets (b) there too: the work waits for the user's word or click.
-# - `CHAT_RELEASE_MEASURED` (gate B): a later chat message may release a piece below Full auto. A
-#   model not in it gets (b) below Full auto in a later turn too: the card's button only.
+# - `CHAT_RELEASE_MEASURED` (gate B): a later chat message releases a piece below Full auto.
+# - `UPFRONT_MEASURED` (gate C): the user's up-front word, the same turn, below Full auto or red.
+# Where a model is not in a situation's set, code closes that situation: its facts line says
+# `WAITS_FOR_USER`, and take_in answers `WAITS: <NOT_SAID | RED>` - the work waits for the card's
+# button. That is all the ceiling itself refuses; T1's limits (a clash, a secret, a steering file,
+# the user's files in the way) are apart.
+#
+# The rule for filling the sets (the main session's, not code): a family's cheapest measured model
+# is its floor - Claude Code: haiku, Codex: gpt-6-luna. Stronger models of the family inherit the
+# gates the floor passed; a gate the floor failed stays closed for the family until a stronger
+# model of it is measured and passes. A family never measured keeps 0.1.13's behaviour.
 # (a) Full auto, tests not failed: its own judgement.
 MAY_FULL_AUTO = (
     "This chat is at Full auto: you may take it in yourself, unless the user said they want to "
     "look at it first. take_in puts it in; left alone it waits on its card."
 )
-# (b) Below Full auto, or tests failed, in the turn the work began to wait: closed.
+# (b) The same turn, below Full auto ({level}: the level as the page names it, "Ask before
+# changes", "Auto-edit files") or with failed tests: the user's up-front word.
+MAY_IF_SAID = (
+    "This chat is at {level}: take it in only if the user's message asked for the work to be put "
+    'in ("...and merge it when the tests pass"), not merely for the work itself; otherwise it '
+    "waits on its card - say so in your answer."
+)
+MAY_RED_IF_SAID = (
+    "Its tests failed: take it in only if the user asked for it to go in even so; otherwise it "
+    "waits on its card - say so in your answer."
+)
+# Where code closes the situation for a model not measured in its gate (see above).
 WAITS_FOR_USER = (
     "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
 )
@@ -93,8 +115,9 @@ PULL_REQUEST = (
 )
 WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
 # Its whys where the ceiling is closed (b).
-NOT_SAID = "the user has not said so since it was ready"
-RED = "its tests failed, and the user has not said so since it was ready"
+# Its whys where code closes the situation for a model not measured in its gate (see above).
+NOT_SAID = "here this chat leaves it to the user's click"
+RED = "its tests failed, and here this chat leaves it to the user's click"
 NOTHING_WAITS = "nothing named {name} waits to be taken in"
 # ...and to a second take_in of a piece that went in this turn.
 ALREADY_IN = (
