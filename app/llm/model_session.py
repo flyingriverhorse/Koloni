@@ -289,6 +289,22 @@ class ToolServer:
             if name in names:
                 job.cancel()
 
+    async def let_go_done(self, waited: bool) -> None:
+        """After its CLI's turn, before this server closes: where its turn outran a call (`waited`),
+        any call still at work, a question in line behind them too - let go of, it is handed on as
+        it gets its turn; closing first cut it unasked. So too where only questions and reads are
+        left, let go of as the turn completed (`over`): one still in line behind another gets its
+        turn - asked, or refused, on record - at once."""
+        while waited and self.at_work and not self.ended:
+            await asyncio.sleep(0.1)
+        while (
+            self.over
+            and self.at_work
+            and all(name in LET_GO for name in self.at_work)
+            and not self.ended
+        ):
+            await asyncio.sleep(0.1)
+
     async def _apart(self, name: str, text: str):
         """`_call_tool`, run apart from the call where it is one of `LET_GO`: the call given up
         (let go of, the CLI's notifications/cancelled, the server closing) sets its `LET_GONE`
