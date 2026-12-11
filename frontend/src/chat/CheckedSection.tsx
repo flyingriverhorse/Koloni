@@ -6,7 +6,7 @@ import type { Message } from '../api/types'
 import { isKept } from '../changes/copies'
 import { chatOfRun, postShown } from '../state/firstChat'
 import { useApp } from '../state/store'
-import { FIX_HELD, fixOf, keptCount, originUndone, runClock } from './checked'
+import { dropCount, FIX_HELD, fixOf, keptCount, originUndone, runClock } from './checked'
 import { type Folded, type Shown, SUMMARY_FROM, sortChecked, summaryParts } from './checkedGroups'
 
 type Row = NonNullable<Message['checked']>[number]
@@ -54,7 +54,7 @@ function LatestActions({ rows, runId }: { rows: Row[]; runId: string | null }) {
       {held && kept === 'taken' && <span role="status">Taken in anyway.</span>}
       {fix && (!held || kept === 'taken') && <FixIt asked={fix} />}
       <KeepCount runId={undone ? null : runId} rows={rows} />
-      {held && kept === 'waits' && <NotTaken row={held} runId={runId} />}
+      {held && kept === 'waits' && <NotTaken row={held} runId={runId} count={dropCount(rows)} />}
       {runId && offer && <RunThese runId={runId} offer={offer} />}
     </>
   )
@@ -226,7 +226,7 @@ export function FixIt({ asked }: { asked: string }) {
 }
 
 /** S11 (decision 18): failing work not taken in - Take in anyway takes its kept copy in, the user's word; Fix it sends their answer to the stronger model's question. No pop-up card. */
-function NotTaken({ row, runId }: { row: Row; runId: string | null }) {
+function NotTaken({ row, runId, count }: { row: Row; runId: string | null; count: number | null }) {
   const [said, setSaid] = useState<string | null>(null)
   const [answering, setAnswering] = useState(false)
   const question = row.question ?? ''
@@ -236,7 +236,10 @@ function NotTaken({ row, runId }: { row: Row; runId: string | null }) {
         <button
           type="button"
           className="btn btn-small"
-          title="Takes the kept work in as it is, at your word - no Reviewer looks at it first"
+          title={
+            'Takes the kept work in as it is, at your word - no Reviewer looks at it first' +
+            (row.reason === 'removed' && count !== null ? ` - and keeps ${count} as the count of tests` : '')
+          }
           onClick={() =>
             api.post(`/merges/${row.merge_id}/approve`).then(
               () => setSaid('Taken in.'),

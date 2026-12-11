@@ -76,7 +76,11 @@ export function fixOf(rows: Row[]): string | null {
  * tests than the project's last green run (its row's code "removed"), the count that run made - N; null where there is none.
  */
 export function keptCount(rows: Row[]): number | null {
-  if (rows.some(row => row.kind === 'not_taken')) return null
+  return rows.some(row => row.kind === 'not_taken') ? null : dropCount(rows)
+}
+
+/** The count of the whole suite whose drop the rows say (a "tests" row failed, its code "removed"); null: none. */
+export function dropCount(rows: Row[]): number | null {
   const drop = rows.find(
     row => row.kind === 'tests' && row.state === 'failed' && row.reason === 'removed' && row.command,
   )

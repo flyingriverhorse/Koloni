@@ -257,8 +257,13 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
     return said
 
 
-# A drop row the user kept: its words after (`_keep`).
-KEPT = "{said} - you kept {now} as the count (it was {was})"
+# A drop row the user kept: its words after (`_keep`) - and why a click keeps nothing.
+KEPT = "{said} - kept as the count at your word"
+NO_DROP = "this turn's Checked says no drop in its tests to keep"
+CHANGED = "the count has changed since this row: it no longer says what the count is"
+FOLDERS = (
+    "this test command is kept under more than one folder: which count the row means is not known"
+)
 
 
 def _note(session: Session, run_id: str) -> Message | None:
@@ -270,54 +275,61 @@ def _note(session: Session, run_id: str) -> Message | None:
     ).first()
 
 
-def _keep(session: Session, note: Message, word: dict) -> bool:
+def _project(session: Session, run_id: str):
+    """The project of a turn's chat; None: none."""
+    run = session.get_one(Run, run_id)
+    return project_of(session, session.get_one(Conversation, run.conversation_id))
+
+
+def _keep(session: Session, note: Message, word: dict) -> str | None:
     """Each command whose drop the note says (a "tests" row failed, its code "removed") green from
     now on at the counts of its run the note shows, the user's `word` on record with it
-    (`taken_in`: who, where, from what) and said on the row (`KEPT`, a note now: no answer left
-    on it). Whether any moved. Not committed.
-    shortcut: a command kept under more than one folder is left as it was (its row names no
-    folder); keep the folder on the row if one is seen so."""
-    run = session.get_one(Run, note.run_id)
-    project = project_of(session, session.get_one(Conversation, run.conversation_id))
+    (`taken_in`: who, where, and the count before the click) and said on the row (`KEPT`, a note
+    now: no answer left on it). All or nothing: None where it was kept; else why not - no drop, a
+    row the count has moved past since (its words are no longer `green_said`'s against the count
+    now: never an older count over a newer one), a command kept under more than one folder (its
+    row names none). Not committed."""
+    project = _project(session, note.run_id)
     rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
-    if project is None:
-        return False
-    green, moved = dict(project.tests_green or {}), False
-    for at, row in enumerate(rows):
-        command = row.get("command")
-        if row["kind"] != "tests" or row["state"] != "failed" or row.get("reason") != "removed":
-            continue
+    drops = [
+        at
+        for at, one in enumerate(rows)
+        if one["kind"] == "tests" and one["state"] == "failed" and one.get("reason") == "removed"
+    ]
+    if project is None or not drops:
+        return NO_DROP
+    was_of = dict(project.tests_green or {})  # (the count before the click, read once)
+    green = dict(was_of)
+    for at in drops:
+        row, command = rows[at], rows[at]["command"]
         counts = next(
             (one["counts"] for one in rows if one["command"] == command and one["counts"]), None
         )
-        keys = [key for key in green if command and key.endswith(f" {command}")]
+        keys = [key for key in was_of if command and key.endswith(f" {command}")]
         if counts is None or len(keys) != 1:
-            continue
-        was, now_ran = green[keys[0]], counts["passed"] + counts["failed"]
+            return FOLDERS if len(keys) > 1 else NO_DROP
+        was, ran = was_of[keys[0]], counts["passed"] + counts["failed"]
+        if row["text"] not in green_said(was, ran, counts["skipped"]):
+            return CHANGED
         green[keys[0]] = {
-            "ran": now_ran,
+            "ran": ran,
             "skipped": counts["skipped"],
             "at": now().isoformat(),
             "ids": None,
             "taken_in": {**word, "from": [was["ran"], was["skipped"]]},
         }
-        rows[at] = {
-            **row,
-            "state": "note",
-            "text": KEPT.format(said=row["text"], now=now_ran, was=was["ran"]),
-        }
-        moved = True
-    if moved:
-        project.tests_green = green
-        note.blocks = {**(note.blocks or {}), "rows": rows}
-        note.content = proof.checked_text(rows)
-    return moved
+        rows[at] = {**row, "state": "note", "text": KEPT.format(said=row["text"])}
+    project.tests_green = green
+    note.blocks = {**(note.blocks or {}), "rows": rows}
+    note.content = proof.checked_text(rows)
+    return None
 
 
 def green_taken_in(session: Session, merge: Merge) -> Message | None:
-    """The user's Take in anyway on work held for fewer tests, or more skipped (its turn's
-    "not_taken" row of this merge, its code "removed"): `_keep`, the card on record. The note
-    where it moved; None else. Not committed."""
+    """The user's Take in anyway, the whole card taken in, on work held for fewer tests or more
+    skipped (its turn's "not_taken" row of this merge, its code "removed" - no test of it fails:
+    `proof.counts_only`): `_keep`, the card on record. The note where it was kept; None else (a
+    row the count has moved past keeps nothing). Not committed."""
     note = _note(session, merge.run_id)
     rows = ((note.blocks or {}).get("rows") or []) if note else []
     held = any(
@@ -327,25 +339,24 @@ def green_taken_in(session: Session, merge: Merge) -> Message | None:
         for one in rows
     )
     return (
-        note if note and held and _keep(session, note, {"by": "user", "merge": merge.id}) else None
+        note
+        if note and held and _keep(session, note, {"by": "user", "merge": merge.id}) is None
+        else None
     )
 
 
-def green_kept(session: Session, run_id: str) -> Message | None:
+def green_kept(session: Session, run_id: str) -> tuple[Message | None, str]:
     """The user's "Keep N as the count" on a turn whose work is in the project (no "not_taken"
-    row: work held in a copy goes by Take in anyway): `_keep`, the turn on record. The note -
-    also where it was kept before (the same click twice); None where its Checked note says no
-    drop. Not committed."""
+    row: work held in a copy goes by Take in anyway): `_keep`, the turn on record. The note - also
+    where it was kept before (the same click twice) - or None and why not. Not committed."""
     note = _note(session, run_id)
     rows = ((note.blocks or {}).get("rows") or []) if note else []
     if not note or any(one["kind"] == "not_taken" for one in rows):
-        return None
-    word = {"by": "user", "run": run_id}
-    if _keep(session, note, word):
-        return note
-    project = project_of(
-        session, session.get_one(Conversation, session.get_one(Run, run_id).conversation_id)
-    )
-    kept = (project.tests_green or {}).values() if project else []
+        return None, NO_DROP
+    project = _project(session, run_id)
     # (the same click again: its word on record, the row said so already)
-    return note if any((one.get("taken_in") or {}).get("run") == run_id for one in kept) else None
+    kept = (project.tests_green or {}).values() if project else []
+    if any((one.get("taken_in") or {}).get("run") == run_id for one in kept):
+        return note, ""
+    why = _keep(session, note, {"by": "user", "run": run_id})
+    return (note, "") if why is None else (None, why)

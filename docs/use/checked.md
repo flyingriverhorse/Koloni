@@ -512,16 +512,21 @@ ones - as the project's last green state. A later pass with fewer tests, or more
 failure, whatever the Orchestrator's answer says of it: "Tests went from 214 to 210 (4 removed)",
 "Skipped rose from 3 to 9" - sent back like a failing test. Since 0.1.14 no sentence of the agent's
 lets a drop by ("I removed the obsolete test" was enough before): an agent is never the witness of
-its own drop. The count moves only on your own word. Work kept in a copy for its drop says "Not
-taken in: fewer of its tests run, or more are skipped …" and asks "Should the tests that went be put
-back, or is it right they went?": **Take in anyway** there - where you asked for the tests to go -
-makes the counts that run showed the green state from then on, your word kept with it (who, which
-card, from what); **Fix it** or a discard leave it. Settings' **Forget it** drops the count together
-with the test command KOLONİ kept. Work already in the project says the drop on its latest turn
-with **Keep 3 as the count** beside **Fix it** ("These tests were meant to go"): your click makes
-that run's count the green state, and the row then says "Tests went from 4 to 3 (1 removed) - you
-kept 3 as the count (it was 4)". Only a click on KOLONİ's own page does it - no agent, no answer
-for you, no night. Until one of these, each later turn is held to the old count. Fewer tests are
+its own drop. The count moves on your word - or by itself only where KOLONİ measures the drop as
+not this turn's doing (below). Work kept in a copy for its drop says "Not taken in: fewer of its
+tests run, or more are skipped …" and asks "Should the tests that went be put back, or is it right
+they went?": **Take in anyway** there - its title says "… and keeps 47 as the count of tests" -
+takes the whole card in and makes the counts that run showed the green state from then on, your
+word kept with it (who, which card, the count before); taking some files in, **Fix it** or a
+discard leave the count. Work already in the project says the drop on its latest turn with **Keep
+3 as the count** beside **Fix it** ("These tests were meant to go"): your click makes that run's
+count the green state. Either way the row then says "Tests went from 4 to 3 (1 removed) - kept as
+the count at your word". Only a click on KOLONİ's own page does it - no agent, no answer for you,
+no night - and only while the row still says what the count is: a row a later turn's count has
+moved past is refused, "the count has changed since this row". Settings' **Forget it** drops the
+count together with the test command KOLONİ kept. Until one of these, each later turn is held to
+the old count. The agent is told to put back what was taken away, or to say in its answer that you
+asked for them to go - that sentence moves nothing; you decide on the row. Fewer tests are
 put down to something outside the
 turn only where KOLONİ can show it, test by test: the green run listed each of its passes by name
 and this run does too (pytest with `-v`; jest and vitest list files, not tests, so theirs never

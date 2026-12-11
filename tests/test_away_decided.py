@@ -66,6 +66,8 @@ def test_a_nights_count_and_report_hold_its_unasked_commands_as_decided_for_you(
         command(session, run, lead, "node gen.js", unasked(["Claude Code", "Codex"]), 35)
         # (one refused for another reason - an agent's program, nobody to ask - is in neither)
         command(session, run, lead, "python x.py", unasked(["Codex"]), 40, status="refused")
+        # (after the night ended - its turn began in it: Decided for you's night has it not, nor this)
+        command(session, run, lead, "node late.js", unasked(["Codex"]), 300)
         session.commit()
 
         card = session.scalars(select(AwayRun)).one()

@@ -66,9 +66,12 @@ UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
 # deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
 NOT_OURS = "{said} - not this turn's change"
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
+# (the user's request to remove tests is said back to the user, never taken from the answer:
+# only the user's click on the row keeps the new count - `proof_before.green_kept`)
 GREEN_LEAD = (
     "Not the end yet: {said}, against this project's last green run. Put back what was "
-    "taken away; KOLONİ runs them again."
+    "taken away; KOLONİ runs them again. If the user asked for these tests to go, say so in "
+    "your answer and leave them out: the user decides on the row."
 )
 _SEEN = re.compile(r"seen (\d+) times")
 

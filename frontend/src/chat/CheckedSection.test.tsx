@@ -577,11 +577,16 @@ test('0.1.14: Keep N as the count - on the drop of work in the project alone, th
     })
     rerender(<CheckedSection message={checked([passed, drop, held])} over latest />)
     expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
+    // (...whose Take in anyway says beforehand that it keeps the count too)
+    expect(screen.getByRole('button', { name: 'Take in anyway' })).toHaveAttribute(
+      'title',
+      'Takes the kept work in as it is, at your word - no Reviewer looks at it first - and keeps 3 as the count of tests',
+    )
     // (kept: the row says so, a note - no button left)
     const kept = {
       ...drop,
       state: 'note' as const,
-      text: 'Tests went from 4 to 3 (1 removed) - you kept 3 as the count (it was 4)',
+      text: 'Tests went from 4 to 3 (1 removed) - kept as the count at your word',
     }
     rerender(<CheckedSection message={checked([passed, kept])} over latest />)
     expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()

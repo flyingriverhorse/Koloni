@@ -732,7 +732,7 @@ def test_keep_n_as_the_count_is_said_on_its_row_once_and_only_from_the_page(
         seen["kept"] = kept
 
     one, _two, _counts = removal_then(make_client, wait_run, project_dir, clicks)
-    assert ("Tests went from 4 to 3 (1 removed) - you kept 3 as the count (it was 4)", "note") in (
+    assert ("Tests went from 4 to 3 (1 removed) - kept as the count at your word", "note") in (
         seen["rows"]
     ), seen["rows"]
     assert seen["kept"]["ran"] == 3 and seen["kept"]["taken_in"]["by"] == "user", seen["kept"]
@@ -750,3 +750,97 @@ def test_keep_n_as_the_count_needs_a_drop_on_the_turns_checked(make_client, wait
     refused = client.post(f"/api/runs/{run_id}/green/keep", headers=OWN)
     assert refused.status_code == 409, refused.text
     assert green(client) == [4]
+
+
+FOUR = "".join(f"def test_{n}():\n    pass\n\n\n" for n in "abcd")
+THREE = FOUR.replace("def test_d():\n    pass\n", "")
+
+
+def dropped(make_client, project_dir, scripts, more=None):
+    """A project green at 4 (and `more` green runs) whose turn deletes a test in the project
+    itself, its suite run by `scripts`: (client, model, executor, chat, the turn)."""
+    (project_dir / "tests").mkdir()
+    (project_dir / "tests" / "test_k.py").write_text(FOUR, encoding="utf-8")
+    executor = ScriptedExecutor(scripts)
+    client, model = make_client(
+        [write("tests/test_k.py", THREE, "w2"), text("removed test_d"), text("it stays removed")],
+        executor=executor,
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+        green_at = {"skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+        project.tests_green = {f". {PYTEST}": {"ran": 4, **green_at}, **(more or {})}
+        session.commit()
+    cid, first = begin(client, project_dir, fix_rounds=1, content="x")
+    settled(client, cid, first)
+    return client, model, executor, cid, first
+
+
+def test_taking_some_files_in_then_discarding_the_rest_never_moves_the_count(
+    make_client, wait_run, project_dir
+):
+    # (review probe I: calc.py taken in, the rest discarded - the card ends "applied", but the
+    # test file the drop speaks of never came in: the count stays 48, nothing said on the row)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, _model, cid, second, rows = held_drop(make_client, wait_run, project_dir)
+    (held,) = [r for r in rows if r["kind"] == "not_taken"]
+    mid = held["merge_id"]
+    some = client.post(f"/api/merges/{mid}/approve", json={"files": ["calc.py"]}, headers=OWN)
+    rest = client.post(f"/api/merges/{mid}/reject", headers=OWN)
+    assert some.status_code == rest.status_code == 200, (some.text, rest.text)
+    kept = kept_green(client)
+    assert kept["ran"] == 48 and "taken_in" not in kept, kept
+    after = said(rows_of(client.get(f"/api/conversations/{cid}").json(), second))
+    assert not any("as the count" in text_ for text_, _state in after), after
+
+
+def test_a_row_the_count_has_moved_past_is_never_kept(make_client, wait_run, project_dir):
+    # (review probe B: the drop's row said 4 -> 3; a later turn made the count 6. Its click
+    # refuses, plainly - never 3 over 6)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, model, executor, cid, first = dropped(make_client, project_dir, [passing(3)] * 12)
+    with client.app.state.session_factory() as session:
+        project = session.scalars(select(Project)).one()
+        project.tests_green = {
+            key: {**one, "ran": 6, "at": "2026-12-01T00:00:00+00:00"}
+            for key, one in project.tests_green.items()
+        }
+        session.commit()
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 409 and "the count has changed since this row" in kept.text, (
+        kept.text
+    )
+    assert green(client) == [6]
+
+
+def test_one_click_keeps_every_drop_row_of_a_command_from_the_count_before_it(
+    make_client, wait_run, project_dir
+):
+    # (review probe K: fewer tests AND more skipped - both rows said from 4, 0; `from` is
+    # the count before the click, never the click's own)
+    from tests.test_chat_teams_scenarios import OWN
+
+    client, *_rest, first = dropped(make_client, project_dir, [passing(3, skipped=1)] * 12)
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 200, kept.text
+    rows = [(r["text"], r["state"]) for r in kept.json()["checked"]]
+    assert ("Tests went from 4 to 3 (1 removed) - kept as the count at your word", "note") in rows
+    assert ("Skipped rose from 0 to 1 - kept as the count at your word", "note") in rows, rows
+    assert kept_green(client)["taken_in"]["from"] == [4, 0]
+    assert (kept_green(client)["ran"], kept_green(client)["skipped"]) == (3, 1)
+
+
+def test_a_command_kept_under_two_folders_is_said_so(make_client, wait_run, project_dir):
+    # (review probe D: no "no drop" - its row names no folder, so which count is not known)
+    from tests.test_chat_teams_scenarios import OWN
+
+    other = {"ran": 9, "skipped": 0, "at": "2026-11-28T00:00:00+00:00", "ids": None}
+    client, *_rest, first = dropped(
+        make_client, project_dir, [passing(3)] * 12, {f"sub {PYTEST}": other}
+    )
+    kept = client.post(f"/api/runs/{first}/green/keep", headers=OWN)
+    assert kept.status_code == 409 and "more than one folder" in kept.text, kept.text

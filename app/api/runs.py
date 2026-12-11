@@ -88,13 +88,14 @@ async def keep_count(run_id: str, request: Request, session: Session = Depends(g
     """ "Keep N as the count": the user's word, from the app's own page, that the tests this
     turn's work in the project took away were meant to go - its Checked rows that say the drop
     make the counts of its run the project's last green state, the user on record with it
-    (`proof_before.green_kept`). The same again changes nothing; 404 for no such turn, 409 where
-    its Checked note says no drop (or its work waits in a copy: Take in anyway)."""
+    (`proof_before.green_kept`). The same again changes nothing; 404 for no such turn, 409 with
+    why where nothing is kept: no drop on its Checked note (or its work waits in a copy: Take in
+    anyway), a row the count has moved past, a command kept under more than one folder."""
     if session.get(Run, run_id) is None:
         raise HTTPException(404, "run not found")
-    note = proof_before.green_kept(session, run_id)
+    note, why = proof_before.green_kept(session, run_id)
     if note is None:
-        raise HTTPException(409, "this turn's Checked says no drop in its tests to keep")
+        raise HTTPException(409, why)
     session.commit()
     said = message_out(note)
     request.app.state.bus.emit(note.conversation_id, run_id, "message.completed", said)

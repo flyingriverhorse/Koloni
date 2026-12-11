@@ -1087,9 +1087,10 @@ def decided(session: Session, away: AwayRun) -> list[str]:
         *(task.conversation_id for task in tasks_of(session, away) if task.conversation_id),
     ]
     began = (away.started_at or now()).replace(tzinfo=None)
+    ended = away.ended_at.replace(tzinfo=None) if away.ended_at else None
     window = [
         Run.conversation_id.in_(chats),
-        *([] if away.ended_at is None else [Run.created_at <= away.ended_at.replace(tzinfo=None)]),
+        *([] if ended is None else [Run.created_at <= ended]),
     ]
     answered = session.execute(
         select(Question.question, Question.answer, Question.created_at)
@@ -1107,6 +1108,8 @@ def decided(session: Session, away: AwayRun) -> list[str]:
         )
         .join(Run, Run.id == Command.run_id)
         .where(*window, Command.judged.is_not(None), Command.created_at >= began)
+        # (one after the night ended is no night's, as Decided for you's window has it)
+        .where(*([] if away.ended_at is None else [Command.created_at < ended]))
     ).all()
     said = [(at, f"{quoted(asked[:120])}: {answer}") for asked, answer, at in answered] + [
         (at, f"ran {quoted(command[:120])} (your words)")
