@@ -8025,7 +8025,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "not_done";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "not_done" | "take_in";
             /** Lines */
             lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
@@ -10324,6 +10324,7 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "applied" | "rejected" | "discarded" | "kept" | "interrupted";
+            taken?: components["schemas"]["MergeTakenOut"] | null;
         };
         /** MergeSideOut */
         MergeSideOut: {
@@ -10342,6 +10343,23 @@ export interface components {
             /** Newer */
             newer: ("project" | "agent") | null;
             project: components["schemas"]["MergeSideOut"];
+        };
+        /**
+         * MergeTakenOut
+         * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
+         *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
+         *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
+         */
+        MergeTakenOut: {
+            /** By */
+            by?: "orchestrator" | null;
+            /** Said */
+            said?: string | null;
+            /**
+             * Waits
+             * @default false
+             */
+            waits: boolean;
         };
         /**
          * MessageIn

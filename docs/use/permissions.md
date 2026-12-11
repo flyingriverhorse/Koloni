@@ -477,6 +477,29 @@ get a card, at any level. You decide once, when their work comes back:
 - In the chat you went away from, your own command, your CI's lines, a line KOLONİ kept before
   0.1.11 and a named line that is ordinary work run the test with no card; any other named line
   waits on its card. At night nothing of a ☾ Away job goes into the project.
+- **In a chat turn you start from the page** (0.1.14), whatever model is the Orchestrator,
+  none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
+  at once - its tests run first as before - and the Orchestrator is told the facts, each piece
+  named by its card (`Coder #3f2a91`): its files, its own tests (passed, failed, none, not run
+  and why, or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
+  card's own Take in: at Full auto on its own judgement where the tests did not fail; at any
+  level where your message asked for it ("…and put it in", "even if a test fails, take it"); in
+  a later turn where you say so ("ok, take it"). An Orchestrator may take red work in - the card
+  and its row say "tests failed". Say "I'll look first" and it waits. Not taken in, it waits on
+  its card, and each later turn's Orchestrator is told it still waits. An agent told to go on
+  gets its copy back and the card is withdrawn until it is done. Always your card, whatever it
+  reads: a clash with your own change, a secret, a steering file or a lockfile, tests that did
+  not run or ran on an older state, a part's copy changing a root file. Whether you asked is the
+  Orchestrator's reading, not KOLONİ's: Claude Code haiku took nothing in against a stated wish
+  in two runs of 80 cases; Codex gpt-6-luna sometimes did (a wish KOLONİ had only noted, a "merge
+  it" inside a quoted block). A take-in shows on its card - **Taken in by the Orchestrator** and
+  the words it quoted as yours, which KOLONİ does not check - and in
+  [Decided for you](../automation/answering-for-you.md#decided-for-you), each with the files it
+  brought in (where one cannot be written, the Orchestrator is told which went in and which
+  waits). A team's branch is not taken in this way: it goes as above. **Undo turn** of the
+  turn the work was made in takes it out - and discards the work still waiting from that turn.
+  A recipe's, a To-do task's, a story's and a ☾ Away job's turns, and an approved plan's and Fix
+  it's work turns, keep the way above.
 
 Files that steer agents are held for your card at every level.
 

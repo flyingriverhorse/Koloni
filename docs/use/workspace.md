@@ -214,6 +214,10 @@ At **Full auto**, where the way is **Merge**, a finished branch whose tests pass
 merged by KOLONİ with no card, the branch is deleted, and the Orchestrator is told so - an agent's report written
 before the merge may still say "not merged". At the other levels it waits on its card: to look at a chat's branch
 before it goes in, use **Ask before changes** or **Auto-edit files** for that chat.
+
+A team's branch is not taken in by the Orchestrator's `take_in` (0.1.14): it goes as above, in every
+turn - merged by KOLONİ at Full auto where nothing asks, else on its card - and `take_in` says so
+([Sub-agents](permissions.md#sub-agents)).
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
 sends the same agent on while its card waits, a second card comes for the same work - on a branch or in a

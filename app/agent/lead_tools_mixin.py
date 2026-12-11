@@ -18,6 +18,7 @@ from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.proof_mixin import Proof
+from app.agent.take_in_mixin import TakeInMixin
 from app.agent.together_mixin import TogetherMixin
 from app.checked import ci_checks
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
@@ -70,7 +71,7 @@ CI_NOT_HERE = (
 )
 
 
-class LeadToolsMixin(GitToolMixin, TogetherMixin):
+class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
@@ -83,11 +84,13 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         self._on_github: dict[str, bool] = {}
         # try_changes_together's pass while it runs, by the turn: "Stop this check" stops it too.
         self._together_held: dict[str, Proof] = {}
+        self._take_in_init()
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
         """`_shut_door`: the turn is over - what its Orchestrator's tools kept of it goes."""
         self._advised.pop(run_id, None)
         self._on_github.pop(run_id, None)
+        self._take_in_forget(run_id)
         if (planned := self._planned.pop(run_id, None)) is not None:
             self._end_live(planned)
 
@@ -115,6 +118,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             schemas.append(TRY_TOGETHER_SCHEMA)
         if self._wait_ci_offered(ctx):
             schemas.append(WAIT_FOR_CI_SCHEMA)
+        self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
@@ -131,6 +135,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             return await self._try_together(ctx, args)
         if name == "wait_for_ci":
             return await self._wait_for_ci(ctx, call_id, args)
+        if name == "take_in":
+            return await self._take_in_call(ctx, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:

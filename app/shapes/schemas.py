@@ -1479,6 +1479,16 @@ class MergeCommitIn(BaseModel):
         return value.strip()
 
 
+class MergeTakenOut(BaseModel):
+    """Who took a card's work in where it was not the user's click: `waits` while it waits for the
+    Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
+    gave them - masked, on one line, cut: model text, never markup - None where it decided alone."""
+
+    waits: bool = False
+    by: Literal["orchestrator"] | None = None
+    said: str | None = None
+
+
 class MergeOut(Out):
     """An agent's working copy on its way into the project. "pending": the user is
     asked; "rejected": they turned it down; "discarded": nothing was taken and nobody
@@ -1499,6 +1509,8 @@ class MergeOut(Out):
     commit: MergeCommitOut | None = None
     # None: a copy's, taken in file by file.
     branch: MergeBranchOut | None = None
+    # The Orchestrator's take_in (`take_in_mixin`); None: the user's card alone.
+    taken: MergeTakenOut | None = None
     created_at: datetime
     decided_at: datetime | None
 

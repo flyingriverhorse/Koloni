@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type SpawnDecision } from '../agents/SpawnApproval'
 import type { Merge, MergeFile } from '../api/types'
@@ -532,6 +532,19 @@ const alsoOf = (merge: Merge, kept: boolean, branch: Branch | null, onContinue: 
  * Take in takes what the card shows; Discard throws the copy away. Once it is in the project,
  * the card goes on with the commit of those files, where that is offered.
  */
+/** 0.1.14: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
+ * never checked as theirs (KOLONİ masked them; shown as text, never markup). */
+function TakenBy({ said, step }: { said: string | null | undefined; step: ReactNode }) {
+  return (
+    <>
+      <div className="muted cmd-approval-note merge-note" role="note" aria-label="Taken in">
+        Taken in by the Orchestrator{said ? ` · it quoted: '${said}'` : ' · on its own judgement'}
+      </div>
+      {step}
+    </>
+  )
+}
+
 export function MergeCard({
   merge,
   name: given,
@@ -554,7 +567,8 @@ export function MergeCard({
   const name = titleOf(given, teams)
   const kept = isKept(merge)
   if (merge.status !== 'pending' && !kept) {
-    return merge.commit ? <CommitStep merge={merge} name={name} onCommit={onCommit ?? (async () => {})} /> : null
+    const step = merge.commit ? <CommitStep merge={merge} name={name} onCommit={onCommit ?? (async () => {})} /> : null
+    return merge.taken?.by === 'orchestrator' ? <TakenBy said={merge.taken.said} step={step} /> : step
   }
   const got = filesOf(merge.files)
   const { ready, merged, clashes, differing, open } = got

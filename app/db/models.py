@@ -787,11 +787,10 @@ class OwnRequest(Base):
 
 
 class Merge(Base):
-    """An agent's working copy on its way into the project: the files it changed, each
-    with how it ended. One an agent has while the user is asked ("pending"); afterwards
-    "applied", "rejected" (the user turned it down), "discarded" (nothing was taken and
-    nobody was asked: a turn nobody watched, or one that was stopped) or "interrupted"
-    (it broke off, and the copy is kept on disk: `app.agent.kept_on_record`)."""
+    """An agent's working copy on its way into the project: the files it changed, each with how it
+    ended. "pending" while the user is asked; afterwards "applied", "rejected" (turned down),
+    "discarded" (nothing was taken and nobody was asked: a turn nobody watched, or one stopped) or
+    "interrupted" (it broke off, and the copy is kept on disk: `app.agent.kept_on_record`)."""
 
     __tablename__ = "merges"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -800,8 +799,7 @@ class Merge(Base):
     status: Mapped[str] = mapped_column(String(12), default="pending")
     # [{"path", "kind", "state", "diff", "additions", "deletions", "note"}]
     files: Mapped[list] = mapped_column(JSON)
-    # Where the copy is on disk, for one that was kept ("interrupted"); None otherwise.
-    kept_in: Mapped[str | None] = mapped_column(String, default=None)
+    kept_in: Mapped[str | None] = mapped_column(String, default=None)  # (a kept copy's folder)
     # How the agent's own tests went, each part's runner narrowed to them, on what was about to
     # be taken: {"command", "state": "not_run" | "running" | "passed" | "failed", "exit_code",
     # "output", and "stale" once the files moved after it ran}. None: the agent wrote or changed
@@ -814,7 +812,9 @@ class Merge(Base):
     # Of a line's work on a git branch of its own - {"name", "into", "conflicts",
     # "dirty", "note"} (`AgentRunner._merge_branch`). None: a copy's, taken in file by file.
     branch: Mapped[dict | None] = mapped_column("branch_state", JSON, default=None)
-    # The room whose copy this is; None: an agent's own. (No foreign key: they go together.)
+    # The Orchestrator's take_in (`take_in_mixin`): {"waits": True} until it decides, then {"by",
+    # "said", "run"}. None: the user's card alone. The room whose copy this is: `room_id` (no key).
+    taken: Mapped[dict | None] = mapped_column(JSON, default=None)
     room_id: Mapped[str | None] = mapped_column(String(32), default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)

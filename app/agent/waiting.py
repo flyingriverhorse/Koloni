@@ -1,0 +1,123 @@
+"""An agent's work that waits for the Orchestrator's take_in (0.1.14), said as the measured texts
+say it (`take_in_texts`): the facts under its report (`facts_line`), each later turn's list of
+work still waiting (`waiting_line`), and why take_in leaves a piece on its card (`held_why`).
+Plain data in, text out: the records are read where they are kept (`take_in_mixin`)."""
+
+from app.agent.merge import _few
+from app.agent.not_applied import MEANWHILE
+from app.agent.take_in_texts import (
+    FILES_MANY,
+    FILES_ONE,
+    IN_COPY,
+    ON_BRANCH,
+    WAITING_HEAD,
+    WAITING_LINE,
+    WAITS_FACTS,
+)
+from app.agent.words import CHECK_CUT_SHORT, SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.judge import masking
+from app.workspace import copies
+
+TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
+SAID_MOST = 300  # characters of the user's words kept beside a take-in
+TASK_MOST = 80  # characters of an agent's task its waiting line shows
+NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
+STALE = "stale: its files changed since they ran"
+
+
+def counted(files: list[dict]) -> list[dict]:
+    """The files that are the agent's change: not one git ignores, which is never kept."""
+    return [one for one in files if one.get("note") != copies.IGNORED]
+
+
+def files_said(files: list[dict]) -> str:
+    n = len(counted(files))
+    return FILES_ONE if n == 1 else FILES_MANY.format(n=n)
+
+
+def place(branch: str | None) -> str:
+    return ON_BRANCH.format(branch=branch) if branch else IN_COPY
+
+
+def tests_of(check: dict | None) -> str:
+    """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", "none"
+    (it wrote none, or none ran - pytest's exit 5), "stale: ..." (the files changed since they ran)
+    or "not run: <KOLONİ's reason>" (declined on its card, held by a judge, cut short, unread)."""
+    if check is None or check.get("ran_none") or not check.get("command"):
+        return "none"
+    if check.get("stale"):
+        return STALE
+    cut = check.get("note") == CHECK_CUT_SHORT  # (Stop or a restart as they ran: not run)
+    if (state := check.get("state")) in ("passed", "failed") and not cut:
+        return state
+    note = masking.masked(" ".join((check.get("note") or "").split()))[:NOTE_MOST]
+    return note if note.startswith("not run") else f"not run: {note or 'it did not run'}"
+
+
+def clashes_of(files: list[dict]) -> str:
+    """The files the project changed too where the two clash; "none"."""
+    clash = [one["path"] for one in files if one["state"] == "conflict"]
+    return _few(clash) if clash else "none"
+
+
+def facts_line(name: str, files: list[dict], branch: str | None, check: dict | None, may: str):
+    """`WAITS_FACTS`: under the agent's report, where its work waits."""
+    return WAITS_FACTS.format(
+        name=name,
+        files=files_said(files),
+        place=place(branch),
+        tests=tests_of(check),
+        clashes=clashes_of(files),
+        may=may,
+    )
+
+
+def waiting_line(
+    name: str, task: str | None, files: list[dict], branch: str | None, check: dict | None, may: str
+) -> str:
+    """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold."""
+    first = masking.masked(" ".join((task or "").split()))
+    task = first if len(first) <= TASK_MOST else first[: TASK_MOST - 1] + "…"
+    return WAITING_LINE.format(
+        name=name,
+        task=task or "its task",
+        files=files_said(files),
+        place=place(branch),
+        tests=tests_of(check),
+        clashes=clashes_of(files),
+        may=may,
+    )
+
+
+def waiting_block(lines: list[str]) -> str:
+    return "\n".join([WAITING_HEAD, *lines]) if lines else ""
+
+
+def held_why(files: list[dict]) -> str | None:
+    """Why take_in leaves a piece on its card, all of it: a file KOLONİ would not take with nobody
+    asked - a clash with the project's own change, one refused (a secret, a path through a link),
+    left out, a steering file or a lockfile (its card's note) - each reason once with its files, a
+    secret's file by none. None where every file goes in by itself.
+    shortcut: stricter than `_taken_now` - an instruction file alone, which Full auto takes in by
+    itself, waits here too (a steering file is the user's: 0.1.14's brief)."""
+    by: dict[str, list[str]] = {}
+    hidden = 0
+    for one in counted(files):
+        if one["state"] == "applied" or one["state"] in TAKEN_ALONE and not one.get("note"):
+            continue
+        if one.get("note") == SECRET_IN_COPY:
+            hidden += 1
+            continue
+        why = one.get("note") or (MEANWHILE if one["state"] == "conflict" else one["state"])
+        by.setdefault(why, []).append(one["path"])
+    told = [f"{_few(paths)}: {why}" for why, paths in by.items()]
+    told += [SECRET_NOT_SHOWN] if hidden else []
+    return "; ".join(told) or None
+
+
+def said_kept(said: str | None) -> str | None:
+    """The user's words take_in relied on, as kept: masked, on one line, cut - model text."""
+    if not said or not said.strip():
+        return None
+    line = masking.masked(" ".join(said.split()))
+    return line if len(line) <= SAID_MOST else line[: SAID_MOST - 1] + "…"
