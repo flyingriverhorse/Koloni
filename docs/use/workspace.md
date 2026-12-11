@@ -210,6 +210,10 @@ reaches yours**. Until you choose, the first finished branch on a GitHub project
 push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks,
 the tests the team wrote run on the branch as before a sub-agent's work is added: your own command at every level,
 **Ask before changes** and **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
+At **Full auto**, where the way is **Merge**, a finished branch whose tests pass, or that has no test of its own, is
+merged by KOLONİ with no card, the branch is deleted, and the Orchestrator is told so - an agent's report written
+before the merge may still say "not merged". At the other levels it waits on its card: to look at a chat's branch
+before it goes in, use **Ask before changes** or **Auto-edit files** for that chat.
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
 sends the same agent on while its card waits, a second card comes for the same work - on a branch or in a

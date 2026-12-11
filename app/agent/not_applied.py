@@ -20,6 +20,24 @@ THEIRS_KEPT = (
     "In {files} the project's own changes made meanwhile were kept beside {name}'s: they "
     "are not {name}'s doing."
 )
+# Of a branch merged with no card: its agents' own reports may still say "not merged".
+MERGED_UNASKED = (
+    "KOLONİ merged {branch} into {into} by itself (commit {sha}): {what} in the project now, "
+    "not waiting for the user, and the branch is gone."
+)
+
+
+def branch_went_in(ctx: Ctx, files: dict, branch: str, into: str, sha: str, unasked: bool) -> str:
+    """What an agent's opener is told where git merged its branch (`AgentRunner._branch_went_in`):
+    where KOLONİ merged it with no card (`unasked`), that it did - of only part of it, the part
+    that is not in (`not_applied`, after) - then `not_applied`'s text."""
+    said = not_applied(ctx, files, None)
+    if not unasked:
+        return said
+    whole = all(one["state"] == "applied" for one in files.values())
+    what = "its changes are" if whole else "its changes but those said next are"
+    line = MERGED_UNASKED.format(branch=branch, into=into, sha=sha[:7], what=what)
+    return f"{line} {said}".strip()
 
 
 def not_applied(ctx: Ctx, files: dict, why: str | None) -> str:

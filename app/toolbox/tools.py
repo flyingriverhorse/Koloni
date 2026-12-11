@@ -1235,7 +1235,8 @@ ON_BRANCH_PROPERTY = {
     "description": 'Optional: a short name ("login-form") to put this agent - a team\'s lead: '
     "its whole team - on a git branch of its own, koloni/<name>, made from the project's branch "
     "as it is now. Its work is committed there and merged into the project's branch when done "
-    "(by itself at Full auto where the tests pass, else on the user's card). Give it for a big "
+    "(by itself at Full auto where its check lets it - its tests pass or it has none of its "
+    "own - else on the user's card). Give it for a big "
     "job, or one of several teams working at once, and always when the user asks for a branch; "
     "leave it out for a small job. Left out: it works in a copy, as usual. Branches named "
     "koloni/… and the worktrees in KOLONİ's copies folder belong to agents at work or to work "

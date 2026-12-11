@@ -222,7 +222,7 @@ from app.agent.merge import writes_nothing as writes_nothing
 from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
-from app.agent.not_applied import not_applied
+from app.agent.not_applied import branch_went_in, not_applied
 from app.agent.observe_mixin import KEEP_CARDS as KEEP_CARDS
 from app.agent.observe_mixin import LEAD_COMMAND as LEAD_COMMAND
 from app.agent.observe_mixin import ObserveMixin
@@ -3447,7 +3447,7 @@ class AgentRunner(
         it (`_commit_line`; refused: kept as a kept copy, taken in file by file), the copy's own
         tests run in its worktree by each line's rule (`_check`) - at Close the story, those its
         tasks wrote on the branch, on the user's word - and the branch squash-merged
-        (`git.merge_branch`). What the opener is told: "" where all is merged. Nothing to merge:
+        (`git.merge_branch`). What the opener is told: `branch_went_in`. Nothing to merge:
         the branch goes. Not finished, or the Orchestrator's branch of a story's task that does not
         close it: left committed on the branch (`_branch_kept`; deleted, but at Close the story,
         where it holds a secret given this turn). Merged by itself only at Full auto where the check
@@ -3857,7 +3857,7 @@ class AgentRunner(
         # git's lock on the repository would fail it beside another team's merge.
         async with self._way_in(copy.project):
             self._drop_copy(ctx.agent_id, "merged")
-        return self._not_applied(ctx, files, None)
+        return branch_went_in(ctx, files, copy.branch or "", look["into"], sha, merge_id is None)
 
     async def _keep_branch(self, copy: copies.Copy, said: dict, tip: str) -> list[str] | None:
         """The user's "Keep this branch after merging": kept, unless what it was made from is not
