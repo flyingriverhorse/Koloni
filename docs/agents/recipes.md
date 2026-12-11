@@ -150,15 +150,14 @@ Click it to choose:
 
 - **Follow Settings** (the default): Settings' **After a change** (When the work is done) - Test and review, Tests
   only or Nothing - with its **Check by kind of work** and **Fix rounds**.
-- **Set for this recipe**: **Tests**, **Review**, **Docs**, **Diagrams**, **Data**, **Slides**,
-  **Pages** (a changed page in KOLONİ's own browser at phone, tablet and desktop widths),
+- **Set for this recipe**: **Tests**, **Review**, **Docs**, **Pages** (a changed page in KOLONİ's own browser at phone, tablet and desktop widths),
   **Config** (JSON, YAML and TOML files parse), **Scripts** (shell and PowerShell scripts parse -
   read, never run) and **Code style and types** (the project's own ruff, eslint, tsc and mypy, asked
-  before one runs unasked, as in [Checked](../use/checked.md#documents-diagrams-data-and-slides)),
+  before one runs unasked, as in [Checked](../use/checked.md#documents-config-files-and-scripts)),
   each on or off (Config, Scripts and Code style and types start on), and
   **Fix rounds** - Settings', until it passes, 1 to 10, or **0 - check only** (a problem is said,
-  nothing goes back to be fixed). With **Review** on, a big change of screens is also tried by the
-  Tester ([the live try](../use/checked.md#the-live-try)).
+  nothing goes back to be fixed). A recipe saved with **Diagrams**, **Data** or **Slides** ticked
+  (gone in 0.1.14) reads as before, those boxes left out.
 
 A recipe that makes no code - a report, the docs - turns **Tests** off and its kind of work on: its
 turn runs no tests and checks the documents it wrote; a fixable problem (a broken link) goes back

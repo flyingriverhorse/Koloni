@@ -28,10 +28,6 @@ from tests.test_tier_scenarios import WHY, spawn, tiered
 
 pytestmark = pytest.mark.no_po
 
-from app.agent.test_ask_mixin import TestAskMixin as _Ask  # noqa: E402
-
-ASK = _Ask._proof_test_ask  # (the real one: the shared setup turns it off here)
-
 CHECK = "python check.py"  # (no Take in runs a narrowed part of it: the end check alone)
 PRICING = "shop/pricing.py"
 RAISED = "BULK_PERCENT = 15\n"
@@ -741,22 +737,6 @@ def test_a_round_in_a_copy_that_undoes_the_request_keeps_the_work_out(make_clien
     assert s11.UNDONE.format(paths=PRICING, how=s11.KEPT_OUT) in [r["text"] for r in held.rows]
     assert held.escalated and held.no_more and held.halted == s11.UNDONE_HALT
     assert said == ["After the answer above: " + s11.UNDONE.format(paths=PRICING, how=s11.KEPT_OUT)]
-
-
-def test_no_test_is_asked_for_where_the_tests_are_left_alone():
-    # (the ask for a test comes after the tests' step, red or not: with the tests left alone it
-    # would have the Orchestrator write one - nothing is changed instead)
-    import asyncio
-
-    from app.agent.proof_mixin import Proof
-    from app.checked import proof
-    from app.checked.proof import Change
-
-    held = Proof(checks=proof.Checks(frozenset(proof.PARTS), 1, "check", False, ask_test=True))
-    held.changes = [Change(PRICING, "code", 1, 1, False, "a", True)]
-    assert asyncio.run(ASK(None, None, held))  # (asked, as before)
-    held.asked_test, held.halted = False, s11.LEFT_ALONE
-    assert asyncio.run(ASK(None, None, held)) is None
 
 
 # --- what the user typed: the one source of the request (review 9 Dec, finding 5) ----------------

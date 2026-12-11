@@ -277,7 +277,13 @@ def test_a_folder_recipe_carries_its_checks_step_and_a_wrong_one_is_not_read(
         "ui": False,
         "fix_rounds": 0,
     }  # (written before 0.1.7: no Config - it reads as on, and is written back so)
-    read_as = {**checks, "config": True, "scripts": True, "style": True}
+    gone = ("diagram", "data", "slides")  # (0.1.14: no reader of KOLONİ's - read as left out)
+    read_as = {
+        **{k: v for k, v in checks.items() if k not in gone},
+        "config": True,
+        "scripts": True,
+        "style": True,
+    }
     (folder / "report.json").write_text(
         json.dumps({"name": "Report", "graph": {**SMALL, "checks": checks}}), encoding="utf-8"
     )

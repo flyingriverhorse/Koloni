@@ -1,24 +1,20 @@
-"""What KOLONİ checks of a turn's documents, diagrams, data and slides, with no model and the
+"""What KOLONİ checks of a turn's documents, config files and scripts, with no model and the
 standard library only, each kind its own lines. A problem that is sure and fixable (a relative link
-to a file that is not there, a file that does not parse, an edge that points at nothing, ragged
-rows, a notebook cell that ends in an error, an empty slide) is a failed line: a fix round, as a
-failing test is. What a tool may read otherwise (an anchor, a heading's level, a shape on its own)
-is a note; what cannot be checked here is said. A problem the file had before the turn is a note
-too: the turn did not make it.
+to a file that is not there, a file that does not parse) is a failed line: a fix round, as a
+failing test is. What a tool may read otherwise (an anchor, a heading's level) is a note; what
+cannot be checked here is said. A problem the file had before the turn is a note too: the turn did
+not make it.
 
 Each check reads only inside the project, through `Workspace` (a link that leads out of it is never
 looked at), with what it reads capped: the files are the project's, untrusted input. `check_docs`,
-`check_diagrams`, `check_data`, `check_slides`, `check_config` (a JSON, YAML or TOML file parses, a
-well-known one keeps its shape) and `check_scripts` (a shell script parses, read by its own shell,
-never run) hold no state of a turn: a recipe's Checks step runs them too."""
+`check_config` (a JSON, YAML or TOML file parses, a well-known one keeps its shape) and
+`check_scripts` (a shell script parses, read by its own shell, never run) hold no state of a turn: a
+recipe's Checks step runs them too."""
 
 import asyncio
 import base64
-import csv
-import io
 import json
 import logging
-import math
 import os
 import posixpath
 import re
@@ -28,17 +24,11 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import tomllib
-import zipfile
-import zlib
-from collections import Counter
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from contextlib import suppress
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
-from xml.etree import ElementTree
-from xml.parsers import expat
 
 import yaml  # pyrefly: ignore[untyped-import]  # (no stubs here)
 import yaml.reader  # pyrefly: ignore[untyped-import]  # (no stubs here)
@@ -54,14 +44,11 @@ log = logging.getLogger(__name__)
 
 # The kinds the app switches (`Project.check_kinds`) checked with no browser, each as Settings
 # says it; and the pages (`check_pages`, "ui"), which need KOLONİ's own browser.
-KINDS = ("docs", "slides", "diagram", "data", "config", "scripts", "style")
+KINDS = ("docs", "config", "scripts", "style")
 UI = "ui"
 WRITTEN = (*KINDS, UI)
 SHOWN = {
     "docs": "documents",
-    "slides": "slides",
-    "diagram": "diagrams",
-    "data": "data",
     "config": "config files",
     "scripts": "scripts",
     "style": "code style and types",
@@ -75,15 +62,10 @@ KINDS_TO_FIX = (
 NOT_CHECKED_KIND = "Not checked: {kind} switched off in Settings"
 OFF_IN_RECIPE = "Not checked: {kind} off in this recipe's Checks step"
 NOT_CHECKED_FILE = "{path}: not checked: {why}"
+ONLY_TEXT = "only Markdown and plain text are read"
 OUTSIDE = "{path}: not read - it is outside the project"
 BEFORE = " - so before this turn"
 MOST_BYTES = 8 * 2**20  # of a file read
-# What a file inflates to - a zip's members, a draw.io file's compressed pages -
-# all of them together, each read no further than this (never by the size a zip SAYS it holds);
-# and the slides of a deck read.
-MOST_INFLATED = 8 * 2**20
-MOST_MEMBERS = 1000
-MOST_ROWS = 100_000  # of a CSV read
 MOST_NAMED = 5  # rows, links or items named in one line, then "+N more"
 MOST_SAID = 120  # characters of a link's target or a list item quoted
 MOST_ROWS_A_FILE = 12  # lines one file gives, then "+N more lines"
@@ -135,43 +117,6 @@ def _text(data: bytes) -> str:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise WorkspaceError("it is not UTF-8 text") from None
-
-
-class _Started(Exception):
-    """The root element began: no DTD came before it."""
-
-
-def _refuse(*_said) -> None:
-    raise WorkspaceError("it declares a DTD or entities, which KOLONİ does not read")
-
-
-def _started(*_said) -> None:
-    raise _Started
-
-
-def _xml(data: bytes) -> ElementTree.Element:
-    """XML parsed; never one that declares a DTD or entities (an entity may expand without end):
-    such a file is not read. Expat itself looks, as far as the root element, whatever the encoding
-    (a byte search would miss UTF-16)."""
-    look = expat.ParserCreate()
-    look.StartDoctypeDeclHandler = look.EntityDeclHandler = _refuse
-    look.StartElementHandler = _started
-    with suppress(_Started, expat.ExpatError):  # (no DTD - or not well formed: ElementTree says)
-        look.Parse(data, True)
-    return ElementTree.fromstring(data)
-
-
-def _member(held: zipfile.ZipFile, info: zipfile.ZipInfo, left: int) -> bytes:
-    """A zip member's bytes, inflated no further than `left` + 1; never by the size the zip says it
-    holds, which it may lie about. Stored or deflated only: zipfile bounds a read of no other
-    (bzip2, LZMA inflate whole in one call), and Office writes no other."""
-    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-        raise WorkspaceError("compressed in a way KOLONİ does not read")
-    with held.open(info) as file:
-        body = file.read(left + 1)
-    if len(body) > left:
-        raise WorkspaceError(f"it is over {MOST_INFLATED // 2**20} MB inflated")
-    return body
 
 
 def _each(
@@ -382,15 +327,6 @@ def _markdown(ws: Workspace, data: bytes, rel: str) -> list[Row]:
     return [*head, *failed, *notes]
 
 
-def _docx(data: bytes, rel: str) -> list[Row]:
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as held:
-            _xml(_member(held, held.getinfo("word/document.xml"), MOST_INFLATED))
-    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError):
-        return [row("docs", "failed", f"{rel}: does not open as a Word document")]
-    return [row("docs", "passed", f"{rel}: opens")]
-
-
 def _sections(asked: str, texts: list[str]) -> list[Row]:
     """The short list items of the user's message no changed document's heading names - a note,
     never a fix round: a list item may be an instruction."""
@@ -417,17 +353,15 @@ def check_docs(
     before: Mapping[str, str | None] | None = None,
 ) -> list[Row]:
     """Documents: Markdown's relative links and images (a file not there fails; an anchor, a
-    heading that skips a level, two top headings are notes); a Word file opens; other text is
-    read only. Then the sections the user listed that no heading names, and that spelling is not
-    checked."""
+    heading that skips a level, two top headings are notes); other text is read only; any other
+    file - a Word file, a deck, a diagram, data (`kinds_mixin._written`) - is said not checked.
+    Then the sections the user listed that no heading names, and that spelling is not checked."""
     ws, before = _workspace(root), before or {}
 
     def one(data: bytes, rel: str) -> list[Row]:
         name = rel.casefold()
         if name.endswith((".md", ".markdown")):
             return _markdown(ws, data, rel)
-        if name.endswith(".docx"):
-            return _docx(data, rel)
         if name.endswith((".rst", ".txt", ".adoc")):
             _text(data)
             return [row("docs", "note", f"{rel}: read as text - nothing more checked")]
@@ -435,9 +369,7 @@ def check_docs(
             row(
                 "docs",
                 "note",
-                NOT_CHECKED_FILE.format(
-                    path=rel, why="only Markdown, Word and plain text are read"
-                ),
+                NOT_CHECKED_FILE.format(path=rel, why=ONLY_TEXT),
             )
         ]
 
@@ -454,368 +386,6 @@ def check_docs(
         *_sections(asked, marked),
         *([row("docs", "note", "Spelling: not checked")] if paths else []),
     ]
-
-
-# --- diagrams ----------------------------------------------------------------------------------
-
-# Mermaid's diagram types, as its first word names them ("stateDiagram-v2", "sankey-beta" too).
-# shortcut: Mermaid adds types; one not here is said, never failed - add it when met.
-MERMAID = (
-    "graph",
-    "flowchart",
-    "sequenceDiagram",
-    "classDiagram",
-    "stateDiagram",
-    "erDiagram",
-    "gantt",
-    "pie",
-    "journey",
-    "mindmap",
-    "timeline",
-    "gitGraph",
-    "quadrantChart",
-    "requirementDiagram",
-    "C4Context",
-    "C4Container",
-    "C4Component",
-    "C4Dynamic",
-    "C4Deployment",
-    "sankey",
-    "xychart",
-    "block",
-    "packet",
-    "architecture",
-    "kanban",
-    "radar",
-    "treemap",
-    "zenuml",
-)
-_PLANT = re.compile(r"@start(\w{1,30})")
-
-
-def _inflated(packed: str, left: int) -> bytes:
-    """A compressed draw.io page: base64, raw deflate, then URL-encoded text - inflated no
-    further than `left` + 1."""
-    raw = base64.b64decode(packed.strip())
-    out = zlib.decompressobj(-15).decompress(raw, left + 1)
-    if len(out) > left:
-        raise WorkspaceError(f"its pages are over {MOST_INFLATED // 2**20} MB inflated")
-    return unquote(out.decode("utf-8")).encode("utf-8")
-
-
-def _models(root: ElementTree.Element) -> Iterator[ElementTree.Element]:
-    """A draw.io file's page models, one at a time: a compressed page inflated as it comes, the
-    file's pages within MOST_INFLATED together, and one page's tree let go of before the next is
-    made."""
-    if root.tag == "mxGraphModel":
-        yield root
-        return
-    left = MOST_INFLATED
-    for page in root.iter("diagram"):
-        model = page.find("mxGraphModel")
-        if model is None and (page.text or "").strip():
-            out = _inflated(page.text or "", left)
-            left -= len(out)
-            model = _xml(out)
-        if model is not None:
-            yield model
-
-
-def _box(cell: ElementTree.Element) -> tuple[str, ...] | None:
-    shape = cell.find("mxGeometry")
-    return (
-        None
-        if shape is None
-        else tuple(shape.get(key, "0") for key in ("x", "y", "width", "height"))
-    )
-
-
-def _page(model: ElementTree.Element, rel: str, rows: list[Row]) -> tuple[int, int, int]:
-    """One page's model: its failed and noted lines into `rows`; its edges, shapes, and shapes
-    no edge reaches (where it has edges)."""
-    cells = list(model.iter("mxCell"))
-    ids = {cell.get("id") for cell in cells}
-    lines = [cell for cell in cells if cell.get("edge") == "1"]
-    lined = {cell.get("id") for cell in lines}
-    boxes = [
-        cell for cell in cells if cell.get("vertex") == "1" and cell.get("parent") not in lined
-    ]  # (an edge's label is no shape)
-    ends = {cell.get(end) for cell in lines for end in ("source", "target")}
-    for cell in lines:
-        for end in ("source", "target"):
-            if cell.get(end) and cell.get(end) not in ids:
-                edge = _said(cell.get("id") or "?")
-                rows.append(row("diagram", "failed", f"{rel}: edge {edge} points at nothing"))
-    placed = Counter(_box(cell) for cell in boxes if (cell.get("value") or "").strip())
-    rows += [
-        row("diagram", "note", f"{rel}: {n} labelled shapes lie on each other")
-        for box, n in placed.items()
-        if box is not None and n > 1
-    ]
-    lonely = sum(cell.get("id") not in ends for cell in boxes) if lines else 0
-    return len(lines), len(boxes), lonely
-
-
-def _drawio(data: bytes, rel: str) -> list[Row]:
-    rows: list[Row] = []
-    edges = shapes = lonely = 0
-    try:
-        for model in _models(_xml(data)):  # (each page checked as it comes: its tree let go of)
-            more = _page(model, rel, rows)
-            edges, shapes, lonely = edges + more[0], shapes + more[1], lonely + more[2]
-    except (ElementTree.ParseError, ValueError, zlib.error) as exc:  # (UnicodeDecodeError too)
-        return [row("diagram", "failed", f"{rel}: does not parse ({_said(str(exc))})")]
-    if lonely:
-        rows.append(row("diagram", "note", f"{rel}: {lonely} shapes are not connected"))
-    if not any(one["state"] == "failed" for one in rows):
-        connected = ", all connected" if edges and not lonely else ""
-        rows.insert(
-            0, row("diagram", "passed", f"{rel}: {edges} edges, {shapes} shapes{connected}")
-        )
-    return rows
-
-
-def _mermaid(data: bytes, rel: str) -> list[Row]:
-    """Its first line past front matter (`---` … `---`) and comments (`%%`) names a type."""
-    lines, matter = [], False
-    for line in (one.strip() for one in _text(data).splitlines()):
-        if line == "---":
-            matter = not matter
-        elif line and not matter and not line.startswith("%%"):
-            lines.append(line)
-    word = lines[0].split()[0] if lines else ""
-    kind = next(
-        (
-            one
-            for one in MERMAID
-            if word == one
-            or word.startswith(one + "-")
-            or (one != "graph" and word.startswith(one))
-        ),
-        None,
-    )
-    drawn = row("diagram", "note", f"{rel}: drawn: not checked (Mermaid draws in the app only)")
-    if kind is None:
-        return [
-            row(
-                "diagram",
-                "note",
-                f"{rel}: the first line names no Mermaid diagram type KOLONİ knows",
-            ),
-            drawn,
-        ]
-    return [row("diagram", "passed", f"{rel}: a {kind} diagram"), drawn]
-
-
-def _plantuml(data: bytes, rel: str) -> list[Row]:
-    """`@startuml` … `@enduml` - or another of PlantUML's (`@startmindmap` … `@endmindmap`)."""
-    text = _text(data).strip()
-    start = _PLANT.match(text)
-    if start is None:
-        return [row("diagram", "failed", f"{rel}: no @startuml … @enduml")]
-    kind = start.group(1)
-    if f"@end{kind}" not in text:
-        return [row("diagram", "failed", f"{rel}: @start{kind} has no @end{kind}")]
-    return [row("diagram", "passed", f"{rel}: @start{kind} … @end{kind}")]
-
-
-def check_diagrams(
-    root: Path | Workspace, paths: list[str], before: Mapping[str, str | None] | None = None
-) -> list[Row]:
-    """Diagrams: draw.io parses (a compressed page too), every edge's ends are there (else
-    failed), labelled shapes on one box and unconnected shapes are notes; SVG parses; Mermaid's
-    first line names a diagram type; PlantUML is `@startuml` … `@enduml`."""
-    ws = _workspace(root)
-
-    def one(data: bytes, rel: str) -> list[Row]:
-        name = rel.casefold()
-        if name.endswith((".drawio", ".dio", ".drawio.xml")):
-            return _drawio(data, rel)
-        if name.endswith(".svg"):
-            try:
-                _xml(data)
-            except ElementTree.ParseError as exc:
-                return [row("diagram", "failed", f"{rel}: does not parse ({_said(str(exc))})")]
-            return [row("diagram", "passed", f"{rel}: parses")]
-        if name.endswith((".mmd", ".mermaid")):
-            return _mermaid(data, rel)
-        if name.endswith((".puml", ".plantuml")):
-            return _plantuml(data, rel)
-        return [
-            row(
-                "diagram",
-                "note",
-                NOT_CHECKED_FILE.format(path=rel, why="no reader of this diagram here"),
-            )
-        ]
-
-    return _each(ws, paths, "diagram", one, before or {})
-
-
-# --- data --------------------------------------------------------------------------------------
-
-
-def _table(data: bytes, rel: str) -> list[Row]:
-    text = _text(data)
-    reader = csv.reader(
-        io.StringIO(text), delimiter="\t" if rel.casefold().endswith(".tsv") else ","
-    )
-    try:
-        header, ragged, rows = None, {}, 0
-        for number, fields in enumerate(reader, 1):
-            if not fields:
-                continue  # (a blank line)
-            if header is None:
-                header = fields
-                continue
-            rows += 1
-            if len(fields) != len(header):
-                ragged.setdefault(len(fields), []).append(number)
-            if rows >= MOST_ROWS:
-                break
-    except csv.Error as exc:
-        if "field limit" in str(exc):  # (the reader's limit, not a broken file)
-            return [
-                row(
-                    "data",
-                    "note",
-                    NOT_CHECKED_FILE.format(path=rel, why="a field is over the CSV reader's limit"),
-                )
-            ]
-        return [row("data", "failed", f"{rel}: does not parse ({_said(str(exc))})")]
-    if header is None:
-        return [row("data", "failed", f"{rel}: empty")]
-    if ragged:
-        return [
-            row("data", "failed", f"{rel}: rows {_named(at)} have {k} fields, not {len(header)}")
-            for k, at in sorted(ragged.items())
-        ]
-    more = f" (the first {MOST_ROWS} read)" if rows >= MOST_ROWS else ""
-    return [row("data", "passed", f"{rel}: {rows} rows × {len(header)} columns{more}")]
-
-
-def _notebook(data: bytes, rel: str) -> list[Row]:
-    try:
-        book = json.loads(_text(data))
-    except (ValueError, RecursionError) as exc:
-        return [row("data", "failed", f"{rel}: does not parse ({_said(str(exc))})")]
-    cells = book.get("cells") if isinstance(book, dict) else None
-    if not isinstance(cells, list):
-        return [row("data", "failed", f"{rel}: has no cells")]
-    rows: list[Row] = []
-    code = [
-        (at, cell)
-        for at, cell in enumerate(cells, 1)
-        if isinstance(cell, dict) and cell.get("cell_type") == "code"
-    ]
-    for at, cell in code:
-        outs = cell.get("outputs")
-        if isinstance(outs, list) and any(
-            isinstance(out, dict) and out.get("output_type") == "error" for out in outs
-        ):
-            rows.append(row("data", "failed", f"{rel}: cell {at} ends in an error"))
-    counts = [cell.get("execution_count") for _at, cell in code]
-    ran = [one for one in counts if one is not None]
-    if ran and counts != list(range(1, len(counts) + 1)):
-        shown = _named(["-" if one is None else one for one in counts])
-        rows.append(row("data", "note", f"{rel}: cells did not run in order from 1 ({shown})"))
-    if not any(one["state"] == "failed" for one in rows):
-        rows.insert(
-            0,
-            row(
-                "data",
-                "passed",
-                f"{rel}: {len(code)} code cells"
-                + (", run in order" if ran and len(rows) == 0 else ""),
-            ),
-        )
-    rows.append(row("data", "note", f"{rel}: not re-run: KOLONİ does not run notebooks"))
-    return rows
-
-
-def check_data(
-    root: Path | Workspace, paths: list[str], before: Mapping[str, str | None] | None = None
-) -> list[Row]:
-    """Data: a CSV / TSV's rows each have the header's fields (else failed), said rows × columns;
-    a notebook parses, a cell that ends in an error fails, cells not run 1…n in order are a note,
-    and it is not re-run; other data is not read here."""
-    ws = _workspace(root)
-
-    def one(data: bytes, rel: str) -> list[Row]:
-        name = rel.casefold()
-        if name.endswith((".csv", ".tsv")):
-            return _table(data, rel)
-        if name.endswith(".ipynb"):
-            return _notebook(data, rel)
-        return [
-            row(
-                "data",
-                "note",
-                NOT_CHECKED_FILE.format(path=rel, why="only CSV and notebooks are read"),
-            )
-        ]
-
-    return _each(ws, paths, "data", one, before or {})
-
-
-# --- slides ------------------------------------------------------------------------------------
-
-_SLIDE = re.compile(r"ppt/slides/slide(\d{1,5})\.xml")
-_NOTES = re.compile(r"ppt/notesSlides/notesSlide\d{1,5}\.xml")
-_SAID = re.compile(rb"<a:t(?:\s[^>]{0,200})?>[^<]{0,10000}?[^<\s]")
-# A slide holds something where it has a picture, a chart or SmartArt (a graphic frame), a
-# connector, or a shape drawn with a geometry (a placeholder left empty has none).
-_PICTURE = re.compile(
-    rb"<p:pic[\s>]|<p:graphicFrame[\s>]|<p:cxnSp[\s>]|<a:prstGeom[\s>]|"
-    rb"<a:custGeom[\s>]"
-)
-
-
-def _pptx(data: bytes, rel: str) -> list[Row]:
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as held:
-            slides = sorted(
-                (int(found.group(1)), info)
-                for info in held.infolist()
-                if (found := _SLIDE.fullmatch(info.filename))
-            )
-            notes = sum(bool(_NOTES.fullmatch(info.filename)) for info in held.infolist())
-            if len(slides) > MOST_MEMBERS:
-                raise WorkspaceError(f"it has over {MOST_MEMBERS} slides")
-            empty, left = [], MOST_INFLATED
-            for number, info in slides:
-                body = _member(held, info, left)  # (all its slides within MOST_INFLATED)
-                left -= len(body)
-                if not _SAID.search(body) and not _PICTURE.search(body):
-                    empty.append(number)
-    except zipfile.BadZipFile:
-        return [row("slides", "failed", f"{rel}: does not open as a PowerPoint file")]
-    if not slides:
-        return [row("slides", "failed", f"{rel}: has no slides")]
-    rows = [row("slides", "failed", f"{rel}: slide {number} is empty") for number in empty]
-    if not rows:
-        rows.append(row("slides", "passed", f"{rel}: {len(slides)} slides, {notes} with notes"))
-    return [
-        *rows,
-        row(
-            "slides", "note", f"{rel}: overflow and contrast: not checked (no slide renderer here)"
-        ),
-    ]
-
-
-def check_slides(
-    root: Path | Workspace, paths: list[str], before: Mapping[str, str | None] | None = None
-) -> list[Row]:
-    """Slides: a .pptx opens, says its slides and how many have notes; a slide with no text and
-    no picture fails; overflow and contrast are not checked; other decks are not read here."""
-    ws = _workspace(root)
-
-    def one(data: bytes, rel: str) -> list[Row]:
-        if rel.casefold().endswith(".pptx"):
-            return _pptx(data, rel)
-        return [row("slides", "note", NOT_CHECKED_FILE.format(path=rel, why="only .pptx is read"))]
-
-    return _each(ws, paths, "slides", one, before or {})
 
 
 # --- config: JSON, YAML and TOML parse; a few well-known files keep their shape ---------
@@ -1484,9 +1054,6 @@ def check_scripts(
 
 CHECKS: dict[str, Callable[..., list[Row]]] = {
     "docs": check_docs,
-    "diagram": check_diagrams,
-    "data": check_data,
-    "slides": check_slides,
     "config": check_config,
     "scripts": check_scripts,
 }
@@ -1512,52 +1079,6 @@ OUTSIDE_ERRORS = (
     "machine, which KOLONİ's browser never opens: {first}"
 )
 WIDE = "{path}: wider than the screen at {widths} px"
-# Pages accessibility: the page as it loaded at each width, read by KOLONİ's browser
-# (`Browser.access`) - an image with no text for it, a button, link or field with no name, a
-# text below WCAG 2's contrast for it: 4.5:1, 3:1 for large text (LARGE_PX, or LARGE_BOLD_PX at
-# BOLD) - its colour over the backgrounds under it up to the first opaque one (none: the white
-# of the page's canvas). Failed, as a console error is - but contrast: a warning, its ratio said,
-# never a fix round (a colour is the page's design, its reading is
-# not sure enough to send work back for); text over an image or a gradient is not checked, and
-# said. Its words, an image's file name, a control's tag and id are the page's own: each cut to
-# MOST_SNIPPET, and sent back as data (`KINDS_TO_FIX`).
-NO_ALT = "{path}: {n} images without alt text at {widths} px - {named}"
-NO_NAME = "{path}: {n} buttons, links or fields with no name at {widths} px - {named}"
-LOW_CONTRAST = "{path}: {n} texts below the contrast they need at {widths} px - {named}"
-HIDDEN_PAGE = "{path}: the whole page is hidden from screen readers (aria-hidden) at {widths} px"
-HIDDEN_FOCUS = "{path}: {n} controls one can tab to inside aria-hidden at {widths} px - {named}"
-OVER_IMAGE = (
-    "{path}: contrast not checked at {widths} px on {n} texts with something drawn under them "
-    "(an image, a gradient, a layer) - {named}"
-)
-DARK_ONLY = "{path}: contrast not checked at {widths} px - the page's colour scheme is dark only"
-UNREAD_INSIDE = "{path}: accessibility not read inside {n} frames or shadow roots at {widths} px"
-A11Y_CUT = "{path}: accessibility checked only in part at {widths} px - {named}"
-# Why, each cap the read met (`_A11Y`'s keys - KOLONİ's script's, never the page's words).
-CUT_WHY = {
-    "elements": "only its first {most} elements are read",
-    "time": "it is read for {s} s at most",
-    "painted": "only its first {painted} drawn elements are compared",
-    "compare": "a text has more than {compare} drawn elements over it",
-    "pairs": "a text's lines meet more than {pairs} line boxes of drawn elements",
-    "depth": "a text's background is more than {depth} elements up",
-    "styles": "more than {styles} kinds of text",
-    "nested": "nested over {nested} deep",
-}
-A11Y_UNREAD = "{path}: accessibility not read at {widths} px"
-NO_BODY = "{path}: accessibility not read at {widths} px - the page has no body"
-NO_ROOT = "{path}: accessibility not read at {widths} px - the page has no root"
-# Read SETTLE s after the page loaded, then AGAIN s later; a failing rule whose finding
-# differs between the two is not judged at that width (`_settled`) - a page still changing (one
-# drawn as its data comes) is neither sent back for what it had not drawn yet nor passed for what
-# it drew late; what both reads find fails, however the rest of the page moves.
-SETTLE, AGAIN = 0.5, 0.3
-CHANGED = (
-    "{path}: accessibility not judged at {widths} px for what changed after it loaded - {named}"
-)
-NEEDS, NEEDS_LARGE = 4.5, 3.0
-LARGE_PX, LARGE_BOLD_PX, BOLD = 24.0, 18.66, 700
-MOST_SNIPPET = 40
 OUTSIDE_LOADS = (
     "{path}: checked without what it loads from outside this machine, which "
     "KOLONİ's browser never opens: {named}"
@@ -1580,8 +1101,8 @@ async def check_pages(
     """The turn's pages in KOLONİ's own browser (`start`: one started, fenced to this machine's
     previews and the project's files as the agents' is; None: no Chrome or Edge here). Each `.html`
     page as a file of the project, and the chat's `preview` where a component or a style changed, at
-    WIDTHS: console errors, a page wider than the screen and what its accessibility read finds
-    (`_access_rows`) are failed; a page that loads from outside this machine (refused) is a note. At
+    WIDTHS: console errors and a page wider than the screen are failed; a page that loads from
+    outside this machine (refused) is a note. At
     most MOST_PAGES pages, PAGES_SECONDS in all. Screenshots go to `shots` (the project's scratch)
     for the user only; nothing of a page reaches a model but these lines."""
     ws = _workspace(root)
@@ -1635,20 +1156,18 @@ async def check_pages(
 async def _look(
     one: "browser.Browser", ws: Workspace, name: str, at: str, shots: Path
 ) -> list[Row]:
-    """One page at each width: its console errors (`_errors`), whether it is too wide, its
-    accessibility (`_read_twice`), a screenshot. Errors where it loads a script from outside this
+    """One page at each width: its console errors (`_errors`), whether it is too wide, a
+    screenshot. Errors where it loads a script from outside this
     machine are a note: KOLONİ's browser never goes out, and a later failure may be its doing."""
     errors: dict[int, list[str]] = {}
-    outside, wide, away, read = False, [], set(), {}
+    outside, wide, away = False, [], set()
     try:
         url = browser.allowed(at, ws, one.closed)
-        await one.light()  # (the colour scheme the read judges by, before the page first loads)
         for width in WIDTHS:
             await one.width(width)
             one.console()  # (what the last width's page said is not this one's)
             one.refused()
             await one.open(url)
-            loaded = time.monotonic()
             refused = one.refused()
             said, scripts = _errors(one.console(), refused)
             outside = outside or scripts
@@ -1657,7 +1176,6 @@ async def _look(
                 errors[width] = said
             if await one.wider():
                 wide.append(width)
-            read[width] = await _read_twice(one, loaded)
             data, _listed = await one.screenshot()
             shots.mkdir(parents=True, exist_ok=True)
             named = slug(re.sub(r"[./:]+", "-", name))[:60] or "page"
@@ -1682,10 +1200,7 @@ async def _look(
     ]
     if wide:
         rows.append(row(UI, "failed", WIDE.format(path=name, widths=_widths(wide))))
-    failed, noted = _access_rows(name, read)
-    # (no console error is said so whatever the accessibility read finds)
     rows = rows or [row(UI, "passed", CLEAN.format(path=name, widths=_widths(WIDTHS)))]
-    rows += [*failed, *noted]
     if away:  # (what it was checked without)
         rows.append(
             row(
@@ -1731,254 +1246,3 @@ def _by_count(errors: dict[int, list[str]]) -> list[tuple[list[str], list[int]]]
     for width, said in errors.items():
         found.setdefault(len(said), (said, []))[1].append(width)
     return list(found.values())
-
-
-# --- pages accessibility ----------------------------------------------------------------
-
-# What one rule found at a width: how many, the first named, and of how many names those are.
-Found = tuple[int, tuple[str, ...], int]
-_FAILED = (
-    ("hidden", HIDDEN_PAGE),
-    ("alt", NO_ALT),
-    ("name", NO_NAME),
-    ("focus", HIDDEN_FOCUS),
-)
-_NOTED = (
-    ("contrast", LOW_CONTRAST),  # (a warning: never a fix round)
-    ("over", OVER_IMAGE),
-    ("dark", DARK_ONLY),
-    ("inside", UNREAD_INSIDE),
-    ("cut", A11Y_CUT),
-    ("unread", A11Y_UNREAD),
-    ("noroot", NO_ROOT),
-    ("nobody", NO_BODY),
-    ("changed", CHANGED),
-)
-_ONCE = (1, (), 0)  # (what a rule found that is said once, with no names)
-_NONE = (0, (), 0)  # (...and what it did not find)
-
-
-async def _accessed(one: "browser.Browser") -> dict | None:
-    """What the page says of its images, controls and texts (`Browser.access`); None where the
-    read threw or was not answered (a script of the page's that keeps it busy) - said; the page's
-    other lines stand."""
-    try:
-        return await one.access()
-    except browser.BrowserError:
-        return None
-
-
-async def _read_twice(one: "browser.Browser", loaded: float) -> dict[str, Found]:
-    """What the page's read finds SETTLE s after it `loaded` (time.monotonic), and again AGAIN s
-    later (`_settled`). One not answered is not read again (it would cost its 30 s twice); a second
-    one not answered is "not read".
-    shortcut: a read cut at A11Y_MS is not read again either, and one whose second read is cut so
-    stands on its first - where it is cut differs from one read to the next though nothing changed;
-    such a width is judged on one read, said "in part". Read it twice too if a page is seen to
-    change under a cut read."""
-    await asyncio.sleep(max(0.0, loaded + SETTLE - time.monotonic()))
-    first = await _accessed(one)
-    if first is None or _timed_out(first):
-        return _findings(first)
-    await asyncio.sleep(AGAIN)
-    second = await _accessed(one)
-    if second is None:
-        return _findings(None)
-    return _findings(first) if _timed_out(second) else _settled(_findings(first), _findings(second))
-
-
-def _timed_out(read: dict) -> bool:
-    """Whether a read was cut at its A11Y_MS."""
-    return "time" in (read.get("cut") or ())
-
-
-# What a failing rule is, in CHANGED's words.
-_CHANGED = {
-    "hidden": "the page hidden whole",
-    "alt": "images without alt text",
-    "name": "controls with no name",
-    "focus": "controls one tabs to inside aria-hidden",
-}
-
-
-def _settled(first: dict[str, Found], second: dict[str, Found]) -> dict[str, Found]:
-    """Two reads as one, by each failing rule's count: found in both, the fewer fail, named as
-    the second read names them - an image's address that rotates, controls that swap places, an
-    inline image renumbered by one put above it are the same problems - and more in one read
-    than the other, or found in one read only, is not judged - said (`CHANGED`), by its rule.
-    The notes are the second read's: one that moves (a count going up in grey, a clock over a
-    gradient) never keeps a failure the page has from failing."""
-    found = {kind: one for kind, one in second.items() if kind not in _CHANGED}
-    moved = []
-    for kind in _CHANGED:
-        was, now = first.get(kind, _NONE), second.get(kind, _NONE)
-        if was[0] != now[0]:
-            moved.append(_CHANGED[kind])
-        if was[0] and now[0]:
-            n = min(was[0], now[0])
-            found[kind] = now if n == now[0] else (n, now[1][:n], n)
-    if moved:
-        found["changed"] = (1, tuple(moved), 0)
-    return found
-
-
-def _snippet(text: object) -> str:
-    said = " ".join(str(text).split())
-    return said if len(said) <= MOST_SNIPPET else said[: MOST_SNIPPET - 1] + "…"
-
-
-def _number(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        return None
-    return float(value)
-
-
-def _rgba(value: object) -> tuple[float, float, float, float] | None:
-    """A colour as the page's read gives it, [r, g, b, alpha]; None for anything else."""
-    if not isinstance(value, list) or len(value) != 4:
-        return None
-    parts = [_number(one) for one in value]
-    if None in parts:
-        return None
-    r, g, b, a = (
-        min(max(one or 0.0, 0.0), top) for one, top in zip(parts, (255, 255, 255, 1), strict=True)
-    )
-    return r, g, b, a
-
-
-def _luminance(rgb: Iterable[float]) -> float:
-    """WCAG 2's relative luminance of an sRGB colour."""
-    r, g, b = (
-        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-        for c in (one / 255 for one in rgb)
-    )
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast(colour: object, under: object) -> float | None:
-    """WCAG 2's contrast of a text of `colour` over the backgrounds `under` it - the nearest
-    first, each laid over the next; under them all the white of the page's canvas - None for
-    what is no colour."""
-    fg = _rgba(colour)
-    layers = []
-    for one in under[: browser.A11Y_LAYERS + 1] if isinstance(under, list) else [None]:
-        if (layer := _rgba(one)) is None:
-            return None
-        layers.append(layer)
-    if fg is None:
-        return None
-    bg = (255.0, 255.0, 255.0)
-    for *rgb, a in reversed(layers):
-        bg = tuple(c * a + below * (1 - a) for c, below in zip(rgb, bg, strict=True))
-    shown = [c * fg[3] + below * (1 - fg[3]) for c, below in zip(fg[:3], bg, strict=True)]
-    light, dark = sorted((_luminance(shown), _luminance(bg)), reverse=True)
-    return (light + 0.05) / (dark + 0.05)
-
-
-def _needs(text: dict) -> float:
-    """The contrast a text needs: 3:1 where it is large - LARGE_PX, or LARGE_BOLD_PX in BOLD."""
-    px, weight = _number(text.get("px")) or 0.0, _number(text.get("weight")) or 400.0
-    return NEEDS_LARGE if px >= LARGE_PX or px >= LARGE_BOLD_PX and weight >= BOLD else NEEDS
-
-
-def _texts(texts: object) -> dict[str, Found]:
-    """The page's texts - each of a colour, background, size and weight once, with how many
-    there are - below the contrast they need (the lowest first), and those over an image."""
-    low: list[tuple[float, str, int]] = []
-    over: list[tuple[str, int]] = []
-    for one in texts[: browser.A11Y_STYLES] if isinstance(texts, list) else []:
-        if not isinstance(one, dict):
-            continue
-        n, words = max(int(_number(one.get("n")) or 1), 1), _snippet(one.get("words", ""))
-        if one.get("under") is None:
-            over.append((f"“{words}”", n))
-        elif (ratio := contrast(one.get("color"), one.get("under"))) is not None and ratio < (
-            need := _needs(one)
-        ):
-            low.append(
-                (ratio, f"“{words}” {math.floor(ratio * 100) / 100:.2f}:1 (needs {need:g}:1)", n)
-            )
-    low.sort(key=lambda one: one[0])
-    found: dict[str, Found] = {}
-    if low:
-        found["contrast"] = (sum(n for *_, n in low), tuple(said for _r, said, _n in low), len(low))
-    if over:
-        found["over"] = (sum(n for _said, n in over), tuple(said for said, _n in over), len(over))
-    return found
-
-
-def _findings(read: dict | None) -> dict[str, Found]:
-    """One width's read (`Browser.access`) as what each rule found."""
-    if read is None:
-        return {"unread": _ONCE}
-    for said in ("noroot", "nobody"):
-        if read.get(said) is True:
-            return {said: _ONCE}
-    found: dict[str, Found] = {"hidden": _ONCE} if read.get("hidden") is True else {}
-    for kind, listed, counted in (
-        ("alt", "images", "imagesN"),
-        ("name", "controls", "controlsN"),
-        ("focus", "focus", "focusN"),
-    ):
-        named = read.get(listed)
-        named = (
-            tuple(_snippet(one) for one in named[: browser.A11Y_LISTED] if isinstance(one, str))
-            if isinstance(named, list)
-            else ()
-        )
-        n = max(int(_number(read.get(counted)) or 0), len(named))
-        if n:
-            found[kind] = (n, named, n)
-    found.update(_texts(read.get("texts")))
-    if read.get("scheme") == "dark":
-        found["dark"] = _ONCE
-    if (frames := int(_number(read.get("frames")) or 0)) > 0:
-        found["inside"] = (frames, (), 0)
-    if why := _cut_why(read.get("cut")):
-        found["cut"] = (1, why, 0)
-    return found
-
-
-def _cut_why(cut: object) -> tuple[str, ...]:
-    """Why the read was cut, in words, each cap once - the bounds as they are now."""
-    if not isinstance(cut, list):
-        return ()
-    bounds = {
-        "most": browser.MOST_A11Y,
-        "s": f"{browser.A11Y_MS / 1000:g}",
-        "painted": browser.A11Y_PAINTED,
-        "compare": browser.A11Y_COMPARED,
-        "pairs": browser.A11Y_PAIRS,
-        "depth": browser.A11Y_DEPTH,
-        "styles": browser.A11Y_STYLES,
-        "nested": browser.A11Y_NESTED,
-    }
-    keys = dict.fromkeys(one for one in cut if isinstance(one, str) and one in CUT_WHY)
-    return tuple(CUT_WHY[one].format(**bounds) for one in keys)
-
-
-def _access_rows(name: str, found: dict[int, dict[str, Found]]) -> tuple[list[Row], list[Row]]:
-    """What the page's read found at each width (`_read_twice`) as lines - failed ones, and
-    notes - a width with the same findings as another said in one line with it."""
-    lines: tuple[list[Row], list[Row]] = ([], [])
-    for kinds, said, state in ((_FAILED, lines[0], "failed"), (_NOTED, lines[1], "note")):
-        for kind, text in kinds:
-            together: dict[Found, list[int]] = {}
-            for width, each in found.items():
-                if kind in each:
-                    together.setdefault(each[kind], []).append(width)
-            for (n, named, of), widths in together.items():
-                more = f" +{of - MOST_NAMED} more" if of > MOST_NAMED else ""
-                said.append(
-                    row(
-                        UI,
-                        state,
-                        text.format(
-                            path=name,
-                            n=n,
-                            widths=_widths(widths),
-                            named=", ".join(named[:MOST_NAMED]) + more,
-                        ),
-                    )
-                )
-    return lines

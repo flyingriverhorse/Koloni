@@ -1,5 +1,5 @@
-"""After a turn that wrote documents, slides, diagrams, data, config files, shell scripts, pages, or
-code and screens a style tool covers, KOLONİ checks what it wrote with no model
+"""After a turn that wrote documents, config files, shell scripts, pages, or code and screens a
+style tool covers, KOLONİ checks what it wrote with no model
 (`app.checked.proof_kinds`; the Code style and types kind runs the project's own tools, `_style`) -
 under Test and review (or a recipe's Checks step), each kind switched on for every project
 (Settings › When the work is done › More › Check by kind of work). A sure problem goes back to the
@@ -92,10 +92,11 @@ def kinds_held(message: Message) -> str | None:
 def _written(changes: list[Change], made: Sequence[str] = ()) -> dict[str, list[str]]:
     """The files the turn wrote, by the kind checked here: {kind: paths}, in the order written, then
     the files its commands made that no change record holds (`made`: a deck or a Word file a script
-    wrote, `ShownFile`). Of the changes only files in the project that were not deleted. A config
-    file counts by its ending alone (a Makefile or a lock file is not one this reads); code and
-    screens a style tool covers are also listed under Code style and types, as the last kind; code
-    with a script's ending is read here as a script."""
+    wrote, `ShownFile`) - those and other slides, diagrams and data said with the documents. Of
+    the changes only files in the project that were not deleted. A config file counts by its
+    ending alone (a Makefile or a lock file is not one this reads); code and screens a style tool
+    covers are also listed under Code style and types, as the last kind; code with a script's
+    ending is read here as a script."""
     found: dict[str, list[str]] = {}
     style: list[str] = []
     for path, kind in [
@@ -111,6 +112,10 @@ def _written(changes: list[Change], made: Sequence[str] = ()) -> dict[str, list[
         # (scripts: code still - its tests and review stand - read here by their ending.)
         if kind == "code" and path.casefold().endswith(proof_kinds.SCRIPT_FILES):
             kind = "scripts"
+        # (slides, diagrams and data: no reader of KOLONİ's since 0.1.14 - said with the
+        # documents, as any file `check_docs` does not read is: not checked.)
+        if kind in proof.NO_TESTS:
+            kind = "docs"
         if kind in proof_kinds.WRITTEN and path not in found.get(kind, []):
             found.setdefault(kind, []).append(path)
     return {**found, proof_style.STYLE: style} if style else found
@@ -136,8 +141,8 @@ def _not_run(run: "proof_style.Run", why: str) -> list[Row]:
 
 
 class KindsMixin:
-    """The end gate's checks of what a turn wrote that need no model: documents, slides, diagrams,
-    data, config files, scripts, pages, and the project's own style and type tools."""
+    """The end gate's checks of what a turn wrote that need no model: documents, config files,
+    scripts, pages, and the project's own style and type tools."""
 
     @staticmethod
     def _kinds_failing(rows: list[Row]) -> bool:

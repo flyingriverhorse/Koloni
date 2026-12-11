@@ -41,18 +41,16 @@ checked again:
    (before it, where the suite is known to take 30 seconds or less) ([Which tests](#which-tests), [Asking](#asking), [How long it waits](#how-long-it-waits)). What
    is not this turn's - a flaky test, one failing before - is told apart
    ([Not this turn's](#not-this-turns-flaky-tests-and-failures-from-before)).
-2. **What it wrote besides code** - documents, diagrams, data, slides, config files and scripts,
-   and the changed code by the project's own ruff, eslint, tsc and mypy
-   ([Documents, diagrams, data and slides](#documents-diagrams-data-and-slides)), and, where you
+2. **What it wrote besides code** - documents, config files and scripts, and the changed code by
+   the project's own ruff, eslint, tsc and mypy
+   ([Documents, config files and scripts](#documents-config-files-and-scripts)), and, where you
    ticked **Pages**, a changed page opened in KOLONİ's own browser at a phone's, a tablet's and a
-   desktop's width - its console, its width and its accessibility ([Pages](#pages)).
+   desktop's width - its console and its width ([Pages](#pages)).
 3. **A Reviewer's look** at a big or security-touching change ([The review](#the-review)); long
    documents are read once against your request
    ([Documents read against your request](#documents-read-against-your-request)).
-4. **The live try**, once a turn: a changed command-line tool is asked for its `--help`, and a big
-   change of screens is tried by a Tester on the chat's preview ([The live try](#the-live-try)).
-5. **A test for the change**, where you ticked it: asked once where code changed and no test
-   did ([A test for the change](#a-test-for-the-change)).
+
+The tests a turn added and a test it removed are said too ([New and removed tests](#new-and-removed-tests)).
 
 A failure goes back to the Orchestrator until it passes - while each round makes progress - or
 as many times as **Fix rounds** says ([When the tests fail](#when-the-tests-fail)); then a stronger
@@ -775,11 +773,16 @@ Ask for changes would: its own roles fix it in its copy, and its end checks it a
 for changes, it gives the recipe's loops no rounds again: a review whose loop ran out runs once more,
 and what it finds then is left for you: the card names it and offers **Fix the findings**.
 
-## Documents, diagrams, data and slides
+## Documents, config files and scripts
 
-Under **Test and review**, a turn that wrote documents, diagrams, data, slides, config files or
-shell scripts gets KOLONİ's checks of them, with no model and nothing installed: each file its own line under
-the answer. Which kind a file is, its ending says.
+Under **Test and review**, a turn that wrote documents, config files or shell scripts gets
+KOLONİ's checks of them, with no model and nothing installed: each file its own line under the
+answer. Which kind a file is, its ending says. A Word file, a deck, a diagram or a data file
+(`.docx`, `.pptx`, `.drawio`, `.svg`, `.mmd`, `.puml`, `.csv`, `.ipynb` …) is no file KOLONİ reads
+(since 0.1.14): it is said with the documents, as any file they do not read is - "deck.pptx: not
+checked: only Markdown and plain text are read" - and never sent back. Where such files matter,
+have the project's own check read them: its test command, or a CI line under **Run these**
+([From your CI](#from-your-ci)).
 They come after the tests and before the review. A turn that wrote only documents, slides,
 diagrams or data runs no tests ("No tests: only documents, slides, diagrams or data changed") and
 gets these checks; a config file or a script counts as code, and the tests run. Changed code also
@@ -789,11 +792,8 @@ below). Under **Tests only**, **Nothing**, or where checks are off for the chat,
 | Kind | Checked | Said, not failed |
 |---|---|---|
 | Code style and types (`.py`, `.js`, `.ts`, `.tsx`, `.vue` …) | a problem the project's own ruff, eslint, tsc or mypy finds on a line the turn added or changed, in a file it changed ("app/x.py:12: ruff F401 - `os` imported but unused") - a file it cannot parse too ("ruff invalid-syntax - …") | the problems on lines the turn did not change, counted; eslint's and tsc's warnings on its lines, counted; a tool set up but not installed here; one the project's own check ran this turn (its CI lines, its test command - the tool as a command's program there, never `pip install ruff` or `pytest -k mypy`); a tsconfig that names no files - itself or by what it `extends` (a solution's `references`) - or that extends a file outside the project, not there or more than 8 deep: tsc is not run on it; a file too large to compare in time ("not judged"); the tool's settings the turn changed ("ruff's settings changed this turn (pyproject.toml)"); a run that found none of the turn's files to check (ruff's "No Python files found", eslint's ignored file) - never "no problems" |
-| Documents (`.md`, `.docx`, `.txt`, `.rst`) | a relative link or image that leads to no file (a site's page name, `guide` for `guide.md`, counts as found; a link in code does not count); a Word file that does not open | an anchor not found, a heading that skips a level, two top headings, a link out of the project, the sections you listed in your message (`- results`, `1. costs`) that no heading names, "Spelling: not checked" |
-| Diagrams (`.drawio`, `.svg`, `.mmd`, `.puml`) | a draw.io file (a compressed page too) or an SVG that does not parse; an edge that points at nothing; PlantUML without `@startuml` … `@enduml` (or `@startmindmap` … `@endmindmap` and the like) | labelled shapes on one box, shapes not connected where the page has edges, a Mermaid type KOLONİ does not know, "drawn: not checked" for Mermaid |
-| Data (`.csv`, `.tsv`, `.ipynb`) | rows with another number of fields than the header; a notebook that does not parse, or a cell that ends in an error | cells not run 1, 2, 3 … in order; "not re-run: KOLONİ does not run notebooks"; Parquet and Excel are not read |
+| Documents (`.md`, `.txt`, `.rst`) | a relative link or image that leads to no file (a site's page name, `guide` for `guide.md`, counts as found; a link in code does not count) | an anchor not found, a heading that skips a level, two top headings, a link out of the project, the sections you listed in your message (`- results`, `1. costs`) that no heading names, "Spelling: not checked"; any other file: "not checked: only Markdown and plain text are read" |
 | Scripts (`.sh`, `.bash`, `.ps1`, `.psm1`) | a script that does not parse, with its shell's first complaint and line ("build.sh:4: does not parse - syntax error near unexpected token `fi'") - read by `bash -n` or PowerShell's own parser, never run | no bash or no PowerShell here; a secret file, one over 1 MB, more than 20 a turn: not read |
-| Slides (`.pptx`) | a file that does not open; a slide with no text and no picture | the slides and how many have notes; "overflow and contrast: not checked"; `.odp` and `.key` are not read |
 | Config (`.json`, `.yaml`, `.yml`, `.toml`) | a file that does not parse, with its parser's first complaint and line ("package.json:3: does not parse - Expecting property name enclosed in double quotes") - `NaN` or `Infinity` in a `.json` too, which npm's reader and `JSON.parse` break on; a `package.json` that is no object, or whose `name`, `version` or a script is no string; a `pyproject.toml` whose `[project]` has no name or whose `[tool.…]` is no table; a GitHub workflow (`.github/workflows/*.yml`) with no `on:` or no jobs, or a job with neither `runs-on` nor `uses`, or with no list of steps; a Compose file (`compose.yaml`, `docker-compose*.yml`) whose `services` is no mapping | a secret file (`.env.json`, `secrets.yaml`) is never read, nor one whose name often holds a secret (`credentials.json`, `token.json`, `kubeconfig…`, `client_secret….json`); a file nested over 100 deep (a TOML key of over 100 dotted parts too), a YAML or TOML file over 256 KB, YAML past 1 MB in all in a turn, or YAML with aliases is not read; a YAML tag KOLONİ does not know (`!!python/name:`, `!reset`) is read as the value under it; JSON with comments and trailing commas passes where its tool reads them (`tsconfig.json`, `.vscode/*.json`; a comment after the last comma too), never a `package.json`; a key twice in a `.json` passes (JavaScript reads the last); a value a YAML tag cannot read (`!!int "x"`) is not checked, and never said back |
 
 **Code style and types** runs the project's own tools - only where the project sets one up and
@@ -825,7 +825,7 @@ an agent wrote there (`mypy/`) is never imported in place of the tool's own - an
 (a cache, a report) is put back - never taken in. At most 50 files a run, 2 minutes for them all, its wait for the slot too. Where the project
 sets none of them up, nothing at all is said of it.
 
-A deck, Word file or other file a command made (a script that writes a `.pptx`) is checked too,
+A deck, Word file or other file a command made (a script that writes a `.pptx`) is said too,
 when the turn has a change on record. A checked problem goes back to the Orchestrator as a fix
 round, with the lines that failed (at most 20 named): one
 count with failing tests and the Reviewer's findings (**Fix rounds**), "(1 problem in what it
@@ -833,10 +833,9 @@ wrote)" beside the round. Where the rounds are spent with it still there - or th
 answered one without changing anything - the section ends as for failing tests, "Still failing
 after 1 fix round: you decide (Fix it)", and work in a copy is not taken in (see
 [A stronger model](#a-stronger-model)). A problem the file had before the turn is said, not sent back: the turn
-did not make it. A file KOLONİ cannot read (over 8 MB - or over 8 MB once its zip members or
-draw.io pages are inflated, all together, whatever size the file says they are; a deck of over
-1,000 slides - outside the project, an XML file that declares a DTD or entities in any encoding, a
-CSV field over the reader's limit) is said as not checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › When the work is done › Check by kind of work**; then its line says "Not checked: slides switched off
+did not make it. A file KOLONİ cannot read (over 8 MB, outside the project) is said as not
+checked; one file gives at most 12 lines. Each kind can be switched off in **Settings › When the
+work is done › Check by kind of work**; then its line says "Not checked: documents switched off
 in Settings". Where the turn ended before the check, or changed such a file after it, the
 section says so instead of an old result. On the canvas, the Checks node shows each kind as one
 line: "documents · 2 ✓ · 1 ✗".
@@ -888,94 +887,21 @@ kept for you in the project's `.koloni/tmp/checked/<turn>/` - never shown to a m
 the Orchestrator of a page is only these lines, as data. **Pages** is switched off with the other
 kinds.
 
-At each width the page is also read for accessibility - by KOLONİ, in the page, with no model and
-nothing installed - half a second after it loaded, and again 0.3 s later (some 0.8 s a width). Each
-rule is judged by how many it finds in each read. Found in both, the fewer fail as below, named as
-the second read names them, however the rest of the page moves (a count going up, a clock, an
-image's address that rotates, controls that swap places); what one read finds more of - an image
-with no alt drawn as its data comes - and a rule found in one read only - a name put a moment late
-- are not judged, said by the rule: "accessibility not judged at 375 px for what changed after it
-loaded - images without alt text". Neither is sent back for what the page had not drawn yet nor
-passed for what it drew late. The
-notes (contrast and what it could not judge) are the second read's; a second read cut at its 3
-seconds leaves the width to the first. A change after the second read is not seen. What the read
-finds:
+A page that crashes the browser's tab as it is drawn (one nested some 1,600 elements deep,
+measured on Windows) is said at once - "index.html: not checked: the page crashed the browser's
+tab" - and the turn's next page is opened in a new browser.
 
-- an image with no text for it: "index.html: 2 images without alt text at 375, 768, 1280 px -
-  logo.png, hero.jpg". `alt=""` marks a picture as decoration, and one hidden from screen readers
-  (`aria-hidden`, `role="presentation"`) is not counted. An image of the page's own bytes (a
-  `data:` address) is named by its id, class or place: "an inline image (#hero)", "an inline image
-  (image 3)";
-- a button, link or field with no name - no words of its own, `aria-label`, `aria-labelledby`,
-  `title`, label (its words, or the `alt` of an image in it), placeholder, a button's value or an
-  image's `alt` in it, and else the words of the CSS `::before` or `::after` of it or of what is
-  shown in it (`content: 'Menu'`; one with `display: none`, or an icon font's glyph, is no name):
-  "1 buttons, links or fields with no name at 375, 768, 1280 px -
-  input[type=email]#email". A control one can tab to counts whatever its size - an empty
-  `<a href>` is a tab stop with no name; any other (`tabindex="-1"`, inside `inert`) only where it
-  is drawn more than 1 px each way, as an image and a text are. A hidden or disabled one never
-  counts;
-- a page hidden whole from screen readers (`aria-hidden` on `html` or `body`), and a control one
-  can tab to inside `aria-hidden` (a button, a link, a field, `tabindex` 0 or more, not disabled,
-  not inside `inert`): "2 controls one can tab to inside aria-hidden at 375, 768, 1280 px -
-  button, a[href=/x]".
+Pages does not read a page's accessibility (alt text, names and contrast were read until 0.1.14).
+To have it looked at, ask for it: the **Accessibility reviewer** role reads a page with KOLONİ's
+browser tools.
 
-These are failed and go back as a fix round, the page's words in them as data; the "no console
-errors" line stays with them.
+## New and removed tests
 
-Contrast is a warning: said with its ratio, never sent back - a colour is the page's design, and a
-reading of it is not sure enough to send work back for. Text below the contrast WCAG 2 asks -
-4.5:1, or 3:1 for large text (24 px, or 18.66 px bold) - its colour over the backgrounds under it,
-up to the first opaque one (the page's white where there is none), any CSS colour: "3 texts below
-the contrast they need at 375 px - “Muted words” 2.84:1 (needs 4.5:1)". Each colour, background,
-size and weight is named once, the lowest first. Its colour is `-webkit-text-fill-color` where
-that is set. Read with the light colour scheme (`prefers-color-scheme: light`, set before the page
-first loads), whatever this machine's is. What the read cannot judge is said, not sent back, never
-guessed:
-
-- text with something drawn under it - an image, a gradient, gradient text (its fill
-  see-through), or a picture or a layer of another element over its words, drawn inside the
-  background found under it, or anywhere where none is (a positioned overlay, a hero image under
-  a dark layer, a fixed backdrop): "contrast not checked … on 2 texts with something drawn under
-  them". A fixed header or bottom bar counts only where it is at the page's top; a backdrop that
-  is hidden (`visibility: hidden`, `opacity: 0`), as a closed modal's is, not at all;
-- a page whose colour scheme is dark only (`color-scheme: dark`): "contrast not checked … the
-  page's colour scheme is dark only" - its canvas is dark, not the white the rule reads under it;
-- frames and shadow roots: counted, not read ("accessibility not read inside 1 frames or shadow
-  roots"); a closed shadow root is not seen at all;
-- a page whose script took its body or its root away: "accessibility not read … the page has no
-  body" ("… no root"). One that moved its content out of the body is read all the same: the read
-  starts at the page's root;
-- a page's first 2,000 elements are read (an inline `<svg>` counts as one, not its shapes), none
-  nested over 1,000 deep, for 3 seconds at most a width, and a text's words are compared with the
-  200 drawn elements over its box at most; past that: "accessibility checked only in part", with
-  which limit it met ("only its first 2000 elements are read", "nested over 1000 deep", "a text has
-  more than 200 drawn elements over it" …). A read cut at its 3 seconds is not read again: that
-  width stands on its first read.
-
-A page nested deeper still (some 1,600 elements, measured on Windows) crashes the browser's tab as it is
-drawn, before any read: "index.html: not checked: the page crashed the browser's tab", said at
-once, and the turn's next page is read in a new browser.
-
-The read goes through the browser's own getters, so a field named after one of the page's
-properties (`<input name="parentElement">`) cannot steer it. Hidden and disabled elements are left
-out. A text's opacity (its own or a parent's), its shadow, an outline drawn by a parent's
-`::before` or `::after`, and a field's typed value are not looked at.
-
-## A test for the change
-
-Off unless you tick **A test for the change** in **Settings › When the work is done ›
-Check by kind of work** (since 0.1.10). Unticked, a turn that changed code and no test says "Not
-checked: a test for the change switched off in Settings". Ticked, it is asked under **Test
-and review** and **Tests only** alike. A turn that changed source code (a script of a language: `.py`, `.ts`, `.go`, ...) and no test
-is asked, once, for a test: "Not the end yet: `a.py` changed and no test did." The Orchestrator
-has one written - by an agent that writes code, or itself; for a bug fix, first a test that fails
-without the fix - and KOLONİ runs the tests again on it. Where no test fits (documents, settings, a
-one-off script), it says so in one line instead, and that line is quoted under the answer. The ask
-comes last, after the tests, the review and the live try, spends no fix round, and is made under **Test and
-review** and **Tests only**, never under **Nothing** or where checks are off for the chat. A
-turn of a recipe whose steps wrote a test (Bugfix's **Reproduce it**) is not asked. It works the
-same while you're away and at Full auto: the Orchestrator writes the test or gives its reason.
+The tests a turn added or changed are named under the answer: "New tests: tests/test_a.py". No
+turn is asked for a test at its end (the setting **A test for the change** went in 0.1.14):
+instead every agent that writes and runs code is told, while it works, "If you changed code, add
+or update a test for it, or say why none fits." - under **Test and review** and **Tests only**,
+never under **Nothing** or where checks are off for the chat.
 
 A test is known by its name or folder: `test_a.py`, `a_test.go`, `a.test.ts`, `a.spec.js`, a file
 under `tests/` or `__tests__/`. A test file the turn deleted is said under the answer as "Test
@@ -1074,7 +1000,7 @@ also what does not fit in the diff the Reviewer is shown.
   instruction's own row echoed back (`<what> | kind: <kind>`) is not.
 - Each look is an agent's work on its model: on the canvas, in its window and in Usage. In the
   chat its step reads "KOLONİ's look: Reviewer", not as one of the Orchestrator's. KOLONİ's looks
-  - a review, a look again, the live try's Tester, a stronger model's diagnosis and fix - use none
+  - a review, a look again, a stronger model's diagnosis and fix - use none
   of the turn's **sub-agents per turn**: their bound is the Fix rounds, and the Orchestrator's
   own sub-agents are counted without them.
 - Where a look again cannot be had (it failed, it was refused, the turn's token limit), the hold
@@ -1087,9 +1013,8 @@ also what does not fit in the diff the Reviewer is shown.
   it)" ("nothing changed" where KOLONİ checked again and found no change).
 - A HOLD is a hold: one that marks no finding blocking, or writes its findings as prose, goes
   back with its own words as the finding.
-- **The verdict line** (since 0.1.13) is read exactly, never guessed from the Reviewer's prose -
-  the live try's Tester's too. It
-  is a line of the report's own - not one quoted (`>`), in a code block (``` or ~~~), indented as
+- **The verdict line** (since 0.1.13) is read exactly, never guessed from the Reviewer's prose.
+  It is a line of the report's own - not one quoted (`>`), in a code block (``` or ~~~), indented as
   code or a diff line (`+Verdict: MERGE` from a README in the change is not the Reviewer's) - that
   says `Verdict`, then `:`, `-`, `–` or `—`, then MERGE or HOLD and at most a full stop, in any letter
   case. Bold, a heading, a list dash or a number around it are fine: `**Verdict:** HOLD`,
@@ -1102,12 +1027,11 @@ also what does not fit in the diff the Reviewer is shown.
 - A blocking finding still decides over the word: a MERGE that marks one blocking holds, and a
   report with blocking findings and no verdict line holds as they say.
 - **No verdict line (or an unclear one) and no blocking finding is no pass**: the section says
-  "✗ Review gave no verdict line (Reviewer, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do" (the Tester's: "✗ Try gave no
-  verdict line (Tester, …): …"). Nothing is sent back: nothing is named to fix.
+  "✗ Review gave no verdict line (Reviewer, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do". Nothing is sent back: nothing is named to fix.
   Where the work is already in the project, it stays there under a red row and red checks, with no
   **Fix it** of its own: read the report, then tell the Orchestrator what to change, or leave it.
   Where the work waits in a recipe's copy, it is not taken in by itself: "Not taken in: on hold -
-  …", with **Take in anyway** and **Fix it** (the Tester never tries work in a copy).
+  …", with **Take in anyway** and **Fix it**.
 - A job while you're away does not look again: its branch's checks are red, its push waits, and
   the morning's report lists the row under the job's **Not checked** ("Review gave no verdict line
   (…): not counted as a pass - …").
@@ -1144,49 +1068,6 @@ that round, the turn's end says "Still on hold after round 1: not settled by the
 decide (Fix it)" where the hold stood. Where code is looked over too, the Reviewer's brief takes
 the documents in: one look a turn in all.
 
-## The live try
-
-Under **Test and review**, once a turn, after the tests and the review, KOLONİ tries the change as
-a user would:
-
-- **A command-line tool** the turn changed - a script in `bin/`, a `bin` of `package.json`, a
-  console script of `pyproject.toml` - is asked for its `--help`, and nothing more: KOLONİ never
-  runs it plainly, as a deploy or a sync script would do its work. Only a script that answers
-  `--help` by itself is asked: a Python script that imports argparse, click, typer, docopt, fire
-  or optparse; a Node script that requires or imports commander, yargs, meow or cac; a shell
-  script with its own case for `--help` (`-h|--help)`, `"--help"`) - read outside its comments.
-  Another is "Not tried: … it does not answer --help".
-  Its line is KOLONİ's own command, asked about as an agent's would be (a card below Full auto
-  where one is asked). "Tried python 'bin/tool.py' --help: exit 0, 12 lines" passes; a `--help`
-  that fails (or runs on past 30 s) goes back as a fix round. A file name or a module that is not
-  plain (letters, digits, `_ . / -`, no part starting with `-`, no `..`) is never put on a line:
-  "Not tried: … an unusual name". A console script whose module does not run itself
-  (`if __name__ == "__main__"`) is said as not tried.
-- **A big change of screens** (more than 80 lines or 3 files of `.tsx`, `.jsx`, `.vue`, `.svelte`,
-  `.html`, `.css`...) is tried by the **Tester**, an agent KOLONİ opens itself as it opens the
-  Reviewer: it opens the chat's preview in KOLONİ's own browser, goes through what your request
-  changed - clicks, types, reads, takes screenshots - reads the console, and ends with MERGE or
-  HOLD and its findings: "Tried: Tester (…) on http://127.0.0.1:5173/ - HOLD, 2 findings, 1
-  blocking". A blocking finding goes back as a fix round; the try is not made again that turn. The
-  Tester gets what the Reviewer gets - its role's read tools, and commands that only read or are
-  the project's approved test command exactly, never a card - and its browser tools; it writes
-  nothing, and opens the preview it tries alone (that address, nothing else of this machine, no
-  file - nor do its pages load from elsewhere); its screenshots are shown to its model only where that model takes
-  images (else it is told so, and reads the page's text). Its spawn opens no card at any level.
-- **With no preview running**, KOLONİ starts the project's dev server itself - `npm run dev`
-  (else `npm start`) of the nearest `package.json` above the changed screens - on a free port
-  (`PORT`, for a server that reads it; no browser window of its own), as one of KOLONİ's own runs
-  (**Settings › When the work is done › More**: with them all busy, "Not tried: KOLONİ’s test runs are all busy"),
-  and stops it after the try. Starting it is asked below Full auto, as any server is. A preview
-  runs in the project itself only: where the work waits in a working copy, "Not tried: the work
-  waits in a working copy…".
-- Not tried, and said: while the turn's tests still fail (not those failing before it), in a turn
-  nobody watches (Away), or where the Tester's role has no browser tools. A To-do task's
-  turn is tried as the chat's other turns are.
-
-On the canvas the Tester is drawn in the Checks box ([On the canvas](#on-the-canvas)); KOLONİ's own
-runs of the try (the `--help`, the dev server) are not counted as test runs there.
-
 ## Checks on asking
 
 The Orchestrator can ask for these checks in the middle of its turn, with its `run_checks` tool, and
@@ -1196,14 +1077,12 @@ to call `run_checks` first and take that step only when the answer is green; oth
 work or tells you. It never assumes the condition holds.
 
 - **What runs:** the same pass as at the turn's end - the tests, the type and style checks, the
-  Reviewer's look and the live try -, on the work as it is then. The ask for a test comes at the
-  end only.
+  Reviewer's look -, on the work as it is then.
 - **The end runs its own checks too:** asking is an extra pass, never the end's. Whatever an answer
   said, the turn's end runs its own checks - a test run KOLONİ made after the last change may
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
   written, such as a commit, they run again. What it found on asking stands for that answer only:
-  the end looks again for itself (the reviewers taken and the live try made on asking are not the
-  end's). One thing stands: where the Reviewer's look on asking said MERGE - every reviewer,
+  the end looks again for itself (the reviewers taken on asking are not the end's). One thing stands: where the Reviewer's look on asking said MERGE - every reviewer,
   nothing blocking, its findings said - and nothing changed since (no change on record, no changed
   file's bytes on disk, nothing more a command may have written), the end shows that look's lines -
   "… - the review asked for earlier in this turn stands: the work has not changed since" - and
@@ -1389,8 +1268,8 @@ behind one: each leaves its card by the right side or from below - never by the 
 comes in at -, and they come into the box on one last line. Under the Orchestrator, the Scout's dotted line goes on from it. Nothing comes after it in a
 turn with no recipe, so it shows no dot on its right.
 
-The agents KOLONİ's checks opened - the Reviewer and the Security reviewer, a look again, the live
-try's Tester, a stronger model's diagnosis and fixer - are drawn **in** it, not as agents of the
+The agents KOLONİ's checks opened - the Reviewer and the Security reviewer, a look again, a
+stronger model's diagnosis and fixer - are drawn **in** it, not as agents of the
 Orchestrator's, each role once as a card of its own: then it is the **Checks · KOLONİ** box, right of
 the Orchestrator's work with an arrow from each agent whose work it checked, its title on its frame's top edge, the test runs short
 at its foot ("✓ related 19 · ✓ pytest 36"). Where KOLONİ sent the work back, the box is a loop,
@@ -1420,7 +1299,7 @@ once it is written - brings that section into view in the chat, the focus on it.
 
 The Orchestrator's own box gets one line: "● checking…" while a run goes on, "✓ checked · 1 round",
 "✓ checked · related only" (the whole suite stopped or not run), "✗ still failing", "✗ on hold" (the
-tests passed, a Reviewer or the Tester holds) or "not checked". In a recipe's turn the box is the
+tests passed, a Reviewer holds) or "not checked". In a recipe's turn the box is the
 frame's last part - inside it, right of the recipe's steps; the Orchestrator's line reaches the
 frame at its door only. An arrow comes into the box from each agent of the recipe's last step that
 worked - each agent of a step at once; of a step of candidates, the work that went on once a pick is
@@ -1507,24 +1386,15 @@ the Orchestrator's window, whose record holds the runs.
 | – No review: After a change is Tests only / the tests still fail / fewer tests, or more skipped, than at the last green run / the recipe's own Review step looked it over / the Reviewer looked at this work before the pick | Why no Reviewer looked. |
 | ✗ Still on hold after 2 fix rounds: you decide (Fix it) | The Fix rounds were spent with blocking findings left. |
 | ✗ Still on hold: `role` could not look again (`why`) - you decide (Fix it) | A look after a fix round could not be had: the hold stands. |
-| ✓ `file`: 3 links, all found · `file`: 120 rows × 4 columns · `file`: 12 slides, 3 with notes | A document, diagram, data file or deck KOLONİ checked and found right. |
-| ✗ `file`: link to `target` not found · edge `id` points at nothing · rows 3, 7 have 2 fields, not 4 · slide 2 is empty | A problem in what the turn wrote: sent back as a fix round while Fix rounds are left. |
+| ✓ `file`: 3 links, all found | A document KOLONİ checked and found right. |
+| ✗ `file`: link to `target` not found | A problem in what the turn wrote: sent back as a fix round while Fix rounds are left. |
 | – `file`: … - so before this turn | A problem the file already had - the same complaint on a line of the same text, where a line added above moved it: said, not sent back. The same complaint on a line the turn wrote is the turn's. |
 | – Not checked: `kind` switched off in Settings | Its kind is off in Check by kind of work. |
+| – `file`: not checked: only Markdown and plain text are read | A Word file, a deck, a diagram, a data file or any other file the documents' check does not read (since 0.1.14 KOLONİ reads none of them). |
 | ✓ `page`: no console errors at 375, 768, 1280 px | A page the turn changed, opened in KOLONİ's own browser at each width. |
 | ✗ `page`: 2 console errors at 375 px - `first` · `page`: wider than the screen at 375 px | A page that logs errors, or scrolls sideways: sent back as a fix round. |
-| ✗ `page`: 2 images without alt text · 1 buttons, links or fields with no name … | The page is hard to use with a screen reader: sent back as a fix round. |
-| – `page`: 3 texts below the contrast they need at 375 px - “Muted words” 2.84:1 (needs 4.5:1) | A warning: hard to read, said with its ratio - never sent back. |
-| ✗ `page`: the whole page is hidden from screen readers (aria-hidden) · 2 controls one can tab to inside aria-hidden … | A screen reader is told nothing of the page, or a control one tabs to is not there for it: sent back as a fix round. |
-| – `page`: contrast not checked … on texts with something drawn under them · … the page's colour scheme is dark only · accessibility not read inside N frames or shadow roots · accessibility checked only in part · accessibility not read (… the page has no body · … no root) · accessibility not judged at 375 px for what changed after it loaded - images without alt text | What the accessibility read could not judge: said, not sent back. |
 | – `page`: not checked: the page crashed the browser's tab | The browser could not draw the page (one nested some 1,600 deep crashes Chrome's tab, measured on Windows): said at once; the turn's next page is read in a new browser. |
 | – Pages not checked: no preview running · no Chrome or Edge here | A component changed and no preview serves the work; or no browser to look with. |
-| ✓ Tried `python 'bin/tool.py' --help`: exit 0, 12 lines | A command-line tool the turn changed answered its `--help`. |
-| ✗ Tried `line`: exit 2 · Tried `line`: it did not end in 30 s | Its `--help` failed or ran on: sent back as a fix round. |
-| ✓ Tried: Tester (`provider · model`) on `address` - MERGE, no findings · ✗ … - HOLD, 2 findings, 1 blocking | The Tester went through the change on the chat's preview; a blocking finding goes back as a fix round. |
-| – Not tried: `why` | No live try: the tests still fail, nobody watches the turn, the tool does not answer `--help` or has an unusual name, no preview can run, the work waits in a working copy, KOLONİ's own runs fill the machine, or the Tester has no browser tools. |
-| ✗ Try gave no verdict line (Tester, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | The Tester's report had no exact verdict line (or an unclear one) and no blocking finding: no pass, held for you, nothing was sent back. |
-| – Try gave no findings section: not counted (Tester, `provider · model`) | The Tester said MERGE with no findings section: nothing was sent back. |
 | – Not checked: `kinds` - the turn ended before KOLONİ's check / Not checked on the last change: `kinds` | The turn ended before these checks, or changed such a file after them. |
 | – Coverage: 72% of the changed lines are run by tests (`tool`) | Of the turn's changed lines a test could run, the share the whole suite ran, by the project's own coverage tool. |
 | – Coverage: not measured (`why`) | The flags failed (the run went again without them; not tried again till the coverage settings change), or no report was written or it could not be read. |

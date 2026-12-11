@@ -8,13 +8,11 @@
 2234 app/agent/context_mixin.py
 1598 app/agent/merge.py
 2929 app/agent/spawn_mixin.py
-1696 app/toolbox/browser.py
 6548 app/shell/commands.py
 1695 app/db/models.py
 2946 app/memory/knowledge.py
 2012 app/memory/__init__.py
 5709 app/llm/model_native.py
-1984 app/checked/proof_kinds.py
 4619 app/shapes/schemas.py
 1641 app/toolbox/tools.py
 2579 frontend/src/chat/MessageList.test.tsx
@@ -33,7 +31,6 @@
 2735 tests/test_memory.py
 1689 tests/test_native_agent.py
 1603 tests/test_places.py
-1602 tests/test_proof_pages.py
 2006 tests/test_proof_style.py
 2701 tests/test_recipe_checks_scenarios.py
 1999 tests/test_recipe_run_scenarios.py

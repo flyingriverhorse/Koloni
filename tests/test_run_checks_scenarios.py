@@ -17,9 +17,7 @@ from app.agent import AgentRunner, found_mixin, review_mixin
 from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
 from app.agent.proof_mixin import PROOF_CALL, Proof
 from app.agent.review_mixin import REVIEWERS, ReviewMixin
-from app.agent.test_ask_mixin import TestAskMixin
-from app.agent.try_mixin import TryMixin
-from app.agent.words import RUN_CHECKS_LEAD, TEST_ASKED
+from app.agent.words import RUN_CHECKS_LEAD
 from app.checked import proof, test_found
 from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
 from app.db.models import Project
@@ -46,7 +44,6 @@ from tests.test_proof_end_scenarios import (
     texts,
 )
 from tests.test_proof_review_scenarios import BIG, MERGE, hold
-from tests.test_proof_try_scenarios import SCREEN, TOOL, fake, preview, tries  # noqa: F401
 from tests.test_spawn import begin as begin_plan
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -62,11 +59,7 @@ CHECK = (
     "sys.exit(0 if ok else 1)\n"
 )
 TEST = "def test_a():\n    assert True\n"
-ASKED = TEST_ASKED.split("{files}")[1][:24]  # (" changed and no test did")
-# (S2's ask for a test, off in this module by tests/conftest.py's switches: on where tested)
-ASK_FOR_A_TEST = (TestAskMixin._proof_test_ask, TestAskMixin._test_rows)
 LOOK = ReviewMixin._proof_review  # (S3's look: likewise)
-TRY = TryMixin._proof_try  # (S5b's live try: likewise)
 
 
 def asked(id="k1"):
@@ -172,21 +165,14 @@ def test_green_then_commit_and_the_end_still_runs_its_own_pass(
     make_client,
     wait_run,
     repo,  # noqa: F811
-    monkeypatch,
 ):
-    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", ASK_FOR_A_TEST[0])
-    monkeypatch.setattr(TestAskMixin, "_test_rows", ASK_FOR_A_TEST[1])
-    project = {
-        **checked_repo(repo),
-        "check_kinds": {"test": True},
-    }  # (0.1.10: off unless ticked)
-    client, model = make_client(
+    project = checked_repo(repo)
+    client, _model = make_client(
         [
             write("a.py", "OK = True\n"),
             asked(),
             run("git commit -qam done", "c1"),
             text("done, committed"),
-            text("no test: a constant"),  # (the end's ask for a test)
         ]
     )
     cid, run_id = begin(client, repo, **project)
@@ -202,7 +188,6 @@ def test_green_then_commit_and_the_end_still_runs_its_own_pass(
     # (the end runs its own pass whatever was asked - the commit since too: the tests again)
     assert len(proof_calls(snap)) == 2 and passes(snap) == ["asked", "check"]
     assert texts(snap)[0] == f"Tests passed: {sys.executable} check.py - 1 passed in 0.01s"
-    assert any(ASKED in str(m.get("content")) for m in model.calls[-1] if m["role"] == "user")
 
 
 @needs_git
@@ -645,43 +630,6 @@ def test_a_whole_merge_on_asking_stands_for_the_end_on_the_same_work(
 
 
 @pytest.mark.no_po
-def test_the_earlier_look_s_words_are_said_by_the_pass_that_reused_it_alone(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (re-check r7: reused at the end, sent back for a test, a.py changed on record - the next
-    # pass must not say "the work has not changed since")
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", ASK_FOR_A_TEST[0])
-    monkeypatch.setattr(TestAskMixin, "_test_rows", ASK_FOR_A_TEST[1])
-    shell = BIG + "import subprocess\nsubprocess.run(x, shell=True)\n"
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", BIG),
-                asked(),
-                text("done"),
-                step(
-                    call("write_file", {"path": "a.py", "content": shell}, "w2"),
-                    call("write_file", {"path": "test_a.py", "content": TEST}, "w3"),
-                ),
-                text("added a test"),
-                text("left"),
-            ],
-            "Reviewer": [MERGE],
-            "Reviewer 2": [hold("the end looked for itself")],
-            "Security reviewer": [hold("the end looked for itself")],
-        },
-        executor=ScriptedExecutor([PASS] * 8),
-    )
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", check_kinds={"test": True}
-    )
-    snap = wait_run(client, cid, run_id, timeout=40)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert not any(review_mixin.EARLIER in one for one in texts(snap)), texts(snap)
-
-
-@pytest.mark.no_po
 def test_a_hold_on_asking_is_not_erased_by_asking_again_on_the_same_work(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -830,50 +778,6 @@ def test_pin_a_file_not_on_record_changed_after_the_merge_is_not_seen_by_the_key
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert len(looks_of(snap)) == 1, looks_of(snap)
-
-
-@pytest.mark.no_po
-def test_a_try_s_hold_on_the_same_work_stands_on_a_second_pass(
-    fake,
-    preview,
-    make_client,
-    wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    # (review of 11 Dec, p2c: the Tester gave no verdict line - a hold -, sent back, the Lead read
-    # a file and changed nothing: the second pass must not turn the hold into the Reviewer's MERGE)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    monkeypatch.setattr(TryMixin, "_proof_try", TRY)
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    call("write_file", {"path": "src/App.tsx", "content": SCREEN}, "w1"),
-                    call(
-                        "write_file",
-                        {"path": "bin/tool.py", "content": TOOL + "raise SystemExit(1)\n"},
-                        "w2",
-                    ),
-                ),
-                text("done"),
-                step(call("read_file", {"path": "hello.py"}, "r1")),
-                text("it is as I want it"),
-                text("left as it is"),
-            ],
-            "Reviewer": [MERGE],
-            "Tester": [tries(preview), text("I clicked Start and looked around.")],
-            "Reviewer 2": [MERGE],
-        },
-        executor=ScriptedExecutor(
-            [PASS, Script(["Traceback: boom\n"], exit_code=1), PASS, PASS, PASS]
-        ),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id, timeout=40)
-    assert any(
-        one.startswith("Still on hold after round 0: nothing changed") for one in texts(snap)
-    ), texts(snap)
 
 
 @pytest.mark.no_po
@@ -1050,40 +954,6 @@ def test_the_ends_hand_off_never_takes_run_checks_record_for_its_own(make_client
     asyncio.run(runner._stronger_at_end(ctx, "completed"))
     assert len(handed) == 1
     runner._proofs.pop("r1")
-
-
-TOOL = "import argparse\nargparse.ArgumentParser().parse_args()\n"
-HELP = Script(["usage: tool [-h]\n", "  -h  help\n"])
-
-
-@pytest.mark.no_po
-def test_a_try_that_failed_on_asking_leaves_no_row_once_fixed(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (security review, round 2, R2: an asked try's rows are its answer's - after the fix, the
-    # next pass's own try is what stands, never a stale ✗ beside it)
-    monkeypatch.setattr(TryMixin, "_proof_try", TRY)  # (off in this module: on here)
-    executor = ScriptedExecutor(
-        [PASS, Script(["Traceback: boom\n"], exit_code=1), PASS, HELP, HELP, HELP]
-    )
-    client, _model = make_client(
-        [
-            write("bin/tool.py", TOOL + "raise SystemExit(1)\n"),
-            asked("k1"),
-            write("bin/tool.py", TOOL, "w2"),
-            asked("k2"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    first, second = answers(snap)
-    assert first.startswith("CHECKS: red\n") and second.startswith("CHECKS: green\n"), second
-    tried = [one for one in checked(snap) if one["kind"] == "try"]
-    assert tried and all(one["state"] != "failed" for one in tried), tried
-    assert passes(snap) == ["asked", "asked", "check"]
 
 
 def test_a_pass_stopped_half_way_still_counts_toward_the_cap(make_client, monkeypatch):

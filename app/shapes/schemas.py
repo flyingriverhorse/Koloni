@@ -98,8 +98,8 @@ JudgeRisky = Literal["refuse", "ask"]
 AfterChange = Literal["check", "tests", "nothing"]
 # Test and review changes, for one chat; None (not sent as such) the project's.
 ChatAfterChange = Literal["off", "on"]
-# The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`); "test" asks one.
-CheckKind = Literal["docs", "slides", "diagram", "data", "ui", "config", "scripts", "style", "test"]
+# The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`, and the pages "ui").
+CheckKind = Literal["docs", "ui", "config", "scripts", "style"]
 # How a team's finished branch reaches the user's: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges.
 FinishWay = Literal["merge", "pull_request"]
@@ -2759,12 +2759,18 @@ class RecipeChecks(Shut):
     """What KOLONİ checks at the end of this recipe's turn, set for the recipe - its Checks
     step's "Set for this recipe"; each part on or off."""
 
+    # (A recipe saved before 0.1.14 may tick Slides, Diagrams or Data, which KOLONİ no longer reads:
+    # read as it was, those left out.)
+    _gone = model_validator(mode="before")(
+        lambda value: (
+            {k: v for k, v in value.items() if k not in ("slides", "diagram", "data")}
+            if isinstance(value, dict)
+            else value
+        )
+    )
     tests: bool = True
     review: bool = True
     docs: bool = False
-    diagram: bool = False
-    data: bool = False
-    slides: bool = False
     ui: bool = False  # (pages in KOLONİ's own browser - Settings calls them Pages)
     # JSON, YAML and TOML files parse, well-known ones keep their shape - model-free and
     # cheap, so on unless the user unticked it: a recipe's choice from before 0.1.7 reads as on.

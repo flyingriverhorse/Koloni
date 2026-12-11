@@ -7,7 +7,7 @@ import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
 
 /** KOLONİ's own end-of-turn test run: its call on the Lead's answer (`ProofMixin.PROOF_CALL`). */
 export const PROOF_CALL = 'koloni_proof_'
-/** ...and S5b's live try's own runs (`try_mixin.TRY_CALL`): no test run. */
+/** ...and the runs of S5b's live try (gone in 0.1.14; a turn on record from before holds them): no test run. */
 export const TRY_CALL = `${PROOF_CALL}try_`
 /**
  * ...and a test run of KOLONİ's made aside (`ledger.ASIDE_CALL`): on the old code's throwaway copy (S7), or on agents' work tried
@@ -55,7 +55,7 @@ export interface ChecksData extends Record<string, unknown> {
   unused?: 'in' | 'out' | 'both'
 }
 
-/** The Checked rows of a look - a review, its findings, the live try's Tester -: their failing is a hold. */
+/** The Checked rows of a look - a review, its findings, the Tester of a live try on record from before 0.1.14 -: their failing is a hold. */
 const LOOKS = new Set(['review', 'finding', 'try'])
 
 /** Whether what failed in the Checked rows is only a look's hold. */
@@ -197,9 +197,9 @@ export function stripOf(data: ChecksData): string | null {
 }
 
 /**
- * KOLONİ's own calls of a turn: its test runs on the work (`calls`) - not S5b's live try's (`TRY_CALL`: a tool's --help, a
+ * KOLONİ's own calls of a turn: its test runs on the work (`calls`) - not a live try's of before 0.1.14 (`TRY_CALL`: a tool's --help, a
  * preview), nor one aside (`ASIDE_CALL`), which counts only while it runs: shown, and stopped, as the check at work (`at`) -
- * and whether a check of the work ran at all (`ran`; its spawns are S3's Reviewers and S5b's Tester).
+ * and whether a check of the work ran at all (`ran`; its spawns are S3's Reviewers).
  */
 function ownCalls(state: ConvState, run: Run) {
   const looked = lookedAt(state, run.id) // (a look before a pick opens its Reviewer on its candidate: its own node's)

@@ -79,7 +79,7 @@ the command ended first. It is a piece of text as printed, not a pattern, and it
 what the agent may read: a secret, hidden in the output, is never found.
 
 The Orchestrator, at its own work in a project, also has **run_checks**: KOLONİ's checks of its work
-now - the tests, the type and style checks, the Reviewer and the live try, as the turn's end runs
+now - the tests, the type and style checks, the Reviewer, as the turn's end runs
 them -, waited for. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`.
 Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer says
 which tests failed, where and on what assertion (pytest, Playwright), and when the failure looks

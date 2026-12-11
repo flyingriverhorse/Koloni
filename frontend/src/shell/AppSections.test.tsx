@@ -342,20 +342,20 @@ test('Check by kind of work follows what is saved box by box: one ticked here st
   const elsewhere = (kinds: Record<string, boolean>) =>
     act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, check_kinds: kinds } }))
   // Ticked and unticked again: as saved - a change made elsewhere is taken.
-  await userEvent.click(box('Slides'))
-  await userEvent.click(box('Slides'))
-  elsewhere({ slides: false })
-  expect(box('Slides')).not.toBeChecked()
+  await userEvent.click(box('Config'))
+  await userEvent.click(box('Config'))
+  elsewhere({ config: false })
+  expect(box('Config')).not.toBeChecked()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   // One ticked here, another changed elsewhere: the first stays as typed, the other is taken - and only the first sent.
   await userEvent.click(box('Pages'))
-  elsewhere({ slides: false, docs: false })
+  elsewhere({ config: false, docs: false })
   expect(box('Pages')).toBeChecked()
   expect(box('Documents')).not.toBeChecked()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true } })
   // Saved: Pages follows what is saved again.
-  elsewhere({ slides: false, docs: false, ui: false })
+  elsewhere({ config: false, docs: false, ui: false })
   expect(box('Pages')).not.toBeChecked()
 })
 

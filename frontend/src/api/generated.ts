@@ -11742,16 +11742,6 @@ export interface components {
              */
             config: boolean;
             /**
-             * Data
-             * @default false
-             */
-            data: boolean;
-            /**
-             * Diagram
-             * @default false
-             */
-            diagram: boolean;
-            /**
              * Docs
              * @default false
              */
@@ -11768,11 +11758,6 @@ export interface components {
              * @default true
              */
             scripts: boolean;
-            /**
-             * Slides
-             * @default false
-             */
-            slides: boolean;
             /**
              * Style
              * @default true

@@ -44,6 +44,27 @@ row, "Tests went from 214 to 210 (4 removed)", sent back to be fixed: where the 
 **Not known yet may list other headings** after a guide's next learning: KOLONİ now reads the guide's own
 `SOURCE:` and `KNOWN:` lines, not its phrases ([Knowledge](../knowledge.md)).
 
+**Four of Checked's own checks are gone** (the owner's rule: a mechanism the main way of working
+does not have, and nobody misses there):
+
+- **Slides, Diagrams and Data** in Settings › When the work is done › More › **Check by kind of
+  work** (and a recipe's Checks step), and the check that a Word file opens: such a file is said
+  "not checked: only Markdown and plain text are read" with the documents, never sent back. Have
+  your project's own check read them - its test command, or a CI line under **Run these**
+  ([Documents, config files and scripts](../use/checked.md#documents-config-files-and-scripts)).
+- **Pages' accessibility read** - alt text, names, contrast, aria-hidden: **Pages** still opens a
+  changed page at three widths for console errors and sideways scrolling. Ask the **Accessibility
+  reviewer** where a page's accessibility matters ([Pages](../use/checked.md#pages)).
+- **The live try** - a changed tool's `--help`, the Tester KOLONİ opened by itself on a big change of
+  screens, the dev server it started for it. The Orchestrator opens the **Tester** as any sub-agent
+  when a change should be tried like a user would.
+- **A test for the change** (off unless ticked): no turn is asked for a test at its end. An agent that
+  writes and runs code is told to add or update a test for its change, or say why none fits
+  ([New and removed tests](../use/checked.md#new-and-removed-tests)).
+
+A setting or a recipe saved with one of these boxes reads as before, the box left out; a turn on
+record from before still shows its rows.
+
 0.1.14 has no migration: the database is not changed.
 
 ### 0.1.13
@@ -422,7 +443,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   on, and **A test for the change** is a new box, off. A turn that wrote a page says "Not checked:
   pages switched off for this project", and one that changed code and no test says "Not checked: a
   test for the change switched off for this project". Tick them to have them as before (see
-  [What KOLONİ checked](../use/checked.md#a-test-for-the-change)). Nothing in the database changes.
+  [What KOLONİ checked](../use/checked.md#new-and-removed-tests)). Nothing in the database changes.
 - **Project notes are Memory's.** At the first start the database is upgraded (migration 0196), after
   KOLONİ copies it to `runtime/data/backups/`: where the Orchestrator had a project's **Project notes** on
   (Agents › **Lead** › **Knowledge**), their lines, as the folder's

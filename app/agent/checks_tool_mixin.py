@@ -1,6 +1,6 @@
 """The run_checks tool: the Orchestrator asks for KOLONİ's checks in the middle of its turn.
 It waits for them - the end gate's own pass (`ProofMixin._proof_pass`) run now: the tests, the
-types and style, the Reviewer, the live try. The answer's first line is green, red or not
+types and style, the Reviewer. The answer's first line is green, red or not
 complete (`checks_now.verdict`): a step the user tied to a condition ("if the tests pass,
 commit") is taken on green alone. It is an extra pass, never the end's: a red answer is no fix
 round, and the turn's end always runs its own checks (a pass reused for "the same work" would
@@ -30,8 +30,8 @@ if TYPE_CHECKING:
 RUN_CHECKS_SCHEMA = _fn(
     "run_checks",
     "Run KOLONİ's checks on your work now - the project's tests, its type and style checks, the "
-    "Reviewer and the live try, as the end of the turn runs them - and wait for the result. The "
-    "first line of the answer is `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`. When "
+    "Reviewer, as the end of the turn runs them - and wait for the result. The first line of "
+    "the answer is `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`. When "
     'the user tied a step to a condition ("if the tests pass", "if no problems are found", "if '
     'it is clean" ... commit / push / merge), call this first, wait for its answer and take that '
     "step only on `CHECKS: green`; otherwise fix the work or tell the user. Never assume the "
@@ -62,7 +62,7 @@ READYING = (
 )
 # What an asked pass leaves as it found it: what the end's own pass does
 # once a turn, or pins at its first look - the Reviewer's verdict and look, the reviewers taken,
-# the documents read, the live try - and its rounds. The end looks afresh at its own work, but
+# the documents read - and its rounds. The end looks afresh at its own work, but
 # for a look that passed that very work, shown the same part (`Proof.passed`, not kept: it stands).
 KEPT = (
     "verdict",
@@ -70,8 +70,6 @@ KEPT = (
     "looked_at",
     "lookers",
     "docs_read",
-    "tried",
-    "tried_rows",
     "review_rounds",
 )
 

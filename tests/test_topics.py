@@ -659,8 +659,10 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     budget = (
         # (368 of it slack the shortened links' share needs: once labelled as twice a thin-task
-        # line, which never reached this request)
+        # line, which never reached this request; less half the 72 characters of NEAR_TESTS' test
+        # sentence of 0.1.14, counted twice below: passes from 26 to 50 off, so 36)
         9668
+        - 36
         + len(ASK_NOT_REPORT)
         + len(NO_CHANGE_TOLD)
         + 440

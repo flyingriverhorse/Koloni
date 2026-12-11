@@ -454,7 +454,7 @@ under its first sentence: "Your word: …", as you wrote it.
 
 - **Not checked: N things** opens on the list, job by job, in the words of each job's last **Checked**
   section of the night: tests not run (a command that reaches the internet while web is off, among others), a kind's
-  check, the Reviewer or the live or browser try not done, a Reviewer's or Tester's look that gave no
+  check, the Reviewer or the browser try not done (the live try's too, before 0.1.14), a Reviewer's or Tester's look that gave no
   verdict line ("Review gave no verdict line (…): not counted as a pass - …", since 0.1.13: its job's checks
   are red), **After a change** set to **Nothing** - and,
   where its push went, that GitHub's checks on it were not waited for (KOLONİ does not wait for them

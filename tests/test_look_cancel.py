@@ -23,7 +23,6 @@ class Runner:
         self._looks: dict[str, set] = {}
         self._read_only_calls: set[str] = set()
         self._joins_copy: set[str] = set()
-        self._try_calls: dict[str, str] = {}
         self._proofs: dict = {}
         self.stopped: list[str] = []
 

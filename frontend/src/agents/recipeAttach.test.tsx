@@ -69,9 +69,6 @@ const EVOLVE: RecipeGraph = {
     tests: true,
     review: false,
     docs: false,
-    diagram: false,
-    data: false,
-    slides: false,
     fix_rounds: null,
   } as RecipeGraph['checks'],
 }
