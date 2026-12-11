@@ -85,11 +85,17 @@ def test_a_signed_in_cli_is_asked_only_its_status_and_nothing_of_the_account_is_
     told = client.get(f"/api/providers/{made['id']}/availability")
     # read from stderr, where Codex says it: stdout's "Not logged in" is not taken
     assert told.json()["installed"] is True and told.json()["signed_in"] is True
-    assert {m["state"] for m in told.json()["models"]} == {"unknown"}  # Codex lists none
+    # (this stand-in's app server lists none: not known, as before M1)
+    assert {m["state"] for m in told.json()["models"]} == {"unknown"}
     assert "acct_" not in told.text and "@" not in told.text
     client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN)
-    # its free help first, then the status: no prompt, no model
-    assert [argv for argv, _ in _started(tmp_path)] == [["--help"], ["login", "status"]]
+    # its free help first, then the status, then its app server for its list (M1, once: a fill
+    # asks none): no prompt, no model
+    assert [argv for argv, _ in _started(tmp_path)] == [
+        ["--help"],
+        ["login", "status"],
+        ["app-server"],
+    ]
 
 
 def test_a_cli_that_is_not_signed_in_says_how_to_sign_in(client, tmp_path):
@@ -165,15 +171,17 @@ def test_copilot_on_a_model_server_of_ones_own_is_offered_that_servers_models_no
     assert [m["name"] for m in offer["models"]] == ["my-local-model"]
 
 
-def test_copilot_offers_its_own_auto_beside_models_devs_models_with_no_level():
+def test_copilot_offers_its_own_fusion_beside_models_devs_models_with_no_level():
+    # (M1: fusion is its one routed row; auto, typed by hand, still takes no level)
     rows = {row["name"]: row for row in catalog.models_for("copilot_cli")}
-    assert "auto" in rows and "gpt-6-luna" in rows  # (models.dev's github-copilot: still there)
-    assert rows["auto"]["tier"] == "fast" and "no thinking level" in rows["auto"]["note"]
-    told, said = catalog.facts("copilot_cli", None, "auto")
+    assert "fusion" in rows and "auto" not in rows and "gpt-6-luna" in rows
+    assert rows["fusion"]["tier"] == "fast" and "no thinking level" in rows["fusion"]["note"]
+    told, said = catalog.facts("copilot_cli", None, "fusion")
     assert told["efforts"] == [] and told["tier"] == "fast" and said["tier"] == "catalog"
     assert said["efforts"] == "Copilot picks it (auto)"  # (its own words, not B-404's)
+    assert catalog.facts("copilot_cli", None, "auto")[0]["efforts"] == []
     assert catalog.facts("copilot_cli", None, "gpt-6-luna")[0]["efforts"]  # (others: Off–Max)
-    assert "auto" in [row["name"] for row in catalog.fill("copilot_cli", [], [])[0]]
+    assert "fusion" in [row["name"] for row in catalog.fill("copilot_cli", [], [])[0]]
     # Not on a model server of one's own: that has its own models.
     assert catalog.catalogue_of("copilot_cli", "http://127.0.0.1:8080/v1") is None
 

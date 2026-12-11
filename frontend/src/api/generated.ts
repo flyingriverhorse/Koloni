@@ -4284,7 +4284,8 @@ export interface paths {
          * Availability
          * @description Whether each model of the guide, the catalogue and the provider's own list can be used
          *     now. No model is run: a CLI is looked for and asked only its own sign-in status, the
-         *     provider only its list. With `free`, only what costs nothing: whether a CLI's command is
+         *     provider only its list (Codex and Claude Code theirs as kept, `own_models`; read again with
+         *     `again`, the page's Check). With `free`, only what costs nothing: whether a CLI's command is
          *     on this machine - nothing is started and nobody is asked.
          */
         get: operations["availability_api_providers__provider_id__availability_get"];
@@ -10378,13 +10379,26 @@ export interface components {
         };
         /** ModelState */
         ModelState: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
             /** Name */
             name: string;
+            /** Note */
+            note?: string | null;
+            /** Read On */
+            read_on?: string | null;
+            /** Resolved */
+            resolved?: string | null;
             /**
              * Retired
              * @default false
              */
             retired: boolean;
+            /** Source */
+            source?: string | null;
             /**
              * State
              * @enum {string}
@@ -20805,6 +20819,7 @@ export interface operations {
         parameters: {
             query?: {
                 free?: boolean;
+                again?: boolean;
             };
             header?: never;
             path: {

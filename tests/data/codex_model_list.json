@@ -1,0 +1,168 @@
+{
+ "about": "Codex 0.172.0's app server, `model/list` after `initialize` (measured 10 Dec 2026 by scripts/measure_cli_models.py, signed in: 8 models, none hidden), trimmed to four of them. Each row's fields are the measured ones; the measurement cut each row after ~400 characters, so the levels after `low` and `medium` and the fields after `supportedReasoningEfforts` are written in the measured shape, not copied. The last row, hidden, is made up: the measured list had none, Codex's schema has the field. `tests/fake_codex_app_server.py` answers with `answer`.",
+ "answer": {
+  "data": [
+   {
+    "id": "gpt-6.2-sol",
+    "model": "gpt-6.2-sol",
+    "upgrade": null,
+    "upgradeInfo": null,
+    "availabilityNux": null,
+    "displayName": "GPT-6.2-Sol",
+    "description": "Fast, go-to model for coding and everyday work.",
+    "modelSpecialty": null,
+    "hidden": false,
+    "supportedReasoningEfforts": [
+     {
+      "reasoningEffort": "low",
+      "description": "Fast responses with lighter reasoning"
+     },
+     {
+      "reasoningEffort": "medium",
+      "description": "Balances speed and reasoning depth for everyday tasks"
+     },
+     {
+      "reasoningEffort": "high",
+      "description": "Greater reasoning depth for complex problems"
+     },
+     {
+      "reasoningEffort": "xhigh",
+      "description": "Extra high reasoning depth for complex problems"
+     }
+    ],
+    "defaultReasoningEffort": "medium",
+    "inputModalities": [
+     "text",
+     "image"
+    ],
+    "supportsPersonality": false,
+    "isDefault": true,
+    "additionalSpeedTiers": [],
+    "availableAccessPrograms": [],
+    "defaultServiceTier": null,
+    "multiAgentVersion": null,
+    "serviceTiers": []
+   },
+   {
+    "id": "gpt-6.2-astra",
+    "model": "gpt-6.2-astra",
+    "upgrade": null,
+    "upgradeInfo": null,
+    "availabilityNux": null,
+    "displayName": "GPT-6.2-Astra",
+    "description": "Our most capable model for complex coding and professional work.",
+    "modelSpecialty": null,
+    "hidden": false,
+    "supportedReasoningEfforts": [
+     {
+      "reasoningEffort": "low",
+      "description": "Fast responses with lighter reasoning"
+     },
+     {
+      "reasoningEffort": "medium",
+      "description": "Balances speed and reasoning depth for everyday tasks"
+     },
+     {
+      "reasoningEffort": "high",
+      "description": "Greater reasoning depth for complex problems"
+     },
+     {
+      "reasoningEffort": "xhigh",
+      "description": "Extra high reasoning depth for complex problems"
+     }
+    ],
+    "defaultReasoningEffort": "medium",
+    "inputModalities": [
+     "text",
+     "image"
+    ],
+    "supportsPersonality": false,
+    "isDefault": false,
+    "additionalSpeedTiers": [],
+    "availableAccessPrograms": [],
+    "defaultServiceTier": null,
+    "multiAgentVersion": null,
+    "serviceTiers": []
+   },
+   {
+    "id": "gpt-6-luna",
+    "model": "gpt-6-luna",
+    "upgrade": null,
+    "upgradeInfo": null,
+    "availabilityNux": null,
+    "displayName": "GPT-6-Luna",
+    "description": "Fast and affordable model for easier tasks.",
+    "modelSpecialty": null,
+    "hidden": false,
+    "supportedReasoningEfforts": [
+     {
+      "reasoningEffort": "low",
+      "description": "Fast responses with lighter reasoning"
+     },
+     {
+      "reasoningEffort": "medium",
+      "description": "Balances speed and reasoning depth for everyday tasks"
+     },
+     {
+      "reasoningEffort": "high",
+      "description": "Greater reasoning depth for complex problems"
+     }
+    ],
+    "defaultReasoningEffort": "medium",
+    "inputModalities": [
+     "text",
+     "image"
+    ],
+    "supportsPersonality": false,
+    "isDefault": false,
+    "additionalSpeedTiers": [],
+    "availableAccessPrograms": [],
+    "defaultServiceTier": null,
+    "multiAgentVersion": null,
+    "serviceTiers": []
+   },
+   {
+    "id": "gpt-5.4-codex-mini",
+    "model": "gpt-5.4-codex-mini",
+    "upgrade": null,
+    "upgradeInfo": null,
+    "availabilityNux": null,
+    "displayName": "GPT-5.4-Codex-Mini",
+    "description": "An older model kept for those who still name it.",
+    "modelSpecialty": null,
+    "hidden": true,
+    "supportedReasoningEfforts": [
+     {
+      "reasoningEffort": "low",
+      "description": "Fast responses with lighter reasoning"
+     },
+     {
+      "reasoningEffort": "medium",
+      "description": "Balances speed and reasoning depth for everyday tasks"
+     },
+     {
+      "reasoningEffort": "high",
+      "description": "Greater reasoning depth for complex problems"
+     },
+     {
+      "reasoningEffort": "xhigh",
+      "description": "Extra high reasoning depth for complex problems"
+     }
+    ],
+    "defaultReasoningEffort": "medium",
+    "inputModalities": [
+     "text",
+     "image"
+    ],
+    "supportsPersonality": false,
+    "isDefault": false,
+    "additionalSpeedTiers": [],
+    "availableAccessPrograms": [],
+    "defaultServiceTier": null,
+    "multiAgentVersion": null,
+    "serviceTiers": []
+   }
+  ],
+  "nextCursor": null
+ }
+}

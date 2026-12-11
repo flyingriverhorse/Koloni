@@ -120,8 +120,8 @@ export interface Props {
   onFill?: (providerId: string) => Promise<CatalogueFill>
   /** The same for a provider not added yet, from its kind and address. */
   onFillNew?: (draft: CatalogueDraft) => Promise<CatalogueFill>
-  /** Whether each model can be used now; runs no model. */
-  onAvailability?: (providerId: string, free?: boolean) => Promise<Availability>
+  /** Whether each model can be used now; runs no model. `again`: the user's Check - Codex's and Claude Code's own list is read again. */
+  onAvailability?: (providerId: string, free?: boolean, again?: boolean) => Promise<Availability>
   /** The providers read again as kept, as the page opens: what each Copilot account offered when last asked (the plan
    *  meter asks it). Opening the page asks no account (F417). */
   onProviders?: () => Promise<void>
@@ -263,10 +263,10 @@ export function ModelsPage({
   const [full, setFull] = useState<Record<string, Availability | null>>({})
   const [free, setFree] = useState<Record<string, Availability | null>>({})
   const check = useCallback(
-    async (id: string) => {
+    async (id: string, again = false) => {
       if (!onAvailability) return
       try {
-        const told = await onAvailability(id)
+        const told = await (again ? onAvailability(id, false, true) : onAvailability(id))
         setFull(was => ({ ...was, [id]: told }))
       } catch (err) {
         setFull(was => ({ ...was, [id]: null }))
@@ -343,7 +343,7 @@ export function ModelsPage({
       }
     })
   // Check on a card with no plan to read: what the window's Check reads (no model is run).
-  const checkNow = (id: string) => busyWith(id, () => check(id).catch(() => {})) // said as "not known" on its card
+  const checkNow = (id: string) => busyWith(id, () => check(id, true).catch(() => {})) // said as "not known" on its card
   // What the record says was used today (an API key's spend) and in the last 30 days (a model's row).
   const [today, setToday] = useState<Usage['by_model'] | null>()
   const [month, setMonth] = useState<Usage['by_model'] | null>()
@@ -533,7 +533,7 @@ export function ModelsPage({
             onlyOne={providers.length <= 1}
             isDefault={!creating && current!.id === providers[0]?.id}
             avail={current ? full[current.id] : undefined}
-            onCheck={!current || !onAvailability ? undefined : () => check(current.id)}
+            onCheck={!current || !onAvailability ? undefined : () => check(current.id, true)}
             used={onUsage ? month : null}
             tab={tab}
             onTab={setTab}

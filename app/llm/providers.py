@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
+from app.llm import own_models
 from app.llm.copilot_offers import FUSION, fusion_routing
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
 from app.llm.model_agy import AgyClient, AgySearch
@@ -349,8 +350,8 @@ def check_guide(
 ) -> tuple[str | None, list[dict]]:
     """What the user tells agents about a provider, tidied and checked: (note, models).
     The models are those that can be chosen on the provider. `tiered` is for a Copilot provider on
-    the user's GitHub account, the only one whose models take a context tier, and whose auto and
-    fusion take a routing. `kept`: names already stored that start with "-" and are not sent again
+    the user's GitHub account, the only one whose models take a context tier, and whose fusion
+    takes a routing. `kept`: names already stored that start with "-" and are not sent again
     (a request that leaves the list alone is not refused for an old row). ValueError says what is
     wrong."""
     if len(models or []) > MAX_MODELS:
@@ -383,12 +384,11 @@ def check_guide(
         if context and not tiered:
             raise ValueError("a context tier is only for Copilot on your GitHub account")
         routing = model.get("routing")
-        if routing is not None and not (tiered and routing in ROUTINGS.get(name, ())):
+        # (Not on an `auto` typed by hand since 0.1.13: the page shows no routing for it.)
+        if routing is not None and not (tiered and name == FUSION and routing in ROUTINGS[FUSION]):
             raise ValueError(
-                "a routing is only for Copilot's auto ("
-                + ", ".join(ROUTINGS["auto"])
-                + ") and fusion ("
-                + ", ".join(ROUTINGS["fusion"])
+                "a routing is only for Copilot's fusion ("
+                + ", ".join(ROUTINGS[FUSION])
                 + ") on your GitHub account"
             )
         listed.append(
@@ -885,6 +885,8 @@ class Providers:
             # (What fusion is sent follows its account's list, which can change with its rows
             # unchanged: a client per routing sent.)
             read = routing_of(provider, FUSION)
+        else:  # (Codex's and Claude Code's levels follow their own list, read again: `_build`)
+            read = own_models.stamp(provider)
         key = (provider.id, stamp, model_id, read)
         if key not in self._cache:
             for stale in [
@@ -1022,6 +1024,9 @@ class Providers:
                 homes=settings.runtime_root / "server-homes",
                 home=home,
             )
+        # The levels its own list says the model takes, before the catalogue's (`own_models`).
+        if (levels := own_models.levels(provider, model_id)) is not None:
+            built.efforts = tuple(levels)
         # (On the user's own model server nothing it says is of the user's plan.)
         if provider.kind == "claude_cli" and not provider.base_url:
             # Claude Code says what is left of its plan in every run: the last is kept.

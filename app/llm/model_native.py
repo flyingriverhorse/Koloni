@@ -5199,7 +5199,7 @@ class CopilotNativeClient(CodexNativeClient):
                                 "tools": ["*"],
                             }
                         },
-                        **({"model": self._model} if self._model else {}),
+                        **({"model": self._session.sent} if self._model else {}),
                         # Only the tools KOLONİ judges: its own, and KOLONİ's by the names
                         # Copilot gives an MCP server's tools (`CopilotSessionClient`). Read-only:
                         # of its own only view - no shell, no edit (`_approve` refuses
@@ -5391,7 +5391,9 @@ class CopilotNativeClient(CodexNativeClient):
             # choose ...' - is the routing's, not the model's (its row stays on: `_refused`).
             tier = re.search(r'Auto preference "[^"]+" is disabled: ([^;]+)', unasked)
             if tier:
-                routing = (self._session._routing or "its routing").capitalize()
+                routing = self._session._routing or "its routing"
+                # (Fusion's Standard sent as Auto's own balance is Standard on its row.)
+                routing = ("standard" if routing == "auto-balance" else routing).capitalize()
                 raise OwnStop(
                     f"Copilot refused {self._model} at {routing} ({tier[1].strip().rstrip('.')}): "
                     "pick another routing for it on the Models page or in the chat's model panel"

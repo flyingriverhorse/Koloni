@@ -258,9 +258,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   fillFromCatalogue(providerId: string): Promise<CatalogueFill>
   /** The same for a provider not added yet: the catalogue only. Throws ApiError. */
   fillNewFromCatalogue(draft: CatalogueDraft): Promise<CatalogueFill>
-  /** Whether each model can be used now; runs no model. Throws ApiError. */
-  /** With `free`, only what costs nothing: whether a CLI's command is on this machine. */
-  availability(providerId: string, free?: boolean): Promise<Availability>
+  /** Whether each model can be used now; runs no model. `free`: only whether a CLI's command is here; `again`: a CLI's own list read again. Throws ApiError. */
+  availability(providerId: string, free?: boolean, again?: boolean): Promise<Availability>
   /** What is known of a model on a provider: the one being picked. Throws ApiError. */
   modelFacts(providerId: string, model: string): Promise<ModelFacts>
   /** For a provider not added yet: the catalogue's names, a service's address and key name. Throws ApiError. */
@@ -1175,8 +1174,9 @@ export const useApp = create<AppStore>()((set, get) => {
       return api.post<CatalogueFill>('/providers/fill-from-catalogue', draft)
     },
 
-    async availability(providerId, free = false) {
-      return api.get<Availability>(`/providers/${providerId}/availability${free ? '?free=true' : ''}`)
+    async availability(providerId, free = false, again = false) {
+      const asked = free ? '?free=true' : again ? '?again=true' : ''
+      return api.get<Availability>(`/providers/${providerId}/availability${asked}`)
     },
 
     async modelFacts(providerId, model) {

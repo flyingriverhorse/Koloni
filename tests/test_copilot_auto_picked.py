@@ -12,6 +12,7 @@ from app.config import load_settings
 from app.db.models import Agent, Provider, Role, Run
 from app.llm.model_native import CopilotNativeClient
 from app.llm.model_session import CopilotSessionClient, why_picked
+from app.llm.providers import Refused
 from app.main import create_app
 from app.teams.team import Entry
 from app.todo import topics
@@ -296,5 +297,25 @@ def test_an_agent_going_on_from_one_auto_picked_for_asks_for_auto_again(
             assert runner._ran_on_before(
                 session, ctx, fused, coder, "full_auto", copilot, listed
             ) == (copilot.id, "fusion")
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_an_orchestrator_recorded_on_auto_is_compacted_on_fusion_once_its_row_is_fusion(
+    settings_env, tmp_path, project_dir, wait_run
+):
+    # (After migration 0215 its provider lists fusion, not auto: with "Only these models" on, an
+    # auto client would be refused, and Compact now with it.)
+    client, snap, _seen = ran_on_auto(settings_env, tmp_path, project_dir, wait_run)
+    runner = client.app.state.runner
+    try:
+        with runner._factory() as session:
+            copilot = session.scalar(select(Provider).where(Provider.name == "Copilot"))
+            copilot.models, copilot.only_listed = [{"name": "fusion"}], True
+            session.commit()
+            lead = session.get_one(Agent, snap["agents"][0]["id"])
+            assert lead.model_from == "auto"
+            ctx = runner._ctx_after(session, lead, session.get_one(Run, lead.run_id))
+        assert ctx.model_name == "fusion" and not isinstance(ctx.model, Refused)
     finally:
         client.__exit__(None, None, None)

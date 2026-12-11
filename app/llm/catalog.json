@@ -131,23 +131,19 @@
   },
   "copilot_cli": {
    "extra": {
-    "auto": {
-     "tier": "fast",
-     "note": "Copilot picks the model for each request; no thinking level"
-    },
     "fusion": {
-     "tier": null,
-     "note": "Copilot Fusion: several models try each turn and one is kept; costs more than auto; only on plans that have it",
+     "tier": "fast",
+     "note": "Copilot picks the model each turn; High and Max run several and keep one, and cost more; no thinking level",
      "source": {
       "url": "copilot --model fusion",
-      "read_on": "2026-11-20"
+      "read_on": "2026-12-10"
      }
     }
    },
-   "extra_measured": "CLI 1.0.105 (-p): auto picked GPT-6 Luna for a short task, 0.18 AI credits; with a level it is refused",
+   "extra_measured": "CLI 1.0.124 (-p): fusion at Standard and auto at balance were one thing - the same tier in the stream, ran on mai-code-2-flash, 1 premium request each; with a level it is refused",
    "extra_source": {
-    "url": "copilot -p --model auto",
-    "read_on": "2026-11-07"
+    "url": "copilot -p --model fusion --fusion-tier standard",
+    "read_on": "2026-12-10"
    },
    "efforts_source": "--help, CLI 1.0.105, 6 Nov 2026 (--reasoning-effort; its none is KOLONİ's off, its minimal left out)",
    "efforts": [

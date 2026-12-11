@@ -82,8 +82,8 @@ test('beside each model: usable, or not usable with its why', async () => {
   open(
     told({
       models: [
-        { name: 'my-model', state: 'unusable', why: 'not offered by the provider now', retired: false },
-        { name: 'other', state: 'usable', why: null, retired: true },
+        { name: 'my-model', state: 'unusable', why: 'not offered by the provider now', retired: false, hidden: false },
+        { name: 'other', state: 'usable', why: null, retired: true, hidden: false },
       ],
     }),
   )
@@ -99,7 +99,15 @@ test('beside each model: usable, or not usable with its why', async () => {
 test('a model not known to be usable is marked so, with why', async () => {
   open(
     told({
-      models: [{ name: 'my-model', state: 'unknown', why: 'the provider does not list its models', retired: false }],
+      models: [
+        {
+          name: 'my-model',
+          state: 'unknown',
+          why: 'the provider does not list its models',
+          retired: false,
+          hidden: false,
+        },
+      ],
     }),
   )
   expect(
@@ -113,7 +121,7 @@ test('a CLI that is not installed: its install command to copy and its docs; Che
       installed: false,
       signed_in: null,
       install: { command: 'npm install -g @openai/codex', docs: 'https://github.com/openai/codex' },
-      models: [{ name: 'my-model', state: 'unusable', why: 'not installed', retired: false }],
+      models: [{ name: 'my-model', state: 'unusable', why: 'not installed', retired: false, hidden: false }],
     }),
   )
   // (what to run is beside the provider's connection; Check is under its models)
@@ -135,7 +143,7 @@ test('a CLI that is not signed in: its sign-in command', async () => {
     told({
       signed_in: false,
       sign_in: { command: 'codex login', docs: 'https://learn.chatgpt.com/docs/auth' },
-      models: [{ name: 'my-model', state: 'unusable', why: 'not signed in', retired: false }],
+      models: [{ name: 'my-model', state: 'unusable', why: 'not signed in', retired: false, hidden: false }],
     }),
   )
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))

@@ -121,12 +121,19 @@ test('a provider’s dot says its state in words too', () => {
   expect(stateOf(cli, avail({ installed: true, signed_in: true, plan: 'max' }))).toEqual(['ok', 'signed in · max'])
   expect(stateOf(cli, avail({ installed: false }))).toEqual(['bad', 'not installed'])
   expect(
-    stateOf(provider({}), avail({ models: [{ name: 'qwen', state: 'usable', why: null, retired: false }] })),
+    stateOf(
+      provider({}),
+      avail({ models: [{ name: 'qwen', state: 'usable', why: null, retired: false, hidden: false }] }),
+    ),
   ).toEqual(['ok', 'running'])
-  const refused = avail({ models: [{ name: 'm', state: 'unknown', why: 'HTTP 401 Unauthorized', retired: false }] })
+  const refused = avail({
+    models: [{ name: 'm', state: 'unknown', why: 'HTTP 401 Unauthorized', retired: false, hidden: false }],
+  })
   expect(stateOf(provider({ kind: 'anthropic', has_key: true }), refused)).toEqual(['bad', 'key refused · check it'])
   const down = avail({
-    models: [{ name: 'qwen', state: 'unknown', why: 'model server unreachable: refused', retired: false }],
+    models: [
+      { name: 'qwen', state: 'unknown', why: 'model server unreachable: refused', retired: false, hidden: false },
+    ],
   })
   expect(stateOf(provider({}), down)).toEqual(['bad', 'not answering'])
   expect(stateOf(provider({}), avail({ models: [] }))).toEqual(['off', 'not known'])

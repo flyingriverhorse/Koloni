@@ -194,7 +194,9 @@ def test_its_status_is_read_in_its_folder_with_its_plan_and_nothing_else_of_the_
     folder = client.app.state.settings.runtime_root / CLI_HOMES / made["id"]
     assert (told["signed_in"], told["plan"]) == (True, "max")
     assert "someone@" not in json.dumps(told) and "Acme" not in json.dumps(told)
-    assert [one[1:] for one in seen(tmp_path)] == [[str(folder), False]] * 2  # --help, status
+    # --help, status; then, signed in, its first answer is asked for its models (M1: this
+    # stand-in gives none), in the same folder
+    assert [one[1:] for one in seen(tmp_path)] == [[str(folder), False]] * 3
     if sys.platform != "win32":  # (off Windows: one sh line, `_login`)
         assert told["login"]["command"] == (
             f"CLAUDE_CONFIG_DIR={shlex.quote(str(folder))} {shlex.quote(cli)} auth login"
