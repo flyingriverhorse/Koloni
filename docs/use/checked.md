@@ -1160,8 +1160,8 @@ work or tells you. It never assumes the condition holds.
   the end looks again for itself (the reviewers taken and the live try made on asking are not the
   end's). One thing stands: where the Reviewer's look on asking said MERGE of the whole change -
   every reviewer, nothing blocking, its findings said, all of the diff shown - and nothing changed
-  since (no file on record, no command that may have written), the end shows that look's lines
-  and opens no second Reviewer; so does a second call. A hold, a look shown only part of the diff
+  since (no change on record, no changed file's bytes on disk, nothing more a command may have
+  written), the end shows that look's lines and opens no second Reviewer; so does a second call. A hold, a look shown only part of the diff
   ("in the part it saw") or any change since, and the end looks again. A Reviewer the
   Orchestrator opens itself is its own: it neither stands for KOLONİ's look nor starts one.
   Asking costs one more pass - its test runs and, where the change is big and was not passed

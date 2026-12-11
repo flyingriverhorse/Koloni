@@ -642,6 +642,31 @@ def test_a_whole_merge_on_asking_stands_for_the_end_on_the_same_work(
 
 
 @pytest.mark.no_po
+def test_a_file_rewritten_off_the_record_after_the_merge_is_looked_at_again(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (as `sed -i a.py` would after the asked MERGE: no change record, a.py itself is on record)
+    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
+
+    async def rewrite(_on_delta):
+        (project_dir / "a.py").write_text(BIG + "y = 1\n", encoding="utf-8")
+        return text("done")
+
+    client, _model = make_client(
+        {
+            "Lead": [write("a.py", BIG), asked(), rewrite, text("left as it is")],
+            "Reviewer": [MERGE],
+            "Reviewer 2": [MERGE],
+        },
+        executor=ScriptedExecutor([PASS, PASS, PASS]),
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert len(looks_of(snap)) == 2, looks_of(snap)
+
+
+@pytest.mark.no_po
 @pytest.mark.parametrize("first", ["hold", "cut"])
 def test_a_hold_or_a_cut_look_on_asking_is_looked_at_again_at_the_end(
     make_client, wait_run, project_dir, monkeypatch, first

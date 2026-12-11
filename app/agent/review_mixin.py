@@ -341,13 +341,20 @@ def looked_over(changes: list[proof.Change], whole: str) -> tuple[proof.Review, 
     return reasons, reasons.big or bool(reasons.security) or bool(proof.removed_tests(changes))
 
 
-def work_key(seen, whole: str, unrecorded: str | None) -> tuple:
+def work_key(seen, whole: str, unrecorded: str | None, files: tuple) -> tuple:
     """The work a look saw: the turn's newest change on record (`proof.last_change`), every line of
-    its diff by digest, and what commands changed off the record (`Proof.unrecorded`). A look
-    "passed the same work, fully seen" where this key is the same now and every review row it left
-    is "passed" - MERGE, nothing blocking, its findings section said, the whole diff shown (`left`
+    its diff by digest, what commands changed off the record (`Proof.unrecorded`) and each changed
+    file's bytes on disk now (`files`: a command may rewrite one on record). A look "passed the
+    same work, fully seen" where this key is the same now and every review row it left is
+    "passed" - MERGE, nothing blocking, its findings section said, the whole diff shown (`left`
     none; "in the part it saw" is a note)."""
-    return seen, hashlib.sha256(whole.encode("utf-8", "surrogatepass")).hexdigest(), unrecorded
+    whole_digest = hashlib.sha256(whole.encode("utf-8", "surrogatepass")).hexdigest()
+    return seen, whole_digest, unrecorded, files
+
+
+def _on_disk(folder: Path, changes: list[proof.Change]) -> tuple:
+    """Each in-project changed file of the turn by its bytes' digest in `folder` ("": gone)."""
+    return tuple((one.path, proof._digest(folder / one.path)) for one in changes if one.in_project)
 
 
 def _docs_lines(changes: list[proof.Change]) -> int:
@@ -389,7 +396,10 @@ class ReviewMixin:
         if (copy := self._kept_work(ctx)) is not None:  # (Fix it: the whole kept work is looked at)
             kept = await asyncio.to_thread(merge.kept_work, copy, ctx.agent_id)
             diff, whole, left = proof.cut([(one.path, text) for one, text in kept], MAX_REVIEW_DIFF)
-        key = work_key(seen, whole, held.unrecorded)
+        copy = self._copies.get(self._works_in(ctx) or "")  # (where the work is, as run_checks)
+        folder = copy.root if copy is not None else Path(ctx.folder)
+        files = await asyncio.to_thread(_on_disk, folder, held.changes)
+        key = work_key(seen, whole, held.unrecorded, files)
         forced = held.review_forced  # (a stronger model changed a test - always read)
         off = REVIEW_OFF if held.checks.own else TESTS_ONLY  # (the recipe's, or Tests only)
         failing = proof.still_failing(held.rows)  # (not one failing before this turn)
