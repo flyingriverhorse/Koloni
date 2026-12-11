@@ -66,6 +66,11 @@ does not have, and nobody misses there):
 A setting or a recipe saved with one of these boxes reads as before, the box left out; a turn on
 record from before still shows its rows.
 
+**A stronger model no longer starts the work over.** Its diagnosis is fix-incomplete or test-wrong:
+approach-wrong is gone, and with it "Started over in a fresh copy" - a turn's copy was dropped and made
+again on that model's word. Its rounds now always go on from the work as it is, in the project or in
+its copy ([A stronger model](../use/checked.md#a-stronger-model)).
+
 0.1.14 has no migration: the database is not changed.
 
 ### 0.1.13

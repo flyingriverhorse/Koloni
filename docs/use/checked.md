@@ -635,20 +635,16 @@ stronger model first says what is wrong, in one line of its own, before it chang
   Reviewer reads that change too (its fresh MERGE is still needed). Words that are the tests' own or
   the code's (in the failing output or the work's diff) are no quote of yours, and neither is a
   sentence of yours that asks the tests be left alone: a prohibition is no leave.
-- **approach-wrong** - the way the work went cannot pass: where the work is in its own working
-  copy, what it changed there is dropped and the work starts again from the start state in a
-  fresh copy, the stronger model told only what was tried and why it failed - "Started over in a
-  fresh copy: `why`". Work already in the project (which KOLONİ never reverts), or on a branch of
-  its own, goes on from the work as it is, and the section says so.
+
+Whatever the stronger model says, the work stays where it is - in the project, or in its copy on
+its card: no model's word drops it or starts it again.
 
 A line that only looks like a verdict - in the work itself, in a quote or a code block of its
 answer - is not one; with none, or two different ones, it goes on as fix-incomplete. A test-wrong
 that does not quote your request changes nothing: the model has said the code is right, so it is
 never told to fix the code until the old tests pass - that is how a change you asked for could be
 undone. The section says "`model` said test-wrong without the request's words: nothing more is
-changed - you decide. Its question: “…”", and no stronger tier is tried after it. An approach-wrong
-on work already in the project goes on from the work as it is - that model holds the tests right -
-under the rule below.
+changed - you decide. Its question: “…”", and no stronger tier is tried after it.
 
 **Your request, as the fix rounds read it.** What counts is what you typed for the turn: your own
 message from KOLONİ's page, or - where KOLONİ wrote the message around your words - those words
@@ -1405,7 +1401,7 @@ the Orchestrator's window, whose record holds the runs.
 | – Not checked: After a change is set to Nothing | Settings' **After a change** (When the work is done). |
 | – Not checked: off for this chat | This chat's **Test and review changes** is off. |
 | – Handed to `model` (Strongest) after 2 rounds by `model` | The Fix rounds were spent with a test still failing: the next stronger tier tries. Its model's use counts. |
-| – `model` says fix-incomplete: `why` | The stronger model's diagnosis, before it changed anything (fix-incomplete, test-wrong, approach-wrong). |
+| – `model` says fix-incomplete: `why` | The stronger model's diagnosis, before it changed anything (fix-incomplete or test-wrong). |
 | – Test changed: `why` | The stronger model changed a test, quoting your request. The Reviewer reads it, whatever the change's size. |
 | – `model` said test-wrong without the request's words: nothing more is changed - you decide. Its question: “…” | The stronger model holds the code right but quoted nothing you typed: no code is changed to make the old tests pass, and no stronger tier is tried. |
 | ✗ You asked that the tests be left alone: they still fail, and no fix round was started - you decide (Fix it) | Your message asked that the tests be left alone: nothing is changed. **Fix it** asks the Orchestrator why each test fails and what it would do, changing nothing yet ([A stronger model](#a-stronger-model)). |
@@ -1414,7 +1410,6 @@ the Orchestrator's window, whose record holds the runs.
 | ✗ Not a pass: `model` changed a test without leave (`files`) | Its diagnosis was not test-wrong, yet it changed or deleted a test - or what says which tests run: a `conftest.py`, `pytest.ini`, `tox.ini`, `setup.cfg`, `pyproject.toml`, `package.json`, a Vitest, Vite, Jest, Karma, Mocha or Playwright config: the tests passing then is no pass, and the work stays as failing. **Fix it** asks for the fix, saying why in KOLONİ's own words (never the file names or output a model chose). `pytest.toml` and `.pytest.ini` count, and a Vitest workspace. |
 | ✗ Not a pass: the Reviewer held `model`'s test change | Its test-wrong change did not get the Reviewer's MERGE - a HOLD, a blocking finding, or no verdict line: the work stays as failing. |
 | ✗ Not a pass: the Reviewer did not read `model`'s test change (`why`) | Its test-wrong change needs a fresh MERGE from the Reviewer; the Reviewer could not look, or the turn's token limit was reached: the work stays as failing. |
-| – Started over in a fresh copy: `why` | The stronger model said approach-wrong: the copy's changes were dropped and the work began again from the start state. |
 | – Strongest skipped: over its limit | That tier's provider is past its limit of spend: it is not handed the fix. |
 | ✗ Not taken in: 2 tests still fail after rounds by `A` and `B` | The work stays in its copy, with the stronger model's question: **Take in anyway** or **Fix it** with your answer. |
 | ✗ Not taken in: on hold - a look of KOLONİ's still holds it: its findings after its fix rounds, or no verdict line | Work in a copy (a recipe's) that the Reviewer or Security reviewer still holds - or whose look gave no verdict line - stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
