@@ -82,6 +82,7 @@ Turn = tuple[list[set[str]], dict[str, str | None]]
 PROPOSAL_WORDS = ("title", "detail", "criteria", "story", "evidence")
 WHERE = "a task proposed for the To-do list"
 CHANGED = "a change to a task of the To-do list"
+ASSESSED = "an assessment of a task of the To-do list"
 
 
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
@@ -1293,14 +1294,17 @@ class TalkMixin:
         conversation's project (`app.todo.backlog`, whose functions bear the tools' names)."""
         # A task whose words read like orders is proposed on a card marked so, a change of such
         # words not made - and the user warned either way.
+        # (an assessment too: later agents read it with the task)
+        words = ("text",) if name == "assess_task" else PROPOSAL_WORDS
         orders = (
-            injection.scan("\n".join(str(args.get(key) or "") for key in PROPOSAL_WORDS))
-            if name in ("add_task", "change_task")
+            injection.scan("\n".join(str(args.get(key) or "") for key in words))
+            if name != "read_backlog"
             else []
         )
-        if orders and name == "change_task":
+        if orders and name != "add_task":
+            where = ASSESSED if name == "assess_task" else CHANGED
             injection.warn(
-                self._factory, self.bus, ctx.cid, ctx.run_id, ctx.agent_id, orders, "agent", CHANGED
+                self._factory, self.bus, ctx.cid, ctx.run_id, ctx.agent_id, orders, "agent", where
             )
             raise ToolError(backlog.NOT_CHANGED)
         by = backlog.ORCHESTRATOR if not ctx.depth else _named(ctx.name or ctx.role)

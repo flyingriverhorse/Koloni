@@ -147,8 +147,13 @@ def waiting(session: Session, tasks: list[BacklogTask]) -> set[str]:
 def not_in(session: Session, tasks: list[BacklogTask]) -> set[str]:
     """The tasks waiting for review whose chat holds work not in the project yet: changes waiting
     for Take in, or a working copy kept for the user's word. So "done?" is not asked of a task whose
-    recipe stopped before Take in."""
-    review = [task.id for task in tasks if task.status == "review"]
+    recipe stopped before Take in - and those an agent marked done (`po["done"]`), so that the
+    user's Done is not given before the work is in."""
+    review = [
+        task.id
+        for task in tasks
+        if task.status == "review" or task.status == "done" and (task.po or {}).get("done")
+    ]
     if not review:
         return set()
     return {
@@ -1142,7 +1147,9 @@ def read_backlog(session: Session, project_id: str, args: dict) -> str:
     `story` where given (`_filtered`) - or, with a task_id, that task in full."""
     if args.get("task_id") is not None:
         task = _task(session, project_id, args)
-        by = "an agent" if task.created_by == "agent" else "the user"
+        by = ("an agent" if task.created_by == "agent" else "the user") + (
+            ", its words changed by an agent since" if (task.po or {}).get("reworded") else ""
+        )
         done = (task.po or {}).get("done") if task.status == "done" else None
         story = _story_titles(session, project_id).get(task.story_id or "")
         return "\n".join(

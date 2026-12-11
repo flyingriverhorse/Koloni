@@ -10,6 +10,8 @@ Revision ID: 0219
 Revises: 0217
 """
 
+import re
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -58,13 +60,19 @@ NOW_SCOUT = (
 
 
 def _set(name: str, new: str, old: str) -> None:
-    op.get_bind().execute(
-        sa.text(
-            "UPDATE roles SET instructions = :new WHERE builtin AND instructions = :old "
-            "AND (name = :name OR name LIKE :built_in)"
-        ),
-        {"new": new, "old": old, "name": name, "built_in": f"{name} (built-in%)"},
+    """The built-in role `name` - by its name exactly, or as 0174 renamed it ("Scout (built-in)",
+    "Scout (built-in 2)"), no other - from `old` to `new`, where its words are still `old`."""
+    bind = op.get_bind()
+    named = re.compile(rf"{re.escape(name)}(?: \(built-in(?: \d+)?\))?")
+    found = bind.execute(
+        sa.text("SELECT id, name FROM roles WHERE builtin AND instructions = :old"), {"old": old}
     )
+    for role_id, role_name in found.all():
+        if named.fullmatch(role_name):
+            bind.execute(
+                sa.text("UPDATE roles SET instructions = :new WHERE id = :id"),
+                {"new": new, "id": role_id},
+            )
 
 
 def upgrade() -> None:

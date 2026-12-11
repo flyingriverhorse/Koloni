@@ -789,6 +789,7 @@ const subLine = (task: BacklogTask, state: ReturnType<typeof runState>, tag: str
     state !== tag && state,
     task.po?.added_by && `Added by ${task.po.added_by}`,
     done && `Done by ${done.by}: ${done.evidence}`,
+    done && task.not_in && 'its work is not in the project yet',
     held.length > 0 && `${held.map(one => one.title).join(', ')} waits for your Done`,
     task.pending && 'A change to it waits under Waiting for your word',
   ]

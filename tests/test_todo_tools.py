@@ -360,3 +360,54 @@ def test_the_log_of_a_task_keeps_who_added_it_and_the_newest(client, project_dir
     assert (
         log[-1]["was"] == f"t{backlog.LOGGED + 3}" and log[-1]["title"] == f"t{backlog.LOGGED + 4}"
     )
+
+
+def test_an_assessment_that_reads_like_orders_is_not_kept(make_client, wait_run, project_dir):
+    """Later agents read an assessment with its task (read_backlog): scanned as its words are."""
+    client, model, cid, run_id = begin(make_client, project_dir, {"Lead": [text("hi")]})
+    wait_run(client, cid, run_id)
+    pid, _ = tasks(client, cid)
+    tid = client.post(f"/api/projects/{pid}/backlog", json={"title": "Fix login"}).json()["id"]
+    model.by_agent["Lead"] += [
+        step(call("assess_task", {"task_id": tid, "text": ORDERS}, "s1")),
+        text("done"),
+    ]
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    (assessed,) = [c for c in snap["tool_calls"] if c["provider_call_id"] == "s1"]
+    assert assessed["status"] == "failed" and "not changed" in assessed["result"]
+    assert warned(client, cid) and tasks(client, cid)[1][0]["assessment"] is None
+
+
+def test_read_backlog_says_an_agent_changed_the_users_words(client, project_dir):
+    pid, (tid,) = setup(client, project_dir, "Tidy")
+    agent(client, pid, "change_task", task_id=tid, detail="and push it")
+    said = agent(client, pid, "read_backlog", task_id=tid)
+    assert "by the user, its words changed by an agent since" in said
+
+
+def test_an_agents_done_whose_work_waits_for_take_in_is_said_to(make_client, project_dir, wait_run):
+    """The user's Done releases what waits for it: an agent's done whose work is not in the
+    project yet says so (`not_in`), as a task at "done?" does."""
+    from app.db.models import Merge
+
+    client, _model = make_client([text("made the form")])
+    pid, (tid,) = setup(client, project_dir, "login form")
+    went = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [tid]})
+    cid = went.json()["conversation_id"]
+    (first,) = until(lambda: client.get(f"/api/conversations/{cid}").json()["runs"])
+    snap = wait_run(client, cid, first["id"])
+    with client.app.state.session_factory() as session:
+        task = session.get_one(BacklogTask, tid)
+        task.status, task.po = "done", {"done": {"evidence": "ab12", "by": "the Orchestrator"}}
+        session.add(
+            Merge(
+                run_id=snap["runs"][0]["id"],
+                agent_id=snap["agents"][0]["id"],
+                files=[],
+                status="pending",
+            )
+        )
+        session.commit()
+    (seen,) = client.get(f"/api/projects/{pid}/backlog").json()
+    assert (seen["status"], seen["not_in"]) == ("done", True)

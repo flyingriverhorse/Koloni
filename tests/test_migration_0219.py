@@ -33,7 +33,8 @@ def _said(db):
         return dict(
             conn.execute(
                 "SELECT name, instructions FROM roles "
-                "WHERE name IN ('Hive keeper', 'Scout', 'Scout (built-in)', 'Judge')"
+                "WHERE name IN ('Hive keeper', 'Scout', 'Scout (built-in)', 'Judge', "
+                "'Scout (built-in backup)')"
             )
         )
 
@@ -48,6 +49,7 @@ def test_koloni_s_words_are_rewritten_an_edited_one_and_the_users_are_not_and_ba
         _role(conn, "Scout (built-in)", M.WAS_SCOUT, 1, "plan")  # (0174: a user's took the name)
         _role(conn, "Scout", M.WAS_SCOUT, 0, "plan")  # (that role of the user's, its words copied)
         _role(conn, "Judge", M.WAS_SCOUT, 1, "plan")  # (another built-in given the same words)
+        _role(conn, "Scout (built-in backup)", M.WAS_SCOUT, 1, "plan")  # (no name 0174 gives)
     before = _said(db)
     command.upgrade(cfg, "0219")
     assert _said(db) == {

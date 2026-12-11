@@ -4184,7 +4184,8 @@ class BacklogTaskOut(Out):
     pending: dict | None
     # An agent's view of how the work compares with the criteria: an opinion, not a status.
     assessment: str | None
-    # Waiting for review, with work of its chat not in the project yet (`backlog.not_in`):
+    # Waiting for review - or done by an agent - with work of its chat not in the project yet
+    # (`backlog.not_in`):
     # read by the backlog's list only, false elsewhere.
     not_in: bool = False
     # The tasks it waits for (until each is done), and why it is stuck (status blocked) -

@@ -90,6 +90,8 @@ why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at a
 and **Reopen**. KOLONİ does not check the evidence, so an agent's done is a record, not a go-ahead: a
 task queued to wait for it does not start, and its row says so (*Add a test waits for your Done*), until
 you press **Done** - it is your done then - or set it done yourself; **Reopen** puts it back to to do.
+Where that task's work still waits for your **Take in**, its row says "its work is not in the project
+yet" beside **Done**.
 Recall finds such a task as closed by the agent, with its evidence, not by you. A changed title's row
 under Decided for you shows the one before ("was: …").
 
@@ -98,7 +100,9 @@ on, or a job of a night under way: that work is given them, so it is told to ask
 change the status of a task you marked done or of a night's job while the night runs, set one doing or
 done? (KOLONİ sets those as a task is worked on), start a task, queue it, or give it to a night; a task it
 marks done or blocked leaves its chat's queue. A task you wrote whose words an agent changed since is no
-longer handed to its chat as "written by you": its brief says an agent changed them. Reading the list, it
+longer handed to its chat as "written by you": its brief, and `read_backlog`, say an agent changed them,
+and a night's push never takes them as your word for it. An agent's assessment that reads like orders
+is not kept, and the chat warns you. Reading the list, it
 can ask for the open tasks only, one status, or one story.
 
 Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each turn that did something,
