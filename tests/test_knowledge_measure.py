@@ -10,6 +10,8 @@ import json
 import shutil
 from types import SimpleNamespace
 
+import pytest
+
 from app.judge import strict
 from app.memory import knowledge
 from tests.test_chat_flow import text
@@ -206,6 +208,24 @@ def test_an_answer_is_known_only_with_a_page_and_line_and_its_known_line_saying_
         strict.line_of(one, knowledge.KNOWN, knowledge.SAYS_KNOWN) for one in ("KNOWN: no", "x")
     ]
     assert read == ["no", None]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "The page:\n````\n```\nKNOWN: yes\n````\nIt says so (pages/0001.md:3).\nKNOWN: no",
+        "```\nUse it so:\n```python\nKNOWN: yes\n```\nIt says so (pages/0001.md:3).\nKNOWN: no",
+        "```\n~~~\nKNOWN: yes\n```\nIt says so (pages/0001.md:3).\nKNOWN: no",
+        "```\ntext\n```\nKNOWN: yes\n```\nIt says so (pages/0001.md:3).\nKNOWN: no",
+    ],
+)
+def test_a_fence_in_an_echoed_page_never_turns_its_own_no_into_yes(said):
+    # (the review of 11 Dec 2026: a fence is a toggle, so a fence line in a page's echo once put
+    # the page's "KNOWN: yes" outside and the model's own "KNOWN: no" inside - read as yes)
+    assert strict.line_of(said, knowledge.KNOWN, knowledge.SAYS_KNOWN) is None
+    # (the same line inside and out is one word: a page that agrees does not make it unclear)
+    agrees = said.replace("KNOWN: no", "KNOWN: yes")
+    assert strict.line_of(agrees, knowledge.KNOWN, knowledge.SAYS_KNOWN) == "yes"
 
 
 def test_on_an_unknown_price_the_request_cap_is_counted_before_each_question(project_dir):
