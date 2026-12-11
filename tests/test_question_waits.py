@@ -24,7 +24,7 @@ from app.llm.model_client import StepResult, ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient, ToolServer
 from app.main import create_app
-from tests.conftest import Gate
+from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -207,16 +207,45 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
     )
 
 
+def late_in_line(monkeypatch):
+    """The call in line takes its next step late once the tool server's turn is handed to it (a
+    busy loop, CI 10 Dec) - while the end of Codex's turn looks every 0.1 s for what it outran."""
+
+    class Late(asyncio.Lock):
+        handed = 0
+
+        async def acquire(self):
+            got = await super().acquire()
+            self.handed += 1
+            if self.handed == 2:  # (the first was the card's)
+                await asyncio.sleep(scaled(0.3))
+            return got
+
+    real = ToolServer.__init__
+
+    def init(self, *args, **kwargs):
+        real(self, *args, **kwargs)
+        self._turn = Late()
+
+    monkeypatch.setattr(ToolServer, "__init__", init)
+
+
+@pytest.mark.parametrize("late", [False, True])
 def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_turn_comes(
     native_app,  # noqa: F811
     wait_run,  # noqa: F811
     project_dir,
     tmp_path,
     monkeypatch,
+    late,
 ):
     # The review's probe: create_role's card held the tool server's turn, ask_user stood in line
     # behind it, and Codex ended its turn - the question in line was let go of before it was ever
-    # asked. Now it is let go of only once it has its turn: asked then, and handed on.
+    # asked. Now it is let go of only once it has its turn: asked then, and handed on. `late`: the
+    # turn's end once closed the tool server as the card ended, the question still on its way to
+    # its turn - cut unasked, the Orchestrator completed (CI, three times on 10 Dec).
+    if late:
+        late_in_line(monkeypatch)
     runs, go = tmp_path / "runs.log", tmp_path / "go"
     role = {"name": "Zed", "tools": ["read_file"], "prompt": "Reads."}
     client, provider, _default = native_app(
@@ -245,6 +274,47 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert _runs_of(runs) == ["start", "end", "start", "end"]
     assert calls(snap) == [("create_role", "succeeded"), ("ask_user", "succeeded")]
+
+
+@pytest.mark.parametrize("late", [False, True])
+def test_a_second_question_in_line_as_the_turn_ends_is_refused_on_record_not_cut(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+    late,
+):
+    # Codex asked twice and ended its turn, the second question in line behind the first: once
+    # the first is handed on, the second gets its turn and is refused (one question at a time),
+    # on record - `late`: the turn's end once closed the tool server first, and the second call
+    # was gone from the record.
+    if late:
+        late_in_line(monkeypatch)
+    runs, go = tmp_path / "runs.log", tmp_path / "go"
+    second = {"question": "And how many bins?", "options": ["10", "20"]}
+    client, provider, _default = native_app(
+        [
+            {"koloni": "ask_user", "args": ASKED, "pending": True, "after": str(go)},
+            {"koloni": "ask_user", "args": second, "pending": True},
+            {"wait_for": taken(monkeypatch, "ask_user", tmp_path / "taken")},
+            {"say": LEFT_OPEN, "phase": "final_answer"},
+        ],
+        runs=str(runs),
+        later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
+        later_when="after your CLI had let go of it",
+    )
+    cid, run_id = native_start(client, project_dir, provider)
+    until(client, cid, lambda s: s["questions"], timeout=30)
+    go.touch()
+    waits_for_the_user(client, cid, runs)
+    snap = until(client, cid, lambda s: len(s["tool_calls"]) >= 2, timeout=10)
+    assert calls(snap) == [("ask_user", "running"), ("ask_user", "denied")]
+    (question,) = snap["questions"]
+    answer(client, question, "median")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert _runs_of(runs) == ["start", "end", "start", "end"]
 
 
 def test_a_cli_woken_by_a_report_is_still_told_to_give_its_answer_again(
