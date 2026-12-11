@@ -9,10 +9,15 @@ page and line (`knowledge.answered`). No phrase table reads its words.
 Each case of `tests/data/knowledge_known_cases.json` - a title, English or Turkish - is asked as the
 measure asks it (`knowledge.asked_of`: its guide and the parts `lookup` finds, no tools) of a small
 fake knowledge written as a learning leaves it in a temp folder, through KOLONİ's own client for
-that provider (`measure_judge.client_of`, `ask_once`). Half the titles are answered by its pages;
-the other half have their words in the pages but not their answer. A case is right where its line is
-there and says what the case wants (`line_right`); `counted_right` is what the page would show
-(`answered`, with the page and line). It spends `--runs` calls a case (20 cases).
+that provider (`measure_judge.client_of`; a CLI in its session mode). Its read tools (`list_dir`,
+`read_file`, `search`, KOLONİ's own `run_read_tool` over that folder, at most `MOST_CALLS` calls)
+are answered: offered none, Codex once reached for one of its own and KOLONİ stopped the session
+(`OwnStop`, 3 of 20 runs) - such a run is tried once more, then kept as an error. (The product's
+measure offers no tools: what a run here does with them is noted on its row, `calls`.) Half the
+titles are answered by its pages; the other half have their words in the pages but not their
+answer. A case is right where its line is there and says what the case wants (`line_right`);
+`counted_right` is what the page would show (`answered`, with the page and line). It spends
+`--runs` calls a case (20 cases), and one more for a run stopped once.
 
   # Claude Code (its own sign-in), the haiku model
   python scripts/measure_known.py --kind claude_cli --model haiku --out known-haiku.json
@@ -42,14 +47,27 @@ from measure_judge import client_of, provider_of  # noqa: E402
 
 from app.judge import strict  # noqa: E402
 from app.llm import raw  # noqa: E402
-from app.llm.providers import KINDS, ask_once  # noqa: E402
+from app.llm.model_client import OwnStop  # noqa: E402
+from app.llm.providers import KINDS  # noqa: E402
 from app.memory import knowledge  # noqa: E402
 from app.toolbox import web  # noqa: E402
+from app.toolbox.tools import (  # noqa: E402
+    READ_TOOLS,
+    TOOL_SCHEMAS,
+    ToolError,
+    parse_arguments,
+    run_read_tool,
+)
+from app.workspace import Workspace  # noqa: E402
 
 CASES = ROOT / "tests" / "data" / "knowledge_known_cases.json"
 SECONDS = 300  # shortcut: one limit for every kind (a CLI answers slower than an API)
 WHY_CHARS = 300
 BAR = 0.9
+TOOLS = [one for one in TOOL_SCHEMAS if one["function"]["name"] in READ_TOOLS]
+MOST_CALLS = 6  # read tool calls a run at most; then it is told to answer
+SPENT = f"error: no more calls ({MOST_CALLS}) - answer now"
+SESSION_KINDS = ("claude_cli", "codex_cli", "copilot_cli")
 
 
 def every() -> dict:
@@ -100,18 +118,68 @@ def scored(case: dict, said: str) -> dict:
     }
 
 
-async def ask(case: dict, sent: list[dict], client, model: str, run: int) -> dict:
-    """One case asked once: its row of the report (an error's row says it)."""
-    row = {"id": case["id"], "lang": case["lang"], "want": case["want"], "run": run}
-    try:
-        async with asyncio.timeout(SECONDS):
-            # (as the measure asks: its answer capped where the client takes a cap)
-            said, _result = await ask_once(client, model, sent, **knowledge.most_written(client))
-    except TimeoutError:
-        return {**row, "error": f"no answer in {SECONDS} s"}
-    except Exception as exc:  # (a failed call is an error, never a pass)
-        return {**row, "error": raw.hidden(f"{type(exc).__name__}: {exc}")[:WHY_CHARS]}
-    return {**row, **scored(case, said)}
+async def answer(client, model: str, sent: list[dict], root: Path) -> tuple[str, int]:
+    """One run of the question with the read tools over `root` answered (`TOOLS`): its answer
+    ("" where it still called at the end) and the calls it made."""
+    ws, made, said = Workspace(root), 0, []
+
+    async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
+        nonlocal made
+        made += 1
+        if made > MOST_CALLS or name not in READ_TOOLS:
+            return False, SPENT if made > MOST_CALLS else f"error: {name} is not available"
+        try:
+            return True, await asyncio.to_thread(
+                run_read_tool, ws, name, parse_arguments(arguments)
+            )
+        except ToolError as exc:
+            return False, f"error: {exc}"
+
+    async def on_text(text: str) -> None:
+        said.append(text)
+
+    if getattr(client, "session", False):
+        await client.run_session(model, sent, TOOLS, call_tool, on_text)
+        return "".join(said).strip(), made
+    messages, more = list(sent), knowledge.most_written(client)  # (its cap, as the measure's)
+    for _ in range(MOST_CALLS + 2):
+        said.clear()
+        step = await client.stream_step(model, messages, TOOLS, on_text, **more)
+        if not step.tool_calls:
+            return (step.content or "".join(said)).strip(), made
+        calls = [
+            {
+                "id": one.id,
+                "type": "function",
+                "function": {"name": one.name, "arguments": one.arguments},
+            }
+            for one in step.tool_calls
+        ]
+        messages.append({"role": "assistant", "content": step.content, "tool_calls": calls})
+        for one in step.tool_calls:
+            out = (await call_tool(one.name, one.arguments))[1]
+            messages.append({"role": "tool", "tool_call_id": one.id, "content": out})
+    return "", made
+
+
+async def ask(case: dict, sent: list[dict], client, model: str, run: int, root: Path) -> dict:
+    """One case asked: its row of the report (an error's row says it). A run KOLONİ's own rule
+    stopped (`OwnStop`) is tried once more; a second stop is an error, never a wrong line."""
+    row: dict = {"id": case["id"], "lang": case["lang"], "want": case["want"], "run": run}
+    for tried in (1, 2):
+        try:
+            async with asyncio.timeout(SECONDS):
+                said, made = await answer(client, model, sent, root)
+            break
+        except OwnStop as exc:
+            row["stopped"] = raw.hidden(str(exc))[:WHY_CHARS]
+            if tried == 2:
+                return {**row, "error": f"OwnStop twice: {row['stopped']}"}
+        except TimeoutError:
+            return {**row, "error": f"no answer in {SECONDS} s"}
+        except Exception as exc:  # (a failed call is an error, never a pass)
+            return {**row, "error": raw.hidden(f"{type(exc).__name__}: {exc}")[:WHY_CHARS]}
+    return {**row, "tries": tried, "calls": made, **scored(case, said)}
 
 
 def summary(rows: list[dict]) -> dict:
@@ -130,6 +198,7 @@ def summary(rows: list[dict]) -> dict:
             for lang in sorted({row["lang"] for row in rows})
         },
         "errors": [row["id"] for row in rows if "error" in row],
+        "tried_again": [row["id"] for row in rows if row.get("stopped")],
         "passed": bool(rows) and min(line, counted) >= BAR * len(rows),
     }
 
@@ -144,7 +213,8 @@ def shown(out: dict, model: str) -> str:
             f"  counted right (line and page): {out['counted_right'][0]} / "
             f"{out['counted_right'][1]}",
             f"  by language (line right): {out['by_lang']}",
-            f"  errors: {out['errors']}",
+            f"  errors (not counted as lines): {out['errors']}",
+            f"  stopped by KOLONİ's rule, tried again: {out['tried_again']}",
             f"  passed: {out['passed']} (both >= {BAR:.0%})",
         )
     )
@@ -171,12 +241,31 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
     return args
 
 
+def asked_on(args: argparse.Namespace, runtime: Path, override):
+    """KOLONİ's client for the provider the command line names; None (said) where it is not asked
+    so: no such client, or a CLI that keeps its own tools."""
+    provider = provider_of(args)
+    if provider.api_key:
+        raw.use(lambda: [provider.api_key])  # (masked wherever it is written)
+    try:
+        client = client_of(provider, args.model, runtime, override)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return None
+    if getattr(client, "native", False):
+        print(f"not asked on {args.kind} {args.mode}: its own tools stay on", file=sys.stderr)
+        return None
+    return client
+
+
 def main(argv: list[str] | None = None, override=None) -> int:
     """Run the measurement (`override`: a client to ask instead - the tests' fake); the exit code
     as the module's text says."""
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")  # (Turkish cases on a Windows console)
     args = arguments(argv)
+    if args.kind in SESSION_KINDS and not args.mode:
+        args.mode = "session"  # (a CLI with KOLONİ's read tools, its own off)
     file = every()
     ids = {one.strip() for one in args.ids.split(",")} if args.ids else None
     cases = [case for case in file["cases"] if ids is None or case["id"] in ids][: args.limit]
@@ -198,18 +287,12 @@ def main(argv: list[str] | None = None, override=None) -> int:
             return 0
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)  # (before the calls are spent)
-        provider = provider_of(args)
-        if provider.api_key:
-            raw.use(lambda: [provider.api_key])  # (masked wherever it is written)
-        try:
-            client = client_of(provider, args.model, Path(tmp), override)
-        except ValueError as exc:
-            print(exc, file=sys.stderr)
+        if (client := asked_on(args, Path(tmp), override)) is None:
             return 2
 
         async def all_runs() -> list[dict]:
             return [
-                await ask(case, sent[case["id"]] or [], client, args.model, n)
+                await ask(case, sent[case["id"]] or [], client, args.model, n, root)
                 for n in range(1, args.runs + 1)
                 for case in cases
             ]

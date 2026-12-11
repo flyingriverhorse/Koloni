@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.llm.model_client import StepResult
+from app.llm.model_client import OwnStop, StepResult, ToolCallRequest
 from app.memory import knowledge
 
 CASES = Path(__file__).parent / "data" / "knowledge_known_cases.json"
@@ -58,10 +58,67 @@ def test_a_right_model_passes_and_the_report_is_written(measure, tmp_path, capsy
     assert measure.main([*ARGV, "--out", str(out)], override=client) == 0
     report = json.loads(out.read_text("utf-8"))
     assert report["summary"]["passed"] and report["summary"]["line_right"] == [20, 20]
-    # (asked as the measure asks: the guide and the parts found, no tools)
+    # (asked as the measure asks - the guide and the parts found - with KOLONİ's read tools)
     messages, tools = client.sent[0]
-    assert tools is None and "Here you have no tools" in messages[0]["content"]
+    assert "Here you have no tools" in messages[0]["content"]
+    assert {one["function"]["name"] for one in tools} == {"list_dir", "read_file", "search"}
     assert "passed: True" in capsys.readouterr().out
+
+
+class Reads:
+    """A step client that reads its first page with read_file, then answers from what it read."""
+
+    def __init__(self):
+        self.read: list[str] = []
+
+    async def stream_step(self, model_id, messages, tools, on_delta, **_more):
+        if messages[-1]["role"] == "tool":
+            self.read.append(messages[-1]["content"])
+            return StepResult("pages/0001.md:7\nKNOWN: yes", [], 10, 2)
+        where = ".koloni/knowledge/pay/pages/0001.md"
+        call = ToolCallRequest("r1", "read_file", json.dumps({"path": where}))
+        return StepResult("", [call], 10, 2)
+
+
+def test_a_read_tool_is_answered_from_the_fake_knowledge(measure, tmp_path):
+    client = Reads()
+    out = tmp_path / "r.json"
+    assert (
+        measure.main([*ARGV, "--out", str(out), "--ids", "en-yes-approval"], override=client) == 0
+    )
+    (row,) = json.loads(out.read_text("utf-8"))["cases"]
+    assert (row["calls"], row["line_right"]) == (1, True) and "second approval" in client.read[0]
+
+
+class Stops:
+    """A step client KOLONİ's own rule stops `times` times a case, then answers right."""
+
+    def __init__(self, times: int):
+        self.times, self.seen = times, {}
+
+    async def stream_step(self, model_id, messages, tools, on_delta, **_more):
+        asked = messages[-1]["content"]
+        self.seen[asked] = self.seen.get(asked, 0) + 1
+        if self.seen[asked] <= self.times:
+            raise OwnStop("Codex used a tool of its own (list_mcp_resources)")
+        case = next(
+            one
+            for one in json.loads(CASES.read_text("utf-8"))["cases"]
+            if knowledge.MEASURE_ASKED.format(title=one["title"]) == asked
+        )
+        return StepResult(right(case), [], 10, 2)
+
+
+def test_a_run_stopped_by_koloni_is_tried_once_more_then_an_error(measure, tmp_path, capsys):
+    out = tmp_path / "r.json"
+    assert measure.main([*ARGV, "--out", str(out)], override=Stops(1)) == 0
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    assert summary["line_right"] == [20, 20] and len(summary["tried_again"]) == 20
+    assert measure.main([*ARGV, "--out", str(out)], override=Stops(2)) == 1
+    summary = json.loads(out.read_text("utf-8"))["summary"]
+    # (an error, never a wrong line)
+    assert len(summary["errors"]) == 20 and summary["wrong_line"] == summary["no_line"] == []
+    assert "OwnStop twice" in json.loads(out.read_text("utf-8"))["cases"][0]["error"]
 
 
 def test_no_line_or_an_unclear_one_is_wrong_and_fails(measure, tmp_path):
