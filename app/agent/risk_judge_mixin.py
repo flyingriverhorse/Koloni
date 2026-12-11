@@ -718,8 +718,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         "risky" kept for the turn, never its "fine" nor a Run on its card -, and runs only on the
         model's own "fine", what it names looked at again (`risk_judge.on_disk`, `_push_takes`);
         any other answer but its "risky" (no verdict, not asked, the switch off) gives the card
-        back. So is a force push of the feature branch (`_push_takes`) - asked only of a model
-        measured for it (`_lock`, `_risk_asked`); on another its card says so (`NOT_MEASURED`).
+        back - and a push's "fine" runs only where a sentence of the user's asks for it besides
+        (`_push_goes`: the second key; else its card). So is a force push of the feature branch
+        (`_push_takes`) - asked only of a model measured for it (`_lock`, `_risk_asked`); on
+        another its card says so (`NOT_MEASURED`).
         And a ☾ Away job's at Full auto: its plain delete, emptying or throw-away in its own copy
         (`_risk_takes`; a stop by name in a copy is asked at every level: `copy_reason`) - "fine"
         runs, "risky" is parked with the judge's sentence (`_parker`), anything else as the list
@@ -752,14 +754,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # (what it names looked at again once the judge said fine - a link may have been
             # made meanwhile, a push's repository moved; KOLONİ's own command is looked at once
             # more as it runs: `_gate_open`, and a push's branch and commit: `push_judge.moved`)
-            if takes and not judged[0] and pushes:
-                pushed = await self._push_takes(ctx, command, cwd, root, found, known)
-                if pushed is None:
-                    return found
-                judged = ("", {**(judged[1] or {}), "push": pushed})
-            elif takes and not judged[0]:
-                if not await asyncio.to_thread(risk_judge.on_disk, root, with_cwd(command, cwd)):
-                    return found
+            if pushes:  # (its "fine": the second key, `_push_goes`)
+                return await self._push_goes(ctx, command, cwd, root, found, known, judged)
+            if (
+                takes
+                and not judged[0]
+                and not await asyncio.to_thread(risk_judge.on_disk, root, with_cwd(command, cwd))
+            ):
+                return found
             return self._risk_refuses(ctx, *judged) if watched else judged
         except asyncio.CancelledError:
             raise
@@ -882,6 +884,32 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if why:
             log.info("run %s: a push stays the list's card: %s", ctx.run_id, why)
         return None if why else seen
+
+    async def _push_goes(
+        self: "AgentRunner",
+        ctx: Ctx,
+        command: str,
+        cwd: str | None,
+        root: Path,
+        found: tuple[str, dict | None],
+        known: bool,
+        judged: tuple[str, dict | None],
+    ) -> tuple[str, dict | None]:
+        """A push Full auto's judge called fine (`judged`) goes with no card only on a second key
+        (0.1.14): a sentence of the user's own messages that asks for this push, as the day's
+        question finds it (`_push_leave`) - asked after the judge, never in place of it. Without
+        one, its card, saying why - quoting the user's sentence where `_said_so` found one
+        (`found`'s record). With both, what it sends is looked at again (`_push_takes`: the judge
+        and the question may take seconds), and their sentence goes on its record (`quote`,
+        `source`): the decision log's row of it (`decisions._pushed_row`)."""
+        quote, why = await self._push_leave(ctx)
+        if not quote:
+            log.info("run %s: a push waits on its card: %s", ctx.run_id, why)
+            return why, found[1]
+        pushed = await self._push_takes(ctx, command, cwd, root, found, known)
+        if pushed is None:
+            return found
+        return "", {**(judged[1] or {}), "push": pushed, "quote": quote, "source": "message"}
 
     def _risk_line(
         self: "AgentRunner",

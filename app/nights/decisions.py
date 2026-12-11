@@ -6,7 +6,8 @@ note_decision (`NotedDecision`, the one table of the log's own, which that tool 
 the reads outside the project Full auto's judge let through (`JudgedRead`, one by one) - and, on
 that table, the candidates KOLONİ picked with no card on the Judge's two orders.
 Read from the records that keep each of them: no model asked, and nothing writes here - no row is
-changed or hidden by an agent. The judge's "fine" on a command is counted, not listed. Agents' and
+changed or hidden by an agent. The judge's "fine" on a command is counted, not listed - but for a
+push that went on it and on the user's own sentence (`_pushed_row`). Agents' and
 models' words are masked, cut and marked where they read like orders (`said`); they are shown,
 never given to an agent as orders.
 shortcut: read from the records, a row leaves the log where its record changes - the user's own
@@ -373,6 +374,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
             Conversation.title,
             Command.status,
             Command.run_id,
+            Command.exit_code,
         )
         .join(Run, Run.id == Command.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -386,9 +388,15 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     rows: list[Later] = []
     fine = 0
     unasked: dict[str, list] = {}
-    for command_id, line, judged, at, cid, title, status, run_id in found:
+    for command_id, line, judged, at, cid, title, status, run_id, code in found:
         judged = judged or {}
         kind = "risk" if judged.get("kind") == "risk" else "words"
+        # (a push that went on the judge's "fine" and a sentence of yours, and went: its row)
+        if _pushed_on_your_word(judged, code):
+            rows.append(
+                (utc(at), None, partial(_pushed_row, command_id, judged, utc(at), cid, title))
+            )
+            continue
         if kind == "risk" and judged.get("verdict") == "fine":
             fine += 1
         # (run as with the judge off, every judge refused for room: one row a turn, below - not
@@ -438,6 +446,44 @@ def _command(
         source=next((one for one in FROM if one == judged.get("source")), None)
         if who == "your_words"
         else None,
+    )
+
+
+# A push Full auto's judge called fine that went on the second key, the user's own sentence
+# (`RiskJudgeMixin._push_goes`): the branch, and that sentence - none of it to OK or undo.
+PUSHED_ON = "Pushed {branch} to origin - on your word: '{quote}'"
+
+
+def _pushed_on_your_word(judged: dict, code: int | None) -> bool:
+    """Whether a command's record is a push that went on the judge's "fine" and a sentence of the
+    user's (`quote`, beside what it looked at, `push`) and exited 0."""
+    return (
+        judged.get("kind") == "risk"
+        and judged.get("verdict") == "fine"
+        and isinstance(judged.get("push"), dict)
+        and bool(judged.get("quote"))
+        and code == 0
+    )
+
+
+def _pushed_row(command_id: str, judged: dict, at: datetime, cid: str, title: str) -> Decision:
+    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted."""
+    branch = said(str(judged["push"].get("branch") or "")) or "the branch"
+    return Decision(
+        id=f"command:{command_id}",
+        at=at,
+        kind="command",
+        who="your_words",
+        what=PUSHED_ON.format(branch=branch, quote=said(str(judged["quote"])) or ""),
+        quote=None,
+        why=None,
+        conversation_id=cid,
+        chat=said(title),
+        link=DecisionLink(kind="command", id=command_id),
+        undo="none",
+        undo_reason="it was pushed",
+        seen=None,
+        source="message",
     )
 
 
