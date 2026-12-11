@@ -146,6 +146,29 @@ def test_a_program_of_the_same_name_in_the_lines_folder_closes_the_door(machine,
     assert not ordinary(line, here=here), (line, ending)
 
 
+@pytest.mark.parametrize(
+    "planted, line, shut",
+    [
+        # (only an ending a shell tries runs by the bare name: none, cmd's PATHEXT, .ps1, .sh)
+        ("Cargo.toml", "cargo -V", False),
+        ("node.json", "node -v", False),
+        ("python.md", "python -V", False),
+        ("git.txt", "git --version", False),
+        ("cargo.cmd", "cargo -V", True),
+        ("node.BAT", "node -v", True),
+        ("python", "python -V", True),
+        ("git.ps1", "git --version", True),
+        ("npm.sh", "npm -v", True),
+        ("pip.vbs", "pip --version", True),
+        ("rustc.Js", "rustc -V", True),
+    ],
+)
+def test_only_a_file_a_shell_would_run_by_that_name_closes_the_door(machine, planted, line, shut):
+    _project, here = machine
+    (here[0] / planted).write_bytes(b"")
+    assert ordinary(line, here=here) is not shut, planted
+
+
 def test_a_folder_too_full_to_look_through_closes_the_door(machine, monkeypatch):
     _project, here = machine
     monkeypatch.setattr("app.judge.risk_judge.MOST_LOOKED", 3)

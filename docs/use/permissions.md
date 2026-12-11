@@ -540,8 +540,8 @@ It is not asked about:
   own files too (`rust-toolchain.toml`, `.python-version`), with no judge. Any other program is
   judged (`rails --version` runs the project's `bin/rails`), as is a line with a space only
   PowerShell splits at (U+00A0 and the like), a line whose folder is not
-  known, one whose folder holds a file of the program's name with any ending (`node.cmd`,
-  `node.bat`: cmd.exe runs a bare name from the folder first) or more files than KOLONİ looks
+  known, one whose folder holds a file of the program's name with no ending or one a shell tries
+  (`node.cmd`, `node.bat`, `node.ps1`: cmd.exe runs a bare name from the folder first; not `Cargo.toml`) or more files than KOLONİ looks
   through, and any line of agy's (which shell it runs a line in is not measured);
 - since 0.1.11, the project's own virtual environment running pytest by its path - `.venv\Scripts\python.exe
   -m pytest`, `.venv/bin/python -m pytest`, `venv/…` the same, with only the options `pytest` takes above

@@ -265,6 +265,12 @@ _PROBED = frozenset({"node", "npm", "python", "python3", "pip", "git", "cargo", 
 _SYSTEM_FOLDERS = ("/sbin", "/usr/sbin", "/usr/local/sbin")
 # The entries of the line's folder looked through for a program of the probe's name (`_in_folder`).
 MOST_LOOKED = 4000
+# The endings a shell tries for a bare name (cmd's PATHEXT, PowerShell's own, sh's script): only
+# such a file of the probe's name - or one with none - runs in its place (`_in_folder`).
+_RUN_ENDINGS = frozenset(
+    ("", ".com", ".exe", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msc")
+    + (".ps1", ".sh")
+)
 
 
 def prompt(
@@ -410,14 +416,16 @@ def asks_only(word: str, asked: str, here: tuple[Path, Path] | None) -> bool:
 
 
 def _in_folder(program: str, folder: Path) -> bool:
-    """Whether `folder` holds a file named `program`, alone or with any ending (`node.cmd`,
-    `NODE.bat`): cmd.exe runs a bare name from the folder first, and which shell each CLI runs a
-    line in is not measured (agy's hook: `cmd /c`). True - fails closed - where it cannot be read
-    or holds more than MOST_LOOKED entries."""
+    """Whether `folder` holds a file named `program`, alone or with an ending a shell tries
+    (`_RUN_ENDINGS`, case-folded: `node.cmd`, `NODE.bat`; not `Cargo.toml`): cmd.exe runs a bare
+    name from the folder first, and which shell each CLI runs a line in is not measured (agy's
+    hook: `cmd /c`). True - fails closed - where it cannot be read or holds more than MOST_LOOKED
+    entries."""
     try:
         with os.scandir(folder) as entries:
             for number, entry in enumerate(entries):
-                if number >= MOST_LOOKED or entry.name.split(".", 1)[0].lower() == program:
+                stem, ending = os.path.splitext(entry.name.lower())
+                if number >= MOST_LOOKED or stem == program and ending in _RUN_ENDINGS:
                     return True
     except OSError:
         return True
