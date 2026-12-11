@@ -967,3 +967,22 @@ test('a commit that asks nothing has the one Commit, waiting for a message too',
   await userEvent.clear(within(step).getByLabelText('Message'))
   expect(within(step).getByRole('button', { name: 'Commit' })).toBeDisabled()
 })
+
+test('0.1.14: work the Orchestrator took in says so, with your words as text', () => {
+  const said = '<b>tamam, al</b>'
+  const taken = merge({ status: 'applied', taken: { waits: false, by: 'orchestrator', said } })
+  expect(hasCard(taken)).toBe(true)
+  render(<MergeCard merge={taken} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
+    `Taken in by the Orchestrator · on your word '${said}'`,
+  )
+  cleanup()
+  render(
+    <MergeCard
+      merge={{ ...taken, taken: { waits: false, by: 'orchestrator', said: null } }}
+      name="Coder"
+      onDecide={vi.fn()}
+    />,
+  )
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toContain('on its own judgement')
+})

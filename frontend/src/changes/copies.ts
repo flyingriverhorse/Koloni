@@ -116,7 +116,8 @@ export const canContinue = (state: Pick<ConvState, 'agents' | 'runs'>, merge: Me
 }
 
 /** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record - offered or made. */
-export const hasCard = (merge: Merge) => merge.status === 'pending' || isKept(merge) || merge.commit != null
+export const hasCard = (merge: Merge) =>
+  merge.status === 'pending' || isKept(merge) || merge.commit != null || merge.taken?.by === 'orchestrator'
 
 /** What is shown as a card for an agent (`hasCard`). */
 export function cardMerges(state: Pick<ConvState, 'merges'>, agentId: string): Merge[] {
