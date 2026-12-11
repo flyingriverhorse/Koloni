@@ -21,6 +21,8 @@ from app.workspace import copies
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
+NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
+STALE = "stale: its files changed since they ran"
 
 
 def counted(files: list[dict]) -> list[dict]:
@@ -38,11 +40,17 @@ def place(branch: str | None) -> str:
 
 
 def tests_of(check: dict | None) -> str:
-    """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", or
-    "none" (it wrote none, none could run, or none ran)."""
-    if check is None or check.get("ran_none"):
+    """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", "none"
+    (it wrote none, or none ran - pytest's exit 5), "stale: ..." (the files changed since they ran)
+    or "not run: <KOLONİ's reason>" (declined on its card, held by a judge, cut short, unread)."""
+    if check is None or check.get("ran_none") or not check.get("command"):
         return "none"
-    return {"passed": "passed", "failed": "failed"}.get(check.get("state") or "", "none")
+    if check.get("stale"):
+        return STALE
+    if (state := check.get("state")) in ("passed", "failed"):
+        return state
+    note = masking.masked(" ".join((check.get("note") or "").split()))[:NOTE_MOST]
+    return note if note.startswith("not run") else f"not run: {note or 'it did not run'}"
 
 
 def clashes_of(files: list[dict]) -> str:

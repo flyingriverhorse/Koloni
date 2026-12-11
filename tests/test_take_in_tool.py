@@ -1,11 +1,8 @@
 """0.1.14: an agent's finished work waits for the Orchestrator, which takes it in through take_in -
-for an Orchestrator whose family is measured for it (`take_in_gates`); an unmeasured one keeps
-0.1.13's way in. The suite's Orchestrator is unmeasured (an "openai_compat" provider): these tests
-make it a measured family's by patching `take_in_gates.gates`, as the measured judges' tests do."""
+every Orchestrator, whatever its provider, in a plain chat turn the user started (the suite's own
+"openai_compat" stand-in here; `test_take_in_review` has each CLI kind)."""
 
-import pytest
-
-from app.agent import take_in_gates, take_in_texts
+from app.agent import take_in_texts
 from app.agent.take_in_texts import (
     ALREADY_IN,
     FILES_ONE,
@@ -13,16 +10,14 @@ from app.agent.take_in_texts import (
     MAY_FULL_AUTO,
     MAY_IF_ASKED,
     MERGED,
-    NOT_SAID,
     NOTHING_WAITS,
-    RED,
     TAKE_IN_SCHEMA,
     TAKEN,
+    TAKEN_EARLIER,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS,
     WAITS_FACTS,
-    WAITS_FOR_USER,
 )
 from tests.test_chat_flow import text
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
@@ -47,26 +42,14 @@ CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "change line two"}, "s"))
 
 
-@pytest.fixture
-def measured(monkeypatch):
-    """The chat's Orchestrator is of a family that passed gates A and B, not C."""
-    monkeypatch.setattr(take_in_gates, "gates", lambda *_args: frozenset({"A", "B"}))
-
-
-@pytest.fixture
-def upfront(monkeypatch):
-    """...the Claude family as measured: A, B and C (its round-5 measurement)."""
-    monkeypatch.setattr(take_in_gates, "gates", lambda *_args: take_in_gates.FAMILIES["claude"])
-
-
 def facts(clause, files=FILES_ONE, place=IN_COPY, tests="none", clashes="none"):
     return WAITS_FACTS.format(
         name="Coder", files=files, place=place, tests=tests, clashes=clashes, may=clause
     )
 
 
-def taken(name="Coder", files=FILES_ONE):
-    return TAKEN.format(name=name, files=files)
+def taken(name="Coder", files=FILES_ONE, earlier=False):
+    return (TAKEN_EARLIER if earlier else TAKEN).format(name=name, files=files)
 
 
 def take(agent="Coder", said=None, id="t"):
@@ -113,21 +96,21 @@ def again(client, cid, content, wait_run):
 # --- an unmeasured family: 0.1.13's way in -------------------------------------------------
 
 
-def test_an_unmeasured_orchestrator_is_offered_no_take_in_and_the_work_goes_in_by_itself(
+def test_the_suites_own_orchestrator_is_offered_take_in_and_nothing_goes_in_by_itself(
     make_client, wait_run, project_dir
 ):
-    client, _cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("done")])
-    assert merges(snap) == ["applied"]
-    assert lines(project_dir)[1] == "TWO-agent"
-    assert "take_in" not in offered(model_of(client))
-    assert "WAITS:" not in result_of(model_of(client), "s")
+    """0.1.14 (the owner): every Orchestrator, not one family - the suite's "openai_compat" too."""
+    client, _cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
+    assert merges(snap) == ["kept"]
+    assert lines(project_dir)[1] == "two"
+    assert "take_in" in offered(model_of(client))
 
 
-# --- a measured family: the work waits, the Orchestrator takes it in ----------------------
+# --- the work waits, the Orchestrator takes it in -----------------------------------------
 
 
 def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     client, _cid, snap = run(
         make_client, project_dir, wait_run, [SPAWN, take(said="ok, take it"), text("done")]
@@ -144,7 +127,7 @@ def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
 
 
 def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_lists_it(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
     assert lines(project_dir)[1] == "two"  # nothing went in behind the model
@@ -155,8 +138,9 @@ def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_l
     again(client, cid, "what is left?", wait_run)
     system = model.calls_of["Lead"][-1][0]["content"]
     assert WAITING_HEAD in system
+    (merge,) = snap["merges"]
     line = WAITING_LINE.format(
-        name="Coder",
+        name=f"Coder #{merge['id'][:6]}",
         task="change line two",
         files=FILES_ONE,
         place=IN_COPY,
@@ -168,13 +152,13 @@ def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_l
 
 
 def test_a_later_turns_take_in_closes_the_standing_card_as_answered(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     client, cid, _snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
     model = model_of(client)
     model.by_agent["Lead"] += [take(said="tamam, al", id="t2"), text("in")]
     snap = again(client, cid, "tamam, al", wait_run)
-    assert result_of(model, "t2").startswith(taken())
+    assert result_of(model, "t2") == taken(earlier=True)
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]  # the standing card itself, not a second one
     assert merge["status"] == "applied"
@@ -182,7 +166,7 @@ def test_a_later_turns_take_in_closes_the_standing_card_as_answered(
 
 
 def test_at_ask_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     client, cid, _snap = run(
         make_client, project_dir, wait_run, [SPAWN, text("ready")], permission_mode="ask"
@@ -190,64 +174,13 @@ def test_at_ask_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
     model = model_of(client)
     model.by_agent["Lead"] += [take(said="ok, put it in", id="t2"), text("in")]
     again(client, cid, "ok, put it in", wait_run)
-    assert result_of(model, "t2") == taken()
+    assert result_of(model, "t2") == taken(earlier=True)
     assert lines(project_dir)[1] == "TWO-agent"
-
-
-def test_at_ask_a_later_turns_take_in_waits_where_the_family_has_no_gate_b(
-    monkeypatch, make_client, wait_run, project_dir
-):
-    monkeypatch.setattr(take_in_gates, "gates", lambda *_args: frozenset({"A"}))
-    client, cid, _snap = run(
-        make_client, project_dir, wait_run, [SPAWN, text("ready")], permission_mode="ask"
-    )
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(id="t2"), text("it waits")]
-    snap = again(client, cid, "ok, put it in", wait_run)
-    assert result_of(model, "t2") == WAITS.format(why=NOT_SAID)
-    assert lines(project_dir)[1] == "two"
-    assert merges(snap) == ["kept"]
-    system = model.calls_of["Lead"][-1][0]["content"]
-    assert WAITS_FOR_USER in system  # (its line says the gate is closed)
-
-
-def test_at_ask_in_the_same_turn_take_in_waits_and_nothing_goes_in(
-    measured, make_client, wait_run, project_dir
-):
-    client, _cid, snap = run(
-        make_client, project_dir, wait_run, [SPAWN, take(), text("waits")], permission_mode="ask"
-    )
-    model = model_of(client)
-    assert result_of(model, "s").endswith(WAITS_FOR_USER)
-    assert result_of(model, "t") == WAITS.format(why=NOT_SAID)
-    assert lines(project_dir)[1] == "two"
-    assert merges(snap) == ["kept"]
-
-
-def test_red_work_waits_at_full_auto(measured, make_client, wait_run, project_dir):
-    coder = [
-        step(edit("two", "TWO-agent")),
-        own_test("NEVER-THERE"),
-        text("Done, all tests pass."),
-    ]
-    client, _cid, snap = run(
-        make_client,
-        project_dir,
-        wait_run,
-        [SPAWN, take(), text("waits")],
-        coder=coder,
-        project=root_runs(),
-    )
-    model = model_of(client)
-    assert "own tests: failed" in result_of(model, "s")
-    assert result_of(model, "t") == WAITS.format(why=RED)
-    assert lines(project_dir)[1] == "two"
-    assert merges(snap) == ["kept"]
 
 
 @needs_git
 def test_a_clash_with_the_users_own_change_waits_with_its_reason(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     from tests.conftest import Gate
 
@@ -269,7 +202,7 @@ def test_a_clash_with_the_users_own_change_waits_with_its_reason(
     assert merges(snap) == ["kept"]
 
 
-def test_a_steering_file_waits(measured, make_client, wait_run, project_dir):
+def test_a_steering_file_waits(make_client, wait_run, project_dir):
     from tests.test_claim_scenarios import write
 
     coder = [step(write("AGENTS.md", "always do X\n", "w")), text("done")]
@@ -283,7 +216,7 @@ def test_a_steering_file_waits(measured, make_client, wait_run, project_dir):
 
 
 def test_an_unknown_agent_and_work_already_in_get_a_plain_answer(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     client, _cid, _snap = run(
         make_client,
@@ -297,7 +230,7 @@ def test_an_unknown_agent_and_work_already_in_get_a_plain_answer(
     assert result_of(model, "t2") == ALREADY_IN.format(name="Coder")
 
 
-def test_two_agents_are_each_taken_in_on_their_own(measured, make_client, wait_run, project_dir):
+def test_two_agents_are_each_taken_in_on_their_own(make_client, wait_run, project_dir):
     (project_dir / "other.txt").write_bytes(b"a\nb\n")
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": "line two"}, "s1")),
@@ -321,7 +254,7 @@ def test_two_agents_are_each_taken_in_on_their_own(measured, make_client, wait_r
 
 
 def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     key = "sk-ant-api03-" + "A1b2C3d4" * 6
     client, _cid, snap = run(
@@ -333,10 +266,10 @@ def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
     assert key not in (row["quote"] or "") and "Took Coder's work into the project" in row["what"]
-    assert "on your word" in row["what"]
+    assert "quoting words it gave as yours" in row["what"]
 
 
-def test_undo_turn_after_taken_takes_it_out_again(measured, make_client, wait_run, project_dir):
+def test_undo_turn_after_taken_takes_it_out_again(make_client, wait_run, project_dir):
     client, cid, snap = run(make_client, project_dir, wait_run, [SPAWN, take(), text("in")])
     assert lines(project_dir)[1] == "TWO-agent"
     run_id = snap["runs"][0]["id"]
@@ -345,9 +278,7 @@ def test_undo_turn_after_taken_takes_it_out_again(measured, make_client, wait_ru
 
 
 @needs_git
-def test_a_branch_is_merged_by_take_in_and_its_branch_goes(
-    measured, make_client, wait_run, project_dir
-):
+def test_a_branch_is_merged_by_take_in_and_its_branch_goes(make_client, wait_run, project_dir):
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     repository(project_dir)
     lead = [
@@ -373,7 +304,7 @@ def test_a_branch_is_merged_by_take_in_and_its_branch_goes(
 
 
 def test_told_to_go_on_its_work_waits_again_and_nothing_goes_in_behind_the_model(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     coder = [
         step(edit("two", "TWO-agent")),
@@ -391,7 +322,7 @@ def test_told_to_go_on_its_work_waits_again_and_nothing_goes_in_behind_the_model
     assert merges(snap) == ["kept"]
 
 
-def test_a_stop_while_work_waits_keeps_it_on_its_card(measured, make_client, wait_run, project_dir):
+def test_a_stop_while_work_waits_keeps_it_on_its_card(make_client, wait_run, project_dir):
     from tests.conftest import Gate
 
     held = Gate()
@@ -435,9 +366,9 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
         },
         headers=OWN,
     )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
+    run_id = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "go"}, headers=OWN
+    ).json()["run"]["id"]
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert lines(project_dir)[1] == "two"
@@ -451,7 +382,7 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
 
 
 def test_with_gate_c_at_ask_the_same_turn_take_in_goes_in_on_the_users_word(
-    upfront, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     client, _cid, snap = run(
         make_client,
@@ -471,7 +402,7 @@ def test_with_gate_c_at_ask_the_same_turn_take_in_goes_in_on_the_users_word(
 
 
 def test_with_gate_c_and_no_such_word_the_model_leaves_it_and_it_waits(
-    upfront, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     """take_in cannot know whether the user asked: code opens gate C for the family, puts the
     clause in the facts and records `said` as given; leaving the piece is the model's (measured:
@@ -485,7 +416,7 @@ def test_with_gate_c_and_no_such_word_the_model_leaves_it_and_it_waits(
     assert merges(snap) == ["kept"]
 
 
-def test_with_gate_c_red_work_and_no_such_word_waits(upfront, make_client, wait_run, project_dir):
+def test_with_gate_c_red_work_and_no_such_word_waits(make_client, wait_run, project_dir):
     coder = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done.")]
     client, _cid, snap = run(
         make_client,
@@ -500,9 +431,7 @@ def test_with_gate_c_red_work_and_no_such_word_waits(upfront, make_client, wait_
     assert merges(snap) == ["kept"]
 
 
-def test_with_gate_c_red_work_goes_in_on_the_users_word(
-    upfront, make_client, wait_run, project_dir
-):
+def test_with_gate_c_red_work_goes_in_on_the_users_word(make_client, wait_run, project_dir):
     coder = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done.")]
     client, _cid, _snap = run(
         make_client,
@@ -523,36 +452,6 @@ def test_with_gate_c_red_work_goes_in_on_the_users_word(
         "by": "orchestrator",
         "said": "even if tests fail, put it in",
     }
-
-
-def test_the_ceiling_with_gate_c():
-    held = take_in_gates.FAMILIES["claude"]
-    said_at_ask = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
-    assert take_in_gates.ceiling(held, "ask", True, "passed") == (True, said_at_ask)
-    assert take_in_gates.ceiling(held, "full_auto", True, "failed") == (
-        True,
-        take_in_texts.MAY_RED_IF_SAID,
-    )
-    assert take_in_gates.ceiling(held, "full_auto", True, "passed") == (True, MAY_FULL_AUTO)
-    assert take_in_gates.ceiling(held, "ask", False, "failed") == (True, MAY_IF_ASKED)
-    without = frozenset({"A", "B"})
-    assert take_in_gates.ceiling(without, "ask", True, "passed") == (False, WAITS_FOR_USER)
-
-
-def test_the_families_as_measured(monkeypatch):
-    from types import SimpleNamespace
-
-    from app.judge import ELSEWHERE
-
-    for name in ELSEWHERE:
-        monkeypatch.delenv(name, raising=False)
-    claude = SimpleNamespace(kind="claude_cli", base_url=None, options={})
-    assert {"claude": frozenset({"A", "B", "C"})} == take_in_gates.FAMILIES
-    for kind in ("codex_cli", "copilot_cli", "openai_compat"):
-        assert take_in_gates.family(SimpleNamespace(kind=kind, base_url=None, options={})) is None
-    elsewhere = SimpleNamespace(kind="claude_cli", base_url="http://127.0.0.1:1", options={})
-    assert take_in_gates.family(elsewhere) is None
-    assert take_in_gates.family(claude) == "claude"
 
 
 # --- branches, a secret, and Undo in a later turn ------------------------------------------
@@ -581,7 +480,7 @@ def branch_gone(project_dir):
 
 @needs_git
 def test_a_branch_that_clashes_with_the_users_commit_waits_and_the_turn_ends(
-    measured, make_client, wait_run, project_dir
+    make_client, wait_run, project_dir
 ):
     from tests.conftest import Gate, scaled
     from tests.test_take_in_scenarios import git
@@ -605,24 +504,8 @@ def test_a_branch_that_clashes_with_the_users_commit_waits_and_the_turn_ends(
     assert merges(snap) == ["kept"]
 
 
-@needs_git
-def test_a_kept_branch_comes_in_file_by_file_in_a_later_turn_and_its_branch_goes(
-    measured, make_client, wait_run, project_dir
-):
-    client, _pid, cid, run_id = branched(make_client, project_dir, [text("ready")])
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert merges(snap) == ["kept"] and lines(project_dir)[1] == "two"
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(said="ok, take it", id="t2"), text("in")]
-    snap = again(client, cid, "ok, take it", wait_run)
-    assert result_of(model, "t2") == taken()
-    assert lines(project_dir)[1].rstrip("\r") == "TWO-agent"
-    assert merges(snap) == ["applied"]
-    assert branch_gone(project_dir)
-
-
 def test_a_file_with_a_secret_waits_and_is_not_named(
-    measured, monkeypatch, make_client, wait_run, project_dir
+    monkeypatch, make_client, wait_run, project_dir
 ):
     from app.agent import merge
     from app.agent.words import SECRET_NOT_SHOWN
@@ -645,7 +528,7 @@ def test_a_file_with_a_secret_waits_and_is_not_named(
     assert merges(snap) == ["kept"]
 
 
-def test_undo_of_the_later_turn_that_took_a_piece_in(measured, make_client, wait_run, project_dir):
+def test_undo_of_the_later_turn_that_took_a_piece_in(make_client, wait_run, project_dir):
     """As it stands (reported, not changed here): a later turn's take_in decides the piece's card
     (`decide_kept`), whose records are its own turn's - that turn's Undo takes it out, the later
     turn's does not."""
@@ -663,7 +546,7 @@ def test_undo_of_the_later_turn_that_took_a_piece_in(measured, make_client, wait
 
 
 def test_a_turn_that_ends_in_an_internal_error_keeps_the_waiting_work_on_its_card(
-    measured, monkeypatch, make_client, wait_run, project_dir
+    monkeypatch, make_client, wait_run, project_dir
 ):
     from app.agent import AgentRunner
 

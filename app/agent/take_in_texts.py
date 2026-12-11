@@ -174,10 +174,28 @@ ON_BRANCH_TAKEN = {
     "description": 'Optional: a short name ("login-form") to put this agent - a team\'s lead: '
     "its whole team - on a git branch of its own, koloni/<name>, made from the project's branch "
     "as it is now. Its work is committed there and waits: take_in in the turn it finishes, at "
-    "Full auto, merges it into the project's branch; else it waits on its card and take_in brings "
-    "its files in as a copy's are. Give it for a big "
+    "Full auto, merges it into the project's branch; else it waits for the user on its card. "
+    "Give it for a big "
     "job, or one of several teams working at once, and always when the user asks for a branch; "
     "leave it out for a small job. Left out: it works in a copy, as usual. Branches named "
     "koloni/… and the worktrees in KOLONİ's copies folder belong to agents at work or to work "
     "waiting for the user: never delete, rename or switch to them; KOLONİ removes them.",
 }
+# T1, round 3 (the security review): a name that fits more than one waiting piece, with the
+# handles the waiting list gives them ("Coder #3f2a91"); whys KOLONİ closes whatever the model
+# reads (tests that did not vouch for the work, a kept branch, a part copy's root file); and the
+# answer of a take-in whose work was made in an earlier turn - its Undo is that turn's.
+NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
+UNCHECKED = "its own tests did not vouch for it ({tests}): only the user's card takes it in"
+BRANCH_WAITS = (
+    "a branch's work goes in by take_in only in the turn it finished, at Full auto: kept since, "
+    "it is the user's card"
+)
+ROOT_OF_PART = (
+    "a copy of one part changes a file at the project's root, which that part's check does not "
+    "vouch for"
+)
+TAKEN_EARLIER = (
+    "TAKEN: {name}'s work is in the project now ({files}). It was made in an earlier turn: that "
+    "turn's Undo takes it out, this turn's does not."
+)

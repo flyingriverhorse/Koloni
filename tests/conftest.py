@@ -400,11 +400,10 @@ def _no_gate(monkeypatch):
     monkeypatch.setattr(ProofMixin, "_say_checked", lambda *_args, **_more: None)
 
 
-# 0.1.14: Claude Code's family takes an agent's work in itself, with take_in (`take_in_gates`).
-# The suite's stand-in Claude CLI (`session_app`) is of that kind: elsewhere its tests keep 0.1.13's
-# way in - the program's own - and these modules test the new one.
-# ...and these run with every Orchestrator as Claude Code's family, the gates on: the ways T1 leaves
-# as they were (recipes, ☾ Away jobs, To-do and story turns, Ready for you, Undo) stay tested so.
+# 0.1.14: every Orchestrator takes an agent's work in itself, with take_in (`take_in_gates.ON`).
+# The suite's older modules pin KOLONİ's own way in of 0.1.13, which recipe, To-do, story and ☾ Away
+# turns keep until their slices: the switch is off there. On in these: the take_in modules, and the
+# ways T1 leaves as they were (recipes, Away nights, To-do and story turns, Ready for you, Undo).
 TAKE_IN_EVERY = (
     "test_recipe_run_scenarios",
     "test_recipes_scenarios",
@@ -416,23 +415,13 @@ TAKE_IN_EVERY = (
     "test_story_branch",
     "test_undo_turn_scenarios",
 )
-TAKE_IN_ON = ("test_take_in_tool", *TAKE_IN_EVERY)
+TAKE_IN_ON = ("test_take_in_tool", "test_take_in_review", *TAKE_IN_EVERY)
 
 
 def _no_take_in(monkeypatch):
     from app.agent import take_in_gates
 
-    monkeypatch.setattr(take_in_gates, "FAMILIES", {})
-
-
-@pytest.fixture(autouse=True)
-def take_in_everywhere(request, monkeypatch):
-    """`TAKE_IN_EVERY`'s modules: whatever their Orchestrator, Claude Code's gates."""
-    if request.module.__name__.rpartition(".")[2] in TAKE_IN_EVERY:
-        from app.agent import take_in_gates
-
-        claude = take_in_gates.FAMILIES["claude"]
-        monkeypatch.setattr(take_in_gates, "gates", lambda *_args: claude)
+    monkeypatch.setattr(take_in_gates, "ON", False)
 
 
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.

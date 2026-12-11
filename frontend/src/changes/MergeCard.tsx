@@ -532,13 +532,13 @@ const alsoOf = (merge: Merge, kept: boolean, branch: Branch | null, onContinue: 
  * Take in takes what the card shows; Discard throws the copy away. Once it is in the project,
  * the card goes on with the commit of those files, where that is offered.
  */
-/** 0.1.14: the work the Orchestrator took in with take_in - and the user's words it relied on, as it gave them
- * (KOLONİ masked them; shown as text, never markup). */
+/** 0.1.14: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
+ * never checked as theirs (KOLONİ masked them; shown as text, never markup). */
 function TakenBy({ said, step }: { said: string | null | undefined; step: ReactNode }) {
   return (
     <>
       <div className="muted cmd-approval-note merge-note" role="note" aria-label="Taken in">
-        Taken in by the Orchestrator{said ? ` · on your word '${said}'` : ' · on its own judgement'}
+        Taken in by the Orchestrator{said ? ` · it quoted: '${said}'` : ' · on its own judgement'}
       </div>
       {step}
     </>

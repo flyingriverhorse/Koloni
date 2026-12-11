@@ -974,7 +974,7 @@ test('0.1.14: work the Orchestrator took in says so, with your words as text', (
   expect(hasCard(taken)).toBe(true)
   render(<MergeCard merge={taken} name="Coder" onDecide={vi.fn()} />)
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
-    `Taken in by the Orchestrator · on your word '${said}'`,
+    `Taken in by the Orchestrator · it quoted: '${said}'`,
   )
   cleanup()
   render(

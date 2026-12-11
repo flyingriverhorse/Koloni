@@ -215,13 +215,12 @@ merged by KOLONİ with no card, the branch is deleted, and the Orchestrator is t
 before the merge may still say "not merged". At the other levels it waits on its card: to look at a chat's branch
 before it goes in, use **Ask before changes** or **Auto-edit files** for that chat.
 
-With **Claude Code** as the chat's Orchestrator (0.1.14) no finished branch is merged by itself, at any level:
-it waits for the Orchestrator's `take_in`. At Full auto, in the turn it finishes, with its tests not failed,
-`take_in` merges it as above. Where you said so instead ("…and merge it when the tests pass", below Full auto
-or with a failed test) or in a later turn ("ok, take it"), it is kept on its card and `take_in` brings its
-files in as a copy's are, with their commit offered - as the card's own Take in does. The card says **Taken in
-by the Orchestrator**, with your words where it relied on them. Left alone, it is kept at the turn's end on its
-card ([Sub-agents](permissions.md#sub-agents)).
+In a chat turn you start (0.1.14), whatever model is the Orchestrator, no finished branch is merged by
+itself, at any level: it waits for the Orchestrator's `take_in`. In the turn it finishes, at Full auto, with
+its tests not failed, `take_in` merges it as above; otherwise - below Full auto, with a failed test, or in a
+later turn - it waits for you on its card. The card says **Taken in by the Orchestrator** and the words it
+quoted as yours, if any. The paragraph above still holds for a recipe's, a To-do task's, a story's and a
+☾ Away job's turns ([Sub-agents](permissions.md#sub-agents)).
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
 sends the same agent on while its card waits, a second card comes for the same work - on a branch or in a
