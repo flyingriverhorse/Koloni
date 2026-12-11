@@ -158,7 +158,7 @@ async def delete_project(
     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
     app's clock is.
-    shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
+    shortcut: KOLONİ's own model call after a turn that ended (the Scout's proposals) is
     not waited for; a row of the project it writes after the delete is refused by the foreign
     key. Wait for it here if that bites."""
     from app.api.conversations import (  # (it imports this module)

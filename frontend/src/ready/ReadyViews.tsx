@@ -94,7 +94,6 @@ const CARD_WORD: Record<WaitingRow['what'], string> = {
   plan: 'Plan',
   merge: 'Take in',
   night: 'Night job',
-  notes: 'Project notes',
 }
 const TASK_WORD: Record<TaskWait, string> = { 'new task': 'Proposed task', 'done?': 'Done?', change: 'Proposed change' }
 const PARKED_WORD: Record<string, string> = { push: 'Push', command: 'Parked command', question: 'Question' }

@@ -170,7 +170,6 @@ async def choose(
             await runner.decide_kept(merge.id, "reject")
         elif not unchosen(merge.files, {}):
             await runner.decide_kept(merge.id, "approve")
-    runner.note_chosen(body.run_id)  # (what it found stands now: into the journal)
     session.expire_all()
     return compare_out(session, compare)
 

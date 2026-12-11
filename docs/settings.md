@@ -276,12 +276,11 @@ away** card. **Continue gives this many more steps** is each project's: on its
 
 ## Memory and web
 
-Its sentence says what is noted by itself and where a web search asks - in every project, and a chat with no folder
+Its sentence says where a web search asks - in every project, and a chat with no folder
 searches so too. **Also look in the memory of** is on the [Project page](use/project-page.md#memory).
 
 | Setting | What it does |
 |---|---|
-| **Note what the work found, by itself** | After each message's work, a fast model writes at most three notes of what it found. One more model request after every message. Off by default. See [Memory](memory.md). |
 | **Search address (SearXNG)** | Your own SearXNG server, for example `http://localhost:8888`. An agent's web search asks it first; turn on its JSON format. When it does not answer, the search goes on as below and says so. |
 | **Otherwise search with** | **The built-in search first, then a CLI** or **A CLI first, then the built-in search**. |
 | **Let agy search too** | Lets agy search the web. While it searches, agy is not held to its search tool: it may read files on this machine or open pages unasked. Shown with **Show experimental features** on (How agents work › More), or where it is already ticked. |

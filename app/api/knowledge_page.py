@@ -13,11 +13,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.agent import announce, announce_memory
 from app.api.deps import get_session, require_own_origin
 from app.api.usage import over_limit, over_month
 from app.config import is_local
-from app.db.models import Flag, NotesOffer, Project, ProjectKnowledge, Provider, Role, now
+from app.db.models import Flag, Project, ProjectKnowledge, Provider, Role, now
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import (
@@ -30,7 +29,7 @@ from app.llm.providers import (
     mode_of,
     resolved,
 )
-from app.memory import code_map, knowledge, knows, project_notes
+from app.memory import code_map, knowledge, knows
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
@@ -40,8 +39,6 @@ from app.shapes.schemas import (
     KnowsIn,
     Learned,
     LearnIn,
-    NotesAnswerIn,
-    NotesOfferOut,
     RoleOut,
     TreeLimits,
     TryIn,
@@ -401,9 +398,7 @@ def start_learning(
     if knowledge.is_code(known):
         return scanning(root, known)
     if knowledge.is_notes(known):
-        raise HTTPException(
-            409, "Project notes are written from what you accept at a turn's end: nothing to learn"
-        )
+        raise HTTPException(409, "Project notes are lines you keep in Memory: nothing to learn")
     if (
         project.exec_location == "docker"
         and not project.docker_network
@@ -642,36 +637,3 @@ def copy(
         raise HTTPException(exc.status, str(exc)) from None
     session.commit()
     return target
-
-
-@router.get("/conversations/{cid}/notes-offers", response_model=list[NotesOfferOut])
-def notes_offers(cid: str, session: Session = Depends(get_session)):
-    """The "Add to Project notes?" offers under the chat's turns, decided or not."""
-    return project_notes.offers_of(session, cid)
-
-
-@router.post(
-    "/notes-offers/{offer_id}/answer", response_model=NotesOfferOut, dependencies=OWN
-)  # (it writes into the project's Memory: its Project notes)
-async def answer_notes_offer(
-    offer_id: str, body: NotesAnswerIn, request: Request, session: Session = Depends(get_session)
-):
-    """The user's word on an offer, whenever they give it: the lines it ticks (`add`) written as
-    notes, none ticked is Not now - and the offer is decided either way. `lines`: what its card
-    showed; 409 where the offer has others now (the card reads it again), 422 for a tick that is
-    not on it - it waits on (`project_notes.decide`)."""
-    offer = session.get(NotesOffer, offer_id)
-    if offer is None:
-        raise HTTPException(404, "offer not found")
-    project = project_of(session, offer.project_id)
-    try:
-        offer = project_notes.decide(session, offer_id, body.lines, body.add, project.root_path)
-    except Refused as exc:
-        raise HTTPException(exc.status, str(exc)) from None
-    session.commit()
-    announce(
-        request.app.state.session_factory, request.app.state.bus, project.id, project_notes.OFFERED
-    )
-    if offer.status == "added":  # (Memory's Your words: its Project notes box)
-        announce_memory(request.app.state.session_factory, request.app.state.bus, project.id)
-    return project_notes.out(offer)

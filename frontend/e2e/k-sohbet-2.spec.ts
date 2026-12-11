@@ -466,14 +466,25 @@ test('an older turn that ends with a card keeps its Copy and Read aloud under it
       { ...user, id: 'k15-u', run_id: 'k15-r', content: 'and again', created_at: later.created_at },
       { ...later, agent_id: 'k15-a' },
     ],
-    notes_offers: [
-      { id: 'k15-o', run_id: answer.run_id, lines: ['docs/api.md was changed'], status: 'waiting', answer: null },
+    // (A card under the older turn: a warning of text that read like orders, with its False alarm.)
+    warnings: [
+      {
+        id: 915,
+        run_id: answer.run_id,
+        rule: 'ignore_previous',
+        source: 'web',
+        where: 'a web request',
+        agent_id: snap.agents[0].id,
+        call_id: null,
+        false_alarm: false,
+        false_alarms: 0,
+      },
     ],
   }
   await shown(page, id, record)
   const chat = page.getByRole('region', { name: 'Chat' })
   const older = chat.getByRole('article').first()
-  const button = older.getByRole('button', { name: 'Not now' })
+  const button = older.getByRole('button', { name: 'False alarm' })
   await button.scrollIntoViewIfNeeded()
   await older.hover()
   await expect(button).toBeVisible()
@@ -485,5 +496,5 @@ test('an older turn that ends with a card keeps its Copy and Read aloud under it
   ])
     expect(
       await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('button')?.textContent, [x, y]),
-    ).toBe('Not now')
+    ).toBe('False alarm')
 })

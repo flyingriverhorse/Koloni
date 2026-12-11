@@ -1,8 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type { MemoryRecord, MemorySearch, ProjectMemory } from '../api/types'
-import type { ConvState } from '../state/applyEvent'
-import { useApp } from '../state/store'
 import { Cell } from '../shell/Cell'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
@@ -14,7 +12,6 @@ import {
   decisionId,
   decisionOf,
   FACT_LEGEND,
-  lastAutoText,
   meter,
   moment,
   partId,
@@ -41,7 +38,7 @@ interface Props {
   onCorrect: (id: string, changes: { text: string; about: string | null }) => Promise<void>
   onWrite: (fact: NewFact) => Promise<void>
   onSaveRules: (rules: string) => Promise<void>
-  /** 0.1.10: the Project notes, the rules' second box - what you kept at turns' ends. */
+  /** 0.1.10: the Project notes, the rules' second box - a line each, yours. */
   onSaveProjectNotes: (text: string) => Promise<void>
   /** Your own preferences (22b), one text for every project; and a suggested line into them. */
   onSavePreferences: (text: string) => Promise<void>
@@ -158,17 +155,6 @@ function FactLegend() {
   )
 }
 
-/**
- * Which turn the last notes made by themselves were of: one of the open conversation's, when it
- * is there; only that it is another conversation's otherwise.
- */
-function lastTurnOf(memory: ProjectMemory | null, conv: ConvState | null) {
-  const ofAuto = memory?.last_auto ? conv?.runs.find(run => run.id === memory.last_auto?.run_id) : undefined
-  return ofAuto && conv
-    ? `the work on the ${moment(ofAuto.created_at)} message in “${conv.conversation.title}”`
-    : 'a message of a conversation not open here'
-}
-
 const FACTS_MORE =
   'What agents are given: what you approved or wrote, each with its source. A fact is given to an agent whose work names its subject; any agent can look the rest up. Each rests on file lines: a fact whose source changed, or moved within its file, is given to no agent until you look at it again. “Source unchanged since noted” only means the file lines a record rests on read as they did when it was written. It does not mean the record is right.'
 
@@ -241,8 +227,6 @@ export function MemoryPage({
   }, [goTo, sources])
   // (Once, as it is shown: the page is drawn again while it stands - a source learning on the other part.)
   const focusOnce = useCallback((said: HTMLElement | null) => said?.focus(), [])
-  const conv = useApp(s => s.conv)
-  const lastTurn = lastTurnOf(memory, conv)
   // Once something waited, its box stays while the page is open: deciding the last note does not take the place you were in.
   const [waited, setWaited] = useState(false)
   if (!waited && memory && memory.proposals.length > 0) setWaited(true)
@@ -316,7 +300,6 @@ export function MemoryPage({
   const by = writers.includes(writer) ? writer : ''
   const facts = ofTopic(memory.core, factsOf)
   const notes = ofTopic(memory.journal, notesOf).filter(record => !by || writerOf(record) === by)
-  const lastAuto = lastAutoText(memory.last_auto, lastTurn)
   const waiting = memory.proposals.length
 
   /** What waits for your word: the one honey box, on top, each note beside the fact it would replace. */
@@ -414,7 +397,7 @@ export function MemoryPage({
     </section>
   )
 
-  /** Notes: the journal, filtered by subject and by who wrote it, and how noting by itself last went. */
+  /** Notes: the journal, filtered by subject and by who wrote it. */
   const notesArea = () => (
     <section className="memory-area" aria-label="Notes">
       <h3>
@@ -439,7 +422,6 @@ export function MemoryPage({
           ))}
         </select>
       </AreaHead>
-      {lastAuto && <p className="muted memory-hint">{lastAuto}</p>}
       {memory.journal.length === 0 ? (
         <p className="muted hive-empty">Agents have noted nothing yet.</p>
       ) : (

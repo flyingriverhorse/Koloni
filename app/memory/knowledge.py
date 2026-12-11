@@ -246,8 +246,8 @@ def local_folder(text: str, root: str | None = None) -> str:
     return str(real)
 
 
-# Notes KOLONİ writes from what the user accepts at a turn's end (`project_notes`) -
-# its knowledge's only source; nothing to learn.
+# The Project notes of 0.1.9 (Memory's since 0.1.10, `project_notes`) - that knowledge's only
+# source; nothing to learn.
 NOTES = "notes:"
 
 
@@ -312,7 +312,7 @@ def _checked_source(source: str, root: str | None) -> str:
             raise ValueError("this copy of KOLONİ has no guide (docs/) to read")
         source = KOLONI_GUIDE
     elif source.casefold() == NOTES:
-        raise ValueError("notes: is written by KOLONİ, from what you accept at a turn's end")
+        raise ValueError("notes: is no source: Project notes are kept in Memory")
     elif source.casefold().startswith(REPO):
         source = f"{REPO} {repo_address(source[len(REPO) :])}"
     elif source.casefold().startswith(LOCAL):

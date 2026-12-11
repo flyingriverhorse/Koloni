@@ -215,8 +215,7 @@ guide (**Add** / **Not now**); it is added the next time the knowledge learns.
 ## Project notes
 
 Since 0.1.10 the Project notes are part of the project's [Memory](memory.md#project-notes): the lines
-you keep from the **Add to Project notes?** card, under the project's rules, given to the Orchestrator
-every turn. They are no longer a knowledge, and this page no longer lists them; the folder
+you keep in their box under the project's rules, given to the Orchestrator every turn. They are no longer a knowledge, and this page no longer lists them; the folder
 `.koloni/knowledge/project-notes/` an earlier version wrote is left as it was.
 
 Knowledge is not the project's [Memory](memory.md).

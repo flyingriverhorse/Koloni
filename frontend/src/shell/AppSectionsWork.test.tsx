@@ -299,7 +299,7 @@ test('a successful save keeps the page open, with what another section has not s
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await choose(/^Limits and money/)
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -307,49 +307,7 @@ test('a successful save keeps the page open, with what another section has not s
   expect(screen.getByRole('form', { name: 'Limits and money' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Memory/ })).toHaveTextContent('not saved')
   await choose(/^Memory/)
-  expect(screen.getByLabelText(/^Note what the work found, by itself/)).toBeChecked()
-})
-
-test('noting what a turn found is switched here, says what it costs and that nothing goes into the core by itself; sent only when changed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = renderApp(onSave)
-  await choose(/^Memory/)
-  const box = screen.getByLabelText(/^Note what the work found, by itself/)
-  expect(box).not.toBeChecked()
-  // what it costs, what it holds up and what it does not do are in sight; how it is made is behind ⓘ, closed
-  const said = screen.getByText(
-    /^After each message’s work, a fast model writes at most three notes of what it found\./,
-  )
-  expect(said.closest('.hint')).toBeNull()
-  expect(said).toHaveTextContent(
-    /one more model request after every message, on your plan or your bill; Usage shows it under that model/,
-  )
-  expect(said).toHaveTextContent(/Nothing goes into the core by itself: that stays your decision\./)
-  expect(said).toHaveTextContent(
-    /While it runs \(at most 90 seconds\) it holds a place like any model step, so the next message may wait for one\./,
-  )
-  const rest = screen.getByText(/^It is the first model you gave the fast tier in the team guide, with no tools\./)
-  expect(rest).not.toBeVisible()
-  expect(rest).not.toHaveTextContent(/90 seconds/)
-  // the box is named by all of its note, and not by the hint's button
-  expect(box).toHaveAccessibleName(
-    /^Note what the work found, by itself After each message’s work, .* The Memory page shows how the last one went\.$/,
-  )
-  expect(box.getAttribute('aria-label')!.replace(/\s+/g, '')).toBe(
-    said.closest('label')!.textContent!.replace('Learn more →', '').replace(/\s+/g, ''),
-  )
-  // Left as it is, nothing is sent: there is nothing to save.
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(onSave).not.toHaveBeenCalled()
-  await userEvent.click(box)
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ auto_notes: true })
-  unmount()
-  renderApp(onSave, { auto_notes: true })
-  await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ auto_notes: false })
+  expect(screen.getByLabelText('Otherwise search with')).toHaveValue('cli')
 })
 
 // --- slice 35: a page of sections -------------------------------------------------------------
@@ -378,7 +336,7 @@ test('a chosen section alone is shown, each field under its label as before', as
   // (How agents work and When you’re asked: AppSections.test.tsx; Continue's steps: the Project page)
   const fields: [RegExp, (string | RegExp)[]][] = [
     [/^When the work is done/, ['After a change', /^Save each sub-agent’s work as a git commit/]],
-    [/^Memory and web/, [/^Note what the work found, by itself/, 'Search address (SearXNG)', 'Otherwise search with']],
+    [/^Memory and web/, ['Search address (SearXNG)', 'Otherwise search with']],
     [/^Notifications/, [/^Show a desktop notification/]],
     [
       /^Limits and money/,
@@ -434,9 +392,9 @@ test('a value that cannot be sent is marked as not saved, and keeps only its own
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveTextContent('not saved')
   await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ auto_notes: true })
+  expect(onSave).toHaveBeenCalledWith({ search_order: 'cli' })
 })
 
 test('the list and then the fields are reached in turn by the keyboard, each “why” on the way', async () => {
@@ -463,7 +421,7 @@ test('a section whose Save is refused keeps what was said: it is not shown under
   const onSave = vi.fn(() => new Promise<void>((_, reject) => (refuse = reject)))
   renderApp(onSave)
   await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await choose(/^Limits and money/)
   refuse({ detail: 'no fast model in the team guide' })
@@ -479,14 +437,14 @@ test('a section saved says so beside its Save, until it is changed again', async
   renderApp(onSave)
   await choose(/^Memory/)
   expect(screen.getByRole('status')).toHaveTextContent('')
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // (The settings as saved come back: the store holds the PATCH's answer.)
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'builtin')
   // (Changed again: the status line says what, the bar's Save is back.)
-  expect(screen.getByRole('status')).toHaveTextContent('1 change not saved: Note what the work found, by itself')
+  expect(screen.getByRole('status')).toHaveTextContent('1 change not saved: Otherwise search with')
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
 

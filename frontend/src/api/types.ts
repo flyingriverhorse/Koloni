@@ -249,8 +249,6 @@ export type MemorySearch = Schemas['MemorySearchOut']
 export type SaidInTurn = Schemas['SaidOut']
 /** Stop everything: whether it holds, what runs and would be held now, and what it stopped. */
 export type Hold = Schemas['HoldOut']
-/** K-bilgi 6: what turns found for the project's Project notes, on a card under a turn until your word. */
-export type NotesOffer = Schemas['NotesOfferOut']
 /** What the agents' models reported, added up three ways. A sum is null when nothing is known. */
 export type Usage = Schemas['UsageOut']
 export type Budget = Schemas['BudgetOut']

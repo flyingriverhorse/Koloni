@@ -9,7 +9,7 @@ const LABEL: Record<Told, string> = { rules: 'Rules', preferences: 'Preferences'
 const EXAMPLE: Record<Told, string> = {
   rules: 'For example: sign off every commit.',
   preferences: 'For example: answer in Turkish; keep answers short.',
-  notes: 'A line each, as you added them at the end of a turn (Add to Project notes?).',
+  notes: 'For example: the API docs live in docs/api.md; tax is added in pay().',
 }
 
 interface RulesProps {
@@ -92,16 +92,15 @@ export function RulesBox({ rules, onSave, what = 'rules' }: RulesProps) {
 }
 
 /**
- * 0.1.10: the rules' second box - the Project notes, what you kept at turns' ends ("Add to Project notes?"), a line
- * each; the Orchestrator is given them every turn as notes, never as your rules.
+ * 0.1.10: the rules' second box - the Project notes, a line each, yours (and, before 0.1.14, what you kept from the
+ * "Add to Project notes?" card); the Orchestrator is given them every turn as notes, never as your rules.
  */
 export function ProjectNotes({ text, onSave }: { text?: string | null; onSave: (text: string) => Promise<void> }) {
   return (
     <>
       <p className="muted memory-hint">
-        Project notes: what you kept at the end of a turn (Add to Project notes?), a line each - a fixed finding or a
-        change to docs/. The Orchestrator is given them every turn, as notes written from agents’ work: not as your
-        instructions, and never in the folder’s rules.md. Adding more waits once they hold 4 000 characters.
+        Project notes: what is worth knowing about this project, a line each. The Orchestrator is given them every turn,
+        as notes: not as your instructions, and never in the folder’s rules.md. They hold 4 000 characters at most.
       </p>
       {/* Keyed by what is saved, so the text follows a save made here or elsewhere. */}
       <RulesBox key={text ?? ''} rules={text ?? null} what="notes" onSave={onSave} />

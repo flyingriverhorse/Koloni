@@ -71,6 +71,18 @@ approach-wrong is gone, and with it "Started over in a fresh copy" - a turn's co
 again on that model's word. Its rounds now always go on from the work as it is, in the project or in
 its copy ([A stronger model](../use/checked.md#a-stronger-model)).
 
+**No "Add to Project notes?" card at the end of a turn.** The lines you added from it stay in the
+Project notes box, and the Orchestrator is given them as before; an offer that still waited when you
+upgraded is not shown. Write what you want kept in the box yourself, or ask the Orchestrator to
+remember it ([Project notes](../memory.md#project-notes)).
+
+**Automatic notes are gone** (Settings › Memory and web › **Note what the work found, by itself**, off
+by default): no fast model is asked after a message's work any more, so a project that had it on
+spends one request less per message. Agents still keep notes with **remember**, and the Orchestrator
+still suggests preferences from your words. The notes and suggested preferences it wrote stay in
+Memory, signed as KOLONİ's summariser's, and a waiting suggestion is decided as before; the setting
+you saved is kept in the database but no longer read ([Memory](../memory.md#who-writes-what)).
+
 0.1.14 has no migration: the database is not changed.
 
 **The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**

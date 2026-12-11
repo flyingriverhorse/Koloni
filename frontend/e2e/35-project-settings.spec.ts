@@ -13,7 +13,7 @@ async function putBack({ request }: { request: APIRequestContext }) {
   // (the app's: every project's since 0.1.11)
   await request.patch('/api/settings', {
     headers: OWN,
-    data: { hide_secrets: true, auto_notes: false, turn_token_limit: null },
+    data: { hide_secrets: true, search_order: 'builtin', turn_token_limit: null },
   })
 }
 test.beforeEach(putBack)
@@ -161,10 +161,10 @@ for (const theme of ['light', 'dark'] as const) {
     await settings.getByRole('button', { name: /^Limits and money/ }).click()
     await settings.getByLabel('Stop the work on a message over this many tokens').fill('5000')
     await settings.getByRole('button', { name: /^Memory and web/ }).click()
-    await settings.getByLabel(/^Note what the work found, by itself/).check()
+    await settings.getByLabel('Otherwise search with').selectOption('cli')
     const sent = page.waitForRequest(r => r.method() === 'PATCH' && /\/api\/settings$/.test(r.url()))
     await settings.getByRole('button', { name: 'Save' }).click()
-    expect((await sent).postDataJSON()).toEqual({ auto_notes: true })
+    expect((await sent).postDataJSON()).toEqual({ search_order: 'cli' })
     await expect(settings.getByRole('button', { name: /^Memory and web/ })).toHaveText('Memory and web')
     await expect(settings.getByRole('status')).toHaveText('Saved')
     // (Nothing changed in it now: no save bar.)

@@ -72,7 +72,6 @@ import type {
   Run,
   Snapshot,
   Topic,
-  NotesOffer,
   Category,
   Usage,
   Budget,
@@ -231,7 +230,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Take in a job's kept copies, one after another (Take in, Take in all). Throws ApiError. */
   takeIn(mergeIds: string[]): Promise<void>
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
-  answerNotesOffer(offerId: string, lines: string[], add: string[]): Promise<void>
   /** Write a note on a turn's shared notebook. Throws ApiError. */
   writeNote(runId: string, content: string): Promise<void>
 
@@ -596,14 +594,6 @@ export const useApp = create<AppStore>()((set, get) => {
     set(s => (s.conv && s.conv.conversation.id === id ? { conv: { ...s.conv, away } } : s))
   }
 
-  /** K-bilgi 6: the open chat's Project notes offers, read again: a turn added to one, or one was answered. */
-  async function readNotesOffers() {
-    const id = get().conv?.conversation.id
-    if (!id) return
-    const notesOffers = await api.get<NotesOffer[]>('/conversations/' + id + '/notes-offers')
-    set(s => (s.conv && s.conv.conversation.id === id ? { conv: { ...s.conv, notesOffers } } : s))
-  }
-
   /** The open chat's folder is now this one: another folder's board, memory and backlog are not shown for it. */
   function follow(projectId: string | null) {
     if (projectId === get().projectId) return
@@ -676,8 +666,6 @@ export const useApp = create<AppStore>()((set, get) => {
       // The next task may have started by itself, in a conversation of its own.
       void refreshConversations().catch(() => {})
     }
-    // K-bilgi 6: a turn of the folder added to its Project notes offer, or one was answered.
-    if (type === 'notes.offered') void readNotesOffers().catch(() => {})
     // Renamed (its first message names it): its tab keeps the new name once it is left.
     if (type === 'conversation.updated') void refreshConversations().catch(() => {})
   }
@@ -835,15 +823,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     closeAgentWindow() {
       set({ agentWindowId: null, agentWindowRaw: false })
-    },
-
-    async answerNotesOffer(offerId, lines, add) {
-      try {
-        await api.post(`/notes-offers/${offerId}/answer`, { lines, add })
-      } finally {
-        // (Changed meanwhile - 409 - the card shows what it holds now.)
-        await readNotesOffers().catch(() => {})
-      }
     },
 
     memory: null,

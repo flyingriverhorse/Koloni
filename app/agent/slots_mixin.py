@@ -39,7 +39,7 @@ class SlotsMixin:
         agents may be at work at once) and on its provider (the user's number, else its kind's:
         `most_at_once`): until there is, it is `queued`, the lead too, and its model is asked
         nothing. `shown`: False for a place taken
-        after the agent's work is over (`_note_what_it_found`): the agent's record says
+        after the agent's work is over (`_assess`): the agent's record says
         how its work ended, and standing in line here does not change that."""
         if ctx.agent_id in self._placed:
             return  # it has its place: a second one would never be given back

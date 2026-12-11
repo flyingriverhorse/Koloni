@@ -1180,26 +1180,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{cid}/notes-offers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Notes Offers
-         * @description The "Add to Project notes?" offers under the chat's turns, decided or not.
-         */
-        get: operations["notes_offers_api_conversations__cid__notes_offers_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations/{cid}/restore": {
         parameters: {
             query?: never;
@@ -2590,29 +2570,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/notes-offers/{offer_id}/answer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Answer Notes Offer
-         * @description The user's word on an offer, whenever they give it: the lines it ticks (`add`) written as
-         *     notes, none ticked is Not now - and the offer is decided either way. `lines`: what its card
-         *     showed; 409 where the offer has others now (the card reads it again), 422 for a tick that is
-         *     not on it - it waits on (`project_notes.decide`).
-         */
-        post: operations["answer_notes_offer_api_notes_offers__offer_id__answer_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/open": {
         parameters: {
             query?: never;
@@ -2900,7 +2857,7 @@ export interface paths {
          *     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
          *     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
          *     app's clock is.
-         *     shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
+         *     shortcut: KOLONİ's own model call after a turn that ended (the Scout's proposals) is
          *     not waited for; a row of the project it writes after the delete is refused by the foreign
          *     key. Wait for it here if that bites.
          */
@@ -4025,8 +3982,8 @@ export interface paths {
         get?: never;
         /**
          * Set Project Notes
-         * @description The Project notes, the rules' second box - what the user kept at turns' ends, a
-         *     line each, as the user corrects them (`project_notes.check`); one text, as the preferences.
+         * @description The Project notes, the rules' second box - what the user keeps for the project, a
+         *     line each, as the user writes them (`project_notes.check`); one text, as the preferences.
          */
         put: operations["set_project_notes_api_projects__project_id__project_notes_put"];
         post?: never;
@@ -6098,8 +6055,6 @@ export interface components {
             after_change: "check" | "tests" | "nothing";
             /** After Change From Off */
             after_change_from_off: boolean;
-            /** Auto Notes */
-            auto_notes: boolean;
             /** Away Minutes */
             away_minutes: number;
             /** Canary */
@@ -6213,8 +6168,6 @@ export interface components {
         AppSettingsPatch: {
             /** After Change */
             after_change?: ("check" | "tests" | "nothing") | null;
-            /** Auto Notes */
-            auto_notes?: boolean | null;
             /** Away Minutes */
             away_minutes?: number | null;
             /** Canary */
@@ -6319,7 +6272,7 @@ export interface components {
         /**
          * AskedModel
          * @description A model KOLONİ itself asked something: the one a lead's "how hard is this message"
-         *     goes to, or the summariser that made a note of what a turn found.
+         *     goes to, or the summariser that made a note of what a turn found (until 0.1.14).
          */
         AskedModel: {
             /** Did */
@@ -9514,20 +9467,6 @@ export interface components {
             asks: components["schemas"]["KoloniAsks"];
         };
         /**
-         * LastAuto
-         * @description How it went when a fast model was to note what a turn found (`auto_notes`).
-         */
-        LastAuto: {
-            /** Note */
-            note: string | null;
-            /** Noted */
-            noted: number;
-            /** Run Id */
-            run_id: string;
-            /** Skipped */
-            skipped: number;
-        };
-        /**
          * LastRun
          * @description Where a role's latest agent ran, and at which tier (None: its model had none).
          */
@@ -10646,37 +10585,6 @@ export interface components {
             words: string;
         };
         /**
-         * NotesAnswerIn
-         * @description The user's word on a Project notes offer: the lines its card showed, and those of them
-         *     ticked - none is Not now.
-         */
-        NotesAnswerIn: {
-            /** Add */
-            add: string[];
-            /** Lines */
-            lines: string[];
-        };
-        /**
-         * NotesOfferOut
-         * @description What turns found for the project's Project notes, on a card under the turn whose chat
-         *     shows it until the user's word (`NotesAnswerIn`) - which never held it.
-         */
-        NotesOfferOut: {
-            /** Answer */
-            answer: string | null;
-            /** Id */
-            id: string;
-            /** Lines */
-            lines: string[];
-            /** Run Id */
-            run_id: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "waiting" | "added" | "discarded";
-        };
-        /**
          * OfferedTier
          * @description One of Auto's tiers as Copilot's `models.list` said it of the account (`copilot_offers`).
          */
@@ -11188,7 +11096,6 @@ export interface components {
             from_words: components["schemas"]["MemoryOut"][];
             /** Journal */
             journal: components["schemas"]["MemoryOut"][];
-            last_auto?: components["schemas"]["LastAuto"] | null;
             /** Past */
             past: components["schemas"]["MemoryOut"][];
             /** Preferences */
@@ -12826,11 +12733,6 @@ export interface components {
             merges: components["schemas"]["MergeOut"][];
             /** Messages */
             messages: components["schemas"]["MessageOut"][];
-            /**
-             * Notes Offers
-             * @default []
-             */
-            notes_offers: components["schemas"]["NotesOfferOut"][];
             /** Older */
             older?: number | null;
             /** Older From */
@@ -15595,37 +15497,6 @@ export interface operations {
             };
         };
     };
-    notes_offers_api_conversations__cid__notes_offers_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotesOfferOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     restore_ahead_api_conversations__cid__restore_get: {
         parameters: {
             query: {
@@ -17915,41 +17786,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    answer_notes_offer_api_notes_offers__offer_id__answer_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                offer_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotesAnswerIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotesOfferOut"];
                 };
             };
             /** @description Validation Error */

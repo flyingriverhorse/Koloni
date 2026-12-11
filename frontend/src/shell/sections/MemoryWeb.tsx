@@ -3,53 +3,23 @@ import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
 import { useExperimentalClis } from '../../models/experimental'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
-import { Hint } from '../Hint'
 import { MiddleCut } from '../MiddleCut'
 import { type AppRows, WholeRow } from './AppRows'
 import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
 import { memorySaid } from './said'
 import { USUAL } from './usual'
 
-/** What noting by itself costs, holds up and does not do, in sight under its box; how it is made, behind ⓘ. */
-const NOTES_SHOWN =
-  'After each message’s work, a fast model writes at most three notes of what it found. That is one more model request after every message, on your plan or your bill; Usage shows it under that model. While it runs (at most 90 seconds) it holds a place like any model step, so the next message may wait for one. Nothing goes into the core by itself: that stays your decision.'
-const NOTES_REST =
-  'It is the first model you gave the fast tier in the team guide, with no tools. It is given your message, the Orchestrator’s answer, the agents’ reports and the names of the changed files. Its notes go into the journal, signed as that model’s; they never replace an agent’s note or a fact on the same subject. The Memory page shows how the last one went.'
-
-/** Settings › Memory and web (This project's before 0.1.11): what is noted by itself, and how agents search - in
+/** Settings › Memory and web (This project's before 0.1.11): how agents search - in
  *  every project, and a chat with no folder searches so too; under More, how much knowledge reads at most (The app's
  *  Agents before 0.1.11). (Where recall also looks is the Project page's: `useMemoryLinks`.) */
 export function useMemoryWeb(settings: AppSettings, rows: AppRows) {
-  const [autoNotes, setAutoNotes] = useField(settings.auto_notes)
   const web = useWeb(settings)
   const { treeFiles, treeMb } = rows
-  const patch: AppSettingsPatch = {
-    ...(autoNotes !== settings.auto_notes && { auto_notes: autoNotes }),
-    ...web.patch,
-  }
-  const now = { auto_notes: autoNotes, ...web.now }
   return part(
-    patch,
+    web.patch,
     true,
     <>
-      <Said title="Memory and web">{memorySaid(now)}</Said>
-      <h3>Memory</h3>
-      <Marked from={fromOf(autoNotes, settings.auto_notes, USUAL.auto_notes)}>
-        <label className="choice">
-          <input
-            type="checkbox"
-            aria-label={`Note what the work found, by itself ${NOTES_SHOWN} ${NOTES_REST}`}
-            checked={autoNotes}
-            onChange={e => setAutoNotes(e.target.checked)}
-          />
-          <span>
-            Note what the work found, by itself
-            <span className="choice-note">
-              {NOTES_SHOWN} <Hint doc={GUIDE.memoryWho}>{NOTES_REST}</Hint>
-            </span>
-          </span>
-        </label>
-      </Marked>
+      <Said title="Memory and web">{memorySaid(web.now)}</Said>
       {web.view}
       <More count={2} set={[treeFiles.set, treeMb.set].filter(one => one !== null)} bad={treeFiles.bad || treeMb.bad}>
         <WholeRow setting={treeFiles} />

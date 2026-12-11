@@ -325,12 +325,12 @@ def test_compact_now_while_its_turn_is_still_being_closed_is_refused(
     client, model = windowed([*SHORT, text("SUMMARY: never asked")])
     held, done = threading.Event(), threading.Event()
 
-    async def noting(_ctx):  # what the turn found, noted after it is over: held here
+    async def noting(_cid):  # the last of the turn's end, after its lead completed: held here
         held.set()
         while not done.is_set():
             await asyncio.sleep(0.01)
 
-    client.app.state.runner._note_what_it_found = noting
+    client.app.state.runner._tell_budget = noting
     cid, run_id = begin(client, project_dir, mode="full_auto", content="look at hello please")
     assert held.wait(5)
     lead = lead_of(client, cid)

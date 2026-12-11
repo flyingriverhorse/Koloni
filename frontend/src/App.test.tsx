@@ -25,7 +25,6 @@ const project = {
   max_agents: null,
   monthly_budget: null,
   git_commit: false,
-  auto_notes: false,
   also_in: [],
   read_in: [],
   hide_secrets: true,

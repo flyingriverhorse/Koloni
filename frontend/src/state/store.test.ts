@@ -1233,7 +1233,7 @@ test('what an event of the open chat has the page read again, in the order it as
   // (Nobody has looked at the memory or the backlog: neither is read.)
   expect(await on('memory.changed')).toEqual([])
   expect(await on('backlog.changed')).toEqual(rest)
-  expect(await on('notes.offered')).toEqual(['GET /api/conversations/a/notes-offers'])
+  expect(await on('notes.offered')).toEqual([]) // (0.1.14: the card is gone; an old server's event reads nothing)
   expect(await on('conversation.updated', { ...conversation, id: 'a' })).toEqual(['GET /api/conversations'])
   expect(await on('view.shown')).toEqual([])
   // The board: a file changed hands, a turn stopped or went on, an agent started or began to wait - not what it says.

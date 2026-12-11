@@ -44,7 +44,6 @@ FROM_PROJECT = {
     "spawn_max_depth",
     "spawn_max_agents",
     "discussion_budget",
-    "auto_notes",
     "search_url",
     "search_order",
     "search_agy",

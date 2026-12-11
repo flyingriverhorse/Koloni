@@ -13,7 +13,7 @@ This project and The app are gone). See [Settings](../settings.md).
 | **When you're asked** | Full auto's judge · It also lets a delete or a push run when a line you saved names it · Judge model · When you're away · Opening a sub-agent · When the judge finds a command risky · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
 | **When the work is done** | After a change · Fix rounds · Then a stronger model · Save each sub-agent's work as a git commit · Check by kind of work · KOLONİ's test runs at once · Test processes per run |
 | **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · An unattended turn runs at most (hours) · Steps an agent may take |
-| **Memory and web** | Note what the work found, by itself · Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
+| **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
 | **Notifications** | Show a desktop notification |
 
 Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, the **Advisor
