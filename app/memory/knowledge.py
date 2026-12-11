@@ -2779,7 +2779,7 @@ HEADING = re.compile(r"^#{1,3}[ \t]+(.+?)[ \t#]*$", re.MULTILINE)
 # "KNOWN: yes" / "no", "SOURCE: none" / a page and line; one that begins so and is not one, unclear.
 KNOWN = re.compile(r"known:[ \t]*(yes|no)\.?", re.IGNORECASE)
 SAYS_KNOWN = re.compile(r"known[ \t]*[:—–-]", re.IGNORECASE)
-SOURCE = re.compile(r"source:[ \t]*(none|(?:pages/)?\d{4}\.md:\d{1,7}(?:[-–]\d{1,7})?)\.?", re.I)
+SOURCE = re.compile(r"(?ai)source:[ \t]*(none|(?:pages/)?\d{4}\.md:\d{1,7}(?:[-–]\d{1,7})?)\.?")
 MOST_LINES = 20  # of a SOURCE's range ("pages/0001.md:12-14"); a longer one names no source
 SAYS_SOURCE = re.compile(r"source[ \t]*[:—–-][ \t]*(?:none|pages/|\d{4}\.md)", re.IGNORECASE)
 
@@ -2816,7 +2816,7 @@ def answered(said: str, root: str, knowledge: dict) -> bool:
     source = (strict.line_of(said, SOURCE, SAYS_SOURCE) or "").removeprefix(f"{PAGES}/")
     name, _colon, line = source.partition(":")
     known = strict.line_of(said, KNOWN, SAYS_KNOWN) == "yes"
-    if not known or name not in _parts(learned(root, knowledge)):
+    if not known or not NAMED.fullmatch(name) or name not in _parts(learned(root, knowledge)):
         return False
     page = koloni._text(root, f"{koloni.FOLDER}/{folder_of(knowledge)}/{PAGES}/{name}")[0] or ""
     first, _dash, last = line.replace("–", "-").partition("-")

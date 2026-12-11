@@ -677,9 +677,7 @@ function NotKnown({ unknown, more }: { unknown: string[] | null; more: boolean }
   if (unknown.length === 0) return <p className="muted">It answered every question KOLONİ asked it, from its pages.</p>
   return (
     <>
-      <p className="muted">
-        Asked as its learning ended, it named no page and line of its documents that answer these:
-      </p>
+      <p className="muted">As its learning ended, KOLONİ found no page and line of its documents that answers these:</p>
       <ul>
         {unknown.map(one => (
           <li key={one}>{one}</li>

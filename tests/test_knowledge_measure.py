@@ -255,9 +255,18 @@ def test_a_source_may_be_a_few_lines_every_one_of_them_there(project_dir):
         "0002.md:2-22",
         "0001.md:4-5 (lines 4 and 5)",
         "0001.md:4 - 5",
+        "0001.md:\u0664",  # (an Arabic-Indic 4, and a full-width one: no line of a page - 0.1.14 review)
+        "0001.md:\uff14",
         "0001.md:4-5-6",
     ):
         assert not known(source), source
+
+
+def test_a_learned_json_whose_parts_hold_no_page_name_never_breaks_the_reading(project_dir):
+    # (its parts are learned.json's, a file in the project: "" or "none" there is no page)
+    _pages(project_dir, {"0001.md": "Models have versions."}, ["0001.md", "", "none"])
+    for said in ("SOURCE: none\nKNOWN: yes", "SOURCE: pages/0001.md:4\nKNOWN: yes"):
+        assert knowledge.answered(said, str(project_dir), _known()) is (":4" in said), said
 
 
 @pytest.mark.parametrize(
