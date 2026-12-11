@@ -119,3 +119,29 @@ NIGHT_JOB = (
     "for them, and this job waits with it while the next one goes on: decide what you can "
     "yourself, and end with a short report."
 )
+
+# T1 - the app's own words beside the measured ones (not measured: KOLONİ's reasons and a
+# property's description, no decision of the model's rests on them alone).
+# take_in's whys where the project's way does not let it put a branch's work in (`WAITS`).
+PR_WAITS = (
+    "this project's finished work goes as a pull request, which take_in does not open: the user "
+    "opens it from its card"
+)
+WAY_WAITS = (
+    "which way this project's finished work goes - a merge or a pull request - is not chosen yet: "
+    "its card asks the user"
+)
+# ...where a file of it would not go in with nobody asked, after all (it changed meanwhile).
+NOT_ALONE = "a file of it changed or could not be taken as it was: its card shows which"
+# spawn_agent's on_branch for an Orchestrator that takes work in itself (take_in): no "by itself".
+ON_BRANCH_TAKEN = {
+    "type": "string",
+    "description": 'Optional: a short name ("login-form") to put this agent - a team\'s lead: '
+    "its whole team - on a git branch of its own, koloni/<name>, made from the project's branch "
+    "as it is now. Its work is committed there and waits; take_in merges it into the project's "
+    "branch. Give it for a big "
+    "job, or one of several teams working at once, and always when the user asks for a branch; "
+    "leave it out for a small job. Left out: it works in a copy, as usual. Branches named "
+    "koloni/… and the worktrees in KOLONİ's copies folder belong to agents at work or to work "
+    "waiting for the user: never delete, rename or switch to them; KOLONİ removes them.",
+}

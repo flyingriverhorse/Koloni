@@ -19,11 +19,12 @@ import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
-from typing import Literal
+from typing import Literal, cast
 
 from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app.agent import waiting
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.away_models import Parked
@@ -642,6 +643,7 @@ def of(
     rows = [*cards, *commands, *_tasks(session, project_id, window), *noted]
     rows += _reads(session, project_id, window)
     rows += _not_done(session, project_id, window)
+    rows += _taken_in(session, project_id, window)
     if unseen:  # (only what waits for your OK - before the cut: one of any age is found)
         rows = [row for row in rows if row[1] is False]
     rows.sort(key=lambda row: row[0], reverse=True)
@@ -747,5 +749,57 @@ def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
         link=DecisionLink(kind="agent", id=one.agent_id),
         undo="none",
         undo_reason=PICKED if picked else "it was read",
+        seen=None,
+    )
+
+
+# What a take-in's row says of the agent's own tests (`waiting.tests_of`).
+TESTS_SAID = {"passed": "tests passed", "failed": "tests failed", "none": "no tests of its own"}
+
+
+def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
+    """The agents' work the Orchestrator took into the project with take_in (`Merge.taken`, 0.1.14):
+    who, on which words of the user's - its own, masked and cut as every row's -, or on its own
+    judgement. No OK (nothing to say OK to: it is in, and Undo turn takes it out)."""
+    found = session.execute(
+        select(Merge, Agent.name, Run.conversation_id, Conversation.title)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(
+            Conversation.project_id == project_id,
+            func.json_type(Merge.taken) == "object",
+            Merge.decided_at.is_not(None),
+            *window(cast(When, Merge.decided_at)),  # (not None: the line above)
+        )
+    ).all()
+    return [
+        (utc(merge.decided_at), None, partial(_taken_row, merge, name, cid, title))
+        for merge, name, cid, title in found
+        if (merge.taken or {}).get("by") == "orchestrator" and merge.decided_at is not None
+    ]
+
+
+def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
+    """A row of a take-in: "Took Coder 2's work into the project (3 files, tests passed) - on
+    your word" (its words the row's quote) or "- on its own judgement"."""
+    files = sum(one.get("state") == "applied" for one in merge.files)
+    tests = TESTS_SAID[waiting.tests_of(merge.check)]
+    words = (merge.taken or {}).get("said")
+    how = "on your word" if words else "on its own judgement"
+    return Decision(
+        id=f"take_in:{merge.id}",
+        at=utc(merge.decided_at or merge.created_at),
+        kind="take_in",
+        who="orchestrator",
+        what=f"Took {name}'s work into the project ({files} file{'' if files == 1 else 's'}, "
+        f"{tests}) - {how}",
+        quote=said(words),
+        why=None,
+        conversation_id=cid,
+        chat=said(title),
+        link=DecisionLink(kind="agent", id=merge.agent_id),
+        undo="none",
+        undo_reason="Undo turn in its chat takes it out",
         seen=None,
     )

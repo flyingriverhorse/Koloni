@@ -400,8 +400,21 @@ def _no_gate(monkeypatch):
     monkeypatch.setattr(ProofMixin, "_say_checked", lambda *_args, **_more: None)
 
 
+# 0.1.14: Claude Code's family takes an agent's work in itself, with take_in (`take_in_gates`).
+# The suite's stand-in Claude CLI (`session_app`) is of that kind: elsewhere its tests keep 0.1.13's
+# way in - the program's own - and these modules test the new one.
+TAKE_IN_ON = ("test_take_in_tool",)
+
+
+def _no_take_in(monkeypatch):
+    from app.agent import take_in_gates
+
+    monkeypatch.setattr(take_in_gates, "FAMILIES", {})
+
+
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
+    (TAKE_IN_ON, _no_take_in),
     (NAME_ON, _no_name),
     (BEFORE_ON, _no_before),
     (REVIEW_ON, _no_review),

@@ -1625,6 +1625,8 @@ class ContextMixin:
             )
         if kept_work := self._kept_recipes(session, ctx):
             system += "\n\n" + kept_work
+        if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
+            system += "\n\n" + still
         work = self._lead_work(ctx)
         if work == "delegates":
             system += "\n\n" + HANDS_CODE_PROMPT

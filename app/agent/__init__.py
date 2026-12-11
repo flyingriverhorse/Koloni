@@ -3366,16 +3366,6 @@ class AgentRunner(
         if owner not in self._copies and kept_id:
             self._kept_live[owner] = (copy, kept_id)
 
-    async def _keep_given_back(self, run_id: str) -> None:
-        """The turn ends with a copy given back still at work: kept for the user again, with what
-        was done since, as `_keep_stopped` keeps one, before its copies go (`_release_run`)."""
-        for owner in [
-            a for a in self._given_back if a in self._ctxs and self._ctxs[a].run_id == run_id
-        ]:
-            copy = self._copies.get(owner)
-            if copy is not None:
-                await self._keep_stopped(owner, copy)
-
     async def _into_project(
         self,
         owner: Ctx,
@@ -3393,6 +3383,8 @@ class AgentRunner(
         if owner.run_id in self._away_jobs and not asked:
             ended()
             return f"Its changes are not in the project: {KEPT_AWAY}."
+        if (waits := await self._waits_aside(owner, copy, status, asked, ended)) is not None:
+            return waits  # (finished work that waits for the Orchestrator's take_in)
         told: list[bool] = []
 
         def once() -> None:

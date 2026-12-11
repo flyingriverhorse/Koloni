@@ -426,7 +426,7 @@ class AtWorkMixin:
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
         if name == "agents_at_work":
             return self._agents_at_work(ctx)
-        if name in LEAD_TOOLS:
+        if name in LEAD_TOOLS or name == "take_in":  # (take_in: `TakeInMixin`)
             return await self._lead_tool(ctx, call_id, name, args)
         named = args.get("name")
         if not isinstance(named, str) or not named.strip():
