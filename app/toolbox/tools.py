@@ -594,8 +594,7 @@ def spawn_schema(roles, team=()) -> dict:
     )
     properties: dict[str, dict] = {
         "role": {"type": "string", "description": "Name of one of the available roles."},
-        # The five things a task carries (OpenAI / Anthropic multi-agent
-        # research): a thin one is said to its opener with the result (`thin_task`).
+        # The five things a task carries (OpenAI / Anthropic multi-agent research).
         "task": {
             "type": "string",
             "description": "What the sub-agent should do, with "

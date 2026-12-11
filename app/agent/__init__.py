@@ -247,11 +247,9 @@ from app.agent.rooms_mixin import RoomsMixin
 from app.agent.skills_mixin import SkillsMixin
 from app.agent.slots_mixin import SlotsMixin
 from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
-from app.agent.spawn_mixin import THIN_TASK as THIN_TASK
 from app.agent.spawn_mixin import SpawnMixin
 from app.agent.spawn_mixin import _relative as _relative
 from app.agent.spawn_mixin import _said_from_here as _said_from_here
-from app.agent.spawn_mixin import thin_task as thin_task
 from app.agent.story_branch_mixin import (
     STORY_BRANCH,
     STORY_SECRET,
