@@ -173,8 +173,9 @@ ON_BRANCH_TAKEN = {
     "type": "string",
     "description": 'Optional: a short name ("login-form") to put this agent - a team\'s lead: '
     "its whole team - on a git branch of its own, koloni/<name>, made from the project's branch "
-    "as it is now. Its work is committed there and waits; take_in merges it into the project's "
-    "branch. Give it for a big "
+    "as it is now. Its work is committed there and waits: take_in in the turn it finishes, at "
+    "Full auto, merges it into the project's branch; else it waits on its card and take_in brings "
+    "its files in as a copy's are. Give it for a big "
     "job, or one of several teams working at once, and always when the user asks for a branch; "
     "leave it out for a small job. Left out: it works in a copy, as usual. Branches named "
     "koloni/… and the worktrees in KOLONİ's copies folder belong to agents at work or to work "

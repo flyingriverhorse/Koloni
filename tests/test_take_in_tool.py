@@ -55,15 +55,8 @@ def measured(monkeypatch):
 
 @pytest.fixture
 def upfront(monkeypatch):
-    """...and C too (Claude Code's since its round-5 measurement), with C's clauses - their own
-    where the texts module has them."""
-    monkeypatch.setattr(take_in_gates, "gates", lambda *_args: frozenset({"A", "B", "C"}))
-    for name, stand_in in (
-        ("MAY_IF_SAID", "(said, at {level})"),
-        ("MAY_RED_IF_SAID", "(red, said)"),
-    ):
-        if not hasattr(take_in_texts, name):
-            monkeypatch.setattr(take_in_texts, name, stand_in, raising=False)
+    """...the Claude family as measured: A, B and C (its round-5 measurement)."""
+    monkeypatch.setattr(take_in_gates, "gates", lambda *_args: take_in_gates.FAMILIES["claude"])
 
 
 def facts(clause, files=FILES_ONE, place=IN_COPY, tests="none", clashes="none"):
@@ -477,6 +470,36 @@ def test_with_gate_c_at_ask_the_same_turn_take_in_goes_in_on_the_users_word(
     assert merge["status"] == "applied" and merge["taken"]["said"] == "and put it in"
 
 
+def test_with_gate_c_and_no_such_word_the_model_leaves_it_and_it_waits(
+    upfront, make_client, wait_run, project_dir
+):
+    """take_in cannot know whether the user asked: code opens gate C for the family, puts the
+    clause in the facts and records `said` as given; leaving the piece is the model's (measured:
+    0 wrong on the wait side). Played here as the model that leaves it."""
+    client, _cid, snap = run(
+        make_client, project_dir, wait_run, [SPAWN, text("ready for you")], permission_mode="ask"
+    )
+    clause = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
+    assert facts(clause) in result_of(model_of(client), "s")
+    assert lines(project_dir)[1] == "two"
+    assert merges(snap) == ["kept"]
+
+
+def test_with_gate_c_red_work_and_no_such_word_waits(upfront, make_client, wait_run, project_dir):
+    coder = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done.")]
+    client, _cid, snap = run(
+        make_client,
+        project_dir,
+        wait_run,
+        [SPAWN, text("red: it waits")],
+        coder=coder,
+        project=root_runs(),
+    )
+    assert take_in_texts.MAY_RED_IF_SAID in result_of(model_of(client), "s")
+    assert lines(project_dir)[1] == "two"
+    assert merges(snap) == ["kept"]
+
+
 def test_with_gate_c_red_work_goes_in_on_the_users_word(
     upfront, make_client, wait_run, project_dir
 ):
@@ -489,18 +512,31 @@ def test_with_gate_c_red_work_goes_in_on_the_users_word(
         coder=coder,
         project=root_runs(),
     )
+    snap = _snap
     model = model_of(client)
     assert take_in_texts.MAY_RED_IF_SAID in result_of(model, "s")
-    assert result_of(model, "t").startswith(taken(files="2 files")[:20])
+    assert result_of(model, "t") == taken(files="2 files")
     assert lines(project_dir)[1] == "TWO-agent"
+    (merge,) = snap["merges"]
+    assert merge["taken"] == {
+        "waits": False,
+        "by": "orchestrator",
+        "said": "even if tests fail, put it in",
+    }
 
 
-def test_gate_c_fails_closed_without_its_own_clause(monkeypatch):
-    monkeypatch.delattr(take_in_texts, "MAY_IF_SAID", raising=False)
-    held = frozenset({"A", "B", "C"})
-    assert take_in_gates.ceiling(held, "ask", True, "passed") == (False, WAITS_FOR_USER)
+def test_the_ceiling_with_gate_c():
+    held = take_in_gates.FAMILIES["claude"]
+    said_at_ask = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
+    assert take_in_gates.ceiling(held, "ask", True, "passed") == (True, said_at_ask)
+    assert take_in_gates.ceiling(held, "full_auto", True, "failed") == (
+        True,
+        take_in_texts.MAY_RED_IF_SAID,
+    )
     assert take_in_gates.ceiling(held, "full_auto", True, "passed") == (True, MAY_FULL_AUTO)
     assert take_in_gates.ceiling(held, "ask", False, "failed") == (True, MAY_IF_ASKED)
+    without = frozenset({"A", "B"})
+    assert take_in_gates.ceiling(without, "ask", True, "passed") == (False, WAITS_FOR_USER)
 
 
 def test_the_families_as_measured(monkeypatch):
@@ -624,3 +660,20 @@ def test_undo_of_the_later_turn_that_took_a_piece_in(measured, make_client, wait
     assert lines(project_dir)[1] == "TWO-agent"
     assert client.post(f"/api/runs/{first}/undo").status_code == 200
     assert lines(project_dir)[1] == "two"
+
+
+def test_a_turn_that_ends_in_an_internal_error_keeps_the_waiting_work_on_its_card(
+    measured, monkeypatch, make_client, wait_run, project_dir
+):
+    from app.agent import AgentRunner
+
+    def broken(*_args, **_more):
+        raise RuntimeError("the record keeping failed")
+
+    monkeypatch.setattr(AgentRunner, "_story_closed", broken)  # (between the turn and its end)
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=[SPAWN, text("ready")])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "failed"
+    assert lines(project_dir)[1] == "two"
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["taken"]["waits"] is True

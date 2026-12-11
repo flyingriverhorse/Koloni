@@ -216,10 +216,12 @@ before the merge may still say "not merged". At the other levels it waits on its
 before it goes in, use **Ask before changes** or **Auto-edit files** for that chat.
 
 With **Claude Code** as the chat's Orchestrator (0.1.14) no finished branch is merged by itself, at any level:
-it waits, and the Orchestrator merges it with `take_in` - at Full auto on its own judgement where its tests did
-not fail, or where you said so ("…and merge it when the tests pass"). Then the card says **Taken in by the
-Orchestrator**, with your words where it relied on them. Left alone, it is kept at the turn's end on a card,
-and Take in brings it in file by file ([Sub-agents](permissions.md#sub-agents)).
+it waits for the Orchestrator's `take_in`. At Full auto, in the turn it finishes, with its tests not failed,
+`take_in` merges it as above. Where you said so instead ("…and merge it when the tests pass", below Full auto
+or with a failed test) or in a later turn ("ok, take it"), it is kept on its card and `take_in` brings its
+files in as a copy's are, with their commit offered - as the card's own Take in does. The card says **Taken in
+by the Orchestrator**, with your words where it relied on them. Left alone, it is kept at the turn's end on its
+card ([Sub-agents](permissions.md#sub-agents)).
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
 sends the same agent on while its card waits, a second card comes for the same work - on a branch or in a

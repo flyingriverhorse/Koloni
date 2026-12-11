@@ -148,7 +148,10 @@ class TakeInMixin:
     def _wait_for_lead(self: "AgentRunner", owner: str) -> str | None:
         """A piece that waits is kept on its card, as a kept copy is (`_keep_copy`), marked as the
         Orchestrator's to take in (`Merge.taken`): later turns list it. A branch's comes in file by
-        file then, as any kept branch's (`decide_kept`). Its card's id; None: nothing kept."""
+        file then, as any kept branch's (`decide_kept`). Its card's id; None: nothing kept.
+        shortcut: a piece kept as the app closes (`_drop_copy` while closing) or found at the next
+        start (`recover_copies`) is kept unmarked - on its card for Take in or Discard, nothing
+        lost, but not in the Orchestrator's list; mark it there if that is missed."""
         check = self._lead_waits.pop(owner, None)
         copy = self._copies.get(owner)
         if copy is None:
@@ -270,11 +273,11 @@ class TakeInMixin:
         if why:
             return WAITS.format(why=why)
         self._taking.add(owner_id)
+        self._lead_waits.pop(owner_id, None)  # (on its way in: dropped once in, as any copy)
         try:
             told = await self._into_project(owner, copy, "completed", lambda: None, asked=True)
         finally:
             self._taking.discard(owner_id)
-        self._lead_waits.pop(owner_id, None)
         return self._taken_said(ctx, owner_id, owner.name, said, told)
 
     async def _take_kept(self: "AgentRunner", ctx: Ctx, merge_id: str, said: str | None) -> str:

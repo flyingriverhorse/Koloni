@@ -18,8 +18,13 @@ its runs are done."""
 
 import os
 
-from app.agent import take_in_texts
-from app.agent.take_in_texts import MAY_FULL_AUTO, MAY_IF_ASKED, WAITS_FOR_USER
+from app.agent.take_in_texts import (
+    MAY_FULL_AUTO,
+    MAY_IF_ASKED,
+    MAY_IF_SAID,
+    MAY_RED_IF_SAID,
+    WAITS_FOR_USER,
+)
 from app.db.models import Provider
 from app.judge import ELSEWHERE
 
@@ -66,8 +71,7 @@ def ceiling(held: frozenset[str], level: str, same_turn: bool, tests: str) -> tu
     place both are decided, so the line and the tool never disagree. Open, as measured: a later
     turn's piece `MAY_IF_ASKED`; the same turn's at Full auto, green, `MAY_FULL_AUTO`; else the
     user's up-front word (C): `MAY_RED_IF_SAID` for red work, `MAY_IF_SAID` with the level's name.
-    Closed: `WAITS_FOR_USER` - and C stays closed while the texts module has no clause of C's own
-    (fails closed: the texts C was measured with come with it)."""
+    Closed: `WAITS_FOR_USER`."""
     needed = gate(level, same_turn, tests)
     if needed not in held:
         return False, WAITS_FOR_USER
@@ -75,9 +79,8 @@ def ceiling(held: frozenset[str], level: str, same_turn: bool, tests: str) -> tu
         return True, MAY_IF_ASKED
     if needed == "A":
         return True, MAY_FULL_AUTO
-    said = getattr(take_in_texts, "MAY_RED_IF_SAID" if tests == "failed" else "MAY_IF_SAID", None)
-    if not isinstance(said, str):
-        return False, WAITS_FOR_USER
+    if tests == "failed":
+        return True, MAY_RED_IF_SAID
     from app.api.conversations import LEVEL_NAMES  # (the page's names; that module imports this)
 
-    return True, said.format(level=LEVEL_NAMES.get(level, level))
+    return True, MAY_IF_SAID.format(level=LEVEL_NAMES.get(level, level))
