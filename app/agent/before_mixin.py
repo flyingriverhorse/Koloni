@@ -12,11 +12,9 @@ after them."""
 
 import asyncio
 import logging
-import math
 import posixpath
 import re
 import sys
-import time
 import uuid
 from collections.abc import Callable
 from contextlib import asynccontextmanager, suppress
@@ -649,7 +647,7 @@ class BeforeMixin:
         """One more of KOLONİ's runs - alone, or on the old code (`place`) - within what is left
         of the turn's wait, on the leave its whole run had (`_may_rerun`: no card); None where
         none is left, or where it may not run."""
-        seconds = None if held.until is None else math.ceil(held.until - time.monotonic())
+        seconds = held.left()
         how = self._may_run_tests(ctx, run)
         if seconds is not None and seconds < 1 or how not in ("run", "ask"):
             return None

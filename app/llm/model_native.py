@@ -1930,7 +1930,13 @@ class CodexNativeClient(CliStepClient):
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
                 await on_text(("\n\n" if spoke or commentary else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
-            while waited and outlived() and not server.ended:
+            # (Then any call still at work, a question in line behind them too: let go of, it is
+            # handed on as it gets its turn - closing the server first cut it unasked.)
+            while waited and server.at_work and not server.ended:
+                await asyncio.sleep(0.1)
+            # (So too where only questions and reads are left, let go of as its turn completed: one
+            # still in line behind another gets its turn - asked, or refused, on record - at once.)
+            while server.over and server.at_work and not outlived() and not server.ended:
                 await asyncio.sleep(0.1)
             result = await self._turn_outcome(
                 broke, server, unasked, usage, failure, complaint, process
