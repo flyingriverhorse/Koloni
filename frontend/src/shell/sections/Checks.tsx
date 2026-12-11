@@ -119,7 +119,7 @@ export function useTestsAndGit(project: Project) {
 
 /**
  * 0.1.14: what KOLONİ said when it made the folder a git repository with its first commit - or why it did not - and,
- * where the folder is in no repository (added before 0.1.14) or is one with no commit, the button that does it.
+ * where the folder is in no repository (added before 0.1.14), the button that does it.
  */
 function GitStart({ project }: { project: Project }) {
   const [said, setSaid] = useState(project.git_start ?? null)
@@ -166,9 +166,9 @@ function GitStart({ project }: { project: Project }) {
             Make this a git repository
           </button>
           <span className="choice-note">
-            This folder is not a git repository with a commit yet: KOLONİ runs git init and commits its files as the
-            first commit, by its own name, with no hook. Secrets, links, dependency folders and .koloni/ are left
-            untracked, and said. Until then its agents work in copies of it.
+            This folder is not a git repository yet: KOLONİ runs git init and commits its files as the first commit, by
+            its own name, with no hook. Secrets, links, dependency folders and .koloni/ are left untracked, and said.
+            Until then its agents work in copies of it.
           </span>
         </>
       )}

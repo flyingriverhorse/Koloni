@@ -20,8 +20,8 @@ repository's own `.git/info/exclude`, never your files); data such as a `dump.sq
 commit is local, nothing is pushed - and what was done, or why not, shows as you open the folder and on
 the Project page's **Tests and git**. A project you opened before 0.1.14 gets nothing by itself: its
 Project page offers **Make this a git repository**, which does the same; a folder inside a bigger
-repository, one KOLONİ never opens, one too big (over 20,000 files or 500 MB), another user's, and a
-repository with no commit but work staged (yours to commit) are never made one.
+repository, one KOLONİ never opens, one too big (over 20,000 files or 500 MB), one owned by another user
+than the one KOLONİ runs as, and a repository with no commit yet (yours to commit first) are never made one.
 
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
 Only **Sync Changes**, **Publish branch**, **Fetch**, **Pull** and **Push** reach a remote, and only when you

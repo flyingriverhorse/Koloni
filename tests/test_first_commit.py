@@ -281,40 +281,33 @@ def test_an_empty_folder_gets_an_empty_first_commit(tmp_path, hostile):
     )
 
 
-def test_a_repository_with_no_commit_and_nothing_staged_gets_one(tmp_path, hostile):
-    folder = made(tmp_path / "folder", {"a.txt": "a\n", ".env": "A=1\n"})
-    run(folder, "init", "-q")
-
-    said = first(folder, hostile)
-
-    assert tracked(folder) == ["a.txt"]
-    assert said and said.startswith("KOLONİ committed 1 file as this repository's first commit")
-    assert run(folder, "status", "--porcelain") == ""
-
-
-def test_a_repository_with_no_commit_and_work_staged_is_left_exactly_as_it_is(tmp_path, hostile):
-    """What the user staged is theirs: a file staged then deleted, a staged version unlike the file,
-    an ignored file added with -f, a mode set in the index - KOLONİ makes no commit there, and its
-    index is not touched."""
+@pytest.mark.parametrize("staged", [False, True])
+def test_a_repository_with_no_commit_is_left_exactly_as_it_is(tmp_path, hostile, staged):
+    """A `.git` that is there is the user's, whatever its index holds - nothing, or work staged: a
+    file staged then deleted, a staged version unlike the file, an ignored file added with -f, a
+    mode set in the index. KOLONİ makes no commit there, and touches neither its index nor HEAD."""
     folder = made(
         tmp_path / "folder",
         {".gitignore": "*.log\n", "gone.txt": "only staged\n", "diff.txt": "v1\n", "x.log": "f\n"},
     )
     (folder / "run.sh").write_text("echo\n")
     run(folder, "init", "-q")
-    run(folder, "add", "gone.txt", "diff.txt", "run.sh")
-    run(folder, "add", "-f", "x.log")
-    run(folder, "update-index", "--chmod=+x", "run.sh")
-    (folder / "gone.txt").unlink()
-    (folder / "diff.txt").write_text("v2 on disk\n")
-    staged = run(folder, "ls-files", "--stage")
+    if staged:
+        run(folder, "add", "gone.txt", "diff.txt", "run.sh")
+        run(folder, "add", "-f", "x.log")
+        run(folder, "update-index", "--chmod=+x", "run.sh")
+        (folder / "gone.txt").unlink()
+        (folder / "diff.txt").write_text("v2 on disk\n")
+    index = (folder / ".git" / "index").read_bytes() if staged else None
+    git_files = sorted(os.listdir(folder / ".git"))
 
-    with pytest.raises(git.Refused, match="staged and no commit yet"):
+    with pytest.raises(git.Refused, match="has no commit yet: make its first commit yourself"):
         first(folder, hostile)
-    with pytest.raises(git.Refused, match="staged and no commit yet"):
+    with pytest.raises(git.Refused, match="has no commit yet"):
         git.first_wanted(folder)
 
-    assert run(folder, "ls-files", "--stage") == staged
+    assert sorted(os.listdir(folder / ".git")) == git_files
+    assert ((folder / ".git" / "index").read_bytes() if staged else None) == index
     assert subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"], cwd=folder).returncode
 
 
@@ -463,26 +456,35 @@ def test_git_failing_adds_the_project_as_before_and_says_why(
     assert not (folder / ".git").exists()
 
 
-def test_a_commit_that_fails_leaves_its_git_folder_for_the_button_to_finish(
+def test_a_commit_that_fails_leaves_its_git_folder_and_says_it_is_the_users_now(
     make_client, tmp_path, hostile, monkeypatch
 ):
     folder = made(tmp_path / "folder", {"a.txt": "a\n"})
-    own = git.KOLONI_ID
-    monkeypatch.setattr(
-        git, "KOLONI_ID", dict.fromkeys(own, "")
-    )  # (git refuses a commit by no name)
+    monkeypatch.setattr(git, "KOLONI_ID", dict.fromkeys(git.KOLONI_ID, ""))  # (no name: refused)
 
     client, project = added(make_client, folder)
 
     assert project["git_start"].startswith(
         "KOLONİ made no first commit in this folder: git commit failed"
     )
-    assert project["git_start"].endswith(projects.TRY_AGAIN)  # (true: the button can finish it)
+    assert not project["git_start"].endswith(projects.TRY_AGAIN)  # (true: the button cannot)
     assert (folder / ".git").is_dir()  # (never deleted)
-    monkeypatch.setattr(git, "KOLONI_ID", own)
-    answer = client.post(f"/api/projects/{project['id']}/git-start")
-    assert answer.json()["git_start"].startswith("KOLONİ committed 1 file as this repository's")
-    assert tracked(folder) == ["a.txt"]
+    offered = client.get(f"/api/projects/{project['id']}/git-start").json()
+    assert offered == {"offered": False, "why_not": git.FIRST_NO_COMMIT}
+
+
+def test_a_refusal_is_kept_on_one_line_and_cut(make_client, tmp_path, hostile, monkeypatch):
+    def refused(*_args):
+        raise git.Refused("git said\r\nthis\x07 " + "x" * 900)
+
+    monkeypatch.setattr(git, "first_commit", refused)
+    folder = made(tmp_path / "folder", {"a.txt": "a\n"})
+
+    _client, project = added(make_client, folder)
+
+    said = project["git_start"]
+    assert said.startswith("KOLONİ made no first commit in this folder: git said this ")
+    assert said.isprintable() and len(said) < 700
 
 
 def test_the_button_refuses_a_place_koloni_never_opens(make_client, tmp_path, hostile):
@@ -541,26 +543,29 @@ def test_a_file_shaped_like_a_key_or_a_token_is_left_untracked_and_named(tmp_pat
     assert sorted(run(folder, "status", "--porcelain").splitlines())[0] == "?? config.py"
 
 
-def test_a_file_changed_after_it_was_read_is_left_out_and_said(tmp_path, hostile, monkeypatch):
-    """What is committed is what was looked at: a file written between the scan and git's read."""
-    folder = made(tmp_path / "folder", {"a.txt": "a\n", "b.txt": "b\n"})
+def test_what_is_committed_is_the_bytes_that_were_read(tmp_path, hostile, monkeypatch):
+    """A file replaced after the scan - by bytes of the same size, its time put back - is in the
+    commit as it was read; the disk's new bytes are not, and show as a change."""
+    folder = made(tmp_path / "folder", {"a.txt": "a-1\n", "b.txt": "b\n"})
     scanned = git._first_scanned
 
-    def then_changed(*args, **more):
+    def then_replaced(*args, **more):
         found = scanned(*args, **more)
-        (folder / "a.txt").write_text(f"now {SHAPED}\n")
-        os.utime(folder / "a.txt", ns=(1, 1))
+        was = os.stat(folder / "a.txt")
+        (folder / "a.txt").write_text("a-2\n")
+        os.utime(folder / "a.txt", ns=(was.st_atime_ns, was.st_mtime_ns))
         return found
 
-    monkeypatch.setattr(git, "_first_scanned", then_changed)
+    monkeypatch.setattr(git, "_first_scanned", then_replaced)
 
     said = first(folder, hostile)
 
-    assert tracked(folder) == ["b.txt"]
-    assert said and said.startswith("KOLONİ made this folder a git repository and committed 1 file")
-    assert "a.txt (changed while KOLONİ read it)" in said
-    # (Its new bytes were read by git into an object no commit or ref reaches: git's gc drops it.)
-    assert len(run(folder, "rev-list", "--all", "--objects").splitlines()) == 3
+    assert said and said.startswith(
+        "KOLONİ made this folder a git repository and committed 2 files"
+    )
+    assert run(folder, "show", "HEAD:a.txt") == "a-1"
+    assert run(folder, "show", "HEAD:b.txt") == "b"
+    assert "a-2" not in run(folder, "cat-file", "--batch-all-objects", "--batch-check")
 
 
 def test_too_big_a_folder_is_refused_before_any_git_folder_is_made(tmp_path, hostile, monkeypatch):
@@ -579,9 +584,9 @@ def test_too_big_a_folder_is_refused_before_any_git_folder_is_made(tmp_path, hos
 def test_another_users_folder_is_refused_before_any_git_folder_is_made(
     tmp_path, hostile, monkeypatch
 ):
-    """git works in a folder of another user's only where safe.directory names it: asked before
-    `git init`, by git's own switch for it here."""
-    assert git._first_owned(tmp_path, git.find())  # (the test's own folder)
+    """A folder the user KOLONİ runs as does not own gets no `git init` - whatever git's
+    safe.directory says: it is not read. Asked by git's own switch for it here."""
+    assert git._first_owned(tmp_path)  # (the test's own folder)
     monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
     folder = made(tmp_path / "folder", {"a.txt": "a\n"})
 
@@ -591,8 +596,9 @@ def test_another_users_folder_is_refused_before_any_git_folder_is_made(
 
     with hostile["config"].open("a", encoding="utf-8") as config:
         config.write("[safe]\n\tdirectory = *\n")
-    assert first(folder, hostile)
-    assert tracked(folder) == ["a.txt"]
+    with pytest.raises(git.Refused, match="belongs to another user"):
+        first(folder, hostile)
+    assert not (folder / ".git").exists()
 
 
 def linked(link: Path, target: Path) -> None:
@@ -678,14 +684,17 @@ def test_a_name_with_a_known_secret_is_counted_never_named(tmp_path, hostile, mo
 
     assert said and token not in said
     assert said.endswith("1 file holding a secret KOLONİ knows, or named with one: not named.")
+    assert token not in (folder / ".git" / "info" / "exclude").read_text("utf-8")
+    assert run(folder, "status", "--porcelain") == f"?? notes-{token}.pem"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a Windows name holds no line break")
 def test_a_name_with_a_line_break_writes_no_line_to_the_exclude_file(tmp_path, hostile):
     folder = made(tmp_path / "folder", {"a.txt": "a\n", "x\nsrc.pem": "k\n"})
 
-    first(folder, hostile)
+    said = first(folder, hostile)
 
+    assert said and "x src.pem (a secret by its name" in said and said.isprintable()
     assert "src" not in (folder / ".git" / "info" / "exclude").read_text("utf-8")
     assert tracked(folder) == ["a.txt"]
     assert run(folder, "status", "--porcelain") == '?? "x\\nsrc.pem"'

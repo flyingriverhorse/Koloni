@@ -3354,7 +3354,7 @@ export interface paths {
         /**
          * Git Start Offered
          * @description For the Project page: whether “Make this a git repository” is offered - the folder is in
-         *     no repository, or is one with no commit and nothing staged - or why it cannot be (null where it
+         *     no repository - or why it cannot be (null where it
          *     is not wanted: a repository with a commit, a folder inside a bigger one).
          */
         get: operations["git_start_offered_api_projects__project_id__git_start_get"];

@@ -39,7 +39,7 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.memory import knowledge, knows
+from app.memory import knowledge, knows, one_line
 from app.shapes.schemas import (
     AllowedWebOut,
     ChatRulesOut,
@@ -134,12 +134,13 @@ def create_project(
 # What the project's git_start says where its first commit was not made - and, where the button can
 # make it now, that it does (`first_wanted`, asked again after the failure).
 NOT_MADE = "KOLONİ made no first commit in this folder: {why}."
+WHY_MOST = 500
 TRY_AGAIN = " Its agents work in copies of it until then; “Make this a git repository” tries again."
 
 
 def _first_commit(project: Project, request: Request) -> None:
     """Make the project's folder a git repository with its first commit, where it is in none (or
-    is one with no commit and nothing staged), and keep on it what was done or why not. 409 where
+    has no `.git` at all), and keep on it what was done or why not. 409 where
     another click is making it already: what that one says is kept."""
     no_hooks = request.app.state.settings.runtime_root / "no-hooks"
     root = Path(project.root_path)
@@ -163,13 +164,16 @@ def _not_made(root: Path, exc: Exception) -> str:
         again = git.first_wanted(root)
     except (git.Refused, OSError):
         again = False
-    return NOT_MADE.format(why=str(exc).rstrip(".")) + (TRY_AGAIN if again else "")
+    # (git's words, and a name in them, on one line and cut: they are kept and shown on the page.)
+    why = one_line(str(exc))
+    why = why if len(why) <= WHY_MOST else why[: WHY_MOST - 1] + "…"
+    return NOT_MADE.format(why=why.rstrip(".")) + (TRY_AGAIN if again else "")
 
 
 @router.get("/{project_id}/git-start", dependencies=[Depends(require_origin)])
 def git_start_offered(project_id: str, session: Session = Depends(get_session)) -> dict:
     """For the Project page: whether “Make this a git repository” is offered - the folder is in
-    no repository, or is one with no commit and nothing staged - or why it cannot be (null where it
+    no repository - or why it cannot be (null where it
     is not wanted: a repository with a commit, a folder inside a bigger one)."""
     try:
         return {"offered": git.first_wanted(Path(_root(session, project_id))), "why_not": None}

@@ -86,7 +86,7 @@ you saved is kept in the database but no longer read ([Memory](../memory.md#who-
 **A folder you open is made a git repository.** Opening a folder that is in no git repository now runs
 `git init` there and makes a first commit by KOLONİ of its files - secrets, links, `.koloni/`, big files
 and (with no `.gitignore`) dependency folders left untracked, and said as you open it and on the Project
-page. A repository with no commit yet but work staged is left as it is: commit it yourself. A project you
+page. A repository with no commit yet is left as it is: make its first commit yourself. A project you
 opened before is left as it is at the upgrade: nothing runs in its folder by itself, and it works as
 before - its agents in copies of it. Its Project page › **Tests and git** offers **Make this a git
 repository**, which does the same when you press it ([Source Control](../use/source-control.md)).
