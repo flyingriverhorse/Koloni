@@ -11,18 +11,15 @@ export const CHECK_KINDS: [kind: string, label: string][] = [
   ['scripts', 'Scripts'],
   ['style', 'Code style and types'],
 ]
-/** ...and beside them 0.1.10's box for A test for the change: no kind of work ("test", as its rows in Checked). */
-const BOXES: [kind: string, label: string][] = [...CHECK_KINDS, ['test', 'A test for the change']]
-/** 0.1.10 (checked/proof.py OFF_UNLESS_TICKED): off unless ticked - a project that never changed them has them off. */
-const OFF_UNLESS_TICKED = ['ui', 'test']
+/** 0.1.10 (checked/proof.py OFF_UNLESS_TICKED): off unless ticked - a project that never changed it has it off (0.1.14: A test for the change, the other, gone). */
+const OFF_UNLESS_TICKED = ['ui']
 /** None switched. */
 const NONE: Record<string, boolean> = {}
 /** What they check, in sight under the boxes. */
 export const CHECK_KINDS_NOTE =
-  'Under Test and review, after a turn that wrote such files, KOLONİ checks them without a model: links and headings (a Word file, a deck, a diagram or a data file is said not checked), JSON, YAML and TOML files that parse (a package.json, pyproject.toml, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project’s own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); ticked, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px for console errors and sideways scrolling. A sure problem goes back as a fix round. Ticked, A test for the change asks the Orchestrator once for a test where code changed and no test did, under Tests only too. Pages and A test for the change are off unless ticked.'
+  'Under Test and review, after a turn that wrote such files, KOLONİ checks them without a model: links and headings (a Word file, a deck, a diagram or a data file is said not checked), JSON, YAML and TOML files that parse (a package.json, pyproject.toml, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project’s own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); ticked, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px for console errors and sideways scrolling. A sure problem goes back as a fix round. Pages is off unless ticked.'
 
-/** Each box as a set of kinds has it: on unless switched off (a kind left out is on), but Pages and A test for the
- *  change, off unless ticked. */
+/** Each box as a set of kinds has it: on unless switched off (a kind left out is on), but Pages, off unless ticked. */
 const on = (kind: string, from: Record<string, boolean>) => from[kind] ?? !OFF_UNLESS_TICKED.includes(kind)
 
 /**
@@ -46,7 +43,7 @@ export function useCheckKinds(settings: AppSettings) {
   const changed = Object.keys(boxes).length > 0
   const patch = changed ? { check_kinds: boxes } : {}
   // (Yours: a box saved other than a new KOLONİ has it.)
-  const set = BOXES.some(([kind]) => on(kind, saved) !== on(kind, {}))
+  const set = CHECK_KINDS.some(([kind]) => on(kind, saved) !== on(kind, {}))
   const view = (
     <Row
       label="Check by kind of work"
@@ -60,7 +57,7 @@ export function useCheckKinds(settings: AppSettings) {
     >
       {/* (As the branch's way below: the boxes side by side, each label whole, wrapping where they do not fit.) */}
       <fieldset className="choice" aria-label="Check by kind of work" aria-describedby="check-kinds-note">
-        {BOXES.map(([kind, label]) => (
+        {CHECK_KINDS.map(([kind, label]) => (
           <label key={kind}>
             <input
               type="checkbox"

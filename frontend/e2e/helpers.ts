@@ -128,7 +128,6 @@ const APP_DEFAULTS = {
     scripts: true,
     style: true,
     ui: false,
-    test: false,
   },
   auto_notes: false,
   search_url: '',

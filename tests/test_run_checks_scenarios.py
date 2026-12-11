@@ -17,8 +17,7 @@ from app.agent import AgentRunner, found_mixin, review_mixin
 from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
 from app.agent.proof_mixin import PROOF_CALL, Proof
 from app.agent.review_mixin import REVIEWERS, ReviewMixin
-from app.agent.test_ask_mixin import TestAskMixin
-from app.agent.words import RUN_CHECKS_LEAD, TEST_ASKED
+from app.agent.words import RUN_CHECKS_LEAD
 from app.checked import proof, test_found
 from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
 from app.db.models import Project
@@ -60,9 +59,6 @@ CHECK = (
     "sys.exit(0 if ok else 1)\n"
 )
 TEST = "def test_a():\n    assert True\n"
-ASKED = TEST_ASKED.split("{files}")[1][:24]  # (" changed and no test did")
-# (S2's ask for a test, off in this module by tests/conftest.py's switches: on where tested)
-ASK_FOR_A_TEST = (TestAskMixin._proof_test_ask, TestAskMixin._test_rows)
 LOOK = ReviewMixin._proof_review  # (S3's look: likewise)
 
 
@@ -169,21 +165,14 @@ def test_green_then_commit_and_the_end_still_runs_its_own_pass(
     make_client,
     wait_run,
     repo,  # noqa: F811
-    monkeypatch,
 ):
-    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", ASK_FOR_A_TEST[0])
-    monkeypatch.setattr(TestAskMixin, "_test_rows", ASK_FOR_A_TEST[1])
-    project = {
-        **checked_repo(repo),
-        "check_kinds": {"test": True},
-    }  # (0.1.10: off unless ticked)
-    client, model = make_client(
+    project = checked_repo(repo)
+    client, _model = make_client(
         [
             write("a.py", "OK = True\n"),
             asked(),
             run("git commit -qam done", "c1"),
             text("done, committed"),
-            text("no test: a constant"),  # (the end's ask for a test)
         ]
     )
     cid, run_id = begin(client, repo, **project)
@@ -199,7 +188,6 @@ def test_green_then_commit_and_the_end_still_runs_its_own_pass(
     # (the end runs its own pass whatever was asked - the commit since too: the tests again)
     assert len(proof_calls(snap)) == 2 and passes(snap) == ["asked", "check"]
     assert texts(snap)[0] == f"Tests passed: {sys.executable} check.py - 1 passed in 0.01s"
-    assert any(ASKED in str(m.get("content")) for m in model.calls[-1] if m["role"] == "user")
 
 
 @needs_git
@@ -639,43 +627,6 @@ def test_a_whole_merge_on_asking_stands_for_the_end_on_the_same_work(
     assert passes(snap)[:2] == ["asked", "check"] and len(looks_of(snap)) == 1, looks_of(snap)
     (row,) = [one for one in texts(snap) if one.startswith("Review: Reviewer")]
     assert row.endswith(review_mixin.EARLIER), row  # (said to be the earlier look's)
-
-
-@pytest.mark.no_po
-def test_the_earlier_look_s_words_are_said_by_the_pass_that_reused_it_alone(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (re-check r7: reused at the end, sent back for a test, a.py changed on record - the next
-    # pass must not say "the work has not changed since")
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", ASK_FOR_A_TEST[0])
-    monkeypatch.setattr(TestAskMixin, "_test_rows", ASK_FOR_A_TEST[1])
-    shell = BIG + "import subprocess\nsubprocess.run(x, shell=True)\n"
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", BIG),
-                asked(),
-                text("done"),
-                step(
-                    call("write_file", {"path": "a.py", "content": shell}, "w2"),
-                    call("write_file", {"path": "test_a.py", "content": TEST}, "w3"),
-                ),
-                text("added a test"),
-                text("left"),
-            ],
-            "Reviewer": [MERGE],
-            "Reviewer 2": [hold("the end looked for itself")],
-            "Security reviewer": [hold("the end looked for itself")],
-        },
-        executor=ScriptedExecutor([PASS] * 8),
-    )
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", check_kinds={"test": True}
-    )
-    snap = wait_run(client, cid, run_id, timeout=40)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert not any(review_mixin.EARLIER in one for one in texts(snap)), texts(snap)
 
 
 @pytest.mark.no_po

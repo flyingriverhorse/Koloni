@@ -98,8 +98,8 @@ JudgeRisky = Literal["refuse", "ask"]
 AfterChange = Literal["check", "tests", "nothing"]
 # Test and review changes, for one chat; None (not sent as such) the project's.
 ChatAfterChange = Literal["off", "on"]
-# The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`); "test" asks one.
-CheckKind = Literal["docs", "ui", "config", "scripts", "style", "test"]
+# The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`, and the pages "ui").
+CheckKind = Literal["docs", "ui", "config", "scripts", "style"]
 # How a team's finished branch reaches the user's: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges.
 FinishWay = Literal["merge", "pull_request"]

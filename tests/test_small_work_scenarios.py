@@ -81,13 +81,9 @@ def test_a_small_change_under_orchestrator_decides_picks_no_team_and_is_checked(
     make_client, wait_run, project_dir
 ):
     # Why no team, then KOLONİ's checks - before the fix they never ran after that line: "Tests
-    # not run: the turn ended before KOLONİ's check" - then its ask for a test, answered in a line.
-    no_test = "No test: greet's text is all it changes."
+    # not run: the turn ended before KOLONİ's check" (no ask for a test since 0.1.14).
     client, model, cid, run_id = small_turn(
-        naming(make_client, project_dir, PYTEST),
-        project_dir,
-        ScriptedExecutor([PASSED]),
-        text(no_test),
+        naming(make_client, project_dir, PYTEST), project_dir, ScriptedExecutor([PASSED])
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -95,13 +91,12 @@ def test_a_small_change_under_orchestrator_decides_picks_no_team_and_is_checked(
     told = picks(model.tool_args[0])["description"]
     assert SMALL in told and "- Feature: 3-7 agents" in told, told
     calls = model.calls_of["Lead"]
-    assert len(calls) == 4, said(calls)
+    assert len(calls) == 3, said(calls)
     assert "say in one line why no team works on it" in calls[2][-1]["content"], said(calls)
-    assert "greet.py changed and no test did" in calls[3][-1]["content"], said(calls)
     assert snap["conversation"]["teams"] == []
     assert [a["role_name"] for a in snap["agents"] if a["depth"] == 1] == ["Coder"]
     answers = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
-    assert answers[-2:] == [NO_TEAM, no_test], answers
+    assert answers[-1] == NO_TEAM, answers
     rows = texts(snap)
     assert f"Tests passed: {PYTEST} - 4 passed" in rows, rows
     assert any(one.startswith("No review: a small change") for one in rows), rows

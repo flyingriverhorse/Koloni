@@ -80,7 +80,7 @@ def test_old_check_kinds_saved_still_take_a_change(client):
     assert client.get("/api/settings").status_code == 200
     done = client.patch("/api/settings", json={"check_kinds": {"config": False}}, headers=OWN)
     assert done.status_code == 200 and done.json()["check_kinds"]["config"] is False
-    for gone in ("slides", "diagram", "data"):  # (a removed kind is no switch to send)
+    for gone in ("slides", "diagram", "data", "test"):  # (a removed kind is no switch to send)
         sent = client.patch("/api/settings", json={"check_kinds": {gone: True}}, headers=OWN)
         assert sent.status_code == 422
 

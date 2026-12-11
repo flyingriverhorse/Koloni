@@ -301,8 +301,8 @@ BEFORE_ON = {
     "test_before_gates_scenarios",
     "test_proof_drop_scenarios",
 }
-# S2: a turn that changed code and no test is asked once for one at its end - in a test, a step of
-# the scripted Lead more in every such turn; its rows too. On only where tested.
+# S2: a turn's rows about its tests (new ones, one removed) - in a test, rows more in every turn
+# that changes code. On only where tested.
 ASK_ON = {
     "test_proof_test_ask_scenarios",
     "test_recipe_cost_scenarios",
@@ -362,7 +362,6 @@ def _no_review(monkeypatch):
 def _no_ask(monkeypatch):
     from app.agent.test_ask_mixin import TestAskMixin
 
-    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", _none)
     monkeypatch.setattr(TestAskMixin, "_test_rows", lambda *_args, **_more: [])
 
 
@@ -420,13 +419,12 @@ def end_check_where_it_fits(request, monkeypatch):
             off(monkeypatch)
     if module in END_CHECK_OFF:
         _no_gate(monkeypatch)
-    # 0.1.10: Pages and A test for the change are off unless ticked - where they are tested, on as
-    # before (their own tests tick nothing: `test_checked_defaults` says what a project has).
-    if kept := [kind for kind, on in (("ui", PAGES_ON), ("test", ASK_ON)) if module in on]:
+    # 0.1.10: Pages are off unless ticked - where they are tested, on as before (their own tests
+    # tick nothing: `test_checked_defaults` says what a project has).
+    if module in PAGES_ON:
         from app.checked import proof
 
-        unticked = tuple(kind for kind in proof.OFF_UNLESS_TICKED if kind not in kept)
-        monkeypatch.setattr(proof, "OFF_UNLESS_TICKED", unticked)
+        monkeypatch.setattr(proof, "OFF_UNLESS_TICKED", ())
     if module not in NOTHING_AFTER:
         yield
         return

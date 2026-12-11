@@ -379,27 +379,7 @@ def made(path, deleted=False, in_project=True, existed=True):
     return proof.Change(path, proof.kind_of(path), 1, 0, deleted, "lead", in_project, existed)
 
 
-@pytest.mark.parametrize(
-    ("paths", "untested"),
-    [
-        (["app/a.py"], ["app/a.py"]),
-        (["app/a.py", "tests/test_a.py"], []),
-        (["README.md"], []),
-        (["src/x.ts", "src/x.test.ts"], []),  # (a .test. file is a test)
-        (["src/App.tsx", "src/App.css"], ["src/App.tsx"]),  # (a screen's script, not its style)
-        (["pkg/calc.go", "pkg/calc_test.go"], []),
-        (["logo.png", ".gitignore", "LICENSE", "pyproject.toml"], []),  # (no source of a language)
-    ],
-)
-def test_untested_names_source_changed_without_a_test(paths, untested):
-    assert proof.untested([made(path) for path in paths]) == untested
-
-
-def test_untested_skips_what_is_gone_or_not_in_the_project_and_a_waiting_test_counts():
-    assert proof.untested([made("app/a.py", deleted=True)]) == []
-    assert proof.untested([made("app/a.py", in_project=False)]) == []
-    # (a test a sub-agent wrote that still waits in Ready for you: written for the change)
-    assert proof.untested([made("app/a.py"), made("tests/test_a.py", in_project=False)]) == []
+def test_a_deleted_test_is_no_new_test():
     assert [one.path for one in proof.new_tests([made("tests/test_a.py", deleted=True)])] == []
 
 

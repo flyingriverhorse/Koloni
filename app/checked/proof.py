@@ -33,7 +33,7 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.settings_models import app_settings
-from app.memory.code_map import PYTHON, SCRIPT, tested
+from app.memory.code_map import tested
 from app.shell.commands import only_reads, only_searches, plain
 from app.workspace import in_scratch, is_secret, project_map, secret_in_project, unified_diff
 
@@ -222,36 +222,6 @@ def changes(
     return found
 
 
-# The source files a test is asked for - a script of a language, by its extension.
-# shortcut: by the file's name alone, as `code_map.tested` reads tests (`FooTest.java` is no test
-# there: a Java change with only such a test is asked for one); read a language's own test
-# convention if that is met.
-SOURCE = frozenset(
-    {
-        *PYTHON,
-        *SCRIPT,
-        ".vue",
-        ".svelte",
-        ".go",
-        ".rs",
-        ".java",
-        ".kt",
-        ".cs",
-        ".rb",
-        ".php",
-        ".ex",
-        ".exs",
-        ".swift",
-        ".scala",
-        ".c",
-        ".cc",
-        ".cpp",
-        ".h",
-        ".hpp",
-    }
-)
-
-
 def is_test(path: str) -> bool:
     """Whether a path is a test file, by its name or folder (`code_map.tested`)."""
     return tested(path.replace("\\", "/")) is not None
@@ -269,22 +239,6 @@ def removed_tests(changes: list[Change]) -> list[str]:
         one.path
         for one in changes
         if one.in_project and one.deleted and one.existed and is_test(one.path)
-    ]
-
-
-def untested(changes: list[Change]) -> list[str]:
-    """The source files the turn changed in the project (a script of a language, not deleted, not a
-    test) where it changed no test; else none."""
-    if new_tests(changes):
-        return []
-    return [
-        one.path
-        for one in changes
-        if one.in_project
-        and not one.deleted
-        and one.kind in ("code", "ui")
-        and not is_test(one.path)
-        and PurePosixPath(one.path.replace("\\", "/").casefold()).suffix in SOURCE
     ]
 
 
@@ -935,23 +889,21 @@ PARTS = ("tests", "review", "docs", "ui", "config", "scripts", "style")
 # (On in a recipe's Checks step unless unticked: a row's graph from before 0.1.7 has no such key.)
 ON_UNLESS_UNTICKED = ("config", "scripts", "style")
 # In a project's Check by kind of work, off unless ticked - Pages
-# (KOLONİ's browser at three widths) and A test for the change (`TestAskMixin`). A project that
-# never changed them has no key for them, so it has them off; one ticked on keeps them.
-OFF_UNLESS_TICKED = ("ui", "test")
+# (KOLONİ's browser at three widths). A project that never changed it has no key for it, so it
+# has it off; one ticked on keeps it. (A "test" key saved before 0.1.14, A test for the change's,
+# is read as nothing.)
+OFF_UNLESS_TICKED = ("ui",)
 
 
 class Checks(NamedTuple):
     """What a turn's end gate checks: its parts `on`; its Fix rounds (0: check only; None: until it
     passes); the After a change in force (`after_change_of`); whether a recipe of the turn set its
-    own (its Checks step's "Set for this recipe"); and whether a turn that changed code and no test
-    is asked for one (Settings' A test for the change, where the tests are checked - a recipe's step
-    has no such box)."""
+    own (its Checks step's "Set for this recipe")."""
 
     on: frozenset[str]
     rounds: int | None
     setting: str
     own: bool
-    ask_test: bool = False
 
 
 # Until it passes - the work goes back while each round makes progress,
@@ -1000,14 +952,14 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
     setting = after_change_of(session, conversation, run)
     own = app_settings(session)
     rounds, kinds = own.fix_rounds, dict(own.check_kinds or {})
-    ticked = {kind: kinds.get(kind, kind not in OFF_UNLESS_TICKED) for kind in (*PARTS, "test")}
+    ticked = {kind: kinds.get(kind, kind not in OFF_UNLESS_TICKED) for kind in PARTS}
     theirs = frozenset(
         (["tests"] if setting in ("check", "tests") else [])
         + (["review", *(kind for kind in PARTS[2:] if ticked[kind])] if setting == "check" else [])
     )
     recipes = recipe_checks(session, run)
     if all(one is None for one, _who in recipes):
-        return Checks(theirs, rounds, setting, False, "tests" in theirs and ticked["test"])
+        return Checks(theirs, rounds, setting, False)
     on: set[str] = set()
     most: int | None = 0
     for one, who in recipes:
@@ -1019,7 +971,7 @@ def checks_of(session: Session, conversation: Conversation, run: Run | None = No
             on, most = on | parts, _more(most, _asked(asked, rounds))
         else:
             on, most = on | parts | theirs, _more(most, rounds, _asked(asked, rounds))
-    return Checks(frozenset(on), most, setting, True, "tests" in on and ticked["test"])
+    return Checks(frozenset(on), most, setting, True)
 
 
 def with_held(turn: Checks, held: Checks) -> Checks:
@@ -1028,7 +980,7 @@ def with_held(turn: Checks, held: Checks) -> Checks:
     change say now, since the work goes in by this turn's end check alone. Its Fix rounds are the
     turn's."""
     on = turn.on | held.on | {"tests", "review"}
-    return Checks(on, turn.rounds, "check", False, turn.ask_test or held.ask_test)
+    return Checks(on, turn.rounds, "check", False)
 
 
 def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> str | None:
@@ -1161,10 +1113,8 @@ CHECK_ONLY = (
     "Checked only: this recipe's Checks step sends nothing back to fix - you decide (Fix it)"
 )
 LAST_RUN = "An agent ran {command} {when} the last change: {how}"
-# The tests a turn added or changed; its Orchestrator's reason for none, where it was asked;
-# a test it removed.
+# The tests a turn added or changed; a test it removed.
 NEW_TESTS = "New tests: {files}"
-NO_NEW_TEST = "No new test: the Orchestrator said “{line}”"
 TEST_REMOVED = "Test removed: {path}"
 
 
@@ -1457,9 +1407,10 @@ def new_pass(passes: list[dict], kind: str, **more) -> dict:
     """One pass of the checks as it happens, added to `passes` for the canvas to draw. Its number,
     kind ("check": the gate's steps; "stronger": a stronger tier's round), how its tests came out
     (`tests_state`), the looks it opened (each agent's id, role and verdict, recorded as the look
-    ends: `ReviewMixin._pass_looked`), why it went back and how ("fix": a fix round; "ask": the ask
-    for a test, no round), and the agents that fixed it: those its send-back had the Lead open
-    (`ProofMixin._fixed_by`), or a stronger tier's fixer. A tier's diagnosis is its own kind."""
+    ends: `ReviewMixin._pass_looked`), why it went back and how ("fix": a fix round; "ask": a
+    question, the test commands asked for - no round), and the agents that fixed it: those its
+    send-back had the Lead open (`ProofMixin._fixed_by`), or a stronger tier's fixer. A tier's
+    diagnosis is its own kind."""
     one = {
         "n": len(passes) + 1,
         "kind": kind,

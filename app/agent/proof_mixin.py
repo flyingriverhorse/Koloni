@@ -168,7 +168,6 @@ class Proof:
     spent: float = 0.0
     # The user stopped a check of the turn - no more of its runs start.
     stopped: bool = False
-    asked_test: bool = False
     # The newest change the kinds' last look saw (None: none made).
     kinds_seen: datetime | None = None
     # `CoverageMixin`: the line a run really runs where report flags were added, by its
@@ -261,7 +260,6 @@ class ProofMixin:
         "_proof_tests",
         "_proof_kinds",
         "_proof_review",
-        "_proof_test_ask",
         "_proof_parts",
     )
 
@@ -337,8 +335,6 @@ class ProofMixin:
         rounds = held.rounds
         proof.new_pass(held.passes, "asked" if asked else "check")
         for name in self.PROOF_STEPS:
-            if asked and name == "_proof_test_ask":  # (asked for at the end only)
-                continue
             try:
                 said = await getattr(self, name)(ctx, held)
             except Exception as exc:  # (a check that broke fails nothing of the turn: it says so)
@@ -391,8 +387,8 @@ class ProofMixin:
     @staticmethod
     def _pass_ended(held: "Proof", rounds: int, opened: list[str] | None) -> None:
         """A pass's end: its tests, and - sent back (`opened`: the Orchestrator's agents then) -
-        how: a fix round counted (`_round_left`), or a question that spends none (a test, or test
-        commands, asked for)."""
+        how: a fix round counted (`_round_left`), or a question that spends none (the test commands
+        asked for)."""
         one = held.passes[-1]
         one["tests"] = proof.tests_state(held.rows)
         if opened is not None:
@@ -403,8 +399,8 @@ class ProofMixin:
     @staticmethod
     def _fixed_by(held: "Proof", opened: list[str]) -> None:
         """The fixers of the last pass sent back for a fix: the agents the Orchestrator opened
-        since - its answer to KOLONİ's fix message, up to KOLONİ's next run. (After the ask for a
-        test, what it opened writes the test: no fixer.)"""
+        since - its answer to KOLONİ's fix message, up to KOLONİ's next run. (After a question,
+        what it opened is no fixer.)"""
         last = held.passes[-1] if held.passes else None
         if last is None or "had" not in last:
             return

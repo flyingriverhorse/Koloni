@@ -90,29 +90,6 @@ def test_each_pass_says_its_tests_its_looks_why_it_went_back_and_who_fixed_it(
     ], passes(snap)
 
 
-def test_the_agent_written_for_the_ask_for_a_test_is_no_fixer(make_client, wait_run, project_dir):
-    # (probe A: KOLONİ asks for a test - no fix round; the Lead opens a Coder to write it)
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", "x = 1\n"),
-                text("done"),
-                spawn("Coder", "write a test for a.py", "c1"),
-                text("done, with its test"),
-            ],
-            "Coder": [write("tests/test_a.py", TEST_A, "cw"), text("written")],
-        },
-        executor=ScriptedExecutor([PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command=CHECK)
-    snap = wait_run(client, cid, run_id)
-    found = passes(snap)
-    assert [(one["sent"], one["why"], one["fixers"]) for one in found] == [
-        ("ask", None, []),
-        (None, None, []),
-    ], found
-
-
 def test_only_the_leads_own_spawns_are_fixers_never_koloni_s_a_rooms_or_a_discussions(
     make_client, project_dir
 ):
