@@ -229,7 +229,10 @@ right, with an arrow; an opener that takes part comes in at its left, from the c
 waiting for a file another agent in its column holds is joined to it the same way. Click a discussion to
 light the agents in it.
 
-In a turn with teams, each team has a frame. Discussions between teams stand in a lane of their
+In a turn with teams, each team has a frame. Under its cards a frame writes one line once it is no
+longer at work - done ("done · 1 file · 312 tokens"), stopped, failed or waiting, with why - and
+keeps room for it: no card covers it (since 0.1.14 a stopped, failed or waiting frame too).
+Discussions between teams stand in a lane of their
 own, outside every frame. A member's dotted line
 runs from its team's frame to the lane; the legend calls it "A member's line to its discussion:
 with no team, from the members under it round the right of their column and in at its side, with an
@@ -252,6 +255,8 @@ side and a line from each into the Judge under them; one line straight down from
 folded, its line) to the next round's line; and one line from the work that went on into the Checks node.
 The work kept from an earlier round that a later Judge read has no line of its own: the Judge's card names
 it with its scores, and its card says it was picked. A round still at work has no line out of it yet.
+Where a card is too narrow for "picked by …", whose word it was is cut short, never the name: "Coder 7
+✓ picked by KOLONİ, on th…" (a screen reader reads it whole).
 
 In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
 under the candidates it read - centred under them where they stand side by side -, a line from each

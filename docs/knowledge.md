@@ -39,7 +39,12 @@ asks it up to five questions made from its own headings. Its model ends each ans
 known only with `KNOWN: yes` and a `SOURCE` page and line that its kept pages really have (KOLONİ
 checks they are there, not that the line holds the answer). `KNOWN: no`, `SOURCE: none`, a page or
 line that is not there, or a missing or unclear line ("KNOWN: yes, mostly", "pages/0001.md, line 7")
-lists it as not known yet; **Learn more** may cover it.
+lists it as not known yet; **Learn more** may cover it. A heading KOLONİ's own search finds nothing
+for in its pages is listed too, without asking. The tab says "As its learning ended, KOLONİ found no
+page and line of its documents that answers these:" over the list; "It answered every question
+KOLONİ asked it, from its pages." where none is left; "Not measured yet." before a learning you
+clicked for has ended. Since 0.1.14 a guide learned again may list other headings than before, as
+its answers are now read by these two lines.
 
 ## Adding knowledge
 
