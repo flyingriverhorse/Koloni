@@ -4,6 +4,8 @@ import { type Box, PORT, ROW_GAP, type Side, SIDES, TEAM_FOOT, route, same, stac
 type Rect = { x: number; y: number; width: number; height: number }
 type Point = { x: number; y: number }
 type Way = { source: string; target: string; points: Point[] }
+/** A line drawn in a frame (`frameRoutes`): its ends, and its legs. */
+export type Drawn = { source: string; target: string; legs: { x1: number; y1: number; x2: number; y2: number }[] }
 
 /** The foot a frame writes its done line in, once its recipe is finished (`wallsOf`). */
 export const footOf = (frame: GraphNode | undefined) =>
@@ -61,6 +63,7 @@ export function checksInWays(
   rect: (id: string) => Rect,
   placed: (id: string) => boolean,
   routed: Record<string, Way> = {},
+  drawn: Map<string, Drawn[]> = new Map(),
 ) {
   const byId = new Map(nodes.map(n => [n.id, n]))
   const cards = nodes.filter(n => !n.parent && n.kind !== 'team' && placed(n.id))
@@ -94,7 +97,7 @@ export function checksInWays(
       const points = wayIn(
         e.source,
         box,
-        { cards, frame: byId.get(box.team ?? ''), rect, edges, routed },
+        { cards, frame: byId.get(box.team ?? ''), rect, edges, routed, drawn },
         side ? [side] : free,
         free,
       )
@@ -109,11 +112,12 @@ type Turn = {
   rect: (id: string) => Rect
   edges: GraphEdge[]
   routed: Record<string, Way>
+  drawn: Map<string, Drawn[]>
 }
 
 /** One card's line into the box (`checksInWays`): into `into`, else any of `free`. */
 function wayIn(source: string, box: GraphNode, turn: Turn, into: Side[], free: Side[]): Point[] | null {
-  const { cards, frame, rect, edges, routed } = turn
+  const { cards, frame, rect, edges, routed, drawn } = turn
   const [s, t] = [rect(source), rect(box.id)]
   const f = box.team ? rect(box.team) : null
   const inside = (r: Rect) =>
@@ -136,9 +140,34 @@ function wayIn(source: string, box: GraphNode, turn: Turn, into: Side[], free: S
   const open = (['right', 'foot', 'top', 'left'] as const).filter(side => !taken.has(side))
   const ahead = open.filter(side => side === 'right' || side === 'foot')
   const sides: Side[] = hemmed ? ['foot'] : ahead.length ? ahead : open.length ? open : ['right', 'foot']
-  return (
-    route(s, t, others, PORT, sides, into) ??
-    route(s, t, others, PORT, sides, free) ??
-    route(s, t, others, PORT / 3, sides, free)
-  )
+  // (Beside the frame's own lines of other ends, not on them - `frameRoutes` -; where no way goes so, as before.)
+  const legs = framed ? legsBut(drawn.get(box.team!) ?? [], source, box.id) : []
+  return firstWay(s, t, others, sides, [into, free], legs)
 }
+
+/** `wayIn`'s way: off the lines `legs`, into `into` else any of `free`; then on them. */
+function firstWay(
+  s: Rect,
+  t: Rect,
+  others: Box[],
+  sides: Side[],
+  [into, free]: [Side[], Side[]],
+  legs: Drawn['legs'],
+): Point[] | null {
+  const tries: [number, Side[], Drawn['legs']][] = [
+    [PORT, into, legs],
+    [PORT, free, legs],
+    [PORT, into, []],
+    [PORT, free, []],
+    [PORT / 3, free, []],
+  ]
+  for (const [gap, ways, beside] of tries) {
+    const way = route(s, t, others, gap, sides, ways, beside)
+    if (way) return way
+  }
+  return null
+}
+
+/** The legs of the lines drawn in a frame, but those of a line out of `source` or into `target`: a fork, a join. */
+export const legsBut = (drawn: Drawn[], source: string, target: string) =>
+  drawn.filter(one => one.source !== source && one.target !== target).flatMap(one => one.legs)

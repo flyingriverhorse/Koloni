@@ -25,9 +25,10 @@ import { createPortal } from 'react-dom'
 import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { checksDots } from './checksLoop'
-import { checksInWays, footOf } from './checksWays'
+import { checksInWays } from './checksWays'
 import { ChipBoard } from './chipPlaces'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
+import { frameRoutes } from './frameRoutes'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
 import {
   type Folds,
@@ -53,8 +54,6 @@ import {
   arcWay,
   checksOutWays,
   crossTalk,
-  frameLine,
-  wallsOf,
   arced,
   keepInside,
   layoutGraph,
@@ -239,18 +238,9 @@ function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }
       )
       if (line) round[e.id] = { source: e.source, target: e.target, ...line }
     })
-  for (const e of edges) {
-    const frame = byId.get(e.target)?.team
-    const door = byId.get(e.source)?.kind === 'team'
-    if (!frame || e.cross || arced(e) || !(door || byId.get(e.source)?.team === frame) || !auto.positions[e.source])
-      continue
-    const { source, target, points, turned } = frameLine(e, rect, door, [
-      ...cards.filter(n => n.team === frame).map(n => rect(n.id)),
-      ...wallsOf(rect(frame), footOf(byId.get(frame))),
-    ])
-    if (points) round[e.id] = { source, target, points, turned }
-  }
-  for (const way of checksInWays(nodes, edges, rect, id => !!auto.positions[id], round)) round[way.id] = way
+  const { ways, drawn } = frameRoutes(edges, byId, rect, cards, id => !!auto.positions[id])
+  Object.assign(round, ways)
+  for (const way of checksInWays(nodes, edges, rect, id => !!auto.positions[id], round, drawn)) round[way.id] = way
   for (const way of checksOutWays(nodes, edges, rect, id => !!auto.positions[id])) round[way.id] = way
   return round
 }
