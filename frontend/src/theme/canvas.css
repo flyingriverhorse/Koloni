@@ -1906,9 +1906,11 @@ button.shared-row:hover,
   color: var(--muted);
 }
 
-/* (Its end - "You", "Report" - short: whole; the long step before it gives way - the owner's, 11 Dec: "Y…".) */
+/* (Its end - "You", "Report" - short: whole; the long step before it gives way - the owner's, 11 Dec: "Y…". A long end is
+   still cut at the strip's width, with its "…".) */
 .team-step:last-child {
   flex-shrink: 0;
+  max-width: 100%;
 }
 
 .team-step-done {

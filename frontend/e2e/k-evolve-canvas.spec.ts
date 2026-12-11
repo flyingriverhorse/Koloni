@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
-import { expect, type Page, test } from './fixtures'
-import { OWN, openFreshConversation, putAppBack, setProject } from './helpers'
+import { expect, type Locator, type Page, test } from './fixtures'
+import { OWN, openFreshConversation, putAppBack, setProject, shot } from './helpers'
 import { judgeOnFast } from './judge-turn'
 import { PROJECT_DIR } from './paths.mjs'
 
@@ -11,8 +11,10 @@ import { PROJECT_DIR } from './paths.mjs'
 // next round's line, one line into Checks. Played by the fake model: no measure command, so the Judge (the Fast tier's fake model) reads each round, the
 // work kept of the round before too; KOLONİ picks on its word at Full auto.
 const RECIPE = 'Evolve 4 passes, canvas'
-// (Pictures for a person to look at: KOLONI_SHOTS, else runtime/shots like `shot`.)
-const SHOTS = process.env.KOLONI_SHOTS || path.join(PROJECT_DIR, '..', '..', 'shots')
+// Pictures taken on request (KOLONI_SHOTS=1): runtime/shots/k-evolve-canvas-*.png.
+const snap = async (target: Locator, name: string) => {
+  if (process.env.KOLONI_SHOTS) await shot(target, `k-evolve-canvas-${name}`)
+}
 
 test.afterAll(async ({ request }) => putAppBack(request))
 // (Its pictures sharp enough to read a line's way at the canvas's fitted zoom.)
@@ -184,14 +186,8 @@ for (const theme of ['dark', 'light'] as const)
     const models = await judgeOnFast(request)
     try {
       await evolve(page, request, theme)
-      // While it runs: a picture of the rounds so far (as the owner's second), best-effort - the fake model is quick.
       const rounds = page.locator('.react-flow__node-round')
       const frame = page.locator('.react-flow__node-team')
-      await expect.poll(() => rounds.count(), { timeout: 60_000 }).toBeGreaterThanOrEqual(3)
-      if (theme === 'dark' && (await frame.getByRole('button', { name: /^Stop / }).count())) {
-        await page.getByRole('button', { name: 'Expand all' }).click()
-        await frame.screenshot({ path: path.join(SHOTS, 'k-evolve-canvas-running-dark.png') }).catch(() => {})
-      }
       await evolved(page)
       await expect(page.locator('.react-flow__node-checks')).toContainText('✓ check.py', { timeout: 30_000 })
       await expect(rounds).toHaveCount(4)
@@ -200,14 +196,14 @@ for (const theme of ['dark', 'light'] as const)
       while (await unfolded.count()) await unfolded.first().click()
       await expect(page.locator('.react-flow__node-judge')).toHaveCount(1)
       await still(page)
-      if (theme === 'dark') await frame.screenshot({ path: path.join(SHOTS, 'k-evolve-canvas-folded-dark.png') })
+      if (theme === 'dark') await snap(frame, 'folded-dark')
       const folded = await spine(page)
       expect(folded.found).toEqual([])
       expect(folded.kinds).toMatchObject({ door: 1, spine: 3, checks: 1 })
       await page.getByRole('button', { name: 'Expand all' }).click()
       await expect(page.locator('.react-flow__node-judge')).toHaveCount(4)
       await still(page)
-      await frame.screenshot({ path: path.join(SHOTS, `k-evolve-canvas-${theme}.png`) })
+      await snap(frame, theme)
       const open = await spine(page)
       expect(open.found).toEqual([])
       expect(open.kinds).toEqual({ door: 1, brackets: 8, spine: 3, checks: 1, all: 13 })
@@ -230,7 +226,7 @@ test('an Evolve stopped after its first round: one line in, its bracket, one lin
     await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
     await expect(page.locator('.react-flow__node-round')).toHaveCount(1)
     await still(page)
-    await page.locator('.react-flow__node-team').screenshot({ path: path.join(SHOTS, 'k-evolve-canvas-one-round.png') })
+    await snap(page.locator('.react-flow__node-team'), 'one-round')
     const one = await spine(page)
     expect(one.found).toEqual([])
     expect(one.kinds).toEqual({ door: 1, brackets: 2, spine: 0, checks: 1, all: 4 })

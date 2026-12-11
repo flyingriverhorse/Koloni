@@ -23,13 +23,8 @@ export const NODE_W = 220
 export const NODE_H = 80
 export const COL_GAP = 70
 export const ROW_GAP = 28
-/** How far a line keeps beside another of other ends it would run along (`route`'s `taken`): apart, not on top. */
-export const LINE_STEP = 10
-/**
- * Under a Judge, before the next round of its Evolve: room for two lines across, LINE_STEP apart (the owner's, 11 Dec: the
- * work kept's line into the next round and the picked one's into Checks ran 4 px apart, one line to the eye).
- */
-export const JUDGE_GAP = ROW_GAP + 2 * LINE_STEP
+/** Under an Evolve's Judge, over the next round's line: room for its spine's arrow to be seen (the owner's, 11 Dec). */
+export const JUDGE_GAP = ROW_GAP + 20
 /** Between two boxes one under the other that a findings line joins: room for the line to be seen. */
 export const FOUND_GAP = 64
 
@@ -230,10 +225,12 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
           atOnce,
         )
         let [top, width, end, pair] = [y, NODE_W, y, 0]
+        const evolve =
+          rounds?.some(round => (byId.get(round[0])?.data as Partial<RoundData> | undefined)?.evolve) ?? false
         for (const row of rows) {
-          // (A Judge under the candidates it read side by side - an Evolve's round -: centred under the pair, so that both
-          // lines come straight down into its top - the owner's, 11 Dec: under the first alone, the second's bent round it.)
-          let [x, height] = [left + (row[0].kind === 'judge' && pair ? (pair - NODE_W) / 2 : 0), 0]
+          // (An Evolve's Judge under the candidates it read side by side: centred under the pair, so that both lines come
+          // straight down into its top - the owner's, 11 Dec: under the first alone, the second's bent round it.)
+          let [x, height] = [left + (evolve && row[0].kind === 'judge' && pair ? (pair - NODE_W) / 2 : 0), 0]
           for (const node of row) {
             positions[node.id] = { x, y: top }
             const size =
@@ -246,7 +243,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
             height = Math.max(height, size.height)
           }
           end = top + height
-          top = end + gapUnder(row[0])
+          top = end + gapUnder(row[0], evolve)
           width = Math.max(width, x - ROW_GAP - left)
           pair = row.length > 1 ? x - ROW_GAP - left : 0
         }
@@ -705,18 +702,14 @@ function checksInFrame(own: GraphNode[], positions: Record<string, Point>, sizes
 }
 
 /**
- * The gap under a row of a frame's column, by its first node: a round's line close over its cards, an Evolve's a row's gap
- * over them - room for the line into Checks out of the top of a pick hemmed in by the card beside it (the owner's, 11 Dec) -;
- * under a Judge, JUDGE_GAP.
+ * The gap under a row of a frame's column, by its first node: a round's line close over its cards - in an Evolve (`evolve`) a
+ * row's gap, room for the line into Checks out of the top of a pick hemmed in by the card beside it (the owner's, 11 Dec) -;
+ * under an Evolve's Judge, JUDGE_GAP; else a row's gap.
  */
-const gapUnder = (node: GraphNode) =>
-  node.kind === 'round'
-    ? (node.data as RoundData).evolve
-      ? ROW_GAP
-      : IN_GAP
-    : node.kind === 'judge'
-      ? JUDGE_GAP
-      : ROW_GAP
+const gapUnder = (node: GraphNode, evolve: boolean) => {
+  if (node.kind === 'round') return evolve ? ROW_GAP : IN_GAP
+  return evolve && node.kind === 'judge' ? JUDGE_GAP : ROW_GAP
+}
 
 /** A column's nodes in rows: an agent of a round or of steps at once beside the one before it of its round, so many to a row. */
 function rowsOf(nodes: GraphNode[], ids: string[], inRounds: Set<string>, atOnce: boolean): GraphNode[][] {

@@ -59,7 +59,8 @@ export function wentOn(state: ChatTeamState | undefined, agents: string[]): stri
 
 /**
  * Where the Judge was asked at a pick in a turn's frames: a Judge node in its frame, under the candidates it read (in an
- * Evolve, in that round - folded with it), a line from each it read into it. Where it was due but not asked: none (its
+ * Evolve, in that round - folded with it), a line into it from each of the round's own it read (none from the work kept of a
+ * round before, which its card names). Where it was due but not asked: none (its
  * card says why). And each pick: its candidate marked, and the work line on from its step leaves the work that went on
  * alone - where that is the work kept of a round before, from that work's card.
  */

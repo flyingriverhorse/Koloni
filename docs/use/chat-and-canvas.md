@@ -247,7 +247,7 @@ has a row for its dashed line. See [Follow-up tasks](../automation/todo.md#follo
 A step that runs in rounds, such as a review loop or **Evolve**'s tries, folds each earlier round into
 one line, such as "Round 2 · 4 reviewed · 2 blocking" or "Round 1 · Coder, Coder 2 · ✓ 2". Click it to
 open that round's agents in place. An **Evolve** reads top down, each round with its line - its newest
-too, over its cards -: one line from the Orchestrator into the frame; in each round its candidates side by
+too, over its cards -: one line from the Orchestrator into the frame (as its recipe's first step); in each round its candidates side by
 side and a line from each into the Judge under them; one line straight down from each round's Judge (or,
 folded, its line) to the next round's line; and one line from the work that went on into the Checks node.
 The work kept from an earlier round that a later Judge read has no line of its own: the Judge's card names

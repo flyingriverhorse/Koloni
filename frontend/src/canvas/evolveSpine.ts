@@ -7,6 +7,8 @@ import type { AgentData, GraphEdge, GraphNode, RoundData, TeamData } from './der
  * the first (`workForks`). At work while the round it goes into is.
  */
 export function evolveSpine(frames: GraphNode[], nodes: GraphNode[], edges: GraphEdge[]) {
+  // (A turn with no Evolve: nothing to do.)
+  if (!frames.length || !nodes.some(n => n.kind === 'round' && (n.data as RoundData).evolve)) return
   const byId = new Map(nodes.map(n => [n.id, n]))
   for (const frame of frames)
     for (const { rounds } of (frame.data as TeamData).columns ?? []) {

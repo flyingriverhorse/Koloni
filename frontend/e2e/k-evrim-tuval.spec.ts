@@ -23,6 +23,19 @@ test.afterEach(async ({ page, request }) => {
 })
 
 const rect = async (one: Locator) => (await one.boundingBox())!
+/**
+ * How far `card` stands under `line`, in the canvas's own units - the page's px divided by its fitted zoom: under an Evolve's
+ * round line a row's gap, 28 (the owner's, 11 Dec), so a bound of 30 holds at any zoom.
+ */
+const under = async (card: Locator, line: Locator) => {
+  const transform = await card
+    .page()
+    .locator('.react-flow__viewport')
+    .evaluate(el => (el as HTMLElement).style.transform)
+  const zoom = Number(/scale\(([\d.]+)\)/.exec(transform)?.[1] ?? 1)
+  const [c, l] = [await rect(card), await rect(line)]
+  return (c.y - (l.y + l.height)) / zoom
+}
 
 test('Evolve’s rounds on the canvas: the first a line, the second under it in the frame - a card clicked with a jitter follows the layout', async ({
   page,
@@ -105,7 +118,7 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   // Right under their round's line, in the frame.
   for (const name of ['Coder 3', 'Coder 4']) {
     expect(await inFrame(card(name)), name).toBe(true)
-    expect((await rect(card(name))).y - ((await rect(newest)).y + (await rect(newest)).height)).toBeLessThan(30)
+    expect(await under(card(name), newest)).toBeLessThan(30)
   }
   // Checks dragged out of its frame, under it (the review, 9 Dec: a straight line ran from Coder 3 through Coder 4): the
   // pick still joined to it, round the cards.
@@ -133,6 +146,6 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await line.getByRole('button', { expanded: true }).click()
   await expect(card('Coder')).toHaveCount(0)
   await expect.poll(() => inFrame(card('Coder 3'))).toBe(true)
-  expect((await rect(card('Coder 3'))).y - ((await rect(newest)).y + (await rect(newest)).height)).toBeLessThan(30)
+  expect(await under(card('Coder 3'), newest)).toBeLessThan(30)
   await shot(page, 'k-evrim-tuval-folded-again')
 })

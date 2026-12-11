@@ -157,3 +157,16 @@ test('a step that ran in rounds but is no Evolve keeps its work lines, and no li
   expect(g.edges.filter(e => e.id.startsWith('work:team:r:web>')).length).toBeGreaterThan(0)
   expect(g.nodes.filter(n => n.kind === 'round').length).toBe(1)
 })
+
+test('a pair of candidates that is no Evolve is laid out as on the release tip: its Judge at the column’s left, a row’s gap under', () => {
+  const state = evolved()
+  const web = structuredClone(state.conversation.teams[0])
+  web.state.judge_rounds = [judged(['c3', 'c4'], null)]
+  const g = foldGraph(deriveGraph({ ...state, conversation: { ...state.conversation, teams: [web] } }), {})
+  const { positions, sizes } = layoutGraph(g.nodes, g.edges)
+  const [c3, judge] = [positions['agent:c3'], positions['judge:team:r:web:c3']]
+  expect(judge.x).toBe(c3.x)
+  expect(judge.y).toBe(c3.y + sizes['agent:c3'].height + ROW_GAP)
+  // (Its round's line close over its cards, as before.)
+  expect(c3.y - positions['round:team:r:web:build:0'].y).toBeLessThanOrEqual(32 + 14)
+})
