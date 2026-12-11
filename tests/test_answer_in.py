@@ -125,11 +125,19 @@ def test_a_lead_that_did_its_work_is_not_taken_for_one_that_could_not(said):
     assert not COULD_NOT.search(said)
 
 
-def test_a_turkish_not_in_the_documents_is_not_known():
-    # (0.1.14: by the guide's own KNOWN line, in a Turkish answer too - no phrase is read)
-    assert not knowledge.answered("0001.md:3 - bu konu belgelerde yok.\nKNOWN: no")
-    assert not knowledge.answered("0001.md:3 - parse() bir dize alır.")
-    assert knowledge.answered("0001.md:3 - parse() bir dize alır.\nKNOWN: yes")
+def test_a_turkish_not_in_the_documents_is_not_known(project_dir):
+    # (0.1.14: by the guide's own SOURCE and KNOWN lines, in a Turkish answer too - no phrase read)
+    from tests.test_knowledge_measure import _known
+    from tests.test_knowledge_page import _pages
+
+    _pages(project_dir, {"0001.md": "parse() bir dize alır.\nDönüşü bir ağaçtır."}, ["0001.md"])
+
+    def known(said: str) -> bool:
+        return knowledge.answered(said, str(project_dir), _known())
+
+    assert not known("Bu konu belgelerde yok.\nSOURCE: none\nKNOWN: no")
+    assert not known("parse() bir dize alır (0001.md:4).")
+    assert known("parse() bir dize alır.\nSOURCE: 0001.md:4\nKNOWN: yes")
 
 
 def test_auto_adds_nothing(make_client, wait_run, project_dir):

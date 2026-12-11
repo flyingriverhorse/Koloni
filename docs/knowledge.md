@@ -32,10 +32,13 @@ Click the topic to open the card: it goes across the row. Its tabs are **Guide**
 yet**, **Settings** and **Copy**. **Try it** opens across the row too.
 
 **Not known yet** lists what the guide could not answer: as a learning you clicked for ends, KOLONİ
-asks it up to five questions made from its own headings. An answer counts as known only where it
-names a page and line of its documents and its model ends it with the line `KNOWN: yes` - the
-guide's own word, not a reading of its phrases. An answer with `KNOWN: no`, with no such line, or
-with an unclear one ("KNOWN: yes, mostly") is listed as not known yet; **Learn more** may cover it.
+asks it up to five questions made from its own headings. Its model ends each answer with two lines:
+`SOURCE:` and the page and line that answer it (`SOURCE: pages/0001.md:12`, or `SOURCE: none`), then
+`KNOWN: yes` or `KNOWN: no` - the guide's own word, not a reading of its phrases. An answer counts as
+known only with `KNOWN: yes` and a `SOURCE` page and line that its kept pages really have (KOLONİ
+checks they are there, not that the line holds the answer). `KNOWN: no`, `SOURCE: none`, a page or
+line that is not there, or a missing or unclear line ("KNOWN: yes, mostly", "pages/0001.md, line 7")
+lists it as not known yet; **Learn more** may cover it.
 
 ## Adding knowledge
 

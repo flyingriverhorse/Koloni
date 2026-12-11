@@ -1,7 +1,8 @@
 """K-bilgi 7: as a learning the user clicked for ends, KOLONİ asks its guide a few questions made
 from the guide itself, as Try it asks (no tools), and what it cannot answer from its pages - an
-answer naming no page and line, or whose own line is not exactly "KNOWN: yes" (0.1.14: the
-guide says it; no phrase table reads its words) - is its "It does not know yet".
+answer whose own lines are not exactly "SOURCE: <a page and line its pages have>" and "KNOWN: yes"
+(0.1.14: the guide says it, KOLONİ checks the page and line are there; no phrase table reads its
+words) - is its "It does not know yet".
 It spends from the learning's money limit; nothing is asked where that is spent, or where the price
 is unknown and the learning made all its requests."""
 
@@ -31,10 +32,10 @@ def test_a_clicked_learning_asks_its_guide_and_keeps_what_it_could_not_answer(
         {
             "Lead": [
                 text(GUIDE),
-                text("pay(amount) takes it (pages/0001.md:2).\nKNOWN: yes"),  # Payments: known
-                text("Refunds are not in my documents.\nKNOWN: no"),  # Refunds: says it lacks it
-                text("It takes a payment.\nKNOWN: yes"),  # pay(amount): names no page and line
-                text("refund(id) (pages/0002.md:2).\n**KNOWN: Yes.**"),  # refund(id): known
+                text("pay(amount) takes it.\nSOURCE: pages/0001.md:2\nKNOWN: yes"),  # known
+                text("Not in my documents.\nSOURCE: none\nKNOWN: no"),  # Refunds: it lacks it
+                text("It takes a payment (pages/0001.md:2).\nKNOWN: yes"),  # pay(amount): no SOURCE
+                text("refund(id).\n**SOURCE: 0002.md:2**\n**KNOWN: Yes.**"),  # refund(id): known
             ]
         }
     )
@@ -106,7 +107,7 @@ def _measure(
 
     async def ask(messages):
         asked.append(messages)
-        return "Versions (pages/0001.md:3).\nKNOWN: yes", SimpleNamespace(
+        return "Versions.\nSOURCE: pages/0001.md:5\nKNOWN: yes", SimpleNamespace(
             input_tokens=tokens[0], output_tokens=tokens[1]
         )
 
@@ -185,12 +186,28 @@ def test_the_questions_come_from_the_guides_own_headings_spaced_through_it():
     ]
 
 
-def test_an_answer_is_known_only_with_a_page_and_line_and_its_known_line_saying_yes():
-    cited = "Use it (pages/0003.md:12)."
-    assert knowledge.answered(f"{cited}\nKNOWN: yes")
-    assert knowledge.answered("See 0003.md:12.\n\n**known: Yes.**  ")
-    assert not knowledge.answered("Use pay(amount) (docs/api.md).\nKNOWN: yes")  # (no line named)
-    assert not knowledge.answered("The documents don't say (pages/0003.md:12).\nKNOWN: no")
+def test_an_answer_is_known_only_where_its_source_is_there_and_its_known_line_says_yes(
+    project_dir,
+):
+    # (0001.md as kept: its frame's first and last lines, then the page's lines 2-5)
+    _pages(
+        project_dir, {"0001.md": "The registry keeps models.\nModels have versions."}, ["0001.md"]
+    )
+
+    def known(said: str) -> bool:
+        return knowledge.answered(said, str(project_dir), _known())
+
+    cited = "Models have versions.\nSOURCE: pages/0001.md:5"
+    assert known(f"{cited}\nKNOWN: yes")
+    assert known("They do.\n\n**source: 0001.md:4.**\n**known: Yes.**  ")
+    assert not known("They do.\nSOURCE: none\nKNOWN: yes")
+    assert not known(f"{cited}\nKNOWN: no")
+    # A page or line its pages do not have - past the end, the frame's own lines, a page never
+    # kept - and a source written any other way ("pages/0001.md, line 5") are no source.
+    for source in ("0001.md:6", "0001.md:1", "0001.md:99999", "0002.md:3", "0001.md, line 5"):
+        assert not known(f"Yes.\nSOURCE: {source}\nKNOWN: yes"), source
+    # (a page's own "Source:" line, echoed, is no SOURCE line - and makes nothing unclear)
+    assert known(f"Source: https://docs.test/0001.md\n{cited}\nKNOWN: yes")
     # No exact line - none, one that speaks of it and is not one, two that differ, one only in a
     # fenced block: not known (the harmless side - a guide never reads as knowing what it lacks).
     for said in (
@@ -200,10 +217,11 @@ def test_an_answer_is_known_only_with_a_page_and_line_and_its_known_line_saying_
         "\nKNOWN: yes\nKNOWN: no",
         "\n```\nKNOWN: yes\n```",
         "\n`KNOWN: yes`",
+        "\nSOURCE: pages/0001.md:4\nKNOWN: yes",
     ):
-        assert not knowledge.answered(cited + said), said
+        assert not known(cited + said), said
     # (a line that only begins with the word is none of it: "Known issues")
-    assert knowledge.answered(f"Known issues: none ({cited})\nKNOWN: yes")
+    assert known(f"Known issues: none.\n{cited}\nKNOWN: yes")
     read = [
         strict.line_of(one, knowledge.KNOWN, knowledge.SAYS_KNOWN) for one in ("KNOWN: no", "x")
     ]

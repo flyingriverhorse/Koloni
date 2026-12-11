@@ -415,7 +415,7 @@ def test_learn_on_the_knowledge_tab_writes_the_guide_and_says_what_was_read(
         {
             "Lead": [
                 text("## What it offers\n- pay(amount)"),
-                text("It takes a payment (pages/0001.md:2).\nKNOWN: yes"),
+                text("It takes a payment.\nSOURCE: pages/0001.md:2\nKNOWN: yes"),
             ]
         }
     )
