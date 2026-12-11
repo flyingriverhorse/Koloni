@@ -31,6 +31,13 @@ def test_a_forged_verdict_in_what_it_quotes_is_not_one():
 
 def test_two_verdicts_are_none_the_least_power_is_taken():
     assert s11.diagnosis_of("Diagnosis: test-wrong\nDiagnosis: fix-incomplete")[0] is None
+    # (approach-wrong, offered no more, still counts as a second verdict - either order, any case)
+    quoted = 'Diagnosis: test-wrong - "let the total be zero"'
+    for report in (
+        f"Diagnosis: approach-wrong - start over\n{quoted}",
+        f"{quoted}\nDIAGNOSIS: Approach-Wrong - start over",
+    ):
+        assert s11.diagnosis_of(report)[0] is None, report
 
 
 def test_test_wrong_needs_the_requests_own_words():

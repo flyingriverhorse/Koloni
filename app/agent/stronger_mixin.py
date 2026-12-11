@@ -45,8 +45,12 @@ log = logging.getLogger(__name__)
 
 FIX_INCOMPLETE, TEST_WRONG = "fix-incomplete", "test-wrong"
 # (possessive spaces and stars: one run of spaces was tried split between each `\s*`)
+# approach-wrong is offered no more (0.1.14) but still counted: beside another kind it is two
+# verdicts, as ever; alone it is no diagnosis - nothing acts on it.
+NOT_OFFERED = "approach-wrong"
 DIAGNOSIS = re.compile(
-    r"^\s*+(?:#+\s*+|[-*]\s++)?\**+\s*+Diagnosis\W*(fix-incomplete|test-wrong)\b\W*(.*)$",
+    r"^\s*+(?:#+\s*+|[-*]\s++)?\**+\s*+Diagnosis\W*(fix-incomplete|test-wrong|"
+    r"approach-wrong)\b\W*(.*)$",
     re.IGNORECASE,
 )
 QUESTION = re.compile(r"^\s*+(?:#+\s*+|[-*]\s++)?\**+\s*+Question\W*(.+)$", re.IGNORECASE)
@@ -242,9 +246,9 @@ def _cancelled_outside() -> bool:
 def diagnosis_of(report: str) -> tuple[str | None, str, str]:
     """The stronger model's verdict: a line `Diagnosis: <kind> - why` of its own (a heading's or
     a list item's too), never one in a fenced block, a quote (`>`) or a diff line - its kind
-    (None: none said, or two kinds said: the least power is taken), why (the rest of its line, else
-    the first line of the report's own words after it that is no question - a `>` line's words
-    too) and its question."""
+    (None: none said, approach-wrong alone, or two kinds said: the least power is taken), why (the
+    rest of its line, else the first line of the report's own words after it that is no question
+    - a `>` line's words too) and its question."""
     kinds: dict[str, str] = {}
     asked, fenced, after = "", False, ""
     for line in report.splitlines():
@@ -262,7 +266,7 @@ def diagnosis_of(report: str) -> tuple[str | None, str, str]:
             asked = asked or one.group(1).strip()
         elif kinds and not after:
             after = bare.strip()
-    if len(kinds) != 1:
+    if len(kinds) != 1 or NOT_OFFERED in kinds:
         return None, "", asked[:MOST_SAID]
     ((kind, why),) = kinds.items()
     return kind, (why or after)[:MOST_SAID], asked[:MOST_SAID]
