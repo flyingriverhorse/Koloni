@@ -64,7 +64,7 @@ them ("1 240 / 4 000 characters").
 | **This project's rules** | You - also by a click on a card the Orchestrator suggests from your words ([how](#who-writes-what)). Kept in the folder's `.koloni/rules.md`, so they go into git with the project. | **Your words** |
 | **Project notes** | You, typing them in their box. | **Your words**, under the rules |
 | **Facts** (the core) | You, or an agent's proposal that you approved. | **Facts**, at the left |
-| **Notes** (the journal) | Agents, while they work, and KOLONİ's own note-taker if you switch it on. | **Notes**, under the facts |
+| **Notes** (the journal) | Agents, while they work (the **remember** tool). | **Notes**, under the facts |
 
 A fact has a subject (a few words, such as `test command`) and usually a source: a file and a
 range of lines. The core holds at most 4 000 characters of facts; **Facts** shows how much is used.
@@ -75,8 +75,8 @@ rules.md differs from what you saved here; Full auto's check goes by what you sa
 folder's text, with **Use the folder's rules here** to take it into the box. Full auto's
 [Check what I said first](use/permissions.md#check-what-i-said-first) reads the rules saved here.
 
-KOLONİ may also suggest a preference: its summariser, from a finished message, and the Orchestrator,
-from your own words, where it does not add them at once ([how](#who-writes-what)). A suggestion shows
+The Orchestrator may also suggest a preference, from your own words, where it does not add them at
+once ([how](#who-writes-what)). A suggestion shows
 under **Your preferences** with a "suggested" tag and the buttons **Every project** (into Your
 preferences), **This project** (into this project's rules - offered only where the line is your own
 sentence) and **Not now**. It is not kept until you press one.
@@ -84,7 +84,7 @@ sentence) and **Not now**. It is not kept until you press one.
 Each line kept from a suggestion is listed under the box it went into - Your preferences or This
 project's rules - with where it came from ("from the chat "…"", the day) and two buttons: **Move to this
 project** / **Move to every project**, and **Remove**, which takes exactly that line out. A line a model
-worded (the summariser's, or one at **Ask me first**) moves only into Your preferences.
+worded (one at **Ask me first**, or KOLONİ's summariser's from before 0.1.14) moves only into Your preferences.
 
 ### Project notes
 
@@ -281,11 +281,11 @@ cannot do it. Your words it came from are kept with it, with the Orchestrator's 
 project or every project), what KOLONİ did and your answer. A line of Your preferences never lets Full auto run
 a command without its card - it can only stop one ([Check what I said first](use/permissions.md#check-what-i-said-first)).
 
-**Automatic notes** are off by default. Switch them on under Settings › Memory and web ›
-**Note what the work found, by itself**. After each message's work, a fast model writes at most
-three notes of what it found. That is one more model request after every message, on your plan or
-your bill. These notes go into the journal, signed as that model's. They never go into the core
-by themselves and never replace an agent's note or a fact.
+Until 0.1.14 a setting, **Note what the work found, by itself**, had a fast model write at most three
+notes after each message's work - one more model request after every message - and suggest preferences
+from it. It is gone: notes are written by the agents that did the work, when they decide to, and you
+correct what is kept. The notes and suggestions it wrote before stay on the page, signed "noted by
+KOLONİ's summariser", and you decide a suggestion as any other.
 
 ## Searching memory
 

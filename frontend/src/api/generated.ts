@@ -2857,7 +2857,7 @@ export interface paths {
          *     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
          *     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
          *     app's clock is.
-         *     shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
+         *     shortcut: KOLONİ's own model call after a turn that ended (the Scout's proposals) is
          *     not waited for; a row of the project it writes after the delete is refused by the foreign
          *     key. Wait for it here if that bites.
          */
@@ -6057,8 +6057,6 @@ export interface components {
             after_change: "check" | "tests" | "nothing";
             /** After Change From Off */
             after_change_from_off: boolean;
-            /** Auto Notes */
-            auto_notes: boolean;
             /** Away Minutes */
             away_minutes: number;
             /** Canary */
@@ -6183,8 +6181,6 @@ export interface components {
         AppSettingsPatch: {
             /** After Change */
             after_change?: ("check" | "tests" | "nothing") | null;
-            /** Auto Notes */
-            auto_notes?: boolean | null;
             /** Away Minutes */
             away_minutes?: number | null;
             /** Canary */
@@ -6297,7 +6293,7 @@ export interface components {
         /**
          * AskedModel
          * @description A model KOLONİ itself asked something: the one a lead's "how hard is this message"
-         *     goes to, or the summariser that made a note of what a turn found.
+         *     goes to, or the summariser that made a note of what a turn found (until 0.1.14).
          */
         AskedModel: {
             /** Did */
@@ -9495,20 +9491,6 @@ export interface components {
             asks: components["schemas"]["KoloniAsks"];
         };
         /**
-         * LastAuto
-         * @description How it went when a fast model was to note what a turn found (`auto_notes`).
-         */
-        LastAuto: {
-            /** Note */
-            note: string | null;
-            /** Noted */
-            noted: number;
-            /** Run Id */
-            run_id: string;
-            /** Skipped */
-            skipped: number;
-        };
-        /**
          * LastRun
          * @description Where a role's latest agent ran, and at which tier (None: its model had none).
          */
@@ -11167,7 +11149,6 @@ export interface components {
             from_words: components["schemas"]["MemoryOut"][];
             /** Journal */
             journal: components["schemas"]["MemoryOut"][];
-            last_auto?: components["schemas"]["LastAuto"] | null;
             /** Past */
             past: components["schemas"]["MemoryOut"][];
             /** Preferences */

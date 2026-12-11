@@ -150,10 +150,10 @@ test('Limits and money: the month’s budget - held for each currency on its own
 })
 
 test('Memory and web, Notifications and the Project page', () => {
-  const memory = { auto_notes: false, search_url: null, search_order: 'builtin' as const }
-  expect(memorySaid(memory)).toBe('Nothing is noted by itself. A web search asks the built-in search, then a CLI.')
-  expect(memorySaid({ ...memory, auto_notes: true, search_url: 'http://x', search_order: 'cli' })).toBe(
-    'After each message’s work a fast model notes what it found. A web search asks your SearXNG first, then a CLI, then the built-in search.',
+  const memory = { search_url: null, search_order: 'builtin' as const }
+  expect(memorySaid(memory)).toBe('A web search asks the built-in search, then a CLI.')
+  expect(memorySaid({ ...memory, search_url: 'http://x', search_order: 'cli' })).toBe(
+    'A web search asks your SearXNG first, then a CLI, then the built-in search.',
   )
   expect(notifySaid({ notify_desktop: false, day_note_at: null }, true)).toBe(
     'No desktop notification is shown. No day’s summary is sent.',

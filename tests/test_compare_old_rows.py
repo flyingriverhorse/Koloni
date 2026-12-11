@@ -341,8 +341,8 @@ NOTE = '[{"text": "The greeting is spelled merhaba.", "about": "greeting"}]'
 
 @pytest.fixture
 def beta_notes(settings_env):
-    """An app whose provider "Beta" (the chosen side's) is its fast model too: the one asked for
-    notes. Returns the client and Beta's model."""
+    """An app whose provider "Beta" (the chosen side's) is its fast model too: the one 0.1.13 asked
+    for notes. Returns the client and Beta's model."""
     beta = ScriptedModel([text(NOTE)], model_id="beta-1")
     app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients={"Beta": beta})
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=ORIGIN) as client:
@@ -360,22 +360,22 @@ def beta_notes(settings_env):
         yield client, beta
 
 
-def test_the_chosen_side_of_an_old_comparison_is_noted_at_the_choice(beta_notes, project_dir):
+def test_the_chosen_side_of_an_old_comparison_asks_no_model_at_the_choice(beta_notes, project_dir):
+    """Until 0.1.14 the chosen side's findings were noted at the choice, by the fast model, where
+    automatic notes were on (the setting a database may still hold): now nothing is asked."""
+    from sqlalchemy import text as sql
+
     client, beta = beta_notes
     compare_id, _cid, (_alpha, chosen) = seeded(client, project_dir)
     pid = client.get("/api/projects").json()[0]["id"]
-    assert client.patch(f"/api/projects/{pid}", json={"auto_notes": True}).status_code == 200
-    assert client.get(f"/api/projects/{pid}/memory").json()["journal"] == []
+    with client.app.state.session_factory() as session:
+        session.execute(sql("UPDATE app_settings SET auto_notes = 1"))
+        session.commit()
     picked = client.post(f"/api/compares/{compare_id}/choose", json={"run_id": chosen})
     assert picked.status_code == 200, picked.text
-    deadline = time.monotonic() + scaled(5)
-    while not (journal := client.get(f"/api/projects/{pid}/memory").json()["journal"]):
-        assert time.monotonic() < deadline, client.get(f"/api/projects/{pid}").json()
-        time.sleep(0.02)
-    assert [note["text"] for note in journal] == ["The greeting is spelled merhaba."]
-    asked = "\n".join(str(m.get("content")) for m in beta.calls[-1])
-    assert "Beta made it." in asked and "Alpha made it." not in asked
-    assert 'Files changed in the turn: "greeting.txt"' in asked  # taken in before it is asked
+    time.sleep(scaled(0.5))  # (0.1.13 asked Beta by then)
+    assert beta.calls == []
+    assert client.get(f"/api/projects/{pid}/memory").json()["journal"] == []
 
 
 def test_a_clash_at_the_choice_of_an_old_comparison_leaves_the_chosen_card_kept(

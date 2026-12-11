@@ -143,13 +143,10 @@ export function moneySaid(
 }
 
 /** Settings › Memory and web (This project's before 0.1.11). (Where recall also looks is the Project page's since 0.1.11.) */
-export function memorySaid(now: AppNow<'auto_notes' | 'search_url' | 'search_order'>) {
-  const notes = now.auto_notes
-    ? 'After each message’s work a fast model notes what it found.'
-    : 'Nothing is noted by itself.'
+export function memorySaid(now: AppNow<'search_url' | 'search_order'>) {
   const then = now.search_order === 'cli' ? 'a CLI, then the built-in search' : 'the built-in search, then a CLI'
   const search = now.search_url?.trim() ? `your SearXNG first, then ${then}` : then
-  return `${notes} A web search asks ${search}.`
+  return `A web search asks ${search}.`
 }
 
 /** Settings › Notifications (This project's before 0.1.11). */

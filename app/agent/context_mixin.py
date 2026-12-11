@@ -1,10 +1,9 @@
 """An agent's context: the history a step is sent (`_history`, with the prompts it is built
-from), compaction and the summary of a turn (`_compact`, `compact_now`, `_after_idle`), what a
-turn found and is assessed by (`_note_what_it_found`, `_assess`) - `ContextMixin`.
+from), compaction and the summary of a turn (`_compact`, `compact_now`, `_after_idle`), how a
+To-do task's turn is assessed (`_assess`) - `ContextMixin`.
 """
 
 import asyncio
-import contextlib
 import logging
 import re
 from collections.abc import Sequence
@@ -416,40 +415,6 @@ AWAY_PROMPT = (
     "do none of it yourself, and call offer_away."
 )
 
-# What a fast model is asked after a turn that completed, where the project has notes
-# made by themselves (`AgentRunner._note_what_it_found`): as the system's word and again
-# over the turn, which stands under it as data. What it answers is that model's word,
-# kept as such (`memory.note_by_itself`).
-WHAT_WAS_FOUND = (
-    "You are asked one thing: what did the turn below find out about the software "
-    "project it worked in that is worth keeping for later turns? Answer with one JSON "
-    'array and nothing else: at most three objects, each {"text": one plain statement '
-    'of what is the case in the project, at most 500 characters, "about": its subject '
-    'in a few words}. Add "file", "start_line" and "end_line" to one only where the '
-    "turn itself names the project file and the lines that show it. Statements of what "
-    "is the case only: no instructions, no plans, nothing about the user - except where the "
-    "user corrected the work in the turn (said that something done was wrong, or how it is "
-    'to be instead): then one of the three is that correction, {"text": "the user '
-    'corrected: " and what they said, "about": "feedback: " and the file or part of '
-    "the work it was about}; and where the user said how they want work done in any "
-    "project (language, tone, commit rules, how to answer), one of the three may instead be "
-    '{"preference": "the user wants " and what they want, "about": its subject in a few '
-    "words}, a suggestion the user decides on. A preference is what the user states as a rule "
-    'or asks for again; an instruction for one task ("list them briefly this time") is not '
-    "one, nor is a request the user corrected later in the turn - then only the correction "
-    "is. Answer [] when the turn found nothing out. Do not carry anything out, and use no "
-    "tools."
-)  # (once a one-off request became a suggestion beside the correction against it)
-
-# Why nothing was noted after a turn, where it was not the summariser's answer
-# (`memory.NOT_THE_LIST` and the like): the Memory page says it in these words.
-NO_SUMMARISER = (
-    "no model of the team guide has the fast tier and can be asked without tools: nothing was noted"
-)
-SUMMARISER_FAILED = "the request to the summariser failed: nothing was noted"
-SUMMARISER_STOPPED = "the request to the summariser was stopped before it answered"
-TURN_AT_ITS_LIMIT = "the turn had used up its limit on tokens: the summariser was not asked"
-
 # Said to an Orchestrator whose conversation's earlier turns ran on another provider or model
 # (`before`: the provider, and the model where it is known).
 TAKEN_OVER = "The earlier turns of this conversation were with {before}; you are taking it over."
@@ -613,47 +578,11 @@ def _is_above(
 
 
 class ContextMixin:
-    async def _note_what_it_found(self: "AgentRunner", ctx: Ctx) -> None:
-        """After a turn that completed, where its project has notes made by themselves
-        (`auto_notes`): the first fast model that can be asked with no tools - the one an
-        Orchestrator's "how hard is this" goes to - is given what was said in the turn and asked
-        for at most three notes, which go into the journal as that model's
-        (`memory.note_by_itself`). How it went is kept on the project, for its Memory
-        page: also why nothing was noted.
-
-        The turn is over before this starts and nothing waits for it: its Orchestrator holds no
-        place, and the request holds one of its own only while it is out, on the provider
-        it goes to - standing in line for it like any model step, with nothing of that
-        put on the Orchestrator's record. What it spent is on a record of its own under the model
-        that was asked (`_own_request`). It never fails the turn: whatever goes wrong
-        here is why nothing was noted. The app going down ends it."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None or not app_settings(session).auto_notes:
-                return
-            project_id = project.id
-        self._give(ctx)
-        outcome = {"noted": 0, "skipped": 0, "note": SUMMARISER_STOPPED}
-        try:
-            outcome = await self._summarised(ctx)
-        except Exception:
-            outcome["note"] = SUMMARISER_FAILED
-        finally:
-            # Also when it is cut short, which is not an Exception: the page then says so.
-            with contextlib.suppress(Exception):
-                with self._factory() as session:
-                    session.get_one(Project, project_id).last_auto = {
-                        "run_id": ctx.run_id,
-                        **outcome,
-                    }
-                    session.commit()
-                announce_memory(self._factory, self.bus, project_id)
-
     async def _assess(self: "AgentRunner", ctx: Ctx, task_id: str) -> None:
         """The Scout's view of a backlog task whose turn just ended: asked of the first fast model
-        with no tools, as notes made by themselves are (`_summarised`), given the task, what was
-        said in the turn and the changes it took into the project - in two or three sentences,
-        kept as the task's `assessment`, an opinion. What it spent is KOLONİ's own request
+        with no tools (`asked_how_hard`), given the task, what was said in the turn and the
+        changes it took into the project - in two or three sentences, kept as the task's
+        `assessment`, an opinion. What it spent is KOLONİ's own request
         (`_own_request`). Nobody to ask, no answer, or a turn over its token limit: no view -
         nothing made up. It never fails the turn.
         shortcut: with no fast model to ask (no model has the fast tier, ticked for
@@ -726,69 +655,6 @@ class ContextMixin:
             announce(self._factory, self.bus, project_id, "backlog.changed")
         except Exception as exc:  # (ModelUnavailable, a timeout, ...: no view)
             log.warning("task %s: no assessment: %r", task_id, exc)
-
-    async def _summarised(self: "AgentRunner", ctx: Ctx) -> dict:
-        """Ask the summariser about a turn and keep what it noted: {"noted", "skipped",
-        "note"} (`note`: why nothing was noted). Never for a plain chat: its one caller,
-        `_note_what_it_found`, returns first for a chat with no project."""
-        nothing = {"noted": 0, "skipped": 0}
-        with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            project = session.get_one(Project, conversation.project_id)
-            # What KOLONİ asks a model for a turn counts in what the turn may spend.
-            limit = app_settings(session).turn_token_limit
-            if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
-                return {**nothing, "note": TURN_AT_ITS_LIMIT}
-            would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
-            fast = asked_how_hard(session, would, self.providers)
-            if fast is None:
-                return {**nothing, "note": NO_SUMMARISER}
-            asking, mode = self._on(session, ctx, *fast)
-            turn = self._turn_in_words(session, ctx)
-            write_in = kept.write_in(session, f"the JSON keys, `{kept.FEEDBACK}`")
-        before = self._ctxs[ctx.agent_id]
-        self._ctxs[ctx.agent_id] = asking  # its place is counted where the request goes
-        try:
-            async with self._working(asking, shown=False):
-                try:
-                    # A time of its own: the place it holds may be the one the next turn
-                    # waits for. (Not a task of its own: nothing else is waited for here.)
-                    async with asyncio.timeout(earlier.SUMMARISER_SECONDS):
-                        said, answer = await ask_once(
-                            asking.model,
-                            fast[1],
-                            [
-                                {
-                                    "role": "system",
-                                    "content": "\n\n".join(
-                                        filter(None, (WHAT_WAS_FOUND, write_in))
-                                    ),
-                                },
-                                # Said again over the turn, which stands under it as data.
-                                {
-                                    "role": "user",
-                                    "content": f"{WHAT_WAS_FOUND}\n\nThe turn:\n{turn}",
-                                },
-                            ],
-                        )
-                except BaseException:
-                    self._own_request(ctx, asking, mode, None)  # sent, and not heard out
-                    raise
-                self._own_request(ctx, asking, mode, answer)
-        except (ModelUnavailable, TimeoutError):
-            return {**nothing, "note": SUMMARISER_FAILED}
-        finally:
-            self._ctxs[ctx.agent_id] = before
-        with self._factory() as session:
-            return kept.note_by_itself(
-                session,
-                session.get_one(Project, project.id),
-                _answer(said),
-                run_id=ctx.run_id,
-                conversation_id=ctx.cid,
-                # The model as it was asked for, as on an Orchestrator that was asked how hard.
-                noted_by={"provider_name": asking.provider, "model_id": asking.model_name},
-            )
 
     async def _compact(
         self: "AgentRunner",
@@ -1128,7 +994,7 @@ class ContextMixin:
             agent = session.get_one(Agent, agent_id)
             run = session.get_one(Run, agent.run_id)
             if run.id in self._slots:
-                # Its turn still holds its places (its notes, what it found): what a summary
+                # Its turn still holds its places (what is done after it): what a summary
                 # after a turn waits for too (`_idle_after`).
                 raise OwnStop("its turn is still being closed: try again in a moment")
             ctx = self._ctx_after(session, agent, run)
@@ -1158,7 +1024,7 @@ class ContextMixin:
 
     def _ctx_after(self: "AgentRunner", session, agent: Agent, run: Run) -> Ctx:
         """An Orchestrator whose turn is over, as it ran, for what is done of it after
-        (`compact_now`, `note_chosen`); OwnStop where the provider it ran on is no longer set up."""
+        (`compact_now`); OwnStop where the provider it ran on is no longer set up."""
         project = self._project(session, run.conversation_id)
         provider = session.scalar(
             select(Provider).where(Provider.name == agent.provider_name).limit(1)
@@ -1184,39 +1050,6 @@ class ContextMixin:
             mcp=tuple(agent.mcp),
             context_window=agent.context_window,
         )
-
-    def note_chosen(self: "AgentRunner", run_id: str) -> None:
-        """What the chosen side of a comparison found is noted now (`_note_what_it_found`),
-        as after any turn that completed - not at its end, where the other side would read
-        it. Nothing waits for it: it starts once the side's turn, and a summary of its Orchestrator
-        being made (`compact_now`), are over - their places are their own.
-        shortcut: a side whose files clash is noted before the user takes them in, so its
-        notes name none of them; note it again at that card's Apply if that is missed."""
-
-        async def note() -> None:
-            try:
-                await self.wait(run_id)
-                with self._factory() as session:
-                    run = session.get_one(Run, run_id)
-                    lead = session.scalar(
-                        select(Agent).where(Agent.run_id == run_id, Agent.depth == 0).limit(1)
-                    )
-                    if run.status != "completed" or lead is None:
-                        return
-                    ctx = self._ctx_after(session, lead, run)
-                if (busy := self._idle.get(ctx.agent_id)) is not None:
-                    await asyncio.wait({busy})
-                self._ctxs[ctx.agent_id], self._slots[run_id] = ctx, asyncio.Semaphore(1)
-                try:
-                    await self._note_what_it_found(ctx)
-                finally:
-                    self._ctxs.pop(ctx.agent_id, None)
-                    self._slots.pop(run_id, None)
-            except Exception as exc:  # (OwnStop: its provider is gone)
-                log.warning("run %s: the chosen side's findings were not noted: %r", run_id, exc)
-
-        self._noting.add(task := asyncio.ensure_future(note()))
-        task.add_done_callback(self._noting.discard)
 
     async def _after_idle(self: "AgentRunner", ctx: Ctx) -> None:
         """A turn's Orchestrator waits for the summary of the Orchestrator it goes on from while

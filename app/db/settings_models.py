@@ -85,8 +85,8 @@ class AppSettings(Base):
     # candidates is held to the first, and its Evolve runs the second (`candidates_chat`).
     candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
-    # Memory and web: whether a fast model is asked, after each turn that completed, what it found
-    # (a request KOLONİ makes itself, `AgentRunner._note_what_it_found`); the user's own SearXNG,
+    # Memory and web: until 0.1.14, whether a fast model was asked after each turn what it found
+    # (automatic notes) - no longer read nor shown since 0.1.14; the user's own SearXNG,
     # asked first by `web_search`, and what is tried after it ("builtin" or "cli"); whether a
     # search may be handed to agy too (`app.llm.model_agy.AgySearch`: not held to its search tool).
     auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

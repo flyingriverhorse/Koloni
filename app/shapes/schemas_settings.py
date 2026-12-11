@@ -97,9 +97,8 @@ class AppSettingsOut(Out):
     # the user types may ask); an Evolve's rounds in all.
     candidates_most: int
     evolve_rounds: int
-    # Memory and web: a fast model asked after each turn that completed what it found; the user's
-    # own SearXNG (None: none), what is tried after it; whether a search may be handed to agy.
-    auto_notes: bool
+    # Memory and web: the user's own SearXNG (None: none), what is tried after it; whether a
+    # search may be handed to agy.
     search_url: str | None
     search_order: Literal["builtin", "cli"]
     search_agy: bool
@@ -176,7 +175,6 @@ class AppSettingsPatch(BaseModel):
     candidates_most: int | None = Field(default=None, ge=2, le=5, strict=True)
     # Rounds in all, the first one too.
     evolve_rounds: int | None = Field(default=None, ge=2, le=6, strict=True)
-    auto_notes: bool | None = None
     # Empty: none. An http or https address, without a user name or password (`web.settable`).
     search_url: str | None = Field(default=None, max_length=500)
     search_order: Literal["builtin", "cli"] | None = None

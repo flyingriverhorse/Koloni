@@ -2,10 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import { useApp } from '../state/store'
-import { conversation, convState, memoryRecord, projectMemory, run } from '../test-fixtures'
+import { memoryRecord, projectMemory } from '../test-fixtures'
 import { MemoryPage } from './MemoryPage'
-import { lastAutoText, leftHow, moment, whoWhen } from './memoryText'
+import { leftHow, moment, whoWhen } from './memoryText'
 
 const handlers = () => ({
   onApprove: vi.fn().mockResolvedValue(undefined),
@@ -46,31 +45,6 @@ test('a note made by itself is signed as the summariser’s, with the model that
   )
   render(<MemoryPage memory={projectMemory({ journal: [auto] })} {...handlers()} />)
   expect(within(await notes()).getByRole('article')).toHaveTextContent('noted by KOLONİ’s summariser (Fast · quick)')
-})
-
-test('the journal says how noting by itself went after the last turn, of which turn, and why nothing was noted', async () => {
-  expect(lastAutoText(null, 'x')).toBeNull()
-  expect(lastAutoText({ run_id: 'r', noted: 2, skipped: 1, note: null }, 'T')).toBe(
-    'After the last work noted by itself (T): 2 noted, 1 skipped.',
-  )
-  expect(lastAutoText({ run_id: 'r', noted: 1, skipped: 0, note: null }, 'T')).toBe(
-    'After the last work noted by itself (T): 1 noted.',
-  )
-  const why = 'the request to the summariser failed: nothing was noted'
-  const memory = projectMemory({ last_auto: { run_id: 'r2', noted: 0, skipped: 0, note: why } })
-  const { unmount } = render(<MemoryPage memory={memory} {...handlers()} />)
-  expect(await notes()).toHaveTextContent(
-    `After the last work noted by itself (a message of a conversation not open here) nothing was noted: ${why}.`,
-  )
-  unmount()
-  // a turn of the open conversation is named by when it was and the conversation's title
-  useApp.setState({
-    conv: convState({ runs: [run('r1', 'completed'), run('r2', 'completed', { created_at: '2026-10-13T10:00:00Z' })] }),
-  })
-  render(<MemoryPage memory={memory} {...handlers()} />)
-  const said = (await notes()).textContent ?? ''
-  expect(said).toContain(`(the work on the ${moment('2026-10-13T10:00:00Z')} message in “${conversation.title}”)`)
-  useApp.setState({ conv: null })
 })
 
 test('a newer search is never overwritten by an older one’s answer, and the answer is announced', async () => {

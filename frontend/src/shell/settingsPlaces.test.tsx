@@ -195,7 +195,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Stuck after this many minutes with no progress', 'Limits and money'], // under More limits; # The app › Agents
   ['An unattended turn runs at most (hours)', 'Limits and money'], // under More limits; # The app › Agents
   ['Steps an agent may take', 'Limits and money'], // under More limits; # The app › Agents
-  [/^Note what the work found, by itself/, 'Memory and web'],
   ['Search address (SearXNG)', 'Memory and web'],
   ['Otherwise search with', 'Memory and web'],
   [/^Let agy search too/, 'Memory and web'], // (with experimental features shown)

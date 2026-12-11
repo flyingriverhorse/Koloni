@@ -46,8 +46,8 @@ MAX_SAID = 20_000
 # count; rank them here instead if a match is ever buried under weaker ones.
 LOOKED_AT = 50
 BATCH = 100  # turns indexed in one go when the app starts
-# The longest the summariser (`AgentRunner._summarised`) is waited for: past that it is
-# taken as failed, and the place it holds is free again.
+# The longest a fast model asked of a turn that is over (`AgentRunner._assess`) is waited for:
+# past that it is taken as failed, and the place it holds is free again.
 SUMMARISER_SECONDS = 90.0
 YOU = "You"
 TASK = "task:"  # a closed backlog task's key in the index, where a turn's id stands
@@ -127,8 +127,7 @@ def said_in(session: Session, run_id: str) -> list[tuple[str | None, datetime, s
     That is the user's messages, the Orchestrator's last answer outside a discussion, and the
     report of each sub-agent not opened for a discussion. A trigger's message is not the user's
     word of that moment and is not among them; a To-do task's notebook is taken out of the
-    user's message. Also what a fast model is given of a turn
-    (`AgentRunner._note_what_it_found`)."""
+    user's message. Also what a fast model is given of a turn (`AgentRunner._assess`)."""
     said: list[tuple[str | None, datetime, str]] = [
         # (a To-do task's message carries its job's notebook - KOLONİ's record of what
         # agents and the user noted, never the user's words: left out)

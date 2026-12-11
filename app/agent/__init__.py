@@ -129,13 +129,10 @@ from app.agent.context_mixin import MESSAGE_PROMPT as MESSAGE_PROMPT
 from app.agent.context_mixin import PROVIDERS_PROMPT as PROVIDERS_PROMPT
 from app.agent.context_mixin import REPORT_ONCE as REPORT_ONCE
 from app.agent.context_mixin import SUB_ANSWERED as SUB_ANSWERED
-from app.agent.context_mixin import SUMMARISER_FAILED as SUMMARISER_FAILED
 from app.agent.context_mixin import SUMMARY_MOST as SUMMARY_MOST
 from app.agent.context_mixin import SUMMARY_STUCK as SUMMARY_STUCK
 from app.agent.context_mixin import TEAM_PROMPT as TEAM_PROMPT
 from app.agent.context_mixin import TRUST_RECORD as TRUST_RECORD
-from app.agent.context_mixin import TURN_AT_ITS_LIMIT as TURN_AT_ITS_LIMIT
-from app.agent.context_mixin import WHAT_WAS_FOUND as WHAT_WAS_FOUND
 from app.agent.context_mixin import ContextMixin
 from app.agent.context_mixin import _taken_from as _taken_from
 from app.agent.context_mixin import git_prompt as git_prompt
@@ -1604,7 +1601,7 @@ class AgentRunner(
         # Sub-agents whose opener went on beside them (`_see_through`), until the turn's end.
         self._went_on: set[str] = set()
         self._later_work: dict[str, list[tuple[str, str, str, asyncio.Future]]] = {}
-        self._noting: set[asyncio.Future] = set()  # the chosen sides' notes (`note_chosen`)
+        self._noting: set[asyncio.Future] = set()  # the Scout's proposals (`_propose_tasks`)
         self._telling: set[asyncio.Future] = set()  # `_tell_hands_on`'s
         self._answers_read: dict[str, list[tuple[str, str, str]]] = {}
         self._asks_late: dict[str, list[asyncio.Future]] = {}
@@ -2056,11 +2053,10 @@ class AgentRunner(
             for task_id in reviewed:
                 await self._assess(ctx, task_id)
             if run_id not in self._closes_story:
-                await self._note_what_it_found(ctx)
                 # The Scout, once the turn has let go of everything (`_po_later`) - a To-do task's
                 # too; a night's job's waits for the user, undecided.
                 t.po = self._po_turn(ctx, decides=not t.job)
-        await self._tell_budget(cid)  # after the notes: what they cost counts too
+        await self._tell_budget(cid)  # after the assessments: what they cost counts too
 
     def _forget_turn(self, run_id: str, cid: str | None) -> list[tuple]:
         """`execute`'s `finally`, however the turn ended: what its agents and the turn held,

@@ -58,7 +58,7 @@ export function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-/** The model that made a note by itself, as it was asked for: provider · model. */
+/** The model that made a note by itself (until 0.1.14; KOLONİ for its own), as it was asked for: provider · model. */
 export function summariser(record: Pick<MemoryRecord, 'noted_by'>): string {
   const by = record.noted_by
   return [by?.provider_name, by?.model_id].filter(Boolean).join(' · ') || 'not on record'
@@ -75,15 +75,6 @@ export function whoWhen(record: MemoryRecord): string {
         ? `noted by KOLONİ’s summariser (${summariser(record)}) from what was said on a message`
         : `noted by ${titleOf(record.agent_name || 'an agent')}`
   return `${who} · ${day(record.observed_at)}`
-}
-
-/** How noting by itself went after the last turn it was tried for (`turn`: which one, in words); null when for none yet. */
-export function lastAutoText(last: ProjectMemory['last_auto'], turn: string): string | null {
-  if (!last) return null
-  const after = `After the last work noted by itself (${turn})`
-  if (last.noted === 0) return `${after} nothing was noted: ${last.note ?? 'no reason on record'}.`
-  const skipped = last.skipped ? `, ${last.skipped} skipped` : ''
-  return `${after}: ${last.noted} noted${skipped}.`
 }
 
 /** 1240 -> "1 240": thousands apart, whatever the browser's own way of writing numbers. */

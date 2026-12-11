@@ -1549,7 +1549,7 @@ Failure = Literal[
 
 class AskedModel(BaseModel):
     """A model KOLONİ itself asked something: the one a lead's "how hard is this message"
-    goes to, or the summariser that made a note of what a turn found."""
+    goes to, or the summariser that made a note of what a turn found (until 0.1.14)."""
 
     provider_name: str
     model_id: str | None  # (None: KOLONİ itself, its note of a flaky test)
@@ -3658,7 +3658,7 @@ class MemoryOut(BaseModel):
 
     id: str
     project_id: str
-    # "preference": a line the summariser suggests for the user's preferences, waiting.
+    # "preference": a line suggested for the user's preferences, waiting.
     tier: Literal["note", "fact", "preference"]
     text: str
     about: str | None
@@ -3668,7 +3668,8 @@ class MemoryOut(BaseModel):
     given_unasked: bool
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
     # what was said in a turn and looked at nothing itself - `noted_by` says which model
-    # (as it was asked for); null for every other record.
+    # (as it was asked for); null for every other record. None made since 0.1.14 but
+    # KOLONİ's own note of a flaky test.
     origin: Literal["user", "agent", "auto"]
     noted_by: AskedModel | None = None
     agent_id: str | None
@@ -3746,18 +3747,6 @@ class MemoryDecision(BaseModel):
     about: str | None
 
 
-class LastAuto(BaseModel):
-    """How it went when a fast model was to note what a turn found (`auto_notes`)."""
-
-    run_id: str
-    noted: int
-    # Notes it gave that were not kept: their subject was taken by somebody's own note,
-    # the same words were on record, or they were not what a note may be.
-    skipped: int
-    # Why nothing was noted, in KOLONİ's own fixed words; null when something was.
-    note: str | None
-
-
 class ProjectMemoryOut(BaseModel):
     core: list[MemoryOut]
     # Notes that wait for the user: put forward for the core, or written on a subject
@@ -3766,7 +3755,8 @@ class ProjectMemoryOut(BaseModel):
     journal: list[MemoryOut]
     # What is no longer in effect, newest first.
     past: list[MemoryOut]
-    # Lines the summariser suggests for the user's preferences, waiting for the user.
+    # Lines suggested for the user's preferences (the Orchestrator's; until 0.1.14 also the
+    # summariser's), waiting for the user.
     suggestions: list[MemoryOut] = []
     from_words: list[MemoryOut] = []  # (lines kept from them: where each is, and from where)
     unconfirmed: list[str] = []  # (lines of the preferences added by themselves: Keep as mine)
@@ -3792,8 +3782,6 @@ class ProjectMemoryOut(BaseModel):
     decisions: list[MemoryDecision] = []
     core_chars: int
     core_limit: int
-    # How noting by itself went after the last turn it was tried for; null: for none yet.
-    last_auto: LastAuto | None = None
 
 
 class SaidOut(Out):

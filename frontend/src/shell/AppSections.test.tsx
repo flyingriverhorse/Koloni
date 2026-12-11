@@ -315,12 +315,11 @@ test('a field of the four sections that were This project’s, changed elsewhere
   expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('4')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ monthly_budget: 50 })
-  // Memory and web: typed in the address; noting by itself and the order changed elsewhere.
+  // Memory and web: typed in the address; the order changed elsewhere.
   await choose(/^Memory and web/)
   await userEvent.type(screen.getByLabelText('Search address (SearXNG)'), 'http://localhost:8888')
-  elsewhere({ auto_notes: true, search_order: 'cli', search_url: 'http://other:1' })
+  elsewhere({ search_order: 'cli', search_url: 'http://other:1' })
   expect(screen.getByLabelText('Search address (SearXNG)')).toHaveValue('http://localhost:8888')
-  expect(screen.getByLabelText(/^Note what the work found, by itself/)).toBeChecked()
   expect(screen.getByLabelText('Otherwise search with')).toHaveValue('cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ search_url: 'http://localhost:8888' })

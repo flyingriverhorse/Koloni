@@ -55,7 +55,6 @@ export const appSettings: AppSettings = {
   discussion_budget: null,
   candidates_most: 3,
   evolve_rounds: 4,
-  auto_notes: false,
   search_url: null,
   search_order: 'builtin',
   search_agy: false,

@@ -118,11 +118,11 @@ function Suggested({
         <span className="tag">suggested</span> Every project: told to every agent in every project as your instruction.
         This project: into this project’s rules.{' '}
         <Hint doc={GUIDE.memoryKinds}>
-          What KOLONİ’s summariser took for a preference of yours from a finished message, or what the Orchestrator
-          suggested from your own words. A suggestion is kept only when you choose where: Every project puts it in your
-          preferences; This project - offered for your own sentence only - puts it in this project’s rules. At New
-          preferences from your words: Add them, tell me, the Orchestrator adds a wish of yours for every project
-          itself, and its chat says so with Undo; one for this project always waits here.
+          What the Orchestrator suggested from your own words (before 0.1.14 also what KOLONİ’s summariser took for a
+          preference of yours from a finished message). A suggestion is kept only when you choose where: Every project
+          puts it in your preferences; This project - offered for your own sentence only - puts it in this project’s
+          rules. At New preferences from your words: Add them, tell me, the Orchestrator adds a wish of yours for every
+          project itself, and its chat says so with Undo; one for this project always waits here.
         </Hint>
       </div>
       {records.map(record => (

@@ -90,8 +90,8 @@ class Project(Base):
     # The titles of the Scout's proposals the user turned down, the latest: not
     # proposed again (`backlog.TURNED_DOWN`).
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
-    # How that went after the last such turn: {"run_id", "noted", "skipped", "note"} -
-    # `note` is why nothing was noted, in KOLONİ's own words. None: no turn was asked about.
+    # How the notes made by themselves went after the last turn, until 0.1.14: {"run_id", "noted",
+    # "skipped", "note"}. No longer written nor read since 0.1.14.
     last_auto: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The other projects of this KOLONİ whose memory and earlier turns `recall` also
     # looks in, read only (`memory.linked`); ids. Nothing of theirs is given at a start.
@@ -756,8 +756,7 @@ class Agent(Base):
 class OwnRequest(Base):
     """A request KOLONİ itself made of a model, outside any agent's steps: the question a
     lead whose model follows the message is opened with (`AgentRunner._by_how_hard`), and
-    what a fast model is asked after a turn about what the turn found
-    (`AgentRunner._note_what_it_found`; made for the turn's lead). On
+    what a fast model is asked after a turn (`AgentRunner._assess`; made for the turn's lead). On
     record apart from the agent it was made for, under the provider and model that were
     asked: what it spent is counted and priced there (`app.api.usage`), wherever the
     agent then ran. Its conversation is its run's, as an agent's is. One made with no turn
@@ -1051,15 +1050,16 @@ class Memory(Base):
     )
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
-    # "note" | "fact" | "preference": a line the summariser suggests for the user's
-    # preferences, waiting ("proposed") until the user adds it or says not now.
+    # "note" | "fact" | "preference": a line suggested for the user's preferences (the
+    # Orchestrator's; until 0.1.14 also the summariser's), waiting ("proposed") until the user
+    # adds it or says not now.
     tier: Mapped[str] = mapped_column(String(12))
     text: Mapped[str] = mapped_column(Text)
     # The subject, as written, and as it is compared (case and spacing evened out).
     about: Mapped[str | None] = mapped_column(String(80), default=None)
     about_key: Mapped[str | None] = mapped_column(String(80), default=None)
-    # Whose words: "user" | "agent" | "auto" - KOLONİ's summariser, a fast model that was
-    # given what was said in a turn and looked at nothing itself (`noted_by`).
+    # Whose words: "user" | "agent" | "auto" - KOLONİ's own (`noted_by`); until 0.1.14 also its
+    # summariser's, a fast model given what was said in a turn - read and decided as before.
     origin: Mapped[str] = mapped_column(String(8))
     # For an "auto" note: the model that made it, as it was asked for
     # ({"provider_name", "model_id"}). None for every other record.
