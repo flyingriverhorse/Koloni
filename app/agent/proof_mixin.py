@@ -771,7 +771,8 @@ class ProofMixin:
             if made["state"] == "passed":  # (its "no count" sentence kept: the verdict reads it so)
                 unread = test_found.unread_of(made["text"])
                 who = self._who_ran(session, ran)
-                made["text"] = proof.RUN_BY.format(command=run.command, who=who) + unread
+                said = made["text"].removesuffix(unread)  # (its count as read: kept)
+                made["text"] = said + proof.RUN_BY.format(who=who) + unread
             return made, ran.output
 
     async def _tests_of(

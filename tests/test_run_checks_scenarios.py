@@ -851,8 +851,9 @@ def test_a_named_command_is_kept_and_run_in_the_same_pass(make_client, wait_run,
     assert executor.started[0][0] == PYTEST
     one = found_of(client)["."]
     assert (one["command"], one["from"]) == (PYTEST, "orchestrator") and "always" not in one, one
-    # (the end takes the asked run for its own)
-    assert texts(snap) == [said, proof.RUN_BY.format(command=PYTEST, who="KOLONİ")], texts(snap)
+    # (the end takes the asked run for its own: its count, and who ran it)
+    end = f"Tests passed: {PYTEST} - 4 passed in 0.1s{proof.RUN_BY.format(who='KOLONİ')}"
+    assert texts(snap) == [said, end], texts(snap)
 
 
 def test_naming_another_command_says_the_change(make_client, wait_run, project_dir):

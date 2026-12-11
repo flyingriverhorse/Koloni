@@ -19,6 +19,12 @@ How to write an entry (every release looks the same):
   `([docs](docs/use/ready.md))`; the release notes point them at the version's tag.
 -->
 
+## [Unreleased]
+
+### Fixed
+
+- **Chat**: when KOLONİ's check at the end takes a test run an agent already made after the last change, its Checked line keeps the count it read from that run, beside who ran it: "Tests passed: node --test - 56 passed, run by Coder after the last change". Before, the count was left out there, so the same run showed a count in one turn and none in another ([docs](docs/use/checked.md#what-each-line-means)).
+
 ## [0.1.13] - 2026-12-11
 
 ### Added
