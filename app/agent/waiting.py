@@ -14,7 +14,7 @@ from app.agent.take_in_texts import (
     WAITING_LINE,
     WAITS_FACTS,
 )
-from app.agent.words import SECRET_IN_COPY, SECRET_NOT_SHOWN
+from app.agent.words import CHECK_CUT_SHORT, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.judge import masking
 from app.workspace import copies
 
@@ -47,7 +47,8 @@ def tests_of(check: dict | None) -> str:
         return "none"
     if check.get("stale"):
         return STALE
-    if (state := check.get("state")) in ("passed", "failed"):
+    cut = check.get("note") == CHECK_CUT_SHORT  # (Stop or a restart as they ran: not run)
+    if (state := check.get("state")) in ("passed", "failed") and not cut:
         return state
     note = masking.masked(" ".join((check.get("note") or "").split()))[:NOTE_MOST]
     return note if note.startswith("not run") else f"not run: {note or 'it did not run'}"

@@ -1,8 +1,8 @@
 """Who took an agent's work into the project, where it was not the user's click (0.1.14)
 
-`merges` gets `taken`: under an Orchestrator whose family is measured for it, an agent's finished
-work waits for the Orchestrator's take_in ({"waits": true}); once it takes the work in, who did and
-on which words ({"by": "orchestrator", "said", "run"}). Nothing of before is filled in: every card
+`merges` gets `taken`: in a chat turn the user started, an agent's finished work kept on its card
+for the Orchestrator's take_in ({"waits": true}); once it takes the work in, who did and the words
+it quoted ({"by": "orchestrator", "said", "run"}). Nothing of before is filled in: every card
 of before was the user's, or KOLONİ's by itself, and says so as it did.
 
 Going back drops the column.

@@ -2,15 +2,21 @@
 every Orchestrator, whatever its provider, in a plain chat turn the user started (the suite's own
 "openai_compat" stand-in here; `test_take_in_review` has each CLI kind)."""
 
+import re
+
+import pytest
+
 from app.agent import take_in_texts
 from app.agent.take_in_texts import (
     ALREADY_IN,
+    BRANCH_WAITS,
     FILES_ONE,
     IN_COPY,
     MAY_FULL_AUTO,
     MAY_IF_ASKED,
     MERGED,
     NOTHING_WAITS,
+    PR_WAITS,
     TAKE_IN_SCHEMA,
     TAKEN,
     TAKEN_EARLIER,
@@ -18,6 +24,7 @@ from app.agent.take_in_texts import (
     WAITING_LINE,
     WAITS,
     WAITS_FACTS,
+    WAY_WAITS,
 )
 from tests.test_chat_flow import text
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
@@ -37,6 +44,14 @@ from tests.test_take_in_scenarios import (
 LONG = 20.0
 # The texts are pinned by name, never copied: they change where a measurement says so.
 FACTS_OF = WAITS_FACTS.split(" - ")[0].format(name="Coder")  # "WAITS: Coder's work is not ..."
+TAIL_OF = WAITS_FACTS.split("{name}")[1].split(" - ")[0]  # "'s work is not in the project"
+
+
+def plain(said: str) -> str:
+    """What the Orchestrator was told, each piece's handle ("Coder #3f2a91") left out."""
+    return re.sub(r" #[0-9a-f]{6}(?='s )", "", said)
+
+
 WAITS_HEAD, WAITS_TAIL = WAITS.split("{why}")
 CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "change line two"}, "s"))
@@ -118,7 +133,7 @@ def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
     model = model_of(client)
     assert TAKE_IN_SCHEMA["function"]["name"] in offered(model)
     said = result_of(model, "s")
-    assert facts(MAY_FULL_AUTO) in said
+    assert facts(MAY_FULL_AUTO) in plain(said)
     assert result_of(model, "t") == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
@@ -290,7 +305,7 @@ def test_a_branch_is_merged_by_take_in_and_its_branch_goes(make_client, wait_run
         make_client, project_dir, wait_run, lead, project={"finish_way": "merge"}
     )
     model = model_of(client)
-    assert "on koloni/two" in result_of(model, "s")
+    assert "on koloni/two" in plain(result_of(model, "s"))
     answer = result_of(model, "t")
     sha = answer.split(":")[0].split()[-1]
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main")
@@ -317,9 +332,9 @@ def test_told_to_go_on_its_work_waits_again_and_nothing_goes_in_behind_the_model
         make_client, project_dir, wait_run, [SPAWN, go_on, text("ready")], coder=coder
     )
     model = model_of(client)
-    assert FACTS_OF in result_of(model, "m")
+    assert FACTS_OF in plain(result_of(model, "m"))
     assert lines(project_dir)[1:3] == ["two", "three"]
-    assert merges(snap) == ["kept"]
+    assert merges(snap) == ["discarded", "kept"]  # (withdrawn as it went on, kept as it ended)
 
 
 def test_a_stop_while_work_waits_keeps_it_on_its_card(make_client, wait_run, project_dir):
@@ -351,7 +366,7 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
         [{"call": "spawn_agent", "args": {"role": "Coder", "task": "change line two"}}],
         default_steps={"Coder": CODER},
         later_script=[{"say": "It waits for you."}],
-        later_when=FACTS_OF,
+        later_when=TAIL_OF,
     )
     local = next(p for p in client.get("/api/providers").json() if p["name"] != "Session")
     client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
@@ -373,8 +388,9 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert lines(project_dir)[1] == "two"
     assert merges(snap) == ["kept"]
-    told = [m["content"] for m in snap["messages"] if FACTS_OF in (m["content"] or "")]
-    told += [t["result"] for t in snap["tool_calls"] if FACTS_OF in (t["result"] or "")]
+    told = [plain(m["content"] or "") for m in snap["messages"]]
+    told += [plain(t["result"] or "") for t in snap["tool_calls"]]
+    told = [one for one in told if FACTS_OF in one]
     assert any(MAY_FULL_AUTO in one for one in told), told
 
 
@@ -392,9 +408,8 @@ def test_with_gate_c_at_ask_the_same_turn_take_in_goes_in_on_the_users_word(
         permission_mode="ask",
     )
     model = model_of(client)
-    assert facts(take_in_texts.MAY_IF_SAID.format(level="Ask before changes")) in result_of(
-        model, "s"
-    )
+    clause = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
+    assert facts(clause) in plain(result_of(model, "s"))
     assert result_of(model, "t") == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
@@ -411,7 +426,7 @@ def test_with_gate_c_and_no_such_word_the_model_leaves_it_and_it_waits(
         make_client, project_dir, wait_run, [SPAWN, text("ready for you")], permission_mode="ask"
     )
     clause = take_in_texts.MAY_IF_SAID.format(level="Ask before changes")
-    assert facts(clause) in result_of(model_of(client), "s")
+    assert facts(clause) in plain(result_of(model_of(client), "s"))
     assert lines(project_dir)[1] == "two"
     assert merges(snap) == ["kept"]
 
@@ -426,7 +441,7 @@ def test_with_gate_c_red_work_and_no_such_word_waits(make_client, wait_run, proj
         coder=coder,
         project=root_runs(),
     )
-    assert take_in_texts.MAY_RED_IF_SAID in result_of(model_of(client), "s")
+    assert take_in_texts.MAY_RED_IF_SAID in plain(result_of(model_of(client), "s"))
     assert lines(project_dir)[1] == "two"
     assert merges(snap) == ["kept"]
 
@@ -443,7 +458,7 @@ def test_with_gate_c_red_work_goes_in_on_the_users_word(make_client, wait_run, p
     )
     snap = _snap
     model = model_of(client)
-    assert take_in_texts.MAY_RED_IF_SAID in result_of(model, "s")
+    assert take_in_texts.MAY_RED_IF_SAID in plain(result_of(model, "s"))
     assert result_of(model, "t") == taken(files="2 files")
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
@@ -457,17 +472,24 @@ def test_with_gate_c_red_work_goes_in_on_the_users_word(make_client, wait_run, p
 # --- branches, a secret, and Undo in a later turn ------------------------------------------
 
 
-def branched(make_client, project_dir, lead, coder=CODER, **conversation):
-    """A git project whose Lead opens its Coder on koloni/two; its turn's ids."""
+def branched(
+    make_client, project_dir, lead, coder=CODER, project=None, origin=None, **conversation
+):
+    """A git project whose Lead opens its Coder on koloni/two; its turn's ids. `origin`: a remote's
+    address."""
+    from tests.test_take_in_scenarios import git
+
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     repository(project_dir)
+    if origin:
+        git(project_dir, "remote", "add", "origin", origin)
     spawn = step(call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "two"}, "s"))
     return start(
         make_client,
         project_dir,
         coder,
         lead=[spawn, *lead],
-        project={"finish_way": "merge"},
+        project=project or {"finish_way": "merge"},
         **conversation,
     )
 
@@ -479,7 +501,26 @@ def branch_gone(project_dir):
 
 
 @needs_git
-def test_a_branch_that_clashes_with_the_users_commit_waits_and_the_turn_ends(
+def branch_card(client, cid):
+    """The branch's own "Merge into" card of 0.1.13, up and waiting - its state whole."""
+    from tests.test_parallel import until
+
+    snap = until(client, cid, lambda s: "pending" in merges(s), timeout=LONG)
+    card = next(m for m in snap["merges"] if m["status"] == "pending")
+    assert card["branch"] is not None and card["branch"]["name"] == "koloni/two", card
+    return card
+
+
+def turned_down(client, cid, run_id, wait_run, card):
+    """The user's Discard on the branch's card: the turn, which waited for it, ends."""
+    assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    return snap
+
+
+@needs_git
+def test_a_branch_that_clashes_with_the_users_commit_waits_on_its_own_card(
     make_client, wait_run, project_dir
 ):
     from tests.conftest import Gate, scaled
@@ -496,12 +537,58 @@ def test_a_branch_that_clashes_with_the_users_commit_waits_and_the_turn_ends(
     meanwhile(project_dir, "two", "TWO-user")
     git(project_dir, "commit", "-qam", "mine")
     held.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    card = branch_card(client, cid)
+    from tests.test_parallel import until
+
+    until(
+        client, cid, lambda s: any(t["name"] == "take_in" and t["result"] for t in s["tool_calls"])
+    )
     answer = result_of(model_of(client), "t")
     assert answer.startswith(WAITS_HEAD) and answer.endswith(WAITS_TAIL), answer
+    turned_down(client, cid, run_id, wait_run, card)
     assert lines(project_dir)[1].rstrip("\r") == "TWO-user"
-    assert merges(snap) == ["kept"]
+
+
+@needs_git
+@pytest.mark.parametrize(
+    ("way", "level", "why"),
+    [
+        ("pull_request", "full_auto", PR_WAITS),
+        ("merge", "ask", BRANCH_WAITS),
+        (None, "full_auto", WAY_WAITS),
+    ],
+)
+def test_a_branchs_card_its_take_in_cannot_answer_waits_with_why_and_stays_whole(
+    way, level, why, make_client, wait_run, project_dir, tmp_path, monkeypatch
+):
+    import sys
+
+    from app import git
+    from tests.test_dal_takim import FAKE_GH
+    from tests.test_parallel import until
+
+    fake = tmp_path / "fake_gh.py"  # (gh faked, as `test_dal_takim.github`: never the network)
+    fake.write_text(FAKE_GH)
+    monkeypatch.setattr(git, "gh", lambda: [sys.executable, str(fake)])
+    monkeypatch.setenv("FAKE_GH_LOG", str(tmp_path / "gh.log"))
+    monkeypatch.setenv("FAKE_GH_IN", "1")
+
+    client, _pid, cid, run_id = branched(
+        make_client,
+        project_dir,
+        [take(), text("it waits")],
+        project={"finish_way": way},
+        # (a GitHub origin: which way finished work goes is the card's question, where not set)
+        origin="https://github.com/owner/repo.git" if way != "merge" else None,
+        permission_mode=level,
+    )
+    card = branch_card(client, cid)
+    until(
+        client, cid, lambda s: any(t["name"] == "take_in" and t["result"] for t in s["tool_calls"])
+    )
+    assert result_of(model_of(client), "t") == WAITS.format(why=why)
+    turned_down(client, cid, run_id, wait_run, card)
+    assert lines(project_dir)[1] == "two"
 
 
 def test_a_file_with_a_secret_waits_and_is_not_named(

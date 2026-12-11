@@ -118,7 +118,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             schemas.append(TRY_TOGETHER_SCHEMA)
         if self._wait_ci_offered(ctx):
             schemas.append(WAIT_FOR_CI_SCHEMA)
-        self._take_in_offered(ctx, schemas)  # (a measured family's Orchestrator alone)
+        self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered

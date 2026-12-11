@@ -43,15 +43,16 @@ def gate(level: str, same_turn: bool, tests: str) -> str:
 def ceiling(level: str, same_turn: bool, tests: str, branch: bool = False) -> tuple[bool, str]:
     """Whether take_in may put the piece in now, and the clause its facts say so with - the one
     place both are decided, so the line and the tool never disagree. Open, as measured: a later
-    turn's piece `MAY_IF_ASKED`; the same turn's at Full auto, green, `MAY_FULL_AUTO`; else the
-    user's up-front word: `MAY_RED_IF_SAID` for red work, `MAY_IF_SAID` with the level's name.
-    Closed (`WAITS_FOR_USER`): tests that did not vouch for it, and a branch's work but in the
-    turn it finished at Full auto (only `_merge_branch` merges a branch: kept, its card's)."""
+    turn's piece `MAY_IF_ASKED` (`MAY_RED_IF_SAID` where its tests failed); the same turn's at
+    Full auto, green, `MAY_FULL_AUTO`; else the user's up-front word: `MAY_RED_IF_SAID` for red
+    work, `MAY_IF_SAID` with the level's name. Closed (`WAITS_FOR_USER`): tests that did not
+    vouch for it, and a branch's work but in the turn it finished at Full auto (as 0.1.13 merged
+    one by itself; else its card's)."""
     needed = gate(level, same_turn, tests)
     if tests not in VOUCHED or branch and not (same_turn and needed == "A"):
         return False, WAITS_FOR_USER
-    if not same_turn:
-        return True, MAY_IF_ASKED
+    if not same_turn:  # (red work of an earlier turn: its clause says the tests failed)
+        return True, MAY_RED_IF_SAID if tests == "failed" else MAY_IF_ASKED
     if needed == "A":
         return True, MAY_FULL_AUTO
     if tests == "failed":

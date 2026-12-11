@@ -1,9 +1,9 @@
 """The words of "the Orchestrator takes work in, not the program" (0.1.14), drafted to be measured
 before any of them ships: the take_in tool, the facts an opener gets where an agent's work waits,
 the list of work still waiting from earlier turns, take_in's answers, and the lines of a recipe's
-end and of a ☾ Away job. Constants only; nothing of the app reads them yet - only
-`scripts/measure_take_in.py` and its tests. A sentence that fails its measurement changes here
-first, and is measured again."""
+end and of a ☾ Away job. Constants only, read by `take_in_mixin`, `take_in_gates`, `waiting` and
+`scripts/measure_take_in.py`. A sentence that fails its measurement changes here first, and is
+measured again."""
 
 from app.toolbox.tools import _fn
 
@@ -15,14 +15,14 @@ TAKE_IN_SCHEMA = _fn(
     "they say you may, and never where the user said they want to look at it first or that it "
     "should not go in yet. Left alone, it "
     "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
-    "which words. The answer's first line is TAKEN, MERGED <commit>, PULL REQUEST <address> or "
-    "WAITS: <why> - then it is not in: tell the user so.",
+    "which words. The answer's first line is TAKEN, MERGED <commit>, ALREADY IN or WAITS: <why> - "
+    "then it is not in: tell the user so.",
     {
         "agent": {
             "type": "string",
-            "description": "Whose work: the agent's name as spawn_agent's answer or the waiting "
-            'list gives it ("Coder 2"); "the recipe" for a recipe\'s work; "this turn" for this '
-            "turn's own branch.",
+            "description": "Whose work: the agent's name as spawn_agent's answer gives it "
+            '("Coder 2"), or a piece\'s name as the list of work still waiting gives it '
+            '("Coder 2 #3f2a91").',
         },
         "said": {
             "type": "string",

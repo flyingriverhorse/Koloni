@@ -155,11 +155,8 @@ class ClaimsMixin:
 
     def _release_run(self: "AgentRunner", run_id: str) -> None:
         """A run is over: each of its agents drops its working copy and closes its browser, then
-        the files they held are released - but a piece waiting for take_in, which is kept."""
+        the files they held are released."""
         mine = [a for a, known in self._ctxs.items() if known.run_id == run_id]
-        for agent_id in [a for a in mine if a in self._lead_waits]:
-            # Work that waits for take_in is kept on its card on every way out (an error's too).
-            self._wait_for_lead(agent_id)
         for agent_id in mine:
             self._drop_copy(agent_id)
             self._close_browser(agent_id)
