@@ -280,18 +280,22 @@ class StoryBranchMixin:
         """A kept branch copy's folder is gone (`_decide_kept`): git's record of its worktree
         goes, its git lock taken off first, and its branch (`git.drop_branch`): forced where the
         user turned it down, or took all of it in and no go-on is on record to open it again
-        (`tip`); else only where git finds it merged. Where git will not, the branch stays, as
-        unmerged work does. A night's job's branch that went is marked on its record, for its
-        morning row (`away_branch.row`)."""
+        (`tip`), or squash-merged it (`_merge_waiting`: "merged" - unless the user kept it,
+        `_keep_branch`); else only where git finds it merged. Where git will not, the branch
+        stays, as unmerged work does. A night's job's branch that went is marked on its record,
+        for its morning row (`away_branch.row`)."""
         if on_branch is None:
             return
+        keep = on_branch["branch"] in self._keep_branches
+        self._keep_branches.discard(on_branch["branch"])
         try:
             git.drop_branch(
                 project,
                 held / copies.TREE,
                 on_branch["branch"],
                 self.settings.runtime_root / "no-hooks",
-                force=decision == "reject" or not on_branch["tip"],
+                force=decision in ("reject", "merged") or not on_branch["tip"],
+                keep=keep,
             )
         except git.Refused:
             return

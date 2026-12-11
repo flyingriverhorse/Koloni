@@ -11,6 +11,7 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent import IN_THE_PROJECT, TERMINAL
+from app.agent.take_in_mixin import waiting_branch
 from app.api.deps import get_session, require_own_origin
 from app.api.file_changes import held_by_another, revert_one
 from app.checked import proof_before
@@ -202,7 +203,13 @@ async def _undo(
     kept = [
         (
             merge.id,
-            str(merge.kept_in),
+            # (a waiting branch's goes with its worktree: said by name, `-D` deletes it)
+            str(merge.kept_in)
+            + (
+                f" - its branch {named}"
+                if (named := (waiting_branch(merge) or {}).get("branch"))
+                else ""
+            ),
             [one["path"] for one in merge.files if one["state"] != "applied"],
         )
         for merge in session.scalars(

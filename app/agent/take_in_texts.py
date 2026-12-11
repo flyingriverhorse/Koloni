@@ -159,10 +159,15 @@ NOT_ALONE = "a file of it changed or could not be taken as it was: its card show
 # answer of a take-in whose work was made in an earlier turn - its Undo is that turn's.
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
 UNCHECKED = "its own tests did not vouch for it ({tests}): only the user's card takes it in"
-BRANCH_WAITS = (
-    "a branch's work does not go in by take_in: KOLONİ merges it as before - by itself at Full "
-    "auto where nothing asks, else on its card"
+# k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
+# what its branch is merged into, which its own agent puts right on its branch; its agent at work
+# again; the user's uncommitted files in the way.
+CONFLICTED = (
+    "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
+    "then take it in"
 )
+AT_WORK = "{name} is at work again: its work waits until it is done"
+IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
 ROOT_OF_PART = (
     "a copy of one part changes a file at the project's root, which that part's check does not "
     "vouch for"

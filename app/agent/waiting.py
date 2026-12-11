@@ -60,22 +60,37 @@ def clashes_of(files: list[dict]) -> str:
     return _few(clash) if clash else "none"
 
 
-def facts_line(name: str, files: list[dict], branch: str | None, check: dict | None, may: str):
-    """`WAITS_FACTS`: under the agent's report, where its work waits."""
+def facts_line(
+    name: str,
+    files: list[dict],
+    branch: str | None,
+    check: dict | None,
+    may: str,
+    clash: list[str] | None = None,
+):
+    """`WAITS_FACTS`: under the agent's report, where its work waits. `clash`: of a branch, the
+    files git does not put together with the project's."""
     return WAITS_FACTS.format(
         name=name,
         files=files_said(files),
         place=place(branch),
         tests=tests_of(check),
-        clashes=clashes_of(files),
+        clashes=_few(clash) if clash else clashes_of(files),
         may=may,
     )
 
 
 def waiting_line(
-    name: str, task: str | None, files: list[dict], branch: str | None, check: dict | None, may: str
+    name: str,
+    task: str | None,
+    files: list[dict],
+    branch: str | None,
+    check: dict | None,
+    may: str,
+    clash: list[str] | None = None,
 ) -> str:
-    """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold."""
+    """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold
+    (`clash`: as `facts_line`'s)."""
     first = masking.masked(" ".join((task or "").split()))
     task = first if len(first) <= TASK_MOST else first[: TASK_MOST - 1] + "…"
     return WAITING_LINE.format(
@@ -84,7 +99,7 @@ def waiting_line(
         files=files_said(files),
         place=place(branch),
         tests=tests_of(check),
-        clashes=clashes_of(files),
+        clashes=_few(clash) if clash else clashes_of(files),
         may=may,
     )
 

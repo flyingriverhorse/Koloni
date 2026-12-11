@@ -282,6 +282,7 @@ from app.agent.summary import _summarised as _summarised
 from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
+from app.agent.take_in_mixin import waiting_branch
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MAX_MESSAGES_PER_TURN as MAX_MESSAGES_PER_TURN
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -2395,12 +2396,13 @@ class AgentRunner(
         request) it goes on in a copy, and why is kept for its opener (`_no_branch`) and told to
         it, as where git refuses the branch now (gone, another of its name, checked out
         elsewhere: `_run_child`); turned down (Discard deleted it), or of a record with no start
-        (made before starts were kept), in a copy, unsaid, as before.
-        shortcut: a branch's worktree kept over a restart or an error (a kept card) is not taken
-        back - git refuses the branch while it is checked out there, and the agent gets a copy;
-        give it back as `_give_back` does a copy's if that is missed."""
+        (made before starts were kept), in a copy, unsaid, as before. Its branch waiting on its
+        card is withdrawn first, its worktree freed for it (`_free_waiting`).
+        shortcut: a branch's worktree kept over a restart or an error (a plain kept card) is not
+        taken back - git refuses the branch while it is checked out there: the agent gets a copy."""
         if self._copy_owner(target) != target.agent_id:
             return  # (it works in its opener's copy: a branch is its owner's)
+        self._free_waiting(earlier)
         with self._factory() as session:
             record = session.get_one(Agent, earlier).copy or {}
             # (`left_on`: its branch not opened again last time, and still there to try.)
@@ -2871,7 +2873,12 @@ class AgentRunner(
         self._release(owner)
 
     async def decide_kept(
-        self, merge_id: str, decision: str, choices: dict | None = None, only: list | None = None
+        self,
+        merge_id: str,
+        decision: str,
+        choices: dict | None = None,
+        only: list | None = None,
+        said: dict | None = None,
     ) -> bool:
         """The user's decision on a working copy that was kept (its merge is "interrupted"): its
         turn is over, so only files and their records move - no agent, no file held. Apply takes
@@ -2886,12 +2893,14 @@ class AgentRunner(
         only to discard. One with nothing to say what it was made from is taken as its card
         showed it: against the project alone (`copies.kept`). `git.Refused` where `only` names
         some files of a branch's copy kept over a crash (`_whole_branch`). `choices`: whose side
-        is taken of each file that clashes (`_join`); `only`: Apply takes those alone."""
+        is taken of each file that clashes (`_join`); `only`: Apply takes those alone. A waiting
+        branch's Apply is its one step (`_merge_waiting`; `said`: whether the user clicked, and
+        their "Keep this branch") - `git.Refused`, with why, where it is not merged."""
         if merge_id in self._deciding:
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
-            return await self._decide_kept(merge_id, decision, choices or {}, only)
+            return await self._decide_kept(merge_id, decision, choices or {}, only, said or {})
         finally:
             self._deciding.discard(merge_id)
 
@@ -2963,8 +2972,10 @@ class AgentRunner(
                     # other's; put the folder on the record if that is ever seen.
                     closed = closed.where(FileChange.path.in_(list(files) + asked))
                 changes = session.scalars(closed).all()
-                for change in changes:
-                    change.status = "rejected" if decision == "reject" else "discarded"
+                for change in changes:  # ("merged": a waiting branch's, `_merge_waiting`)
+                    change.status = {"reject": "rejected", "merged": "merged"}.get(
+                        decision, "discarded"
+                    )
                     change.decided_at = now()
             session.commit()
             applied = merge.status == "applied"
@@ -2974,7 +2985,12 @@ class AgentRunner(
         return applied, payloads
 
     async def _decide_kept(
-        self, merge_id: str, decision: str, choices: dict[str, str], only: list[str] | None
+        self,
+        merge_id: str,
+        decision: str,
+        choices: dict[str, str],
+        only: list[str] | None,
+        said: dict,
     ) -> bool:
         # shortcut: compared and written on the event loop, as a live card's Apply is;
         # hand it to a thread if a large kept copy is felt.
@@ -3005,7 +3021,8 @@ class AgentRunner(
             unattended = run.unattended
             files = {one["path"]: dict(one) for one in merge.files}
             tree, recorded, part = _kept_as(session, agent.id, copies.place(runtime, name))
-            on_branch = _kept_branch(session, agent.id, copies.place(runtime, name))
+            waits = waiting_branch(merge)  # (its own record, not the agent's: a go-on rewrites it)
+            on_branch = waits or _kept_branch(session, agent.id, copies.place(runtime, name))
             times = _last_changes(session, _line_on_record(session, agent.id))
         _whole_branch(only, on_branch)
         # What Apply was asked for: the folder goes only when all of that was taken.
@@ -3020,6 +3037,8 @@ class AgentRunner(
                 )
             except (OSError, ValueError):
                 return False
+            if waits:
+                return await self._merge_waiting(ctx, merge_id, copy, said)
             await self._kept_taken(ctx, copy, files, times, choices, unattended, only)
         # (A file the copy no longer changes has left the card: nothing of it is kept.)
         # Nor does it go while it holds files that were never offered, or were refused
