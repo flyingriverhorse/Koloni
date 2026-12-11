@@ -428,7 +428,10 @@ done · 3 decided for you · 1 waits · 0.84 USD", what was done (waiting in Rea
 decided for you, **Waiting for you**, what waits (with **Allow and go on** / **Refuse**), **Review and
 take in** and **On the canvas**. KOLONİ opened again opens on [Ready for you](#the-night-on-ready-for-you),
 on the night, until you have seen it there or its report on the canvas - never over a page you opened
-before the night was read.
+before the night was read. "Decided for you" counts a card the Orchestrator answered, a command your
+words let run, and - since 0.1.14 - a turn whose commands ran with no judge asked, every judge out of
+room: one line a turn, in the words of its row under Decided for you ("Judge could not be asked 02:14
+(Claude Code: no room): 2 commands ran as with Full auto's judge off.").
 
 ### The night on Ready for you
 
