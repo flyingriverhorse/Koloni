@@ -2825,7 +2825,8 @@ export interface paths {
          * @description Open an existing folder as a project, one its agents then work in: the user's to open,
          *     from the app's own page. 422 for a folder that does not exist or is not a full path, a share
          *     or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
-         *     project.
+         *     project. A folder in no git repository is made one, with its first commit (`git_start` says
+         *     what was done, or why not: it is added all the same).
          */
         post: operations["create_project_api_projects_post"];
         delete?: never;
@@ -3337,6 +3338,34 @@ export interface paths {
         get: operations["project_git_api_projects__project_id__git_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Git Start Offered
+         * @description For the Project page: whether “Make this a git repository” is offered - the folder is in
+         *     no repository, or is one with no commit - or why it cannot be (null where it is not wanted:
+         *     a repository with a commit, a folder inside a bigger one).
+         */
+        get: operations["git_start_offered_api_projects__project_id__git_start_get"];
+        put?: never;
+        /**
+         * Make Git Start
+         * @description “Make this a git repository”: what adding a project does now, for one added before 0.1.14
+         *     or whose first commit failed - the user's click, from the app's own page. 409 while work of
+         *     the project's agents is under way (a turn, a Take in that waits, a kept copy).
+         */
+        post: operations["make_git_start_api_projects__project_id__git_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11155,6 +11184,8 @@ export interface components {
             exec_location: "host" | "docker";
             /** Finish Way */
             finish_way: ("merge" | "pull_request") | null;
+            /** Git Start */
+            git_start?: string | null;
             /**
              * Held Env
              * @description The secret variables of KOLONİ's environment its commands are not given: the
@@ -19160,6 +19191,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_start_offered_api_projects__project_id__git_start_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_git_start_api_projects__project_id__git_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */

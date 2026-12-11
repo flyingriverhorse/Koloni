@@ -219,6 +219,8 @@ class ProjectOut(RunsNowOut, Out):
     measure_command: str | None
     # How a team's finished branch reaches the user's; None: not chosen yet.
     finish_way: FinishWay | None
+    # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
+    git_start: str | None = None
     # Other projects whose memory and earlier turns `recall` also looks in (ids), read only.
     memory_links: list[str]
     # Folders outside the project its agents also work in (absolute paths).

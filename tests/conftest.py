@@ -399,8 +399,21 @@ def _no_take_in(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", False)
 
 
+# 0.1.14: a project added that is in no git repository is made one, with its first commit. Off but
+# in its own tests: every other test's project folder stays as it made it (and no test's git
+# reads the machine's own settings for it).
+FIRST_COMMIT_ON = ("test_first_commit",)
+
+
+def _no_first_commit(monkeypatch):
+    from app.api import projects
+
+    monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
+
+
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
+    (FIRST_COMMIT_ON, _no_first_commit),
     (TAKE_IN_ON, _no_take_in),
     (NAME_ON, _no_name),
     (BEFORE_ON, _no_before),

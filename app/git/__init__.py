@@ -11,7 +11,7 @@ says neither where KOLONİ keeps its settings nor which repository git is to wor
 the folder it is started in, whatever KOLONİ itself was started with.
 
 This module runs git (finds it, starts it, reads what it says, refuses with why) and holds
-what the package's other modules share; `control`, `copies`, `history`, `merge`, `remote`,
+what the package's other modules share; `control`, `copies`, `first`, `history`, `merge`, `remote`,
 `secrets`, `shelf`, `status` and `sync` hold the rest, and every name of theirs is this
 package's own too (`git.look`, `git.push_one`, ...). In those modules whatever a function runs
 reads a name the package defines as `core.<name>` - on the package, when it is used - never by
@@ -564,6 +564,26 @@ from app.git.copies import (  # noqa: E402, F401
     merge_base_known,
     reopen_worktree,
     task_branch,
+)
+from app.git.first import (  # noqa: E402, F401
+    FIRST_FEW,
+    FIRST_MESSAGE,
+    FIRST_MOST,
+    LEFT_BIG,
+    LEFT_DEPENDENCIES,
+    LEFT_EXCLUDED,
+    LEFT_HOLDS,
+    LEFT_LINK,
+    LEFT_OWN,
+    LEFT_REPOSITORY,
+    LEFT_SECRET,
+    LEFT_UNREAD,
+    NOT_OWN_GIT,
+    _first_left,
+    _first_said,
+    _first_taker,
+    first_commit,
+    first_wanted,
 )
 from app.git.history import (  # noqa: E402, F401
     _FIELDS,

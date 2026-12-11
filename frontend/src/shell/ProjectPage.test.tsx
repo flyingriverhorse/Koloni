@@ -605,3 +605,28 @@ test('a chat’s “Keep for this project” while the page is open: what was no
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ also_in: [], read_in: [] })
 })
+
+test('a folder that is no git repository yet (added before 0.1.14) is offered “Make this a git repository”: what KOLONİ did is said, and the button goes', async () => {
+  let offered = true
+  server(path => (path.endsWith('/git-start') ? { offered, why_not: null } : undefined))
+  const said = 'KOLONİ made this folder a git repository and committed 2 files as its first commit (abc1234).'
+  const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+    offered = false
+    return { ...project, git_start: said } as never
+  })
+  render(<ProjectPage {...base} onSave={vi.fn()} />)
+  const group = await screen.findByRole('region', { name: 'Git repository' })
+  await userEvent.click(within(group).getByRole('button', { name: 'Make this a git repository' }))
+  expect(post).toHaveBeenCalledWith('/projects/p/git-start')
+  expect(await within(group).findByText(said)).toBeInTheDocument()
+  await vi.waitFor(() => expect(within(group).queryByRole('button')).toBeNull())
+})
+
+test('what KOLONİ said when the project was added stays on the page; a repository with a commit is offered nothing', async () => {
+  const said = 'KOLONİ did not make this folder a git repository: git was not found on this machine.'
+  server(path => (path.endsWith('/git-start') ? { offered: false, why_not: null } : undefined))
+  render(<ProjectPage {...base} project={{ ...project, git_start: said }} onSave={vi.fn()} />)
+  const group = screen.getByRole('region', { name: 'Git repository' })
+  expect(group).toHaveTextContent(said)
+  expect(within(group).queryByRole('button')).toBeNull()
+})
