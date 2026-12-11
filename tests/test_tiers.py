@@ -1,22 +1,13 @@
 """Slice 28a's edges: what the acceptance set (tests/test_tier_scenarios.py) leaves open."""
 
-import pytest
 from sqlalchemy import select
 
-from app.db.models import Agent, OwnRequest, Provider, Role
-from app.llm.model_client import ModelUnavailable
+from app.db.models import Agent, Conversation, OwnRequest, Provider, Role
 from app.teams.roles import seed_builtin_roles
-from tests.fakes import PREFERENCE_ONLY
-from tests.test_board_scenarios import go, talk
 from tests.test_chat_flow import text
-from tests.test_max_agents import cancel, queued
 from tests.test_spawn import begin, call, role_id, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, WHY, role_tier, spawn, tiered
-
-# The model a lead's "how hard is this message" went to, as a lead shows it (`AskedModel`: no
-# quote - that is suggest_preference's).
-ASKED = {"provider_name": "Fast", "model_id": "quick", **PREFERENCE_ONLY}
 
 
 def table(client, cid=None):
@@ -449,259 +440,45 @@ def test_what_is_one_tier_up_is_said_from_the_model_the_agent_ran_on(
     assert reviewer == "succeeded" and "tier" not in heard
 
 
-# --- the lead's own model, by how hard the message is ---------------------------------------
+# --- "Orchestrator model: automatic", gone since 0.1.14 -----------------------------------------
 
 
-def by_model(client):
-    return {
-        (row["provider_name"], row["model_id"]): row
-        for row in client.get("/api/usage").json()["by_model"]
-    }
-
-
-def price(client, model, each):
-    assert (
-        client.put(
-            "/api/prices",
-            json={"model_id": model, "input": each, "output": each, "currency": "USD"},
-        ).status_code
-        == 200
-    )
-
-
-def test_the_question_is_paid_for_under_the_model_that_was_asked_and_is_not_in_the_conversation(
+def test_a_chat_stored_as_automatic_runs_on_its_own_model_and_asks_nobody_how_hard(
     team,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    from app.agent import HOW_HARD
-
-    client, default, fast = team(
-        [text("the lead answers", i=50, o=7)], [text("Hard - it touches many files.", i=40, o=9)]
-    )
+    """A chat row and a lead row of the old shape - `lead_auto` on, `asked_how_hard` and the
+    model's guess as the removed question wrote them - load, and the next turn runs where any
+    chat's does (its own model; here none picked, so its default) with no request before it."""
+    client, default, fast = team([text("first"), text("second")], [text("hard: never asked")])
     tiered(team, client)
-    price(client, "quick", 1)
-    price(client, "big-model", 10)
-    cid, run_id = begin(client, project_dir, lead_auto=True, content="rewrite the parser")
-    snap = wait_run(client, cid, run_id)
-    # said as the system's word and again where the message is, which is under it as data -
-    # with what KOLONİ knows of it, here nothing (K-zor-ipucu)
-    assert fast.calls == [
-        [
-            {"role": "system", "content": HOW_HARD},
-            {
-                "role": "user",
-                "content": HOW_HARD + '\n\nThe message:\n"rewrite the parser"'
-                "\n\nFacts: none found.",
-            },
-        ]
-    ]
-    assert not fast.tool_args[0]  # (no tools: one word and why)
-    assert [m["content"] for m in snap["messages"]] == ["rewrite the parser", "the lead answers"]
-    lead, run = snap["agents"][0], snap["runs"][0]
-    assert lead["chosen_why"] == "hard: it touches many files." and lead["chosen"] is False
-    assert lead["asked_how_hard"] == ASKED
-    # the lead's numbers, and the turn's, are the lead's own work: the question is not in them
-    assert (lead["input_tokens"], lead["output_tokens"]) == (50, 7)
-    assert (run["input_tokens"], run["output_tokens"]) == (50, 7)
-    # it is spent all the same: under the model that was asked, at that model's price
-    spent = by_model(client)
-    assert set(spent) == {("Fast", "quick"), ("Local", "big-model")}
-    asked, ran = spent["Fast", "quick"], spent["Local", "big-model"]
-    assert (asked["input_tokens"], asked["output_tokens"], asked["unknown_agents"]) == (40, 9, 0)
-    assert asked["cost"] == {"amount": 0.000049, "currency": "USD"}
-    assert (ran["input_tokens"], ran["output_tokens"]) == (50, 7)
-    assert ran["cost"] == {"amount": 0.00057, "currency": "USD"}
-
-
-def test_the_question_is_given_the_files_parts_and_steps_of_similar_jobs_it_names(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    from app.agent import HOW_HARD
-
-    core = project_dir / "core"
-    core.mkdir()
-    (core / "pyproject.toml").write_text("[project]\nname = 'core'\n", encoding="utf-8")
-    for name in ("etl.py", "load.py"):
-        (core / name).write_text("x = 1\n", encoding="utf-8")
-    client, default, fast = team(
-        [step(call("list_dir", {}, "l")), text("one"), text("two")],
-        [text("hard: a loader"), text("normal: two files")],
-    )
-    tiered(team, client)
-    cid, run_id = begin(client, project_dir, lead_auto=True, content="fix the etl loader")
+    cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
-    asked = "fix the etl loader in core/etl.py and core/load.py"
-    run_id = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": asked}, headers={"Origin": ORIGIN}
-    ).json()["run"]["id"]
-    snap = wait_run(client, cid, run_id)
-    assert fast.calls[1][1]["content"] == HOW_HARD + f'\n\nThe message:\n"{asked}"\n\n' + "\n".join(
-        [
-            "Facts:",
-            'Files it names that are in the project: 2 ("core/etl.py", "core/load.py")',
-            'Parts of the project it touches: "core/" (3 files)',
-            # the first turn's Orchestrator: a look and its answer
-            "Steps the Orchestrator took on similar earlier jobs: median 2 (of 1)",
-        ]
-    )
-    # the answer is read as before: one word, then why
-    assert snap["agents"][-1]["chosen_why"].startswith("normal: two files")
-
-
-def test_a_question_an_api_answered_keeps_its_price_when_the_lead_then_runs_on_a_cli(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    from tests.fakes import ScriptedModel
-
-    client, default, fast = team([], [text("hard: it needs care", i=40, o=9)])
-    local, _fast_id = tiered(team, client)
-    # the strongest model is a CLI's now (one step at a time): a plan, with no price for a token
-    assert (
-        client.patch(
-            f"/api/providers/{local['id']}", json={"models": [{"name": "big-model"}]}
-        ).status_code
-        == 200
-    )
-    client.app.state.providers.named["Plan"] = ScriptedModel(
-        [text("the lead answers", i=50, o=7)], model_id="cli-strong"
-    )
-    assert (
-        client.post(
-            "/api/providers",
-            json={
-                "name": "Plan",
-                "kind": "codex_cli",
-                "mode": "session",
-                "for_agents": True,
-                "models": [{"name": "cli-strong", "tier": "strongest"}],
-            },
-        ).status_code
-        == 201
-    )
-    price(client, "quick", 1)
-    price(client, "cli-strong", 10)
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert snap["agents"][0]["provider_name"] == "Plan"
-    spent = by_model(client)
-    assert spent["Fast", "quick"]["cost"] == {"amount": 0.000049, "currency": "USD"}
-    ran = spent["Plan", "cli-strong"]
-    assert (ran["input_tokens"], ran["output_tokens"], ran["cost"]) == (50, 7, None)
-
-
-def test_the_question_counts_toward_the_turns_limit_and_not_toward_the_lead_roles(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, default, fast = team(
-        [step(call("list_dir", {}, "c1"), i=5, o=2), text("never said")],
-        [text("hard: it needs care", i=40, o=9)],
-    )
-    tiered(team, client)
-    # one agent of the Lead role may use 20 tokens: its own step's 7 are well inside that
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Lead')}", json={"max_tokens": 20}).status_code
-        == 200
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert client.patch(f"/api/projects/{pid}", json={"turn_token_limit": 50}).status_code == 200
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    run = wait_run(client, cid, run_id)["runs"][0]
-    # the question's 49 and the lead's 7 are what the turn spent
-    assert (run["status"], run["error"]) == (
-        "failed",
-        "this turn used 56 tokens, over the limit of 50",
-    )
-
-
-@pytest.mark.parametrize(
-    "said, read",
-    [
-        ("<think>Is it hard? It looks easy.</think>\n\nhard: it needs care", "hard: it needs care"),
-        ("<THINK>\nnormal?\n</THINK>Easy - a greeting", "easy: a greeting"),
-        ("This is hard.", None),  # not an answer: nothing is read into it
-        ("<think>hard", None),
-    ],
-)
-def test_what_a_model_thinks_first_is_not_its_answer_and_nothing_else_is_read_into_one(
-    team,
-    wait_run,
-    project_dir,
-    said,
-    read,  # noqa: F811
-):
-    client, default, fast = team([text("the lead answers")], [text(said), text("the lead answers")])
-    tiered(team, client)
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    lead = wait_run(client, cid, run_id)["agents"][0]
-    assert lead["chosen_why"] == read
-    # who was asked is on the lead either way: an answer nothing came of is not hidden
-    assert lead["asked_how_hard"] == ASKED
-
-
-def test_a_cli_that_cannot_speak_without_its_own_tools_is_never_asked_how_hard_it_is(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, default, fast = team([text("first"), text("second")], [text("hard: it needs care")])
-    local, fast_id = tiered(team, client)
-    # The first fast model there is now is a CLI's that works with its own tools - and
-    # whose way of speaking with them off still has them (the stand-in's is itself).
-    codex, stub = team.providers["Codex"]["id"], team.stubs["Codex"]
-    assert stub.talker() is stub
-    assert (
-        client.patch(
-            f"/api/providers/{codex}", json={"models": [{"name": "mini", "tier": "fast"}]}
-        ).status_code
-        == 200
-    )
-    assert client.post(f"/api/providers/{codex}/default").status_code == 200
-    # Full auto, and a Lead may write and run: nothing else keeps that CLI from a pick
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", lead_auto=True, provider_id=local["id"]
-    )
-    assert table(client, cid)["Lead"]["cannot_pick"] == {}
-    assert table(client, cid)["Lead"]["asks_how_hard"] == ASKED
-    snap = wait_run(client, cid, run_id)
-    lead = snap["agents"][0]
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # the user's message was not handed to it: the next fast model was asked
-    assert stub.calls == [] and stub.started == 0 and len(fast.calls) == 1
-    assert (lead["asked_how_hard"], lead["chosen_why"]) == (ASKED, "hard: it needs care")
-
-    # with no other fast model nobody is asked, and the table says so
-    assert (
-        client.patch(
-            f"/api/providers/{fast_id}",
-            json={"models": [{"name": "quick"}, {"name": "deep", "tier": "balanced"}]},
-        ).status_code
-        == 200
-    )
-    assert table(client, cid)["Lead"]["asks_how_hard"] is None
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"})
-    lead = wait_run(client, cid, posted.json()["run"]["id"])["agents"][1]
-    assert (lead["provider_name"], lead["asked_how_hard"], lead["chosen_why"]) == (
-        "Local",
-        None,
-        None,
-    )
-    assert stub.calls == [] and len(fast.calls) == 1
-    # a conversation that does not follow the message has nobody to say it of
-    assert client.patch(f"/api/conversations/{cid}", json={"lead_auto": False}).status_code == 200
-    assert table(client, cid)["Lead"]["asks_how_hard"] is None
+    with client.app.state.session_factory() as session:
+        session.get_one(Conversation, cid).lead_auto = True
+        lead = session.scalars(select(Agent).where(Agent.run_id == run_id)).one()
+        lead.asked_how_hard = {"provider_name": "Fast", "model_id": "quick"}
+        lead.chosen_why = "hard: it needs care"
+        session.commit()
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert "lead_auto" not in snap["conversation"]
+    assert "asked_how_hard" not in snap["agents"][0]
+    assert snap["agents"][0]["chosen_why"] == "hard: it needs care"  # (kept as it was said)
+    assert "asks_how_hard" not in table(client, cid)["Lead"]
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
+    snap = wait_run(client, cid, again["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    assert fast.calls == []  # (nobody asked how hard it is)
+    lead = next(a for a in snap["agents"] if a["run_id"] == again["run"]["id"])
+    assert (lead["provider_name"], lead["chosen_why"]) == ("Local", None)
+    with client.app.state.session_factory() as session:
+        assert session.scalars(select(OwnRequest)).all() == []
 
 
 def test_of_the_real_clis_only_agy_still_has_its_own_tools_when_they_are_to_be_off():
-    """What `team.asked_how_hard` goes by, for the clients as they are built (none is
-    started here): agy, however it is set to run, speaks as a CLI that reads where it
+    """What `team.asked_how_hard` (KOLONİ's own small requests) goes by, for the clients as
+    they are built (none is started here): agy, however it is set to run, speaks as a CLI that reads where it
     likes; Codex, Claude Code and Copilot speak with none of their own tools."""
     from app.llm.model_agy import AgyClient
     from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
@@ -710,182 +487,6 @@ def test_of_the_real_clis_only_agy_still_has_its_own_tools_when_they_are_to_be_o
         assert agy.native and agy.talker().native and agy.talker().reads
     for cli in (CodexNativeClient(), ClaudeNativeClient(), CopilotNativeClient()):
         assert cli.native and not getattr(cli.talker(), "native", False)
-
-
-def test_where_the_lead_goes_is_looked_up_again_when_the_answer_is_there(
-    team,
-    wait_run,
-    project_dir,
-    gate,  # noqa: F811
-):
-    client, default, fast = team(
-        [text("the lead answers")], [gate.step(text("hard: it needs care"))]
-    )
-    local, _fast_id = tiered(team, client)
-    # the only strongest model is on a provider that is gone by the time the answer is there
-    assert (
-        client.patch(
-            f"/api/providers/{local['id']}", json={"models": [{"name": "big-model"}]}
-        ).status_code
-        == 200
-    )
-    paid = team.providers["Paid Api"]["id"]
-    assert (
-        client.patch(
-            f"/api/providers/{paid}",
-            json={"for_agents": True, "models": [{"name": "gold", "tier": "strongest"}]},
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    gate.wait_partial()
-    assert client.delete(f"/api/providers/{paid}").status_code == 204
-    gate.release()
-    snap = wait_run(client, cid, run_id)
-    lead = snap["agents"][0]
-    # it runs where it otherwise would, and nothing is claimed
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (lead["provider_name"], lead["chosen_why"]) == ("Local", None)
-    assert team.stubs["Paid Api"].calls == []
-
-
-def test_a_question_that_fails_or_a_tier_nobody_has_leaves_the_lead_where_it_was(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, default, fast = team(
-        [text("first"), text("second")],
-        [ModelUnavailable("the server is down"), text("normal: nothing special")],
-    )
-    local, fast_id = tiered(team, client)
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    lead = wait_run(client, cid, run_id)["agents"][0]
-    assert (lead["provider_name"], lead["chosen_why"], lead["status"]) == (
-        "Local",
-        None,
-        "completed",
-    )
-    # nobody has a balanced model now: "normal" has nowhere to go
-    assert (
-        client.patch(
-            f"/api/providers/{fast_id}", json={"models": [{"name": "quick", "tier": "fast"}]}
-        ).status_code
-        == 200
-    )
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"})
-    lead = wait_run(client, cid, posted.json()["run"]["id"])["agents"][1]
-    assert (lead["provider_name"], lead["chosen_why"]) == ("Local", None)
-    assert (len(default.calls), len(fast.calls)) == (2, 2)
-
-
-def test_the_question_stands_in_line_where_the_provider_it_goes_to_is_full(
-    team,
-    wait_run,
-    project_dir,
-    gate,  # noqa: F811
-):
-    client, default, fast = team(
-        [text("B's lead answers")], [gate.step(text("A done")), text("hard: it needs care")]
-    )
-    _local, fast_id = tiered(team, client)
-    assert client.patch(f"/api/providers/{fast_id}", json={"max_running": 1}).status_code == 200
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a, b = talk(client, pid, provider_id=fast_id), talk(client, pid, lead_auto=True)
-    run_a = go(client, a)
-    gate.wait_partial()  # A's lead holds Fast's only place
-    run_b = go(client, b)
-    queued(client, b)
-    assert len(fast.calls) == 1 and default.calls == []  # nobody was asked anything for B
-    gate.release()
-    assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
-    lead = wait_run(client, b, run_b)["agents"][0]
-    assert (lead["provider_name"], lead["chosen_why"]) == ("Local", "hard: it needs care")
-    assert len(fast.calls) == 2 and len(default.calls) == 1
-
-
-def test_stop_ends_a_turn_while_it_is_being_asked_how_hard_it_is(
-    team,
-    wait_run,  # noqa: F811
-    project_dir,
-    gate,
-):
-    client, default, fast = team([], [gate.step(text("hard: never heard"))])
-    tiered(team, client)
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    gate.wait_partial()
-    cancel(client, run_id)
-    snap = wait_run(client, cid, run_id)
-    lead = snap["agents"][0]
-    assert snap["runs"][0]["status"] == "cancelled" and default.calls == []
-    assert (lead["status"], lead["provider_name"], lead["chosen_why"]) == (
-        "cancelled",
-        "Local",
-        None,
-    )
-    assert lead["asked_how_hard"] == ASKED
-    # what the question spent before it was cut is not known, and its own record says so -
-    # not the lead's, which sent nothing
-    with client.app.state.session_factory() as session:
-        assert session.scalar(select(Agent.cut_short).where(Agent.id == lead["id"])) is False
-        (asked,) = session.scalars(select(OwnRequest)).all()
-        assert (asked.agent_id, asked.provider_name, asked.model_id, asked.cut_short) == (
-            lead["id"],
-            "Fast",
-            "quick",
-            True,
-        )
-        assert (asked.input_tokens, asked.output_tokens) == (None, None)
-    row = by_model(client)["Fast", "quick"]
-    assert (row["input_tokens"], row["output_tokens"], row["unknown_agents"]) == (None, None, 1)
-
-
-def test_a_lead_moved_to_another_tier_keeps_no_reason_copilot_gave_for_its_model_before(
-    team,
-    wait_run,
-    project_dir,
-    gate,  # noqa: F811
-):
-    # (Review, 21 Nov: a Lead moved off a fusion pick kept fusion's reason for the model before.)
-    client, default, fast = team([text("the lead answers")], [gate.step(text("hard: many files"))])
-    tiered(team, client)
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    gate.wait_partial()
-    with client.app.state.session_factory() as session:
-        lead = session.scalar(select(Agent).where(Agent.run_id == run_id))
-        lead.model_from = "fusion"
-        lead.effort_note = "Its level. Copilot's fusion picked gpt-6-luna: “Easy.”"
-        session.commit()
-    gate.release()
-    snap = wait_run(client, cid, run_id)
-    lead = snap["agents"][0]
-    assert lead["chosen_why"] == "hard: many files" and lead["model_from"] is None
-    assert lead["effort_note"] == "Its level.", lead["effort_note"]
-
-
-def test_a_turn_stopped_while_it_stands_in_line_for_the_question_leaves_no_record_of_one(
-    team,
-    wait_run,
-    project_dir,
-    gate,  # noqa: F811
-):
-    client, default, fast = team([], [gate.step(text("A done"))])
-    _local, fast_id = tiered(team, client)
-    assert client.patch(f"/api/providers/{fast_id}", json={"max_running": 1}).status_code == 200
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a, b = talk(client, pid, provider_id=fast_id), talk(client, pid, lead_auto=True)
-    run_a = go(client, a)
-    gate.wait_partial()  # A's lead holds Fast's only place
-    run_b = go(client, b)
-    queued(client, b)
-    cancel(client, run_b)
-    lead = wait_run(client, b, run_b)["agents"][0]
-    # nothing went out: nobody is on record as asked, and nothing as spent
-    assert (lead["status"], lead["asked_how_hard"]) == ("cancelled", None)
-    with client.app.state.session_factory() as session:
-        assert session.scalars(select(OwnRequest)).all() == []
-    gate.release()
-    wait_run(client, a, run_a)
 
 
 def test_a_tier_says_why_each_one_before_its_pick_was_passed_over_in_sentences():

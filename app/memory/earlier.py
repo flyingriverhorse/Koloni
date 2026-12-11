@@ -17,10 +17,8 @@ they are, in which conversation and when.
 """
 
 import asyncio
-import contextlib
 import logging
 import re
-import statistics
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,7 +31,6 @@ from app.db.models import Agent, BacklogTask, Conversation, DiscussionMember, Me
 from app.teams.roles import shown_name
 from app.teams.team import quoted
 from app.todo import stories
-from app.workspace import Workspace, WorkspaceError
 
 logger = logging.getLogger(__name__)
 
@@ -69,11 +66,6 @@ NOTHING = "Nothing that was said in earlier turns of this project speaks to that
 # weaker match is seen to push a better one down.
 TRIED_WEIGHT = 1.5
 TRIED = "this work was tried and did not work"
-# For `how_hard_facts`: the similar finished jobs whose steps are told, and the files
-# named. shortcut: set by eye.
-SIMILAR_JOBS = 3
-MOST_NAMED = 5
-NO_FACTS = "Facts: none found."
 
 
 def evened(text_: str) -> str:
@@ -481,81 +473,3 @@ def told(session: Session, project_id: str, query: str, also: "kept.Also | None"
 
 
 # --- what KOLONİ knows beside the lead's "how hard" question ------------------
-
-
-def how_hard_facts(
-    session: Session,
-    root: str | None,
-    project_id: str | None,
-    run_id: str,
-    message: str,
-    parts_map: dict | None,
-) -> str:
-    """A "Facts:" block for the Orchestrator's "how hard" question, from what KOLONİ knows and no
-    model: how many files the message names are in the project, the parts of the map
-    (`project_map.scan`; None: not made) they or the message name, with their size, and the
-    median steps of the Orchestrator on the last SIMILAR_JOBS finished turns `found` matches
-    by words - "Facts: none found." where nothing is known.
-    shortcut: a file named by its whole path from the root only ("etl.py" for "core/etl.py" is
-    not found); look it up by its end too if the facts are seen to miss files."""
-    from app.teams import handoff  # (imported where used: they pull in the team's)
-    from app.workspace import project_map  # (imported where used: they pull in the team's)
-
-    files = []
-    if root is not None:
-        ws = Workspace(root)
-        for named in dict.fromkeys(handoff.paths_in(message)):
-            with contextlib.suppress(WorkspaceError, OSError, ValueError):
-                if ws.resolve(named).is_file():
-                    files.append(named)
-    parts = {
-        one["path"]: one
-        for one in (parts_map or {}).get("parts", ())
-        if one["path"] != project_map.ROOT
-    }
-    touched = [
-        max((part for part in parts if file.startswith(part)), key=len, default="")
-        for file in files
-    ] + [project_map.named(parts_map, message) or ""]
-    runs = (
-        list(
-            dict.fromkeys(
-                said.run_id for said in found(session, project_id, message) if said.run_id != run_id
-            )
-        )
-        if project_id
-        else []
-    )
-    leads = session.scalars(
-        select(Agent.id)
-        .join(Run, Run.id == Agent.run_id)
-        .where(Agent.run_id.in_(runs), Agent.depth == 0, Agent.status == "completed")
-        .order_by(Run.created_at.desc())
-        .limit(SIMILAR_JOBS)
-    ).all()
-    steps = [
-        session.scalar(
-            select(func.count()).where(Message.agent_id == lead, Message.role == "assistant")
-        )
-        or 0
-        for lead in leads
-    ]
-    lines = []
-    if files:
-        lines.append(
-            f"Files it names that are in the project: {len(files)} ("
-            + ", ".join(map(quoted, files[:MOST_NAMED]))
-            + ")"
-        )
-    if shown := [
-        f"{quoted(part)} ({parts[part]['files']}{'+' if parts[part]['more'] else ''} files)"  # pyrefly: ignore[bad-argument-type]  # (a str)
-        for part in dict.fromkeys(touched)
-        if part in parts
-    ]:
-        lines.append("Parts of the project it touches: " + ", ".join(shown))
-    if steps:
-        lines.append(
-            f"Steps the Orchestrator took on similar earlier jobs: median "
-            f"{statistics.median(steps):g} (of {len(steps)})"
-        )
-    return "Facts:\n" + "\n".join(lines) if lines else NO_FACTS

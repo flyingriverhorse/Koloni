@@ -23,9 +23,9 @@ export interface Known {
   tiers: Tiers | null
 }
 
-/** The tiers a job of the role may be given: any for a Lead that follows the message, a role's range where the Lead picks per job. */
-function tiersOf(role: Role, chat: Conversation | null): Tier[] {
-  if (role.builtin && role.name === 'Lead') return chat?.lead_auto ? TIERS : []
+/** The tiers a job of the role may be given: a role's range where the Lead picks per job (none for the Lead itself). */
+function tiersOf(role: Role): Tier[] {
+  if (role.builtin && role.name === 'Lead') return []
   // ("Never given a tier": a role with a model of its own, or one tier always - its row says where that runs.)
   if (role.tier !== null || role.provider_id) return []
   return TIERS.slice(TIERS.indexOf(role.tier_min ?? 'fast'), TIERS.indexOf(role.tier_max ?? 'strongest') + 1)
@@ -58,10 +58,10 @@ export function inUseBy(chat: Conversation | null, rows: RoleModel[], { roles, t
     roles.filter(role => role.name === row.role && opens(role)).map(role => ({ row, role })),
   )
   const tiered = ({ row, role }: (typeof used)[number]) =>
-    tiersOf(role, chat).map(
+    tiersOf(role).map(
       tier => tiers?.[tier].find(one => one.agents && row.pick_from.includes(one.provider_name))?.provider_name,
     )
-  const names = used.flatMap(one => [one.row.provider_name, one.row.asks_how_hard?.provider_name, ...tiered(one)])
+  const names = used.flatMap(one => [one.row.provider_name, ...tiered(one)])
   // (A provider's name is its own: two are never named alike.)
   const ids = providers.filter(one => names.includes(one.name)).map(one => one.id)
   return {

@@ -139,13 +139,11 @@ test('a role on the chat’s model where none is named still says why it cannot 
   expect(await screen.findByText(/^Coder can’t run:/)).toHaveTextContent(`Coder can’t run: ${why}`)
 })
 
-test('an Orchestrator on its role’s own model, or chosen per message, is said so', async () => {
+test('an Orchestrator on its role’s own model is said so', async () => {
   await opened([row('Lead', 'role', 'opus', { provider_name: 'Claude Code' }), row('Coder', 'tier', 'gpt-6.1-sol')])
   expect(await screen.findByText(/Agents run/)).toHaveTextContent(
     'The Orchestrator runs on its role’s model, opus. Agents run on their roles’ models: gpt-6.1-sol: Coder',
   )
-  await userEvent.click(screen.getByLabelText(/Orchestrator model: automatic/))
-  expect(screen.getByText(/Agents run/)).toHaveTextContent('The Orchestrator’s model is chosen for each message.')
 })
 
 test('an Orchestrator on the chat’s provider with no model of its own follows the pick too', async () => {

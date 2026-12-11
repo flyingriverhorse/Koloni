@@ -4909,8 +4909,7 @@ export interface paths {
          *     now in this conversation (without one: in a new one), where that comes from, and the
          *     providers an agent may pick for it instead - with what stands in the way of either
          *     now, in the words an agent that asks for it is told. Read off `would_run`, which is
-         *     what `spawn_agent` acts on. And, where the conversation has its lead's model follow
-         *     the message, whom the Lead's question would go to (`asked_how_hard`). `levels`: also
+         *     what `spawn_agent` acts on. `levels`: also
          *     the levels each model takes and its window (`_levels`), asked once per client and all
          *     at once.
          */
@@ -5883,7 +5882,6 @@ export interface components {
         };
         /** AgentOut */
         AgentOut: {
-            asked_how_hard: components["schemas"]["AskedModel"] | null;
             /** Cache Read Tokens */
             cache_read_tokens: number | null;
             /** Cache Write Tokens */
@@ -6152,8 +6150,6 @@ export interface components {
             max_agents: number | null;
             /** Monthly Budget */
             monthly_budget: number | null;
-            /** New Chat Lead Auto */
-            new_chat_lead_auto: boolean;
             /**
              * New Chat Mode
              * @enum {string}
@@ -6262,8 +6258,6 @@ export interface components {
             max_agents?: number | null;
             /** Monthly Budget */
             monthly_budget?: number | null;
-            /** New Chat Lead Auto */
-            new_chat_lead_auto?: boolean | null;
             /** New Chat Mode */
             new_chat_mode?: ("ask" | "auto_edit" | "full_auto") | null;
             /** New Chat Model Id */
@@ -7602,8 +7596,6 @@ export interface components {
          * @description A new chat: as `NewChatIn`, and the folder (`project_id`) it is made in; none: plain.
          */
         ConversationIn: {
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7638,8 +7630,6 @@ export interface components {
             id: string;
             /** Kept */
             kept: boolean;
-            /** Lead Auto */
-            lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7693,8 +7683,6 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Lead Auto */
-            lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7744,8 +7732,6 @@ export interface components {
             also_in?: string[] | null;
             /** Archived */
             archived?: boolean | null;
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -10610,8 +10596,6 @@ export interface components {
          *     elsewhere only what narrows is taken (`conversations._made`).
          */
         NewChatIn: {
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -12219,7 +12203,6 @@ export interface components {
          * @description What an agent of a role would run on now, and what may be picked for it.
          */
         RoleModelOut: {
-            asks_how_hard: components["schemas"]["AskedModel"] | null;
             /** Cannot Pick */
             cannot_pick: {
                 [key: string]: string;

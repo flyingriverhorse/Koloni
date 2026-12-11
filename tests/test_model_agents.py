@@ -3,7 +3,6 @@ model switched off is never an agent's pick; the user can still pick it by hand.
 
 from app.llm.providers import list_providers
 from app.teams.team import guide
-from tests.fakes import PREFERENCE_ONLY
 from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_spawn import begin
@@ -99,11 +98,12 @@ def test_a_flag_said_with_the_models_is_kept_and_fill_all_keeps_its_own(team):  
     )
 
 
-def test_the_lead_asks_how_hard_the_first_fast_model_in_the_users_order(
+def test_kolonis_own_request_goes_to_the_first_fast_model_in_the_users_order(
     team, wait_run, project_dir
 ):  # noqa: F811
+    # (0.1.14: the day said in words - "how hard is it", which asked it before, is gone)
     client, _default, fast = team(
-        [text("the lead answers")], [text("hard: it needs care"), text("unused")]
+        [text("the lead answers")], [text("A quiet day."), text("unused")]
     )
     local, fast_id = tiered(team, client)
     # Local has a fast model too, so before the user orders the tier it comes first.
@@ -134,19 +134,15 @@ def test_the_lead_asks_how_hard_the_first_fast_model_in_the_users_order(
         ).status_code
         == 200
     )
-    cid, run_id = begin(client, project_dir, lead_auto=True)
-    rows = {
-        row["role"]: row
-        for row in client.get("/api/roles/models", params={"conversation_id": cid}).json()
-    }
-    # (`AskedModel`'s suggest_preference fields, k-tercih)
-    asked = {"provider_name": "Fast", "model_id": "quick", **PREFERENCE_ONLY}
-    assert rows["Lead"]["asks_how_hard"] == asked
-    lead = wait_run(client, cid, run_id)["agents"][0]
-    assert (lead["asked_how_hard"], lead["chosen_why"]) == (
-        asked,
-        "hard: it needs care",
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    said = client.post(
+        f"/api/projects/{pid}/day/words",
+        json={"since": "2000-01-01T00:00:00Z", "conversation_id": cid},
     )
+    assert said.status_code == 200, said.text
+    assert (said.json()["provider_name"], said.json()["model_id"]) == ("Fast", "quick")
     assert len(fast.calls) == 1
 
 

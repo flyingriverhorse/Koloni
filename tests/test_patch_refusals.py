@@ -60,7 +60,6 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     sent = {
         "title": "  a   new \n name ",
         "permission_mode": "auto_edit",
-        "lead_auto": True,
         "plan_first": True,
         "page_scripts": True,
         "teams_mode": "none",
@@ -122,8 +121,7 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     # leads, its choice too - 0.1.11: where its words go.)
     assert answer(client, plain, {"plan_first": False}, own=False) == NO_ORIGIN
     assert answer(client, plain, {"read_in": []}, own=False) == NO_ORIGIN
-    for body in ({"lead_auto": True}, {"provider_id": None}):
-        assert answer(client, plain, body, own=False) == NO_ORIGIN, body
+    assert answer(client, plain, {"provider_id": None}, own=False) == NO_ORIGIN
 
 
 @pytest.mark.parametrize("name", sorted(NOT_OWN["chat"]))

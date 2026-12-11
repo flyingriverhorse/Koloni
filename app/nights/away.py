@@ -701,7 +701,7 @@ def _start(session: Session, away: AwayRun, task: BacklogTask, runner) -> None:
     def shape(chat: Conversation) -> None:
         chat.permission_mode = evening.permission_mode
         chat.provider_id, chat.model_id = evening.provider_id, evening.model_id
-        chat.lead_auto, chat.plan_first = evening.lead_auto, evening.plan_first
+        chat.plan_first = evening.plan_first
         if team is not None:
             chat.teams_mode = "manual"
             chat.teams = [

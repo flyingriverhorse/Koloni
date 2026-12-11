@@ -162,11 +162,18 @@ def test_what_a_question_of_kolonis_own_read_again_is_counted_where_it_was_asked
     wait_run,
     project_dir,  # noqa: F811
 ):
-    asked = dataclasses.replace(text("hard: it needs a look", 9, 2), cache_read=7, cache_write=3)
+    # (0.1.14: the day said in words, on the user's click - the "how hard" question is gone)
+    asked = dataclasses.replace(text("A quiet day.", 9, 2), cache_read=7, cache_write=3)
     client, _default, _fast = team([text("the lead answers", 5, 1)], [asked])
     tiered(team, client)
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_auto=True)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
+    said = client.post(
+        f"/api/projects/{pid}/day/words",
+        json={"since": "2000-01-01T00:00:00Z", "conversation_id": cid},
+    )
+    assert said.status_code == 200, said.text
     rows = {row["provider_name"]: row for row in usage(client)["by_model"]}
     assert (rows["Fast"]["cache_read_tokens"], rows["Fast"]["cache_write_tokens"]) == (7, 3)
     lead = next(row for name, row in rows.items() if name != "Fast")

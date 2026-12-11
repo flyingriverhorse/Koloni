@@ -72,9 +72,10 @@ agents read when they choose.
 On the Agents page each role chooses who picks its model: **Orchestrator**, **As the chat**, **One tier**
 (Fast, Balanced or Strongest) or **One model**. See [Roles](../agents/roles.md).
 
-## Orchestrator model: automatic
+## The Orchestrator's model
 
-In the chat's model picker, **Orchestrator model: automatic** sends each message to a fast model,
-which judges it easy, normal or hard. The Orchestrator then runs on a fast, balanced or strongest
-model. That is one more request for each message you send. It overrides the Orchestrator role's own
-model and tier.
+The Orchestrator runs on the model chosen in the chat's model picker - or on the Orchestrator role's
+own model where you gave it one (see [Which model a chat uses](providers.md#which-model-a-chat-uses)).
+It chooses a tier for each sub-agent it opens. Until 0.1.14 the picker also had **Orchestrator model:
+automatic**, which asked a fast model how hard each message was; it is gone, and a chat that had it on
+runs on its picked model.

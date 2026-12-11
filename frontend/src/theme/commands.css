@@ -4145,9 +4145,8 @@ button.recipe-attached {
   text-overflow: ellipsis;
 }
 
-/* (The model gives way last: first the lead, then the provider - base.css, .composer-row.) */
-.model-picker-provider,
-.model-picker-lead {
+/* (The model gives way last: first the provider - base.css, .composer-row.) */
+.model-picker-provider {
   font-weight: var(--weight-body);
   color: var(--muted);
 }

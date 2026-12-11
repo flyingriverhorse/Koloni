@@ -146,8 +146,8 @@ class Conversation(Base):
     # None means the first provider and its default model.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
-    # The lead's model is chosen each turn by how hard the message is: a fast model is
-    # asked first, and the lead runs on the model of the matching tier (`app.teams.team.TIERS`).
+    # "Orchestrator model: automatic" (a fast model asked how hard each message was): no longer
+    # read or written since 0.1.14 - a chat with it on runs as any other (no migration).
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Each new message of the user's starts a plan turn first: the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
@@ -213,7 +213,6 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
         read_in=list(project.read_in) if project else [],
         permission_mode=own.new_chat_mode if by_user else "ask",
         plan_first=own.new_chat_plan_first,
-        lead_auto=own.new_chat_lead_auto,
         provider_id=provider.id if provider else None,
         model_id=model if provider else None,
     )
@@ -606,9 +605,8 @@ class Agent(Base):
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
     # None where that model has none, and for an agent from before this was kept.
     tier: Mapped[str | None] = mapped_column(String(10), default=None)
-    # A lead whose model follows the message: the model that was asked how hard it is
-    # ({"provider_name", "model_id"}: the model as it was asked for - its `OwnRequest`
-    # has the name the model itself reported, where it did). None: nobody was asked.
+    # Before 0.1.14, a lead whose model followed the message: the model asked how hard it was.
+    # No longer read or written (no migration).
     asked_how_hard: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Copied from the role when the agent starts; editing the role later changes nothing here.
     role_name: Mapped[str] = mapped_column(String(60))
@@ -754,8 +752,8 @@ class Agent(Base):
 
 
 class OwnRequest(Base):
-    """A request KOLONİ itself made of a model, outside any agent's steps: the question a
-    lead whose model follows the message is opened with (`AgentRunner._by_how_hard`), and
+    """A request KOLONİ itself made of a model, outside any agent's steps (before 0.1.14 also
+    the "how hard" question an automatic Orchestrator was opened with), such as
     what a fast model is asked after a turn about what the turn found
     (`AgentRunner._note_what_it_found`; made for the turn's lead). On
     record apart from the agent it was made for, under the provider and model that were

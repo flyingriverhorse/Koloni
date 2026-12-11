@@ -234,11 +234,6 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
     return entries
 
 
-# How hard a message is said to be, in the order of `TIERS`: for a lead whose model follows
-# the message, the tier it runs at.
-DIFFICULTY = ("easy", "normal", "hard")
-
-
 def tier_of(provider: Provider, model: str | None) -> str | None:
     """The tier the user gave this model of this provider; None where they gave none."""
     return next((m.get("tier") for m in provider.models or [] if m["name"] == model), None)
@@ -748,11 +743,11 @@ def closed_to_agents(provider: Provider, model: str | None) -> bool:
 def asked_how_hard(
     session: Session, would: Would, clients: Providers, tier: str = TIERS[0]
 ) -> tuple[Entry, str] | None:
-    """Whom a lead whose model follows the message asks how hard it is: the first fast
-    model that may be picked for the Lead (`would`) now and that can answer with every
-    tool off (`askable`). None: nobody is asked. What `AgentRunner._by_how_hard` acts on, and
-    what the table of who uses what says. `tier`: another tier's first, for another request
-    of KOLONİ's own (a recipe drawn: balanced)."""
+    """Whom KOLONİ asks a small request of its own for the Lead (`would`): the first fast
+    model that may be picked for it now and that can answer with every tool off (`askable`).
+    None: nobody is asked. (Named after the "how hard" question it was made for, gone since
+    0.1.14.) `tier`: another tier's first, for another request of KOLONİ's own (a recipe
+    drawn: balanced)."""
     return next(askable(session, would, clients, tier), None)
 
 

@@ -561,7 +561,6 @@ function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[
       providers={providers}
       providerId={start.provider_id}
       modelId={start.model_id}
-      leadAuto={start.lead_auto}
       leadEffort={conv?.conversation.lead_effort ?? null}
       onSave={app.setModelChoice}
       onModels={app.providerModels}

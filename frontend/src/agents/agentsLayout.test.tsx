@@ -55,7 +55,6 @@ const row = (over: Partial<RoleModel>): RoleModel => ({
   cannot_run: null,
   cannot_pick: {},
   run_on: [],
-  asks_how_hard: null,
   level_named: false,
   follows_chat: false,
   ...over,

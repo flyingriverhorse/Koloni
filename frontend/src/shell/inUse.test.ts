@@ -12,7 +12,7 @@ const everyone = providers.map(one => one.name)
 const role = (name: string, over: Partial<Role> = {}) =>
   ({ name, builtin: false, enabled: true, teams: [], tier: 'balanced', provider_id: null, ...over }) as Role
 const row = (name: string, provider_name: string, over: Partial<RoleModel> = {}) =>
-  ({ role: name, provider_name, asks_how_hard: null, cannot_run: null, pick_from: everyone, ...over }) as RoleModel
+  ({ role: name, provider_name, cannot_run: null, pick_from: everyone, ...over }) as RoleModel
 const lead = role('Lead', { builtin: true, tier: null })
 const chat = (over: Partial<Conversation> = {}) => ({ ...conversation, ...over })
 const known = (roles: Role[], over: Partial<Known> = {}): Known => ({
@@ -97,12 +97,7 @@ test('the Planner, which the Lead may open any time, always counts', () => {
   expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
 })
 
-test('the model a lead that follows the message asks how hard it is counts too', () => {
-  const rows = [row('Lead', 'Copilot', { asks_how_hard: { provider_name: 'Local', model_id: 'qwen' } })]
-  expect(ids(chat({ lead_auto: true }), rows, known([lead]))).toEqual(['p-local', 'p-copilot'])
-})
-
-test("each tier's first model a job may be given counts: any tier for a Lead that follows the message, a role's range where the Lead picks", () => {
+test("each tier's first model a job may be given counts: a role's range where the Lead picks - none for the Lead (0.1.14: a chat stored as automatic is no more)", () => {
   const model = (provider_name: string, agents = true) => ({ provider_id: '', provider_name, model: 'm', agents })
   const tiers = {
     fast: [model('Local', false), model('Claude Code')],
@@ -111,18 +106,8 @@ test("each tier's first model a job may be given counts: any tier for a Lead tha
   } as Tiers
   const rows = [row('Lead', 'Copilot'), row('Coder', 'Copilot')]
   const coder = role('Coder', { tier: null, tier_min: 'fast', tier_max: 'balanced' })
-  // without lead_auto the Lead runs where its row says; the Coder's range: fast (Local is off for agents: Claude Code) and balanced
+  // the Lead runs where its row says; the Coder's range: fast (Local is off for agents: Claude Code) and balanced
   expect(ids(chat(), rows, known([lead, coder], { tiers }))).toEqual(['p-copilot', 'p-claude'])
-  // the Lead may move to any tier's first
-  expect(ids(chat({ lead_auto: true }), rows, known([lead, coder], { tiers }))).toEqual([
-    'p-local',
-    'p-copilot',
-    'p-claude',
-  ])
-  // ...of what may be picked for it
-  expect(
-    ids(chat({ lead_auto: true }), [row('Lead', 'Copilot', { pick_from: ['Copilot'] })], known([lead], { tiers })),
-  ).toEqual(['p-copilot'])
   // a role of one tier always, or with a model of its own, is never given another
   expect(
     ids(chat(), [row('Coder', 'Copilot')], known([role('Coder', { tier: null, provider_id: 'p-copilot' })], { tiers })),

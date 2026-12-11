@@ -567,8 +567,7 @@ def lead_over_limit(session: Session, conversation: Conversation | None) -> str 
         return None  # (nobody set one: who the Lead runs on is not even looked for)
     from app.teams.team import would_run  # here: app.teams.team asks this module of a limit
 
-    # shortcut: the Lead as it opens; one whose model follows the message (`lead_auto`) may
-    # then move to another provider - it is asked of the one it opens on.
+    # (The Lead as it opens: where its turn runs.)
     return over_limit(session, would_run(session, find_role(session, LEAD), conversation).provider)
 
 

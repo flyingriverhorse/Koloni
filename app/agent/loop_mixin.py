@@ -528,8 +528,6 @@ class LoopMixin:
                     pass  # (not while the git map switches the project's branch)
             self._map_start(ctx)  # (not waited for: made while git is looked at, and after)
             await self._git_start(ctx)  # (the Orchestrator's, once: before any agent works)
-            # Before its first place: the question holds one of its own, where it goes.
-            ctx = await self._by_how_hard(ctx)
             # In here: the Orchestrator may wait for room in its project, and Stop ends that too.
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)

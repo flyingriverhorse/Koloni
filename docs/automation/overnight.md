@@ -101,7 +101,7 @@ turn (a turn that waits for your word does not hold them back). A task added mea
 Each starts in a new chat named after it, its first message the task and what makes it done, and
 works in a copy of the project of its own.
 
-- **Level and model:** the job's chat has the model, **Orchestrator model: automatic**, **Plan first** and the
+- **Level and model:** the job's chat has the model, **Plan first** and the
   permission level of the chat you went away from (the Away panel says which) - none of Settings' A new chat starts
   with. The job's own turn is never a plan turn. Its other settings are the app's, as in any chat
   (Settings, the same in every chat): who changes the files, opening sub-agents, and the rest. Where that chat is at **Full auto** and

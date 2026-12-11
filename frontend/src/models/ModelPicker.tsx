@@ -3,8 +3,6 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { errorText } from '../api/client'
 import { type Effort, type Provider, type RoleModel, type Tier, TIERS } from '../api/types'
 import { autoPicked, modelName, pickedWhy } from '../shell/modelName'
-import { GUIDE } from '../shell/guide'
-import { Hint } from '../shell/Hint'
 import { useConfirm } from '../shell/Confirm'
 import { usePanel } from '../shell/usePanel'
 import { useApp } from '../state/store'
@@ -18,8 +16,6 @@ import { fusionHint, type Routing, routingChoices, routingOf, withRouting } from
 export interface ModelChoice {
   provider_id: string | null
   model_id: string | null
-  /** The lead's model follows how hard the message is; left out where that was not changed. */
-  lead_auto?: boolean
   /** The Lead's reasoning level here, null for its role's; left out where that was not changed. */
   lead_effort?: Effort | null
 }
@@ -29,8 +25,6 @@ interface Props {
   /** The conversation's choice; null means the default provider. */
   providerId: string | null
   modelId: string | null
-  /** The lead's model is chosen each turn by how hard a fast model says the message is. */
-  leadAuto?: boolean
   /** The Lead's reasoning level in this conversation; null: its role's. */
   leadEffort?: Effort | null
   onSave: (choice: ModelChoice) => Promise<void>
@@ -49,17 +43,6 @@ interface Props {
   /** Who uses what in this chat (`/roles/models`), read as the panel opens: the line that says who runs on what. */
   onRoleModels?: () => Promise<RoleModel[]>
 }
-
-/**
- * What "Lead model: automatic" costs, and the rest of its note, which is folded under it.
- * Who is asked is the server's to say (the Lead role's own limits count too): not guessed here.
- */
-export const AUTO_COSTS =
-  'One more request for each message you send: a fast model of your team guide is sent your message and asked how hard it is.'
-/** In sight too: what automatic does to the Orchestrator's own model and tier, which the line above it names. */
-export const AUTO_OVERRIDES = 'It overrides the Orchestrator role’s own model and tier.'
-export const AUTO_REST =
-  'The Orchestrator then runs on your first fast, balanced or strongest model, and shows the answer as that model’s guess. With no answer to go by, or no model of that tier, the Orchestrator runs where it otherwise would: its role’s model, else its tier, else the model above.'
 
 /**
  * 89k: every turn is a new Claude Code given the whole chat; the cache of its prompt is the
@@ -94,13 +77,11 @@ function ButtonLabel({
   provider,
   model,
   rest,
-  leadAuto,
   picked,
 }: {
   provider?: string
   model: string | null
   rest: string
-  leadAuto: boolean
   picked: Picked | null
 }) {
   return (
@@ -114,7 +95,6 @@ function ButtonLabel({
       ) : (
         rest
       )}
-      {leadAuto && <span className="model-picker-lead"> · Orchestrator: automatic</span>}
     </span>
   )
 }
@@ -138,27 +118,23 @@ function usePicked(provider: string | undefined, routing: string | null): Picked
  * The button's name and tooltip: what the chat uses (`nowOf`) - and, apart, what Copilot's routing picked for its last turn
  * and why (`usePicked`): that model is not what its agents use. The chat's model is the Orchestrator's, not its agents'.
  */
-function buttonWords(label: string, leadAuto: boolean, picked: Picked | null) {
-  const lead = leadAuto
-    ? 'the Orchestrator’s is chosen for each message by how hard it is'
-    : 'the Orchestrator runs on it'
-  const use = `${label}: this conversation's model - ${lead}; agents run on their roles’ models`
+function buttonWords(label: string, picked: Picked | null) {
+  const use = `${label}: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models`
   if (!picked) return { name: `Model: ${label}`, title: use }
   const ran = `Its last turn ran on ${picked.model}${picked.why ? `: ${picked.why}` : '.'}`
   return { name: `Model: ${label}, last picked ${picked.model}`, title: `${use}. ${ran}` }
 }
 
 /** What a turn would use right now - the choice, or the first provider - and the button's words for it. */
-export function nowOf(providers: Provider[], providerId: string | null, modelId: string | null, leadAuto: boolean) {
+export function nowOf(providers: Provider[], providerId: string | null, modelId: string | null) {
   const used = providers.find(p => p.id === providerId) ?? providers[0]
   const usedModel = (providerId && modelId) || runsOn(used)
-  // "Lead: automatic" first: it is what the Lead's model goes by, whatever the rest names. A CLI's own default is said (B-193).
+  // A CLI's own default is said (B-193).
   const cliOwn = used && !usedModel && used.kind !== 'openai_compat' && used.kind !== 'anthropic'
   const rest = used
     ? `${used.name}${usedModel ? ` · ${modelName(usedModel)}` : cliOwn ? '’s own default (unknown model)' : ''}`
     : 'no provider'
-  const label = (leadAuto ? 'Orchestrator: automatic · ' : '') + rest
-  return { used, usedModel, rest, label }
+  return { used, usedModel, rest, label: rest }
 }
 
 /**
@@ -248,12 +224,11 @@ function RoutingField({
   )
 }
 
-/** This conversation's model: the Orchestrator's (unless its role has its own, or automatic); agents run on their roles'. */
+/** This conversation's model: the Orchestrator's (unless its role has its own); agents run on their roles'. */
 export function ModelPicker({
   providers,
   providerId,
   modelId,
-  leadAuto = false,
   leadEffort = null,
   onSave,
   onModels,
@@ -266,11 +241,9 @@ export function ModelPicker({
 }: Props) {
   const [provider, setProvider] = useState(providerId ?? '')
   const [model, setModel] = useState(modelId ?? '')
-  const [auto, setAuto] = useState(leadAuto)
   const [effort, setEffort] = useState(leadEffort)
   // K-31: a pick not saved is not thrown away by a click elsewhere unasked (as Sub-agents, B-75).
-  const changed =
-    provider !== (providerId ?? '') || model.trim() !== (modelId ?? '') || auto !== leadAuto || effort !== leadEffort
+  const changed = provider !== (providerId ?? '') || model.trim() !== (modelId ?? '') || effort !== leadEffort
   const confirm = useConfirm()
   const mayClose = () => {
     // (Esc or a click elsewhere while it asks: back to the panel, as Keep editing.)
@@ -282,9 +255,9 @@ export function ModelPicker({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const { used, usedModel, rest, label } = nowOf(providers, providerId, modelId, leadAuto)
+  const { used, usedModel, rest, label } = nowOf(providers, providerId, modelId)
   const lastPick = usePicked(used?.name, usedModel)
-  const words = buttonWords(label, leadAuto, lastPick)
+  const words = buttonWords(label, lastPick)
   const picked = providers.find(p => p.id === provider) ?? providers[0]
   const pickedModel = typedOr(model, picked)
   const { own, providerId: lookedUpId, model: lookedUpModel } = levelsOf(providers, lead, picked, model)
@@ -300,7 +273,6 @@ export function ModelPicker({
     }
     setProvider(providerId ?? '')
     setModel(modelId ?? '')
-    setAuto(leadAuto)
     setEffort(leadEffort)
     setError(null)
     setOpen(true)
@@ -315,7 +287,6 @@ export function ModelPicker({
         ...(provider
           ? { provider_id: provider, model_id: model.trim() || null }
           : { provider_id: null, model_id: null }),
-        ...(auto !== leadAuto ? { lead_auto: auto } : {}),
         ...(effort !== leadEffort ? { lead_effort: effort } : {}),
       })
       close()
@@ -326,7 +297,7 @@ export function ModelPicker({
     }
   }
 
-  /** The panel: the provider and model for this conversation, the Orchestrator's automatic model and its level. */
+  /** The panel: the provider and model for this conversation, and the Orchestrator's level. */
   const pickForm = () => (
     <form
       ref={panel}
@@ -370,24 +341,8 @@ export function ModelPicker({
           />
         </div>
       )}
-      <RoleModelsLine picked={pickedModel} auto={auto} onRoleModels={onRoleModels} />
+      <RoleModelsLine picked={pickedModel} onRoleModels={onRoleModels} />
       {switching && <div className="muted cmd-approval-note">{SWITCH_COSTS}</div>}
-      <label className="choice" htmlFor="pick-lead-auto">
-        {/* Named as it was, by all of its note: a browser leaves a closed hint out of a name, and would add its button’s name to it. */}
-        <input
-          id="pick-lead-auto"
-          type="checkbox"
-          aria-label={`Orchestrator model: automatic ${AUTO_COSTS} ${AUTO_OVERRIDES} ${AUTO_REST}`}
-          checked={auto}
-          onChange={e => setAuto(e.target.checked)}
-        />
-        <span>
-          Orchestrator model: automatic
-          <span className="choice-note">
-            {AUTO_COSTS} {AUTO_OVERRIDES} <Hint doc={GUIDE.autoModel}>{AUTO_REST}</Hint>
-          </span>
-        </span>
-      </label>
       <div className="field">
         <label htmlFor="pick-lead-effort">Thinking</label>
         <select
@@ -431,7 +386,7 @@ export function ModelPicker({
         onClick={toggle}
       >
         <Cpu size={13} />
-        <ButtonLabel provider={used?.name} model={usedModel} rest={rest} leadAuto={leadAuto} picked={lastPick} />
+        <ButtonLabel provider={used?.name} model={usedModel} rest={rest} picked={lastPick} />
       </button>
       {open && pickForm()}
     </div>

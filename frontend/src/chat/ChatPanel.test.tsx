@@ -660,11 +660,11 @@ const firstProvider = {
 test('before its first chat the box says what a new chat starts with (Settings), as the server will make it', () => {
   useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider] })
   useSettings.setState({
-    settings: { ...appSettings, new_chat_mode: 'auto_edit', new_chat_plan_first: true, new_chat_lead_auto: true },
+    settings: { ...appSettings, new_chat_mode: 'auto_edit', new_chat_plan_first: true },
   })
   render(<ChatPanel />)
   expect(screen.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Model: Orchestrator: automatic · Local · m/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Model: Local · m/ })).toBeInTheDocument()
 })
 
 test('before its first chat, picking Ask where Settings say Full auto - or Plan first off where they say on - is sent', async () => {

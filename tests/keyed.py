@@ -68,7 +68,7 @@ OWN_ONLY = {
     "PATCH": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|projects)/[^/]+"),
     "DELETE": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|allowed-commands)/[^/]+"),
 }
-CHAT_OWN = {"provider_id", "model_id", "lead_auto"}
+CHAT_OWN = {"provider_id", "model_id"}
 OWN = {"Origin": "http://127.0.0.1:8790"}
 # What a test of the refusal sends: no origin at all - not even the page's (`request`).
 NO_ORIGIN = {"Origin": None}

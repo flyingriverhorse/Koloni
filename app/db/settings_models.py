@@ -111,6 +111,7 @@ class AppSettings(Base):
     )
     new_chat_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     new_chat_model_id: Mapped[str | None] = mapped_column(String(200), default=None)
+    # (A new chat's "Orchestrator model: automatic": no longer read or written since 0.1.14.)
     new_chat_lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
     # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each

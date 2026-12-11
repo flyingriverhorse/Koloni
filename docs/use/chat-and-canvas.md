@@ -76,7 +76,7 @@ unread and how many things wait for you.
   +2 · gpt-6.1-sol: Debugger · haiku: Researcher" - grouped by model, three groups shown and **+N more** for the
   rest; where every agent is on the chat's model, "Agents run on this model too." Roles on the chat's model (**As the
   chat**, or on its provider with no model of their own) show the model you are choosing, a role that cannot run
-  there says why, and an Orchestrator on its role's own model, or on **Orchestrator model: automatic**, is
+  there says why, and an Orchestrator on its role's own model is
   said so ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)). While a turn runs, the line says what it does now,
   for how long, the tokens written and the tier or model, with **Stop** and how many messages are queued;
   "waits for your answer" while it asks. In a chat with a folder the line also has **☾ Away**, before the

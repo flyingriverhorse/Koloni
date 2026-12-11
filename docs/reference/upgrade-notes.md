@@ -58,6 +58,13 @@ the turn. A card of that kind still open as you upgrade is closed by the restart
 desktop notification of the day comes any more. Read the day on Usage › **Today** instead. A time you set
 stays in the database, unread; nothing else changes ([Usage](../money/usage.md#the-usage-page)).
 
+**Orchestrator model: automatic is gone.** A chat that had it on - and Settings' **A new chat starts with**
+where it was ticked - now runs its Orchestrator on the chat's picked model (the Orchestrator role's own model
+where it has one; with nothing picked, the Models page's first). No "how hard" request is made per message any
+more. A script that sends `new_chat_lead_auto` to `PATCH /api/settings` is refused (422); `lead_auto` sent
+with a chat is ignored
+([the Orchestrator's model](../models/tiers.md#the-orchestrators-model)).
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it

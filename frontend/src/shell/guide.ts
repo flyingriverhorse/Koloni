@@ -24,7 +24,6 @@ export const GUIDE = {
   copilot: 'models/setup-cli/#github-copilot-cli',
   limits: 'models/limits/',
   tiers: 'models/tiers/#the-tier-lists',
-  autoModel: 'models/tiers/#orchestrator-model-automatic',
   roleModel: 'models/tiers/#a-roles-model',
   editingRole: 'agents/roles/#editing-a-role',
   rolePanel: 'agents/roles/#a-roles-panel',

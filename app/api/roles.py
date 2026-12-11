@@ -44,7 +44,6 @@ from app.llm.providers import (
 )
 from app.memory import knows
 from app.shapes.schemas import (
-    AskedModel,
     ExpertIn,
     HistoryCount,
     HistoryJob,
@@ -68,7 +67,6 @@ from app.teams.roles import BUILTIN_ROLES, shown_name
 from app.teams.team import (
     ONLY_IN_THE_PROJECT,
     ClosedToAgents,
-    asked_how_hard,
     only_in_project,
     would_run,
 )
@@ -474,8 +472,7 @@ async def role_models(
     now in this conversation (without one: in a new one), where that comes from, and the
     providers an agent may pick for it instead - with what stands in the way of either
     now, in the words an agent that asks for it is told. Read off `would_run`, which is
-    what `spawn_agent` acts on. And, where the conversation has its lead's model follow
-    the message, whom the Lead's question would go to (`asked_how_hard`). `levels`: also
+    what `spawn_agent` acts on. `levels`: also
     the levels each model takes and its window (`_levels`), asked once per client and all
     at once."""
     # Off the event loop, as a plain endpoint is; done before the levels are waited for,
@@ -540,9 +537,6 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
             conversation = session.get(Conversation, conversation_id)
             if conversation is None:
                 raise HTTPException(404, "conversation not found")
-        # The role a turn's question is asked for (`AgentRunner._by_how_hard`).
-        auto = conversation is not None and conversation.lead_auto
-        lead = roles.find_role(session, roles.LEAD) if auto else None
         run_on = _run_on(session, request.app.state.providers)
         for role in roles.list_roles(session):
             try:
@@ -554,9 +548,6 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                     would, role, would.provider, would.model_id, None, would.refused
                 )
                 would = replace(would, model_id=model, refused=off, moved=took or would.moved)
-            asks = None
-            if lead is not None and role.id == lead.id:
-                asks = asked_how_hard(session, would, request.app.state.providers)
             client = request.app.state.providers.client(would.provider, would.model_id)
             clients.append(client)
             on = shown_name(would.provider.name)
@@ -595,9 +586,6 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                         for name, one, its in run_on
                         if name not in would.cannot_pick
                     ],
-                    asks_how_hard=AskedModel(provider_name=asks[0].name, model_id=asks[1])
-                    if asks
-                    else None,
                 )
             )
     return told, clients

@@ -10,7 +10,6 @@ const conversation: Conversation = {
   permission_mode: 'ask',
   provider_id: null,
   model_id: null,
-  lead_auto: false,
   plan_first: false,
   after_change: null,
   page_scripts: false,

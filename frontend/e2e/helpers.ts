@@ -68,7 +68,6 @@ const APP = new Set([
   'new_chat_plan_first',
   'new_chat_provider_id',
   'new_chat_model_id',
-  'new_chat_lead_auto',
 ])
 
 /** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to the project's
@@ -153,7 +152,6 @@ const APP_DEFAULTS = {
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
-  new_chat_lead_auto: false,
 }
 
 /**

@@ -289,7 +289,6 @@ from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
 from app.agent.talk_mixin import TURN_ENDING as TURN_ENDING
 from app.agent.talk_mixin import TalkMixin
 from app.agent.test_ask_mixin import TestAskMixin
-from app.agent.tiers_mixin import HOW_HARD as HOW_HARD
 from app.agent.tiers_mixin import TiersMixin
 from app.agent.try_mixin import TryMixin
 from app.agent.words import (

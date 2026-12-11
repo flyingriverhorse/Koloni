@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import type { Agent, ProjectMemory, Provider } from '../api/types'
 import { AgentMemory } from '../memory/AgentMemory'
 import { useAsk } from '../memory/useAsk'
-import { autoModel, autoNothing, autoPicked } from '../shell/modelName'
+import { AUTO_MODEL, autoPicked } from '../shell/modelName'
 import { cached, percentFull, spent } from '../shell/tokens'
 import type { AgentLive, ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
@@ -144,13 +144,11 @@ function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {
   return (
     <>
       {agent.chosen && ` · chosen by ${titleOf(opener?.name ?? '') || 'the agent that opened it'}`}
-      {/* A lead whose model followed the message: nobody chose it, and the reason is a model's guess; a
-          sub-agent the Lead gave a tier: why (B-76). */}
-      {!agent.chosen && agent.chosen_why && ` · ${agent.depth > 0 ? 'why this tier' : autoModel(agent.asked_how_hard)}`}
+      {/* A lead whose model followed the message (before 0.1.14): nobody chose it, and the reason is a model's
+          guess; a sub-agent the Lead gave a tier: why (B-76). */}
+      {!agent.chosen && agent.chosen_why && ` · ${agent.depth > 0 ? 'why this tier' : AUTO_MODEL}`}
       {/* Why, in that agent's own words. */}
       {agent.chosen_why && `: “${agent.chosen_why}”`}
-      {/* Somebody was asked and nothing came of it. */}
-      {!agent.chosen && !agent.chosen_why && agent.asked_how_hard && ` · ${autoNothing(agent.asked_how_hard)}`}
     </>
   )
 }

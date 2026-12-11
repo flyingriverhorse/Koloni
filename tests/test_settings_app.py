@@ -47,7 +47,6 @@ ONE_EACH = {
     # (slice 4: the model's two are tried with a provider, which a test makes: test_new_chat_start)
     "new_chat_mode": "full_auto",
     "new_chat_plan_first": True,
-    "new_chat_lead_auto": True,
 }
 # Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
 SLICE_2 = {
@@ -124,7 +123,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "new_chat_plan_first": False,
         "new_chat_provider_id": None,
         "new_chat_model_id": None,
-        "new_chat_lead_auto": False,
     }
 
 
@@ -229,7 +227,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         {"new_chat_mode": None},
         {"new_chat_mode": "yolo"},
         {"new_chat_plan_first": None},
-        {"new_chat_lead_auto": None},
         {"new_chat_provider_id": "x" * 33},
     ],
 )

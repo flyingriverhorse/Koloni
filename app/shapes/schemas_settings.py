@@ -110,7 +110,6 @@ class AppSettingsOut(Out):
     new_chat_plan_first: bool
     new_chat_provider_id: str | None
     new_chat_model_id: str | None
-    new_chat_lead_auto: bool
 
 
 class AppSettingsPatch(BaseModel):
@@ -186,7 +185,6 @@ class AppSettingsPatch(BaseModel):
     new_chat_provider_id: str | None = Field(default=None, max_length=32)
     # A model name as a chat's (`providers._model`), only with a provider; null: its default.
     new_chat_model_id: str | None = Field(default=None, max_length=200)
-    new_chat_lead_auto: bool | None = None
 
 
 # What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings and their

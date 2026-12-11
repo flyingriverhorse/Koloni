@@ -132,11 +132,11 @@ def test_a_chats_model_is_chosen_only_from_the_apps_own_page(make_client, projec
     client, _ = make_client([])
     cid = chat_at(client, project_dir, "full_auto")
     pid = local(client)["id"]
-    for change in ({"provider_id": pid}, {"model_id": "other"}, {"lead_auto": True}):
+    for change in ({"provider_id": pid}, {"model_id": "other"}):
         refused = client.patch(f"/api/conversations/{cid}", json=change, headers=origin)
         assert refused.status_code == 403, (change, refused.text)
     chat = client.get(f"/api/conversations/{cid}").json()["conversation"]
-    assert (chat["provider_id"], chat["model_id"], chat["lead_auto"]) == (None, None, False)
+    assert (chat["provider_id"], chat["model_id"]) == (None, None)
     # What only narrows, or names, stays anybody's that says nothing of where it is from.
     for change in (
         {"title": "renamed"},
@@ -146,7 +146,7 @@ def test_a_chats_model_is_chosen_only_from_the_apps_own_page(make_client, projec
     ):
         taken = client.patch(f"/api/conversations/{cid}", json=change, headers=NO_ORIGIN)
         assert taken.status_code == 200, (change, taken.text)
-    chosen = {"provider_id": pid, "model_id": "big-model", "lead_auto": True}
+    chosen = {"provider_id": pid, "model_id": "big-model"}
     assert client.patch(f"/api/conversations/{cid}", json=chosen, headers=OWN).status_code == 200
 
 

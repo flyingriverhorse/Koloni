@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
@@ -233,15 +233,14 @@ test('with no provider the picker says so; its title says when the Orchestrator�
       providers={[provider({}), claude]}
       providerId={null}
       modelId={null}
-      leadAuto
       onSave={onSave}
       onFacts={onFacts}
       lead={{ provider_id: 'p2', model_id: 'opus' }}
     />,
   )
-  expect(screen.getByRole('button', { name: 'Model: Orchestrator: automatic · Local' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Model: Local' })).toHaveAttribute(
     'title',
-    "Orchestrator: automatic · Local: this conversation's model - the Orchestrator’s is chosen for each message by how hard it is; agents run on their roles’ models",
+    "Local: this conversation's model - the Orchestrator runs on it; agents run on their roles’ models",
   )
   expect(screen.getByRole('option', { name: 'Default (Local)' })).toBeInTheDocument()
   await waitFor(() => expect(onFacts).toHaveBeenLastCalledWith('p2', 'opus'))
@@ -302,63 +301,13 @@ test('the Lead’s reasoning level is chosen with the model, of the levels its m
   expect(onSave).toHaveBeenLastCalledWith({ provider_id: null, model_id: null, lead_effort: null })
 })
 
-test('the lead’s model can follow the message: the choice says what it costs, and only a change of it is sent', async () => {
+test('the panel has no "Orchestrator model: automatic" (0.1.14): the chat’s model is the Orchestrator’s', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const { rerender } = render(
-    <ModelPicker providers={[provider({}), claude]} providerId={null} modelId={null} onSave={onSave} />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: /Model: Local/ }))
-  const auto = screen.getByLabelText(/Orchestrator model: automatic/)
-  expect(auto).not.toBeChecked()
-  // what it costs, and that the request carries the message
-  // and what it overrides of the Orchestrator role’s own model, which the line above it names - both in sight
-  const note = screen.getByText(
-    /^One more request for each message you send: a fast model of your team guide is sent your message and asked how hard it is\. It overrides the Orchestrator role’s own model and tier\.$/,
-  )
-  // (those stand under the box; the rest of the note is behind ⓘ beside it, closed - and opening it is not ticking the box)
-  const rest = within(note).getByText(/^The Orchestrator then runs/)
-  expect(rest).not.toBeVisible()
-  await userEvent.click(within(note).getByRole('button', { name: 'About this' }))
-  expect(rest).toBeVisible()
-  await userEvent.click(rest)
-  expect(auto).not.toBeChecked()
-  // The box is named as it was - by all of its note, word for word what the page shows - and not by the
-  // button that opens it. It says so in its own label: a browser leaves a closed hint out of a name.
-  expect(auto).toHaveAccessibleName(
-    /^Orchestrator model: automatic One more request .* asked how hard it is\. It overrides the Orchestrator role’s own model and tier\. The Orchestrator then runs .* else the model above\.$/,
-  )
-  // (less the hint's "Learn more →": a link to the guide, no part of the note)
-  const shown = note.closest('label')!.textContent!.replace('Learn more →', '')
-  expect(auto.getAttribute('aria-label')!.replace(/\s+/g, '')).toBe(shown.replace(/\s+/g, ''))
-  expect(rest).toHaveTextContent(/shows the answer as that model’s guess\./)
-  expect(rest).not.toHaveTextContent(/overrides|trigger/)
-  // with nothing to go by the Lead is not put on "the model above": it runs where it otherwise would
-  expect(rest).toHaveTextContent(
-    /the Orchestrator runs where it otherwise would: its role’s model, else its tier, else the model above\.$/,
-  )
-  await userEvent.click(auto)
-  // who is asked - or that nobody can be - is the server's to say: nothing is guessed here
-  expect(screen.queryByText(/nobody is asked/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Use this model' }))
-  expect(onSave).toHaveBeenLastCalledWith({ provider_id: null, model_id: null, lead_auto: true })
-
-  const fast = provider({
-    id: 'p3',
-    name: 'Fast',
-    for_agents: true,
-    models: [{ name: 'quick', tier: 'fast', agents: true }],
-  })
-  rerender(<ModelPicker providers={[provider({}), fast]} providerId={null} modelId={null} leadAuto onSave={onSave} />)
-  // the button says it, so it is seen without opening anything
-  await userEvent.click(screen.getByRole('button', { name: 'Model: Orchestrator: automatic · Local' }))
-  expect(screen.getByLabelText(/Orchestrator model: automatic/)).toBeChecked()
-  // left as it is, it is not sent again
+  render(<ModelPicker providers={[provider({})]} providerId={null} modelId={null} onSave={onSave} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Model: Local' }))
+  expect(screen.queryByLabelText(/Orchestrator model: automatic/)).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Use this model' }))
   expect(onSave).toHaveBeenLastCalledWith({ provider_id: null, model_id: null })
-  await userEvent.click(screen.getByRole('button', { name: 'Model: Orchestrator: automatic · Local' }))
-  await userEvent.click(screen.getByLabelText(/Orchestrator model: automatic/))
-  await userEvent.click(screen.getByRole('button', { name: 'Use this model' }))
-  expect(onSave).toHaveBeenLastCalledWith({ provider_id: null, model_id: null, lead_auto: false })
 })
 
 test('a CLI test result says the command was found, not that the model was reached', async () => {
