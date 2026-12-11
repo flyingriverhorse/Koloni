@@ -404,8 +404,9 @@ function stateTag(task: BacklogTask): [string, string] {
 }
 
 // Done, not "done?": work waiting for Take in is not in the project yet.
+// An agent's done is a record, not a release: what waits for it waits for your Done (backlog.waits_for).
 const waitsFor = (task: BacklogTask, listed: BacklogTask[]) =>
-  listed.filter(one => task.after.includes(one.id) && one.status !== 'done')
+  listed.filter(one => task.after.includes(one.id) && (one.status !== 'done' || one.po?.done))
 // B-349: one at "done?" moves on only by your word, so it says so - Done on its row, or first Take in.
 const reviewWaits = (one: BacklogTask) =>
   one.not_in ? 'waiting for you - Take in' : 'done? - its Done under Waiting for your word'
@@ -740,30 +741,55 @@ const dropsOn = (dragged: BacklogTask | null, task: BacklogTask): dragged is Bac
 /** An agent's done of a task (change_task, 0.1.14) while it stands: who said so, and the evidence it gave. */
 const agentDone = (task: BacklogTask) => (task.status === 'done' ? task.po?.done : null)
 
-/** An agent's done is undone in one click: to do again. Nothing on another task. */
-function Reopen({ task, busy, onReopen }: { task: BacklogTask; busy: boolean; onReopen: () => void }) {
+/** An agent's done, in one click: Done makes it yours (what waits for it may start), Reopen makes it to do again. */
+function AgentDone({
+  task,
+  busy,
+  onStatus,
+}: {
+  task: BacklogTask
+  busy: boolean
+  onStatus: (s: 'done' | 'todo') => void
+}) {
   if (!agentDone(task)) return null
   return (
-    <button
-      type="button"
-      className="btn btn-small"
-      aria-label={`Reopen · ${task.title}`}
-      disabled={busy}
-      onClick={onReopen}
-    >
-      Reopen
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn btn-small"
+        aria-label={`Done · ${task.title}`}
+        disabled={busy}
+        onClick={() => onStatus('done')}
+      >
+        Done
+      </button>
+      <button
+        type="button"
+        className="btn btn-small"
+        aria-label={`Reopen · ${task.title}`}
+        disabled={busy}
+        onClick={() => onStatus('todo')}
+      >
+        Reopen
+      </button>
+    </>
   )
 }
 
+/** The tasks that wait for an agent's done of `task`: they start only on your Done. */
+const heldBy = (task: BacklogTask, listed: BacklogTask[]) =>
+  agentDone(task) ? listed.filter(one => one.after.includes(task.id) && one.status !== 'done') : []
+
 /** A task's second line: how it stands, where its tag does not say that already, the agent that added it, an agent's done
  *  with its evidence, and that a change to it waits. */
-const subLine = (task: BacklogTask, state: ReturnType<typeof runState>, tag: string) => {
+const subLine = (task: BacklogTask, state: ReturnType<typeof runState>, tag: string, listed: BacklogTask[]) => {
   const done = agentDone(task)
+  const held = heldBy(task, listed)
   return [
     state !== tag && state,
     task.po?.added_by && `Added by ${task.po.added_by}`,
     done && `Done by ${done.by}: ${done.evidence}`,
+    held.length > 0 && `${held.map(one => one.title).join(', ')} waits for your Done`,
     task.pending && 'A change to it waits under Waiting for your word',
   ]
     .filter(Boolean)
@@ -782,7 +808,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
   const state = runState(task, listed)
   const [tag, tone] = stateTag(task)
   // Its second line: what the tag does not say already.
-  const sub = subLine(task, state, tag)
+  const sub = subLine(task, state, tag, listed)
   const [deleting, setDeleting] = useState(false)
   // "Keep it" was pressed: the ⋯ it brings back takes the focus.
   const [kept, setKept] = useState(false)
@@ -931,7 +957,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
           </div>
           <span className={`tag${tone}`}>{tag}</span>
           <NotebookButton story={{ title: task.title, notes: task.notes ?? [] }} of="task" />
-          <Reopen task={task} busy={busy} onReopen={() => change({ status: 'todo' })} />
+          <AgentDone task={task} busy={busy} onStatus={status => change({ status })} />
           {task.conversation_id && (
             <button
               type="button"

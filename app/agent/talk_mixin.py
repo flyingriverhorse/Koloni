@@ -79,9 +79,11 @@ Turn = tuple[list[set[str]], dict[str, str | None]]
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 # add_task's and change_task's words scanned for orders (`injection.scan`), and where the warning
 # says they were.
-PROPOSAL_WORDS = ("title", "detail", "criteria", "story")
+PROPOSAL_WORDS = ("title", "detail", "criteria", "story", "evidence")
 WHERE = "a task proposed for the To-do list"
 CHANGED = "a change to a task of the To-do list"
+
+
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
 NO_REPLY = "It does not reply unless it messages you; go on with your own work."
 SENT_WHILE_IT_WORKS = (
@@ -105,6 +107,15 @@ MESSAGE_WENT = {
 
 # A Claude Code's or Codex's door that did not take it: its turn is over, or about to be.
 TURN_ENDING = "{name}'s turn is ending; try again once it has finished"
+
+
+def _named(name: str) -> str:
+    """A sub-agent's name as To-do keeps it beside what it did: KOLONİ's name of it - its role's,
+    which a model may have chosen (create_role) -, on one line and cut; "a sub-agent" where it reads
+    like orders."""
+    name = " ".join(name.split())[:80]
+    return "a sub-agent" if injection.scan(name) else name
+
 
 # What a recipe's runner is told with where its recipe is (else an Orchestrator asks mid-recipe
 # whether to copy the work into the project, then ends its turn). (Seen live: in Manual an
@@ -1292,7 +1303,7 @@ class TalkMixin:
                 self._factory, self.bus, ctx.cid, ctx.run_id, ctx.agent_id, orders, "agent", CHANGED
             )
             raise ToolError(backlog.NOT_CHANGED)
-        by = backlog.ORCHESTRATOR if not ctx.depth else ctx.name or ctx.role
+        by = backlog.ORCHESTRATOR if not ctx.depth else _named(ctx.name or ctx.role)
         with self._factory() as session:
             try:
                 project_id = backlog.project_of(session, ctx.cid)

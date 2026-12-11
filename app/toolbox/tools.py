@@ -890,15 +890,16 @@ BACKLOG_SCHEMAS = {
     "add_task": _fn(
         "add_task",
         "Add a task to the project's To-do list: it is on the list at once, and the user can "
-        "remove it. Add work left over at a turn's end. Tasks that go on together - each building "
-        "on the one before - are one story: name it. Returns its id.",
+        "remove it. At most ten per turn. Add work left over at a turn's end. Tasks that go on "
+        "together - each building on the one before - are one story: name it. Returns its id.",
         {**_TASK_FIELDS, **_TASK_STORY},
         ["title"],
     ),
     "change_task": _fn(
         "change_task",
-        "Change a task of the project's To-do list at once: only the fields you name. Marking it "
-        "done needs evidence. The user sees each change and can undo it.",
+        "Change a task of the project's To-do list at once: only the fields you name; not its "
+        "words while it is queued or at work. Marking it done needs evidence. The user sees "
+        "each change, and can remove the task or reopen it on the To-do page.",
         {
             "task_id": _TASK_ID,
             **_TASK_FIELDS,

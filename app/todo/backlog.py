@@ -278,7 +278,7 @@ def first_message(
         else "proposed by an agent, approved by you"
         if task.created_by == "agent"
         else "written by you"
-    )
+    ) + (", its words changed by an agent since" if po.get("reworded") else "")
     parts = [
         task.title,
         f"(A task of the project's To-do list to work on, {by}; its id: {task.id}.)",
@@ -317,9 +317,14 @@ def set_flow(task: BacklogTask, **fields) -> None:
 
 def waits_for(task: BacklogTask, tasks: list[BacklogTask]) -> list[BacklogTask]:
     """The tasks of `tasks` it waits for that are not done (one deleted waits for nothing).
-    Done, not "done?": work waiting for Take in is not in the project yet."""
+    Done, not "done?": work waiting for Take in is not in the project yet - and the user's done, not
+    an agent's (`po["done"]`, a record nobody checked: the user's Done confirms it)."""
     after = set(task.after)
-    return [one for one in tasks if one.id in after and one.status != "done"]
+    return [
+        one
+        for one in tasks
+        if one.id in after and (one.status != "done" or (one.po or {}).get("done"))
+    ]
 
 
 def wait_for(session: Session, task: BacklogTask, after: list[str]) -> None:
@@ -1244,7 +1249,9 @@ def _logged(task: BacklogTask, did: str, by: str, chat: str | None, **more) -> N
     log (`decisions._todo`): what it did, who, when, in which chat. `po` is replaced whole."""
     po = task.po or {}
     entry = {"did": did, "by": by, "at": now().isoformat(), "in": chat, "title": task.title, **more}
-    task.po = {**po, "log": [*po.get("log", []), entry][-LOGGED:]}
+    log = [*po.get("log", []), entry]
+    # (the first - who added it - and the newest)
+    task.po = {**po, "log": log if len(log) <= LOGGED else [log[0], *log[1 - LOGGED :]]}
 
 
 def add_task(
@@ -1335,10 +1342,25 @@ def _new_status(session: Session, task: BacklogTask, status: object) -> str:
         )
     if task.status == "done" and not (task.po or {}).get("done"):
         raise Refused("the user marked this task done: ask them if it is to be opened again")
-    night = session.get(AwayRun, task.away_run_id) if task.away_run_id else None
-    if night is not None and night.status == "running":
+    if _night_job(session, task):
         raise Refused("this task is a job of the night under way: its state is the night's")
     return str(status)
+
+
+def _night_job(session: Session, task: BacklogTask) -> bool:
+    """Whether `task` is a job of a night under way - waiting for its turn or at work."""
+    night = session.get(AwayRun, task.away_run_id) if task.away_run_id else None
+    return night is not None and night.status == "running"
+
+
+def _words_held(session: Session, task: BacklogTask) -> str | None:
+    """Why a model may not change `task`'s words now: they are what work the user started is
+    given - queued in a chat, at work, or a night's job; None: it may."""
+    if task.place is not None:
+        return "it is queued to run in a chat"
+    if task.status == "doing":
+        return "it is being worked on"
+    return "it is a job of the night under way" if _night_job(session, task) else None
 
 
 def change_task(
@@ -1352,7 +1374,11 @@ def change_task(
     if task.status == "proposed":
         raise Refused("this task is still a proposal waiting for the user's word: wait for it")
     change = _fields(args, title_required=False)
-    po = task.po or {}
+    if set(change) & set(SIZES) and (why := _words_held(session, task)):
+        raise Refused(
+            f"its title, detail and criteria stay as they are: {why}, and work the user started "
+            "is given them. Tell the user what you would change"
+        )
     if "status" in args:
         change["status"] = _new_status(session, task, args["status"])
     evidence = _text(args, "evidence")
@@ -1362,17 +1388,36 @@ def change_task(
         )
     if not change:
         raise Refused("name at least one field to change")
-    for field, value in change.items():
-        setattr(task, field, value)
-    if "status" in change:
-        done = {"evidence": evidence, "by": by} if change["status"] == "done" else None
-        task.po = {key: value for key, value in {**po, "done": done}.items() if value is not None}
-        if change["status"] != "todo" and task.place is not None:
-            unqueue(session, task)
+    was = task.title
+    _apply(session, task, change, {"evidence": evidence, "by": by})
     did = "done" if change.get("status") == "done" else "changed"
-    _logged(task, did, by, chat, fields=list(change), evidence=evidence if did == "done" else None)
+    more = {"evidence": evidence} if did == "done" else {}
+    _logged(task, did, by, chat, fields=list(change), **more, **_was(change, was))
     said = f"changed task {task.id}: {', '.join(change)}"
     return said + ("; it shows your evidence, and the user can reopen it" if did == "done" else "")
+
+
+def _was(change: dict, title: str) -> dict:
+    """A changed title's earlier one, kept with the change (`po["log"]`) to be read back."""
+    return {"was": title} if "title" in change and change["title"] != title else {}
+
+
+def _apply(session: Session, task: BacklogTask, change: dict, done: dict) -> None:
+    """change_task's `change` on `task`: its words marked an agent's (`po["reworded"]`); a status
+    keeps `done` - the evidence and who - while it is done; done or blocked, it leaves its chat's
+    queue; recall finds it as closed by the agent (`earlier.index_task`)."""
+    from app.memory import earlier  # (here: it reaches the To-do through `app.memory`)
+
+    for field, value in change.items():
+        setattr(task, field, value)
+    po = {**(task.po or {}), **({"reworded": True} if set(change) & set(SIZES) else {})}
+    if "status" in change:
+        po["done"] = done if change["status"] == "done" else None
+        if change["status"] != "todo" and task.place is not None:
+            unqueue(session, task)
+    task.po = {key: value for key, value in po.items() if value is not None}
+    if "status" in change:
+        earlier.index_task(session, task, now())
 
 
 def assess_task(session: Session, project_id: str, args: dict) -> str:

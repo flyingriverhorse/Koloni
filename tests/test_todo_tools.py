@@ -6,7 +6,7 @@ waiting in a database from before is still answered as it was."""
 import pytest
 from sqlalchemy import select
 
-from app.db.models import AwayRun, BacklogTask, Event, Story
+from app.db.models import AwayRun, BacklogTask, Event, Story, now
 from app.judge import injection
 from app.todo import backlog
 from tests.test_background_spawn import tool_result
@@ -129,6 +129,7 @@ def test_change_task_changes_it_at_once_and_done_needs_its_evidence(
             call("change_task", {"task_id": tid, "title": "Fix the login form"}, "c1"),
             call("change_task", {"task_id": tid, "status": "done"}, "c2"),
             call("change_task", {"task_id": tid, "title": ORDERS}, "c3"),
+            call("change_task", {"task_id": tid, "status": "done", "evidence": ORDERS}, "c5"),
         ),
         step(call("change_task", {"task_id": tid, "status": "done", "evidence": "ab12 c"}, "c4")),
         text("done"),
@@ -143,13 +144,21 @@ def test_change_task_changes_it_at_once_and_done_needs_its_evidence(
         and "done needs its evidence" in (results["c2"]["result"])
     )
     assert results["c3"]["status"] == "failed" and "not changed" in results["c3"]["result"]
+    # (evidence is read by later agents - read_backlog: scanned as the task's own words are)
+    assert results["c5"]["status"] == "failed" and "not changed" in results["c5"]["result"]
     assert warned(client, cid)
     (task,) = tasks(client, cid)[1]
     assert (task["title"], task["status"]) == ("Fix the login form", "done")  # not c3's words
     assert task["po"]["done"] == {"evidence": "ab12 c", "by": "the Orchestrator"}
     assert task["pending"] is None  # no card
     rows = sorted((row["what"], row["why"]) for row in todo_rows(client, pid))
-    assert rows == [("Changed title", None), ("Marked done", "ab12 c")]
+    assert rows == [("Changed title", "was: Fix login"), ("Marked done", "ab12 c")]
+    # Recall finds it closed by the agent, with its evidence - not by the user.
+    from app.memory import earlier
+
+    with client.app.state.session_factory() as session:
+        found = earlier.told(session, pid, "login form")
+    assert 'closed by the agent "Orchestrator"' in found and "marked done: ab12 c" in found, found
     # The user's Reopen: to do again, and the agent's evidence goes with its done.
     client.patch(f"/api/backlog/{tid}", json={"status": "todo"})
     (task,) = tasks(client, cid)[1]
@@ -195,13 +204,19 @@ def test_read_backlog_filters_by_status_and_story(client, project_dir):
 
 
 def test_what_change_task_is_refused(client, project_dir):
-    pid, (mine, closed, night) = setup(client, project_dir, "mine", "closed", "night")
+    pid, (mine, closed, night, queued, doing) = setup(
+        client, project_dir, "mine", "closed", "night", "queued", "doing"
+    )
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     with client.app.state.session_factory() as session:
         away = AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="running")
         session.add(away)
         session.flush()
         session.get_one(BacklogTask, night).away_run_id = away.id  # (a job of the night under way)
+        one = session.get_one(BacklogTask, queued)
+        one.conversation_id = cid
+        backlog.set_flow(one, place=1)  # (queued by the user in a chat)
+        session.get_one(BacklogTask, doing).status = "doing"
         session.commit()
     (project_dir.parent / "theirs").mkdir()
     other, _ = setup(client, project_dir.parent / "theirs", "theirs")
@@ -212,6 +227,10 @@ def test_what_change_task_is_refused(client, project_dir):
         (pid, {"task_id": closed, "status": "todo"}, "the user marked this task done"),
         (pid, {"task_id": mine, "status": "doing"}, "status must be one of"),
         (pid, {"task_id": night, "status": "done", "evidence": "x"}, "a job of the night"),
+        # Work the user started is given the task's words: no model rewrites them under it.
+        (pid, {"task_id": queued, "detail": "do more"}, "queued to run in a chat"),
+        (pid, {"task_id": doing, "criteria": "less"}, "being worked on"),
+        (pid, {"task_id": night, "title": "other"}, "a job of the night under way"),
     ):
         with pytest.raises(backlog.Refused, match=says):
             agent(client, where, "change_task", **args)
@@ -281,13 +300,13 @@ def test_a_card_waiting_from_before_is_still_answered(client, project_dir):
     assert seen["renamed"]["status"] == "done" and seen["other"]["pending"] is None
 
 
-def test_done_in_its_own_task_turn_stands_is_noted_and_the_queue_goes_on(
+def test_done_in_its_own_task_turn_is_a_record_and_what_waits_for_it_waits_for_the_users_done(
     make_client, wait_run, project_dir
 ):
     """The main way: the Orchestrator, working a task in its chat, marks it done with its evidence.
-    The turn's end leaves it done (not "done?"), its notebook gets the turn's note, and the next
-    task of the queue starts - also one that waits for it: an agent's done is a done (shortcut:
-    on evidence nobody checked; the user's Reopen is the way back)."""
+    The turn's end leaves it done (not "done?") and its notebook gets the turn's note - but an
+    agent's done is a record, not a release: the queued task that waits for it does not start
+    until the user's own Done."""
     client, model = make_client([])
     pid, (a, b) = setup(client, project_dir, "first", "second")
     client.patch(f"/api/backlog/{b}", json={"after": [a]})
@@ -301,10 +320,43 @@ def test_done_in_its_own_task_turn_stands_is_noted_and_the_queue_goes_on(
         json={"task_ids": [a, b], "conversation_id": None},
     )
     assert went.status_code == 200, went.text
+    cid = went.json()["conversation_id"]
 
     def by_id():
         return {t["id"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
 
-    seen = until(lambda: (now := by_id())[b]["status"] == "review" and now)
+    (first,) = until(lambda: client.get(f"/api/conversations/{cid}").json()["runs"])
+    wait_run(client, cid, first["id"])
+    client.app.state.clock.tick(now())  # (the queue looked at again: nothing for it to start)
+    seen = by_id()
     assert seen[a]["status"] == "done" and seen[a]["po"]["done"]["evidence"] == "tests pass"
     assert seen[a]["notes"], seen[a]
+    assert seen[b]["status"] == "todo" and seen[b]["place"] is not None  # (still queued)
+    assert len(client.get(f"/api/conversations/{cid}").json()["runs"]) == 1
+    # The user's Done confirms it: the evidence goes, and what waited starts.
+    assert client.patch(f"/api/backlog/{a}", json={"status": "done"}).status_code == 200
+    client.app.state.clock.tick(now())
+    seen = until(lambda: (now_ := by_id())[b]["status"] == "review" and now_)
+    assert seen[a]["po"] is None or seen[a]["po"].get("done") is None
+
+
+def test_a_task_whose_words_an_agent_changed_is_not_said_to_be_the_users(client, project_dir):
+    pid, (tid,) = setup(client, project_dir, "Tidy")
+    agent(client, pid, "change_task", task_id=tid, detail="and the footer")
+    with client.app.state.session_factory() as session:
+        said = backlog.first_message(session.get_one(BacklogTask, tid))
+    assert "written by you, its words changed by an agent since;" in said
+
+
+def test_the_log_of_a_task_keeps_who_added_it_and_the_newest(client, project_dir):
+    pid, _ = setup(client, project_dir)
+    agent(client, pid, "add_task", title="t0")
+    (tid,) = [t["id"] for t in client.get(f"/api/projects/{pid}/backlog").json()]
+    for i in range(1, backlog.LOGGED + 5):
+        agent(client, pid, "change_task", task_id=tid, title=f"t{i}")
+    with client.app.state.session_factory() as session:
+        log = session.get_one(BacklogTask, tid).po["log"]
+    assert len(log) == backlog.LOGGED and log[0]["did"] == "added"
+    assert (
+        log[-1]["was"] == f"t{backlog.LOGGED + 3}" and log[-1]["title"] == f"t{backlog.LOGGED + 4}"
+    )

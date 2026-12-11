@@ -198,18 +198,22 @@ def index_run(session: Session, run_id: str) -> None:
 
 def index_task(session: Session, task: BacklogTask, at: datetime | None) -> None:
     """A backlog task into the index as the user closed it - its title and detail as they stood
-    then, under the user's name ("done" is only ever the user's; the words may be an agent's the
-    user kept) - or out of it again when it is not done any more, or gone. Whatever was there of it
-    goes first, so an edit re-indexes it once and keeps the moment it was closed; `at` is for a task
-    that has no row yet: now, or None for one closed before there was an index. The caller commits.
+    then, under the user's name (the words may be an agent's the user kept); one an agent marked
+    done, under that agent's name with its evidence - or out of it again when it is not done any
+    more, or gone. Whatever was there of it goes first, so an edit re-indexes it once and keeps the
+    moment it was closed; `at` is for a task that has no row yet: now, or None for one closed
+    before there was an index. The caller commits.
     shortcut: its row goes with its chat when that is deleted
     (`app.api.conversations._delete_for_good`) and comes back at the next start with no date; keep
     the row there if that is ever missed."""
     was = unindex_task(session, task.id)
     if task.status != "done":
         return
+    # An agent's done (change_task, 0.1.14) is the agent's, with its evidence - not the user's.
+    done = (task.po or {}).get("done") or {}
+    marked = f"marked done: {done.get('evidence')}" if done else None
     said = unicodedata.normalize(
-        "NFC", " — ".join(filter(None, [task.title, task.detail]))[:MAX_SAID]
+        "NFC", " — ".join(filter(None, [task.title, task.detail, marked]))[:MAX_SAID]
     )
     session.execute(
         _INSERT,
@@ -219,7 +223,7 @@ def index_task(session: Session, task: BacklogTask, at: datetime | None) -> None
             "project": task.project_id,
             "conversation": task.conversation_id,
             "run": TASK + task.id,
-            "agent": None,
+            "agent": str(done.get("by") or "an agent").removeprefix("the ") if done else None,
             "at": was.at if was else (at.isoformat() if at else None),
         },
     )

@@ -454,9 +454,9 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Read enough of the project to know what is there. Break the goal into tasks small "
         "enough for one conversation each; say for every task, in plain words, what makes "
         "it done (it can be checked), and a priority. What you add or change is on the list at "
-        "once, and the user can remove or undo it; an assessment you write with assess_task is "
-        "your opinion. Mark a task done only with its evidence. You may have a Researcher find "
-        "things out with spawn_agent.",
+        "once, and the user can remove the task or reopen it on To-do; an assessment you write "
+        "with assess_task is your opinion. Mark a task done only with its evidence. You may have "
+        "a Researcher find things out with spawn_agent.",
         (*READ, "spawn_agent", "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
         "plan",
     ),
@@ -467,11 +467,11 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "duplicates, stale and blocked tasks, and checks finished tasks against what makes them "
         "done.",
         "Split a vague task into smaller ones and ask the user what a task leaves open. Flag "
-        "tasks written twice, tasks waiting a long time and tasks blocked by unfinished "
-        "work. When a task's conversation has ended, compare what was done with what makes it "
-        "done and write your view in two or three sentences with "
-        "assess_task. What you add or change is on the list at once, and the user can remove "
-        "or undo it; your assessment is an opinion - mark a task done only with its evidence.",
+        "tasks written twice, tasks waiting a long time and tasks blocked by unfinished work. "
+        "When a task's conversation has ended, compare what was done with what makes it done and "
+        "write your view in two or three sentences with assess_task. What you add or change is on "
+        "the list at once, and the user can remove the task or reopen it on To-do; your "
+        "assessment is an opinion - mark a task done only with its evidence.",
         (*READ, "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
         "plan",
     ),

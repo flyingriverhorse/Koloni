@@ -667,8 +667,8 @@ def _todo(
 
 def _todo_row(task: BacklogTask, i: int, entry: dict, at: datetime) -> Decision:
     """A row of an agent's add or change of a To-do task: "Added to To-do", "Marked done" (its
-    evidence as the row's why) or "Changed title, detail" - its title quoted, by whom where not the
-    Orchestrator itself."""
+    evidence as the row's why) or "Changed title, detail" (a title's earlier one as its why) - its
+    title quoted, by whom where not the Orchestrator itself."""
     did, by = entry.get("did"), entry.get("by") or ""
     what = (
         "Added to To-do"
@@ -684,7 +684,8 @@ def _todo_row(task: BacklogTask, i: int, entry: dict, at: datetime) -> Decision:
         who="orchestrator",
         what=what if by == ORCHESTRATOR else f"{what} (by {by})",
         quote=said(entry.get("title") or task.title),
-        why=said(entry.get("evidence")),
+        # (its evidence; of a changed title, the one before - to read the change back)
+        why=said(entry.get("evidence") or (f"was: {entry['was']}" if entry.get("was") else None)),
         conversation_id=entry.get("in"),
         link=DecisionLink(kind="task", id=task.id),
         undo="none",

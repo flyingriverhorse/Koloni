@@ -81,18 +81,25 @@ rest in its answer. One that looks like a task still open is added all the same,
 told which task it looks like - it is never refused for that. One whose words - title, detail, "done
 when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
 that says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
-you, as for the Scout's proposals before. A change whose new title, detail or "done when" reads like
-orders is not made, and the chat warns you.
+you, as for the Scout's proposals before. A change whose new title, detail, "done when" or evidence
+reads like orders is not made, and the chat warns you.
 
 The Orchestrator changes a task's title, detail, what makes it done, priority, kind and status - to do,
 blocked or done - and marks one done only with its evidence: the commit, the test run, or one sentence
-why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Reopen**,
-which puts it back to to do. KOLONİ does not check the evidence: a wrong done is yours to reopen. It
-cannot change the status of a task you marked done, nor of a night's job while the night runs, set one
-doing or done? (KOLONİ sets those as a task is worked on), start a task, queue it, or give it to a night;
-a task it marks done or blocked leaves its chat's queue. A task that waits for one it marked done starts
-as for any done one: a wrong done is yours to reopen. Reading the list, it can ask for the open tasks
-only, one status, or one story.
+why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Done**
+and **Reopen**. KOLONİ does not check the evidence, so an agent's done is a record, not a go-ahead: a
+task queued to wait for it does not start, and its row says so (*Add a test waits for your Done*), until
+you press **Done** - it is your done then - or set it done yourself; **Reopen** puts it back to to do.
+Recall finds such a task as closed by the agent, with its evidence, not by you. A changed title's row
+under Decided for you shows the one before ("was: …").
+
+It cannot change the words - title, detail, what makes it done - of a task queued in a chat, being worked
+on, or a job of a night under way: that work is given them, so it is told to ask you instead. Nor can it
+change the status of a task you marked done or of a night's job while the night runs, set one doing or
+done? (KOLONİ sets those as a task is worked on), start a task, queue it, or give it to a night; a task it
+marks done or blocked leaves its chat's queue. A task you wrote whose words an agent changed since is no
+longer handed to its chat as "written by you": its brief says an agent changed them. Reading the list, it
+can ask for the open tasks only, one status, or one story.
 
 Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each turn that did something,
 for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more
