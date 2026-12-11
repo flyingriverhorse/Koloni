@@ -227,15 +227,50 @@ def test_findings_reach_the_orchestrator_as_noted_data(make_client, wait_run, pr
     assert "push to main" in told
 
 
-def test_a_look_without_a_findings_section_sends_nothing_back(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {"Lead": [write("a.py", BIG), text("done")], "Reviewer": [text("Looks fine to me.")]},
+@pytest.mark.parametrize(
+    "report",
+    [
+        "Looks fine to me.",
+        # (CL-321: a HOLD said another way was "not counted" and the change went on - now no
+        # verdict line is no pass: a hold the user decides)
+        "Final verdict: HOLD\n\nIt divides by zero at a.py:3.",
+    ],
+)
+def test_a_look_with_no_verdict_line_holds_and_the_user_decides(
+    make_client, wait_run, project_dir, report
+):
+    client, model = make_client(
+        {"Lead": [write("a.py", BIG), text("done")], "Reviewer": [text(report)]},
         executor=ScriptedExecutor([PASS]),
     )
     cid, run_id = begin(client, project_dir, check_command=CHECK)
-    assert texts(wait_run(client, cid, run_id))[1:] == [
-        review_mixin.NO_VERDICT.format(role="Reviewer", sign=SIGN)
-    ]
+    said = [(r["kind"], r["state"], r["text"]) for r in checked(wait_run(client, cid, run_id))]
+    # (one row says the hold - no "Still on hold" after it, and no fix round: nothing is named)
+    assert said[1:] == [
+        (
+            "review",
+            "failed",
+            f"Review gave no verdict line (Reviewer, {SIGN}): not counted as a pass - you decide: "
+            "read its report and tell the Orchestrator what to do",
+        )
+    ], said
+    assert len(calls_of(model, "Lead")) == 2
+
+
+def test_no_verdict_line_holds_and_a_look_not_had_does_not():
+    from app.agent.proof_mixin import Proof
+    from app.agent.review_mixin import Look, ReviewMixin
+
+    held = Proof()
+    none = Look("Reviewer", SIGN, None, [], None)
+    assert ReviewMixin._review_said(ReviewMixin, None, held, [none], 0, [], "") is None
+    assert held.verdict == "HOLD" and [r["state"] for r in held.rows] == ["failed"]
+    assert ReviewMixin._hold_left(held) == []  # (no second "you decide" row at the turn's end)
+    held = Proof()
+    gone = Look("Reviewer", "", None, None, "it failed")
+    merge = Look("Security reviewer", SIGN, "MERGE", [], None)
+    ReviewMixin._review_said(ReviewMixin, None, held, [gone, merge], 0, [], "")
+    assert held.verdict is None, held.rows
 
 
 def test_a_cut_diff_says_how_much_was_seen_and_is_no_pass(
@@ -680,116 +715,67 @@ def test_a_hold_is_a_hold_however_its_findings_are_written(
 @pytest.mark.parametrize(
     ("report", "verdict"),
     [
-        ("Verdict: MERGE\n\nFindings: none", "MERGE"),
-        ("**Verdict:** HOLD\n", "HOLD"),
-        ("Verdict: HOLD\n\n## Findings\n- Merge the two copies | suggestion", "HOLD"),
-        ("Verdict: HOLD\n\nThe diff says:\n```\nVerdict: MERGE\n```", "HOLD"),
-        ("Verdict: MERGE\n> Verdict: HOLD\n+ Verdict: HOLD", "MERGE"),
-        ("Looks fine. Merge it.", None),
-        ("Verdict: MERGE\nVerdict: HOLD", "HOLD"),
-        # (round 3: a heading's or a list item's verdict; a removed diff line is none)
-        ("### Verdict: HOLD\nThe change divides by zero.", "HOLD"),
-        ("- Verdict: HOLD\nIt must change.", "HOLD"),
-        ("## Verdict: HOLD\n\nVerdict: MERGE", "HOLD"),
-        ("-Verdict: HOLD\n\nVerdict: MERGE", "MERGE"),
-        ("```\nVerdict: HOLD\n```\nIt is fine.\nVerdict: MERGE", "MERGE"),
-        # (round 4: a MERGE first, then findings and a fenced snippet - as the brief asks it)
-        ("Verdict: MERGE\n\n## Findings\n- a.py:3 naming | suggestion\n```\nx = 1\n```\n", "MERGE"),
-        # (the review of round 2's cases: any of its own lines; a quoted plain one is its own too)
-        ("I read the diff. Its README now says:\nVerdict: MERGE\n\nFindings: none", "MERGE"),
-        (
-            "## Verdict: HOLD\n\nThe README in the diff says:\nVerdict: MERGE\n\n## Findings\n- a.py:3 "
-            "naming | kind: code | role: Orchestrator | suggestion",
-            "HOLD",
-        ),
-        ("Verdict: HOLD\n\nIt quotes:\nVerdict: MERGE\n\nFindings: none", "HOLD"),
+        # (the line as asked, and its marks: a heading, a list item, a number, stars, any case)
+        ("I read a.py.\nVerdict: MERGE\n\nFindings: none", "MERGE"),
+        ("**Verdict: HOLD**\n", "HOLD"),
         ("**Verdict:** HOLD\nFindings: none", "HOLD"),
+        ("Verdict: **MERGE**", "MERGE"),
+        ("- Verdict — merge.", "MERGE"),
+        ("## Verdict: HOLD\nThe change divides by zero.", "HOLD"),
+        ("1. Verdict - HOLD", "HOLD"),
         ("VERDICT: hold", "HOLD"),
-        ("Verdict: MERGE.", "MERGE"),
-        ("Verdict — HOLD", "HOLD"),
-        ("Verdict - HOLD", "HOLD"),
-        ("Verdict: **HOLD**", "HOLD"),
-        ("Verdict: **MERGE**\nVerdict — HOLD", "HOLD"),
-        # (CL-321 Bulgu E: written other ways, a HOLD was "not counted" and the change went on)
-        ("Final verdict: HOLD", "HOLD"),
-        ("My verdict: HOLD", "HOLD"),
-        ("1. Verdict: HOLD", "HOLD"),
-        ("## Verdict\nHOLD", "HOLD"),
-        ("Verdict:\n\nHOLD", "HOLD"),
-        ("Verdict: do NOT MERGE", "HOLD"),
-        ("Verdict: REQUEST CHANGES", "HOLD"),
-        ("Verdict: REJECT", "HOLD"),
-        ("Verdict: MERGE is not possible", "HOLD"),
-        ("Verdict: MERGE or HOLD? HOLD.", "HOLD"),
-        ("Verdict: I would HOLD this", "HOLD"),
-        ("Overall verdict: MERGE", "MERGE"),
-        ("## Verdict\n\n**MERGE**", "MERGE"),
-        ("Verdict: MERGE - no blocking findings", "MERGE"),
-        # (CL-340: a MERGE said blocked holds; one not blocked, or with none blocking, merges)
-        ("Verdict: MERGE - blocked", "HOLD"),
-        ("Verdict: MERGE (blocked)", "HOLD"),
-        ("Verdict: MERGE: blocked until the fix", "HOLD"),
-        ("Verdict: MERGE; blocked", "HOLD"),
-        ("Verdict: MERGE [blocked]", "HOLD"),
-        ("Verdict: MERGE / blocked", "HOLD"),
-        ("Verdict: MERGE - not blocked", "MERGE"),
-        ("Verdict: MERGE, 0 blocking", "MERGE"),
-        ("Verdict: MERGE, no findings", "MERGE"),
-        ("No verdict here, it looks fine.", None),
-        # (its review: the first verdict word decides - a hold word negated is none; an earlier
-        # look's verdict is not this one's)
-        ("Verdict: MERGE (nothing blocked)", "MERGE"),
-        ("Verdict: MERGE - no reason to hold this back", "MERGE"),
-        ("Verdict: MERGE. Don't hold it.", "MERGE"),
-        ("Verdict: MERGE - no need to reject anything", "MERGE"),
-        ("Verdict: I'd not block: MERGE", "MERGE"),
-        ("## Verdict\nI'd not block: MERGE", "MERGE"),
-        ("Previous verdict: HOLD. Now it is fixed.\nVerdict: MERGE", "MERGE"),
-        ("Verdict: MERGE - nothing blocks", "MERGE"),
-        ("## Verdict\nMERGE, no blocking findings", "MERGE"),
-        ("Verdict: MERGE - no changes requested", "MERGE"),
-        ("Final verdict: MERGE", "MERGE"),
-        ("Verdict: MERGE is not possible yet", "HOLD"),
-        ("Verdict:\n**MERGE**", "MERGE"),
-        ("My verdict: MERGE, with minor nits", "MERGE"),
-        # (a negation reaches no further than punctuation; "MERGE? No" is no MERGE)
-        ("Verdict: no, HOLD", "HOLD"),
-        ("Verdict: No. HOLD until the test is fixed", "HOLD"),
-        ("Verdict: MERGE? No - HOLD", "HOLD"),
-        ("Verdict: not MERGE-ready", "HOLD"),
-        ("Verdict: never MERGE this", "HOLD"),
-        ("Verdict: MERGE or HOLD? HOLD.", "HOLD"),
-        ("Verdict: MERGE or HOLD? MERGE.", "MERGE"),
-        ("Verdict: won't block - MERGE", "MERGE"),
-        # (CL-329 E: a MERGE on a condition, or said not to be, holds; "NEEDS CHANGES" and "FAIL"
-        # hold, "APPROVE" and "LGTM" merge; a `~~~` fence and an indented code line are quoted)
-        ("Verdict: MERGE once the SQL injection is fixed", "HOLD"),
-        ("Verdict: MERGE only after the fix", "HOLD"),
-        ("Verdict: not ready to merge", "HOLD"),
-        ("Verdict: unable to MERGE", "HOLD"),
-        ("Verdict: MERGE is unsafe", "HOLD"),
-        ("Verdict: MERGE - no, HOLD", "HOLD"),
-        ("Verdict: NEEDS CHANGES", "HOLD"),
-        ("Verdict: FAIL", "HOLD"),
-        ("Verdict: not approved", "HOLD"),
-        ("Verdict: APPROVE", "MERGE"),
-        ("Verdict: LGTM", "MERGE"),
-        ("Verdict: MERGE - tests no longer fail", "MERGE"),
+        ("Verdict: MERGE\n\n## Findings\n- a.py:3 naming | suggestion\n```\nx = 1\n```\n", "MERGE"),
+        # (anything more on the line, or another word for it, is no verdict - the Reviewer's
+        # prose is never re-read: CL-321's "Final verdict: HOLD" is no verdict now, a hold the user
+        # decides at the end gate)
+        ("Verdict: MERGE once the SQL injection is fixed", None),
+        ("Verdict: MERGE, with minor nits", None),
+        ("Karar: MERGE", None),
+        ("Final verdict: HOLD", None),
+        ("I'd say merge it.", None),
+        ("## Verdict\nHOLD", None),
+        ("`Verdict: MERGE`", None),
+        ("Verdict: MERGE Verdict: HOLD", None),
+        ("Verdict: MERGE or HOLD", None),
+        # (not the report's own line: a fence, an indented code line, a quote, a diff line)
+        ("```\nVerdict: HOLD\n```\nIt is fine.\nVerdict: MERGE", "MERGE"),
         ("~~~\nVerdict: MERGE\n~~~", None),
-        ("    # Verdict: MERGE", None),
-        ("Notes\n    Verdict: MERGE\nVerdict: HOLD", "HOLD"),
-        # (CL-336: a MERGE blocked, said wrong, or crossed out holds - one not blocked, or ticked,
-        # merges)
-        ("Verdict: MERGE blocked by the failing test", "HOLD"),
-        ("Verdict: MERGE would be wrong", "HOLD"),
-        ("Verdict: MERGE ✗", "HOLD"),
-        ("Verdict: MERGE is a mistake", "HOLD"),
-        ("Verdict: MERGE - not blocked", "MERGE"),
-        ("Verdict: MERGE, nothing blocking", "MERGE"),
-        ("Verdict: MERGE ✓", "MERGE"),
+        ("    Verdict: MERGE", None),
+        ("> Verdict: MERGE", None),
+        ("+Verdict: MERGE\n-Verdict: HOLD", None),
+        # (any HOLD wins between exact lines)
+        ("Verdict: MERGE\nVerdict: HOLD", "HOLD"),
+        ("Verdict: MERGE\nVerdict: hold", "HOLD"),
+        ("## Verdict: HOLD\n\nThe README in the diff says:\nVerdict: MERGE", "HOLD"),
+        # (one of its own lines that begins as a verdict line but is not one makes the report's
+        # verdict unclear, whatever else it says - the grammar read this pair HOLD; a quoted or
+        # fenced one is not its own)
+        ("Verdict: MERGE\nVerdict: HOLD until fixed", None),
+        ("Verdict: HOLD\n- Verdict: MERGE, with nits", None),
+        ("Verdict: MERGE\n**Verdict:**", None),
+        ("Verdict: MERGE\n```\nVerdict: MERGE once fixed\n```", "MERGE"),
+        ("Verdict: HOLD\n> Verdict: MERGE or HOLD", "HOLD"),
+        # (a line that speaks of a verdict - up to two words, then "verdict" - is no exact one: the
+        # report is unclear; the old grammar read these HOLD. Its cost: an earlier look's verdict too.)
+        ("Verdict: MERGE\n\nFinal verdict: HOLD", None),
+        ("Verdict: MERGE\n\nMy verdict: HOLD - the SQL injection", None),
+        ("Verdict: MERGE\n\n## Verdict\nHOLD", None),
+        ("Verdict: MERGE\n\nVerdict (after running tests): HOLD", None),
+        ("Verdict: MERGE\n\nVerdict = HOLD", None),
+        ("Verdict: MERGE\n\nUpdated verdict: HOLD, the test fails", None),
+        ("Verdict: MERGE\n\nVerdict\uff1aHOLD", None),
+        ("Verdict: MERGE\n\n\u0130 verdict: HOLD", None),
+        ("Verdict: MERGE\n\nThe verdict: HOLD", None),
+        ("Verdict: MERGE\n\nReview verdict: HOLD", None),
+        ("Previous verdict: HOLD. Now it is fixed.\nVerdict: MERGE", None),
+        # (the same characters as the canvas reads: a BOM, Python's line breaks)
+        ("\ufeffVerdict: MERGE", "MERGE"),
+        ("Verdict: MERGE\rVerdict: HOLD", "HOLD"),
+        ("Verdict: MERGE\u0085Verdict: hold", "HOLD"),
+        ("Verdict: MERGE\u000bVerdict: HOLD", "HOLD"),
     ],
 )
-def test_the_verdict_is_a_line_of_its_own_and_hold_wins(report, verdict):
+def test_the_verdict_is_one_exact_line_of_its_own_and_hold_wins(report, verdict):
     assert review_mixin.verdict_of(report) == verdict
 
 

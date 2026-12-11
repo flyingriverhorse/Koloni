@@ -551,12 +551,14 @@ class ProofMixin:
     @staticmethod
     def _halt_row(held: "Proof", kinds: bool = False) -> list[Row]:
         """Until it passes, stopped short of a pass: why (no progress, the ceiling, a limit) -
-        unless a hold already said it ("Still on hold after round …"). `kinds`: only a kind's
-        check fails (its code for Fix it)."""
+        unless a hold already said it ("Still on hold after round …", no verdict line:
+        `review_mixin.STANDS`). `kinds`: only a kind's check fails (its code for Fix it)."""
+        from app.agent.review_mixin import STANDS  # (it imports this module's neighbours)
+
         if (
             held.halted is None
             or not any(one["state"] == "failed" for one in held.rows)
-            or any(one["text"].startswith("Still on hold") for one in held.rows)
+            or any(one["text"].startswith(STANDS) for one in held.rows)
         ):
             return []
         return [

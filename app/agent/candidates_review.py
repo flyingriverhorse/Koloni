@@ -124,7 +124,7 @@ ASK = (
     "{instructions} Read the files you need; change nothing. With run_command you may run only a "
     "command that only reads, or the project's approved test command exactly as set. Report "
     "concrete problems with file and line. End with a line `Verdict: MERGE` (it may go on as it "
-    "is) or `Verdict: HOLD` (it must change first), then your findings. "
+    "is) or `Verdict: HOLD` (it must change first), alone on its line, then your findings. "
     + FINDINGS_PROMPT.format(roles=review_mixin.FIXER)
     + " "
     + BEFORE_THE_WORK

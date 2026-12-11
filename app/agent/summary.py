@@ -262,7 +262,7 @@ def _findings(
 # an indented `# comment` (quoted code) are no heading, and close no section.
 HEADING = re.compile(r"#{1,6}(?=[ \t]|$)")
 # A Findings section's heading by another name: "## Findings (1)", "## Review findings" - never
-# an earlier look's ("## Previous findings", as `review_mixin._EARLIER` reads a verdict).
+# an earlier look's ("## Previous findings").
 FINDINGS_NAMED = re.compile(
     r"(?!(?:previous|earlier|last|old|resolved)\b)(?:\w+\s+)?findings\b.*", re.IGNORECASE
 )

@@ -56,10 +56,15 @@ def times(
 
 
 def _not_done(row: dict) -> bool:
-    """Whether a Checked note's row says a check was not done (`NOTHING_CHECKED`)."""
+    """Whether a Checked note's row says a check was not done (`NOTHING_CHECKED`) - or not
+    counted: a look that gave no verdict line (`review_mixin.STANDS`), whose job's checks are red
+    with nothing else to say why."""
+    from app.agent.review_mixin import STANDS  # (here: `app.agent` reaches `app.nights`)
+
     kind, state = row.get("kind"), row.get("state")
     return (
         state == "not_run"
+        or str(row.get("text") or "").startswith(STANDS[1:])
         or kind in NOTHING_CHECKED
         or (kind == "try" and state == "note")
         or (kind == "tests" and row.get("text") == TESTS_OFF)
