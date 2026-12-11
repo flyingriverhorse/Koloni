@@ -198,3 +198,28 @@ function around(a: Rect, b: Rect): Rect {
     height: Math.max(a.y + a.height, b.y + b.height) - y,
   }
 }
+
+/**
+ * Whether a hover of a line may start. A pan the canvas makes itself (a pick, a panel opened) moves its lines under a
+ * still pointer, and the browser says the pointer entered a line that passed under it: that is no hover - lit for a
+ * frame, it would take the place of the pick's lines. Only the pointer's own move, to another place, opens it again.
+ */
+export class HoverGate {
+  private at: { x: number; y: number } | null = null
+  private still: { x: number; y: number } | null = null
+
+  /** The pointer moved, or the browser said so of a still one (the same place). */
+  moved(x: number, y: number) {
+    if (this.still && (x !== this.still.x || y !== this.still.y)) this.still = null
+    this.at = { x, y }
+  }
+
+  /** The canvas pans itself, the pointer where it is (not known: any place). */
+  panned() {
+    this.still = this.at ?? { x: Number.NaN, y: Number.NaN }
+  }
+
+  get open(): boolean {
+    return this.still === null
+  }
+}

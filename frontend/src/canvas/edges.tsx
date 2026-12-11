@@ -93,7 +93,10 @@ function TalkLabel({
 }) {
   const { showTalk, hoverTalk } = useContext(NodeActions)
   const { at, ref } = useChipAt(id, points, { x, y }, (words ? 100 : 44) + (data.colour ? 12 : 0))
-  const mark = (on: boolean) => () => hoverTalk?.(on ? id : null)
+  const mark =
+    (on: boolean, byPointer = false) =>
+    () =>
+      hoverTalk?.(on ? id : null, byPointer)
   return (
     <EdgeLabelRenderer>
       <button
@@ -107,7 +110,7 @@ function TalkLabel({
         }}
         title={[data.who, data.last && `the last: ${data.last}`].filter(Boolean).join(' · ') || undefined}
         aria-label={talkName(data)}
-        onMouseEnter={mark(true)}
+        onMouseEnter={mark(true, true)}
         onMouseLeave={mark(false)}
         onFocus={mark(true)}
         onBlur={mark(false)}

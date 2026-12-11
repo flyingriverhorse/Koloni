@@ -1,5 +1,15 @@
 import { expect, test } from 'vitest'
-import { FIT_MAX_ZOOM, MIN_ZOOM, centredOn, fitNarrowed, fitted, freePart, keepInView, keepWork } from './viewport'
+import {
+  FIT_MAX_ZOOM,
+  HoverGate,
+  MIN_ZOOM,
+  centredOn,
+  fitNarrowed,
+  fitted,
+  freePart,
+  keepInView,
+  keepWork,
+} from './viewport'
 
 /** A turn 1000 wide and 200 high, and its Coder at the right end of it. */
 const turn = { x: 0, y: 0, width: 1000, height: 200 }
@@ -217,4 +227,22 @@ test('two windows in opposite corners: the free part is a large one between them
   expect(Math.min(free.width, free.height)).toBeGreaterThan(300)
   // nothing over the stage: all of it
   expect(freePart({ width: 1384, height: 848 }, [])).toEqual({ x: 0, y: 0, width: 1384, height: 848 })
+})
+
+test('a pan the canvas makes itself starts no hover: only the pointer’s own move to another place does', () => {
+  const gate = new HoverGate()
+  expect(gate.open).toBe(true)
+  gate.moved(10, 20)
+  gate.panned() // (a pick pans the view: a line passes under the still pointer)
+  expect(gate.open).toBe(false)
+  gate.moved(10, 20) // (the browser's word for the pointer over what moved under it: the same place)
+  expect(gate.open).toBe(false)
+  gate.moved(11, 20)
+  expect(gate.open).toBe(true)
+  // (Where the pointer is not known yet, its first move opens it.)
+  const fresh = new HoverGate()
+  fresh.panned()
+  expect(fresh.open).toBe(false)
+  fresh.moved(0, 0)
+  expect(fresh.open).toBe(true)
 })

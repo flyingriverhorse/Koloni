@@ -102,6 +102,7 @@ import {
   centredOn,
   fitNarrowed,
   freePart,
+  HoverGate,
   keepWork,
 } from './viewport'
 import { currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './turns'
@@ -516,6 +517,8 @@ export function CanvasView({
   // A talk line hovered or focused (its 💬, or the line): it and its two cards are marked, as a talk line picked; and where
   // each 💬 sits, none over another (`chipPlaces`).
   const [hover, setHover] = useState<string | null>(null)
+  // (None from a line that a pan of the canvas's own moved under a still pointer: `HoverGate`.)
+  const gate = useMemo(() => new HoverGate(), [])
   const chips = useMemo(() => new ChipBoard(), [])
   const selectedNow = useRef(selectedId)
   useEffect(() => {
@@ -890,13 +893,15 @@ export function CanvasView({
       stopTeam: async teamId => onStopTeam?.(teamId),
       finishTeam: async teamId => onFinishTeam?.(teamId),
       showTalk: line => setTalk({ line, under: selectedNow.current }),
-      hoverTalk: setHover,
+      hoverTalk: (line, byPointer) => {
+        if (!byPointer || line === null || gate.open) setHover(line)
+      },
       chips,
       light: id => setLight({ id, under: selectedNow.current }),
       openMemory: () => onOpenNode?.('memory', ''),
       openTodo: () => onOpenNode?.('backlog', ''),
     }),
-    [onOpenNode, onOpenList, onStopTeam, onFinishTeam, chips],
+    [onOpenNode, onOpenList, onStopTeam, onFinishTeam, chips, gate],
   )
   const selectHere = useCallback(
     (id: string) => {
@@ -1266,6 +1271,7 @@ export function CanvasView({
       <div
         className="canvas-flow"
         ref={container}
+        onPointerMove={event => gate.moved(event.clientX, event.clientY)}
         onKeyDownCapture={event => {
           // Esc puts away the words of a talk line first; in the box of what was said, it and the pick.
           if (event.key === 'Escape' && (talkLine || (event.target as Element).closest('.canvas-said'))) {
@@ -1294,7 +1300,12 @@ export function CanvasView({
                 if (!userMoved.current && !centre.current) requestAnimationFrame(fit)
               }}
               onNodesChange={onNodesChange}
-              onEdgeMouseEnter={(_, edge) => edge.data?.messages && setHover(edge.id)}
+              onEdgeMouseEnter={(_, edge) => {
+                if (edge.data?.messages && gate.open) setHover(edge.id)
+              }}
+              onEdgeMouseMove={(_, edge) => {
+                if (edge.data?.messages && gate.open) setHover(edge.id)
+              }}
               onEdgeMouseLeave={() => setHover(null)}
               onNodeClick={(_, node) => {
                 const source = graph.nodes.find(n => n.id === node.id)
@@ -1321,7 +1332,8 @@ export function CanvasView({
                 onSelect(null)
               }}
               onMoveStart={event => {
-                if (!event) return // the canvas moved itself
+                // The canvas moved itself: no hover from a line it moves under a still pointer.
+                if (!event) return gate.panned()
                 userMoved.current = true
                 sent.current = null
                 setFollow(false)

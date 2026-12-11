@@ -280,19 +280,46 @@ for (const theme of ['light', 'dark'] as const) {
     for (const selector of ['.edge-talk', '.edge-arc', '.team-head']) expect(await low(selector), selector).toEqual([])
 
     // A pick: only Coder 2's lines stay, the rest fade; who said what is shown; the empty canvas brings all back.
+    // (Each frame's lit lines are kept from before the click until the view has stood still a while: the pick pans the
+    // canvas to keep Coder 2 in view, and a line that passes under the still pointer is no hover - none lit alone.)
+    await page.evaluate(() => {
+      const kept = { frames: [] as string[], stop: false }
+      ;(window as unknown as { litFrames: typeof kept }).litFrames = kept
+      const sample = () => {
+        const lit = [...document.querySelectorAll('.react-flow__edge.edge-lit')].map(e => e.getAttribute('data-id'))
+        kept.frames.push(lit.sort().join(' '))
+        if (!kept.stop) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
     await page.locator('.react-flow__node[data-id="agent:wc2"] .node-head').click()
     const said = page.getByRole('region', { name: 'What was said' })
     await expect(said).toContainText('0, and I am adding a test for it.')
     expect(await page.locator('.react-flow__edge.edge-faded').count()).toBeGreaterThan(0)
     // Its findings in, its work on to the second review, and its talk across to Backend's Coder.
-    // (Once the canvas stands still: the pick pans it to keep Coder 2 in view, and on its way the talk line passes
-    // under the still pointer - hovered for a frame or two, it alone is lit.)
     const lit = () =>
       page
         .locator('.react-flow__edge.edge-lit')
         .evaluateAll(all => all.map(edge => edge.getAttribute('data-id')).sort())
+    const picked = ['findings:f2', 'talk:agent:wc2>agent:bc', 'work:agent:wc2>agent:cr2']
     await settled(page) // (the pan over: what follows is read where it stays)
-    await expect.poll(lit).toEqual(['findings:f2', 'talk:agent:wc2>agent:bc', 'work:agent:wc2>agent:cr2'])
+    await expect.poll(lit).toEqual(picked)
+    // (A few frames more, the pointer still where it clicked: a line under it does not light by itself either.)
+    const frames = await page.evaluate(
+      () =>
+        new Promise<string[]>(done => {
+          const kept = (window as unknown as { litFrames: { frames: string[]; stop: boolean } }).litFrames
+          let left = 20
+          const next = () => {
+            if (left-- > 0) return void requestAnimationFrame(next)
+            kept.stop = true
+            done(kept.frames)
+          }
+          requestAnimationFrame(next)
+        }),
+    )
+    expect(frames.length).toBeGreaterThan(20)
+    expect(new Set(frames.filter(one => one !== frames[0] && one !== picked.join(' ')))).toEqual(new Set())
     await expect(page.locator('.react-flow__node-agent.canvas-faded').filter({ hasText: 'Security' })).toHaveCount(1)
     expect(await low('.canvas-said')).toEqual([])
     expect(await clearOfChat(page)).toBe(true)
