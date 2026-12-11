@@ -220,9 +220,10 @@ test('an Evolve stopped after its first round: one line in, its bracket, one lin
   await page.setViewportSize({ width: 1600, height: 1900 })
   const models = await judgeOnFast(request)
   try {
-    await evolve(page, request, 'one')
+    await evolve(page, request, 'JUDGE-NOTHING-MISSING')
     await evolved(page)
-    // (Its turn ends at its first round: KOLONİ's checks say the tests were not run, and its pick.)
+    // (The fake Judge finds nothing missing in both readings, so the first round is the last: one round on the canvas.
+    // The page does not write the sentence of why - it goes to the Lead - so only the stop is asserted.)
     await expect(page.locator('.react-flow__node-checks')).toContainText("KOLONİ's pick", { timeout: 30_000 })
     await expect(page.locator('.react-flow__node-round')).toHaveCount(1)
     await still(page)

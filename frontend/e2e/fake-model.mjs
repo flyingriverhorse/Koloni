@@ -366,7 +366,8 @@ function nextStep(all, tools = [], model = '') {
       JSON.stringify({
         scores: each(letter => (shown[letter].length === most ? 90 : 60)),
         why: each(() => 'It does what was asked.'),
-        misses: each(() => []),
+        // A gap named, so an Evolve runs its rounds; a brief saying JUDGE-NOTHING-MISSING gets "nothing missing" (the stop).
+        misses: each(() => (String(messages[0].content).includes('JUDGE-NOTHING-MISSING') ? [] : ['a gap'])),
       }),
     )
   }
