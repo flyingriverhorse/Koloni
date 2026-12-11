@@ -147,8 +147,17 @@ def test_the_testers_blocking_finding_goes_back_once_and_it_is_not_tried_again(
     ],
 )
 def test_a_tester_with_no_verdict_line_holds_and_sends_nothing_back(
-    fake, preview, make_client, wait_run, project_dir, report
+    fake, preview, make_client, wait_run, project_dir, report, monkeypatch
 ):
+    from app.agent.stronger_mixin import StrongerMixin
+
+    seen, kept = [], StrongerMixin._on_hold
+
+    async def on_hold(self, ctx, held):  # (what the gate's end holds work back by)
+        seen.append(held.verdict)
+        await kept(self, ctx, held)
+
+    monkeypatch.setattr(StrongerMixin, "_on_hold", on_hold)
     client, model = make_client(
         {
             "Lead": [write("src/App.tsx", SCREEN), text("done")],
@@ -167,6 +176,10 @@ def test_a_tester_with_no_verdict_line_holds_and_sends_nothing_back(
         )
     ], rows
     assert not nudged(model)  # (no fix round: nothing is named to fix)
+    # (a hold, as the Reviewer's: it reaches `_on_hold` - the Tester never tries work in a copy,
+    # where it would keep it out - and no second "Still on hold" row says it again)
+    assert seen and seen[-1] == "HOLD", seen
+    assert not [r for r in checked(snap) if r["text"].startswith("Still on hold")], checked(snap)
 
 
 def test_with_no_preview_koloni_starts_the_dev_server_on_a_free_port_and_stops_it_after(

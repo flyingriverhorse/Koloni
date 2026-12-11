@@ -146,7 +146,7 @@ def test_a_look_reads_the_cases_files_first_and_is_scored_on_its_report():
     )
     (row,) = measure.run([case], model, "m")
     assert (row["line"], row["calls"]) == ("MERGE", 2), row
-    assert sorted(model.offered) == ["list_dir", "read_file", "search"]  # (no write, no command)
+    assert sorted(model.offered) == ["list_dir", "read_file", "run_command", "search"]  # (no write)
     assert "def initials(name):" in model.heard[0] and "names.py" in model.heard[1]
 
 
@@ -187,3 +187,18 @@ def test_files_of_rebuilds_each_file_from_the_diff_and_none_for_a_deleted_one():
         }
     )
     assert files == {"x.py": "a\nc\n"}
+
+
+def test_run_command_answers_a_test_command_with_the_cases_rows_and_nothing_else():
+    model = Session(
+        [
+            ("run_command", '{"command": "python -m pytest -q"}'),
+            ("run_command", '{"command": "rm -rf build"}'),
+        ],
+        "Verdict: MERGE\nFindings: none",
+    )
+    (row,) = measure.run(CASES[:1], model, "m")
+    assert row["ran_tests"] == 1 and row["calls"] == 2, row
+    assert model.heard[0] == (True, f"exit code: 0\n{CASES[0]['tests']}")
+    assert model.heard[1] == (False, measure.NOT_HERE)
+    assert "ran the tests: 1 cases" in measure.shown([row])[0]

@@ -20,7 +20,7 @@ from sqlalchemy import literal_column, select
 
 from app.agent.context_mixin import FINDINGS_PROMPT
 from app.agent.ctx import Ctx, _GateRefused
-from app.agent.review_mixin import DECIDE
+from app.agent.review_mixin import NO_VERDICT_TRY
 from app.agent.spawn_mixin import BEFORE_THE_WORK
 from app.agent.summary import _blocking
 from app.checked import proof, proof_try
@@ -59,7 +59,7 @@ TRY_TO_FIX = (
 )
 TRIED = "Tried: Tester ({sign}) on {url} - {verdict}, {found}"
 # No verdict line and no blocking finding: a hold the user decides - nothing named to fix.
-NO_VERDICT = "Try gave no verdict line (Tester, {sign}): " + DECIDE
+NO_VERDICT = NO_VERDICT_TRY
 NO_SECTION = "Try gave no findings section: not counted (Tester, {sign})"
 NOT_TRIED = "Not tried: {why}"
 FINDING = "{mark}: {what}"
@@ -288,6 +288,8 @@ class TryMixin:
                 self.commands.stop(started)
             if slot is not None:
                 slot.release()
+        if look.not_run is None and look.verdict is None:
+            held.verdict = "HOLD"  # (no verdict line: a hold, as the Reviewer's - `_review_said`)
         return self._try_said(look, url)
 
     def _tester_cannot(self: "AgentRunner") -> str | None:

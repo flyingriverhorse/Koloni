@@ -164,18 +164,41 @@ CAPPED = "Still on hold after {most} fix rounds: you decide (Fix it)"
 # a limit).
 HELD_STOPPED = "Still on hold after round {n}: {why} - you decide (Fix it)"
 FINDING = "{mark}: {what}"
-# A line that begins as a verdict line, its stars taken off first (`verdict_of`): "Verdict:",
-# "## Verdict -", "1. Verdict —". (possessive: no run of spaces tried every way)
-VERDICT_START = re.compile(r"[#\s-]*+(?:\d{1,3}[.)])?\s*+verdict\s*+[:—–-]", re.IGNORECASE)
-# ...and a verdict line: "Verdict: MERGE", "## Verdict - HOLD", "1. Verdict — merge.", no more.
-VERDICT = re.compile(VERDICT_START.pattern + r"\s*+(merge|hold)\.?\s*+", re.IGNORECASE)
+
+
+def _anycase(word: str) -> str:
+    """A word in any letter case, ASCII only: as the canvas reads it (`verdictLine.ts`, `/i`)."""
+    return "".join(f"[{one.upper()}{one}]" for one in word)
+
+
+# The marks a verdict line may begin with: `#`, `-`, spaces, a list number. (Spaces and tabs only,
+# ASCII digits, possessive: the canvas reads the same characters; no run is tried every way.)
+_HEAD = r"[# \t-]*+(?:[0-9]{1,3}[.)])?[ \t]*+"
+# A verdict line, its stars taken off first (`verdict_of`): "Verdict: MERGE", "## Verdict - HOLD",
+# "1. Verdict — merge." - no more.
+VERDICT = re.compile(
+    _HEAD
+    + _anycase("verdict")
+    + r"[ \t]*+[:—–-][ \t]*+("
+    + _anycase("merge")
+    + "|"
+    + _anycase("hold")
+    + r")\.?[ \t]*+"
+)
+# A line that speaks of a verdict: up to two words (any letters: "İ verdict"), then "verdict"
+# ("Final verdict: HOLD", "Verdict (after the tests): HOLD", "## Verdict"). Not an exact one, it
+# makes the report unclear. (A word never begins with a mark of `_HEAD`: no run tried twice.)
+VERDICT_START = re.compile(
+    _HEAD + r"(?:[^ \t#-][^ \t]*+[ \t]++){0,2}" + _anycase("verdict") + r"(?![A-Za-z0-9_])"
+)
 # No verdict line and no blocking finding: a hold the user decides - nothing named to fix, so no
 # Fix it of its own (`fixOf` needs a blocking finding): the user tells the Orchestrator.
 DECIDE = "not counted as a pass - you decide: read its report and tell the Orchestrator what to do"
 NO_VERDICT = "Review gave no verdict line ({role}, {sign}): " + DECIDE
+NO_VERDICT_TRY = "Try gave no verdict line (Tester, {sign}): " + DECIDE  # (`TryMixin`)
 NO_LINE = "no verdict line"  # (what a look's record says its report said - `_pass_looked`)
 # A row that says a hold stands and the user decides: no other says it again.
-STANDS = ("Still on hold", NO_VERDICT.partition(" (")[0])
+STANDS = ("Still on hold", NO_VERDICT.partition(" (")[0], NO_VERDICT_TRY.partition(" (")[0])
 # A change a user sees: a screen's file, or a command's option added.
 USER_FACING = re.compile(r"add_argument\(|click\.option\(|\.option\(|process\.argv|argparse")
 DOCS = ("docs", "README.md", "README", "README.rst", "CHANGELOG.md", "CHANGELOG")
@@ -221,12 +244,13 @@ def verdict_of(report: str) -> str | None:
     quote (`>`) nor a diff line (`+`, or `-` with no space after) - which, its stars (`*`) taken off
     and its leading `#`, `-`, a list number and spaces too, is `Verdict` + `:`, `-`, `–` or `—` +
     MERGE or HOLD + at most a full stop, in any letter case (`VERDICT`). Nothing else is one:
-    "Karar: MERGE", "`Verdict: MERGE`" are none. One of its own lines that begins as a verdict
-    line but is not one ("Verdict: MERGE once fixed", "Verdict: MERGE or HOLD") makes the whole
-    report's verdict unclear: None, whatever other lines it has. Else any HOLD wins. None: no
+    "Karar: MERGE", "`Verdict: MERGE`" are none. One of its own lines that speaks of a verdict - up
+    to two words, then "verdict" (`VERDICT_START`: "Verdict: MERGE once fixed", "Final verdict:
+    HOLD", "## Verdict") - and is not one makes the whole report's verdict unclear: None, whatever
+    other lines it has. Else any HOLD wins. None: no
     verdict line."""
     found, fenced = set(), False
-    for line in report.splitlines():
+    for line in report.removeprefix("\ufeff").splitlines():  # (a BOM: as the canvas reads it)
         bare = line.lstrip()
         if fence(bare):
             fenced = not fenced

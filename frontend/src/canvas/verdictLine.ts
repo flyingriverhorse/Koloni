@@ -2,10 +2,14 @@
  * A look's verdict, read as the end gate reads it (`review_mixin.verdict_of`) - one reader, one rule. A verdict line is one of the
  * report's own lines (not in a fenced block, not indented as code, not a `>` quote nor a diff line) which, its stars taken off and its
  * leading `#`, `-`, a list number and spaces too, is `Verdict` + `:`, `-`, `–` or `—` + MERGE or HOLD + at most a full stop, any case.
- * One of its own lines that begins as a verdict line but is not one makes the verdict unclear: null. Else any HOLD wins; null: none.
+ * One of its own lines that speaks of a verdict (up to two words, then "verdict") but is not one makes the verdict unclear: null. Else
+ * any HOLD wins; null: none. The same characters as the gate's: spaces and tabs, ASCII digits, Python's line breaks, a BOM.
  */
-const START = /^[#\s-]*(?:\d{1,3}[.)]\s*)?verdict\s*[:—–-]/i
-const LINE = /^[#\s-]*(?:\d{1,3}[.)]\s*)?verdict\s*[:—–-]\s*(merge|hold)\.?\s*$/i
+// (a word never begins with a leading mark: the marks are never tried again as a word)
+const START = /^[# \t-]*(?:[0-9]{1,3}[.)][ \t]*)?(?:[^ \t#-][^ \t]*[ \t]+){0,2}verdict(?![A-Za-z0-9_])/i
+const LINE = /^[# \t-]*(?:[0-9]{1,3}[.)][ \t]*)?verdict[ \t]*[:—–-][ \t]*(merge|hold)\.?[ \t]*$/i
+/** Where Python's `str.splitlines` breaks a line. */
+const BREAKS = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/
 
 const isFence = (bare: string) =>
   bare.startsWith('~~~') || (bare.startsWith('```') && !bare.replace(/^`+/, '').includes('`'))
@@ -14,7 +18,7 @@ const isFence = (bare: string) =>
 const isOwn = (line: string, bare: string) =>
   !/^( {4}|\t)/.test(line) && !/^[>+]/.test(bare) && !(bare.startsWith('-') && !bare.startsWith('- '))
 
-/** What one of the report's own lines says: "MERGE", "HOLD", "unclear" (it begins as a verdict line but is not one), or null. */
+/** What one of the report's own lines says: "MERGE", "HOLD", "unclear" (it speaks of a verdict but is not one), or null. */
 function lineSays(line: string): string | null {
   const plain = line.replace(/\*/g, '')
   const said = LINE.exec(plain)?.[1]
@@ -25,7 +29,7 @@ function lineSays(line: string): string | null {
 export function verdictLine(report: string): 'MERGE' | 'HOLD' | null {
   const found = new Set<string>()
   let fenced = false
-  for (const line of report.split(/\r?\n/)) {
+  for (const line of report.replace(/^\uFEFF/, '').split(BREAKS)) {
     const bare = line.trimStart()
     if (isFence(bare.trim())) fenced = !fenced
     else if (!fenced && isOwn(line, bare)) {

@@ -755,6 +755,24 @@ def test_a_hold_is_a_hold_however_its_findings_are_written(
         ("Verdict: MERGE\n**Verdict:**", None),
         ("Verdict: MERGE\n```\nVerdict: MERGE once fixed\n```", "MERGE"),
         ("Verdict: HOLD\n> Verdict: MERGE or HOLD", "HOLD"),
+        # (a line that speaks of a verdict - up to two words, then "verdict" - is no exact one: the
+        # report is unclear; the old grammar read these HOLD. Its cost: an earlier look's verdict too.)
+        ("Verdict: MERGE\n\nFinal verdict: HOLD", None),
+        ("Verdict: MERGE\n\nMy verdict: HOLD - the SQL injection", None),
+        ("Verdict: MERGE\n\n## Verdict\nHOLD", None),
+        ("Verdict: MERGE\n\nVerdict (after running tests): HOLD", None),
+        ("Verdict: MERGE\n\nVerdict = HOLD", None),
+        ("Verdict: MERGE\n\nUpdated verdict: HOLD, the test fails", None),
+        ("Verdict: MERGE\n\nVerdict\uff1aHOLD", None),
+        ("Verdict: MERGE\n\n\u0130 verdict: HOLD", None),
+        ("Verdict: MERGE\n\nThe verdict: HOLD", None),
+        ("Verdict: MERGE\n\nReview verdict: HOLD", None),
+        ("Previous verdict: HOLD. Now it is fixed.\nVerdict: MERGE", None),
+        # (the same characters as the canvas reads: a BOM, Python's line breaks)
+        ("\ufeffVerdict: MERGE", "MERGE"),
+        ("Verdict: MERGE\rVerdict: HOLD", "HOLD"),
+        ("Verdict: MERGE\u0085Verdict: hold", "HOLD"),
+        ("Verdict: MERGE\u000bVerdict: HOLD", "HOLD"),
     ],
 )
 def test_the_verdict_is_one_exact_line_of_its_own_and_hold_wins(report, verdict):

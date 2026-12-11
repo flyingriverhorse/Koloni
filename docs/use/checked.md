@@ -695,8 +695,7 @@ own check ran nothing still waits on its Ready for you card, as before - never t
 A Reviewer's hold at the end of the Fix rounds is not handed to a stronger model yet: the user
 decides (Fix it). Work in a copy - a recipe's, before Ready for you - that a look still holds is
 not taken in by itself either, at any level: no Ready for you card, not even at Auto-edit, and
-not at Full auto; the section says "Not taken in: on hold - a look's findings still stand after
-its fix rounds", with **Take in anyway** and **Fix it**. So is work in a copy whose check by kind
+not at Full auto; the section says "Not taken in: on hold - a look of KOLONİ's still holds it: its findings after its fix rounds, or no verdict line", with **Take in anyway** and **Fix it**. So is work in a copy whose check by kind
 of work (a page, a document, a config file, a script) still fails after its fix rounds: "Not taken
 in: KOLONİ's checks of what it wrote still fail after its fix rounds". A later pass of the
 same turn never lets that one go - it may not check the kind again (not judged, not run, out of
@@ -1049,10 +1048,13 @@ also what does not fit in the diff the Reviewer is shown.
   report with blocking findings and no verdict line holds as they say.
 - **No verdict line (or an unclear one) and no blocking finding is no pass**: the section says
   "✗ Review gave no verdict line (Reviewer, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do" (the Tester's: "✗ Try gave no
-  verdict line (Tester, …): …"). Nothing is sent back - nothing is named to fix, so there is no
-  **Fix it** for it - and the turn ends with the change on hold for you: read the report, then tell
-  the Orchestrator what to change, or leave it as it is.
-  Work waiting in a recipe's copy is not taken in by itself ("Not taken in: on hold").
+  verdict line (Tester, …): …"). Nothing is sent back: nothing is named to fix.
+  Where the work is already in the project, it stays there under a red row and red checks, with no
+  **Fix it** of its own: read the report, then tell the Orchestrator what to change, or leave it.
+  Where the work waits in a recipe's copy, it is not taken in by itself: "Not taken in: on hold -
+  …", with **Take in anyway** and **Fix it** (the Tester never tries work in a copy).
+- A job while you're away does not look again: its branch's checks are red, its push waits, and
+  the morning's report says "review gave no verdict line" beside it.
 - **Stop this check** ends a look that runs now too: "Review stopped by you - not checked".
 - No look: a small change, **Tests only**, tests that still fail (they are fixed first - not those
   that were failing before this turn: said, not sent back, they hold no look back), a turn
@@ -1470,7 +1472,7 @@ the Orchestrator's window, whose record holds the runs.
 | – Started over in a fresh copy: `why` | The stronger model said approach-wrong: the copy's changes were dropped and the work began again from the start state. |
 | – Strongest skipped: over its limit | That tier's provider is past its limit of spend: it is not handed the fix. |
 | ✗ Not taken in: 2 tests still fail after rounds by `A` and `B` | The work stays in its copy, with the stronger model's question: **Take in anyway** or **Fix it** with your answer. |
-| ✗ Not taken in: on hold - a look's findings still stand after its fix rounds | Work in a copy (a recipe's) that the Reviewer or Security reviewer still holds stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
+| ✗ Not taken in: on hold - a look of KOLONİ's still holds it: its findings after its fix rounds, or no verdict line | Work in a copy (a recipe's) that the Reviewer or Security reviewer still holds - or whose look gave no verdict line - stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
 | ✗ Not taken in: KOLONİ's checks of what it wrote still fail after its fix rounds | Work in a copy (a recipe's, an Away job's, a branch turn's) whose page, document, config file or script still fails its check by kind of work stays there, at every level: **Take in anyway** or **Fix it** with your answer. |
 | Taken in anyway. | You took the held work in as it was: said under the lines, not as a line of its own. **Fix it** now asks for the fix as for work in the project, where a line still fails; a turn that changes nothing after it says the work still fails. |
 | ✗ Still failing after rounds by `A` and `B`: you decide (Fix it) | The work is in the project already; the stronger models' rounds did not make it pass. |

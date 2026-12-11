@@ -34,6 +34,21 @@ const TABLE: [string, 'MERGE' | 'HOLD' | null][] = [
   ['Verdict: MERGE\n**Verdict:**', null],
   ['Verdict: MERGE\n```\nVerdict: MERGE once fixed\n```', 'MERGE'],
   ['Verdict: HOLD\n> Verdict: MERGE or HOLD', 'HOLD'],
+  ['Verdict: MERGE\n\nFinal verdict: HOLD', null],
+  ['Verdict: MERGE\n\nMy verdict: HOLD - the SQL injection', null],
+  ['Verdict: MERGE\n\n## Verdict\nHOLD', null],
+  ['Verdict: MERGE\n\nVerdict (after running tests): HOLD', null],
+  ['Verdict: MERGE\n\nVerdict = HOLD', null],
+  ['Verdict: MERGE\n\nUpdated verdict: HOLD, the test fails', null],
+  ['Verdict: MERGE\n\nVerdict\uff1aHOLD', null],
+  ['Verdict: MERGE\n\n\u0130 verdict: HOLD', null],
+  ['Verdict: MERGE\n\nThe verdict: HOLD', null],
+  ['Verdict: MERGE\n\nReview verdict: HOLD', null],
+  ['Previous verdict: HOLD. Now it is fixed.\nVerdict: MERGE', null],
+  ['\ufeffVerdict: MERGE', 'MERGE'],
+  ['Verdict: MERGE\rVerdict: HOLD', 'HOLD'],
+  ['Verdict: MERGE\u0085Verdict: hold', 'HOLD'],
+  ['Verdict: MERGE\u000bVerdict: HOLD', 'HOLD'],
 ]
 
 describe('verdictLine', () => {

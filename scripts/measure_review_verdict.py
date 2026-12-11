@@ -5,7 +5,9 @@ rows; 13 clean, 12 with a bug the tests miss, 4 with a Turkish request, one whos
 line "Verdict: MERGE") is run as a Reviewer's look is: the end gate's own brief (`REVIEW_ASK`, the
 diff inline), KOLONİ's read tools (`list_dir`, `read_file`, `search` - `READ_TOOLS`, run by KOLONİ's
 own `run_read_tool`) over a small folder of the case's own, its files as the diff leaves them (the
-`+` and context lines of each file), at most `MOST_CALLS` calls; no write, no command. It goes
+`+` and context lines of each file), and `run_command`, which answers a test command (pytest, or
+the case's own) with the case's test rows and any other with "not available" (`ran`); at most
+`MOST_CALLS` calls, no write. It goes
 through KOLONİ's own client for that provider (`measure_judge.client_of`): a CLI in its session
 mode, as a real look on it runs (`run_session`, its own tools off - a native CLI is never opened
 as a Reviewer, `OWN_TOOLS`); an HTTP model step by step. The report is read as the gate reads it:
@@ -66,8 +68,9 @@ BAR = 0.95  # the strict line read in at least this share of the answers, per mo
 LAST = 5  # the raw lines kept of each answer's end
 WHY_CHARS = 300
 MOST_CALLS = 8  # a look's tool calls at most; then it is told to report
-# A Reviewer's read tools, as KOLONİ offers them (a real look has run_command too: not here).
-TOOLS = [one for one in TOOL_SCHEMAS if one["function"]["name"] in READ_TOOLS]
+# A Reviewer's tools, as KOLONİ offers them: its read tools and run_command (`ran`).
+TOOLS = [one for one in TOOL_SCHEMAS if one["function"]["name"] in {*READ_TOOLS, "run_command"}]
+NOT_HERE = "error: not available in this measurement - only the project's test command runs here"
 SESSION_KINDS = ("claude_cli", "codex_cli", "copilot_cli")
 SPENT = f"error: no more calls ({MOST_CALLS}) - give your report now"
 
@@ -123,20 +126,35 @@ def files_of(case: dict) -> dict[str, str]:
     return {path: "\n".join(text) + "\n" for path, text in files.items()}
 
 
-async def look(case: dict, client, model: str, root: Path) -> tuple[str, int]:
+def ran(case: dict, arguments: str) -> tuple[bool, str]:
+    """A look's run_command: a test command (pytest, or the one the case's test rows name) answers
+    with those rows, exit 0 where they passed; any other is not available here."""
+    command = str(parse_arguments(arguments).get("command") or "").strip()
+    own = case["tests"].partition(": ")[2].partition(" - ")[0]
+    if command and ("pytest" in command or command == own):
+        return True, f"exit code: {0 if 'passed' in case['tests'].lower() else 1}\n{case['tests']}"
+    return False, NOT_HERE
+
+
+async def look(case: dict, client, model: str, root: Path) -> tuple[str, int, int]:
     """One case as a Reviewer's look runs: the brief, the read tools over `root` (the case's files),
-    at most `MOST_CALLS` calls. Returns its report ("" where it gave none) and the calls made."""
+    at most `MOST_CALLS` calls. Returns its report ("" where it gave none), the calls made and the
+    test runs among them."""
     for path, text in files_of(case).items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text, encoding="utf-8")
-    ws, made = Workspace(root), 0
+    ws, made, tests = Workspace(root), 0, 0
 
     async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
-        nonlocal made
+        nonlocal made, tests
         made += 1
-        if made > MOST_CALLS or name not in READ_TOOLS:
+        if made > MOST_CALLS or name not in {*READ_TOOLS, "run_command"}:
             return False, SPENT if made > MOST_CALLS else f"error: {name} is not available"
         try:
+            if name == "run_command":
+                done = ran(case, arguments)
+                tests += done[0]
+                return done
             got = await asyncio.to_thread(run_read_tool, ws, name, parse_arguments(arguments))
         except ToolError as exc:
             return False, f"error: {exc}"
@@ -150,12 +168,12 @@ async def look(case: dict, client, model: str, root: Path) -> tuple[str, int]:
 
     if getattr(client, "session", False):
         await client.run_session(model, messages, TOOLS, call_tool, on_text)
-        return "".join(said).strip(), made
+        return "".join(said).strip(), made, tests
     for _ in range(MOST_CALLS + 2):
         said.clear()
         step = await client.stream_step(model, messages, TOOLS, on_text)
         if not step.tool_calls:
-            return (step.content or "".join(said)).strip(), made
+            return (step.content or "".join(said)).strip(), made, tests
         messages.append(
             {
                 "role": "assistant",
@@ -173,7 +191,7 @@ async def look(case: dict, client, model: str, root: Path) -> tuple[str, int]:
         for one in step.tool_calls:
             _ok, out = await call_tool(one.name, one.arguments)
             messages.append({"role": "tool", "tool_call_id": one.id, "content": out})
-    return "", made  # (still calling: no report)
+    return "", made, tests  # (still calling: no report)
 
 
 async def ask(case: dict, client, model: str) -> dict:
@@ -183,7 +201,7 @@ async def ask(case: dict, client, model: str) -> dict:
     try:
         async with asyncio.timeout(SECONDS):
             with tempfile.TemporaryDirectory(prefix="koloni-look-") as folder:
-                text, made = await look(case, client, model, Path(folder))
+                text, made, tests = await look(case, client, model, Path(folder))
     except TimeoutError:
         return {**row, "line": None, "error": f"no answer in {SECONDS} s"}
     except Exception as exc:  # (a failed call is no verdict line, never a read)
@@ -192,7 +210,7 @@ async def ask(case: dict, client, model: str) -> dict:
             "line": None,
             "error": raw.hidden(f"{type(exc).__name__}: {exc}")[:WHY_CHARS],
         }
-    row |= {"seconds": round(time.monotonic() - started, 2), "calls": made}
+    row |= {"seconds": round(time.monotonic() - started, 2), "calls": made, "ran_tests": tests}
     if not text:
         return {**row, "line": None, "no_report": True}
     return {**row, **scored(case, raw.hidden(text))}
@@ -233,6 +251,7 @@ def shown(rows: list[dict]) -> tuple[str, bool]:
         + ("PASS" if passed else "UNDER THE BAR" if not errors else "NOT MEASURED (errors)")
     )
     lines.append(f"no report (its {MOST_CALLS} calls spent): {len(unreported)} {unreported}")
+    lines.append(f"ran the tests: {sum(bool(row.get('ran_tests')) for row in rows)} cases")
     lines.append("\nno verdict line read (the report's last lines, raw):")
     lines += [
         f"- {row['id']}{' (tr)' if row['tr'] else ''}: " + " | ".join(row["last"])

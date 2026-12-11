@@ -10,6 +10,7 @@ from unittest import mock
 import pytest
 from sqlalchemy import event
 
+from app.agent import review_mixin
 from app.agent.kinds_mixin import NOT_REACHED
 from app.agent.try_mixin import NO_DEV, NOT_TRIED
 from app.checked import proof
@@ -93,6 +94,9 @@ UNCHECKED = [
     row("try", "note", NOT_TRIED.format(why=NO_DEV)),
     row("tests", "note", proof.TESTS_OFF),
     row("not_checked", "note", proof.NOT_CHECKED),
+    # (a look with no verdict line: not counted - the job's checks are red, said why)
+    row("review", "failed", review_mixin.NO_VERDICT.format(role="Reviewer", sign="Local · m")),
+    row("try", "failed", review_mixin.NO_VERDICT_TRY.format(sign="Local · m")),
 ]
 # ...and what was, or says what was found: no row of Not checked.
 CHECKED = [

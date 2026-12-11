@@ -172,8 +172,11 @@ TESTS_FAILING = "its tests still fail after its fix rounds"
 LEFT_ALONE_KEPT = "its tests fail, and you asked that they be left alone"
 # ...and work whose tests pass but fewer of them, or more skipped, after its rounds.
 TESTS_REMOVED = "fewer of its tests run, or more are skipped, after its fix rounds"
-# ...and so is work a look of KOLONİ's still holds after its fix rounds.
-ON_HOLD = "on hold - a look's findings still stand after its fix rounds"
+# ...and so is work a look of KOLONİ's still holds: after its fix rounds, or with no verdict line.
+ON_HOLD = (
+    "on hold - a look of KOLONİ's still holds it: its findings after its fix rounds, or no "
+    "verdict line"
+)
 # ...and work a kind's check of still fails after them (a page, a document, a config).
 KINDS_FAILING = "KOLONİ's checks of what it wrote still fail after its fix rounds"
 # (the holds a later pass lets go once nothing of them stands: `_on_hold`. Never a kind's: a
