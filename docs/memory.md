@@ -199,12 +199,14 @@ now on - a wish for later turns, not a request for this one task ("from now on d
 "write commits in Turkish", "in this repo tests live under tests/unit") - the Orchestrator can keep it.
 It is made only from your own words: the Orchestrator quotes your sentence of that turn, and KOLONİ
 checks the quote is in a sentence of your own prose - never a fenced, `>`-quoted, indented or
-backticked line (what you pasted: an agent's report, a file), an agent's words or a tool's.
+backticked line (what you pasted: an agent's report, a file), an agent's words or a tool's, nor the
+words KOLONİ's page wrote around your answer (**Fix it**: only what you typed counts). KOLONİ cannot
+tell a paragraph you pasted without marking it from one you typed, so it keeps to your short messages.
 
 The Orchestrator judges two things and says them with the quote: whether it is a **standing** wish
-(for later turns) or only for this task, and its **scope** - **this project** (it names this project's
-files, folders, stack or conventions) or **every project** (how you like to work anywhere); when unsure,
-it says this project, the narrower side. KOLONİ does not second-guess that with word lists; it keeps
+(for later turns) or only for this task, and its **scope** - **this project** (it names something of
+this project: a file, a folder, a tool or a convention of it) or **every project** (it names nothing of
+this project); only when truly unsure it says this project, the narrower side. KOLONİ does not second-guess that with word lists; it keeps
 the call on record, shows it, and lets you change it:
 
 - **Only for this task**: nothing is kept. The chat says "Not kept, for this task only: "…"" with
@@ -218,10 +220,14 @@ the call on record, shows it, and lets you change it:
   - **Add them, tell me** (the default): your own sentence - never the model's wording, which could
     turn it around - goes into Your preferences at once, and the chat says so: "Added to your
     preferences: "…"" with **Undo**, which takes exactly that line out again (and never an edit of yours
-    made meanwhile). A sentence that names a push, a pull request or a merge (those are your word each
-    time), or that quotes something, opens with a quotation mark or stands under a heading ("The bot
-    said:"), is not added so: it waits on the card, your own sentence on it - and words you only showed
-    never get **This project**.
+    made meanwhile). Only a short wish typed alone is added so: a message of at most 300 characters,
+    in a chat you are watching. Anything else waits on the card, your own sentence on it: a longer
+    message (it may hold what you pasted), a wish said while you are away from the chat, a sentence that
+    names a push, a pull request or a merge (those are your word each time), a question, a piece of a
+    sentence (after a `;`, or a line that goes on from the line above - "Please don't" over "always run
+    the slow tests."), and words you showed rather than said (a sentence that quotes something, opens
+    with a quotation mark or stands under a heading such as "The bot said:"). Words you showed, a piece
+    of a sentence and a question never get **This project**.
   - **Ask me first**: the same card, with the Orchestrator's wording of the line; **Every project** adds
     it as shown, **Not now** writes nothing.
 
@@ -229,8 +235,17 @@ The card's buttons come in the order the Orchestrator heard it, its pick first. 
 Ready for you show the same suggestion. **This project** takes only your own sentence; a line the
 Orchestrator worded goes only into Your preferences.
 
-Either way it is masked and cut at 300 characters, one that reads like orders to an agent is refused, a
-line you have or that waits already is not kept twice, and at most 3 are kept in a turn. A sub-agent
+**A wish added by itself does not count where KOLONİ decides.** It reaches every agent as a wish about
+how to work, but Full auto's judge, the check of your words and the Orchestrator answering a card for
+you while you are away read only the preferences you confirmed: typed into the box, or kept with a
+click on a card. On the Memory page such a line says "added by itself: not counted where KOLONİ
+decides whether a command may run".
+
+A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
+matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either
+way a line is masked, one that reads like orders to an agent is refused, a
+line you have or that waits already is not kept twice, and at most 3 are kept in a turn; one that would
+not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
 project or every project), what KOLONİ did and your answer. A line of Your preferences never lets Full auto run
 a command without its card - it can only stop one ([Check what I said first](use/permissions.md#check-what-i-said-first)).

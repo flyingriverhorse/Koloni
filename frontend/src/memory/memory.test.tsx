@@ -974,7 +974,7 @@ test('a line kept from your words says where it holds and where it came from; Mo
     id: 'k2',
     text: 'Answers short',
     conversation_id: null,
-    noted_by: { ...own, scope: 'all', did: 'asked', kept_in: 'all' },
+    noted_by: { ...own, scope: 'all', did: 'added', kept_in: 'all' },
   })
   useApp.setState({ loadMemory, conversations: [{ id: 'c-tests', title: 'Test layout' }] as never })
   render(<MemoryPage memory={projectMemory({ from_words: [inRules, worded] })} {...handlers()} />)
@@ -988,6 +988,9 @@ test('a line kept from your words says where it holds and where it came from; Mo
     name: 'Kept from your words for every project',
   })
   expect(preferences).toHaveTextContent('for every project · from a chat')
+  // (added with no click of yours: a wish to agents, not a ground where KOLONİ decides)
+  expect(preferences).toHaveTextContent('added by itself: not counted where KOLONİ decides whether a command may run')
+  expect(rules).not.toHaveTextContent('added by itself')
   // (a line a model worded never moves into this project's rules: Remove only)
   expect(within(preferences).queryByRole('button', { name: 'Move to this project' })).toBeNull()
   await userEvent.click(within(rules).getByRole('button', { name: 'Move to every project' }))

@@ -451,6 +451,10 @@ def test_only_the_users_own_page_writes_what_the_check_goes_by():
     ]
     rules_by_words = r"preference_words\.(?:save_rules|add_to_rules|move|remove|undo|keep_anyway)\("
     assert where(rules_by_words) == ["api/memory.py"]
+    # (by any name: an import of a rules writer, or the folder's file written from elsewhere)
+    writers = r"\b(?:save_rules|add_to_rules|_rules_with|_take_out)\b"
+    assert where(writers) == ["api/memory.py", "memory/preference_words.py", "workspace/koloni.py"]
+    assert where(r"from app\.memory\.preference_words import|import preference_words as") == []
     assert where(r"(?<!class )UserPreferences\(") == ["memory/__init__.py"]
     assert where(r"\bproject\.rules\b[^=\n]*=(?!=)") == ["memory/__init__.py"]
 

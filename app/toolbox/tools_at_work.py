@@ -231,13 +231,14 @@ SUGGEST_PREFERENCE_SCHEMA = _fn(
     "When the user states how they want work done from now on - a standing wish, not a request "
     'for this one task ("from now on don\'t ask me for X", "write commits in Turkish", "never '
     'push without asking") - keep it. Quote their own sentence of this turn, word for word: '
-    "KOLONİ checks it is theirs (their prose, not what they pasted). An instruction about the "
-    "present task alone is no preference: do not call this, or say standing false. A wish that "
-    "names this project's files, folders, stack or conventions is scope project; one about how "
-    "the user likes to work anywhere is scope all; when unsure, project - the narrower side, "
-    "which the user widens with one click. A project one waits on a card for the user's click; "
-    "an all one, as their setting says, is added at once in their own words with Undo, or waits "
-    "on a card. At most 3 a turn.",
+    "KOLONİ checks it is theirs (their own prose, not a fenced, quoted or indented paste). An "
+    "instruction about the present task alone is no preference: do not call this, or say "
+    "standing false. A wish that names something of this project - a file, a folder, a tool or "
+    "a convention of it - is scope project; a wish that names nothing of this project is scope "
+    "all, however it is worded; only when truly unsure, project - the narrower side, which the "
+    "user widens with one click. A project one waits on a card for the user's click; an all one, "
+    "as their setting says, is added at once in their own words with Undo, or waits on a card. "
+    "At most 3 a turn.",
     {
         "line": {
             "type": "string",
@@ -275,6 +276,10 @@ SUGGESTED_INSTEAD = (
 )
 NOT_KEPT_TOLD = (
     "Not kept, for this task only: {line}. The chat says so, and the user can keep it anyway."
+)
+TOO_LONG_SAID = (
+    "their sentence is longer than 300 characters: it is never kept cut - say it in your answer; "
+    "they can write it into their preferences or rules themselves"
 )
 STANDING_SCOPE = (
     "standing: true or false (does it hold for later turns too?); scope: project or all (this "

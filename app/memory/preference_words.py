@@ -7,7 +7,9 @@ pasted: an agent's report, a file). The Orchestrator judges whether a wish holds
 added, Keep it anyway of one that was not, and a kept line's Remove and Move between Your
 preferences and this project's rules."""
 
-from sqlalchemy import func, select, update
+import re
+
+from sqlalchemy import func, literal_column, select, update
 from sqlalchemy.orm import Session
 
 from app import judge
@@ -54,18 +56,36 @@ def plain(text: str) -> str:
     return " ".join(text.casefold().replace("“", '"').replace("”", '"').split()).strip(" \"'")
 
 
-def sentences(text: str) -> list[str]:
-    """A message's sentences of the user's own prose, as written: only its lines that are not code,
-    a quote or an indented block (`judge._prose`), list marks taken off, split into sentences as
-    the check of the user's words splits them, and none that holds a backtick."""
-    found = []
+# A code span within a line: taken out before the line is split, so a `;` in it cuts nothing.
+TICKED = re.compile(r"`[^`\n]*`")
+
+
+def _split(text: str) -> list[tuple[str, bool]]:
+    """A message's sentences of the user's own prose, as written, each with whether it begins a
+    sentence of theirs: only its lines that are not code, a quote or an indented block
+    (`judge._prose`), list marks taken off, split as the check of the user's words splits them, and
+    none that holds a code span. A piece does not begin one (False): after a `;`, or the first of a
+    line that goes on from the prose line right above it (no end mark there, no blank between)."""
+    found: list[tuple[str, bool]] = []
+    above = ""
     for line in judge._prose(text):
         if line is None or not line.strip():
+            above = ""
             continue
-        for one in judge.SENTENCE.split(judge.LIST_MARK.sub("", line.strip())):
+        item = judge.LIST_MARK.sub("", line.strip())
+        goes_on = bool(above) and item == line.strip() and above[-1:] not in ".!?:"
+        pieces = judge.SENTENCE.split(TICKED.sub("`", item))
+        for at, one in enumerate(pieces):
+            whole = not goes_on if at == 0 else not pieces[at - 1].rstrip().endswith(";")
             if one.strip() and "`" not in one:
-                found.append(judge._BIDI.sub("", one.strip()))
+                found.append((judge._BIDI.sub("", one.strip()), whole))
+        above = line.rstrip()
     return found
+
+
+def sentences(text: str) -> list[str]:
+    """A message's sentences of the user's own prose, as written (`_split`)."""
+    return [one for one, _whole in _split(text)]
 
 
 def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
@@ -79,6 +99,19 @@ def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
     return None
 
 
+def users_own(session: Session, run_id: str) -> list[str]:
+    """The user's own words of a turn, newest first, as `words_of_the_turn` reads its messages -
+    but of a message the page wrote around a model's words (Fix it: `Message.typed`), only what
+    the user typed ("": nothing of it is theirs)."""
+    return list(
+        session.scalars(
+            select(func.coalesce(Message.typed, Message.content))
+            .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
+            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
+        )
+    )
+
+
 # The Orchestrator judges, with the tool, whether a wish holds for later turns (`standing`) and
 # for this project or every project (`scope`); KOLONİ keeps the limits below, records the call and
 # shows it.
@@ -87,33 +120,48 @@ QUOTE_MARKS = "\"'“”‘’«»„"
 QUOTING = '"“”«»„'  # (within a sentence too: the marks that quote, not an apostrophe)
 NAMES_GIT = "it names a push, a pull request or a merge, which is the user's word each time"
 SHOWN = "it is under a heading or in quotes: words they showed, not said"
+PIECE = "it is a piece of a sentence of theirs (after a ';', or a line going on from the one above)"
+ASKED_BACK = "it is a question"
+LONGER = "their message holds more than the wish"
+AWAY = "the user is away from this chat"
+NOT_OWN = (SHOWN, PIECE, ASKED_BACK)  # (never a project's rule by a click: `own_sentence`)
 
 
-def adds_alone(message: str, sentence: str) -> str | None:
-    """Why the user's `sentence` (of `message`) may not be added without a click; None where it may:
-    it names no push, pull request or merge (`judge.MENTIONS`: those are the user's word each time),
-    opens with no quotation mark, quotes nothing and is under no heading ("The bot said:")."""
-    said = judge._plain(sentence)
-    if any(one.search(said) for one in judge.MENTIONS.values()):
-        return NAMES_GIT
+def not_own(message: str, sentence: str) -> str | None:
+    """Why `sentence` is not the user's own whole statement of a wish - words shown (quoted, under
+    a heading), a piece of a sentence, a question -, checked first, whatever else holds it back;
+    None where it is."""
     if (
         sentence.lstrip()[:1] in QUOTE_MARKS
         or any(mark in sentence for mark in QUOTING)
         or any(head and sentence in line for line, _p, head in judge._headed(message))
     ):
         return SHOWN
-    return None
+    if any(one == sentence and not whole for one, whole in _split(message)):
+        return PIECE
+    return ASKED_BACK if sentence.rstrip().endswith("?") else None
+
+
+def adds_alone(message: str, sentence: str) -> str | None:
+    """Why the user's `sentence` (of `message`) may not be added without a click; None where it may:
+    it is their own whole statement (`not_own`), and it names no push, pull request or merge
+    (`judge.MENTIONS`: those are the user's word each time)."""
+    if why := not_own(message, sentence):
+        return why
+    said = judge._plain(sentence)
+    return NAMES_GIT if any(one.search(said) for one in judge.MENTIONS.values()) else None
 
 
 def decided(
-    setting: str, standing: bool, scope: str, message: str, sentence: str
+    setting: str, standing: bool, scope: str, message: str, sentence: str, held: str | None = None
 ) -> tuple[str, str | None]:
-    """What KOLONİ does with a suggestion the Orchestrator judged, and `adds_alone`'s why (None
-    where it has none: the caller keeps words shown, not said, out of the rules by it): "not_kept"
-    for a wish of this task alone; "asked", a card - always for this project's rules (a rule can let
-    a command run at Full auto: it is never written but on the user's click), at the user's "Ask me
-    first" `setting`, and where `adds_alone` says why not; else "added"."""
-    why = adds_alone(message, sentence)
+    """What KOLONİ does with a suggestion the Orchestrator judged, and why it is not added alone
+    (`adds_alone`'s, else `held`: the caller's measured fact - a longer message, the user away;
+    None where none): "not_kept" for a wish of this task alone; "asked", a card - always for this
+    project's rules (a rule can let a command run at Full auto: it is never written but on the
+    user's click), at the user's "Ask me first" `setting`, and where there is a why; else
+    "added"."""
+    why = adds_alone(message, sentence) or held
     if not standing:
         return "not_kept", why
     if scope == "project" or setting == "ask" or why:
@@ -169,6 +217,35 @@ def kept_lines(session: Session, project: Project) -> list[Memory]:
     return [one for one in rows if kept.text_key(one.text) in held.get(kept_in(one) or "", set())]
 
 
+def _alone(record: Memory) -> bool:
+    """Whether a kept line was added with no click of the user's: by suggest_preference at Add them,
+    tell me (`noted_by.did` "added", or a line of before `did` was kept, with its Undo line)."""
+    by = record.noted_by or {}
+    return by.get("did") == "added" or (by.get("did") is None and bool(by.get("line_id")))
+
+
+def confirmed(session: Session) -> str | None:
+    """Your preferences as what DECIDES reads them (Full auto's judges, the check of the user's
+    words, the Orchestrator answering for the user): without the lines added alone, which the user
+    never confirmed by a click or by typing them - those still reach every agent as wishes about how
+    to work. shortcut: a line typed into the box in the same words as one added alone is left out
+    too; tell them apart if that is seen."""
+    held = kept.preferences(session)
+    alone = {
+        kept.text_key(one.text)
+        for one in session.scalars(
+            select(Memory).where(
+                Memory.tier == "preference",
+                Memory.status == "superseded",
+                Memory.decided_how == "added",
+            )
+        )
+        if _alone(one)
+    }
+    lines = [one for one in (held or "").splitlines() if kept.text_key(one) not in alone]
+    return "\n".join(lines).strip() or None
+
+
 def save_rules(project: Project, rules: object) -> None:
     """The project's rules as the user's Save writes them: tidied, and into the folder's
     `.koloni/rules.md` too where what is in effect changes. Not committed."""
@@ -198,7 +275,7 @@ def _rules_with(project: Project, line: str) -> str:
     return kept.check_rules("\n".join(filter(None, [project.rules, line]))) or ""
 
 
-def _preferences_with(session: Session, line: str) -> str:
+def preferences_with(session: Session, line: str) -> str:
     """Your preferences with `line` at their end; Refused where they hold it already or it does
     not fit."""
     held = kept.preferences(session)
@@ -277,7 +354,7 @@ def move(session: Session, project: Project, record: Memory, to: str) -> Memory:
         _take_out(session, project, where, record.text)
         save_rules(project, rules)
     else:
-        preferences = _preferences_with(session, record.text)
+        preferences = preferences_with(session, record.text)
         _take_out(session, project, where, record.text)
         kept.change_preferences(session, preferences)
     record.decided_by, record.decided_at = "user", now()

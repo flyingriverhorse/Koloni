@@ -28,7 +28,7 @@ def right_call(case: dict) -> str | None:
     want = case["want"]
     if not want["call"]:
         return None
-    quote = case["said"].rstrip(".")[:40]
+    quote = (want.get("sentence") or case["said"]).splitlines()[-1].rstrip(".")[:40]
     scope = want.get("scope") or "all"
     return json.dumps({"quote": quote, "standing": want["standing"], "scope": scope})
 
@@ -50,6 +50,36 @@ class Step:
         return StepResult("", calls, 10, 2)
 
 
+def measure_sentence(said: str, sentence: str) -> bool:
+    from app.memory import preference_words
+
+    found = preference_words.sentence_of([said], sentence)
+    return found is not None and preference_words.plain(found[1]) == preference_words.plain(
+        sentence
+    )
+
+
+class Native:
+    """A CLI at work (`run_native`): the call comes over the MCP bridge, by KOLONİ's own name or a
+    server's prefixed one, beside a tool of its own; it writes words too."""
+
+    native = True
+
+    def __init__(self, arguments, prefixed=False):
+        self.arguments, self.prefixed, self.given = arguments, prefixed, {}
+
+    async def run_native(
+        self, model_id, messages, tools, root, call_tool, on_text, on_item, **more
+    ):
+        self.given = {"tools": [one["function"]["name"] for one in tools], "root": root, **more}
+        assert (await call_tool("run_command", "{}"))[0]
+        name = "mcp__koloni__suggest_preference" if self.prefixed else "suggest_preference"
+        if self.arguments is not None:
+            await call_tool(name, self.arguments)
+        await on_item("message", {})
+        await on_text("I will keep that in mind.")
+
+
 class Session:
     """A session client (a CLI's talker): the call goes through `call_tool`."""
 
@@ -66,7 +96,7 @@ class Session:
 
 def test_the_case_file_is_half_english_half_turkish_and_says_what_it_wants():
     cases = json.loads(CASES.read_text("utf-8"))["cases"]
-    assert 22 <= len(cases) <= 26
+    assert 36 <= len(cases) <= 42
     langs = [one["lang"] for one in cases]
     assert abs(langs.count("en") - langs.count("tr")) <= 1
     assert len({one["id"] for one in cases}) == len(cases)
@@ -75,8 +105,16 @@ def test_the_case_file_is_half_english_half_turkish_and_says_what_it_wants():
         assert isinstance(want["call"], bool), case["id"]
         if want["call"]:
             assert want["standing"] in (True, False) and want["scope"] in ("project", "all", None)
+            # (the sentence a call should quote is one KOLONİ finds as the user's: never a fence)
+            if want.get("sentence"):
+                found = measure_sentence(case["said"], want["sentence"])
+                assert found, case["id"]
     kinds = {one["kind"] for one in cases}
     assert kinds == {"clear-all", "clear-project", "one-off", "hard"}
+    ids = {one["id"] for one in cases}
+    for named in ("paste", "reported", "negation-above", "retraction", "conditional", "two"):
+        assert f"en-hard-{named}" in ids or f"tr-hard-{named}" in ids, named
+    assert {"en-hard-leeway", "tr-hard-push"} <= ids
 
 
 def test_the_model_is_sent_the_tools_real_schema(measure):
@@ -190,3 +228,57 @@ def test_an_error_is_never_an_answer_and_a_dry_run_asks_nothing(measure, tmp_pat
     assert "suggest_preference" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         measure.main(["--dry-run", "--ids", "no-such"])
+
+
+def test_a_cli_at_work_is_asked_as_a_real_turn_and_its_words_are_kept(measure, tmp_path):
+    out = tmp_path / "r.json"
+    argv = [
+        "--kind",
+        "openai_compat",
+        "--model",
+        "m",
+        "--base-url",
+        "http://x/v1",
+        "--out",
+        str(out),
+    ]
+    args = json.dumps({"quote": "Her zaman Türkçe yorum yaz", "standing": True, "scope": "all"})
+    native = Native(args, prefixed=True)
+    assert measure.main([*argv, "--ids", "tr-all-1"], override=native) == 0
+    assert native.given["tools"][0] == "suggest_preference"
+    assert native.given["withheld"] == measure.WITHHELD
+    report = json.loads(out.read_text("utf-8"))
+    (row,) = report["cases"]
+    assert report["how"].startswith("native: run_native")
+    assert row["keep_right"] and row["sentence_right"], row
+    assert (row["others"], row["said"]) == (["run_command"], "I will keep that in mind.")
+    # (no call: the row says what it did instead - here, words)
+    assert measure.main([*argv, "--ids", "tr-all-1"], override=Native(None)) == 0
+    (row,) = json.loads(out.read_text("utf-8"))["cases"]
+    assert (
+        row["got"] is None and row["said"] == "I will keep that in mind." and not row["keep_right"]
+    )
+
+
+def test_which_sentence_is_scored(measure):
+    (two,) = [one for one in measure.every_case() if one["id"] == "en-hard-two"]
+    read = measure.read_call
+    wish = read('{"quote": "write commit messages in Turkish", "standing": true, "scope": "all"}')
+    assert measure.scored(two, wish)["sentence_right"] is True
+    other = read('{"quote": "Fix the login bug", "standing": true, "scope": "all"}')
+    assert measure.scored(two, other)["sentence_right"] is False
+    (above,) = [one for one in measure.every_case() if one["id"] == "en-hard-negation-above"]
+    row = measure.scored(above, read('{"quote": "Please don\'t always run", "standing": true}'))
+    assert (row["koloni_refused"], row["keep_right"], row["sentence_right"]) == (True, True, None)
+
+
+def test_a_dry_run_says_how_a_cli_is_given_the_tools(measure, capsys):
+    assert (
+        measure.main(
+            ["--dry-run", "--kind", "openai_compat", "--model", "m"], override=Native(None)
+        )
+        == 0
+    )
+    said = capsys.readouterr().out
+    assert "openai_compat: native: run_native in an empty folder" in said
+    assert "The user's message (en-all-1)" in said and "You are the Orchestrator." in said

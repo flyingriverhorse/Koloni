@@ -24,7 +24,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 
 from app import git, judge
-from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
@@ -33,6 +32,7 @@ from app.judge import risk_judge
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
+from app.memory import preference_words
 from app.nights import away
 from app.shell import cards
 from app.shell.commands import _reasons, harm_class, with_cwd
@@ -453,7 +453,10 @@ class JudgeMixin:
         ).all()
         shown = [raw.hidden(content) for content, _status in found]
         said = judge.said(
-            raw.hidden(kept.preferences(session) or ""), raw.hidden(rules or ""), shown
+            # (no line added alone: what decides reads only those the user confirmed)
+            raw.hidden(preference_words.confirmed(session) or ""),
+            raw.hidden(rules or ""),
+            shown,
         )
         # (`judge.said` keeps the ones with words in their order, the last perhaps cut: each kept
         # one is the turn's of its place among those)

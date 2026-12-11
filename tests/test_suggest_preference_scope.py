@@ -147,7 +147,9 @@ def test_while_the_user_is_away_a_project_wish_is_parked_as_its_card(
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": PROJECT}).json()
     snap = wait_run(client, cid, run["run"]["id"])
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert tool_result(model.calls_of["Lead"][1], "p1").startswith("Suggested: ")
+    assert tool_result(model.calls_of["Lead"][1], "p1").startswith(
+        "Not added at once - " + preference_words.AWAY
+    )
     read = memory(client, pid)
     assert (read["rules_saved"], read["preferences"]) == (None, None)
     assert [one["text"] for one in read["suggestions"]] == [PROJECT]

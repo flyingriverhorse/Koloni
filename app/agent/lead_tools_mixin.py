@@ -17,7 +17,6 @@ from app import memory as kept
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
-from app.agent.judge_mixin import words_of_the_turn
 from app.agent.proof_mixin import Proof
 from app.agent.together_mixin import TogetherMixin
 from app.checked import ci_checks
@@ -28,6 +27,7 @@ from app.llm import model_native
 from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once
 from app.memory import preference_words
+from app.nights import away
 from app.shapes.serialize import message_out
 from app.teams.roles import LEAD, find_role
 from app.teams.team import quoted, would_run
@@ -54,6 +54,7 @@ from app.toolbox.tools_at_work import (
     SUGGESTED_FULL,
     SUGGESTED_INSTEAD,
     SUGGESTED_MOST,
+    TOO_LONG_SAID,
     TRY_TOGETHER_SCHEMA,
     UPDATE_PLAN_SCHEMA,
     WAIT_FOR_CI_SCHEMA,
@@ -415,9 +416,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         """The suggest_preference tool: a line for the user's preferences or this project's rules
         from their own words. `quote` must be in a sentence of their own prose of this turn
         (`preference_words.sentence_of`: not a fenced, `>`-quoted, indented or backticked line -
-        what they pasted), in their messages as `words_of_the_turn` reads them, in a turn they
-        started from KOLONİ's page. The Orchestrator judges `standing` and `scope`; what KOLONİ
-        does then is `preference_words.decided`'s:
+        what they pasted), in what they typed of their messages (`preference_words.users_own`), in
+        a turn they started from KOLONİ's page. The Orchestrator judges `standing` and `scope`;
+        what KOLONİ does then is `preference_words.decided`'s:
         - not standing: nothing kept - the record and KOLONİ's line in the chat say "not kept,
           for this task only", with Keep it anyway on the page;
         - scope "project": their sentence waits on a card (This project / Every project / Not
@@ -442,14 +443,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             if project is None or not session.get_one(Run, ctx.run_id).by_user:
                 raise ToolError(NOT_THEIRS)
-            found = preference_words.sentence_of(words_of_the_turn(session, ctx.run_id), quote)
-            if found is None:
-                raise ToolError(NOT_SAID)
-            message, sentence = found
-            setting = preference_words.mode(session)
-            did, instead = preference_words.decided(setting, standing, scope, message, sentence)
-            # (the model's wording only on an "all" card at Ask me first: else their own sentence)
-            worded = setting == "ask" and scope == "all" and did == "asked"
+            sentence, did, instead, worded = _heard(session, ctx, quote, standing, scope)
             line = args.get("line") if worded else sentence
             if not isinstance(line, str) or not line.strip():
                 raise ToolError("missing required argument: line")
@@ -474,6 +468,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 **{"standing": standing, "scope": scope, "did": did},
             }
             try:
+                if did == "added":  # (one that does not fit leaves no record behind)
+                    preference_words.preferences_with(session, said)
                 record = kept.suggest_preference(
                     session,
                     project.id,
@@ -486,7 +482,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
                 record.origin, record.agent_id = "agent", ctx.agent_id
                 # Their sentence, as the line is kept where it is the line (`own_sentence`); words
                 # they showed, not said, kept apart: never a project's rule by a click.
-                own = "shown" if instead == preference_words.SHOWN else "sentence"
+                own = "shown" if instead in preference_words.NOT_OWN else "sentence"
                 record.noted_by = {
                     **noted_by,
                     own: preference_words.kept_line(sentence) if worded else record.text,
@@ -504,6 +500,34 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             return SUGGESTED_INSTEAD.format(why=instead, line=quoted(said))
         answer = {"added": ADDED_TOLD, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
         return answer.format(line=quoted(said))
+
+
+def _heard(
+    session, ctx: Ctx, quote: str, standing: bool, scope: str
+) -> tuple[str, str, str | None, bool]:
+    """What `_suggest_preference` keeps of `quote`: the user's own sentence that holds it - of what
+    they typed (`preference_words.users_own`: never a model's words the page wrote around it) -,
+    what KOLONİ does (`preference_words.decided`) and why not alone, and whether the line is the
+    model's wording (an "all" card at Ask me first). Added alone only where the message is the
+    wish (at most `LINE_MOST` characters, a measured fact) and the user watches the chat.
+    ToolError where the quote is not theirs, or their sentence is too long to keep whole."""
+    found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), quote)
+    if found is None:
+        raise ToolError(NOT_SAID)
+    message, sentence = found
+    setting = preference_words.mode(session)
+    held = (
+        preference_words.LONGER
+        if len(message.strip()) > preference_words.LINE_MOST
+        else preference_words.AWAY
+        if away.gone_from(session, ctx.cid) is not None
+        else None
+    )
+    did, why = preference_words.decided(setting, standing, scope, message, sentence, held)
+    worded = setting == "ask" and scope == "all" and did == "asked"
+    if not worded and len(sentence) > preference_words.LINE_MOST:
+        raise ToolError(TOO_LONG_SAID)
+    return sentence, did, why, worded
 
 
 def _preference_told(session, ctx: Ctx, record: Memory, did: str, said: str) -> Message | None:

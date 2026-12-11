@@ -6,6 +6,8 @@ import { RecordCard } from './RecordCard'
 import { useAsk } from './useAsk'
 
 const KEPT: Record<Scope, string> = { all: 'every project', project: 'this project' }
+// A line added with no click of yours: a wish to agents, never a ground where KOLONİ decides (`preference_words.confirmed`).
+const ALONE = ' · added by itself: not counted where KOLONİ decides whether a command may run'
 
 /**
  * The lines of `where` that came from a suggestion of the Orchestrator's or the summariser's (the owner, 11 Dec 2026):
@@ -38,7 +40,7 @@ function KeptLine({ record, where }: { record: MemoryRecord; where: Scope }) {
       record={record}
       error={error}
       id={rowId(record.id)}
-      note={`for ${KEPT[where]} · from ${chat ? `the chat “${chat}”` : 'a chat'}`}
+      note={`for ${KEPT[where]} · from ${chat ? `the chat “${chat}”` : 'a chat'}${record.noted_by?.did === 'added' ? ALONE : ''}`}
       actions={
         <div className="memory-actions">
           {(to === 'all' || ownSentence(record)) && (
