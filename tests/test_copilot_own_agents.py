@@ -877,13 +877,15 @@ def test_at_full_auto_a_sub_agents_git_line_is_judged_where_its_folder_is_not_kn
     runner, judged = client.app.state.runner, []
 
     async def judging(ctx, command, cwd, root, known, takes=False, lock=None, spends=True):
-        judged.append((command, cwd, known))
+        judged.append((command, cwd, known, spends))
         return "", None
 
     monkeypatch.setattr(runner, "_risk_judging", judging)
     _cid, snap = run(client, project_dir, provider, wait_run)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert ("git status", None, False) in judged, judged
+    # (and never on its Lead's allowance: a call under a CLI's own sub-agent spends none)
+    assert ("git status", None, False, False) in judged, judged
+    assert [one for one in judged if one[1] == "."] == [("git status", ".", True, True)], judged
     lead, sub = sorted(snap["commands"], key=lambda c: c["cwd"] is None)
     assert (lead["cwd"], sub["cwd"]) == (".", None), snap["commands"]
 
