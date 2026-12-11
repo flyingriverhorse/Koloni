@@ -380,6 +380,14 @@ def _on_disk(folder: Path, changes: list[proof.Change]) -> tuple | None:
     return tuple(found)
 
 
+def _said_earlier(one: Row) -> Row:
+    """A review row of an earlier look, as the pass that reuses it says it (`EARLIER`)."""
+    said = one.copy()
+    if said["kind"] == "review":
+        said["text"] += EARLIER
+    return said
+
+
 def _passed(held: "Proof", key: tuple | None, rows: list[Row] | None) -> None:
     """Keep a look's word on the work `key`: `rows` where it passed whole - unless a look of the
     turn left that key otherwise -, else the key is one that never passes (`work_key`)."""
@@ -470,10 +478,8 @@ class ReviewMixin:
         key = work_key(seen, whole, held.unrecorded, files)
         if not forced and key is not None and held.passed is not None and held.passed[0] == key:
             held.verdict, held.looked, held.looked_at = "MERGE", held.passed[1], seen
-            held.rows += [  # (this pass's words alone: a later pass shows the look's own rows)
-                Row(**{**one, "text": one["text"] + EARLIER}) if one["kind"] == "review" else one
-                for one in held.looked
-            ]
+            # (this pass's words alone: a later pass shows the look's own rows)
+            held.rows += [_said_earlier(one) for one in held.looked]
             return None
         if held.unrecorded and not any(one.in_project for one in held.changes):
             held.rows.append(proof.row("review", "note", UNRECORDED))
