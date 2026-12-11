@@ -641,7 +641,7 @@ test('k-canli-016: Fix rounds Until it passes - Settings’ null - is chosen and
   expect(onSave).toHaveBeenLastCalledWith({ fix_rounds: 'until' })
 })
 
-test('Check by kind of work: on by default but Pages and A test for the change; unticking Slides saves check_kinds.slides false (S5a, 0.1.10)', async () => {
+test('Check by kind of work: on by default but Pages and A test for the change; unticking Documents saves check_kinds.docs false (S5a, 0.1.10; no Slides, Diagrams or Data since 0.1.14)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
@@ -660,26 +660,16 @@ test('Check by kind of work: on by default but Pages and A test for the change; 
     within(group)
       .getAllByRole('checkbox')
       .map(box => (box as HTMLInputElement).checked),
-  ).toEqual([true, true, true, true, false, true, true, true, false])
+  ).toEqual([true, false, true, true, true, false])
   expect(
     within(group)
       .getAllByRole('checkbox')
       .map(box => box.closest('label')?.textContent?.trim()),
-  ).toEqual([
-    'Documents',
-    'Slides',
-    'Diagrams',
-    'Data',
-    'Pages',
-    'Config',
-    'Scripts',
-    'Code style and types',
-    'A test for the change',
-  ])
+  ).toEqual(['Documents', 'Pages', 'Config', 'Scripts', 'Code style and types', 'A test for the change'])
   expect(group).toHaveAccessibleDescription(/without a model/)
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'Slides' }))
+  await userEvent.click(within(group).getByRole('checkbox', { name: 'Documents' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { slides: false } })
+  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { docs: false } })
 })
 
 test('Check by kind of work: Pages and A test for the change, off unless ticked, save true; ticked, they show so (S5b, 0.1.10)', async () => {

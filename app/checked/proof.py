@@ -931,7 +931,7 @@ def after_change_of(session: Session, conversation: Conversation, run: Run | Non
 # Reviewer's look, each kind of work a turn wrote (`proof_kinds.WRITTEN`: the pages, "ui";
 # the config files, shell scripts and code style and types, "config", "scripts" and
 # "style").
-PARTS = ("tests", "review", "docs", "diagram", "data", "slides", "ui", "config", "scripts", "style")
+PARTS = ("tests", "review", "docs", "ui", "config", "scripts", "style")
 # (On in a recipe's Checks step unless unticked: a row's graph from before 0.1.7 has no such key.)
 ON_UNLESS_UNTICKED = ("config", "scripts", "style")
 # In a project's Check by kind of work, off unless ticked - Pages

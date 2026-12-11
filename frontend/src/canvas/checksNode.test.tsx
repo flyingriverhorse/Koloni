@@ -554,7 +554,7 @@ test('S3: KOLONİ’s Reviewer is drawn in the Checks box, not as a node of its 
   expect(graph.nodes.find(n => n.kind === 'checks')?.data).toMatchObject({ running: null })
 })
 
-test('S5a: a kind of work is one line, as a test run is - its files that passed and failed; switched off, not checked', () => {
+test('S5a: a kind of work is one line, as a test run is - its files that passed and failed; a kind no longer checked (0.1.14: data, slides, on record from before) shows each row as it is', () => {
   const rows = [
     row('note', 'No tests: only documents, slides, diagrams or data changed'),
     row('passed', 'README.md: 3 links, all found', { kind: 'docs' }),
@@ -566,8 +566,8 @@ test('S5a: a kind of work is one line, as a test run is - its files that passed 
   expect(linesOf(rows)).toEqual([
     { state: 'note', text: rows[0].text },
     { state: 'failed', text: 'documents · 1 ✓ · 1 ✗' },
-    { state: 'passed', text: 'data · 1 ✓' },
-    { state: 'note', text: 'slides · not checked' },
+    { state: 'passed', text: 'a.csv: 3 rows × 2 columns' },
+    { state: 'note', text: 'Not checked: slides switched off for this project' },
   ])
   const { data, nodes } = drawn(
     convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')], messages: [checked(rows)] }),

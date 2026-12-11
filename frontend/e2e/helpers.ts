@@ -124,9 +124,6 @@ const APP_DEFAULTS = {
   git_commit: false,
   check_kinds: {
     docs: true,
-    slides: true,
-    diagram: true,
-    data: true,
     config: true,
     scripts: true,
     style: true,

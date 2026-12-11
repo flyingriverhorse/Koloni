@@ -1,5 +1,5 @@
-"""Kanıtlı bitiş S5a at a turn's end: under Test and review, what the turn wrote of documents,
-diagrams, data and slides is checked with no model (`KindsMixin._proof_kinds`), after the tests and
+"""Kanıtlı bitiş S5a at a turn's end: under Test and review, what the turn wrote of documents is
+checked with no model (`KindsMixin._proof_kinds`), after the tests and
 before the review; a sure problem is a fix round, one count with failing tests (Fix rounds); a kind
 switched off, or Tests only, checks nothing of it."""
 
@@ -43,6 +43,25 @@ def test_a_docs_turn_checks_links_and_runs_no_tests(make_client, wait_run, guide
     assert texts(snap) == [
         "No tests: only documents, slides, diagrams or data changed",
         "README.md: 1 links, all found",
+        "Spelling: not checked",
+    ]
+
+
+def test_a_deck_a_diagram_and_data_are_said_not_checked_with_the_documents(
+    make_client, wait_run, guide
+):
+    # (0.1.14: no reader of KOLONİ's - said as any file the documents' check does not read is)
+    client, model = make_client(
+        [write("deck.pptx", "x"), write("flow.drawio", "<x", "w2"), text("done")],
+        executor=ScriptedExecutor([]),
+    )
+    cid, run_id = begin(client, guide)
+    snap = wait_run(client, cid, run_id)
+    assert told(model) == 0
+    assert texts(snap) == [
+        "No tests: only documents, slides, diagrams or data changed",
+        "deck.pptx: not checked: only Markdown and plain text are read",
+        "flow.drawio: not checked: only Markdown and plain text are read",
         "Spelling: not checked",
     ]
 
