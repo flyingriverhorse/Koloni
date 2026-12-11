@@ -341,12 +341,36 @@ def cannot_go_on(monkeypatch):
     monkeypatch.setattr(AgentRunner, "_may_go_on", lambda _self, _ctx: False)
 
 
+def slow_own_steps(monkeypatch):
+    """KOLONİ's own steps around a run take a while (a loaded runner, CI 11 Dec): its judgement
+    of the line before it asks for the machine, its look at the sources once it has it."""
+    from app.agent import AgentRunner
+
+    judged, sources = AgentRunner._tests_judged, AgentRunner._sources_now
+
+    async def slow_judged(self, *args):
+        await asyncio.sleep(scaled(1.5))
+        return await judged(self, *args)
+
+    async def slow_sources(*args):
+        await asyncio.sleep(scaled(1.5))
+        return await sources(*args)
+
+    monkeypatch.setattr(AgentRunner, "_tests_judged", slow_judged)
+    monkeypatch.setattr(AgentRunner, "_sources_now", staticmethod(slow_sources))
+
+
+@pytest.mark.parametrize("slow", [False, True])
 def test_a_test_that_never_ends_is_timed_out_and_the_turn_ends(
-    make_client, wait_run, project_dir, monkeypatch, gate
+    make_client, wait_run, project_dir, monkeypatch, gate, slow
 ):
-    # (A turn the user watches waits END_WAIT_SECONDS for them - 120 s; a few here.)
+    # (A turn the user watches waits END_WAIT_SECONDS for them - 120 s; a few here.) `slow`:
+    # KOLONİ's own steps took from the run's limit, its record said it had less than the wait,
+    # and the next turn ran it again.
     monkeypatch.setattr(proof_mixin, "END_WAIT_SECONDS", WAIT)
     cannot_go_on(monkeypatch)
+    if slow:
+        slow_own_steps(monkeypatch)
     executor = ScriptedExecutor([Script(["running\n"], hold=gate)])
     client, model = make_client(
         [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("again")],
@@ -359,6 +383,8 @@ def test_a_test_that_never_ends_is_timed_out_and_the_turn_ends(
         "Tests not waited for: still running at 0:"
     ), row
     assert len(executor.killed) == 1 and len(model.calls) == 2  # (stopped; nothing sent back)
+    # It had the whole wait: no other run held the machine.
+    assert [one["timeout_seconds"] for one in snap["commands"]] == [WAIT], snap["commands"]
     # The next turn it is not run again while you watch: it ran past the wait last time.
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, again["run"]["id"])

@@ -681,17 +681,18 @@ class ProofMixin:
             project = self._project(session, ctx.cid)
             root = project.root_path if project is not None else None
             held.seen = proof.last_change(session, ctx.run_id) or NO_CHANGE_SEEN
-        held.until = (
-            time.monotonic() + END_WAIT_SECONDS
-            if self._answer_waits(ctx) and not (held.judging or held.asked_call)
-            else None
-        )
         found = await self._map_made(ctx, root) if root else None
         runs = await self._runs_found(ctx, held, found)  # (the CI's, the user's, the named)
         if not runs:  # (and where the Orchestrator is asked now, the question)
             held.rows += self._no_runs_row(held)
             asked = held.named_asked == "asked" and not held.asked_call
             return self._named_question(ctx) if asked else None
+        # (From the runs on: finding them is KOLONİ's own step, no part of the tests' wait.)
+        held.until = (
+            time.monotonic() + END_WAIT_SECONDS
+            if self._answer_waits(ctx) and not (held.judging or held.asked_call)
+            else None
+        )
         failing = await self._all_tests(ctx, held, runs)  # (related first, the rest later)
         failed = await self._proof_before(ctx, held, failing) if failing else failing
         excused = {run.command for run, _output in failing} - {run.command for run, _o in failed}
@@ -983,33 +984,33 @@ class ProofMixin:
             load,
         )
 
-        def left() -> int | None:
-            return None if check.until is None else math.ceil(check.until - time.monotonic())
-
         async def in_slot(args: dict) -> Workspace:
             # One of KOLONİ's runs at a time app-wide (or as Settings › When the work is done say) -
             # taken once it may start, never while its card waits; a turn the user watches waits
-            # for it within its pass's wait, and the run is given what is left of that wait once
-            # it has the slot. (One that goes on after the answer: no wait but its own limit.)
+            # for it within its pass's wait, given that wait less only its wait for the machine -
+            # never KOLONİ's own steps before or after (`proof.too_slow` reads the limit: the
+            # whole wait, where no other run held it). (After the answer: its own limit only.)
             if not check.started.done():
                 check.started.set_result(None)
+            asked = time.monotonic()
             try:
-                await asyncio.wait_for(slot.acquire(), left())
+                await asyncio.wait_for(slot.acquire(), seconds)
             except TimeoutError:
                 taken.append(False)
                 raise ToolError(SLOT_BUSY) from None
             taken.append(True)
             check.going.set_result(now())
-            wait = left()  # (once it has the machine; with no wait of its own, its own limit's)
+            # (Whole seconds, rounded up: a machine free at once leaves the whole wait.)
+            wait = None if seconds is None else math.ceil(seconds - (time.monotonic() - asked))
             await self._window_open(
                 copy, look, self.commands.longest(ctx.cid) if wait is None else wait, taken
             )
             look["at"] = await self._sources_now(ctx, held, copy)
-            if (now_left := left()) is not None:
-                if now_left < 1:
+            if wait is not None:
+                if wait < 1:
                     taken.append(False)
                     raise ToolError(SLOT_BUSY)
-                given["seconds"] = args["timeout_seconds"] = self._own_limit(ctx, now_left)
+                given["seconds"] = args["timeout_seconds"] = self._own_limit(ctx, wait)
                 self._timeout_on_record(call_id, given["seconds"])
             return ws
 
