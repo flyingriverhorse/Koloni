@@ -200,7 +200,9 @@ def test_a_flagged_run_stands_for_its_command_when_nothing_changed_since(
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
     rows = texts(wait_run(client, cid, run_id))
-    assert len(executor.started) == 1 and proof.STILL_FAILING.format(most=1) in rows, rows
+    assert (
+        len(executor.started) == 1 and proof.STILL_FAILING.format(rounds="1 fix round") in rows
+    ), rows
     assert coverage_mixin.MEASURED.format(p=100, tool="pytest-cov") in rows, rows  # (said again)
 
 

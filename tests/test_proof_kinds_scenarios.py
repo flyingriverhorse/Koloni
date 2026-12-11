@@ -84,7 +84,7 @@ def test_a_text_answer_to_the_nudge_keeps_the_failed_line(make_client, wait_run,
     assert checked(snap)[-1] == {
         **checked(snap)[-1],
         "state": "failed",
-        "text": "Still failing after 1 fix rounds: you decide (Fix it)",
+        "text": "Still failing after 1 fix round: you decide (Fix it)",
         "reason": "kinds",
     }, rows
     # (Fix it's turn: the Orchestrator is told the problems, as data - never as the user's words)
@@ -102,7 +102,7 @@ def test_a_text_answer_to_the_nudge_keeps_the_failed_line(make_client, wait_run,
     carried = [
         "Still failing as last checked - this turn changed nothing",
         "README.md: link to docs/gone.md not found",
-        "Still failing after 1 fix rounds: you decide (Fix it)",
+        "Still failing after 1 fix round: you decide (Fix it)",
     ]
     assert said_in(client, cid, again["run"]["id"]) == carried
     last = client.post(f"/api/conversations/{cid}/messages", json={"content": "Sure?"}).json()
@@ -136,7 +136,7 @@ def test_fix_rounds_one_sends_a_kind_back_once(make_client, wait_run, guide):
     assert "README.md: link to docs/gone.md not found" in texts(snap)
     assert texts(snap)[-2:] == [
         "Sent back to fix: 1 of 1 rounds (1 problem in what it wrote)",
-        "Still failing after 1 fix rounds: you decide (Fix it)",
+        "Still failing after 1 fix round: you decide (Fix it)",
     ]
 
 

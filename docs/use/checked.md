@@ -484,7 +484,7 @@ Before a failure goes back, KOLONİ tells what is not this turn's:
   test (it only collected them, say) tells nothing: no test is called flaky by it.
 - **Failing before.** What still fails runs on the code as it was before the turn: a throwaway
   copy of the work with each file the turn changed written back byte for byte as it was. Tests that fail there
-  too were failing before: "1 were failing before this turn, 1 new". Only the new ones go back,
+  too were failing before: "1 was failing before this turn, 1 new". Only the new ones go back,
   and the Orchestrator is told the others are not its to fix. The copy is deleted after, its
   linked folders (`.venv`, `node_modules`) let go of first, never emptied. A run there is KOLONİ's
   run aside: the turn's end never takes it for a run of the work, nor
@@ -509,7 +509,7 @@ Before a failure goes back, KOLONİ tells what is not this turn's:
   leading `-`, `/` or drive, no `..`). Any other is not run again, and it counts as new: "Not
   re-run alone or on the old code: an unusual test name (…)". The same holds for a bug fix's new
   test file.
-- A command whose last run by KOLONİ, in an earlier turn, failed and passes now: "1 were failing
+- A command whose last run by KOLONİ, in an earlier turn, failed and passes now: "1 was failing
   at the last run (date), 0 now".
 
 ### The last green state
@@ -543,7 +543,7 @@ the chat's Take in anyway says it with "unless the count changed since". **Undo 
 the turn whose drop you kept (or a **Restore to before** that takes it back) puts the count back as it was before your click - only where it reverted every
 file that keep took in, a test file among them, and no later run or click wrote the count anew;
 its answer says so ("The count of tests is back to 48, as before your keep.") and the row ends "… -
-then put back by Undo turn". The Project page's **Forget it** (Tests and git › Named by the
+then put back when the turn was undone". The Project page's **Forget it** (Tests and git › Named by the
 Orchestrator) drops the count together with the test command KOLONİ kept. Until one of these, each later turn is held to
 the old count. The agent is told to put back what was taken away, or to say in its answer that you
 asked for them to go - that sentence moves nothing; you decide on the row. Fewer tests are
@@ -831,7 +831,7 @@ round, with the lines that failed (at most 20 named): one
 count with failing tests and the Reviewer's findings (**Fix rounds**), "(1 problem in what it
 wrote)" beside the round. Where the rounds are spent with it still there - or the Orchestrator
 answered one without changing anything - the section ends as for failing tests, "Still failing
-after 1 fix rounds: you decide (Fix it)", and work in a copy is not taken in (see
+after 1 fix round: you decide (Fix it)", and work in a copy is not taken in (see
 [A stronger model](#a-stronger-model)). A problem the file had before the turn is said, not sent back: the turn
 did not make it. A file KOLONİ cannot read (over 8 MB - or over 8 MB once its zip members or
 draw.io pages are inflated, all together, whatever size the file says they are; a deck of over
@@ -1203,13 +1203,15 @@ work or tells you. It never assumes the condition holds.
   stand for it, as at any end ([Which tests](#which-tests)); after a command that may have
   written, such as a commit, they run again. What it found on asking stands for that answer only:
   the end looks again for itself (the reviewers taken and the live try made on asking are not the
-  end's). One thing stands: where the Reviewer's look on asking said MERGE of the whole change -
-  every reviewer, nothing blocking, its findings said, all of the diff shown - and nothing changed
-  since (no change on record, no changed file's bytes on disk, nothing more a command may have
-  written), the end shows that look's lines - "… - the review asked for earlier in this turn stands:
-  the work has not changed since" - and opens no second Reviewer; so does a second call. A hold,
-  no verdict line, a look not had or one shown only part of the diff ("in the part it saw") keeps
-  that same work from standing so for the rest of the turn - asking again until a MERGE comes
+  end's). One thing stands: where the Reviewer's look on asking said MERGE - every reviewer,
+  nothing blocking, its findings said - and nothing changed since (no change on record, no changed
+  file's bytes on disk, nothing more a command may have written), the end shows that look's lines -
+  "… - the review asked for earlier in this turn stands: the work has not changed since" - and
+  opens no second Reviewer; so does a second call. A look shown only part of a long diff ("in the
+  part it saw (9619 of 17866 characters; not shown: …)") stands the same way where the end's look
+  would be shown that very part - its row still says which part; where more would be shown now, the
+  end looks again. A hold, no verdict line or a look not had keeps that same work from standing so
+  for the rest of the turn - asking again until a MERGE comes
   does not replace it: the end looks itself. A change KOLONİ records, and the end looks again. A
   file KOLONİ has no record of (one written with no tool call and no command it saw) is not part
   of "the same work". A Reviewer the
@@ -1481,19 +1483,19 @@ the Orchestrator's window, whose record holds the runs.
 | – Still failing as last checked - this turn changed nothing | The turn changed no file, right after a turn whose checks still failed: the failing lines below are that turn's, said again, and **Fix it** is offered under them. |
 | – No test command | There was nothing to run; the line says where to set one: the project map's whole project's row or a part's, on the [Project page](project-page.md#tests-and-git). |
 | – Were failing before this turn: `files` (from CI: `command`) | A lint, format or type check failed only on files the turn did not change, and each of its findings is there on the old code too. Not sent back. |
-| – Sent back to fix: round 3 (until it passes, 3 failing → 1) | Until it passes: the rounds sent back, and how many failed at the first and fail now. |
-| ✗ Stopped after round 4: `why` - you decide (Fix it) | Until it passes, the rounds stopped short of a pass: no progress in two rounds, at most 20 rounds, the turn's token limit or KOLONİ's monthly budget. ("Still on hold after round 4: …" where a review's hold stood.) |
+| – Sent back to fix: round 3 (until it passes, 3 failing → 1) | Until it passes: the rounds sent back, and how many failed at the first and fail now. "… (until it passes: fewer tests, or more skipped)" where they went back for a drop in the count alone: no test failed. |
+| ✗ Stopped after round 4: `why` - you decide (Fix it) | Until it passes, the rounds stopped short of a pass: no progress in two rounds, at most 20 rounds, the turn's token limit or KOLONİ's monthly budget; "still fewer tests, or more skipped" where a round left the same drop in the count and no test fails. ("Still on hold after round 4: …" where a review's hold stood.) |
 | – `model`'s rounds stopped: no progress in two rounds | Until it passes, a stronger model's round left the same tests failing. |
 | – Sent back to fix: 1 of 2 rounds | How many times the Orchestrator was sent back this turn, of **Fix rounds** in Settings; "(tests fail; 1 blocking finding)" after it where a review sent one back. |
-| ✗ Still failing after 1 fix rounds: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
-| ✗ Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. Where the work is in the project, **Keep N as the count** stands beside Fix it: the tests were meant to go ([The last green state](#the-last-green-state)). |
-| – Tests went from 4 to 3 (1 removed) - kept as the count at your word | You kept that run's count with **Keep N as the count** or **Take in anyway**: the next turns are held to it. "… - then put back by Undo turn" after it: **Undo these changes** put the count back. |
+| ✗ Still failing after 1 fix round: you decide (Fix it) | The Fix rounds were spent with a test still failing, or a problem KOLONİ's check by kind of work found (a page, a document, a config file …) - or the Orchestrator answered a round without changing anything, which ends its turn there. For a kind's problem, **Fix it** asks for it to be fixed, and the Orchestrator of that turn is told the problems as data. |
+| ✗ Still fewer tests, or more skipped, after 1 fix round: you decide (Fix it) | As above, where no test fails but fewer ran, or more were skipped, than at the last green run. Where the work is in the project, **Keep N as the count** stands beside Fix it: the tests were meant to go ([The last green state](#the-last-green-state)). |
+| – Tests went from 4 to 3 (1 removed) - kept as the count at your word | You kept that run's count with **Keep N as the count** or **Take in anyway**: the next turns are held to it. "… - then put back when the turn was undone" after it: **Undo these changes** (or a **Restore to before** that takes the turn back) put the count back. |
 | – Taken in - the count of tests was not kept: `why` | **Take in anyway** took the work in but kept no count, and says why (such as "the count has changed since this row: it no longer says what the count is"): the count before stands. |
 | – Tests went from 48 to 45 (3 removed) - not this turn's change | Fewer tests, or more skipped, than at the last green run, where nothing of the turn's could take them away (deleted by hand, a pull, a branch): said, the new counts the green state. |
 | ✓ Review: Reviewer (`provider · model`) - MERGE, no findings | The Reviewer looked over the whole change and let it stand ("after 1 round" where it held it first). |
 | ✗ Review: Reviewer (`provider · model`) - HOLD, 2 findings, 1 blocking | It held the change; each finding follows as "Blocking: …" or "Suggestion: …". |
 | ✗ Review: Security reviewer (`provider · model`) - 1 blocking finding, though its verdict said MERGE | A blocking finding holds the change, whatever its verdict word says. |
-| – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. |
+| – Review: … in the part it saw (3000 of 15000 characters; not shown: …) | The diff was cut: what it said is of that part only, never a pass. A look on asking shown that part stands for the end while the end would be shown the same part ([Checks on asking](#checks-on-asking)). |
 | – Review gave no findings section: not counted | Its report had no findings section: nothing was sent back. |
 | ✗ Review gave no verdict line (`role`, `provider · model`): not counted as a pass - you decide: read its report and tell the Orchestrator what to do | Its report had no exact `Verdict: MERGE` / `Verdict: HOLD` line (or an unclear one) and no blocking finding: the change is held for you, nothing was sent back. |
 | ✓ Documents read: Reviewer (`provider · model`) - MERGE, no findings · ✗ … - HOLD, 1 finding, 1 blocking | The turn's long documents, read once against your request; a blocking finding goes back as a fix round. |
@@ -1502,7 +1504,7 @@ the Orchestrator's window, whose record holds the runs.
 | – A command of this turn may have changed files KOLONİ did not record: `files` - `command` (+2 more commands) | A command (a `sed -i`, a formatter, a script) wrote files no record holds; in a git project the files git lists are named. The first such command of the turn is named, with how many more there were. The tests ran on them. |
 | – Review not run: `why` | It could not look: it failed, it was refused, or the turn's token limit was reached. |
 | – No review: a small change (12 lines, 1 files) | Not big, and no security touch. |
-| – No review: After a change is Tests only / the tests still fail / the recipe's own Review step looked it over / the Reviewer looked at this work before the pick | Why no Reviewer looked. |
+| – No review: After a change is Tests only / the tests still fail / fewer tests, or more skipped, than at the last green run / the recipe's own Review step looked it over / the Reviewer looked at this work before the pick | Why no Reviewer looked. |
 | ✗ Still on hold after 2 fix rounds: you decide (Fix it) | The Fix rounds were spent with blocking findings left. |
 | ✗ Still on hold: `role` could not look again (`why`) - you decide (Fix it) | A look after a fix round could not be had: the hold stands. |
 | ✓ `file`: 3 links, all found · `file`: 120 rows × 4 columns · `file`: 12 slides, 3 with notes | A document, diagram, data file or deck KOLONİ checked and found right. |

@@ -33,11 +33,11 @@ def test_a_change_whose_failing_tests_were_failing_before_is_still_looked_over(
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     snap = wait_run(client, cid, run_id)
     rows = texts(snap)
-    assert before_mixin.BEFORE.format(n=1, m=0) in rows, rows
+    assert before_mixin.BEFORE.format(n=1, were="was", m=0) in rows, rows
     assert f"Review: Reviewer ({SIGN}) - MERGE, no findings" in rows, rows
     assert [a["name"] for a in reviewers(snap)] == ["Reviewer"]
     # (and the Reviewer is told so: a red line failing before is no finding of the change's)
-    assert before_mixin.BEFORE.format(n=1, m=0) in calls_of(model, "Reviewer")[0]
+    assert before_mixin.BEFORE.format(n=1, were="was", m=0) in calls_of(model, "Reviewer")[0]
 
 
 def test_still_failing_reads_past_rows_failing_before():

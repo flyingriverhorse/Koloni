@@ -55,11 +55,11 @@ log = logging.getLogger(__name__)
 
 FLAKY = "Flaky: {id} failed in the full run and passed alone (noted in this project's memory)"
 FLAKY_NOTE = "Failed in a full run and passed alone ({date}); seen {n} times"
-BEFORE = "{n} were failing before this turn, {m} new"
+BEFORE = "{n} {were} failing before this turn, {m} new"  # ("1 was")
 # A lint, format or type check failing only on files the turn did not change, each of
 # its findings there on the old code too.
 LINT_BEFORE = "Were failing before this turn: {files} ({command})"
-AT_LAST = "{n} were failing at the last run ({when}), {m} now"
+AT_LAST = "{n} {were} failing at the last run ({when}), {m} now"
 CAUGHT = "The new test fails on the old code ✓"
 NOT_CAUGHT = "The new test passes on the old code too: it may not catch the bug"
 NO_BEFORE = "Not checked against the old code: {why}"
@@ -93,6 +93,11 @@ GREEN_LEAD = (
     "taken away; KOLONİ runs them again. If the user asked for these tests to go, say so in "
     "your answer and leave them out: the user decides on the row."
 )
+# A round that went back for a drop alone - fewer tests, or more skipped: no test fails, so it is
+# said so (`ProofMixin._rounds_said`, `_halt_row`), never with a count of failing ones.
+FEWER_SENT = "tests removed or skipped"
+SENT_BACK_FEWER = "Sent back to fix: round {n} (until it passes: fewer tests, or more skipped)"
+STILL_FEWER_WHY = "still fewer tests, or more skipped"
 _SEEN = re.compile(r"seen (\d+) times")
 
 
@@ -378,7 +383,14 @@ class BeforeMixin:
         if before:
             self._said_once(
                 held,
-                proof.row("before", "note", BEFORE.format(n=len(before), m=len(new)), run.command),
+                proof.row(
+                    "before",
+                    "note",
+                    BEFORE.format(
+                        n=len(before), were="was" if len(before) == 1 else "were", m=len(new)
+                    ),
+                    run.command,
+                ),
             )
             held.before_ids += before
         return new
@@ -406,9 +418,7 @@ class BeforeMixin:
                 self._at_last_run(ctx, held, run)
                 said += self._green(ctx, held, run, dict(row["counts"] or {}))
         await self._bugfix_check(ctx, held, runs)
-        if not said or not self._round_left(
-            ctx, held, "green", frozenset(said), "tests removed or skipped"
-        ):
+        if not said or not self._round_left(ctx, held, "green", frozenset(said), FEWER_SENT):
             return None
         return GREEN_LEAD.format(said="; ".join(said))
 
@@ -663,7 +673,13 @@ class BeforeMixin:
             n = len(proof_before.failed_ids(last.command, last.output)) or 1
             when = last.started_at.strftime("%d %b %H:%M") if last.started_at else "earlier"
             self._said_once(
-                held, proof.row("before", "note", AT_LAST.format(n=n, when=when, m=0), run.command)
+                held,
+                proof.row(
+                    "before",
+                    "note",
+                    AT_LAST.format(n=n, were="was" if n == 1 else "were", when=when, m=0),
+                    run.command,
+                ),
             )
 
     async def _bugfix_check(

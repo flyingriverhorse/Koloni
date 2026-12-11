@@ -252,11 +252,6 @@ def _cancelled_outside() -> bool:
     return (task := asyncio.current_task()) is not None and task.cancelling() > 0
 
 
-def rounds_said(n: int) -> str:
-    """`n` rounds in words: "1 round", "2 rounds"."""
-    return f"{n} round" + ("" if n == 1 else "s")
-
-
 def diagnosis_of(report: str) -> tuple[str | None, str, str]:
     """The stronger model's verdict: a line `Diagnosis: <kind> - why` of its own (a heading's or
     a list item's too), never one in a fenced block, a quote (`>`) or a diff line - its kind
@@ -658,7 +653,7 @@ class StrongerMixin:
                 "stronger",
                 "note",
                 HANDED.format(
-                    model=model, tier=TIER_NAMES[tier], n=rounds_said(held.rounds), by=by
+                    model=model, tier=TIER_NAMES[tier], n=proof.rounds_said(held.rounds), by=by
                 ),
             )
         )

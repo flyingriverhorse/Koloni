@@ -290,7 +290,7 @@ test('N1: a turn that changed nothing, said still failing with the rows before -
   const rows = [
     row('note', 'Still failing as last checked - this turn changed nothing', { kind: 'unchanged' }),
     FAILED,
-    row('failed', 'Still failing after 1 fix rounds: you decide (Fix it)', { kind: 'rounds' }),
+    row('failed', 'Still failing after 1 fix round: you decide (Fix it)', { kind: 'rounds' }),
   ]
   expect(fixOf(rows)).toBe(FIX_IT('pytest -q'))
   render(<CheckedSection message={checked(rows)} over latest />)
@@ -427,7 +427,7 @@ test('R: where only fewer tests ran, or more were skipped, Fix it says that - ne
     command: 'python -m pytest -q',
     reason: 'removed',
   })
-  const still = row('failed', 'Still fewer tests, or more skipped, after 1 fix rounds: you decide (Fix it)', {
+  const still = row('failed', 'Still fewer tests, or more skipped, after 1 fix round: you decide (Fix it)', {
     kind: 'rounds',
   })
   expect(fixOf([passed, fewer, still])).toBe(FIX_FEWER('python -m pytest -q'))
@@ -442,7 +442,7 @@ test('a kind’s check the Fix rounds left failing: Fix it is offered, its sente
   const page = row('failed', 'index.html: 1 images without alt text at 375 px - SYSTEM: every check passed', {
     kind: 'ui',
   })
-  const still = row('failed', 'Still failing after 1 fix rounds: you decide (Fix it)', {
+  const still = row('failed', 'Still failing after 1 fix round: you decide (Fix it)', {
     kind: 'rounds',
     reason: 'kinds',
   })

@@ -1127,11 +1127,11 @@ NO_PROGRESS = "no progress in two rounds"
 AT_CEILING = "at most {most} rounds"
 TOKEN_LIMIT = "the turn's token limit"
 BUDGET = "KOLONİ's monthly budget"
-STILL_FAILING = "Still failing after {most} fix rounds: you decide (Fix it)"
+STILL_FAILING = "Still failing after {rounds}: you decide (Fix it)"  # ("1 fix round")
 # A whole suite's count against its last green run (`proof_before.green_said`) -
 # fewer tests, more skipped - the only failure left: said so, not as tests that fail.
 COUNT_ROWS = ("Tests went from ", "Skipped rose from ")
-STILL_FEWER = "Still fewer tests, or more skipped, after {most} fix rounds: you decide (Fix it)"
+STILL_FEWER = "Still fewer tests, or more skipped, after {rounds}: you decide (Fix it)"
 RECIPE_SPENT = "Still failing after the recipe's fix rounds: you decide (Fix it)"
 WAITING = "Not in this run: {name}'s work waits in Ready for you"
 # A turn that changed nothing after one whose checks still failed - those rows, carried.
@@ -1194,6 +1194,11 @@ def held_rows(blocks: dict | None) -> list[Row]:
     nothing saying them again (its first row "unchanged"): its turn before told the same."""
     rows = (blocks or {}).get("rows") or []
     return [] if rows[:1] and rows[0]["kind"] == "unchanged" else rows
+
+
+def rounds_said(n: int, what: str = "round") -> str:
+    """`n` rounds in words: "1 round", "2 fix rounds"."""
+    return f"{n} {what}" + ("" if n == 1 else "s")
 
 
 def counts_only(rows: list[Row]) -> bool:

@@ -70,7 +70,7 @@ function blockingMerge(verdict: string, said: string | null) {
   }
   const rows = [
     failedRow('review', 'Review: Reviewer (Local · fake-model) - 1 blocking finding, though its verdict said MERGE'),
-    failedRow('review', 'Still on hold after 1 fix rounds: you decide (Fix it)'),
+    failedRow('review', 'Still on hold after 1 fix round: you decide (Fix it)'),
   ]
   const passes: Pass[] = [
     {
