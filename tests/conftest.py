@@ -305,7 +305,6 @@ BEFORE_ON = {
 # the scripted Lead more in every such turn; its rows too. On only where tested.
 ASK_ON = {
     "test_proof_test_ask_scenarios",
-    "test_proof_try_ask_scenarios",
     "test_recipe_cost_scenarios",
     "test_small_work_scenarios",
     "test_checks_passes_scenarios",
@@ -324,10 +323,6 @@ KINDS_ON = {
 # S5b: a turn that wrote a page or a component is looked at in KOLONİ's own browser - in a test, a
 # browser started (a real one where no stand-in is named) and rows. On only where tested.
 PAGES_ON = {"test_proof_pages"}
-# S5b: the live try - a changed tool run with --help, a big change of screens tried by the Tester
-# on a preview - in a test, runs of the scripted executor and a scripted agent more. On only where
-# tested.
-TRY_ON = {"test_proof_try_scenarios", "test_proof_try_ask_scenarios"}
 
 
 async def _none(*_args, **_more):
@@ -387,12 +382,6 @@ def _no_pages(monkeypatch):
     monkeypatch.setattr(KindsMixin, "_pages", no_pages)
 
 
-def _no_try(monkeypatch):
-    from app.agent.try_mixin import TryMixin
-
-    monkeypatch.setattr(TryMixin, "_proof_try", _none)
-
-
 def _no_gate(monkeypatch):
     from app.agent.proof_mixin import ProofMixin
 
@@ -408,7 +397,6 @@ SWITCHES = (
     (ASK_ON, _no_ask),
     (KINDS_ON, _no_kinds),
     (PAGES_ON, _no_pages),
-    (TRY_ON, _no_try),
 )
 
 

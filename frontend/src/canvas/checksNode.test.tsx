@@ -61,7 +61,7 @@ test('a test run at work shows its tool and when it started, and no number it ha
   expect((nodes[0].data as AgentData).checked).toBe('● checking…')
 })
 
-test('S5b: a live try of KOLONİ’s - a tool’s --help, a dev server - is no test run of the turn', () => {
+test('S5b: a live try of KOLONİ’s on record from before 0.1.14 - a tool’s --help, a dev server - is no test run of the turn', () => {
   const tried = (id: string, line: string) => ({
     ...proofCall(id, 'running', '2026-10-05T10:00:03Z', line),
     provider_call_id: `koloni_proof_try_${id}`,

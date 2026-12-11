@@ -1205,7 +1205,7 @@ def counts_only(rows: list[Row]) -> bool:
 
 def still_failing(rows: list[Row]) -> bool:
     """Whether a test run of the turn failed that is the turn's own: a failed "tests" row not
-    excused as failing before it (the review and the live try wait on these alone)."""
+    excused as failing before it (the review waits on these alone)."""
     return any(
         one["kind"] == "tests" and one["state"] == "failed" and not one.get("before")
         for one in rows

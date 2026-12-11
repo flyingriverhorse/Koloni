@@ -285,12 +285,12 @@ def test_the_reviewer_reads_the_candidates_copy_not_the_recipes_nor_the_project(
     runner = client.app.state.runner
     looked = type(runner)._review_look
 
-    async def watched(self, ctx, role, task, tryout=None, inside=None):
+    async def watched(self, ctx, role, task, inside=None):
         if inside:  # (what the project and the recipe's copy hold as the look starts)
             recipe = self._copies[self._recipe_copy[ctx.run_id]]
             seen["recipe"] = (recipe.root / "a.py").read_text(encoding="utf-8")
             seen["project"] = (project_dir / "a.py").read_text(encoding="utf-8")
-        return await looked(self, ctx, role, task, tryout, inside)
+        return await looked(self, ctx, role, task, inside)
 
     monkeypatch.setattr(type(runner), "_review_look", watched)
     cid, run_id = go(client, project_dir, monkeypatch)
@@ -670,8 +670,8 @@ def changed_after_the_look(client, monkeypatch, path, content):
     runner = client.app.state.runner
     looked = type(runner)._review_look
 
-    async def then(self, ctx, role, task, tryout=None, inside=None):
-        done = await looked(self, ctx, role, task, tryout, inside)
+    async def then(self, ctx, role, task, inside=None):
+        done = await looked(self, ctx, role, task, inside)
         if inside:
             (self._copies[inside].root / path).write_text(content, encoding="utf-8")
         return done

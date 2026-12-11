@@ -12,7 +12,6 @@ from sqlalchemy import event
 
 from app.agent import review_mixin
 from app.agent.kinds_mixin import NOT_REACHED
-from app.agent.try_mixin import NO_DEV, NOT_TRIED
 from app.checked import proof
 from app.db.away_models import Parked
 from app.db.models import Agent, AwayRun, BacklogTask, Merge, Message, Question, Run
@@ -91,7 +90,8 @@ UNCHECKED = [
     row("tests", "not_run", GUESSED),
     row("tests", "not_run", proof.NO_COMMAND),
     row("kinds", "not_run", NOT_REACHED.format(kinds="ui")),
-    row("try", "note", NOT_TRIED.format(why=NO_DEV)),
+    # (the live try's, gone in 0.1.14: a stored row of it still counts)
+    row("try", "note", "Not tried: no preview runs, and package.json has no dev or start script"),
     row("tests", "note", proof.TESTS_OFF),
     row("not_checked", "note", proof.NOT_CHECKED),
     # (a look with no verdict line: not counted - the job's checks are red, said why)

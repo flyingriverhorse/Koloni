@@ -199,9 +199,6 @@ class Proof:
     unlooked: tuple[str, str] | None = None
     # The turn's documents were read once against the request (no code review was asked).
     docs_read: bool = False
-    # `TryMixin`: the live try was made (once a turn), and its rows.
-    tried: bool = False
-    tried_rows: list[Row] = field(default_factory=list)
     # The (command, folder)s whose own card the user answered Always in this turn.
     always: set[tuple[str, str]] = field(default_factory=set)
     # The end's question for a test command "asked" (after the chat's row kept), its
@@ -260,13 +257,10 @@ class Proof:
 
 class ProofMixin:
     # The gate's steps, run in order: the first nudge ends the pass.
-    # (The live try before the ask for a test: an answer to that ask with a reason and no
-    # call ends the turn - else the try would never be made.)
     PROOF_STEPS: tuple[str, ...] = (
         "_proof_tests",
         "_proof_kinds",
         "_proof_review",
-        "_proof_try",
         "_proof_test_ask",
         "_proof_parts",
     )

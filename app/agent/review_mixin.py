@@ -42,7 +42,7 @@ from app.shell.commands import (
     standing_asked,
     with_cwd,
 )
-from app.teams.roles import BROWSER, READ, effective_tools, shown_name
+from app.teams.roles import READ, effective_tools, shown_name
 from app.toolbox.tools import PlannedCommand, ToolError
 
 if TYPE_CHECKING:
@@ -200,7 +200,8 @@ VERDICT_START = re.compile(
 # Fix it of its own (`fixOf` needs a blocking finding): the user tells the Orchestrator.
 DECIDE = "not counted as a pass - you decide: read its report and tell the Orchestrator what to do"
 NO_VERDICT = "Review gave no verdict line ({role}, {sign}): " + DECIDE
-NO_VERDICT_TRY = "Try gave no verdict line (Tester, {sign}): " + DECIDE  # (`TryMixin`)
+# (the live try's, gone in 0.1.14: a stored row of it still says its hold stands - `away_night`)
+NO_VERDICT_TRY = "Try gave no verdict line (Tester, {sign}): " + DECIDE
 NO_LINE = "no verdict line"  # (what a look's record says its report said - `_pass_looked`)
 # A row that says a hold stands and the user decides: no other says it again.
 STANDS = ("Still on hold", NO_VERDICT.partition(" (")[0], NO_VERDICT_TRY.partition(" (")[0])
@@ -773,16 +774,13 @@ class ReviewMixin:
         ctx: Ctx,
         role: str,
         task: str,
-        tryout: str | None = None,
         inside: str | None = None,
     ) -> Look:
         """One look: a reviewer KOLONİ opens as its own spawn_agent call on the Orchestrator's last
         answer. Its tools are its role's read tools and run_command, held to commands that only read
         and the approved test commands (`_read_only_calls`, `_review_runs`), and it starts no
         recipe; its report is read as it ends. Returns a `Look`, whose `not_run` says why none was
-        had (no answer on record, stopped by the user, failed). `tryout`: the address of the
-        preview, where the look is the live try's Tester - which has its role's browser tools too,
-        for that preview alone (`_try_calls`, `_try_agents`). `inside`: a candidate of a step
+        had (no answer on record, stopped by the user, failed). `inside`: a candidate of a step
         (`candidates_review`) - the look is opened on that candidate's last answer, with it as
         its opener, so it reads and runs in that candidate's own copy (`_ws`, `_look_kept`) and is
         no look of the end gate's pass (`_pass_looked`)."""
@@ -799,14 +797,12 @@ class ReviewMixin:
             return Look(role, "", None, None, "the Orchestrator's answer is not on record")
         ctx = opener
         request = ToolCallRequest(
-            f"{proof.PROOF_CALL}{'try' if tryout else 'review'}_{uuid.uuid4().hex[:12]}",
+            f"{proof.PROOF_CALL}review_{uuid.uuid4().hex[:12]}",
             "spawn_agent",
             json.dumps({"role": role, "task": task}, ensure_ascii=False),
         )
         ((call_id, _payload),) = self._record_calls(ctx, message_id, [request])
         self._read_only_calls.add(call_id)
-        if tryout:
-            self._try_calls[call_id] = tryout
         going = asyncio.ensure_future(self._run_call(ctx, call_id, request))
         self._looks.setdefault(ctx.run_id, set()).add(going)
         try:
@@ -821,7 +817,6 @@ class ReviewMixin:
             status, said = "failed", str(exc) or type(exc).__name__
         finally:
             self._read_only_calls.discard(call_id)
-            self._try_calls.pop(call_id, None)
             self._looks.get(ctx.run_id, set()).discard(going)
         with self._factory() as session:
             agent = session.scalar(select(Agent).where(Agent.tool_call_id == call_id))
@@ -951,12 +946,13 @@ class ReviewMixin:
         return bool(limit and self._turn_spent(session, run_id)[0] > limit)
 
     def _held_to_read(self: "AgentRunner", call_id: str, model, provider) -> None:
-        """KOLONİ's Reviewer (and the live try's Tester) is never opened on a CLI that works with
+        """KOLONİ's Reviewer is never opened on a CLI that works with
         tools of its own (`_cannot_be_held`): KOLONİ could not hold it to reading. Raises ToolError,
         whose row says why."""
         if call_id in self._read_only_calls and self._cannot_be_held(model, provider):
-            role = "the Tester" if call_id in self._try_calls else "the Reviewer"
-            raise ToolError(OWN_TOOLS.format(role=role, provider=shown_name(provider.name)))
+            raise ToolError(
+                OWN_TOOLS.format(role="the Reviewer", provider=shown_name(provider.name))
+            )
 
     @staticmethod
     def _hold_left(held: "Proof") -> list[Row]:
@@ -980,24 +976,16 @@ class ReviewMixin:
         """The agent of a spawn (`call_id`): where it is KOLONİ's Reviewer, each of its calls is
         held to reading (`_review_refuses`) and no team's tools are offered it; where it is a fixer
         KOLONİ opened in a turn whose recipe's copy holds the work, it joins that copy
-        (`_join_copy`); where it is the live try's Tester, its preview is kept for it. Nothing for
-        any other spawn."""
+        (`_join_copy`). Nothing for any other spawn."""
         if call_id in self._read_only_calls:
             self._read_only_agents.add(agent_id)
         self._join_copy(call_id, agent_id)  # (a stronger model's fixer: where the turn's work is)
-        if call_id in self._try_calls:  # (the live try's Tester, and its preview)
-            self._try_agents[agent_id] = self._try_calls[call_id]
 
     def _review_refuses(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
         """KOLONİ's Reviewer calls only what reads (`REVIEW_ALLOWED`) and run_command, which
         `_review_runs` judges - whatever it was offered or its role holds: any other tool is refused
-        by raising ToolError. The live try's Tester may call its browser tools too. Calls of any
-        other agent pass."""
-        if (
-            ctx.agent_id in self._read_only_agents
-            and tool not in (*REVIEW_ALLOWED, REVIEW_RUNS)
-            and not (ctx.agent_id in self._try_agents and tool in BROWSER)
-        ):  # (the live try's Tester)
+        by raising ToolError. Calls of any other agent pass."""
+        if ctx.agent_id in self._read_only_agents and tool not in (*REVIEW_ALLOWED, REVIEW_RUNS):
             raise ToolError(NOT_FOR_REVIEW.format(tool=tool))
         if refused := candidates_plans.refuses(self, ctx, tool):  # (a plan's candidate)
             raise ToolError(refused)
@@ -1124,13 +1112,10 @@ class ReviewMixin:
     ) -> list[str]:
         """The tools of a spawn. Where it is KOLONİ's Reviewer: its role's read tools and
         run_command (held to commands that only read and the approved tests, `_review_runs`), capped
-        by `caps`; it gets no write tool, whatever tools the user gave its role. The live try's
-        Tester also gets its role's browser tools (this machine's preview alone, `_browser`), and
-        its `caps` is None: KOLONİ's own, not capped by the Orchestrator's. Any other spawn keeps
-        `tools`."""
-        browse = [tool for tool in tools if tool in BROWSER] if call_id in self._try_calls else []
+        by `caps`; it gets no write tool, whatever tools the user gave its role. Any other spawn
+        keeps `tools`."""
         return (
-            effective_tools([*(tool for tool in tools if tool in READ), *browse, REVIEW_RUNS], caps)
+            effective_tools([*(tool for tool in tools if tool in READ), REVIEW_RUNS], caps)
             if (call_id in self._read_only_calls)
             else tools
         )

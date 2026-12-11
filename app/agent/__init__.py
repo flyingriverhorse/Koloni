@@ -33,7 +33,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `candidates_mixin`: a step of Candidates - the ones opened beside, models, measure, pick.
   - `rooms_mixin`: create_role, lookup and learn, a sub-agent's yes or no (no rooms are left).
   - the end gate: `proof_mixin`, `proof_later_mixin`, `found_mixin`, `before_mixin`,
-    `coverage_mixin`, `review_mixin`, `try_mixin`, `test_ask_mixin`, `kinds_mixin`,
+    `coverage_mixin`, `review_mixin`, `test_ask_mixin`, `kinds_mixin`,
     `stronger_mixin`; at Full auto, `judge_mixin` and `risk_judge_mixin`; the Scout, `po_mixin`.
   - the Orchestrator's tools: `lead_tools_mixin` (`git_tool_mixin`, `together_mixin`),
     `checks_tool_mixin` (`status_tool_mixin`); `at_work_mixin`: while its agents are at work;
@@ -291,7 +291,6 @@ from app.agent.talk_mixin import TalkMixin
 from app.agent.test_ask_mixin import TestAskMixin
 from app.agent.tiers_mixin import HOW_HARD as HOW_HARD
 from app.agent.tiers_mixin import TiersMixin
-from app.agent.try_mixin import TryMixin
 from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
@@ -1088,7 +1087,6 @@ class AgentRunner(
     BeforeMixin,
     CoverageMixin,
     StrongerMixin,
-    TryMixin,
     StoryBranchMixin,
     ChecksToolMixin,
     AtWorkMixin,
@@ -1459,10 +1457,6 @@ class AgentRunner(
         # ...their agents (`_review_refuses`), a recipe step's Reviewers by run, and the looks
         # running now (Stop this check ends them).
         self._read_only_agents: set[str] = set()
-        # Of those, KOLONİ's live try (the Tester): its calls and agents - browser tools
-        # too, on this machine's previews alone (`_review_refuses`, `_browser`).
-        self._try_calls: dict[str, str] = {}  # (call: the preview it tries)
-        self._try_agents: dict[str, str] = {}  # (agent: the same, until its run ends)
         self._recipe_reviewers: dict[str, set[str]] = {}
         self._looks: dict[str, set[asyncio.Future]] = {}
         # The agents opened as a step's candidates - each in a copy of its own until one
@@ -2151,7 +2145,6 @@ class AgentRunner(
             self._asked_leads.pop(agent_id, None)
             self._beside.pop(agent_id, None)
             self._paid_asked.pop(agent_id, None)
-            self._try_agents.pop(agent_id, None)  # (the live try's Tester)
         self._wish_ends(run_id, cid)  # (its picks, and its Candidates)
         self._answered.discard(run_id)
         self._pick_names.pop(run_id, None)

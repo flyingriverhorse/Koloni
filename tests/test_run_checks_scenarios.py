@@ -18,7 +18,6 @@ from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
 from app.agent.proof_mixin import PROOF_CALL, Proof
 from app.agent.review_mixin import REVIEWERS, ReviewMixin
 from app.agent.test_ask_mixin import TestAskMixin
-from app.agent.try_mixin import TryMixin
 from app.agent.words import RUN_CHECKS_LEAD, TEST_ASKED
 from app.checked import proof, test_found
 from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
@@ -46,7 +45,6 @@ from tests.test_proof_end_scenarios import (
     texts,
 )
 from tests.test_proof_review_scenarios import BIG, MERGE, hold
-from tests.test_proof_try_scenarios import SCREEN, TOOL, fake, preview, tries  # noqa: F401
 from tests.test_spawn import begin as begin_plan
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -66,7 +64,6 @@ ASKED = TEST_ASKED.split("{files}")[1][:24]  # (" changed and no test did")
 # (S2's ask for a test, off in this module by tests/conftest.py's switches: on where tested)
 ASK_FOR_A_TEST = (TestAskMixin._proof_test_ask, TestAskMixin._test_rows)
 LOOK = ReviewMixin._proof_review  # (S3's look: likewise)
-TRY = TryMixin._proof_try  # (S5b's live try: likewise)
 
 
 def asked(id="k1"):
@@ -756,50 +753,6 @@ def test_pin_a_file_not_on_record_changed_after_the_merge_is_not_seen_by_the_key
 
 
 @pytest.mark.no_po
-def test_a_try_s_hold_on_the_same_work_stands_on_a_second_pass(
-    fake,
-    preview,
-    make_client,
-    wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    # (review of 11 Dec, p2c: the Tester gave no verdict line - a hold -, sent back, the Lead read
-    # a file and changed nothing: the second pass must not turn the hold into the Reviewer's MERGE)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    monkeypatch.setattr(TryMixin, "_proof_try", TRY)
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    call("write_file", {"path": "src/App.tsx", "content": SCREEN}, "w1"),
-                    call(
-                        "write_file",
-                        {"path": "bin/tool.py", "content": TOOL + "raise SystemExit(1)\n"},
-                        "w2",
-                    ),
-                ),
-                text("done"),
-                step(call("read_file", {"path": "hello.py"}, "r1")),
-                text("it is as I want it"),
-                text("left as it is"),
-            ],
-            "Reviewer": [MERGE],
-            "Tester": [tries(preview), text("I clicked Start and looked around.")],
-            "Reviewer 2": [MERGE],
-        },
-        executor=ScriptedExecutor(
-            [PASS, Script(["Traceback: boom\n"], exit_code=1), PASS, PASS, PASS]
-        ),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id, timeout=40)
-    assert any(
-        one.startswith("Still on hold after round 0: nothing changed") for one in texts(snap)
-    ), texts(snap)
-
-
-@pytest.mark.no_po
 def test_a_file_rewritten_off_the_record_after_the_merge_is_looked_at_again(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -975,40 +928,6 @@ def test_the_ends_hand_off_never_takes_run_checks_record_for_its_own(make_client
     asyncio.run(runner._stronger_at_end(ctx, "completed"))
     assert len(handed) == 1
     runner._proofs.pop("r1")
-
-
-TOOL = "import argparse\nargparse.ArgumentParser().parse_args()\n"
-HELP = Script(["usage: tool [-h]\n", "  -h  help\n"])
-
-
-@pytest.mark.no_po
-def test_a_try_that_failed_on_asking_leaves_no_row_once_fixed(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (security review, round 2, R2: an asked try's rows are its answer's - after the fix, the
-    # next pass's own try is what stands, never a stale ✗ beside it)
-    monkeypatch.setattr(TryMixin, "_proof_try", TRY)  # (off in this module: on here)
-    executor = ScriptedExecutor(
-        [PASS, Script(["Traceback: boom\n"], exit_code=1), PASS, HELP, HELP, HELP]
-    )
-    client, _model = make_client(
-        [
-            write("bin/tool.py", TOOL + "raise SystemExit(1)\n"),
-            asked("k1"),
-            write("bin/tool.py", TOOL, "w2"),
-            asked("k2"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    first, second = answers(snap)
-    assert first.startswith("CHECKS: red\n") and second.startswith("CHECKS: green\n"), second
-    tried = [one for one in checked(snap) if one["kind"] == "try"]
-    assert tried and all(one["state"] != "failed" for one in tried), tried
-    assert passes(snap) == ["asked", "asked", "check"]
 
 
 def test_a_pass_stopped_half_way_still_counts_toward_the_cap(make_client, monkeypatch):
