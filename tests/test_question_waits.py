@@ -236,8 +236,9 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
     until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
     approved = client.post(f"/api/tool-calls/{card['id']}/approve", headers=OWN)
     assert approved.status_code == 200, approved.text
-    snap = waits_for_the_user(client, cid, runs)
-    (question,) = snap["questions"]
+    waits_for_the_user(client, cid, runs)
+    # (Asked as its turn came: the loop may wait for it before its ask has put it on record.)
+    (question,) = until(client, cid, lambda s: s["questions"], timeout=30)["questions"]
     assert question["status"] == "pending"
     answer(client, question, "median")
     snap = wait_run(client, cid, run_id)
