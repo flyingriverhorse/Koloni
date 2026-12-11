@@ -1024,6 +1024,21 @@ export function laneLegs(s: Rect, t: Rect, door: boolean): Line[] {
  * stands beside another in its row (steps at once) is gone into from above and left from below.
  */
 export function laneLine(s: Rect, t: Rect, door: boolean, boxes: Rect[], taken: Line[] = []): Point[] | null {
+  const way = laneWay(s, t, door, boxes, [])
+  const legs = way
+    ? way.slice(1).map((q, k) => ({ x1: way[k].x, y1: way[k].y, x2: q.x, y2: q.y }))
+    : laneLegs(s, t, door)
+  if (!legs.some(leg => alongAny(leg, taken))) return way
+  // Where it would run along a line drawn before it (`taken`): a lane of its own beside it, into the same dot - not round to
+  // another side of its card (the review, 11 Dec: a door's line went round to its card's far side); else as it was.
+  const kept = laneWay(s, t, door, boxes, taken)
+  const end = legs[legs.length - 1]
+  const last = kept?.[kept.length - 1]
+  return last && Math.abs(last.x - end.x2) < 0.5 && Math.abs(last.y - end.y2) < 0.5 ? kept : way
+}
+
+/** `laneLine`'s way, off `taken`: null where React Flow's is clear; none found off `taken`, null too. */
+function laneWay(s: Rect, t: Rect, door: boolean, boxes: Rect[], taken: Line[]): Point[] | null {
   const others = boxes.filter(b => !same(b, s) && !same(b, t))
   // (In its row, ROW_GAP from it: of its step, not of the next column - COL_GAP away.)
   const beside = (b: Rect) =>
@@ -1037,24 +1052,15 @@ export function laneLine(s: Rect, t: Rect, door: boolean, boxes: Rect[], taken: 
   // (From a door: out of a point on the frame's left edge, inward. Where no way goes so - a round's line right over the
   // card - by any side.)
   const from = door ? { x: s.x, y: s.y + 38, width: 0, height: 0 } : s
-  const sides: Side[] = door ? ['right'] : SIDES
-  const [first, ways] = [out ? (['foot'] as Side[]) : sides, wayIn(s, t, others, into) ?? SIDES]
-  // Off the lines drawn before it (`taken`) where any way goes so - the way it would take, then any side -; else as before.
-  const tries: [Side[], Side[], Line[]][] = [
-    [first, ways, taken],
-    [sides, SIDES, taken],
-    [first, ways, []],
-    [sides, SIDES, []],
-  ]
-  for (const [leave, come, legs] of tries) {
-    const way = route(from, t, others, PORT, leave, come, legs)
-    if (way) return way
-  }
-  return null
+  const sides: Side[] | undefined = door ? ['right'] : undefined
+  return (
+    route(from, t, others, PORT, out ? ['foot'] : sides, wayIn(s, t, others, into), taken) ??
+    route(from, t, others, PORT, sides, SIDES, taken)
+  )
 }
 
 /**
- * Whether a leg runs along one of `legs` - in line with it, closer than 3 px, for more than a pixel (the owner's, 11 Dec:
+ * Whether a leg runs along one of `legs` - in line with it, closer than LINE_STEP, for more than a pixel (the owner's, 11 Dec:
  * an Evolve's lines down one channel on top of each other, which went where unreadable). Crossing one is not running along it.
  */
 export function alongAny(leg: Line, legs: Line[]): boolean {

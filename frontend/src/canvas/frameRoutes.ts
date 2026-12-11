@@ -44,7 +44,9 @@ export function frameRoutes(
     const frame = byId.get(e.target)!.team!
     const door = byId.get(e.source)?.kind === 'team'
     const before = drawn.get(frame) ?? []
-    const taken = legsBut(before, e.source, e.target)
+    // (A line into its Checks is drawn again after, by `checksInWays`, off these: its legs here are not drawn - none kept.)
+    const checks = byId.get(e.target)?.kind === 'checks'
+    const taken = checks ? [] : legsBut(before, e.source, e.target)
     const boxes = [
       ...cards.filter(n => n.team === frame).map(n => rect(n.id)),
       ...wallsOf(rect(frame), footOf(byId.get(frame))),
@@ -52,7 +54,7 @@ export function frameRoutes(
     const { source, target, points, turned } = frameLine(e, rect, door, boxes, taken)
     if (points) ways[e.id] = { source, target, points, turned }
     const legs = points ? legsOf(points) : laneLegs(rect(source), rect(target), door)
-    drawn.set(frame, [...before, { source: e.source, target: e.target, legs }])
+    if (!checks) drawn.set(frame, [...before, { source: e.source, target: e.target, legs }])
   }
   return { ways, drawn }
 }

@@ -14,11 +14,11 @@ afterEach(() => {
 })
 
 type Judged = NonNullable<ChatTeamState['judge_rounds']>[number]
-const NAMES = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`c${i + 1}`, i ? `Coder ${i + 1}` : 'Coder']))
+const nameOf = (id: string) => (id === 'c1' ? 'Coder' : `Coder ${id.slice(1)}`)
 const judged = (read: string[], kept: string | null): Judged => ({
   read,
   kept,
-  names: NAMES,
+  names: Object.fromEntries(read.map(id => [id, nameOf(id)])),
   asked: true,
   model: 'Local · fake-qwen',
   readings: [Object.fromEntries(read.map(id => [id, 90])), Object.fromEntries(read.map(id => [id, 92]))],
@@ -26,36 +26,41 @@ const judged = (read: string[], kept: string | null): Judged => ({
 })
 
 /**
- * The owner's picture of 11 Dec: an Evolve of four passes of two Coders (c1 c2 … c7 c8), a Judge reading each of the first
- * three rounds - the work kept too -, the left one picked, round 3's pick not beating round 2's, which went on into round 4.
+ * The owner's pictures of 11 Dec: an Evolve of `passes` passes of two Coders (c1 c2, c3 c4 …), a Judge reading each earlier
+ * round - the work kept too -, the left one picked, round 3's pick not beating round 2's, which went on; `running`: its turn
+ * still at work (the second picture), else done (the first).
  */
-function threeRounds(): ConvState {
+function rounds(passes: number, running = false): ConvState {
   const state = evolved()
   const web = structuredClone(state.conversation.teams[0])
-  const more = ['c5', 'c6', 'c7', 'c8']
+  const pair = (k: number) => [`c${2 * k + 1}`, `c${2 * k + 2}`]
+  const more = Array.from({ length: passes - 2 }, (_, k) => pair(k + 2)).flat()
   web.state.agents.push(...more)
-  web.state.passes.push({ part: 'build', agents: ['c5', 'c6'] }, { part: 'build', agents: ['c7', 'c8'] })
-  web.state.steps[0].round = 3
-  web.state.judge_rounds = [
-    judged(['c1', 'c2'], null),
-    judged(['c3', 'c4', 'c1'], 'c1'),
-    judged(['c5', 'c6', 'c3'], 'c3'),
-  ]
-  web.state.pick_rounds = [
-    { agent: 'c1', by: 'user', goes_on: 'c1' },
-    { agent: 'c3', by: 'judge', goes_on: 'c3' },
-    { agent: 'c5', by: 'user', goes_on: 'c3' },
-  ]
+  web.state.passes = Array.from({ length: passes }, (_, k) => ({ part: 'build', agents: pair(k) }))
+  web.state.steps[0].round = passes - 1
+  if (running) web.state.status = 'running'
+  let kept = ''
+  web.state.judge_rounds = []
+  web.state.pick_rounds = []
+  for (let k = 0; k < passes - 1; k++) {
+    web.state.judge_rounds.push(judged([...pair(k), ...(kept ? [kept] : [])], kept || null))
+    kept = k === 2 ? kept : pair(k)[0]
+    web.state.pick_rounds.push({ agent: pair(k)[0], by: k % 2 ? 'judge' : 'user', goes_on: kept })
+  }
   const like = state.agents.find(a => a.id === 'c4')!
   return {
     ...state,
     conversation: { ...state.conversation, teams: [web] },
-    runs: state.runs.map(run => ({ ...run, teams: [web] })),
-    agents: [...state.agents, ...more.map(id => ({ ...like, id, name: NAMES[id] }))],
+    runs: state.runs.map(run => ({ ...run, teams: [web], ...(running && { status: 'running' as const }) })),
+    agents: [...state.agents, ...more.map(id => ({ ...like, id, name: nameOf(id) }))],
   }
 }
+const threeRounds = () => rounds(4)
 
-const OPEN = Object.fromEntries([0, 1, 2].map(n => [`round:team:r:web:build:${n}`, true]))
+/** Every earlier round of `passes` opened. */
+const opened = (passes: number) =>
+  Object.fromEntries(Array.from({ length: passes - 1 }, (_, n) => [`round:team:r:web:build:${n}`, true]))
+const OPEN = opened(4)
 type P = [number, number]
 
 /** A path's points every `step` px along it (`along` gives its corners and curves; this, evenly between them). */
@@ -76,7 +81,7 @@ function every(d: string, step = 3): P[] {
  * not one card's fork, nor a join into one card - on top of each other for more than 24 px; one along the strip over a
  * finished frame's foot, where its done line is written.
  */
-function faults({ nodes, edges }: Drawn): string[] {
+function faults({ nodes, edges }: Drawn, finished = true): string[] {
   const frame = nodes.find(n => n.kind === 'team')!
   const cards = nodes.filter(n => n.kind !== 'team' && !n.parent && n.x >= frame.x && n.x < frame.x + frame.width)
   const ours = edges
@@ -89,7 +94,7 @@ function faults({ nodes, edges }: Drawn): string[] {
     for (const c of cards.filter(one => one.id !== e.source && one.id !== e.target))
       if (e.points.some(([x, y]) => x > c.x + 2 && x < c.x + c.width - 2 && y > c.y + 2 && y < c.y + c.height - 2))
         found.push(`${e.id} through ${c.id}`)
-    if (e.points.some(([, y]) => y > low + 2 && y < foot)) found.push(`${e.id} along the foot`)
+    if (finished && e.points.some(([, y]) => y > low + 2 && y < foot)) found.push(`${e.id} along the foot`)
   }
   for (const [i, a] of ours.entries())
     for (const b of ours.slice(i + 1)) {
@@ -102,6 +107,10 @@ function faults({ nodes, edges }: Drawn): string[] {
 
 test('an Evolve of three rounds opened (the owner’s, 11 Dec): no line through a card, on another, or along the foot', async () => {
   expect(faults(await drawScene(threeRounds(), OPEN))).toEqual([])
+})
+
+test('the same Evolve at work after two rounds, both opened, the third’s candidates done (the owner’s second picture)', async () => {
+  expect(faults(await drawScene(rounds(3, true), opened(3)), false)).toEqual([])
 })
 
 test('a Judge under the pair it read stands centred under it, a row’s gap under the cards, room for two lines over the next round', () => {
